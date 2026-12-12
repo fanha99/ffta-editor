@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""FFTA-MOD - one-shot extraction pipeline.
+
+Runs every stage in order against a Final Fantasy Tactics Advance (USA) ROM and
+writes everything under assets/.  Each stage prints what it produced and, where
+we have a known-good figure, checks against it, so a fresh run on another
+machine either reproduces our numbers or says plainly where it diverged.
+
+    python tools/extract_all.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+
+Nothing here needs the fftadecomp checkout: the formats are implemented in this
+repo (see docs/formats.md for where each one came from and how it was proved).
+"""
+import hashlib
+import json
+import os
+import re
+import struct
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from ffta_lzss import decompress
+from lz77 import lz77
+from png import write_png
+from terrain import grid_of
+from bglayer import layer_buffer
+from text import decode as decode_text, pointer_table
+from messages import read_bank, read_archive
+from encounters import read_encounters
+
+B = 0x08000000
+TABLE, REC, COUNT = 0x08569104, 0x58, 162
+TOFF = TABLE - B
+
+EXPECTED_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
+
+TEXT_TABLES = [
+    ('ui', 0x085567F0), ('units', 0x08526680), ('names', 0x085680DC),
+    ('missions', 0x0855A64C), ('clans', 0x08565F14),
+    ('internal_ids', 0x085516D0), ('misc_092', 0x08557E98),
+    ('symbols', 0x085668B0), ('misc_052', 0x08569034),
+]
+ARCHIVES = [('config', 0x084E8FD4, False), ('story', 0x089C1484, True)]
+
+CLEAN = re.compile(r'^[A-Za-z0-9 \'\-,.!?&/:()"\n@;]*$')
+
+results = {}
+failures = []
+
+
+def check(label, got, want):
+    ok = got == want
+    mark = 'ok ' if ok else 'XX '
+    print(f"    {mark}{label}: {got}" + ('' if ok else f"   (expected {want})"))
+    if not ok:
+        failures.append(f"{label}: got {got}, expected {want}")
+    return ok
+
+
+def stage(n, title):
+    print(f"\n[{n}] {title}")
+
+
+def main(rom_path):
+    rom = open(rom_path, 'rb').read()
+
+    stage(1, "ROM identity")
+    sha1 = hashlib.sha1(rom).hexdigest()
+    print(f"    size {len(rom):,}  sha1 {sha1}")
+    if sha1 != EXPECTED_SHA1:
+        print("    XX this is not the ROM every offset in this repo was derived")
+        print(f"       against ({EXPECTED_SHA1}). Stopping: the addresses would")
+        print("       point at the wrong bytes and the output would be garbage.")
+        return 1
+    print("    ok matches the pinned baseline")
+
+    for d in ('terrain', 'tiles', 'palettes', 'blobs', 'maps', 'text'):
+        os.makedirs(f'assets/{d}', exist_ok=True)
+
+    stage(2, "terrain grids  (unknown_10 -> LZ77 -> scatter -> 16x16 cells)")
+    flags_seen = set()
+    n = 0
+    for i in range(COUNT):
+        g = grid_of(rom, i)
+        cells = [{'x': k % 16, 'y': k // 16, 'height': g[k*2], 'flags': g[k*2+1]}
+                 for k in range(256) if g[k*2]]
+        flags_seen.update(c['flags'] for c in cells)
+        json.dump({'map': i, 'width': 16, 'height': 16, 'cells': cells},
+                  open(f'assets/terrain/map{i:03d}.json', 'w'), indent=1)
+        n += 1
+    check("grids decoded", n, 162)
+    check("distinct cell flag values", len(flags_seen), 7)
+
+    stage(3, "tilesets and palettes")
+    manifest = []
+    for i in range(COUNT):
+        o = TOFF + i * REC
+        trel, prel = struct.unpack_from('<I', rom, o)[0], struct.unpack_from('<I', rom, o + 0x0C)[0]
+        raw = struct.unpack_from('<I', rom, TOFF + trel)[0]
+        typ, outer = raw & 0xFF, raw >> 8
+        tile_base = (outer & 0xFFFF) // 32 if typ == 0x22 else 0
+        tiles, _ = decompress(rom, TOFF + trel + (8 if typ == 0x22 else 4))
+        if rom[TOFF + prel] == 0x10:
+            pal = lz77(rom, TOFF + prel)[0]
+        else:
+            size = struct.unpack_from('<I', rom, TOFF + prel)[0] >> 8
+            pal = rom[TOFF + prel + 4: TOFF + prel + 4 + size]
+        colors = [(((v) & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3)
+                  for v, in struct.iter_unpack('<H', pal)]
+        json.dump({'map': i, 'palettes': len(colors) // 16,
+                   'colors': [list(c) for c in colors]},
+                  open(f'assets/palettes/map{i:03d}.json', 'w'))
+        manifest.append({'map': i, 'tiles': len(tiles) // 32,
+                         'tile_type': f'0x{typ:02X}', 'tile_base': tile_base,
+                         'palettes': len(colors) // 16,
+                         'tiles_addr': f'0x{TABLE+trel:08X}',
+                         'palette_addr': f'0x{TABLE+prel:08X}'})
+    json.dump(manifest, open('assets/manifest.json', 'w'), indent=1)
+    check("tilesets", len(manifest), 162)
+    check("maps with a non-zero tile base", sum(1 for m in manifest if m['tile_base']), 80)
+
+    stage(4, "BIOS LZ77 blob inventory")
+    blobs = []
+    for off in range(0, len(rom) - 8, 4):
+        if rom[off] != 0x10:
+            continue
+        size = rom[off+1] | rom[off+2] << 8 | rom[off+3] << 16
+        if not (64 <= size <= 0x20000):
+            continue
+        try:
+            data, consumed = lz77(rom, off)
+        except Exception:
+            continue
+        if consumed > 16 and len(data) == size:
+            blobs.append({'addr': f'0x{off+B:08X}', 'packed': consumed, 'size': size})
+            open(f'assets/blobs/{off+B:08X}.bin', 'wb').write(data)
+    json.dump(blobs, open('assets/blobs/index.json', 'w'), indent=1)
+    check("LZ77 blobs", len(blobs), 783)
+
+    stage(5, "BG tilemaps -> PNG")
+    import render_maps  # noqa: F401  (imported for its side effect of rendering)
+    resolved = total = 0
+    for i in range(COUNT):
+        m = manifest[i]
+        nt, base = m['tiles'], m['tile_base']
+        a_off = struct.unpack_from('<I', rom, TOFF + i * REC + 0x14)[0]
+        na = struct.unpack_from('<H', rom, TOFF + a_off)[0] // 32 if a_off else 0
+        for e in struct.unpack_from('<8192H', layer_buffer(rom, i), 0):
+            if not e:
+                continue
+            total += 1
+            rt = e & 0x3FF
+            t = rt - base
+            if (1 <= rt <= na and t < 0) or (0 <= t < nt):
+                resolved += 1
+    pct = 100 * resolved / total
+    print(f"    BG entries resolved: {resolved:,}/{total:,} ({pct:.3f}%)")
+    check("resolve rate above 99.7%", pct > 99.7, True)
+
+    stage(6, "string tables")
+    grand = 0
+    index = []
+    for name, addr in TEXT_TABLES:
+        ptrs = pointer_table(rom, addr, 0x08500000, 0x08600000)
+        strs = [decode_text(rom, p) for p in ptrs]
+        grand += len(strs)
+        json.dump({'table': f'0x{addr:08X}', 'count': len(strs), 'strings': strs},
+                  open(f'assets/text/{name}.json', 'w'), indent=1)
+        index.append({'name': name, 'table': f'0x{addr:08X}', 'count': len(strs)})
+    json.dump(index, open('assets/text/index.json', 'w'), indent=1)
+    check("strings in the 9 tables", grand, 3220)
+
+    stage(7, "dialogue archives")
+    for name, base, two_level in ARCHIVES:
+        if two_level:
+            nbanks, banks = read_archive(rom, base)
+            msgs = [m for b in banks if 'messages' in b for m in b['messages']]
+            payload = {'archive': f'0x{base:08X}', 'banks': nbanks, 'data': banks}
+        else:
+            cnt, msgs = read_bank(rom, base)
+            payload = {'archive': f'0x{base:08X}', 'count': cnt, 'messages': msgs}
+        real = [m for m in msgs if 'duplicate_of' not in m]
+        good = sum(1 for m in real
+                   if isinstance(m.get('text'), str) and CLEAN.match(m['text']))
+        json.dump(payload, open(f'assets/text/dialogue_{name}.json', 'w'), indent=1)
+        print(f"    {name:8s} {len(real):5,} distinct messages "
+              f"({len(msgs) - len(real):,} unused slots), {good:,} fully clean"
+              f"  -> assets/text/dialogue_{name}.json")
+        results[f'dialogue_{name}'] = (len(real), good)
+
+    stage(8, "encounters and unit placement")
+    os.makedirs('assets/encounters', exist_ok=True)
+    unit_names = json.load(open('assets/text/units.json'))['strings']
+    encs = read_encounters(rom, unit_names)
+    json.dump(encs, open('assets/encounters/encounters.json', 'w'), indent=1)
+    withu = [e for e in encs if 'units' in e]
+    units = sum(len(e['units']) for e in withu)
+    check("encounter records", len(encs), 441)
+    check("records carrying a unit list", len(withu), 441)
+    check("unit placements", units, 2842)
+    bad = sum(1 for e in withu for u in e['units'] if u['job_id'] >= len(unit_names))
+    check("job ids that index the name table", bad, 0)
+
+    print("\n" + "=" * 62)
+    if failures:
+        print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")
+        for f in failures:
+            print(f"  - {f}")
+        print("\nSee docs/formats.md; a divergence usually means a different ROM")
+        print("revision or an edited assets/ directory, not a bug in these scripts.")
+        return 1
+    print("All stages reproduced the known-good figures.")
+    print("Output is in assets/ - see docs/formats.md for what each file is.")
+    return 0
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2:
+        print(__doc__)
+        sys.exit(2)
+    sys.exit(main(sys.argv[1]))

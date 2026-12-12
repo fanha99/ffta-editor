@@ -1,0 +1,123 @@
+# FFTA-MOD
+
+Tooling to extract and (eventually) rebuild the data of **Final Fantasy Tactics
+Advance** (GBA), aimed at authoring a new campaign on the game's own maps and
+art.
+
+Everything here is written from documented facts about the ROM's formats. It
+reads a ROM you supply; no game data is included.
+
+## Requirements
+
+- Python 3.8+ - **standard library only** for extraction (the PNG writer is
+  ours; Pillow is not needed)
+- A Final Fantasy Tactics Advance (USA) ROM you dumped yourself, SHA-1
+  `4ac05441f4de70a4ec3dd932116346c61b8783d9` (16 MiB, `AFXE`, version 0)
+
+Every address in this repo was derived against that exact image. Against any
+other revision the offsets point at the wrong bytes, so `extract_all.py` checks
+the hash first and refuses to continue.
+
+`capstone` is needed only for `tools/disasm.py`, which is for further
+reverse-engineering, not for extraction.
+
+## Run it
+
+```sh
+python tools/extract_all.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+```
+
+Each stage prints what it produced and compares against the figures from our
+known-good run, so you can tell immediately whether you got the same thing.
+
+## What you get
+
+| Path | Contents |
+|---|---|
+| `assets/maps/` | 162 battle maps rendered to PNG, correct palettes |
+| `assets/terrain/` | 162 gameplay grids as JSON - 16x16 cells of height + flags |
+| `assets/tiles/` | 162 tilesets |
+| `assets/palettes/` | 162 palette sets, BGR555 converted to RGB |
+| `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
+| `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
+| `assets/encounters/` | 441 encounters, 2,842 placed units with job, level, position, equipment |
+| `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
+
+`docs/formats.md` documents every format, with the address and the function in
+the ROM each fact came from.
+
+## The individual tools
+
+| Script | Purpose |
+|---|---|
+| `ffta_lzss.py` | FFTA's own LZSS codec (tile graphics, compressed messages) |
+| `lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
+| `terrain.py` | the 16x16 gameplay grid |
+| `bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
+| `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
+| `text.py` | character encoding and the string-pointer tables |
+| `messages.py` | the dialogue archives |
+| `encounters.py` | encounter records and unit placement |
+| `find_text.py` | scans the whole ROM for string tables |
+| `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
+| `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
+
+## What we got wrong, and how we found out
+
+Most of the time on this went into four wrong turns. They are recorded here
+because each one looked right for a while, and because the diagnostics that
+caught them are in `tools/` and can be re-run.
+
+**Assuming assets are BIOS LZ77.** The obvious first guess - scan for the `0x10`
+header - found **0 of 174** candidate segments. Tile graphics use FFTA's own
+LZSS codec instead (`func_0800543C`). Only palettes and some map streams are
+BIOS LZ77. `probe_assets.py` is the probe that showed this.
+
+**Trusting the `asset_gfx` labels** in a third-party ROM map. Several of those
+segments disassemble as plain Thumb code (`cmp r0,#0x40` / `beq` / `strb`) -
+they are false positives from an entropy heuristic. Look at the bytes.
+
+**Taking `tiles_offset` for the tilemap.** It is the tile *graphics*. The
+logical map is 16x16 cells reached through `unknown_10`; the 64x64 grid in the
+loader is the VRAM BG surface, a third thing again. Decoded sizes that refuse to
+match your model (here: 5,408-20,448 bytes against an expected 16,384) are the
+signal to go back and read the loader.
+
+**Assuming symmetry between sibling fields.** `unknown_04` and `unknown_08` look
+like a matched pair of BG layers. They are not: `unknown_08` goes to a different
+buffer entirely (`data_0200D1A0`, via `func_0801EFB0`), and compositing it into
+the BG map produced a screen of noise. Only `unknown_04` feeds the BG map.
+
+**The tile base.** After fixing the above, exactly half the maps still rendered
+as noise. A type `0x22` tile resource is loaded at a non-zero VRAM offset, so
+every BG tile index needs `dest/32` subtracted. Worth noting: applying this fix
+made the out-of-range *statistic* slightly worse (3.075% -> 3.727%) while the
+images went from noise to clean terrain. Trusting the number over the picture
+would have reverted a correct fix - render and look.
+
+**Reading a weak statistic as a result.** `+0x1A` of an encounter record spans
+1..162, exactly the battle-map count, and 89.5% of spawn coordinates land on
+occupied terrain of map `+0x1A - 1`. That looked like a finding until we
+computed the baseline: averaged over *all* maps the figure is 85.9%, so the
+lift is 3.6 points. Maps fill ~60% of the grid, so on-terrain is a near-useless
+test. Always compute what chance would give you before believing a percentage.
+
+**Expecting 32-bit pointers to the dialogue.** A full-ROM scan found only 35
+pointing into the ~415 KB of dialogue. The archives index messages with **u16
+offsets relative to the archive base**, and the story archive is two-level: u32
+bank offsets, each bank a u16 message table.
+
+Two smaller ones, for completeness: a module named `dis.py` shadows the standard
+library's `dis` and breaks `capstone`'s import; and a probe script that runs at
+import time will break any tool that imports it, so keep the
+`if __name__ == '__main__':` guard.
+
+## Provenance
+
+Formats were established by reading [`shubshub/fftadecomp`](https://github.com/shubshub/fftadecomp)
+and its toolkit for *facts* - addresses, struct layouts, stream grammars - and by
+disassembling the ROM directly where that project has no coverage (notably
+`func_0801F1A8`, `func_0801F2EC`, `func_0801F438`, which fall in an `.incbin`
+gap). **That repository carries no licence**, so none of its code is copied
+here; every codec and parser in `tools/` is our own implementation. If you plan
+to redistribute work derived from it, ask its author for a licence first.

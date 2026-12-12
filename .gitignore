@@ -1,0 +1,17 @@
+# Extracted game data: derived from a copyrighted ROM, and fully regenerable
+# with `python tools/extract_all.py <rom>`. Never commit it.
+assets/
+
+# Third-party source we only read for facts. fftadecomp carries no licence
+# (all rights reserved), so it must not be redistributed here.
+vendor/
+
+# ROMs, saves, and anything else that is the user's own copy of the game
+*.gba
+*.sav
+*.sa1
+*.ips
+*.bps
+
+__pycache__/
+*.pyc
