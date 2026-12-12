@@ -41,7 +41,7 @@ known-good run, so you can tell immediately whether you got the same thing.
 | `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
 | `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
-| `assets/scripts/` | 199 cutscene scripts disassembled, plus the event directory |
+| `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/formats.md` documents every format, with the address and the function in
@@ -60,7 +60,7 @@ the ROM each fact came from.
 | `messages.py` | the dialogue archives |
 | `encounters.py` | encounter records and unit placement |
 | `script_vm.py` | both script opcode tables and a script disassembler |
-| `cutscenes.py` | the 62-group cutscene script archive and event directory |
+| `cutscenes.py` | the cutscene script archive, event directory and dialogue opcode |
 | `find_callers.py` | every call site of a ROM function, and the index it passes |
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
@@ -144,6 +144,26 @@ shuffle lift came from runs of transparent zeros. A control rules out one null
 hypothesis, not every one. The archive was then found in minutes by reading the
 loader `func_0812237C`, which the decompilation had covered all along - the same
 lesson as the map link, learned twice.
+
+**Concluding "not reachable" from an incomplete call graph.** Searching for the
+dialogue opcode, reverse reachability from the text subsystem returned **zero**
+of the 114 handlers - twice, including once with 16,481 properly derived
+function boundaries. The conclusion "the engine is decoupled from the text
+system" was right; "so the call graph cannot find it" was wrong. The engine
+dispatches through tasks, and a function pointer stored as a literal is not a
+`BL`, so those edges simply were not in the graph. Adding 859 edges from
+function-pointer literals in the code region made exactly two handlers light
+up, one of which was the answer. **A reachability result is only as good as the
+edge types you modelled - say which ones you left out.**
+
+**A near-miss invariant is a signpost, not a result.** The first dialogue test
+asked whether each message id fits in its group's own bank: 24.6% violations
+against a 36.1% permuted baseline. Better than chance, 0 of 200 permutations
+matched it - and still wrong. The recurring value 248 in the operands was the
+clue; `func_08009A90` routes ids at or above `0xF0` to a different, shared
+bank. With that rule the violation rate is 1 in 1,201. The lesson is not to
+stop at "significantly better than chance" when the hypothesis is an exact
+invariant: **either it holds or you do not understand the format yet.**
 
 Two smaller ones, for completeness: a module named `dis.py` shadows the standard
 library's `dis` and breaks `capstone`'s import; and a probe script that runs at

@@ -52,19 +52,69 @@ valid opcodes, "it parses" is nearly vacuous; a shuffle control showed the
 lift came from runs of transparent zeros, not from code. The archive was found
 instead by reading the loader, func_0812237C.
 
+Dialogue
+--------
+**Opcode 0x0F, length 4, is the dialogue opcode:**
+
+    [0x0F, message, speaker, offsets]
+
+The engine does not call the text system; it spawns a task, which is why a
+plain BL call graph shows no connection. func_0812638C queues func_08125A5C
+with a 0xB4-byte payload whose descriptor is the instruction itself, so the
+three operands are read straight off the bytecode:
+
+    message   -> the message id (see the two-bank rule below)
+    speaker   -> actor id; func_08125578 resolves it, and ids 2..0x80 that are
+                 not live actors fall back to g_table_085273D8[speaker]
+    offsets   -> bubble position, x = -(offsets & 7), y = -((offsets >> 3) & 7)
+
+func_08125A5C calls func_0801174C(window, 3, message, ...) and that 3 is the
+`kind` argument of func_08018028, whose case 3 is the story-archive branch.
+
+The two-bank rule, from func_08009A24 and func_08009A90:
+
+    id <  0xF0 : bank = event directory field_02 for this script's group
+                 index = id
+    id >= 0xF0 : bank = event directory field_02 of event 0xAA (bank 60)
+                 index = id - 0xF0
+
+Bank 60 is a shared bank of generic lines reused by many events, which is why
+ids in the 0xF0 range appear all over the archive.
+
+Opcode 0x13 (length 1) spawns a task the same way, via func_0812640C.
+
+Caveat: func_08125A5C adjusts the id with `message += func_08125994(object)`
+when the speaker is a live actor. Every id we resolved came out coherent, so
+that adjustment is 0 in the common case, but it means the mapping here is the
+static one, not necessarily what renders at runtime.
+
 Opcodes identified so far
 -------------------------
     0x00  4  jump, target = length + i16(operand[1..2]), condition operand[0]
     0x01  3  spawn a sub-script at length + i16(operand[0..1])
     0x02  1  end (frees context+8)
     0x0C  2  select battle map: 0 = encounter record +0x02, else literal
+    0x0F  4  show a dialogue bubble: [message, speaker, offsets]
+    0x13  1  spawns a task via func_0812640C (closes/advances the bubble)
     0x15  2  wait, operand in frames (0x3C = 60); the most common opcode
     0x20  5  place an actor (id, position, facing) - inferred from usage
     0x47  7  two u16 fields, a mode and an amount; indexes 0x083A8190
     0x49  2  decompresses a resource with the FFTA LZSS codec
 
-The opcode that displays dialogue is **not** identified. No handler reaches
-func_08013E9C within five calls, so cutscene text takes a different path.
+Validating the dialogue mapping
+------------------------------
+The code trace was not taken on trust. The exact rule above predicts, for
+every one of the 1,201 uses of opcode 0x0F, which bank the id resolves in and
+whether its index exists there. **It is out of range once: 1 in 1,201, 0.08%**,
+and that one is off by exactly one in a bank whose message count our own
+reader derives heuristically.
+
+The baseline matters, because an earlier version of this test had no power.
+Permuting the group-to-bank assignment gives 11.4% violations on average, and
+the best of 500 permutations still had 31. Checking only "the id fits in the
+group's own bank", without the 0xF0 rule, gives 24.6% against a 36.1%
+permuted baseline - better than chance but nowhere near an invariant, which is
+what sent us looking for the second bank.
 """
 import json
 import os
@@ -143,6 +193,25 @@ def disassemble(rom, addr, lengths, limit=20000):
     return out, False
 
 
+SHARED_EVENT = 0xAA
+DIALOGUE = 0x0F
+
+
+def bank_of_group(rom, evts):
+    """group -> dialogue bank, from the event directory's third byte."""
+    out = {}
+    for e in evts:
+        out.setdefault(e['group'], e['bank'])
+    return out
+
+
+def resolve_message(rom, group_bank, shared_bank, msg_id):
+    """(bank, index) for a dialogue opcode's message id - func_08009A24/90."""
+    if msg_id >= 0xF0:
+        return shared_bank, (msg_id - 0xF0) & 0xFF
+    return group_bank, msg_id
+
+
 def read_archive(rom):
     lengths = opcode_lengths(rom)
     gs = groups(rom)
@@ -152,9 +221,19 @@ def read_archive(rom):
         ins, ok = disassemble(rom, addr, lengths)
         out.append({'group': gi, 'script': k, 'addr': '0x%08X' % addr,
                     'ok': ok, 'instructions': ins})
+    evts = events(rom, n_groups=len(gs), counts=counts)
+    g2b = bank_of_group(rom, evts)
+    shared = rom[EVENTS - B + SHARED_EVENT * 4 + 2]
+    for s in out:
+        for i in s['instructions']:
+            if i['op'] == DIALOGUE:
+                o = bytes.fromhex(i['operands'])
+                b, idx = resolve_message(rom, g2b.get(s['group'], 0), shared, o[0])
+                i['message'] = {'bank': b, 'index': idx,
+                                'speaker': o[1], 'offsets': o[2]}
     return {'groups': len(gs), 'counts': counts, 'opcodes': len(lengths),
-            'scripts': out,
-            'events': events(rom, n_groups=len(gs), counts=counts)}
+            'shared_bank': shared, 'group_banks': g2b, 'scripts': out,
+            'events': evts}
 
 
 if __name__ == '__main__':
@@ -173,6 +252,10 @@ if __name__ == '__main__':
                 maps[v] = maps.get(v, 0) + 1
     print('opcode 0x0C (select map): %d uses, operands %d..%d, %d are 0'
           % (sum(maps.values()), min(maps), max(maps), maps.get(0, 0)))
+    dlg = [i for s in good for i in s['instructions'] if i['op'] == DIALOGUE]
+    print('opcode 0x0F (dialogue): %d uses, %d resolving to the shared bank %d'
+          % (len(dlg), sum(1 for i in dlg if i['message']['bank'] == arc['shared_bank']),
+             arc['shared_bank']))
     os.makedirs('assets/scripts', exist_ok=True)
     json.dump(arc, open('assets/scripts/cutscenes.json', 'w'), indent=1)
     print('-> assets/scripts/cutscenes.json')

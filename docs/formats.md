@@ -447,6 +447,8 @@ Three checks, none of them a curve fit:
 | `0x01` | 3 | spawn a sub-script at `length + i16(operand[0..1])` |
 | `0x02` | 1 | end; frees `context+8` |
 | `0x0C` | 2 | **select battle map**: 0 = encounter record `+0x02`, else literal |
+| `0x0F` | 4 | **show a dialogue bubble**: `[message, speaker, offsets]` |
+| `0x13` | 1 | spawns a task via `func_0812640C` (closes/advances the bubble) |
 | `0x15` | 2 | wait, operand in frames (`0x3C` = 60); the most common opcode |
 | `0x20` | 5 | place an actor (id, position, facing) - inferred from usage |
 | `0x47` | 7 | two u16 fields, a mode and an amount; indexes `0x083A8190` |
@@ -467,16 +469,66 @@ waiting and spawning sub-scripts:
 02                 end
 ```
 
-### Where this stops
+### Dialogue
 
-**The opcode that displays dialogue is not identified.** No handler reaches
-`func_08013E9C`, the message entry point, within five calls, so cutscene text
-takes a path we have not traced. The directory's third byte is constant within
-a group, usually equals the group number, and stays inside the story archive's
-63-bank range, so it is probably that group's dialogue bank - **a lead, not a
-fact.** Testing operand fields against per-bank message counts gave nothing:
-bank sizes run from 4 to 1,744 slots, so "the operand fits in the bank" is
-satisfied by almost any small field.
+**Opcode `0x0F`, length 4, is the dialogue opcode:**
+
+```
+[0x0F, message, speaker, offsets]
+```
+
+The engine never calls the text system directly, which is why a plain `BL`
+call graph shows no connection at all - it **spawns a task**. `func_0812638C`
+queues `func_08125A5C` with a 0xB4-byte payload whose descriptor is the
+instruction itself, so the handler reads the three operands straight off the
+bytecode:
+
+| Operand | Meaning |
+|---|---|
+| `message` | message id, resolved by the two-bank rule below |
+| `speaker` | actor id; `func_08125578` resolves a live actor, and ids 2..0x80 that are not live fall back to `g_table_085273D8[speaker]` |
+| `offsets` | bubble position, `x = -(offsets & 7)`, `y = -((offsets >> 3) & 7)` |
+
+`func_08125A5C` calls `func_0801174C(window, 3, message, ...)`, and that `3` is
+the `kind` argument of `func_08018028`, whose `case 3` is the story-archive
+branch. The chain closes.
+
+**The two-bank rule**, from `func_08009A24` and `func_08009A90`:
+
+```c
+if (id < 0xF0) { bank = field_02 of this group's event; index = id; }
+else           { bank = field_02 of event 0xAA;         index = id - 0xF0; }
+```
+
+This also settles what the event directory's third byte is: `func_08009A24`
+indexes the story archive with `entry->field_02` directly, so **it is the
+dialogue bank**, not merely correlated with the group number.
+
+Bank 60 is a shared bank of generic lines - the clan-member departure
+messages, for instance - which is why ids in the `0xF0` range appear all over
+the archive. 322 of the 1,201 dialogue instructions resolve there.
+
+A caveat worth keeping: `func_08125A5C` adjusts the id with
+`message += func_08125994(object)` when the speaker is a live actor. Every id
+we resolved came out coherent, so that term is 0 in the common case, but what
+`cutscenes.py` reports is the static mapping, not necessarily what renders.
+
+### How the dialogue mapping was validated
+
+The code trace was not taken on trust. The rule above predicts, for all 1,201
+uses of opcode `0x0F`, which bank the id resolves in and whether that index
+exists. **It is out of range exactly once - 1 in 1,201, 0.08%** - and that one
+is off by one in a bank whose message count our own reader derives
+heuristically.
+
+The baseline is what makes this worth stating. Permuting the group-to-bank
+assignment gives 11.4% violations on average, and the best of 500 permutations
+still had 31. An earlier version of the test, checking only "the id fits in
+the group's own bank" without the `0xF0` rule, gave 24.6% against a 36.1%
+permuted baseline - better than chance, but nowhere near an invariant. That
+gap is exactly what sent us back to the code to find the second bank.
+
+### Where this stops
 
 The small archive at `0x08A1A908` is still only half decoded - its bank header
 is clean (first offset 16, so 8 banks), but inside a bank the first u16 is not

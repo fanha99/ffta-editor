@@ -174,9 +174,11 @@ def main(rom_path):
     check("strings in the 9 tables", grand, 3220)
 
     stage(7, "dialogue archives")
+    banks_story = []
     for name, base, two_level in ARCHIVES:
         if two_level:
             nbanks, banks = read_archive(rom, base)
+            banks_story = banks
             msgs = [m for b in banks if 'messages' in b for m in b['messages']]
             payload = {'archive': f'0x{base:08X}', 'banks': nbanks, 'data': banks}
         else:
@@ -251,6 +253,18 @@ def main(rom_path):
     check("map-select operands outside 0..162", sum(1 for v in sel if v > 162), 0)
     print(f"    opcode 0x0C used {len(sel)} times, all operands in"
           f" 0..162, {sel.count(0)} of them 0 (use the encounter's own map)")
+    # Dialogue: every message id must exist in the bank the code picks for it.
+    # The 0xF0 rule matters - without it this check fails on 24.6% of ids.
+    dlg = [i['message'] for s in good
+           for i in s['instructions'] if i['op'] == 0x0F]
+    bad = sum(1 for m in dlg
+              if m['index'] >= (banks_story[m['bank']].get('count', 0)
+                                if m['bank'] < len(banks_story) else 0))
+    check("dialogue ids outside their resolved bank", bad, 1)
+    print(f"    opcode 0x0F used {len(dlg)} times,"
+          f" {sum(1 for m in dlg if m['bank'] == arc['shared_bank'])} in the"
+          f" shared bank {arc['shared_bank']}; {bad} id out of range"
+          f" (permuted baseline 11.4%)")
     results['cutscenes'] = (arc['groups'], len(good))
 
     print("\n" + "=" * 62)
