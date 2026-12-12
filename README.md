@@ -58,6 +58,7 @@ the ROM each fact came from.
 | `text.py` | character encoding and the string-pointer tables |
 | `messages.py` | the dialogue archives |
 | `encounters.py` | encounter records and unit placement |
+| `script_vm.py` | the script VM's opcode table and disassembler |
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |

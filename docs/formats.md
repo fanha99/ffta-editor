@@ -455,6 +455,78 @@ consumes this table, not statistics.
 Mission *names* (512 of them) also do not align one-to-one with these 441
 records; the two index spaces are linked by something we have not found.
 
+## How a battle picks its map
+
+`func_0801A100` is the map setter, and it settles the numbering convention:
+
+```c
+void func_0801A100(u16 index, u8 value)
+{
+    if (index == 0) index = 0xFF;   // no map
+    else            index--;        // 1-based -> 0-based
+    data_02007F10.index = index;
+```
+
+**Map ids in data are 1-based, and 0 means "no map".** Everything downstream
+reads `data_08569104[data_02007F10.index]`.
+
+Its one caller is the battle-setup state machine, `src/080241B4.c:82`, in
+mode 0xA:
+
+```c
+func_0801A100(func_080C95A8(7), 0);
+```
+
+`func_080C95A8(7)` is `g_state_02000000.values[7]`, a single RAM byte at
+`0x02002037`. So the map is **not** read from the encounter record at load
+time: it is read from a state slot that something wrote earlier. That is why
+no field of the encounter record correlates with map geometry - the question
+was wrong, not just the statistics.
+
+This does raise the standing of encounter field `+0x1A`: it spans 1..162,
+which is exactly the 1-based convention `func_0801A100` expects. That is
+corroboration, not proof, and it stays unproven here.
+
+Slot 7 is read in exactly one place and written in none that fftadecomp has
+recovered - but it is only 94.79% matched, so the writer may simply be missing.
+
+## The script VM
+
+The likely writer is script bytecode. `func_0800A154` is a small interpreter:
+
+```c
+opcode = script[position]
+if (opcode == 0) stop
+entry = table[opcode]          // {u16 length, u32 handler}
+handler(context, instruction)
+position += entry.length
+```
+
+The opcode table is at **`0x0836D5A4`**: 17 entries of `{u16 length, u32
+handler}`, lengths 1/3/4/5. Opcode `0x02` sets a flag bit, opcode `0x03`
+sets a state byte - `0x03` with slot 7 is precisely how a map would be chosen.
+`tools/script_vm.py` dumps the table and disassembles a script.
+
+Its context is `{u8 bank; u8 index; s16 position; const u8 *script;}`, resolved
+by `func_0800A10C` from a two-level self-relative archive at **`0x08A1A908`**:
+
+```c
+bank   = base + base_u16[bank];
+script = bank + bank_u16[index];
+```
+
+### Where this stops
+
+The bank header is clean - first offset 16, so 8 banks. Inside a bank it is
+not: the first u16 is *not* the smallest offset, so the implied-count trick
+that worked on every other table here fails. Both rules tried produce
+nonsense - 1,546 scripts inside 3.6 KB, 2.3 bytes each, and only 52.5% ending
+on opcode 0 - and no script writes slot 7 under either. The per-bank table
+length is unsolved, and until it is, the encounter-to-map link stays open.
+
+The archive is also only ~3.6 KB, far too small to hold FFTA's scenarios, so
+this is probably a minor script set and the cutscene engine is elsewhere.
+
 ## Still undecoded
 
 
