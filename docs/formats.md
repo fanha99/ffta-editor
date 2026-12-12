@@ -415,8 +415,21 @@ script = group + u32[group + script_no * 4];
 ```
 
 A group's script count is implied by its first offset divided by 4 - the same
-self-relative trick the map and text archives use. **62 groups, 233 slots, 199
-real scripts**, mean 266 bytes, longest 841.
+self-relative trick the map and text archives use. **62 groups, 233 slots.**
+
+A script's **length comes from the pointers, not from a terminator**: it runs
+to the next stop address, where the stops are every other script address *and
+every group table*, because the tables are interleaved with the scripts rather
+than gathered at the front. That gives 111,328 bytes across 213 distinct
+addresses (20 slots share an address with another), plus 1,180 bytes of
+tables, filling the 112,432-byte block from `0x089A5D54` up to the dialogue
+archive at `0x089C1484`.
+
+Walking a script until opcode `0x02` is **not** how to find its end. For 229
+of the 232 consecutive pairs, the first `0x02` falls well short of where the
+next script begins - **45,868 bytes, 41% of the archive, lie past those
+terminators**. What a `0x02` ends is one execution path, not the stored
+script.
 
 An **event directory** at `0x08A19970` holds `{u8 group; u8 script; u8 bank;
 u8 zero}` per entry, index 0 a dummy because groups are 1-based. It enumerates
@@ -431,11 +444,17 @@ Three checks, none of them a curve fit:
 1. **All 227 operands of opcode `0x0C` land in 0..162** - the exact battle-map
    count - with 0, "use the encounter record's map", the most common single
    value. For random bytes that is `(163/256)^227`.
-2. **199 of 233 slots terminate on opcode `0x02`.** Of the 34 that do not, 32
-   walk into `0xFF` filler, which is the same unused-slot pattern the dialogue
-   archive shows with 1,471 of its own; the other 2 are group 59, whose table
-   is `[8, 8]` - eight bytes pointing just past itself into group 60. Every
-   slot is accounted for.
+2. **The 233 slot extents tile the archive block exactly**, from the base to
+   the dialogue archive, with no overlap and nothing left over. A wrong base
+   or a wrong stride does not tile.
+
+   This replaces an earlier check - "199 of 233 slots terminate on opcode
+   `0x02`" - which **measured nothing**. Walking a script is unbounded, so a
+   walk that ran off the end of its own script simply continued into the next
+   one and found a `0x02` there. The statistic described where `0x02` bytes
+   happen to sit in the archive, not where scripts end, and it is the reason
+   the first rebuild dropped 41% of the content. See "A second wrong turn"
+   below.
 3. **The event directory's 233 entries reproduce the two-level walk exactly and
    in order.** Two unrelated structures agreeing pair for pair.
 
@@ -549,6 +568,28 @@ shuffle lift came from runs of transparent zeros, not from code.
 The archive was found instead by reading the loader, `func_0812237C`, which
 fftadecomp had decompiled all along.
 
+### A second wrong turn, caught only by running the game
+
+Everything above about the cutscene archive was correct, and the write side
+still produced a ROM that froze. The rebuild reconstructed each script by
+re-serialising the instructions the disassembler had walked - and the walk
+stops at the first `0x02`. 41% of the archive sat past those terminators and
+was silently dropped. Every static check still passed: the archive parsed,
+the event directory still agreed pair for pair, every slot resolved, both
+patch formats round-tripped. The structure was consistent; it was just
+missing half its content.
+
+What found it was a size comparison that only became possible once a real
+image existed - the rebuilt archive came out 53 KB against the original's
+112 KB - and then the emulator, where the opening cutscene drew its first
+scene and stopped forever.
+
+The lesson is narrow and worth stating exactly: **a format description that
+is right about structure can still be wrong about extent**, and no amount of
+re-reading our own output catches that, because the reader and the writer
+share the mistake. Extents in this ROM come from pointers. They did for the
+unit lists, for the map archive, for the message banks - and they do here.
+
 ## Writing it back
 
 `tools/build.py` is the inverse of everything above. It works on a copy of the
@@ -627,10 +668,54 @@ rather than emit a patch that would be wrong.
 **modified** ROM with the same readers that validated the original, following
 the same pointer literals the game follows. All checks pass.
 
-**None of this has been run on hardware or in an emulator.** Round-tripping
-through our own decoders shows the structures are internally consistent; it
-does not show the game accepts them. That is the one claim this project cannot
-make from static analysis, and it is the obvious next step.
+Round-tripping through our own decoders shows the structures are internally
+consistent. It does not show the game accepts them - the reader and the writer
+share any mistake, so they agree with each other while both being wrong. That
+is exactly how 41% of the cutscene archive went missing with every check
+green.
+
+## Running it
+
+`tools/boot_test.py` boots images headlessly with gba-recomp's CLI:
+
+```sh
+python tools/make_mod.py  "rom.gba" OUTDIR            # emit the variants
+python tools/boot_test.py "rom.gba" OUTDIR --demo --sav "rom.sav"
+```
+
+`recomp frames` prints a frame hash plus DISPCNT, PC, CPU mode and the
+unhandled-SWI count, and writes the final frame; `tools/ppm2png.py` converts
+it. A crashed image is unmistakable: CPU mode `Und`, PC somewhere like
+`0x019c858c`, and a frame with one distinct colour.
+
+### The variants are a ladder, and two of them are controls
+
+`make_mod.py` emits images that each add one more mechanism:
+`null` (no edits - must come out byte-identical), `map` (one byte in place),
+`units` (all 442 unit lists repacked into the arena), `full` (plus the
+cutscene archive rebuilt and relocated).
+
+That ladder alone proves nothing, and the first run showed why. All four
+booted identically to the original - and so did `wreck`, an image with the
+**entire 112 KB archive overwritten with `0xFF`**. The archive is not read
+during the attract loop, so the test had no power at all: an image with a
+broken repoint would have passed too.
+
+With `--demo --sav` the game reaches content that uses the archive, and the
+controls separate:
+
+| Image | What it is | Result |
+|---|---|---|
+| `wreck` | archive wiped where it sits, nothing relocated | **dies** - mode `Und`, flat frame |
+| `moved0` | archive relocated and repointed, **original wiped**, no edits | **frame-hash identical to the original** at 3,600 / 9,000 / 18,000 |
+
+`wreck` dying is what gives the test power; `moved0` matching is the result.
+With the original bytes gone, the only path to a working script is the
+repointed literal, so the relocation is genuinely being followed.
+
+**Still not shown:** that an *edited* script behaves as intended. `moved`
+carries one, but the demo input does not reach it, so it reports the same
+hash as the original - a null result, not a pass.
 
 ## Still undecoded
 

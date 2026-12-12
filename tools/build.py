@@ -184,6 +184,10 @@ class RomBuilder:
             raise IndexError("encounter %d out of range 1..%d" % (i, ENC_COUNT))
         return ENCOUNTERS + i * ENC_REC
 
+    def get_map(self, encounter):
+        """The battle map this encounter currently loads."""
+        return self.u8(self._enc(encounter) + 0x02)
+
     def set_map(self, encounter, map_id):
         """Which battle map this encounter loads. 1..162; 0 means 'no map'."""
         if not 0 <= map_id <= MAP_COUNT:
@@ -244,6 +248,12 @@ class RomBuilder:
 
         `groups` is a list of lists of bytes objects. Group numbering stays
         1-based for 'cutscenes', matching func_0812237C.
+
+        Payloads are packed back to back with no alignment padding, because
+        the original archive does not align them either - plenty of its
+        scripts start at odd addresses (0x089A636F among them). Every offset
+        is explicit, so alignment buys nothing and only makes a rebuilt
+        archive harder to compare against the original byte for byte.
         """
         base, literal = RELOCATABLE[which]
         pack = {2: '<H', 4: '<I'}[width]
@@ -254,8 +264,6 @@ class RomBuilder:
             for s in scripts:
                 offs.append(tbl + len(blob))
                 blob += s
-                while len(blob) % width:
-                    blob.append(0xFF)
             bodies.append(b''.join(struct.pack(pack, o) for o in offs) + bytes(blob))
         top = width * len(bodies)
         offs, blob = [], bytearray()

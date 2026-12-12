@@ -6,14 +6,18 @@ edits, emits both patch formats, and then re-reads the *modified* ROM with the
 same readers that validated the original - following the same pointer literals
 the game follows, so a relocated archive is found the way the game finds it.
 
-The rebuild replaces the archive's 34 unused slots (the ones whose offsets
-point into 0xFF filler) with an explicit single 0x02 terminator.  That is a
-deliberate change, not a faithful copy: it makes every slot parse.
+The archive is rebuilt from **verbatim script bytes**, sliced by extent from
+the pointers.  Re-serialising disassembled instructions instead silently drops
+everything past each script's first 0x02 - 41% of this archive - because a
+script does not end there.  The game boots either way and then freezes on the
+opening cutscene; only running it in an emulator found this.  See
+cutscenes.raw_scripts().
 
 Run:  python tools/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 
 **This verifies internal consistency only.**  It does not run the game.  A
-patch that passes here is not known to boot.
+patch that passes here is not known to boot - use tools/boot_test.py for
+that, and read its note on controls before trusting a green result.
 """
 import os
 import sys
@@ -21,22 +25,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from build import RomBuilder
-from cutscenes import read_archive, archive_base, opcode_lengths
+from cutscenes import (read_archive, archive_base, opcode_lengths,
+                       raw_scripts)
 from encounters import read_encounters, check_layout
 from patch import apply_bps, apply_ips
 
 ENC = 20            # the encounter we retarget
-NEW_MAP = 7
+NEW_MAP = 51        # it ships as map 7, so 7 would assert nothing
 GROUP, SCRIPT = 4, 0
+SCRIPT_NEW_MAP = 7  # that script's opcode 0x0C ships as 0
 NEW_MESSAGE = 5
-
-
-def script_bytes(entry):
-    out = bytearray()
-    for i in entry['instructions']:
-        out.append(i['op'])
-        out += bytes.fromhex(i['operands'])
-    return bytes(out)
 
 
 def main(path):
@@ -62,6 +60,7 @@ def main(path):
     old = next(e for e in before if e['index'] == ENC)
     print('    encounter %d was map %d with %d units'
           % (ENC, old['map'], old['unit_count']))
+    check('the new map id differs from the shipped one', old['map'] != NEW_MAP, True)
     b.set_map(ENC, NEW_MAP)
     tmpl = b.get_units(ENC)
     squad = [RomBuilder.unit(job=0x2A, level=30, x=3 + k, y=4,
@@ -76,24 +75,33 @@ def main(path):
 
     print('\n[3] rebuild and relocate the cutscene archive')
     arc = read_archive(rom)
+    raws = raw_scripts(rom)
     groups = [[] for _ in range(arc['groups'])]
-    for s in arc['scripts']:
-        groups[s['group'] - 1].append(script_bytes(s) if s['ok'] else b'\x02')
+    for r in raws:
+        groups[r['group'] - 1].append(bytearray(r['bytes']))
+    kept = sum(len(x) for g in groups for x in g)
+    check('rebuild carries the whole archive, not just the parsed prefix',
+          kept > 110000, True)
     # retarget one script's map and change one line of its dialogue
-    raw = bytearray(groups[GROUP - 1][SCRIPT])
+    raw = groups[GROUP - 1][SCRIPT]
     p = 0
     changed_map = changed_msg = False
-    while p < len(raw):
+    while p < len(raw) and not (changed_map and changed_msg):
         op = raw[p]
-        if op == 0x0C and not changed_map:
-            raw[p + 1] = NEW_MAP; changed_map = True
-        if op == 0x0F and not changed_msg:
-            raw[p + 1] = NEW_MESSAGE; changed_msg = True
-        if op == 0x02:
+        if op >= len(lengths) or lengths[op] == 0:
             break
+        if op == 0x0C and not changed_map:
+            check('the script does not already select map %d' % SCRIPT_NEW_MAP,
+                  raw[p + 1] != SCRIPT_NEW_MAP, True)
+            raw[p + 1] = SCRIPT_NEW_MAP; changed_map = True
+        if op == 0x0F and not changed_msg:
+            check('the script does not already show message %d' % NEW_MESSAGE,
+                  raw[p + 1] != NEW_MESSAGE, True)
+            raw[p + 1] = NEW_MESSAGE; changed_msg = True
         p += lengths[op]
-    groups[GROUP - 1][SCRIPT] = bytes(raw)
-    addr = b.rebuild_two_level('cutscenes', groups, width=4)
+    check('both script edits were placed', changed_map and changed_msg, True)
+    addr = b.rebuild_two_level('cutscenes',
+                               [[bytes(x) for x in g] for g in groups], width=4)
     print('    archive rebuilt at 0x%08X, literal 0x081223C0 repointed' % addr)
     print('    %s' % b.summary())
 
@@ -123,12 +131,28 @@ def main(path):
     check('archive base followed from the literal', archive_base(new), addr)
     check('group count preserved', arc2['groups'], arc['groups'])
     check('slot count preserved', len(arc2['scripts']), len(arc['scripts']))
-    check('every slot now parses and terminates',
-          sum(1 for s in arc2['scripts'] if s['ok']), len(arc2['scripts']))
+    # NOT checked: how many slots "terminate on 0x02". Walking a script is
+    # unbounded, so in the original that count included walks that ran out of
+    # their own script and found a 0x02 in the next one. It measures the
+    # archive's byte layout, not script termination, and changes meaning the
+    # moment anything is repacked. The byte-for-byte check below is the real
+    # one.
+    # Read the rebuilt archive's scripts back by extent and compare bytes.
+    # This is the check that would have caught the truncated rebuild: the one
+    # that froze the opening cutscene passed every other check in this file.
+    want = [bytes(x) for g in groups for x in g]
+    size = 4 * len(groups) + sum(4 * len(g) for g in groups) + sum(map(len, want))
+    back = [x['bytes'] for x in raw_scripts(new, base=addr, end=addr + size)]
+    check('slot count read back', len(back), len(want))
+    bad = [i for i, (g, w) in enumerate(zip(back, want)) if g != w]
+    check('every script reads back byte for byte', bad[:5], [])
+    check('rebuilt archive is the size we wrote', sum(map(len, back)),
+          sum(map(len, want)))
     s2 = next(s for s in arc2['scripts']
               if s['group'] == GROUP and s['script'] == SCRIPT)
     sel = [int(i['operands'][:2], 16) for i in s2['instructions'] if i['op'] == 0x0C]
-    check('edited script selects map %d' % NEW_MAP, sel[0], NEW_MAP)
+    check('edited script selects map %d' % SCRIPT_NEW_MAP,
+          sel[0], SCRIPT_NEW_MAP)
     msg = [i['message']['index'] for i in s2['instructions'] if i['op'] == 0x0F]
     check('edited script shows message %d' % NEW_MESSAGE, msg[0], NEW_MESSAGE)
     check('event directory still agrees with the walk',
@@ -141,7 +165,7 @@ def main(path):
         return 1
     print('All write-side checks passed. The edits survive a patch round trip')
     print('and read back through the pointer literals the game uses.')
-    print('Not verified: that the game boots. No emulator was run.')
+    print('Not verified here: that the game boots - run tools/boot_test.py.')
     return 0
 
 

@@ -13,5 +13,9 @@ vendor/
 *.ips
 *.bps
 
+# Built ROM images and the frames captured from them
+build/
+*.ppm
+
 __pycache__/
 *.pyc

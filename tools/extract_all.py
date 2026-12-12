@@ -29,7 +29,7 @@ from text import decode as decode_text, pointer_table
 from messages import read_bank, read_archive
 from encounters import read_encounters, check_layout
 from script_vm import opcode_table, SMALL, ENGINE
-from cutscenes import read_archive as read_cutscenes
+from cutscenes import raw_scripts, read_archive as read_cutscenes
 
 B = 0x08000000
 TABLE, REC, COUNT = 0x08569104, 0x58, 162
@@ -241,7 +241,19 @@ def main(rom_path):
     good = [s for s in arc['scripts'] if s['ok']]
     check("script groups", arc['groups'], 62)
     check("archive slots", len(arc['scripts']), 233)
-    check("scripts terminating on opcode 0x02", len(good), 199)
+    # NOT checked: "199 of 233 slots terminate on opcode 0x02". Walking a
+    # script is unbounded, so a walk that overran its own script continued
+    # into the next one and found a 0x02 there; the number described where
+    # 0x02 bytes sit in the file, not where scripts end. Rebuilding from the
+    # walked instructions dropped 41% of the archive and froze the game.
+    # The extents below are the real structural check.
+    raw = raw_scripts(rom)
+    check("slot extents recovered", len(raw), 233)
+    check("bytes the slot extents account for",
+          sum(len(b) for b in {r['addr']: r['bytes'] for r in raw}.values()),
+          111328)
+    check("slots sharing an address with another slot",
+          len(raw) - len({r['addr'] for r in raw}), 20)
     # The event directory must reproduce the two-level walk pair for pair.
     pairs = [(s['group'], s['script']) for s in arc['scripts']]
     check("event-directory entries disagreeing with the archive walk",

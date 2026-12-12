@@ -209,6 +209,41 @@ def disassemble(rom, addr, lengths, limit=20000):
     return out, False
 
 
+# The archive block ends where the story dialogue archive begins.
+ARCHIVE_END = 0x089C1484
+
+
+def raw_scripts(rom, base=None, end=ARCHIVE_END):
+    """Every slot with its script bytes taken verbatim, by extent.
+
+    A script does **not** end at its first 0x02.  Walking one with
+    `disassemble()` stops there, and for 229 of the 232 consecutive pairs in
+    the original that address is well short of where the next script starts -
+    45,868 bytes, 41% of the archive, lie past those terminators.  Anything
+    that rebuilds the archive from disassembled instructions therefore drops
+    them, and the game stalls on the first script that needs what was cut.
+
+    So extents come from the pointers, the same way they do everywhere else in
+    this ROM: a script runs to the next distinct script address in address
+    order, and the last one runs to `end`.  Slots that share an address (and
+    8 + 3 + 1 of them do) share the bytes.
+
+    The group tables are interleaved with the scripts, not gathered at the
+    front, so they are stop addresses too.  Leaving them out makes the last
+    script of each group swallow the next group's table - 900 bytes across
+    this archive, and 61 of the 233 scripts wrong.
+    """
+    base = base if base is not None else archive_base(rom)
+    sl = slots(rom, base)
+    stops = sorted({a for _, _, a in sl} | set(groups(rom, base)) | {end})
+    nxt = {a: stops[i + 1] for i, a in enumerate(stops[:-1])}
+    out = []
+    for g, k, a in sl:
+        out.append({'group': g, 'script': k, 'addr': a,
+                    'bytes': bytes(rom[a - B:nxt[a] - B])})
+    return out
+
+
 SHARED_EVENT = 0xAA
 DIALOGUE = 0x0F
 

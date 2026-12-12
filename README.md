@@ -37,8 +37,23 @@ python tools/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 ```
 
 That makes real edits, emits both patch formats, and re-reads the modified ROM
-with the same readers. It never writes to your ROM. **It does not run the game:
-no edit here has been tested on hardware or in an emulator.**
+with the same readers. It never writes to your ROM, and it does not run the
+game.
+
+To actually run one, you need [gba-recomp](https://github.com/)'s CLI - its
+`recomp frames` boots an image headlessly and prints a frame hash plus boot
+diagnostics:
+
+```sh
+python tools/make_mod.py  "path/to/rom.gba" OUTDIR
+python tools/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav"
+```
+
+`make_mod.py` writes one `.gba` per mechanism, **including two deliberately
+broken controls**; `boot_test.py` runs them all and compares against the
+unmodified ROM. Read the note in `boot_test.py` on what a matching hash does
+and does not mean before trusting a green result - the first version of this
+test passed everything and was measuring nothing.
 
 ## What you get
 
@@ -77,6 +92,9 @@ the ROM each fact came from.
 | `build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
 | `patch.py` | **write side** - IPS and BPS writers, each with an applier |
 | `selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
+| `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
+| `boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
+| `ppm2png.py` | converts a `recomp frames` capture to PNG |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
@@ -190,6 +208,39 @@ dispatches through tasks, and a function pointer stored as a literal is not a
 function-pointer literals in the code region made exactly two handlers light
 up, one of which was the answer. **A reachability result is only as good as the
 edge types you modelled - say which ones you left out.**
+
+**Asserting a value that was already there.** The write-side selftest set
+encounter 20's map to 7 and then checked that it read back as 7. Encounter 20
+ships as map 7, so the edit changed nothing and the check could not fail. It
+sat there green through every run. It surfaced only when `make_mod.py` printed
+"0 bytes differ" for an image that was supposed to contain an edit. Both
+scripts now refuse to run an edit whose new value equals the old one. **A test
+that cannot fail is not a weak test, it is not a test.**
+
+**A boot test with no power.** The first emulator run booted four modified
+images and all four matched the original frame hash exactly. That reads like a
+pass. Then the same run was done with `wreck.gba` - the **entire 112 KB
+cutscene archive overwritten with `0xFF`** - and it matched too. Nothing reads
+that archive during the attract loop, so the test could not have told a working
+build from a destroyed one. Real power needed `--demo --sav` to reach content
+that uses it; there `wreck` dies with CPU mode `Und` and a blank screen.
+**Before believing a passing test, break the thing on purpose and check the
+test notices.**
+
+**A rebuild that was structurally perfect and 41% empty.** With the boot test
+finally able to discriminate, a faithful relocation of the cutscene archive
+froze the opening cutscene. The archive was rebuilt from disassembled
+instructions, and the disassembler stops at the first `0x02` - but a script
+does not end there. Across 229 of 232 consecutive pairs the first terminator
+falls short of the next script's start, by 45,868 bytes in total. Everything
+static still passed, because **the reader and the writer shared the
+assumption**: the archive parsed, the event directory agreed pair for pair,
+both patch formats round-tripped. Extents in this ROM come from pointers -
+they did for the unit lists, the map archive and the message banks, and they do
+here too. The old statistic "199 of 233 slots terminate on `0x02`" was measuring
+where `0x02` bytes sit in the file, since a walk that overran its script just
+continued into the next one. It is gone. **Self-consistency is not
+correctness when one mind wrote both halves.**
 
 **A near-miss invariant is a signpost, not a result.** The first dialogue test
 asked whether each message id fits in its group's own bank: 24.6% violations
