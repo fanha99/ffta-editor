@@ -549,6 +549,89 @@ shuffle lift came from runs of transparent zeros, not from code.
 The archive was found instead by reading the loader, `func_0812237C`, which
 fftadecomp had decompiled all along.
 
+## Writing it back
+
+`tools/build.py` is the inverse of everything above. It works on a copy of the
+ROM in memory and hands back a patch; it never writes to your ROM file.
+
+### Three structures, three strategies
+
+| Structure | Literals pointing at it | Strategy |
+|---|---|---|
+| encounter table `0x0854CD54` | 27 | fixed stride - edit in place |
+| map archive `0x08569104` | 29 | fixed stride - edit in place |
+| cutscene archive `0x089A5D54` | **1** (`0x081223C0`) | rebuild whole, relocate, repoint |
+| story dialogue `0x089C1484` | **1** (`0x08009A88`) | rebuild whole, relocate, repoint |
+| event directory `0x08A19970` | **1** (`0x08009A20`) | rebuild whole, relocate, repoint |
+
+That the three self-relative archives are each reached through exactly one
+literal is what makes arbitrary script and dialogue growth possible: every
+offset inside them is relative to their own base, so the archive can be rebuilt
+anywhere and hooked up by patching one pointer. The two fixed-stride tables are
+referenced from dozens of places, but their records never change size, so there
+is no reason to move them.
+
+### Free space
+
+5,924,516 bytes of `0xFF` filler at `0x08A3991C`. The run stops before
+`0x08FE068C`, where real ARM code resumes, so the arena is bounded well short of
+the end of the ROM. `arena_clear()` asserts the exact thing - every byte of the
+arena is `0xFF` in the source ROM - and refuses to build otherwise.
+
+It deliberately does **not** assert "no pointer in code targets the arena".
+That scan returns 326 hits, but almost all are instruction pairs that merely
+look like pointers: the same scan over equally sized windows covering regions
+that are definitely in use returns 1,080 to 2,061. **326 is the noise floor of
+that test, below its own control**, so it is weak corroboration and is reported
+as such rather than used as a gate.
+
+### Unit lists and an invariant worth preserving
+
+An encounter's unit list hangs off record `+0x04`. Relocating one longer list
+works - and breaks the property that pinned this table in the first place: in
+the original ROM the gap between consecutive unit pointers is exactly
+`count * 0x30` for all 441 pairs, because the lists are packed back to back in
+record order.
+
+Whether the game depends on that is **not established** - every record carries
+an explicit count at `+0x00`, and that is what our reader uses. But a
+whole-archive property that exact is not worth betting against for no gain, so
+`set_units()` only stages a change and `commit_units()` rewrites all 442 lists
+contiguously and repoints all 442 records. `check_layout()` then still passes
+on the modified ROM, and `selftest.py` asserts that it does.
+
+### The compressor
+
+`ffta_lzss.compress()` inverts the decoder command for command. Round-tripped
+against all **162 real tile resources: 162/162 identical**, and the output is
+**within +0.1% of the size the game's own compressor achieved** (2,090,756
+bytes against 2,088,244 for the same 2,811,200 raw bytes), so re-encoded data
+fits in roughly the space it came from. Tile graphics are reached by a
+table-relative offset rather than an absolute pointer, so `set_tiles()` refuses
+rather than silently relocate if a re-encoded stream grows.
+
+### Patches
+
+`tools/patch.py` writes IPS and BPS, each paired with an applier. `verify()`
+builds the patch, applies it to the source and byte-compares; nothing is
+returned unverified.
+
+Prefer **BPS**: it stores CRC32s of the source ROM, the target and the patch, so
+applying it to the wrong file fails loudly. IPS has no checksums, cannot address
+past 16 MiB, and cannot represent truncation - `make_ips()` raises on all three
+rather than emit a patch that would be wrong.
+
+### What is verified, and what is not
+
+`tools/selftest.py` makes real edits, emits both formats, then re-reads the
+**modified** ROM with the same readers that validated the original, following
+the same pointer literals the game follows. All checks pass.
+
+**None of this has been run on hardware or in an emulator.** Round-tripping
+through our own decoders shows the structures are internally consistent; it
+does not show the game accepts them. That is the one claim this project cannot
+make from static analysis, and it is the obvious next step.
+
 ## Still undecoded
 
 Gameplay data:

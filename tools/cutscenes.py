@@ -127,6 +127,20 @@ EVENTS = 0x08A19970
 OPCODES = 0x083A7EE4
 END = 0x02
 
+# The one literal each base is reached through. Following these instead of the
+# constants means a ROM whose archives have been relocated still reads
+# correctly - and it is what the game itself does.
+ARCHIVE_LITERAL = 0x081223C0
+EVENTS_LITERAL = 0x08009A20
+
+
+def archive_base(rom):
+    return struct.unpack_from('<I', rom, ARCHIVE_LITERAL - B)[0]
+
+
+def events_base(rom):
+    return struct.unpack_from('<I', rom, EVENTS_LITERAL - B)[0]
+
 
 def _u32(rom, a):
     return struct.unpack_from('<I', rom, a - B)[0]
@@ -159,8 +173,10 @@ def slots(rom, base=ARCHIVE):
     return out
 
 
-def events(rom, base=EVENTS, n_groups=None, counts=None):
+def events(rom, base=None, n_groups=None, counts=None):
     """The event directory, skipping the dummy at index 0."""
+    if base is None:
+        base = events_base(rom)
     out = []
     i = 1
     while True:
@@ -212,18 +228,20 @@ def resolve_message(rom, group_bank, shared_bank, msg_id):
     return group_bank, msg_id
 
 
-def read_archive(rom):
+def read_archive(rom, base=None):
+    if base is None:
+        base = archive_base(rom)
     lengths = opcode_lengths(rom)
-    gs = groups(rom)
+    gs = groups(rom, base)
     counts = [_u32(rom, gb) // 4 for gb in gs]
     out = []
-    for gi, k, addr in slots(rom):
+    for gi, k, addr in slots(rom, base):
         ins, ok = disassemble(rom, addr, lengths)
         out.append({'group': gi, 'script': k, 'addr': '0x%08X' % addr,
                     'ok': ok, 'instructions': ins})
     evts = events(rom, n_groups=len(gs), counts=counts)
     g2b = bank_of_group(rom, evts)
-    shared = rom[EVENTS - B + SHARED_EVENT * 4 + 2]
+    shared = rom[events_base(rom) - B + SHARED_EVENT * 4 + 2]
     for s in out:
         for i in s['instructions']:
             if i['op'] == DIALOGUE:
@@ -242,8 +260,9 @@ if __name__ == '__main__':
     good = [s for s in arc['scripts'] if s['ok']]
     print('opcode table 0x%08X: %d opcodes' % (OPCODES, arc['opcodes']))
     print('archive 0x%08X: %d groups, %d slots, %d real scripts'
-          % (ARCHIVE, arc['groups'], len(arc['scripts']), len(good)))
-    print('event directory 0x%08X: %d entries' % (EVENTS, len(arc['events'])))
+          % (archive_base(rom), arc['groups'], len(arc['scripts']), len(good)))
+    print('event directory 0x%08X: %d entries'
+          % (events_base(rom), len(arc['events'])))
     maps = {}
     for s in good:
         for i in s['instructions']:

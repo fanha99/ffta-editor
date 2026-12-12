@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""The write side: edit FFTA's data and emit a patch.
+
+Read tools/ are in docs/formats.md.  This module is the inverse.  Nothing here
+writes to your ROM file: a RomBuilder works on a copy in memory and hands back
+a patch, so the original stays untouched.
+
+Three kinds of structure, three strategies
+-----------------------------------------
+**Fixed-stride tables, edited in place.**  The encounter table (0x0854CD54, 442
+records of 0x28) and the map archive (0x08569104, 162 records of 0x58) are
+referenced by 27 and 29 separate literals, so relocating them means patching
+every one.  Their records never change size, so there is no reason to: write
+the bytes where they already are.
+
+**Variable-size payloads behind absolute pointers, relocated as a block.**
+An encounter's unit list hangs off record +0x04 as a ROM pointer.  Relocating a
+single longer list works, but it breaks the property that pinned this table in
+the first place: in the original ROM the gap between consecutive unit pointers
+is exactly `count * 0x30` for all 441 pairs, because the lists are packed back
+to back in record order.
+
+Whether the game depends on that is **not established** - every record carries
+an explicit count at +0x00, and that is what our reader uses - but a
+whole-archive property that exact is not worth betting against for no gain.
+So `set_units()` only stages a change, and `commit_units()` rewrites all 442
+lists contiguously into free space and repoints all 442 record pointers, which
+keeps the invariant exactly true.  `check_layout()` from encounters.py then
+still passes on the modified ROM, and selftest.py asserts that it does.
+
+**Self-relative archives, rebuilt whole and relocated.**  The cutscene archive
+(0x089A5D54), the story dialogue archive (0x089C1484) and the event directory
+(0x08A19970) are each referenced from exactly one literal - 0x081223C0,
+0x08009A88 and 0x08009A20.  Every offset inside them is relative to their own
+base, so the whole archive can be rebuilt at a new address and hooked up by
+patching that single pointer.  That is what makes arbitrary script and dialogue
+growth possible at all.
+
+Free space
+----------
+There are 5,924,516 usable bytes of 0xFF filler at 0x08A3991C.  The run ends
+before 0x08FE068C, where real ARM code resumes, so the arena is bounded well
+short of the end of the ROM.  `arena_clear()` asserts the exact, checkable
+thing: **every byte of the arena is 0xFF in the source ROM**.
+
+It deliberately does *not* assert on "no pointer in the code region targets the
+arena".  Scanning every 4-byte window of the code region for arena-range values
+yields 326 hits, but almost all are instruction pairs that merely look like
+pointers: the same scan over equally sized windows covering regions that are
+definitely in use returns 1,080 to 2,061.  326 is this test's noise floor,
+below the control, so it is weak corroboration and nothing more.
+`arena_reference_estimate()` returns it with that baseline attached, for
+anyone who wants the number without mistaking it for a result.
+
+What is verified, and what is not
+---------------------------------
+`RomBuilder.patch()` builds the patch, applies it to the source, and compares
+byte for byte; it raises rather than return an unverified patch.  `selftest()`
+additionally re-reads the modified ROM with the same readers that validated the
+original and confirms the edits come back.  **None of this has been run on
+hardware or in an emulator.**  Round-tripping through our own decoders says the
+structures are consistent; it does not prove the game accepts them.
+"""
+import hashlib
+import struct
+import sys
+
+from ffta_lzss import compress, decompress
+from patch import verify as _verify_patch
+
+B = 0x08000000
+ROM_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
+
+ENCOUNTERS, ENC_REC, ENC_COUNT, UNIT = 0x0854CD54, 0x28, 442, 0x30
+MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
+ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
+CODE_END = 0x08200000
+
+# archive base -> the single literal that points at it
+RELOCATABLE = {
+    'cutscenes': (0x089A5D54, 0x081223C0),
+    'dialogue':  (0x089C1484, 0x08009A88),
+    'events':    (0x08A19970, 0x08009A20),
+}
+
+
+class RomBuilder:
+    def __init__(self, rom, check_sha1=True):
+        if check_sha1:
+            got = hashlib.sha1(rom).hexdigest()
+            if got != ROM_SHA1:
+                raise ValueError(
+                    "this is not the ROM these offsets were derived from\n"
+                    "  expected SHA-1 %s\n  got          %s" % (ROM_SHA1, got))
+        self.src = bytes(rom)
+        self.buf = bytearray(rom)
+        self._next = ARENA
+        self.log = []
+        self._staged_units = {}
+        self.arena_clear()
+
+    # ------------------------------------------------------------ primitives
+
+    def arena_clear(self):
+        """Every byte of the arena must be 0xFF in the source ROM."""
+        blob = self.src[ARENA - B:ARENA_END - B]
+        if len(blob) != ARENA_END - ARENA:
+            raise AssertionError("the arena runs past the end of the ROM")
+        if blob.count(0xFF) != len(blob):
+            first = next(i for i, c in enumerate(blob) if c != 0xFF)
+            raise AssertionError(
+                "the arena is not empty: 0x%08X is 0x%02X, not 0xFF"
+                % (ARENA + first, blob[first]))
+        return True
+
+    def arena_reference_estimate(self):
+        """Apparent arena pointers in code, with a control. Weak evidence only.
+
+        Returns (hits, control_hits). Most hits are instruction pairs that look
+        like pointers, which is why the control matters: it counts the same way
+        over an equally sized window covering a region known to be in use.
+        """
+        size = ARENA_END - ARENA
+        def count(lo, hi):
+            n = 0
+            for a in range(0x08000000, CODE_END, 4):
+                v = struct.unpack_from('<I', self.buf, a - B)[0]
+                if lo <= v < hi:
+                    n += 1
+            return n
+        return count(ARENA, ARENA_END), count(0x08400000, 0x08400000 + size)
+
+    def write(self, addr, data):
+        o = addr - B
+        if o < 0 or o + len(data) > len(self.buf):
+            raise ValueError("write at 0x%08X is outside the ROM" % addr)
+        if addr < ARENA and addr + len(data) > ARENA:
+            raise ValueError("write at 0x%08X runs into the arena" % addr)
+        self.buf[o:o + len(data)] = data
+        return addr
+
+    def alloc(self, data, align=4):
+        """Copy data into free space and return its address."""
+        a = (self._next + align - 1) // align * align
+        if a + len(data) > ARENA_END:
+            raise ValueError("out of arena space (%d bytes left)"
+                             % (ARENA_END - a))
+        self._next = a + len(data)
+        self.write(a, data)
+        self.log.append(('alloc', a, len(data)))
+        return a
+
+    def u8(self, a):
+        return self.buf[a - B]
+
+    def u16(self, a):
+        return struct.unpack_from('<H', self.buf, a - B)[0]
+
+    def u32(self, a):
+        return struct.unpack_from('<I', self.buf, a - B)[0]
+
+    def set_u8(self, a, v):
+        self.write(a, bytes([v & 0xFF]))
+
+    def set_u16(self, a, v):
+        self.write(a, struct.pack('<H', v & 0xFFFF))
+
+    def set_u32(self, a, v):
+        self.write(a, struct.pack('<I', v & 0xFFFFFFFF))
+
+    def repoint(self, literal_addr, new_value, expect=None):
+        """Rewrite a 32-bit pointer literal, optionally checking the old value."""
+        if expect is not None and self.u32(literal_addr) != expect:
+            raise AssertionError(
+                "literal at 0x%08X is 0x%08X, expected 0x%08X"
+                % (literal_addr, self.u32(literal_addr), expect))
+        self.set_u32(literal_addr, new_value)
+        self.log.append(('repoint', literal_addr, new_value))
+
+    # ------------------------------------------------------------ encounters
+
+    def _enc(self, i):
+        if not 1 <= i <= ENC_COUNT:
+            raise IndexError("encounter %d out of range 1..%d" % (i, ENC_COUNT))
+        return ENCOUNTERS + i * ENC_REC
+
+    def set_map(self, encounter, map_id):
+        """Which battle map this encounter loads. 1..162; 0 means 'no map'."""
+        if not 0 <= map_id <= MAP_COUNT:
+            raise ValueError("map id %d out of range 0..%d" % (map_id, MAP_COUNT))
+        self.set_u8(self._enc(encounter) + 0x02, map_id)
+        self.log.append(('map', encounter, map_id))
+
+    def get_units(self, encounter):
+        r = self._enc(encounter)
+        n = self.u16(r)
+        p = self.u32(r + 0x04)
+        return [bytes(self.buf[p - B + k * UNIT: p - B + (k + 1) * UNIT])
+                for k in range(n)]
+
+    def set_units(self, encounter, units):
+        """Stage a replacement unit list. Call commit_units() to write it."""
+        for u in units:
+            if len(u) != UNIT:
+                raise ValueError("a unit record must be exactly %d bytes" % UNIT)
+        self._enc(encounter)                      # range check
+        self._staged_units[encounter] = [bytes(u) for u in units]
+        self.log.append(('units', encounter, len(units)))
+
+    def commit_units(self):
+        """Rewrite every unit list contiguously and repoint all 442 records.
+
+        Keeps `gap between consecutive unit pointers == count * 0x30` exactly
+        true, which is the invariant that pinned this table. Returns the base
+        address of the new block, or None if nothing was staged.
+        """
+        if not self._staged_units:
+            return None
+        lists = [self._staged_units.get(i) or self.get_units(i)
+                 for i in range(1, ENC_COUNT + 1)]
+        base = self.alloc(b''.join(b''.join(l) for l in lists))
+        off = base
+        for i, l in enumerate(lists, start=1):
+            r = self._enc(i)
+            self.set_u32(r + 0x04, off)
+            self.set_u16(r, len(l))
+            off += len(l) * UNIT
+        self._staged_units = {}
+        self.log.append(('commit_units', base, off - base))
+        return base
+
+    @staticmethod
+    def unit(job, level, x, y, facing, template=None):
+        """A unit record. Pass a template from get_units() to keep its gear."""
+        u = bytearray(template if template else bytes(UNIT))
+        u[0x01], u[0x03] = job & 0xFF, level & 0xFF
+        u[0x05], u[0x06], u[0x07] = x & 0xFF, y & 0xFF, facing & 3
+        return bytes(u)
+
+    # -------------------------------------------------------------- archives
+
+    def rebuild_two_level(self, which, groups, width=4):
+        """Rebuild a self-relative two-level archive and repoint its literal.
+
+        `groups` is a list of lists of bytes objects. Group numbering stays
+        1-based for 'cutscenes', matching func_0812237C.
+        """
+        base, literal = RELOCATABLE[which]
+        pack = {2: '<H', 4: '<I'}[width]
+        bodies = []
+        for scripts in groups:
+            tbl = width * len(scripts)
+            offs, blob = [], bytearray()
+            for s in scripts:
+                offs.append(tbl + len(blob))
+                blob += s
+                while len(blob) % width:
+                    blob.append(0xFF)
+            bodies.append(b''.join(struct.pack(pack, o) for o in offs) + bytes(blob))
+        top = width * len(bodies)
+        offs, blob = [], bytearray()
+        for b in bodies:
+            offs.append(top + len(blob))
+            blob += b
+        archive = b''.join(struct.pack(pack, o) for o in offs) + bytes(blob)
+        addr = self.alloc(archive, align=4)
+        self.repoint(literal, addr, expect=base)
+        self.log.append(('archive', which, addr, len(archive)))
+        return addr
+
+    # ------------------------------------------------------------- resources
+
+    def set_tiles(self, map_index, raw):
+        """Re-compress a map's tile graphics in place, or fail if it got bigger."""
+        rel = self.u32(MAPS + map_index * MAP_REC)
+        o = MAPS + rel
+        typ = self.u8(o)
+        start = o + (8 if typ == 0x22 else 4)
+        _, old_len = decompress(self.buf, start - B)
+        enc = compress(raw)
+        if len(enc) > old_len:
+            raise ValueError(
+                "map %d: re-compressed tiles are %d bytes, the original stream "
+                "is %d; tile data is reached by a table-relative offset, so it "
+                "cannot be relocated without rebuilding the map archive"
+                % (map_index, len(enc), old_len))
+        self.write(start, enc + b'\xFF' * (old_len - len(enc)))
+        self.log.append(('tiles', map_index, len(enc), old_len))
+
+    # ---------------------------------------------------------------- output
+
+    def result(self):
+        if self._staged_units:
+            raise RuntimeError("unit edits are staged; call commit_units() first")
+        return bytes(self.buf)
+
+    def patch(self, fmt='bps', metadata=b''):
+        """Build a patch and verify it reproduces this build exactly."""
+        if self._staged_units:
+            raise RuntimeError("unit edits are staged; call commit_units() first")
+        return _verify_patch(self.src, self.result(), fmt, metadata)
+
+    def summary(self):
+        used = self._next - ARENA
+        return ("%d edit(s); arena used %d of %d bytes (%.2f%%)"
+                % (len(self.log), used, ARENA_END - ARENA,
+                   100.0 * used / (ARENA_END - ARENA)))
+
+
+if __name__ == '__main__':
+    print(__doc__.strip().split('\n')[0])
+    print('import RomBuilder from this module; see selftest.py for a worked edit.')

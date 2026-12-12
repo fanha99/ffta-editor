@@ -30,6 +30,16 @@ python tools/extract_all.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 Each stage prints what it produced and compares against the figures from our
 known-good run, so you can tell immediately whether you got the same thing.
 
+For the write side:
+
+```sh
+python tools/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+```
+
+That makes real edits, emits both patch formats, and re-reads the modified ROM
+with the same readers. It never writes to your ROM. **It does not run the game:
+no edit here has been tested on hardware or in an emulator.**
+
 ## What you get
 
 | Path | Contents |
@@ -64,6 +74,9 @@ the ROM each fact came from.
 | `find_callers.py` | every call site of a ROM function, and the index it passes |
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
+| `build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
+| `patch.py` | **write side** - IPS and BPS writers, each with an applier |
+| `selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
@@ -144,6 +157,28 @@ shuffle lift came from runs of transparent zeros. A control rules out one null
 hypothesis, not every one. The archive was then found in minutes by reading the
 loader `func_0812237C`, which the decompilation had covered all along - the same
 lesson as the map link, learned twice.
+
+**Writing a gate whose own control beats it.** The write side refused to build
+at all, reporting "326 literals point into the arena". The check scanned every
+4-byte window of the code region for values in the arena range - but most of
+those windows are instructions, not literals, and a Thumb instruction pair
+reads as a plausible pointer often enough to swamp the signal. The same scan
+over equally sized windows covering regions that are definitely in use returns
+1,080 to 2,061. **326 was below the test's own control.** The gate is now the
+exact, checkable property - every byte of the arena is `0xFF` in the source ROM
+- and the reference count is reported with its baseline attached instead of
+being asserted on. The habit that caught this is the same one from the
+encounter-to-map link: compute what the test says about data you already know
+the answer for.
+
+**Breaking the invariant that proved the format.** Relocating one encounter's
+unit list made `check_layout()` fail on the modified ROM, because packing the
+lists back to back is what makes consecutive unit-pointer gaps equal
+`count * 0x30` - the very property that pinned the table boundary. Whether the
+game relies on it is still not established; every record carries an explicit
+count. But the fix was cheap, so `commit_units()` rewrites all 442 lists
+contiguously rather than bet on it. **If an invariant was good enough to
+identify the format, treat it as load-bearing until you know otherwise.**
 
 **Concluding "not reachable" from an incomplete call graph.** Searching for the
 dialogue opcode, reverse reachability from the text subsystem returned **zero**
