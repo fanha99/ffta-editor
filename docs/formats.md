@@ -713,6 +713,12 @@ controls separate:
 With the original bytes gone, the only path to a working script is the
 repointed literal, so the relocation is genuinely being followed.
 
+The full ladder, run in one pass (9 images x 3 checkpoints, `--demo --sav`):
+all eight edited images report the original's hashes - `b6fbaf39fbf4e0f3` at
+3,600, `803998bb0acbf883` at 9,000, `0e90ec8658c5268e` at 18,000, DISPCNT
+`1f40`, 140/114/114 distinct colours - while `wreck` sits frozen on
+`d17fc597c1fb9325`, DISPCNT `0740`, one colour, mode `Und`, at all three.
+
 **Still not shown:** that an *edited* script behaves as intended. `moved`
 carries one, but the demo input does not reach it, so it reports the same
 hash as the original - a null result, not a pass.
