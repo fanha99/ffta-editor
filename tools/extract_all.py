@@ -29,6 +29,7 @@ from text import decode as decode_text, pointer_table
 from messages import read_bank, read_archive
 from encounters import read_encounters, check_layout
 from script_vm import opcode_table, SMALL, ENGINE
+from cutscenes import read_archive as read_cutscenes
 
 B = 0x08000000
 TABLE, REC, COUNT = 0x08569104, 0x58, 162
@@ -230,6 +231,27 @@ def main(rom_path):
     check("length of map-select opcode 0x0C", opcode_table(rom, ENGINE)[0x0C][0], 2)
     check("handler of map-select opcode 0x0C",
           '0x%08X' % opcode_table(rom, ENGINE)[0x0C][1], '0x08122D20')
+
+    stage(10, "cutscene script archive")
+    os.makedirs('assets/scripts', exist_ok=True)
+    arc = read_cutscenes(rom)
+    json.dump(arc, open('assets/scripts/cutscenes.json', 'w'), indent=1)
+    good = [s for s in arc['scripts'] if s['ok']]
+    check("script groups", arc['groups'], 62)
+    check("archive slots", len(arc['scripts']), 233)
+    check("scripts terminating on opcode 0x02", len(good), 199)
+    # The event directory must reproduce the two-level walk pair for pair.
+    pairs = [(s['group'], s['script']) for s in arc['scripts']]
+    check("event-directory entries disagreeing with the archive walk",
+          sum(1 for e, p in zip(arc['events'], pairs)
+              if (e['group'], e['script']) != p)
+          + abs(len(arc['events']) - len(pairs)), 0)
+    sel = [int(i['operands'][:2], 16) for s in good
+           for i in s['instructions'] if i['op'] == 0x0C]
+    check("map-select operands outside 0..162", sum(1 for v in sel if v > 162), 0)
+    print(f"    opcode 0x0C used {len(sel)} times, all operands in"
+          f" 0..162, {sel.count(0)} of them 0 (use the encounter's own map)")
+    results['cutscenes'] = (arc['groups'], len(good))
 
     print("\n" + "=" * 62)
     if failures:

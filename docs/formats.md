@@ -389,58 +389,113 @@ how a wrong answer looks when the test has no power.
 
 ## The script engine
 
-There are two opcode tables, both `{u16 length, u32 handler}` per entry, and
-the small one is a red herring.
+There are two engines, both with `{u16 length, u32 handler}` opcode tables. The
+small one is a side show; the large one runs the cutscenes.
 
-| Table | Entries | Interpreter | Archive |
-|---|---|---|---|
-| `0x0836D5A4` | 17 | `func_0800A154` | `0x08A1A908`, ~3.6 KB |
-| `0x083A7EE4` | 114 | not yet located | not yet located |
+| | small VM | cutscene engine |
+|---|---|---|
+| opcode table | `0x0836D5A4`, 17 entries | `0x083A7EE4`, 114 entries |
+| interpreter | `func_0800A154` | not located |
+| loader | `func_0800A10C` | `func_0812237C` |
+| archive | `0x08A1A908`, ~3.6 KB | **`0x089A5D54`**, 62 groups |
+| terminator | opcode `0x00` | opcode `0x02` |
 
-`func_0800A154` is the small interpreter:
+Walk either table by requiring `1 <= length <= 32` and an odd ROM handler
+pointer; the large one runs `0x083A7EE4..0x083A8190`, and a secondary table
+begins immediately at `0x083A8190`. Handlers are called as
+`(r0 = context, r1 = instruction)`. Lengths include the opcode byte.
+
+### The cutscene archive
+
+Two levels, u32 offsets at both, **group numbers 1-based**:
 
 ```c
-opcode = script[position]
-if (opcode == 0) stop
-entry = table[opcode]          // {u16 length, u32 handler}
-handler(context, instruction)
-position += entry.length
+group  = base + u32[base + (group_no - 1) * 4];
+script = group + u32[group + script_no * 4];
 ```
 
-Its context is `{u8 bank; u8 index; s16 position; const u8 *script;}`, resolved
-by `func_0800A10C` from a two-level self-relative archive at `0x08A1A908`:
+A group's script count is implied by its first offset divided by 4 - the same
+self-relative trick the map and text archives use. **62 groups, 233 slots, 199
+real scripts**, mean 266 bytes, longest 841.
 
-```c
-bank   = base + base_u16[bank];
-script = bank + bank_u16[index];
+An **event directory** at `0x08A19970` holds `{u8 group; u8 script; u8 bank;
+u8 zero}` per entry, index 0 a dummy because groups are 1-based. It enumerates
+every `(group, script)` pair in archive order.
+
+`tools/cutscenes.py` reads all of this and dumps `assets/scripts/cutscenes.json`.
+
+### How this was validated
+
+Three checks, none of them a curve fit:
+
+1. **All 227 operands of opcode `0x0C` land in 0..162** - the exact battle-map
+   count - with 0, "use the encounter record's map", the most common single
+   value. For random bytes that is `(163/256)^227`.
+2. **199 of 233 slots terminate on opcode `0x02`.** Of the 34 that do not, 32
+   walk into `0xFF` filler, which is the same unused-slot pattern the dialogue
+   archive shows with 1,471 of its own; the other 2 are group 59, whose table
+   is `[8, 8]` - eight bytes pointing just past itself into group 60. Every
+   slot is accounted for.
+3. **The event directory's 233 entries reproduce the two-level walk exactly and
+   in order.** Two unrelated structures agreeing pair for pair.
+
+### Opcodes identified
+
+| Opcode | Len | Meaning |
+|---|---|---|
+| `0x00` | 4 | jump, target = `length + i16(operand[1..2])`, condition `operand[0]` |
+| `0x01` | 3 | spawn a sub-script at `length + i16(operand[0..1])` |
+| `0x02` | 1 | end; frees `context+8` |
+| `0x0C` | 2 | **select battle map**: 0 = encounter record `+0x02`, else literal |
+| `0x15` | 2 | wait, operand in frames (`0x3C` = 60); the most common opcode |
+| `0x20` | 5 | place an actor (id, position, facing) - inferred from usage |
+| `0x47` | 7 | two u16 fields, a mode and an amount; indexes `0x083A8190` |
+| `0x49` | 2 | decompresses a resource with the FFTA LZSS codec |
+
+A typical script opens by setting up, selecting its map, placing its cast, then
+waiting and spawning sub-scripts:
+
 ```
-
-**The 114-entry table at `0x083A7EE4` is the real cutscene engine**, and it is
-the one that owns the map-select opcode. Walk it by requiring `1 <= length <=
-32` and an odd ROM handler pointer; it runs `0x083A7EE4 .. 0x083A8190`.
-Handlers are called as `(context, instruction)` with the instruction pointer in
-`r1`, the same convention as the small table. Opcode lengths include the
-opcode byte, and relative jumps (opcodes 0x00 and 0x01) compute
-`entry.length + i16(instruction[2..3])`, so a jump offset is measured from the
-end of its own instruction.
-
-**Opcode `0x0C`, length 2 - select the battle map.** `[0x0C, 0x00]` uses the
-current encounter record's map; `[0x0C, n]` forces map `n`. This is the opcode
-a new campaign writes to put a battle on a chosen map.
-
-`tools/script_vm.py` dumps either table and disassembles a script against it.
+1A 80 05 01
+53 01 00
+0C 00              select map 0 -> use the encounter record's own map
+20 0f 53 00 01     place actor
+20 10 63 02 01     place actor
+...
+15 3c              wait 60 frames
+01 0e 00           spawn sub-script
+02                 end
+```
 
 ### Where this stops
 
-The archive for the 114-opcode engine is not located. The small archive at
-`0x08A1A908` is also only half decoded: its bank header is clean (first offset
-16, so 8 banks), but inside a bank the first u16 is *not* the smallest offset,
-so the implied-count trick that works on every other table here fails. Both
-rules tried produce nonsense - 1,546 scripts inside 3.6 KB, 2.3 bytes each, and
-only 52.5% ending on opcode 0. At 3.6 KB it is far too small to hold FFTA's
-scenarios in any case.
+**The opcode that displays dialogue is not identified.** No handler reaches
+`func_08013E9C`, the message entry point, within five calls, so cutscene text
+takes a path we have not traced. The directory's third byte is constant within
+a group, usually equals the group number, and stays inside the story archive's
+63-bank range, so it is probably that group's dialogue bank - **a lead, not a
+fact.** Testing operand fields against per-bank message counts gave nothing:
+bank sizes run from 4 to 1,744 slots, so "the operand fits in the bank" is
+satisfied by almost any small field.
 
-This no longer blocks anything: the encounter-to-map link is closed without it.
+The small archive at `0x08A1A908` is still only half decoded - its bank header
+is clean (first offset 16, so 8 banks), but inside a bank the first u16 is not
+the smallest offset, so the implied-count trick fails there. At 3.6 KB it never
+held the scenarios anyway.
+
+### A wrong turn worth recording
+
+Scanning the whole ROM for byte runs that parse under the 114-opcode table
+pointed confidently at a 396 KB block around `0x08433000`, which fftadecomp
+labels `asset_gfx`. A shuffle control looked encouraging - 70.6% of offsets
+began a 40-instruction parse against 22.5% for the same bytes shuffled. It was
+wrong: the block has **17 distinct byte values, every nibble in 0..3**. It is
+4bpp tile graphics, and that `asset_gfx` label is correct. With 114 of 256
+byte values being valid opcodes, "it parses" is close to vacuous, and the
+shuffle lift came from runs of transparent zeros, not from code.
+
+The archive was found instead by reading the loader, `func_0812237C`, which
+fftadecomp had decompiled all along.
 
 ## Still undecoded
 

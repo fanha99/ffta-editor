@@ -41,6 +41,7 @@ known-good run, so you can tell immediately whether you got the same thing.
 | `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
 | `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
+| `assets/scripts/` | 199 cutscene scripts disassembled, plus the event directory |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/formats.md` documents every format, with the address and the function in
@@ -59,6 +60,7 @@ the ROM each fact came from.
 | `messages.py` | the dialogue archives |
 | `encounters.py` | encounter records and unit placement |
 | `script_vm.py` | both script opcode tables and a script disassembler |
+| `cutscenes.py` | the 62-group cutscene script archive and event directory |
 | `find_callers.py` | every call site of a ROM function, and the index it passes |
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
@@ -131,6 +133,17 @@ baseline.
 pointing into the ~415 KB of dialogue. The archives index messages with **u16
 offsets relative to the archive base**, and the story archive is two-level: u32
 bank offsets, each bank a u16 message table.
+
+**Believing a scan because it had a control.** Hunting the cutscene archive, a
+whole-ROM scan for byte runs that parse under the 114-opcode table pointed at a
+396 KB block, and a shuffle control seemed to back it: 70.6% of offsets started
+a 40-instruction parse, against 22.5% for the same bytes shuffled. The block is
+4bpp tile graphics - **17 distinct byte values, every nibble in 0..3**. With 114
+of 256 byte values being valid opcodes, "it parses" is nearly vacuous, and the
+shuffle lift came from runs of transparent zeros. A control rules out one null
+hypothesis, not every one. The archive was then found in minutes by reading the
+loader `func_0812237C`, which the decompilation had covered all along - the same
+lesson as the map link, learned twice.
 
 Two smaller ones, for completeness: a module named `dis.py` shadows the standard
 library's `dis` and breaks `capstone`'s import; and a probe script that runs at
