@@ -27,7 +27,8 @@ from terrain import grid_of
 from bglayer import layer_buffer
 from text import decode as decode_text, pointer_table
 from messages import read_bank, read_archive
-from encounters import read_encounters
+from encounters import read_encounters, check_layout
+from script_vm import opcode_table, SMALL, ENGINE
 
 B = 0x08000000
 TABLE, REC, COUNT = 0x08569104, 0x58, 162
@@ -196,11 +197,39 @@ def main(rom_path):
     json.dump(encs, open('assets/encounters/encounters.json', 'w'), indent=1)
     withu = [e for e in encs if 'units' in e]
     units = sum(len(e['units']) for e in withu)
-    check("encounter records", len(encs), 441)
-    check("records carrying a unit list", len(withu), 441)
-    check("unit placements", units, 2842)
+    check("encounter records", len(encs), 442)
+    check("records carrying a unit list", len(withu), 442)
+    check("unit placements", units, 2850)
     bad = sum(1 for e in withu for u in e['units'] if u['job_id'] >= len(unit_names))
     check("job ids that index the name table", bad, 0)
+    # The record boundary is pinned by this and nothing else: an earlier
+    # framing of the table was 0x38 off and passed every weaker check.
+    check("unit-pointer gaps != count*0x30", len(check_layout(rom)), 0)
+    # The map link, validated against terrain rather than assumed.
+    on = tot = 0
+    for e in withu:
+        g = grid_of(rom, e['map'] - 1)
+        h = {(x, y) for y in range(16) for x in range(16) if g[(y * 16 + x) * 2]}
+        for u in e['units']:
+            tot += 1
+            on += (u['x'], u['y']) in h
+    check("spawns off the terrain of map field +0x02", tot - on, 1)
+    print(f"    encounter -> map via +0x02: {on:,}/{tot:,} spawns on real"
+          f" terrain ({100.0 * on / tot:.2f}%, chance baseline 89.67%)")
+
+    stage(9, "script engines")
+    for base in (SMALL, ENGINE):
+        table = opcode_table(rom, base)
+        print(f"    opcode table 0x{base:08X}: {len(table)} opcodes")
+        results[f'opcodes_{base:08X}'] = len(table)
+    check("opcodes in the small VM table 0x0836D5A4", len(opcode_table(rom, SMALL)), 17)
+    check("opcodes in the cutscene engine table 0x083A7EE4",
+          len(opcode_table(rom, ENGINE)), 114)
+    # Opcode 0x0C is the map selector; its handler holds the only two writes
+    # to state slot 7 in the ROM.  tools/find_callers.py reproduces that.
+    check("length of map-select opcode 0x0C", opcode_table(rom, ENGINE)[0x0C][0], 2)
+    check("handler of map-select opcode 0x0C",
+          '0x%08X' % opcode_table(rom, ENGINE)[0x0C][1], '0x08122D20')
 
     print("\n" + "=" * 62)
     if failures:

@@ -40,7 +40,7 @@ known-good run, so you can tell immediately whether you got the same thing.
 | `assets/palettes/` | 162 palette sets, BGR555 converted to RGB |
 | `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
-| `assets/encounters/` | 441 encounters, 2,842 placed units with job, level, position, equipment |
+| `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/formats.md` documents every format, with the address and the function in
@@ -58,7 +58,8 @@ the ROM each fact came from.
 | `text.py` | character encoding and the string-pointer tables |
 | `messages.py` | the dialogue archives |
 | `encounters.py` | encounter records and unit placement |
-| `script_vm.py` | the script VM's opcode table and disassembler |
+| `script_vm.py` | both script opcode tables and a script disassembler |
+| `find_callers.py` | every call site of a ROM function, and the index it passes |
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
@@ -96,12 +97,35 @@ made the out-of-range *statistic* slightly worse (3.075% -> 3.727%) while the
 images went from noise to clean terrain. Trusting the number over the picture
 would have reverted a correct fix - render and look.
 
-**Reading a weak statistic as a result.** `+0x1A` of an encounter record spans
-1..162, exactly the battle-map count, and 89.5% of spawn coordinates land on
-occupied terrain of map `+0x1A - 1`. That looked like a finding until we
-computed the baseline: averaged over *all* maps the figure is 85.9%, so the
-lift is 3.6 points. Maps fill ~60% of the grid, so on-terrain is a near-useless
-test. Always compute what chance would give you before believing a percentage.
+**Reading a weak statistic as a result.** An encounter field spanning 1..162 -
+exactly the battle-map count - put 89.5% of spawn coordinates on occupied
+terrain. That looked like a finding until we computed the baseline: averaged
+over *all* maps the figure is 85.9%, so the lift was 3.6 points. Maps fill ~60%
+of the grid, so on-terrain is a near-useless test at that resolution. We
+retracted the claim. Always compute what chance would give you before believing
+a percentage.
+
+**Framing a table 0x28 bytes at a time from the wrong byte.** The same table was
+read from `0x0854CD8C` because a ROM pointer sat at +0x1C there. The real base
+is `0x0854CD54` - fftadecomp's own symbol, which we had dismissed because it
+"gave 0 records" under the wrong field layout. Being 0x38 off meant every record
+straddled a boundary, and it still passed the checks we had, because the fields
+we were comparing happened to shift together. What finally pinned the boundary
+was a check with no slack in it: **the gap between consecutive unit pointers
+must equal `count * 0x30`, and it does, for all 441 consecutive pairs.** Prefer
+one exact invariant over several approximate ones.
+
+**Guessing at a format instead of reading the code that consumes it.** Two
+statistical attempts at the encounter-to-map link failed, and a third attempt
+was going into brute-forcing an archive layout. The link came out in minutes
+from a different angle: scan the ROM for Thumb `BL` pairs targeting the state
+setter, and see which call sites pass index 7. Two do, both in a function
+fftadecomp never decompiled, and reading it gave the answer outright - the map
+is record field `+0x02`, and a cutscene opcode can override it. `find_callers.py`
+is that scan. **fftadecomp being 94.79% matched means the function you want may
+simply not be there; the ROM still has every call site.** The confirming
+statistic came afterwards, and it is not close: 99.96% against an 89.67%
+baseline.
 
 **Expecting 32-bit pointers to the dialogue.** A full-ROM scan found only 35
 pointing into the ~415 KB of dialogue. The archives index messages with **u16

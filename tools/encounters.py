@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
-"""FFTA encounter / unit-placement tables.
+"""FFTA encounter / unit-placement tables, and the encounter -> map link.
 
-441 encounter records of 0x28 bytes at ROM 0x0854CD8C.  (fftadecomp calls this
-g_table_0854CD54 and types it `ScriptRecord`; the records only line up with a
-pointer at +0x1C from 0x0854CD8C, so either the symbol is 0x38 early or the
-table carries a header.)
+442 encounter records of 0x28 bytes at ROM 0x0854CD54.  This is fftadecomp's
+`g_table_0854CD54`, and both the base and the stride are proven from code:
+src/08092784.c declares `extern u8 g_table_0854CD54[][40]`, and the script
+opcode handler at 0x08122D20 indexes it with `idx*40` off a literal 0x0854CD54.
+
+Indices are 1-based.  Record 0 overlaps unrelated coordinate data; the first
+real encounter is index 1 at 0x0854CD7C.  The game's own index comes from
+func_0800A018() -> g_state_020020D0.index.
 
 Encounter record:
-    +0x00  u32   pointer to a list of (u8 x, u8 y) coordinates, or 0
-    +0x0C  u32   pointer to a second coordinate list, or 0
-    +0x18  u16   unit count            - proven: the gap between consecutive
-                                         unit pointers is exactly count * 0x30
-    +0x1A  u16   1..162, purpose unproven (see the note below)
-    +0x1C  u32   pointer to `count` unit records
+    +0x00  u16   unit count
+    +0x02  u8    map id, 1..162 (0 would mean "no map"; never 0 here)
+    +0x04  u32   pointer to `count` unit records
+    +0x10  u32   pointer to a coordinate list, or 0
+    +0x1C  u32   pointer to a second coordinate list, or 0
+
+Coordinate lists are packed back to back in 0x0854BBxx, so a list's length is
+implied by the next pointer in address order - the same trick the map and text
+archives use.
 
 Unit record, 0x30 bytes:
     +0x01  u8    job / unit id, indexes assets/text/units.json directly
@@ -23,11 +30,38 @@ Unit record, 0x30 bytes:
                                     +1 by a 0/1 present flag
     +0x14..+0x25                    18 bytes of ability bitmask
 
-**Not proven:** +0x1A ranges over 1..162, exactly the number of battle maps,
-which is suggestive - but validating spawn coordinates against map +0x1A-1
-beats a chance baseline by only +3.6 points (89.5% vs 85.9%), because maps
-occupy ~60% of the grid and spawns cluster centrally. Treat the map link as an
-open question, not a fact.
+How the map id is proven
+------------------------
+Statistics could not settle this field - see "What we got wrong" in the
+README.  The answer came from code.  Script opcode 0x0C (table 0x083A7EE4,
+handler 0x08122D20, 2 bytes: [0x0C, map]) does:
+
+    if instruction[1] == 0:
+        state[7] = g_table_0854CD54[func_0800A018()][0x02]   # this field
+    else:
+        state[7] = instruction[1]                            # literal override
+    battle_mode = 0x0A
+
+and the battle-setup state machine at src/080241B4.c:82, in mode 0x0A, does:
+
+    func_0801A100(func_080C95A8(7), 0);        # func_080C95A8(7) == state[7]
+
+while func_0801A100 (src/0801A100.c) converts 1-based to 0-based:
+
+    if (index == 0) index = 0xFF;   /* no map */
+    else            index--;
+    data_02007F10.index = index;    /* indexes data_08569104[], the map archive */
+
+So the record supplies a default map, a cutscene script may override it with a
+literal, and the chain into the map archive is closed.  There are exactly two
+writers of state slot 7 in the whole ROM, both in this one handler.
+
+Layout self-check
+-----------------
+read_encounters() asserts that the gap between consecutive unit pointers is
+exactly count * 0x30.  That holds for all 441 consecutive pairs with no
+exceptions, which is what pins the record boundary: an earlier framing of this
+table was 0x38 off and still passed weaker checks.
 """
 import json
 import os
@@ -35,14 +69,19 @@ import struct
 import sys
 
 B = 0x08000000
-TABLE = 0x0854CD8C
+TABLE = 0x0854CD54
 REC = 0x28
-COUNT = 441
+FIRST = 1
+COUNT = 442
 UNIT = 0x30
 
 
-def _ptr(rom, off):
-    v = struct.unpack_from('<I', rom, off)[0]
+def _u16(rom, a):
+    return struct.unpack_from('<H', rom, a - B)[0]
+
+
+def _ptr(rom, a):
+    v = struct.unpack_from('<I', rom, a - B)[0]
     return v if 0x08000000 <= v < 0x09000000 else 0
 
 
@@ -60,34 +99,56 @@ def read_unit(buf):
     }
 
 
-def coord_list(rom, addr, n):
-    o = addr - B
+def coord_list(rom, addr, end):
+    """Coordinates from addr up to end (exclusive), as [x, y] pairs."""
     out = []
-    for k in range(n):
-        x, y = rom[o + k * 2], rom[o + k * 2 + 1]
+    for a in range(addr, end, 2):
+        x, y = rom[a - B], rom[a - B + 1]
         if x > 15 or y > 15:
             break
         out.append([x, y])
     return out
 
 
+def check_layout(rom):
+    """The gap between consecutive unit pointers must be count * 0x30."""
+    bad = []
+    for i in range(FIRST, COUNT):
+        cnt = _u16(rom, TABLE + i * REC)
+        gap = _ptr(rom, TABLE + (i + 1) * REC + 4) - _ptr(rom, TABLE + i * REC + 4)
+        if gap != cnt * UNIT:
+            bad.append(i)
+    return bad
+
+
 def read_encounters(rom, names=None):
+    # Coordinate-list lengths are implied by the next pointer in address order.
+    marks = set()
+    for i in range(FIRST, COUNT + 1):
+        o = TABLE + i * REC
+        for f in (0x10, 0x1C):
+            p = _ptr(rom, o + f)
+            if p:
+                marks.add(p)
+    marks = sorted(marks)
+    nxt = {p: marks[k + 1] for k, p in enumerate(marks[:-1])}
+    nxt[marks[-1]] = marks[-1] + 2
+
     out = []
-    for i in range(COUNT):
-        o = TABLE - B + i * REC
-        pU = _ptr(rom, o + 0x1C)
-        cnt = struct.unpack_from('<H', rom, o + 0x18)[0]
+    for i in range(FIRST, COUNT + 1):
+        o = TABLE + i * REC
+        cnt = _u16(rom, o)
+        pU = _ptr(rom, o + 0x04)
         rec = {
             'index': i,
             'unit_count': cnt,
-            'field_1A': struct.unpack_from('<H', rom, o + 0x1A)[0],
-            'units_addr': f'0x{pU:08X}' if pU else None,
+            'map': rom[o - B + 0x02],
+            'units_addr': '0x%08X' % pU if pU else None,
         }
-        pA, pB = _ptr(rom, o), _ptr(rom, o + 0x0C)
-        if pA:
-            rec['coords_a'] = coord_list(rom, pA, 32)
-        if pB:
-            rec['coords_b'] = coord_list(rom, pB, 32)
+        for f, key in ((0x10, 'coords_a'), (0x1C, 'coords_b')):
+            p = _ptr(rom, o + f)
+            if p:
+                rec[key] = coord_list(rom, p, nxt[p])
         if pU and 0 < cnt <= 64:
             units = []
             for k in range(cnt):
@@ -102,6 +163,11 @@ def read_encounters(rom, names=None):
 
 if __name__ == '__main__':
     rom = open(sys.argv[1], 'rb').read()
+    bad = check_layout(rom)
+    print('layout self-check: %d/%d consecutive unit-pointer gaps == count*0x30'
+          % (COUNT - FIRST - len(bad), COUNT - FIRST))
+    if bad:
+        print('  MISMATCHED at records:', bad[:20])
     names = None
     if os.path.exists('assets/text/units.json'):
         names = json.load(open('assets/text/units.json'))['strings']
@@ -110,11 +176,15 @@ if __name__ == '__main__':
     json.dump(encs, open('assets/encounters/encounters.json', 'w'), indent=1)
     withu = [e for e in encs if 'units' in e]
     total = sum(len(e['units']) for e in withu)
-    print(f"encounters: {len(encs)}   with a unit list: {len(withu)}")
-    print(f"units: {total:,}")
-    print(f"-> assets/encounters/encounters.json")
+    maps = sorted({e['map'] for e in encs})
+    print('encounters: %d   with a unit list: %d' % (len(encs), len(withu)))
+    print('units: %d' % total)
+    print('maps referenced: %d distinct, range %d..%d'
+          % (len(maps), maps[0], maps[-1]))
+    print('-> assets/encounters/encounters.json')
     e = withu[0]
-    print(f"\nencounter {e['index']}: {e['unit_count']} units")
+    print('\nencounter %d: %d units on map %d'
+          % (e['index'], e['unit_count'], e['map']))
     for u in e['units'][:5]:
-        print(f"   {u.get('job', u['job_id'])!r:16s} lv{u['level']:3d} "
-              f"at ({u['x']},{u['y']}) facing {u['facing']}")
+        print('   %-16r lv%3d at (%d,%d) facing %d'
+              % (u.get('job', u['job_id']), u['level'], u['x'], u['y'], u['facing']))
