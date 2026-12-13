@@ -34,6 +34,28 @@ sys.path.insert(0, __file__.rsplit('\\', 1)[0].rsplit('/', 1)[0])
 from ffta_lzss import decompress
 from text import char
 
+#: The full glyph table lives in textcodec, which imports this module for
+#: CONTROL and expand_format1, so it cannot be bound here at import time.
+_CHARS = None
+
+
+def glyph(index):
+    """Glyph index -> character, over the whole font, not just the Latin part.
+
+    `text.char` covers A-Z, a-z, 0-9 and six punctuation marks, which is all
+    the mission and clan name tables need. A story message also uses the
+    brackets, the ellipsis, the colon, the quotes and - in the Japanese lines
+    that survived into the US cartridge - kana and kanji. Rendering with the
+    short table left 992 of 3,108 messages peppered with {XX} escapes and the
+    docs called those unidentified control bytes. They were neither: every
+    one of the 14,214 was a glyph textcodec already named.
+    """
+    global _CHARS
+    if _CHARS is None:
+        import textcodec
+        _CHARS = textcodec.CHARS
+    return _CHARS.get(index, char(index))
+
 B = 0x08000000
 MAX_ENTRIES = 4096
 SENTINEL = 0xFFFF
@@ -98,10 +120,14 @@ def render(buf):
         b = buf[i]
         if b == 0x00:
             break
-        if b == 0x80:
+        if 0x80 <= b <= 0x8F:
+            # A glyph index is 15 bits: the low nibble of this byte is its
+            # high half. 0x80 0x12 is glyph 0x12 and 0x81 0x23 is 0x123,
+            # which is where the kanji start - reading only 0x80 dropped
+            # every one of them on the floor as a stray byte.
             if i + 1 >= n:
                 break
-            out.append(char(buf[i + 1]))
+            out.append(glyph(((b & 0x0F) << 8) | buf[i + 1]))
             i += 2
         elif b == 0x40:
             if i + 1 >= n:

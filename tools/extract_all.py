@@ -194,6 +194,28 @@ def main(rom_path):
               f"  -> assets/text/dialogue_{name}.json")
         results[f'dialogue_{name}'] = (len(real), good)
 
+    # A glyph index is 15 bits wide, so reading only 0x80 as a glyph lead
+    # byte dropped every kana and kanji. These two counts are what that cost
+    # and what fixing it bought; bank 61 is the known-bad one, and all eight
+    # messages that still carry a stray byte are in it.
+    import re as _re
+    esc = _re.compile(r'\{[0-9A-F]{2}\}')
+    stray = _re.compile(r'<[0-9A-F]{2}>')
+    nesc = nstray = nb61 = 0
+    for b in banks_story:
+        for m in b.get('messages', []):
+            t = m.get('text')
+            if not isinstance(t, str):
+                continue
+            if esc.search(t):
+                nesc += 1
+            if stray.search(t):
+                nstray += 1
+                nb61 += b['bank'] == 61
+    check("story messages showing an unknown glyph", nesc, 0)
+    check("story messages showing a stray byte", nstray, 8)
+    check("of those, the ones in the known-bad bank 61", nb61, 8)
+
     stage(8, "encounters and unit placement")
     os.makedirs('assets/encounters', exist_ok=True)
     unit_names = json.load(open('assets/text/units.json'))['strings']

@@ -266,10 +266,25 @@ of message, `@<` / `@>` kerning, `@r` substitute a name, `@%` a counted insert.
 This is where the raw `0x40 0x73` and `0x40 0x61 0x40 0x63` byte pairs we first
 saw come from - `0x40` is literally `@`.
 
-**3,423 distinct story messages** (plus 1,471 unused table slots that repeat an
-earlier offset), of which 1,997 render with no unknown codes. The rest still
-carry control bytes we have not identified. From bank 1, the opening snowball
-fight:
+**4,492 distinct story messages** (plus 402 unused table slots that repeat an
+earlier offset). Of the 3,108 that render, **3,100 come out with no unknown
+code at all**: 2,173 in Latin script and 927 in Japanese, which is kana and
+kanji that survived into the US cartridge rather than a decoding fault. The
+eight that still show a stray byte are all in bank 61, the bank that is junk
+for other reasons too.
+
+It did not read that way until recently, and the reason is worth keeping.
+"About 42% of story messages carry control bytes we have not identified" is
+what this file used to say, and it was wrong twice: they were not control
+bytes, and they were not unidentified. `tools/messages.py` rendered a glyph
+by reading `0x80 <code>` only, while a glyph index is fifteen bits wide - see
+"Sixteen glyph banks, not two" immediately below, which this same file had
+already worked out and `tools/textcodec.py` had already implemented. Every
+one of the 14,214 escapes was a glyph `textcodec.CHARS` could name. One stale
+renderer and one stale line in a to-do list made a solved thing look open for
+as long as nobody measured it.
+
+From bank 1, the opening snowball fight:
 
 ```
 Aww, man! \nWhy do I get stuck\non the weak team?@p@c...
@@ -1777,8 +1792,6 @@ Graphics:
 
 Text and script:
 
-- about 42% of story messages carry control bytes we have not identified, so
-  they render with gaps
 - bank 61 of the story archive: reached as a message bank by 20 dialogue
   instructions, decodes as nothing. Copied verbatim, never rebuilt
 - 31 of 213 script extents desynchronise under our instruction walk; they
