@@ -115,6 +115,23 @@ Moving it is the first step towards a table that can gain a slot, because
                the opening battle loads changes, the repointed table is the
                one being read.
 
+The map archive is the same ladder, and it had to wait for its record fields
+to be classified: 16 of the 22 words in a record are offsets from the table
+base, so moving the table means rewriting them, and rewriting a word whose
+meaning is unknown is a guess.  tools/mapfields.py settled all 22, and the
+tuple handed to relocate_table is computed from that classifier rather than
+written out here, so the two cannot drift apart.
+
+  maptabwreck  CONTROL: map records 1..162 overwritten with 0xFF where they
+               sit, nothing relocated.  The archive is read at boot, so this
+               must break; if it plays normally the two below prove nothing.
+  maptab       the archive copied to free space, all 29 pointers repointed,
+               the 16 base-relative words of every record adjusted by the
+               move, the original wiped.  Must play exactly as it shipped.
+  maptabgrow   the same, plus 4 appended records.  Nothing references them,
+               so this must also play identically - which is what row 13b
+               needs before a campaign can add a map.
+
 Run:  python tools/make_mod.py "path/to/rom.gba" OUTDIR [variant ...]
 
 Writes OUTDIR/<variant>.gba and, for each one that differs, OUTDIR/<variant>.bps
@@ -146,7 +163,8 @@ ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'textnull', 'text', 'scriptnull', 'script',
          'scriptgrow0', 'scriptgrow',
          'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow', 'dlgpack',
-         'enctabwreck', 'enctab', 'enctabgrow', 'enctabmap']
+         'enctabwreck', 'enctab', 'enctabgrow', 'enctabmap',
+         'maptabwreck', 'maptab', 'maptabgrow', 'maptabnowipe']
 
 # The opening snowball fight: group 1 script 0, and what the 3,600-frame
 # checkpoint is looking at.  Editing anything else would be invisible there.
@@ -384,6 +402,7 @@ def _longer_line(rom, pack=False):
             len(body))
 
 
+MAPTAB_EXTRA = 4            # records appended by maptabgrow
 ENCTAB_EXTRA = 8            # records appended by enctabgrow
 ENCTAB_ENC = 1              # the encounter enctabmap retargets
 ENCTAB_MAP = 51
@@ -433,10 +452,62 @@ def _enctab(b, rom, variant):
     return notes
 
 
+def _maptab(b, rom, variant):
+    """The map archive moved, grown, or wiped where it sits.
+
+    The `relative` tuple is derived from tools/mapfields.py, not spelled out
+    again: build.py refuses a maps relocation without one, and the only
+    defensible source for it is the classifier that measured it.
+    """
+    import mapfields
+    from build import MAP_REC, TABLES
+    spec = TABLES['maps']
+    base, stride = spec['base'], spec['stride']
+    notes = []
+    if variant == 'maptabwreck':
+        lo = base + stride * spec['wipe_from']
+        size = stride * (spec['records'] - spec['wipe_from'])
+        b.write(lo, b'\xFF' * size)
+        notes.append('CONTROL: map records 1..%d wiped at 0x%08X (%d bytes), '
+                     'nothing relocated'
+                     % (spec['records'] - 1, lo, size))
+        return notes
+    _, verdicts, _ = mapfields.summary(rom)
+    rel = mapfields.rewrite_set(verdicts)
+    extra = []
+    if variant == 'maptabgrow':
+        tmpl = rom[base - B + MAP_REC:base - B + 2 * MAP_REC]
+        extra = [tmpl] * MAPTAB_EXTRA
+    at, rep = b.relocate_table('maps', extra=extra, relative=rel,
+                               wipe=variant != 'maptabnowipe')
+    notes.append('map archive rebuilt at 0x%08X: %d records, %d bytes, %d '
+                 'pointer(s) repointed (%d to the base, %d into it)'
+                 % (at, rep['records'], rep['bytes'], rep['pointers'],
+                    rep['at_base'], rep['inside']))
+    notes.append('%d of the 22 words in each record adjusted by the move: %s'
+                 % (len(rel), ' '.join('0x%02X' % f for f in rel)))
+    if variant == 'maptabnowipe':
+        notes.append('DIAGNOSTIC: the original is left intact, so this tells '
+                     'a relocation that is wrong apart from the wipe from a '
+                     'relocation the game simply ignores')
+    else:
+        notes.append('CONTROL: records 1..%d wiped at the old address, so the '
+                     'repointed pointers are the only path to a map'
+                     % (spec['records'] - 1))
+    if extra:
+        notes.append('%d record(s) appended, cloned from map 1; nothing '
+                     'references them, so the game must not notice'
+                     % len(extra))
+    return notes
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant.startswith('maptab'):
+        notes = _maptab(b, rom, variant)
+        return b.result(), notes
     if variant.startswith('enctab'):
         # notes first: the edits happen inside _enctab, and a tuple evaluates
         # left to right, so `return b.result(), _enctab(...)` snapshots the
