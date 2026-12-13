@@ -29,7 +29,7 @@ Last updated 2026-12-13.
 | 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
 | 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
 | 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
-| 13b | Add a new **map** slot | **unblocked, not yet built** - all 22 record words classified, 0 ambiguous | `mapfields.py` |
+| 13b | Add a new **map** slot | **blocked again** - fields classified, but the relocation is ignored and the game reads the old table | `mapfields.py`, `make_mod.py` |
 | 13c | Make the game *reach* a new slot | **traced, not built** - the whole write path is known; what is missing is a record that names the slot | `encchain.py`, `whowrites.py` |
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
@@ -129,11 +129,29 @@ In rough order of how much they block a campaign:
    search: what structure carries the `u16 +0xA4` that picks the record, and
    what `func_08036350` does to the progress byte at 0x02001F69. A 443rd
    encounter needs a record pointing at it, and nothing yet writes a record.
-2. **The map archive has not been moved yet** (row 13b). Its fields are now
-   classified, with a decoy-table control behind every verdict, so
-   `relocate_table('maps')` can be given its `relative` tuple - but no image
-   has been built or boot-tested, and until a wipe control proves the test
-   could fail, "it would work" is not a claim this file makes.
+2. **The map archive cannot be moved** (row 13b). Its 22 record words are
+   classified with 0 ambiguous, and the arithmetic of a move is exact - 1020
+   of 1020 rewritten words resolve to the byte they named before. The move
+   still does not take. `maptab` relocates the records, repoints all 29
+   pointers and wipes the original, and it lands on the *same frame hash as
+   the wipe control*: the map is gone, flat green under the portrait and the
+   dialogue box. `maptabnowipe`, which relocates and repoints but leaves the
+   original intact, is byte-identical to the unmodified ROM. Those two
+   together say the game reads the **old** records and the relocation is
+   ignored, which is the failure this file has warned about all along.
+
+   What that rules out: a missed pointer is not the explanation in the
+   obvious form, because no 4-aligned word anywhere in the 16 MiB holds an
+   address inside the table beyond the 29, and all 29 are repointed in the
+   image. The address must be reached some other way. It also means the
+   relocated copy has never been read, so nothing is known about whether its
+   offsets - which have to reach backwards to data left behind, as huge
+   unsigned values that only work if the add wraps at 32 bits - would work
+   at all. The archive is one self-relative block of records *and* data,
+   0x08569104 to about 0x08698330, 1.18 MiB; moving the whole block would
+   leave every offset correct without touching one, and is the next thing
+   to try.
+
 3. **Insertion in the middle of a script is refused** (row 12). Jump operands
    are distances from their own instruction, and there is no label pass, so
    an insertion silently retargets every jump spanning it. Appending and
