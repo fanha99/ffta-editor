@@ -300,7 +300,7 @@ def main(rom_path):
                 if any(t[0] == 'glyph' for t in e['tokens'])
                 and all(t[1] in tc.CHARS
                         for t in e['tokens'] if t[0] == 'glyph'))
-    check("messages whose every glyph has a name", named, 1925)
+    check("messages whose every glyph has a name", named, 2306)
     os.makedirs("assets/text", exist_ok=True)
     from dialogue import dump as dump_dialogue
     dump_dialogue(rom, "assets/text/dialogue.txt")

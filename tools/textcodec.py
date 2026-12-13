@@ -36,11 +36,12 @@ else is explicit:
     {0:3A}                             a bank-0 glyph we cannot yet name
     @0                                 the 0x00 terminator
 
-Only 68 of the 210 bank-0 glyphs in use come with names from text.char, plus
-four more read off their context (see INFERRED); the rest appear as {bank:code}
-escapes.  That is ugly but lossless: naming the remainder means rendering the
-font and reading the characters off it, which is a separate job and does not
-block writing dialogue.
+Most glyphs now have a character, because the font itself was rendered and
+read (tools/font.py).  Bank 0 turns out to be a Japanese font with Latin added:
+hiragana, katakana, punctuation, digits, then A-Z and a-z.  Kanji start at
+0x123.  Anything still unnamed appears as a {bank:code} escape, which is ugly
+but lossless, so a message can be carried through the file and back without
+understanding every glyph in it.
 """
 import sys
 import os
@@ -157,26 +158,75 @@ def untokens(toks):
 
 # ------------------------------------------------------------ textual form
 
-#: glyph index -> character.  text.char names the letters, digits and six
-#: punctuation marks; the rest below were read off their context in otherwise
-#: fully readable messages, which is weaker evidence than rendering the font
-#: and is marked as such.  Getting one wrong costs nothing but a wrong-looking
-#: character in the dump - the escape it replaces was already lossless, and
-#: the round-trip test still has to pass either way.
+#: glyph index -> character, read off the font itself (tools/font.py).
+#:
+#: The font settled what context could only guess, and overturned one guess.
+#: `text.char` maps 0x30..0x39 to the digits '0'..'9' - a frequency-analysis
+#: result that happened to look like ASCII. Rendering those ten glyphs shows
+#: hiragana (pa hi bi pi fu bu pu he be pe), and `func_080142DC` builds numbers
+#: out of glyphs 0x118..0x121 instead. 52 glyphs of dialogue were decoding as
+#: digits that are nothing of the kind, so that mapping is dropped here.
+#:
+#: Bank 0 is a Japanese font with Latin bolted on: 81 hiragana at 0x00..0x50,
+#: the same 81 katakana at 0x51..0xA1 (both in JIS order, minus the archaic
+#: wi and we), punctuation, the digits at 0xA6..0xAF, then A-Z and a-z where
+#: text.char already had them. Kanji begin at 0x123 and run to the end.
+HIRAGANA = 'ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわをん'
+KATAKANA = 'ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヲン'
+
+#: read off the rendered sheets; the ordering was predicted first and then
+#: checked at 0x3D, 0x47, 0x50, 0x51, 0x5B, 0x98 and 0xA1, which all agree
+FONT = {}
+for _i, _c in enumerate(HIRAGANA):
+    FONT[_i] = _c
+for _i, _c in enumerate(KATAKANA):
+    FONT[0x51 + _i] = _c
+FONT.update({
+    0x0A2: '\u30f4',   # vu - a katakana, width 11 like the rest of them
+    0x0A3: '\u3001',   # ideographic comma, distinct from 0xEC
+    0x0A4: '\u3002',   # ideographic full stop, distinct from 0xE4
+    0x0A5: '\u30fc',   # long vowel mark
+    0x0E5: '\u300c',   # opening corner bracket
+    0x0E6: '\u300d',   # closing corner bracket
+    0x0E9: '\u2026',   # three dots on the baseline
+    0x0EE: ':',        # NOT an ellipsis: "let me explain:" / "I ask again:"
+    0x0F1: '/',        # "Turn attack name display ... ON/OFF."
+    0x0F6: '"',        # always paired: "little girls" who can kick
+    0x0F7: '(',        # "...never mind. (Ritz and ...)"
+    0x0F8: ')',        # "...this is over?)"
+    0x0FB: '[',
+    0x0FC: ']',
+    0x109: '*',        # always paired: No problem! *hick* I feel great!
+    0x0ED: '\u30fb',   # centre dot: SENTO . IVARIISU  (Saint Ivalice)
+    0x0F2: '\uff5e',   # wave dash, width 11: hidoi kupo ~~~ !!
+})
+#: kanji, read off the rendered sheet.  Only the ones whose shape is
+#: unambiguous at 16x16; two more in the top twelve by use are left as escapes
+#: because 618 and 628 could each be one of a couple of characters and a wrong
+#: guess buys nothing.  They appear only in Japanese text that survived in the
+#: US cartridge - development cut labels and untranslated lines - so none of
+#: this is needed to write an English campaign; it just makes the dump legible.
+FONT.update({
+    0x9F2: '\u756a',   # ban   - KATTO BANGOU 001, "cut number 001"
+    0x512: '\u53f7',   # gou
+    0x1AA: '\u524d',   # mae
+    0x670: '\u52dd',   # shou  - with 0xBAD below: shouri, victory
+    0xBAD: '\u5229',   # ri
+    0x667: '\u52a9',   # jo
+    0x16F: '\u6570',   # suu
+    0x2D0: '\u89e3',   # kai   - with 0xABD below: kaihou, liberation
+    0xABD: '\u653e',   # hou
+    0x1D3: '\u4f8d',   # samurai, a job class
+})
+for _i in range(10):
+    FONT[0x0A6 + _i] = chr(ord('0') + _i)
+
 CHARS = {}
 for _i in range(0x100):
     _ch = glyph_char(_i)
-    if not _ch.startswith('{'):
+    if not _ch.startswith('{') and not 0x30 <= _i <= 0x39:
         CHARS[_i] = _ch
-
-#: inferred from context, with the message that shows it
-INFERRED = {
-    0x0F6: '"',    # paired, 132 uses:  I know some "little girls" who can kick
-    0x0F1: '/',    # 3 uses:            Turn attack name display ... ON/OFF.
-    0x0EE: '\u2026',   # 3 uses:            I ask again...  /  let me explain...
-    0x109: '*',    # paired, 14 uses:   No problem! *hick* I feel great!
-}
-CHARS.update(INFERRED)
+CHARS.update(FONT)
 CODES = {v: k for k, v in CHARS.items()}
 assert len(CODES) == len(CHARS), 'two glyph codes claim the same character'
 assert not (set(CHARS.values()) & set('@{}')), 'a glyph collides with an escape'

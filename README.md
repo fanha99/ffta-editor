@@ -106,6 +106,7 @@ the ROM each fact came from.
 | `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
 | `boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
 | `ppm2png.py` | converts a `recomp frames` capture to PNG |
+| `font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
@@ -240,6 +241,25 @@ build from a destroyed one. Real power needed `--demo --sav` to reach content
 that uses it; there `wreck` dies with CPU mode `Und` and a blank screen.
 **Before believing a passing test, break the thing on purpose and check the
 test notices.**
+
+**A mapping that looked like ASCII and wasn't.** `text.char` put the digits
+`0`-`9` at codes `0x30`-`0x39`, recovered by frequency analysis. It survived
+every check for months because it is *almost* right - the letters around it
+are correct, and nothing downstream could tell a digit from a kana. Rendering
+the font settled it: those ten glyphs are hiragana, the real digits are at
+`0xA6`-`0xAF` immediately before `A`, and the ROM's own number formatter
+(`func_080142DC`) builds numbers from a third range again. 52 glyphs of
+dialogue had been decoding as digits that are nothing of the kind.
+**A result that matches a familiar pattern is the one to re-derive, not the
+one to trust** - ASCII-looking offsets are exactly where a plausible wrong
+answer hides.
+
+**Three of four guesses survived.** Four glyphs had been named from their
+context in otherwise readable sentences, and marked as inferred because that is
+weaker than looking. When the font was rendered, `"` and `/` and `*` were
+right and the ellipsis was a colon. That is roughly the hit rate context
+deserves, and the reason to write down *how* a fact was established next to the
+fact.
 
 **Stray bytes that were the format.** The dialogue reader knew glyph banks
 `0x80` and `0x81` and treated `0x82..0x8F` as stray bytes to step over. Stepping

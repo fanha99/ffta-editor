@@ -153,7 +153,7 @@ def main(path):
             named += 1
     check('entries where loads(dumps(x)) != x', len(off), 0)
     check('entries round-tripped through the textual form', len(good), 2892)
-    check('entries whose every glyph has a name', named, 1925)
+    check('entries whose every glyph has a name', named, 2306)
     check('entries with no glyphs at all',
           sum(1 for e in good
               if not any(t[0] == 'glyph' for t in e['tokens'])), 29)

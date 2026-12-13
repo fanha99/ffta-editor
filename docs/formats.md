@@ -383,6 +383,88 @@ things measured here have to be handled first, and none of them is guesswork:
 Until that is done and boot-tested, edits must keep their length, and
 `dialogue.py` says so rather than silently truncating.
 
+### The font
+
+`tools/font.py`. Found by reading the consumer, not by scanning for
+tile-shaped bytes - `func_0801344C` is four lines long and gives up both
+addresses at once:
+
+```c
+const u8 data_08433330[][128];      /* the glyph bitmaps   */
+const u8 data_084966B0[];           /* one width per glyph */
+
+u8 func_0801344C(void *destination, s16 index)
+{
+    data_0836D4BC[0](destination, data_08433330[index], 128);
+    if (g_state_020020D0.mode != 0)
+        return 16;                  /* fixed-width mode    */
+    return data_084966B0[index];
+}
+```
+
+The two addresses check each other: `0x084966B0 - 0x08433330 = 0x63380`,
+exactly 3,175 glyphs of 128 bytes with nothing left over, and the highest index
+any message uses is `0xC28` - inside that range and close to its end. Every
+width is 3..12, none zero and none above the 16 the fixed-width path returns.
+Uncompressed, so glyph *n* is simply at `0x08433330 + n * 128`.
+
+The arrangement is two 8x16 halves, not one 16-wide raster, because that is how
+the 128 bytes reach VRAM: bytes 0..63 are the left eight columns, four per row,
+low nibble leftmost, and 64..127 the right. Reading it as one 16-wide raster
+draws every glyph twice side by side - a Latin glyph is at most 8 wide, so its
+right half is zero and the mistake shows up as clean duplication rather than
+noise. Only four of the sixteen 4bpp levels are used; drawing all non-zero
+levels as solid ink turns a kana into an unreadable blob.
+
+### What the font says
+
+Bank 0 is a **Japanese font with Latin bolted on**:
+
+| Range | Contents |
+|---|---|
+| `0x00`-`0x50` | 81 hiragana, JIS order, minus the archaic wi and we |
+| `0x51`-`0xA1` | the same 81 katakana |
+| `0xA2`-`0xA5` | vu, ideographic comma and stop, long-vowel mark |
+| `0xA6`-`0xAF` | **the digits 0-9** |
+| `0xB0`-`0xE3` | `A`-`Z`, `a`-`z` |
+| `0xE4`-`0xFE` | Latin punctuation |
+| `0x123`+ | kanji, to the end of the 3,175 |
+
+**This overturned a mapping we had been using all along.** `text.char` put
+`0`-`9` at `0x30`-`0x39` - a frequency-analysis result that happens to look
+like ASCII. Those ten glyphs are hiragana (pa hi bi pi fu bu pu he be pe). The
+real digits are at `0xA6`-`0xAF`, immediately before `A`. `func_080142DC`
+agrees from the other direction: it builds numbers with
+`glyph = (digit + 0xE8) | 0x8000`, which lands on `0x118`-`0x121`, a second
+digit set in bank 1. 52 glyphs of dialogue had been decoding as digits that are
+nothing of the kind. The string tables turned out not to use that range at all,
+so no extracted figure moved - but the mapping was wrong either way and is
+fixed in `text.py`.
+
+It also corrected one of the four guesses made from context. `{0:EE}` was read
+as an ellipsis from "I ask again..."; the font shows a **colon**, and "let me
+explain:" reads at least as well. `{0:F6}` = `"` and `{0:F1}` = `/` were right.
+**Three of four context guesses survived contact with the font, which is about
+the hit rate that kind of evidence deserves.**
+
+| | before the font | after |
+|---|---|---|
+| named glyphs | 72 | **257** |
+| unnamed indices in use | 307 | 155 |
+| unnamed glyph *uses* | 18,669 | **1,628** |
+| messages with every glyph named | 1,855 | **2,306** of 2,863 |
+| bank-0 glyphs still unnamed | 141 | **0** |
+
+Everything still unnamed is kanji, and it only appears in Japanese that
+survived in the US cartridge: development cut labels (`KATTO BANGOU 001`, from
+`0x9F2` = ban and `0x512` = gou) and untranslated dialogue, moogle *kupo* and
+all. None of it is in the way of writing an English campaign.
+
+The codec was re-verified after every one of these changes: `loads(dumps(x))`
+still differs on **0** of 2,892 entries, and `textnull.gba` - every uncompressed
+message decoded and encoded straight back - still comes out byte-identical to
+the cartridge.
+
 ### Naming the glyphs
 
 68 glyph names come from `text.char`. Four more were read off their context in
