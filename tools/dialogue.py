@@ -3,6 +3,7 @@
 
     python -I tools/dialogue.py dump  <rom> assets/text/dialogue.txt
     python -I tools/dialogue.py check <rom> assets/text/dialogue.txt
+    python -I tools/dialogue.py apply <rom> assets/text/dialogue.txt out.gba
 
 The file is one record per message:
 
@@ -14,6 +15,14 @@ byte (see textcodec.compact).  Every other entry - format 1, the table slots
 that point into the middle of a message, the 0xFF padding entries - is left
 alone and keeps its original bytes, so a dump-and-rebuild with no edits must
 reproduce the ROM exactly.  `check` is that test.
+
+Edits must keep their length.  A glyph is two bytes whatever it says, so
+substituting characters one for one is free; writing a longer or shorter line
+changes every later offset in its bank and the bank offsets above it, which
+means rebuilding and relocating the archive.  That is a separate job with four
+measured obstacles - see "What the codec does not yet let you do" in
+docs/formats.md.  Until it is done this module refuses a length change rather
+than truncating quietly.
 """
 import os
 import re
@@ -135,6 +144,36 @@ def encode(text, compressed):
     return compress(raw) if compressed else raw
 
 
+def apply(rom, path):
+    """Write the edited text back over the ROM.  Returns (image, report)."""
+    from build import RomBuilder
+    b = RomBuilder(rom)
+    want = load(path)
+    changed = skipped = 0
+    toolong = []
+    for e in editable(rom):
+        key = (e['archive'], e['bank'], e['index'])
+        if key not in want:
+            skipped += 1
+            continue
+        text = want[key]
+        if text == e['text']:
+            continue
+        raw = tc.loads(text)
+        if len(raw) != e['used']:
+            toolong.append((key, e['used'], len(raw)))
+            continue
+        if e['compressed']:
+            # the stored bytes are compressed; an equal-length payload is not
+            # an equal-length *entry*, so this path needs the archive rebuilt
+            toolong.append((key, e['used'], len(raw)))
+            continue
+        b.write(e['addr'] + 2, raw)
+        changed += 1
+    return b.result(), {'changed': changed, 'skipped': skipped,
+                        'rejected': toolong}
+
+
 def main(argv):
     if len(argv) < 3:
         raise SystemExit(__doc__)
@@ -166,6 +205,24 @@ def main(argv):
         for e in wrong[:5]:
             print('   %s %d:%d' % (e['archive'], e['bank'], e['index']))
         return 1 if (bad or wrong) else 0
+    if cmd == 'apply':
+        if len(argv) < 4:
+            raise SystemExit('apply needs an output path')
+        img, rep = apply(rom, argv[2])
+        for key, was, now in rep['rejected'][:10]:
+            print('refused %s %d:%d - %d bytes of text, the entry holds %d'
+                  % (key[0], key[1], key[2], now, was))
+        if rep['rejected']:
+            print('%d edit(s) refused: an edit must keep its length until the '
+                  'archive can be rebuilt (see docs/formats.md).'
+                  % len(rep['rejected']))
+        diff = sum(1 for x, y in zip(rom, img) if x != y)
+        print('%d message(s) rewritten, %d byte(s) differ' % (rep['changed'], diff))
+        if rep['changed']:
+            with open(argv[3], 'wb') as fh:
+                fh.write(img)
+            print('wrote %s' % argv[3])
+        return 1 if rep['rejected'] else 0
     raise SystemExit('unknown command %r' % cmd)
 
 

@@ -323,6 +323,30 @@ wrong or format 1 carries no prose, and we have not settled which. So new
 dialogue is written as format 0, which is proven byte for byte, and format-1
 entries we do not touch keep their original bytes.
 
+### What the codec does not yet let you do
+
+A glyph is two bytes whatever it says, so substituting characters one for one
+cannot change a length and needs nothing moved - that is what `make_mod.py
+text` does, in place, to 1,798 messages. Writing *new* dialogue is a different
+matter: a longer or shorter line changes its entry's length, every later offset
+in its bank, and the bank offsets above that. The archive has to be rebuilt and
+relocated.
+
+The mechanism exists and is proven - the story archive is reached through
+exactly one literal, `0x08009A88`, confirmed to hold `0x089C1484`, and the same
+one-literal relocation is what already works for the cutscene archive. Four
+things measured here have to be handled first, and none of them is guesswork:
+
+| Obstacle | Measured |
+|---|---|
+| Bank offsets are **not monotonic** | out of order at bank indices 1, 37, 42, 44, 55 |
+| A sentinel offset marks unused slots | `0xFFFF` in 65 slots |
+| Per-bank offsets are u16, so a bank cannot exceed 64 KB | largest in-bank offset is `0xFEE0` - one bank has **288 bytes of headroom** |
+| Slot indices are load-bearing | every `0x0F` operand in every script names a slot by index, so slot counts and the 1,471 duplicate slots must survive a rebuild unchanged |
+
+Until that is done and boot-tested, edits must keep their length, and
+`dialogue.py` says so rather than silently truncating.
+
 ### Naming the glyphs
 
 68 glyph names come from `text.char`. Four more were read off their context in
