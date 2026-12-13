@@ -123,8 +123,11 @@ control started at record 1, so it destroyed those graphics and spared record
 same way for a reason unrelated to the records. **A control has to be checked
 for what it actually destroys**, not only for failing.
 
-Not settled: encounter map ids run 1..162 and the records are 0..161, so which
-id reaches an appended record has not been traced.
+Map ids are one-based and records are not: `func_0801A100` turns id 0 into
+0xFF ("no map") and otherwise stores `id - 1` at 0x02007F10, so the first
+appended record, 162, is **map id 163**. `build.set_map` still refuses ids
+above 162. (ffta-composer's notes pointed at the subtraction; verified in the
+disassembly.)
 
 In rough order of how much they block a campaign:
 
