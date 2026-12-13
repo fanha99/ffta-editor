@@ -54,7 +54,7 @@ The two halves are not the same kind of thing, and the encounter data says so
 without being asked:
 
     +2  all 31 name a one-unit encounter, and it is the *same* unit every
-        time - job 2, which is Ice Flan, at level 1
+        time - job 2, which is Soldier, at level 1
     +4  all 30 name a real roster: 26 of five units, 4 of six, all level 0
 
 So +2 is a placeholder and +4 is the battle, which is exactly what the two

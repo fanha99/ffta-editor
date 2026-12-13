@@ -397,3 +397,15 @@ verbatim. Its byte coverage is stuck at 81.06% while its function coverage is
 - Whether **ffta-recomp** will load a modded image, or whether its launch hash
   check rejects one outright. Untested; we have no reason to need it, since
   `recomp frames` takes any image.
+
+## ffta2-editor (FFTA2, Nintendo DS)
+
+Vendored at `vendor/ffta2-editor`; MIT, (c) 2025 Rurusachi. It uses devkitPro's
+`ndstool` to unpack and repack the ROM and parses every game format in Java.
+Jobs, abilities, items and missions are read from data tables; what an effect
+id *does* is game code it never reads, and effect, element and flag names are
+typed in by its author.
+
+Carries over to GBA: the element order (Fire, Wind, Earth, Water, Ice,
+Lightning, Holy, Dark). Does not: charset, string tables, effect numbers, the
+four-field effect slots.

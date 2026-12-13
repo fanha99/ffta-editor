@@ -22,12 +22,12 @@ implied by the next pointer in address order - the same trick the map and text
 archives use.
 
 Unit record, 0x30 bytes:
-    +0x01  u8    job / unit id, indexes assets/text/units.json directly
+    +0x01  u8    job, an index into the job table at 0x08521A14 - *not* a
+                 string id; the job record's u16 at +0 is the name
     +0x03  u8    level, 0..99
     +0x05  u8    x        +0x06  u8    y
     +0x07  u8    facing, 0..3
-    +0x0A/+0x0C/+0x0E/+0x10/+0x12   five equipment slots, each followed at
-                                    +1 by a 0/1 present flag
+    +0x08  u16[5] equipment, item ids, 0 for an empty slot
     +0x14..+0x25                    18 bytes of ability bitmask
 
 Encounter record fields identified so far:
@@ -109,6 +109,9 @@ def _ptr(rom, a):
     return v if 0x08000000 <= v < 0x09000000 else 0
 
 
+JOBS, JOB_REC, JOB_COUNT = 0x08521A14, 0x34, 116
+
+
 def read_unit(buf):
     return {
         'job_id': buf[0x01],
@@ -116,8 +119,7 @@ def read_unit(buf):
         'x': buf[0x05],
         'y': buf[0x06],
         'facing': buf[0x07],
-        'equipment': [buf[0x0A], buf[0x0C], buf[0x0E], buf[0x10], buf[0x12]],
-        'equipped': [buf[0x0B], buf[0x0D], buf[0x0F], buf[0x11], buf[0x13]],
+        'equipment': list(struct.unpack_from('<5H', buf, 0x08)),
         'abilities': buf[0x14:0x26].hex(),
         'kind': buf[0x00],
     }
@@ -179,8 +181,8 @@ def read_encounters(rom, names=None, base=None, count=COUNT):
             units = []
             for k in range(cnt):
                 u = read_unit(rom[pU - B + k * UNIT: pU - B + (k + 1) * UNIT])
-                if names and u['job_id'] < len(names):
-                    u['job'] = names[u['job_id']]
+                if names and u['job_id'] < JOB_COUNT:
+                    u['job'] = names[_u16(rom, JOBS + u['job_id'] * JOB_REC)]
                 units.append(u)
             rec['units'] = units
         out.append(rec)

@@ -43,7 +43,7 @@ need them.
 
 Who uses which set
 ------------------
-    jobs           0x08521A14, 115 records of 0x34: u16 sprite at +0x07,
+    jobs           0x08521A14, 116 records of 0x34: u16 sprite at +0x07,
                    palette at +0x0B (low nibble player, high nibble enemy)
     special units  0x085273D8, 93 records of 0x0E: u16 sprite at +0x04,
                    palette at +0x08
@@ -73,7 +73,7 @@ PALETTE_PTR = 0x080CBA80
 SPECIAL_PALETTE_PTR = 0x080CBBC0
 JOBS = 0x08521A14
 JOB_REC = 0x34
-JOB_COUNT = 0x73
+JOB_COUNT = 0x74
 UNITS = 0x085273D8
 UNIT_REC = 0x0E
 UNIT_COUNT = 0x5E

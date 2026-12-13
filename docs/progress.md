@@ -34,9 +34,9 @@ Last updated 2026-12-13.
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
 
-| 16 | Read jobs | **partly** - table at 0x08521A14 (115 x 0x34) located; only portrait, sprite and palette fields read | `portraits.py`, `sprites.py` |
-| 17 | Read abilities / skills | **not started** - unit records carry an 18-byte ability bitmask at +0x14; the table it indexes has not been found | - |
-| 18 | Read items and equipment | **not started** - unit records carry five equipment slots from +0x0A; no item table yet | - |
+| 16 | Read jobs | **read done** - 116 records: race, stats, growth, resistances, equipment mask, ability range, unlock requirements; writing untested | `jobs.py` |
+| 17 | Read abilities / skills / magic | **read done** - 347 abilities, 209 effects, race learn lists. A new spell from existing effect routines is data; a new effect needs code. Writing untested | `abilities.py` |
+| 18 | Read items and equipment | **partly** - table at 0x0851D180 (376 x 0x20) and what equipment teaches are read; no item extractor yet | `abilities.py` |
 | 19 | Named opcodes in script dumps | **not started** - 89 opcodes still print as `op_XX` | `scriptasm.py` |
 
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,

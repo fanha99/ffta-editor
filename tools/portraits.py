@@ -56,7 +56,7 @@ on some, is wrong on 139 of the 165: that read agrees with the real one only
 where the entry happens to be all literals.
 
 The 55 portraits no special unit names are the generic job ones, and the job
-table has them: 0x08521A14, 115 records of 0x34 bytes, portrait at +0x0D and
+table has them: 0x08521A14, 116 records of 0x34 bytes, portrait at +0x0D and
 its two palette entries at +0x0E and +0x0F - the same three fields a special
 unit carries at +0x0B..+0x0D. Between the two tables every one of the 103 is
 named, and none twice. That address came from the community editor's source
@@ -82,7 +82,7 @@ CHARS = 0x085273D8
 CHAR_REC = 14
 JOBS = 0x08521A14
 JOB_REC = 0x34
-JOB_COUNT = 0x73
+JOB_COUNT = 0x74
 PAL_ARCHIVES = {1: 0x083D965C, 2: 0x083DD360, 0: 0x083D5A1C}
 PAL_BASE = 0x61          # palette index of colour 0
 OUT = 'assets/portraits'
@@ -198,7 +198,7 @@ def character_records(rom):
 
 
 def job_records(rom):
-    """Jobs, from the table at 0x08521A14: 115 records of 0x34 bytes.
+    """Jobs, from the table at 0x08521A14: 116 records of 0x34 bytes.
 
     The special-unit table names 48 portraits; the other 55 are the generic
     job ones, and this is where they and their palettes are. +0x0D is the

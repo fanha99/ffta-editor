@@ -17,6 +17,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -226,8 +227,12 @@ def main(rom_path):
     check("encounter records", len(encs), 442)
     check("records carrying a unit list", len(withu), 442)
     check("unit placements", units, 2850)
-    bad = sum(1 for e in withu for u in e['units'] if u['job_id'] >= len(unit_names))
-    check("job ids that index the name table", bad, 0)
+    bad = sum(1 for e in withu for u in e['units'] if u['job_id'] >= 116)
+    check("unit jobs outside the job table", bad, 0)
+    # +0x01 was once read as a string id, which also lands in range for every
+    # unit. Known facts are what tell the two apart.
+    check("name of job 2", next(u['job'] for e in withu for u in e['units']
+                                if u['job_id'] == 2), 'Soldier')
     # The record boundary is pinned by this and nothing else: an earlier
     # framing of the table was 0x38 off and passed every weaker check.
     check("unit-pointer gaps != count*0x30", len(check_layout(rom)), 0)
@@ -457,7 +462,7 @@ def main(rom_path):
     check("character records naming a portrait", len(chars), 99)
     check("distinct portraits they name", len(set(c['portrait'] for c in chars)), 48)
     jobs = pt.job_records(rom)
-    check("job records", len(jobs), 115)
+    check("job records", len(jobs), 116)
     jp = set(j['portrait'] for j in jobs)
     cp = set(c['portrait'] for c in chars)
     check("distinct portraits the jobs name", len(jp), 56)
@@ -751,6 +756,16 @@ def main(rom_path):
     check("words a relocation must rewrite", len(rewrite), 16)
     print("    relative=" + repr(tuple('0x%02X' % f for f in rewrite)))
     results['mapfields'] = (mf_tally['base-relative'], mf_tally['ambiguous'])
+
+    # Both tools carry their own checks and shifted controls, and write their
+    # dumps under assets/; only the verdict is repeated here.
+    for n, tool, what in ((20, 'jobs.py', 'job table'),
+                          (21, 'abilities.py', 'abilities, effects, learn lists')):
+        stage(n, what)
+        run = subprocess.run(
+            [sys.executable, os.path.join('tools', tool), rom_path],
+            capture_output=True, text=True)
+        check("%s exit code" % tool, run.returncode, 0)
 
     print("\n" + "=" * 62)
     if failures:

@@ -739,20 +739,24 @@ weaker checks, so this one is worth re-running.
 
 | Offset | Field |
 |---|---|
-| +0x01 | job / unit id |
+| +0x01 | job, index into the job table (`0x08521A14`); the name is that record's u16 at +0 |
 | +0x03 | level, 0..99 |
 | +0x05, +0x06 | x, y |
 | +0x07 | facing, 0..3 |
-| +0x0A, +0x0C, +0x0E, +0x10, +0x12 | five equipment slots, each with a 0/1 present flag at +1 |
-| +0x14..+0x25 | 18 bytes of ability bitmask |
+| +0x08 | u16[5] equipped item ids, 0 for empty |
+| +0x14..+0x27 | mastered-ability bitmask: bit b = entry b+1 of the race learn list |
+| +0x28, +0x29 | equipped reaction and support, as learn-list indices |
 
 **2,850 unit placements across 442 encounters, referencing 133 of the 162
-maps.** The job id is confirmed, not inferred: it indexes
-`assets/text/units.json` directly and every one of the 2,850 lands in range,
-yielding real FFTA names. Encounters 1 and 2 are test battles - all units at
-level 1, encounter 2 being nine of them in a 4x4 block, five facing 0 and four
-facing 2, which is also what confirms +0x05/+0x06 as coordinates and +0x07 as
-facing.
+maps.** The job byte was long documented here as a string id into
+`units.json`. It is an index into the job table: every value landed in range
+under both readings, so a range check could not tell them apart, and 2,821 of
+2,850 units carried the wrong name. What does tell them apart is that the gear
+of generic playable units fits the job's equipment mask under this reading
+(2,332 of 2,355, the misses all shields) and about half the time one job off.
+Encounters 1 and 2 are test battles - all units at level 1, encounter 2 being
+nine of them in a 4x4 block, five facing 0 and four facing 2, which is also
+what confirms +0x05/+0x06 as coordinates and +0x07 as facing.
 
 ### What is not established
 
@@ -1803,7 +1807,7 @@ need them.
 
 | table | records | sprite | palette |
 |---|---|---|---|
-| jobs | `0x08521A14`, 115 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
+| jobs | `0x08521A14`, 116 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
 | special units | `0x085273D8`, 93 x `0x0E` | u16 at +0x04 | +0x08 |
 
 120 of the 248 sets are named by one or the other. A palette nibble of 0..2
@@ -1841,6 +1845,126 @@ whole-ROM scan finds 665 bare `func_0800543C` streams of 32 bytes or more,
 LZ77 blobs, 1.03 MiB, none of which is a unit. And the ROM's last 6 MiB, from
 about `0x08A39800`, is filler - entropy 0.01 bits a byte. A mod has room.
 
+
+## Jobs and abilities
+
+### Abilities
+
+`tools/abilities.py` extracts all of this and re-runs the checks.
+
+| table | ROM | records | stride |
+|---|---|---|---|
+| action abilities | `0x0855187C` | 347 (id 0 empty) | 0x1C |
+| effects | `0x08553E70` | 209 | 4 |
+| effect routines | `0x083A87B0` | 93 | 12 |
+| target / hit / power functions | `0x083A8604` / `0x083A8678` / `0x083A86F8` | 29 / 32 / 46 | 4 |
+| race learn lists (pointers) | `0x0851BA84` | 24 | 4, entries 8 |
+| equipment grants | `0x08520080` | 225 | 0x14 |
+| items (for reference) | `0x0851D180` | 376 | 0x20 |
+
+Ability record (getter `func_080CCD50(id, selector)`):
+
+| off | field |
+|---|---|
+| +0x00 | u16 name, index into the string table `0x085567F0` |
+| +0x02 | element: 0 none, 1 fire, 2 wind, 3 earth, 4 water, 5 ice, 6 lightning, 7 holy, 8 dark |
+| +0x03 | AP cost / 10 |
+| +0x04 | MP cost |
+| +0x05 | 0 own power; 1 uses the weapon; 2 item type 0x0F; 3 item type 0x0D/0x0E |
+| +0x06, +0x07 | range, vertical tolerance (+0x06 bit 7: use the weapon's) |
+| +0x08 | cursor/area shape, 1..7 (not individually named) |
+| +0x09, +0x0A | area size (low 6 bits), vertical tolerance (0x40/0x80 are special shapes) |
+| +0x0B | power: final damage is scaled by power/100 when +0x05 = 0 |
+| +0x0C..+0x0E | three effect ids (0/1 = none); +0x0F is 1 on 340 of 347, unread |
+| +0x10 | u32 flags |
+| +0x14 | u16 animation id |
+| +0x16 | u16, unique per ability; read at `0x080B5CF2`, meaning unverified |
+| +0x18 | special result class (steal, summon, judge cards...), inferred from membership |
+| +0x19, +0x1A | AI class (2 = status) and AI use chance in percent |
+
+Flags: bit 0 may target self; 7 reflectable; 9 usable while silenced; 11 blue magic;
+13 usable while confused; 16 thrown item; 18 physical (weapon attack/defence instead of magic).
+Bits 5, 6, 8, 10, 12, 14, 15, 17, 19, 20 are read by code but not named. Bits 1-4 are never set.
+
+Effect record: `{target condition, routine, hit formula, power formula}`, each an index into a
+function table above. A routine record is `{u32 code, u8 stat (0 none/status, 1 HP, 2 MP, ...),
+s8 sign (+1 harmful, -1 beneficial)}`. Cure is two effects: heal HP for the living, damage HP for
+the undead. Fire is one.
+
+Damage (`0x0812FE38`): base from attack and defence, times power/100 (or a weapon term), then the
+target's resistance to the element: 0 weak x1.5, 1 normal, 2 immune, 3 absorb, 4 half; then variance.
+
+Race learn list entry: `u16 name, u16 (unread), u16 ref, u8 type, u8 AP/10`. Type 1 and 4: `ref` is
+an ability id. Type 2 reaction, 3 support, 5 combo: `ref` is that family's own id (what those do is
+code, not decoded here). List 0 is the item commands, 1..5 the playable races (Human 142, Bangaa 77,
+Nu Mou 95, Viera 85, Moogle 88 entries), 6..23 monsters. Lengths are a switch in `func_080C9ED8`.
+Job record `+0x2E`/`+0x2F` = first and last list index the job owns; `+0x04` = race.
+
+Encounter unit mask (+0x14, `func_080C9F88`): bit b set = list entry b+1 starts mastered.
+
+Equipment teaches through item `+0x1D`, a grant record: `u8 count, u8 0, {u8 job, u8 list index}[9]`.
+
+Authoring: a new spell that recombines existing target/routine/hit/power functions, with its own cost,
+power, range, area, element, flags, animation and name, is data only. A new status, formula or
+targeting rule needs code.
+
+### Jobs
+
+`0x08521A14`, **116** records of 0x34 (0..115), ending at the unlock table
+`0x085231A4`. `python tools/jobs.py <rom>`. The field getter is
+`func_080C8570(job, other_job, selector)`.
+
+| Off | Field | Read by |
+|---|---|---|
+| 0x00 u16 | name, 'units' string id | sel 0 |
+| 0x02 u16 | 1..4 on jobs 112..115, else 0 | no reader found |
+| 0x04 u8 | race; picks learn list `0x0851BA84` | sel 1 |
+| 0x05 u8 | redirect: 0 none, 0xFF use the unit's other job, else that job | sel 2 |
+| 0x06 u8 | 1 or 2 (2 on monsters, totemas, objects) | sel 3 |
+| 0x07 u16 | sprite set | sel 4 |
+| 0x09 u16 | second sprite set, 0xFFFF none | sel 5 |
+| 0x0B u8 | palette nibbles, player / enemy | sel 6, 7 |
+| 0x0C u8 | always 0 | sel 8 |
+| 0x0D..0F | portrait, two portrait palettes | sel 9..11 |
+| 0x10 u8 | command set: 4-byte records at `0x08527244`, u16 'ui' string | sel 12 |
+| 0x11 u8 | innate element 1..8, 0 none | sel 13 |
+| 0x12 u32 | 8 x 3 bits from bit 3: resistances fire, wind, earth, water, ice, lightning, holy, dark; 0 weak, 1 normal, 2 and 3 stronger | sel 14..21 |
+| 0x16 u8 | low 7: status resistance %; bit 7: blocks a list of effects (`0x0812C97C`) | sel 22 |
+| 0x17..19 | base HP, MP, speed | sel 23..25 |
+| 0x1A..1F | 4 x 12 bits: base attack, defence, magic power, resistance | sel 26..29 |
+| 0x20..26 | growth in tenths: HP, MP, speed, attack, defence, power, resistance | sel 41..47 |
+| 0x27 u8 | equals +0x26 on all live records | no reader found |
+| 0x28..2A | move, jump, evade | sel 30..32 |
+| 0x2B u8 | movement, two nibbles (values not decoded) | sel 34, 35 |
+| 0x2C u8 | learn-list index a new unit has mastered (monsters) | sel 33 |
+| 0x2D u8 | equipment set: u32 item-type mask at `0x0851D0F4` (bit = type - 1) | sel 36 |
+| 0x2E..2F | first, last learn-list index of the job | sel 37, 38 |
+| 0x30 u8 | index into `0x085231A4`, 20 x {job, count, job, count} | sel 39 |
+| 0x31 u8 | flags: 1 monster, 2 immobile object, 4 schoolchild | sel 40 |
+| 0x32 u8 | AI percent of the plain attack (job side of ability +0x1A) | `0x0813413C` |
+| 0x33 u8 | unarmed attack power | `0x0812FE38`, `0x08130820` |
+
+Unlocking (`func_080C8A24`): a job of the unit's race unlocks when, for each
+{job, count}, the unit has mastered at least count action abilities (type 1)
+in that job's range. No entries: always unlocked.
+
+Levelling (`func_080C9B8C`): each stat gains growth/10, plus 1 with
+probability (growth%10)/10; capped at 999; level capped at 50.
+
+Job behaviour hardcoded in code (not from the table):
+- jobs 68, 69 (Zombie, Vampire) get unit flag 0x800 (`0x080CA22C`).
+- job 24 (Alchemist) gets the Item command (`0x080C8228`, `0x080C8C24`).
+- jobs 44..67 map by family to ids 0xE5..0xED (`0x0812EDF0`).
+- jobs above 82 are treated differently by `0x0812E5B4`.
+- death/hit sound is chosen by race and a few job ids (`0x080DF640`).
+- `0x080CABA8` tests jobs 2, 3, 13, 27, 28, 37, 83, 112..115 (purpose unknown).
+- `0x080C9078` skips 80..82 and 85 and adds 77 for humans.
+- hair ornaments (type 22) and items 0x11F/0x137/0x13C are race-4 only,
+  whatever the mask says (`0x080CB5A8`).
+- character kind 12 sets the unlock flag of job 35 (Sniper); kinds 9, 10, 94
+  get no job list (`0x080C8A24`).
+This list is what a scan of accessor callers and the matched C turned up; it is
+not an exhaustive proof.
 
 ## Still undecoded
 
