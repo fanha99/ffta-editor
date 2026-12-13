@@ -30,9 +30,9 @@ Last updated 2026-12-13.
 | 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
 | 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
 | 13b | Add a new **map** slot | **unblocked, not yet built** - all 22 record words classified, 0 ambiguous | `mapfields.py` |
-| 13c | Make the game *reach* a new slot | **not started** - the id is a u16 in RAM; nothing writes it to >442 yet | - |
+| 13c | Make the game *reach* a new slot | **traced, not built** - the whole write path is known; what is missing is a record that names the slot | `encchain.py`, `whowrites.py` |
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
-| 15 | Anything to do with audio | **not started** | - |
+| 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
 
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,
 and they are done. Rows 13-15 are what a new campaign would *like*.
@@ -121,8 +121,14 @@ as `enctabwreck`/`enctab` did for the encounter table.
 
 In rough order of how much they block a campaign:
 
-1. **Nothing names a new encounter yet** (row 13c). The slot can exist; the
-   mission or script that selects it is the missing link.
+1. **Nothing names a new encounter yet** (row 13c). The slot can exist and
+   the write path is no longer a mystery: the id is the u16 at 0x02002170,
+   written from exactly one instruction, 0x08009C0A, and both of the paths
+   that reach it read fields +2 and +4 of a 12-byte record in the table at
+   0x08563A70. Two questions are left, and they are questions rather than a
+   search: what structure carries the `u16 +0xA4` that picks the record, and
+   what `func_08036350` does to the progress byte at 0x02001F69. A 443rd
+   encounter needs a record pointing at it, and nothing yet writes a record.
 2. **The map archive has not been moved yet** (row 13b). Its fields are now
    classified, with a decoy-table control behind every verdict, so
    `relocate_table('maps')` can be given its `relative` tuple - but no image
@@ -138,7 +144,11 @@ In rough order of how much they block a campaign:
 5. **31 of 213 script extents desynchronise** under our instruction walk.
    They round-trip verbatim, so nothing is lost, but they cannot be edited
    instruction by instruction.
-6. **Audio: nothing** (row 15). MP2K/M4A, needs external tooling.
+6. **Audio can be read but not rebuilt** (row 15). The song table, its voice
+   groups and all 285 samples are decoded, and a cutscene's BGM and sound
+   ids are plain indices into the 640 slots, so a scene can be pointed at a
+   song that already exists. No track events are decoded, so no song can be
+   written or lengthened.
 7. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
 
 ## The recurring lesson, in one line
