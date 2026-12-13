@@ -703,6 +703,74 @@ Three checks, none of them a curve fit:
 | `0x47` | 7 | two u16 fields, a mode and an amount; indexes `0x083A8190` |
 | `0x49` | 2 | decompresses a resource with the FFTA LZSS codec |
 
+Verified in this pass, each one read from its handler and then tested against
+every script in the archive (see "Verifying the wiki's opcode page" below):
+
+| Opcode | Len | Meaning |
+|---|---|---|
+| `0x06` | 4 | fade; **a no-op when the scene mode is 3** |
+| `0x11` | 2 | display a message, one-byte index |
+| `0x12` | 2 | notice; **bit 7 of the operand picks one of two categories**, index = operand − `0x80` when set |
+| `0x18` | 2 | predefined event; `0x0A` set Marche's name, `0x0B` set the clan name, `0x0E` save, and cases 3, 6, 7, 9 exist too |
+| `0x1F` | 6 | place actor: `[id][pos nibbles][facing][two nibbles][byte]` |
+| `0x25` | 4 | change facing (actor, facing, third operand) |
+| `0x26` | 3 | look at actor (actor, target) |
+| `0x2F` | 4 | teleport, absolute: `[actor][x][z]`; **`0xFF` in a coordinate keeps the current one**; tiles convert by `>> 5`, so **1 tile = 32 subunits** |
+| `0x48` | 2 | set map type; the setter switches on **cases 0..6 - seven types** |
+| `0x4B` | 2 | set BGM; **`0xFF` means "use the scene default"**, from encounter record **`+0x26`** |
+| `0x4C` | 4 | play sound: **u16 little-endian id** in operands 1-2, operand 3 a **mode** (`0xFF`→1, `2`→1, `4`→2) |
+| `0x54` | 2 | set weather; only `0`, `1`, `2` ever used |
+| `0x5A` | 2 | show clip; **ids are 1-based** - the handler subtracts 1 |
+
+### Verifying the wiki's opcode page
+
+Data Crystal's `:Scripting` page describes 75 opcodes where we had 10. None of
+it was adopted on trust. Two independent routes were used for each claim.
+
+**Route one - read the handler.** The table at `0x083A7EE4` gives a handler
+address per opcode, and **110 of the 114** handlers exist in fftadecomp's
+`src/`, including 20 of the 22 opcodes a campaign needs. Facts only, never
+their code.
+
+**Route two - test the operand values.** Each description predicts something
+falsifiable about the operands, checked across all 213 scripts.
+
+That second route came with a trap worth recording. Walking **all** 213
+scripts, opcode `0x48` showed values up to 8 and **28 violations** of the
+wiki's "0..3", which looked like a clean refutation. Restricted to the **181
+scripts that walk cleanly**, `0x48` takes only `{0: 151, 1: 45}` and violates
+nothing. **Every one of those 28 came from the 31 desynchronised walks.** So
+the refutation was an artifact - the third time the desync nearly produced a
+false conclusion in this area - and the contamination is itself evidence that
+those 31 walks really are garbage rather than legitimately different. Every
+figure below is from clean scripts only.
+
+**Confirmed.** Facing in `0x1F`/`0x20` is exactly `0..3` across 689 uses with
+zero exceptions. `0x5A` has **zero** zero-operands in 375 uses, which is what
+makes the handler's `-1` meaningful. `0x54` uses exactly `{0, 1, 2}`. `0x0C`
+never exceeds 162. `0x4C`'s id really is a little-endian u16. `0x18`'s three
+named events each have their own dedicated call, and `func_0812B208` /
+`func_0812B230` sit `0x28` apart like two parallel name-entry routines.
+
+**Where we now know more than the page.** Seven map types rather than four
+(`func_08123E00` switches on 0..6). `0x4B`'s `0xFF` default and the encounter
+field `+0x26` that supplies it - a field we had not identified, which has only
+11 distinct values in 0..41, and which reaches the same two setters as a
+literal operand. `0x2F`'s `0xFF` "keep current" and the 32-subunits-per-tile
+conversion. `0x5A`'s 1-based ids, the same convention as map ids. `0x12`'s
+high-bit category select. `0x4C`'s mode byte, which the page calls unknown.
+`0x06`'s no-op path. And in `0x1F`, operand 4 is two nibbles with operand 5
+separate, not the single u16 the page describes; in `0x20`, only the low nibble
+of operand 4 reaches the callee.
+
+**Still unsettled.** The unit of `0x15`'s delay: we read frames, the page says
+hundredths. The handler only stores the byte into a timer, so it cannot decide.
+Operand frequencies lean our way - 30 dominates with 771 uses, then 20, 60 and
+10, which are the half-second and one-second values at 60 fps - but that is
+suggestive, not proof. The page's labels for map types `0x02` "pub" and `0x03`
+"Monster farm" also stay unverified, because clean scripts only ever use 0 and
+1; both carry the page's own "needs verification" marker.
+
 A typical script opens by setting up, selecting its map, placing its cast, then
 waiting and spawning sub-scripts:
 

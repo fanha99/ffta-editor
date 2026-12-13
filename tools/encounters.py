@@ -30,6 +30,18 @@ Unit record, 0x30 bytes:
                                     +1 by a 0/1 present flag
     +0x14..+0x25                    18 bytes of ability bitmask
 
+Encounter record fields identified so far:
+    +0x02  u8    default map id, 1-based (see below)
+    +0x26  u8    default BGM track
+
+The BGM field came from script opcode 0x4B (handler 0x08123694): when its
+operand is 0xFF the handler reads this field from g_table_0854CD54 for the
+current scene and passes it to func_081416DC/func_08121D80 - the same two
+setters a literal operand reaches, which is what identifies the two values as
+the same kind of thing.  The field holds only 11 distinct values across the 442
+records, in 0..41, with 202 zeros.  Data Crystal's wiki documents neither the
+field nor the 0xFF default.
+
 How the map id is proven
 ------------------------
 Statistics could not settle this field - see "What we got wrong" in the
