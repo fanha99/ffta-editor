@@ -60,7 +60,9 @@ wrong field spec is a startup error rather than silent corruption. An extent is
 sliced by pointer, not by its first `0x02` - 41% of the archive lies past those
 - and `apply` refuses any length change, because changing one would mean
 relocating the archive. An unedited document rebuilds the source ROM byte for
-byte; a one-instruction edit moves exactly the bytes it should.
+byte; a one-instruction edit moves exactly the bytes it should. And the edit
+reaches the screen: doubling the opening script's waits makes frame 3,600 draw
+`He didn't wa` where the original draws `What's yo`.
 ```
 
 `text_roundtrip.py` is the proof the codec is an inverse: every format-0

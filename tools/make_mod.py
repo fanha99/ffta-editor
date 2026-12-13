@@ -187,24 +187,25 @@ def _retext(b, rom, change):
     return done, touched
 
 
-PLACE = re.compile(r'^(\s*[0-9A-F]{4}: place5? \d+ \d+/\d+ )(\d+)( .*)$',
-                   re.M)
+WAIT = re.compile(r'^(\s*[0-9A-F]{4}: wait )(\d+)$', re.M)
 
 
-def _turn_cast(text):
-    """Rotate every actor's facing in one script's text by two quarter turns.
+def _slow_scene(text):
+    """Double every wait in one script, capped at 255.
 
-    Facing is the field verified as exactly 0..3 over 689 uses with no
-    exceptions (docs/formats.md), so every value this writes is one the game
-    already uses.  Turning the whole cast is chosen over moving anyone because
-    it cannot put an actor off the map.
+    An earlier version of this edit rotated the cast's facings instead.  That
+    changed 9 bytes, booted cleanly, and produced a frame hash identical to
+    the original at both checkpoints - because the same script sets facings
+    again later with 0x25, so the initial placement value never survives to
+    be drawn.  A wait cannot be overridden that way: every instruction after
+    it happens at a different time, so the scene must be somewhere else when
+    the checkpoint samples it.  The operand is a u8 and the cap keeps it one.
     """
-    return PLACE.sub(
-        lambda m: '%s%d%s' % (m.group(1), (int(m.group(2)) + 2) % 4, m.group(3)),
-        text)
+    return WAIT.sub(
+        lambda m: '%s%d' % (m.group(1), min(255, int(m.group(2)) * 2)), text)
 
 
-def _rescript(b, rom, turn):
+def _rescript(b, rom, edit):
     """Re-assemble every script extent through scriptasm, in place.
 
     Extents are sliced by pointer, so a length change is a hard error rather
@@ -221,8 +222,8 @@ def _rescript(b, rom, turn):
         seen.add(a)
         total += 1
         text = sa.dumps(s['bytes'], lens)
-        if turn and a == OPENING:
-            text = _turn_cast(text)
+        if edit and a == OPENING:
+            text = _slow_scene(text)
         out = sa.loads(text, lens)
         if len(out) != len(s['bytes']):
             raise SystemExit('0x%08X: reassembled %d bytes for a %d-byte '

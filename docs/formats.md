@@ -908,8 +908,22 @@ byte** (sha1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`, the same null-edit
 control used for the text codec), and changing `bgm 24` to `bgm 11` moves
 **exactly one byte**, at `0x089A5EAA`.
 
-Not verified: that an edited script still plays. The text edit needed an
-emulator run before it could be believed, and so will this.
+**Verified on screen.** Doubling every `wait` in the opening script (60 bytes,
+one extent) and booting it headlessly under gba-recomp: at frame 3,600 the
+original draws `What's yo` and the edit draws `He didn't wa` - an earlier line
+of the same conversation, with a different speaker and portrait - while frame
+9,000 has reconverged. No unhandled SWIs, no flat frames, 140 colours both
+ways. The engine executes what the assembler emits.
+
+Getting there needed a second attempt, and the first one is the instructive
+part. The original edit rotated the cast's facings: 9 bytes changed, the image
+booted cleanly, and the frame hash was **identical** to the original at both
+checkpoints. The edit was real but invisible, because the same script sets
+facings again later with `0x25`, so the value written at placement never
+survives to be drawn. A `wait` cannot be overridden that way - every
+instruction after it happens at a different time. **An edit that changes bytes
+and boots proves nothing about the engine; only an edit the engine cannot
+overwrite does.**
 
 ### Data Crystal's opcode page as a reference
 
