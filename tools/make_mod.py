@@ -164,7 +164,8 @@ ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'scriptgrow0', 'scriptgrow',
          'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow', 'dlgpack',
          'enctabwreck', 'enctab', 'enctabgrow', 'enctabmap',
-         'maptabwreck', 'maptab', 'maptabgrow', 'maptabnowipe']
+         'maptabwreck', 'maptab', 'maptabgrow', 'maptabnowipe',
+         'slotref', 'slotnew', 'slotnoenc', 'slotnomap']
 
 # The opening snowball fight: group 1 script 0, and what the 3,600-frame
 # checkpoint is looking at.  Editing anything else would be invisible there.
@@ -501,10 +502,59 @@ def _maptab(b, rom, variant):
     return notes
 
 
+# The opening, followed from its script: `op_53 01` -> definition record 1 ->
+# encounter 30 -> map id 1.  SLOT_DONOR is a shipped map that looks nothing
+# like the snowfield, so that drawing it instead is visible.
+SLOT_IDENT, SLOT_ENC, SLOT_DONOR = 1, 30, 6
+
+
+def _slots(b, rom, variant):
+    """The opening sent to a new encounter slot and a new map slot.
+
+    slotref is the same content without any new slot - encounter 30 edited
+    where it sits.  slotnew must match it frame for frame, and both must
+    differ from the original.  The other two wipe one of the appended records,
+    which shows that each new slot is really what is being read.
+    """
+    import mapfields
+    from build import ENCOUNTERS, ENC_REC, MAPS, MAP_REC
+    if variant == 'slotref':
+        b.set_map(SLOT_ENC, SLOT_DONOR)
+        return ['REFERENCE: encounter %d loads map id %d, no table moved'
+                % (SLOT_ENC, SLOT_DONOR)]
+    _, verdicts, _ = mapfields.summary(rom)
+    o = MAPS - B + (SLOT_DONOR - 1) * MAP_REC
+    map_at, _ = b.relocate_table('maps', extra=[rom[o:o + MAP_REC]],
+                                 relative=mapfields.rewrite_set(verdicts),
+                                 wipe=True)
+    new_map = b.map_count
+    o = ENCOUNTERS - B + SLOT_ENC * ENC_REC
+    rec = bytearray(rom[o:o + ENC_REC])
+    rec[2] = new_map
+    enc_at, _ = b.relocate_table('encounters', extra=[bytes(rec)], wipe=True)
+    new_enc = b.enc_count
+    index = b.select_encounter(SLOT_IDENT, new_enc)
+    notes = ['map id %d is new, cloned from id %d' % (new_map, SLOT_DONOR),
+             'encounter %d is new: encounter %d on map id %d'
+             % (new_enc, SLOT_ENC, new_map),
+             'definition record %d (identifier %d) now names encounter %d'
+             % (index, SLOT_IDENT, new_enc)]
+    if variant == 'slotnoenc':
+        b.write(enc_at + new_enc * ENC_REC, b'\xFF' * ENC_REC)
+        notes.append('CONTROL: the new encounter record wiped')
+    elif variant == 'slotnomap':
+        b.write(map_at + (new_map - 1) * MAP_REC, b'\xFF' * MAP_REC)
+        notes.append('CONTROL: the new map record wiped')
+    return notes
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant.startswith('slot'):
+        notes = _slots(b, rom, variant)
+        return b.result(), notes
     if variant.startswith('maptab'):
         notes = _maptab(b, rom, variant)
         return b.result(), notes

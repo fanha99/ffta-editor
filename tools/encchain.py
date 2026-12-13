@@ -37,6 +37,7 @@ docs/formats.md called this `g_table_08563A70` (ScriptEntry, 12 B) and "not
 yet looked at".
 
     +0  u8   an index within the record's block
+    +1  u8   the identifier a script's op_53 names
     +2  u16  an encounter id
     +4  u16  a second encounter id, 0 when there is none
     +6  u16  an index, or two bytes
@@ -68,10 +69,15 @@ across the rest of it.  Reading a table from the address the code happens to
 hold is reading it from the middle; `tools/literals.py` already warns about
 exactly this, for exactly this reason.
 
+Scripts take a shorter road.  `op_53 ident` (handler 0x08123898) searches the
+same records from 255 down to 1 for **byte +1 == ident** - that byte is the
+record's identifier, not an index within its block - and calls
+func_08009C04(u16[+2], 0).  `build.select_encounter` edits +2 by the same
+search, and the `slot*` images in make_mod.py boot a 443rd encounter that way.
+
 Still open: what `u16[something + 0xA4]` is a field of, and what
-`func_08036350` does to the progress byte at 0x02001F69.  Naming a 443rd
-encounter needs a record that points at it, and that is now one question,
-not an open-ended search.
+`func_08036350` does to the progress byte at 0x02001F69, which is the other
+road into this table.
 """
 import json
 import os

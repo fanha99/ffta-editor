@@ -79,6 +79,8 @@ ROM_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
 
 ENCOUNTERS, ENC_REC, ENC_COUNT, UNIT = 0x0854CD54, 0x28, 442, 0x30
 MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
+# what a script's op_53 searches; see RomBuilder.select_encounter
+DEFS, DEF_REC = 0x08563A70, 12
 
 # The two fixed-stride tables, as blocks that can be moved.
 #
@@ -145,6 +147,7 @@ class RomBuilder:
         self._staged_units = {}
         self.enc_base = ENCOUNTERS
         self.enc_count = ENC_COUNT
+        self.map_count = MAP_COUNT
         self.arena_clear()
 
     # ------------------------------------------------------------ primitives
@@ -245,11 +248,37 @@ class RomBuilder:
         return self.u8(self._enc(encounter) + 0x02)
 
     def set_map(self, encounter, map_id):
-        """Which battle map this encounter loads. 1..162; 0 means 'no map'."""
-        if not 0 <= map_id <= MAP_COUNT:
-            raise ValueError("map id %d out of range 0..%d" % (map_id, MAP_COUNT))
+        """Which battle map this encounter loads.
+
+        1..162 as shipped, more once relocate_table has grown the map table;
+        0 means 'no map'.  The id is one-based and the record is not:
+        func_0801A100 stores id - 1.
+        """
+        if not 0 <= map_id <= self.map_count:
+            raise ValueError("map id %d out of range 0..%d"
+                             % (map_id, self.map_count))
         self.set_u8(self._enc(encounter) + 0x02, map_id)
         self.log.append(('map', encounter, map_id))
+
+    def select_encounter(self, identifier, encounter):
+        """Point a script's `op_53 identifier` at another encounter slot.
+
+        The handler at 0x08123898 searches the 12-byte records at 0x08563A70
+        from 255 down to 1 for byte +1 == identifier, and passes that record's
+        u16 at +2 to func_08009C04 as the encounter id.  The same search is
+        done here, so the record changed is the one the game will find.
+        """
+        if not 1 <= encounter <= self.enc_count:
+            raise IndexError("encounter %d out of range 1..%d"
+                             % (encounter, self.enc_count))
+        for i in range(255, 0, -1):
+            a = DEFS + i * DEF_REC
+            if self.u8(a + 1) == identifier:
+                self.set_u16(a + 2, encounter)
+                self.log.append(('select', identifier, i, encounter))
+                return i
+        raise KeyError("no definition record carries identifier %d"
+                       % identifier)
 
     def get_units(self, encounter):
         r = self._enc(encounter)
@@ -386,7 +415,9 @@ class RomBuilder:
                 % (spec['at_base'], which, spec['inside'],
                    len(at_base), len(inside)))
 
-        block = bytearray(self.src[base - B:base - B + stride * n])
+        # from the image being built, not the source: an edit made to a record
+        # before the move has to travel with it
+        block = bytearray(self.buf[base - B:base - B + stride * n])
         block += b''.join(bytes(r) for r in extra)
         addr = self.next_free(4)
         delta = addr - base
@@ -414,6 +445,9 @@ class RomBuilder:
         if which == 'encounters':
             self.enc_base = addr
             self.enc_count = n - 1 + len(extra)
+        else:
+            # ids are one-based and travel in a u8
+            self.map_count = min(n + len(extra), 0xFF)
         rep = {'base': addr, 'records': len(block) // stride,
                'added': len(extra), 'pointers': len(at_base) + len(inside),
                'at_base': len(at_base), 'inside': len(inside),

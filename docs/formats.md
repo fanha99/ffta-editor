@@ -1882,7 +1882,8 @@ Text and script:
 - 31 of 213 script extents desynchronise under our instruction walk; they
   round-trip verbatim but cannot be edited instruction by instruction
 - the per-bank script table length in the small archive at `0x08A1A908`
-- `g_table_08563A70` (`ScriptEntry`, 12 B) - not yet looked at
+- `0x08563A70`, 12-byte records: +1 the identifier `op_53` names, +2 / +4
+  encounter ids (see `tools/encchain.py`); the other fields are not decoded
 
 Audio:
 

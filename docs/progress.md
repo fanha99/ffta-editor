@@ -27,15 +27,20 @@ Last updated 2026-12-13.
 | 9 | Dialogue **longer** than it shipped | **done, boot-tested** | `dlgarc.py`, `build.rebuild_dialogue` |
 | 10 | Cutscenes **longer** than they shipped | **done, boot-tested** | `build.rebuild_two_level` |
 | 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
-| 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
+| 12 | Insert instructions in the *middle* of a script | **refused** - a way round is known (jump out to the tail and back), not built | `scriptasm.growth_risk` |
 | 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
 | 13b | Add a new **map** slot | **done, boot-tested** - 29 pointers repointed, table grows; only the opening's map was exercised at run time | `mapfields.py`, `make_mod.py` |
-| 13c | Make the game *reach* a new slot | **traced, not built** - the whole write path is known; what is missing is a record that names the slot | `encchain.py`, `whowrites.py` |
+| 13c | Make the game *reach* a new slot | **done, boot-tested** - the opening plays encounter 443 on map id 163 | `build.select_encounter`, `make_mod.py` |
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
 
+| 16 | Read jobs | **partly** - table at 0x08521A14 (115 x 0x34) located; only portrait, sprite and palette fields read | `portraits.py`, `sprites.py` |
+| 17 | Read abilities / skills | **not started** - unit records carry an 18-byte ability bitmask at +0x14; the table it indexes has not been found | - |
+| 18 | Read items and equipment | **not started** - unit records carry five equipment slots from +0x0A; no item table yet | - |
+| 19 | Named opcodes in script dumps | **not started** - 89 opcodes still print as `op_XX` | `scriptasm.py` |
+
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,
-and they are done. Rows 13-15 are what a new campaign would *like*.
+and they are done. Rows 13-19 are what a new campaign would *like*.
 
 ## What "boot-tested" means here
 
@@ -60,6 +65,9 @@ were boot-tested earlier for the in-place and relocation mechanisms.)
 | `maptabwreck` | **control**: all 162 map records wiped in place | **dead** - runs off into unmapped memory by 3,720 |
 | `maptab` | records moved, 29 pointers repointed, original wiped | identical at 3,720 / 9,000 |
 | `maptabgrow` | the same, plus 4 appended records | identical at 3,720 / 9,000 |
+| `slotref` | encounter 30, the opening's, sent to map id 6 where it sits | the snowball fight is held in a bedroom |
+| `slotnew` | the same content as **encounter 443** on **map id 163**, both new | identical to `slotref` at 3,720 / 9,000 |
+| `slotnoenc`, `slotnomap` | **controls**: wipe the new encounter / map record | **dead** by 3,720 |
 
 The pattern every one of these follows: a relocation that is quietly ignored
 boots and plays perfectly, so a relocation image is worthless without a wipe
@@ -90,21 +98,14 @@ own.
 
 ## What is still missing before a campaign can be written
 
-**You can rewrite the game, and the encounter table can now grow. What is
-still missing is a way to make the game *look* at a new slot.**
+**You can rewrite the game, add an encounter and a map, and have a script
+play them.**
 
 The encounter table moves: all 31 pointers are found by confirming a
 PC-relative load reaches them, the table is copied to free space with any
 number of extra records appended, and the original is wiped so the test has
-power - and it has real power here: wiping the table without relocating it
-kills the game outright at boot, a flat one-colour frame, while the relocated
-copy plays frame for frame as it shipped at 3,720, 9,000 and 14,000.
-Crucially, **nothing in the code bounds either index** - 442 appears nowhere
-in the code region in any encodable form, and every accessor is
-`u16 index * stride + base` with no compare. So a 443rd encounter record
-*exists and is readable*; what nobody has found yet is what writes the
-encounter id (a u16 in RAM reached through `func_0800A018`), which is what
-would have to name it.
+power. Nothing in the code bounds the index, and the `slot*` images show a
+443rd record being named by the opening script and played.
 
 The map table moves too. `tools/mapfields.py` puts all 22 words of the
 0x58-byte record in exactly one class each: **13 offsets from the table base,
@@ -131,14 +132,13 @@ disassembly.)
 
 In rough order of how much they block a campaign:
 
-1. **Nothing names a new encounter yet** (row 13c). The slot can exist and
-   the write path is no longer a mystery: the id is the u16 at 0x02002170,
-   written from exactly one instruction, 0x08009C0A, and both of the paths
-   that reach it read fields +2 and +4 of a 12-byte record in the table at
-   0x08563A70. Two questions are left, and they are questions rather than a
-   search: what structure carries the `u16 +0xA4` that picks the record, and
-   what `func_08036350` does to the progress byte at 0x02001F69. A 443rd
-   encounter needs a record pointing at it, and nothing yet writes a record.
+1. **A new mission has to borrow a name.** A script picks an encounter with
+   `op_53 ident`, which searches the 12-byte records at 0x08563A70 from 255
+   down to 1 for byte +1 and takes the u16 at +2 as the encounter id. So any
+   slot can be reached by editing +2. What is limited is identifiers: they are
+   one byte, and the search starts at record 255, so that table does not grow
+   the way the other two do. How world-map missions (as opposed to scripted
+   scenes) choose a record is still the `u16 +0xA4` question in `encchain.py`.
 2. **A new map slot has no data of its own** (after row 13b). The table can
    grow, but an appended record is a clone until someone writes new tiles,
    arrangement, palette and terrain and points it at them, and something has
