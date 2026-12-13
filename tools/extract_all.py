@@ -592,6 +592,49 @@ def main(rom_path):
           " (run tools/sprites.py for the PNGs)" % nframe)
     results['sprites'] = (len(sets), nframe)
 
+    stage(17, "MP2K audio: songs, voice groups and samples")
+    import audio as AU
+    os.makedirs('assets/audio', exist_ok=True)
+    songs = AU.songs(rom)
+    real = [s for s in songs if s['header']]
+    check("the song table at 0x0814BB48 holds 640 slots", len(songs), 640)
+    check("slots that hold a real song header", len(real), 454)
+    roots = sorted({s['header']['voicegroup'] for s in real})
+    check("voice groups the songs name", len(roots), 4)
+    vgroups = AU.walk_groups(rom, roots)
+    check("voice groups in all, sub-groups included", len(vgroups), 5)
+    check("voices, over every group",
+          sum(g['count'] for g in vgroups.values()), 499)
+    bad = sum(1 for g in vgroups.values() for v in g['voices']
+              if v['type'] not in AU.TYPES)
+    check("voices of a type this ROM does not use", bad, 0)
+    samples = {}
+    for g in vgroups.values():
+        for v in g['voices']:
+            if v['type'] in AU.PCM:
+                sm = AU.sample(rom, v['a'])
+                if sm:
+                    samples.setdefault(v['a'], sm)
+    check("distinct PCM samples", len(samples), 285)
+    # Samples are laid end to end, aligned to 4. That makes the reading
+    # self-checking: every boundary must land within the padding.
+    addrs = sorted(samples)
+    gaps = [b - (a + 16 + samples[a]['length'])
+            for a, b in zip(addrs, addrs[1:])]
+    check("sample boundaries 1 to 4 bytes apart",
+          sum(1 for g in gaps if 1 <= g <= 4), len(gaps))
+    check("boundaries that are not", sum(1 for g in gaps if not 1 <= g <= 4), 0)
+    pcm = sum(s['length'] for s in samples.values())
+    span = addrs[-1] + 16 + samples[addrs[-1]]['length'] - addrs[0]
+    check("PCM bytes", pcm, 1987587)
+    check("percent of the sample region accounted for",
+          round(100 * (pcm + 16 * len(addrs)) / span, 2), 99.96)
+    check("samples that loop", sum(1 for s in samples.values() if s['looped']),
+          133)
+    print(f"    {len(real)} songs, {len(vgroups)} voice groups, "
+          f"{len(samples)} samples -> assets/audio/")
+    results['audio'] = (len(real), len(samples))
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")

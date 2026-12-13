@@ -1801,8 +1801,99 @@ Text and script:
 
 Audio:
 
-- nothing extracted. The engine is MP2K/M4A; this needs external tooling and is
-  the one area where no work has started.
+- the track event streams. 454 songs name 2,935 tracks between them and not
+  one byte of a track is decoded here, so there is no MIDI and no way to
+  rebuild a song. The inventory below is what exists
+- the lookup table between the voice groups and the song table, 964 bytes at
+  `0x0814B768`, which begins `0x57 x28, 0x56 x10, 0x55 ...` - a descending
+  run, so it is a table and not filler. One keysplit voice points into it at
+  `0x0814B834`
+- how a cutscene's BGM id (`0x4B`) and sound id (`0x4C`) map onto the 640
+  song slots
+
+## MP2K audio
+
+The sound driver is Nintendo's M4A, usually called MP2K or Sappy, which is
+what nearly every GBA game from a Japanese publisher uses. So almost nothing
+here is FFTA's own format. What is FFTA's own is **where** the table sits,
+and that did not come from us: the community editor in `other/` carries a VG
+Music Studio config that names it by game code - `AFXE_00`, song table
+`0x14BB48`, 640 entries. Looked up, not derived, and it saved the search
+entirely. Verified against the cartridge, which is the part that matters.
+
+```
+song table, 0x0814BB48, 640 entries of 8 bytes
+    u32 header        the song header, or junk in an unused slot
+    u16 player        which of the driver's players owns it
+    u16 reserved
+
+song header
+    u8  tracks        1..16
+    u8  blocks
+    u8  priority
+    u8  reverb
+    u32 voicegroup
+    u32 track[tracks]
+
+voice, 12 bytes
+    u8  type          0x00/0x08 PCM, 0x01..0x04 the GB channels,
+                      0x40 keysplit, 0x80 percussion
+    u8  base_key
+    u8  pan / sweep
+    u8  (type-dependent)
+    u32 a             PCM: the sample. keysplit/percussion: a sub-group.
+    u32 b             PCM: ADSR, a byte each. keysplit: the key table.
+
+PCM sample
+    u32 flags         bit 30 set = looped
+    u32 pitch         the base rate times 1024
+    u32 loop_start
+    u32 length
+    s8  data[length]
+```
+
+**454 of the 640 slots hold a song.** Four voice groups, plus one percussion
+sub-group reached from the first: 499 voices in all, 285 distinct PCM
+samples, 1.90 MiB of 8-bit audio. `tools/audio.py` writes every sample as a
+WAV with the sign flipped, because 8-bit WAV is unsigned and GBA PCM is not.
+None of the 285 is silent and the median peak is full scale.
+
+### A voice group has no stated length
+
+The driver indexes a group by whatever program number a track asks for, so
+nothing in the ROM says where a group ends. Reading a flat 128 voices - the
+conventional size - walks off the end of two of them, and the symptom was a
+voice of "type 0x57" with `a` and `b` both `0x57575757`. Each group is cut
+three ways: at the next group's address, at 128, and at the first slot whose
+type byte is not one this ROM uses. That gives 69 + 48, 128, 127, 127.
+
+### The filter that invented four holes
+
+Samples lie end to end, aligned to 4, which makes the reading check itself:
+every boundary must land inside the padding. The first run had **283 of 287
+boundaries 1 to 4 bytes apart and four holes** of 3.5 KB, 25 KB, 59 KB and
+116 KB, with 89.5% of the region accounted for. The holes were not in the
+ROM. `sample()` required the rate to be between 2 and 48 kHz, on the
+reasoning that nothing plays faster, and that threw away 11 samples whose
+pitch field reads 50 kHz to 176.4 kHz - four of which named voices point
+straight at. The driver pitch-shifts from that value rather than playing at
+it, so a high number is no contradiction, and 176400 is 44100 x 4 exactly.
+With the ceiling gone: 285 samples, **every one of the 284 boundaries 1 to 4
+bytes apart, 99.96% of the span accounted for.**
+
+A validity check belongs in a reader only when the format requires it.
+This one encoded what seemed reasonable instead, and a filter like that does
+not fail loudly - it deletes data and leaves a tidy-looking gap where the
+data used to be.
+
+### What this does not do
+
+No track events, so no MIDI and no rebuilding. For a campaign that only
+needs to choose music, the index is the useful half: `assets/audio/index.json`
+lists every song with its track count, priority, reverb and voice group. The
+editor's config in `other/` also carries a hand-made playlist naming the OST
+order; it is their research, not reproduced here, and `other/` is readable
+locally for anyone who wants it.
 
 ## Other projects in this space
 

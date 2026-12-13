@@ -153,6 +153,7 @@ test passed everything and was measuring nothing.
 | `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
 | `assets/portraits/` | 103 character portraits, 8bpp, 48x56 to 64x104, all in colour |
 | `assets/sprites/` | 248 unit battle sprite sets, 34,714 frames, as contact sheets |
+| `assets/audio/` | 285 MP2K samples as WAV, and an index of all 454 songs |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/related-work.md` covers the other projects in this space - the matching
@@ -190,6 +191,7 @@ the ROM each fact came from.
 | `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
 | `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
 | `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
+| `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
