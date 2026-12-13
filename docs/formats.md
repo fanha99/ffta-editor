@@ -849,8 +849,8 @@ every script in the archive (see "Verifying the wiki's opcode page" below):
 | `0x26` | 3 | look at actor (actor, target) |
 | `0x2F` | 4 | teleport, absolute: `[actor][x][z]`; **`0xFF` in a coordinate keeps the current one**; tiles convert by `>> 5`, so **1 tile = 32 subunits** |
 | `0x48` | 2 | set map type; the setter switches on **cases 0..6 - seven types** |
-| `0x4B` | 2 | set BGM; **`0xFF` means "use the scene default"**, from encounter record **`+0x26`** |
-| `0x4C` | 4 | play sound: **u16 little-endian id** in operands 1-2, operand 3 a **mode** (`0xFF`→1, `2`→1, `4`→2) |
+| `0x4B` | 2 | set BGM; the operand is a **direct song-table index** (see "Script audio ids are song-table indices"); **`0xFF` means "use the scene default"**, from encounter record **`+0x26`** |
+| `0x4C` | 4 | play sound: **u16 little-endian id** in operands 1-2, also a **direct song-table index**; operand 3 a **mode** that picks the driver player (`0xFF`→1, `2`→1, `4`→2) |
 | `0x54` | 2 | set weather; only `0`, `1`, `2` ever used |
 | `0x5A` | 2 | show clip; **ids are 1-based** - the handler subtracts 1 |
 
@@ -1808,8 +1808,14 @@ Audio:
   `0x0814B768`, which begins `0x57 x28, 0x56 x10, 0x55 ...` - a descending
   run, so it is a table and not filler. One keysplit voice points into it at
   `0x0814B834`
-- how a cutscene's BGM id (`0x4B`) and sound id (`0x4C`) map onto the 640
-  song slots
+- which of the 186 dead song slots were ever songs. The live ones fall in
+  bands by player, and the dead ones fall in nine runs (`50..99`, `169..199`,
+  `512..599` and six shorter), so a dead slot is not random - but nothing
+  read so far says whether those are cut content, alignment, or space the
+  driver never touches
+
+(The BGM/sound-id question that used to sit here is answered below, under
+"Script audio ids are song-table indices".)
 
 ## MP2K audio
 
@@ -1886,14 +1892,142 @@ This one encoded what seemed reasonable instead, and a filter like that does
 not fail loudly - it deletes data and leaves a tidy-looking gap where the
 data used to be.
 
+### Script audio ids are song-table indices
+
+**A cutscene's BGM id (opcode `0x4B`) and sound id (opcode `0x4C`) are direct
+indices into the 640-slot song table. Slot = id, with no offset and no
+indirection table.** `tools/songmap.py` prints the mapping with its evidence
+and writes `assets/audio/songmap.json`; stage 18 of `tools/extract_all.py`
+asserts every figure below.
+
+This is **proven from the code**, not inferred from the operand values. Both
+sound-driver entry points load `0x0814BB48` out of their own literal pool and
+shift the id left by three - one 8-byte slot:
+
+```
+opcode 0x4C, handler 0x08123770 (4 bytes)
+    r5 = instr[1] | instr[2] << 8          the u16 id, untouched
+    r4 = instr[3]                          the mode byte
+    0xFF -> func_08141570(1, id)
+    0x02 -> func_08141570(1, id)
+    0x04 -> func_08141570(2, id)
+    else -> func_08141570(mode, id)
+
+func_08141570(player, id)   @ 0x08141570
+    r2 = gMPlayInfo[player]                0x0200F2E0 for 1, 0x0200F320 for 2
+    ldr r1, =0x0814BB48                    <- the word at 0x081415BC
+    lsls r0, r4, #3                        <- id * 8
+    adds r0, r0, r1                        &songTable[id]
+    ldr  r1, [r0]                          the song header
+    bl   0x081458AC                        MPlayStart(info, header)
+
+opcode 0x4B, handler 0x08123694 (2 bytes)
+    id = instr[1]; 0xFF -> encounter record +0x26 instead
+    func_08121D80(id); func_081416DC(id)
+
+func_081416DC(id)   @ 0x081416DC
+    if (*(u8 *)0x020084D8 & 1) { func_081451C0(id); *(u16 *)0x020084D4 = id; }
+
+func_081451C0(id)   @ 0x081451C0      - stock m4aSongNumStart
+    lsls r0,#16; lsrs r0,#13               (id & 0xFFFF) * 8
+    r0 += 0x0814BB48                       <- the word at 0x081451E8
+    r3 = songTable[id].player               ldrh [r0, #4]
+    r1 = gMPlayTable[r3].info               table at 0x0814BB24, 12 B an entry
+    MPlayStart(r1, songTable[id].header)
+```
+
+The two routes differ in exactly one thing - **which player gets the song:**
+
+| | player comes from |
+|---|---|
+| `0x4B` BGM | the slot's own `player` field (stock `m4aSongNumStart`) |
+| `0x4C` sound | the opcode's mode byte; the field is **not read** |
+
+`gMPlayTable` sits at `0x0814BB24`, `0x24` below the song table - three
+records of 12 bytes, immediately followed by it, which is why the `player`
+field only ever holds 0, 1 or 2:
+
+| player | MusicPlayerInfo | init | max tracks | role |
+|---|---|---|---|---|
+| 0 | `0x0200F2A0` | `0x03005670` | 16 | music |
+| 1 | `0x0200F2E0` | `0x03005B70` | 6 | sound A |
+| 2 | `0x0200F320` | `0x03005D50` | 3 | sound B |
+
+#### The operands agree, independently
+
+The disassembly is the proof; the data is the check, and four separate id
+sources all land where the rule says they should. The 454 live slots split
+into clean bands by player - 45 on player 0 (slots `0..49`), 327 on player 1,
+82 on player 2 - and that is what gives the check power:
+
+| id source | ids | where they land |
+|---|---|---|
+| opcode `0x4B`, 102 uses | 22 distinct, `11..40` | **22/22 live, 22/22 player 0** |
+| opcode `0x4C`, 99 uses | 22 distinct, `136`, `145`, `149`, `600..634` | **22/22 live, 0/22 player 0** |
+| encounter `+0x26` default | 10 distinct, `0..41` | **10/10 live, 10/10 player 0** |
+| immediates compiled into `func_081416DC` calls | 7 distinct (`2, 6, 10, 12, 15, 42, 49`), 21 of 29 call sites | **7/7 live, 7/7 player 0** |
+
+Only 45 of 640 slots are a live player-0 slot, so `0x4B` hitting one 22 times
+out of 22 is `0.0703^22` by chance - about `4e-26`. A one-off bias is excluded
+too: `0x4C` id 600 sits on the bottom edge of the `600..639` sound band and
+**slot 599 is dead**, so `slot = id - 1` would start a song that is not there.
+
+#### Semantics, as a last sanity check
+
+Group 1 of the cutscene archive is the St. Ivalice snowball fight ("This is
+practically my first snowball fight..."), and its script 0 - the group's
+opener - holds the archive's **only** use of BGM id 24. A third party's VG
+Music Studio playlist calls slot 24 "Snow Dancing in the Schoolyard". Under
+the same names, BGM 15 ("At the Bar") appears in the pub scenes where missions
+are taken, 21 ("Prison") in the jail visit, 30 ("Ritz") in Ritz's scenes, and
+the encounter record's default-BGM field holds almost exactly the contiguous
+battle-music run `33..41`. That playlist independently names slots 0, 2..17,
+19..42, 45, 47..49 and nothing else - **exactly the 45 live player-0 slots
+measured here.** It was read to sanity-check the mapping and is deliberately
+not copied into this repo or into `songmap.json`; it is their research, and
+`other/` is readable locally for anyone who wants it.
+
+#### Two things that do not fit the tidy story
+
+- `0x4C` ids **136, 145 and 149** sit in the player-2 band, yet their mode
+  byte is `0xFF`, which routes them to player 1. Not a contradiction -
+  `func_08141570` never reads the slot's `player` field - but it means the
+  field is advisory for sound effects. A campaign that moves a sound between
+  bands has to fix the mode byte too.
+- BGM id **19** appears four times, and **only inside the 31 scripts whose
+  instruction walk desynchronises**. It is a live player-0 slot, so it may
+  well be real, but it is not counted among the 22 above and is not trusted.
+
+#### What was not established
+
+Nothing says what the `0x4C` mode byte *means* beyond which player it picks,
+and nothing here decodes `func_08121D80`, the second setter `0x4B` calls
+alongside the driver - a `0x4B` operand reaches both, so one of them is
+presumably bookkeeping for "what is playing" rather than playback itself.
+Fanfares never appear in a `0x4B` operand; they are started from compiled
+code, which is where the 7 immediates above come from, so "a victory fanfare
+in a scene that follows a win" could not be checked from the script archive
+at all. Neither gap affects the mapping.
+
+#### A wrong turn worth recording
+
+The search began looking for an indirection table, on the theory that a 2-byte
+`0x4C` id spanning `136..634` beside `0x4B`'s single byte in `11..40` meant two
+id spaces behind one translation layer. There is none: the operands differ in
+width because they index different parts of the same flat table, and one byte
+cannot reach slot 600. Time also went into disassembling `func_08141570`
+straight through with capstone, which happily decodes its literal pool -
+`0x08141590`, `0x08141598`, `0x081415B8` and `0x081415BC` are all data - as
+`strh`/`ssat16`/`cbnz`. The `ldr rN, [pc, #k]` operands have to be resolved by
+hand before the function reads as code at all, and `0x0814BB48` appearing in
+that pool is the entire answer. It is invisible otherwise.
+
 ### What this does not do
 
 No track events, so no MIDI and no rebuilding. For a campaign that only
 needs to choose music, the index is the useful half: `assets/audio/index.json`
-lists every song with its track count, priority, reverb and voice group. The
-editor's config in `other/` also carries a hand-made playlist naming the OST
-order; it is their research, not reproduced here, and `other/` is readable
-locally for anyone who wants it.
+lists every song with its track count, priority, reverb and voice group, and
+`assets/audio/songmap.json` says which slot a script id reaches.
 
 ## Other projects in this space
 

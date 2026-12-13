@@ -635,6 +635,72 @@ def main(rom_path):
           f"{len(samples)} samples -> assets/audio/")
     results['audio'] = (len(real), len(samples))
 
+    stage(18, "script audio ids -> song slots (opcodes 0x4B and 0x4C)")
+    import songmap as SM
+    # The proof is two words of the ROM. Both sound-driver entry points load
+    # the song table address from their own literal pool and shift the id left
+    # by 3 - one 8-byte slot - so the id IS the slot index. If either literal
+    # ever reads something else the whole mapping below is void, which is why
+    # these are checked first and by value.
+    lit = SM.table_literals(rom)
+    check("func_08141570's literal pool holds the song table",
+          '0x%08X' % lit['sound'], '0x0814BB48')
+    check("m4aSongNumStart's (func_081451C0) literal holds the same",
+          '0x%08X' % lit['bgm'], '0x0814BB48')
+    check("and gMPlayTable sits 0x24 below it",
+          '0x%08X' % lit['mplay'], '0x0814BB24')
+    mp = SM.mplay_table(rom)
+    check("MusicPlayerInfo records between gMPlayTable and the song table",
+          len(mp), 3)
+    check("their max-track counts", [m['max_tracks'] for m in mp], [16, 6, 3])
+    d = SM.summarise(rom)
+    live, bgm, sound = d['live'], d['bgm'], d['sound']
+    # The song table's `player` field cuts the 454 live slots into three clean
+    # bands, and that is what makes the operand test below have any power.
+    check("live slots on player 0 (music)", d['players'][0], 45)
+    check("live slots on player 1 (sound A)", d['players'][1], 327)
+    check("live slots on player 2 (sound B)", d['players'][2], 82)
+    nb = sum(len(v) for v in bgm.values())
+    ndef = sum(1 for u in d['uses'] if u['clean'] and u['op'] == SM.BGM_OP
+               and u['id'] == SM.BGM_DEFAULT)
+    check("opcode 0x4B uses with an explicit id", nb, 102)
+    check("opcode 0x4B uses of 0xFF (take the encounter's default)", ndef, 16)
+    check("distinct BGM ids", len(bgm), 22)
+    check("lowest and highest BGM id", [min(bgm), max(bgm)], [11, 40])
+    # Taking id as the slot index, every BGM id must land on a live slot that
+    # the music player owns. Only 45 of 640 slots are that, so 22 for 22 is
+    # 0.0703**22 by chance - about 4e-26.
+    check("BGM ids that land on a live slot",
+          sum(1 for i in bgm if i in live), 22)
+    check("BGM ids that land on a player-0 slot",
+          sum(1 for i in bgm if i in live and live[i]['player'] == 0), 22)
+    ns = sum(len(v) for v in sound.values())
+    check("opcode 0x4C uses", ns, 99)
+    check("distinct sound ids", len(sound), 22)
+    check("lowest and highest sound id", [min(sound), max(sound)], [136, 634])
+    check("sound ids that land on a live slot",
+          sum(1 for i in sound if i in live), 22)
+    check("sound ids that land on a slot the music player does not own",
+          sum(1 for i in sound if i in live and live[i]['player'] != 0), 22)
+    # id 600 sits on the bottom edge of the 600..639 sound band and slot 599 is
+    # dead, so a -1 bias is excluded by the data as well as by the code.
+    check("slot 599, one below the lowest sound id, is dead", 599 in live, False)
+    # A third, independent source of ids into the same table: the encounter
+    # record's default-BGM field, which 0x4B reads when its operand is 0xFF.
+    enc = SM.encounter_bgm(rom)
+    check("distinct encounter default-BGM values", len(enc), 10)
+    check("of those, values on a live player-0 slot",
+          sum(1 for v in enc if v in live and live[v]['player'] == 0), 10)
+    # And a fourth: ids compiled straight into calls to the BGM entry point.
+    cb = SM.code_bgm(rom)
+    check("distinct ids compiled into calls to func_081416DC", len(cb), 7)
+    check("call sites those account for", sum(len(v) for v in cb.values()), 21)
+    check("of those ids, ones on a live player-0 slot",
+          sum(1 for i in cb if i in live and live[i]['player'] == 0), 7)
+    path = SM.write(rom, 'assets/audio', d=d, lit=lit, enc=enc, cb=cb)
+    print(f"    slot = id, no offset and no indirection table -> {path}")
+    results['songmap'] = (len(bgm), len(sound))
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")
