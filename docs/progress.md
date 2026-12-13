@@ -126,8 +126,8 @@ for what it actually destroys**, not only for failing.
 
 Map ids are one-based and records are not: `func_0801A100` turns id 0 into
 0xFF ("no map") and otherwise stores `id - 1` at 0x02007F10, so the first
-appended record, 162, is **map id 163**. `build.set_map` still refuses ids
-above 162. (ffta-composer's notes pointed at the subtraction; verified in the
+appended record, 162, is **map id 163**, which `build.set_map` accepts once
+the table has grown. (ffta-composer's notes pointed at the subtraction; verified in the
 disassembly.)
 
 In rough order of how much they block a campaign:
