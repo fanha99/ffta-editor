@@ -380,6 +380,33 @@ def main(rom_path):
           f" slots; rebuild is byte-exact and grows only where asked")
     results['dlgarc'] = (len(top), len(bl), eslots)
 
+    stage(14, "character portraits")
+    import arcfmt, portraits as pt
+    arc = arcfmt.OffsetArchive(rom, pt.PORTRAITS)
+    check("the portrait archive still passes its own check",
+          arc.check() or "ok", "ok")
+    check("portrait entries", arc.count, 103)
+    sizes, lo, hi = [], 255, 0
+    for i in range(arc.count):
+        tiles, ntiles, _ = pt.portrait_tiles(rom, arc, i)
+        sizes.append(len(tiles))
+        nz = [b for b in tiles if b]
+        if nz:
+            lo, hi = min(lo, min(nz)), max(hi, max(nz))
+    check("entries whose size is a whole number of 8bpp tiles",
+          sum(1 for z in sizes if z % 64 == 0), 103)
+    check("decompressed bytes", sum(sizes), 353536)
+    check("lowest palette index used", '0x%02X' % lo, '0x61')
+    check("highest palette index used", '0x%02X' % hi, '0x90')
+    chars = pt.character_records(rom)
+    check("character records naming a portrait", len(chars), 99)
+    check("distinct portraits they name", len(set(c['portrait'] for c in chars)), 48)
+    a7 = arcfmt.find_a7(rom)
+    check("'A7' archives that pass their own check", len(a7), 37)
+    print(f"    103 portraits, 32 px wide, 8bpp -> assets/portraits/"
+          f" (run tools/portraits.py for the PNGs)")
+    results['portraits'] = (arc.count, len(chars))
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")

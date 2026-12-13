@@ -151,6 +151,7 @@ test passed everything and was measuring nothing.
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
 | `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
 | `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
+| `assets/portraits/` | 103 character portraits, 8bpp, greyscale PNG; 21 also in unverified colour |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/related-work.md` covers the other projects in this space - the matching
@@ -185,6 +186,8 @@ the ROM each fact came from.
 | `boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
 | `ppm2png.py` | converts a `recomp frames` capture to PNG |
 | `font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
+| `arcfmt.py` | the two generic archive containers, each with its self-check |
+| `portraits.py` | the 103 character portraits at `0x083E105C` to PNG |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |

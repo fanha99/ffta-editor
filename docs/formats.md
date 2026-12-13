@@ -1354,6 +1354,123 @@ all eight edited images report the original's hashes - `b6fbaf39fbf4e0f3` at
 carries one, but the demo input does not reach it, so it reports the same
 hash as the original - a null result, not a pass.
 
+## Character portraits
+
+103 portraits, 32 px wide, 8bpp, at `0x083E105C`. `tools/portraits.py` writes
+them to `assets/portraits/`.
+
+### Finding them
+
+Worth recording, because four of the five leads were dead ends.
+
+The map tilesets are reached through a ResourceHeader - `u32` with the type in
+the low byte and a 24-bit size above it, type `0x20`/`0x22` meaning the
+`func_0800543C` codec. Scanning the whole ROM for that header, with the
+header's size required to equal the big-endian size the stream carries for
+itself, finds 50 resources and all of them are in the map archive. So nothing
+else in the ROM is wrapped that way.
+
+What does exist elsewhere is the same codec with **no header at all**: the
+stream's own big-endian length and nothing before it. Scanning for that - the
+length must be under 1 MiB, and the stream must decompress to exactly it -
+finds 2,347 streams, 1.77 MiB decompressed, in clusters at `0x0842`,
+`0x0849`-`0x084F`, `0x083E`-`0x0841` and `0x089C`-`0x08A1`.
+
+The `0x083E`-`0x0841` cluster is the portraits. It was picked out by looking
+for runs of ascending `u32` that could be an archive directory, which turned
+up 103 entries at `0x083E1060` whose first offset is 412 = 4 x 103, the
+directory's own length. All 103 decode, and every decoded length is a multiple
+of 64.
+
+Then `0x083E105C` - four bytes earlier - turns out to be a literal in four
+functions at `0x080CB808`, which is what confirmed the container rather than
+leaving it a guess.
+
+### Wrong turns
+
+- `func_08006EC0` / `func_08007138` look like an archive indexer and sit next
+  to a graphics pointer in the same literal pool. They are the **heap
+  allocator**: 12-byte block headers tagged `la` and `ps`, and the `r1` that
+  looked like a table is an allocation size.
+- `0x0841CCB8` was reported by the ascending-offset scan as 86 entries
+  spanning 5.4 MiB. It is a table of `u16` pairs whose second half counts
+  0, 1, 2, 3 ... so reading it as `u32` gives a perfectly ascending sequence
+  that means nothing.
+- The large `asset_gfx` runs the decompilation marks - `0x0842F460`,
+  `0x08490000`, `0x0878F7FA` - render as noise at every bit depth and width.
+  They are compressed, not raw tiles. A per-block entropy survey calls them
+  graphics-like, which is exactly the trap.
+- The portraits read as 4bpp tiles, as linear 8bpp, and as 8bpp in 16x16 OBJ
+  cells all come out scrambled. 8bpp tiles four to a row is the one that
+  works, and nothing in the ROM states that width.
+
+### Layout
+
+| What | Where |
+|---|---|
+| portrait archive | `0x083E105C`, offset archive, 103 entries |
+| entry | bare `func_0800543C` stream, 8bpp tiles, 4 tiles a row |
+| character records | `0x085273D8`, 14 bytes, `+0x0B` portrait, `+0x0C`/`+0x0D` palette |
+| palette archives | `0x083D5A1C`, `0x083D965C`, `0x083DD360`, 165 'A7' entries each |
+
+Every portrait uses palette indices `0x61`..`0x90`, 48 colours, so colour 0
+sits at index `0x61` and index 0 is transparent. The character table has 99
+usable records naming 48 distinct portraits; the other 55 are the generic job
+portraits, which `func_080CB808` takes from a unit field instead.
+
+### Colour is not settled
+
+`func_08005318` passes each 'A7' entry to `func_080051C4` together with a
+pointer just past the archive, so entries share a codebook that sits there.
+That codec is not written. Reading an entry as 48 bare BGR555 colours is right
+for some portraits and wrong for others, and the failure is quiet: on portrait
+71 the hair is correct and the face is blotched. `portraitNNN_rgb.png` is
+written only where the entry is long enough to hold 48 colours outright
+(21 of the 48), and is marked unverified in `index.json`.
+
+## Two archive containers
+
+Both are in `tools/arcfmt.py`, and both carry a check that a false positive
+fails within a few bytes: the first entry's offset must equal the directory's
+own length.
+
+Offset archive, per `func_080071A8` with its count from `func_080071E4`:
+
+    +0  u8   type    2 selects u16 offsets, anything else u32
+    +2  u16  count
+    +4  count offsets, each relative to +4
+
+'A7' archive, per `func_08005318`, every field big-endian:
+
+    +0  'A7'
+    +2  u16  count
+    +4  u32  total size
+    +8  u32 x count, offsets from the archive start
+
+37 'A7' archives pass the check, 1,859 entries, 153 KiB, all between `0x083A`
+and `0x0842`.
+
+## What the asset code does
+
+Collected while tracing the portraits; the decompilation has no function
+names, so every line here came from reading Thumb.
+
+| Function | What it does |
+|---|---|
+| `func_0800543C(dest, src)` | FFTA's own LZSS codec |
+| `func_080051C4(entry, codebook)` | decodes one 'A7' entry - **not written** |
+| `func_08005318(a7, dest, first, n)` | extracts 'A7' entries |
+| `func_0800588C(p)` | big-endian `u32` - a stream's decompressed size |
+| `func_08000ADC(node, src, dst, n)` | queues a DMA3 transfer, `0x84000000 \| size` |
+| `func_080071A8(archive, i)` | offset-archive entry pointer |
+| `func_080071E4(archive)` | offset-archive count |
+| `func_08006EC0` / `func_08007138` | heap allocator, blocks tagged `la` / `ps` |
+| `func_0814186C(src, dst, n)` | copy to VRAM |
+| `func_080CB808(unit)` | a character's portrait index |
+| `func_080CB7C0(unit, k)` | a character's palette index |
+| `func_080CB868` / `func_080CB8B4` | decompress a portrait |
+| `func_080CB8D4(dest, i)` | picks a palette archive by a config byte |
+
 ## Still undecoded
 
 Gameplay data:
@@ -1370,6 +1487,10 @@ Graphics:
   It is not a second BG layer - compositing it into the BG map produces noise
 - 520 of 237,940 BG entries (0.219%) do not resolve to a tile in the map's own
   tileset; 95 of 162 maps are completely clean
+- `func_080051C4`, the codec for 'A7' entries, which is what portrait colour
+  waits on
+- unit battle sprites. The portraits are found; the sprites a unit is drawn
+  with on the map are not, and no table has been traced to them yet
 
 Text and script:
 
