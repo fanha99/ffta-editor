@@ -137,9 +137,25 @@ the ROM each fact came from.
 
 ## What we got wrong, and how we found out
 
-Most of the time on this went into four wrong turns. They are recorded here
+Most of the time on this went into a handful of wrong turns. They are recorded here
 because each one looked right for a while, and because the diagnostics that
 caught them are in `tools/` and can be re-run.
+
+**Drawing the two BG layers in the wrong order.** `render_maps.py` composited
+layer 0 first and layer 1 over it. It is the other way round: **layer 1 is the
+ground, layer 0 the props.** The opaque ground therefore covered the trees, the
+snowman, the snow mounds, the fences and the scarecrow on every map - only
+props that happened to sit where layer 1 was empty survived, which made the
+output look almost right. **All 162 maps have content on both layers, so all
+162 were wrong.** It was caught by comparing a rendered map against a
+screenshot of the real thing, then rendering each layer on its own: layer 0
+turned out to be exactly the missing objects. The same fix corrected a second
+bug - colour index 0 was treated as opaque on the lower layer, which painted a
+magenta fringe along each map's border, because palette 3's colour 0 really is
+`(248, 0, 248)` in the ROM. Index 0 is transparent in every palette on both
+layers, as on the hardware. Note the resolve-rate check in `extract_all.py`
+stayed green throughout at 99.781%: it reads the tilemap buffer, not the
+picture, so it could never have caught this.
 
 **Assuming assets are BIOS LZ77.** The obvious first guess - scan for the `0x10`
 header - found **0 of 174** candidate segments. Tile graphics use FFTA's own

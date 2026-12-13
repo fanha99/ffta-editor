@@ -61,6 +61,7 @@ never written to.
 """
 import hashlib
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -78,7 +79,11 @@ SCRIPT_NEW_MAP = 7      # that script's opcode 0x0C ships as 0 ("no map")
 NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
 
 ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
-         'textnull', 'text']
+         'textnull', 'text', 'scriptnull', 'script']
+
+# The opening snowball fight: group 1 script 0, and what the 3,600-frame
+# checkpoint is looking at.  Editing anything else would be invisible there.
+OPENING = 0x089A5E6C
 
 # the archive runs from its base to the start of the dialogue archive
 ARCHIVE = 0x089A5D54          # ARCHIVE_END comes from cutscenes.py
@@ -182,10 +187,66 @@ def _retext(b, rom, change):
     return done, touched
 
 
+PLACE = re.compile(r'^(\s*[0-9A-F]{4}: place5? \d+ \d+/\d+ )(\d+)( .*)$',
+                   re.M)
+
+
+def _turn_cast(text):
+    """Rotate every actor's facing in one script's text by two quarter turns.
+
+    Facing is the field verified as exactly 0..3 over 689 uses with no
+    exceptions (docs/formats.md), so every value this writes is one the game
+    already uses.  Turning the whole cast is chosen over moving anyone because
+    it cannot put an actor off the map.
+    """
+    return PLACE.sub(
+        lambda m: '%s%d%s' % (m.group(1), (int(m.group(2)) + 2) % 4, m.group(3)),
+        text)
+
+
+def _rescript(b, rom, turn):
+    """Re-assemble every script extent through scriptasm, in place.
+
+    Extents are sliced by pointer, so a length change is a hard error rather
+    than something to relocate - see cutscenes.raw_scripts().
+    """
+    import scriptasm as sa
+    lens = sa.lengths(rom)
+    sa.check_spec(lens)
+    seen, total, changed = set(), 0, 0
+    for s in raw_scripts(rom):
+        a = s['addr']
+        if a in seen:
+            continue
+        seen.add(a)
+        total += 1
+        text = sa.dumps(s['bytes'], lens)
+        if turn and a == OPENING:
+            text = _turn_cast(text)
+        out = sa.loads(text, lens)
+        if len(out) != len(s['bytes']):
+            raise SystemExit('0x%08X: reassembled %d bytes for a %d-byte '
+                             'extent' % (a, len(out), len(s['bytes'])))
+        if out != s['bytes']:
+            changed += 1
+            b.write(a, out)
+    return total, changed
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant in ('scriptnull', 'script'):
+        n, c = _rescript(b, rom, variant == 'script')
+        notes.append('%d script extent(s) re-assembled, %d changed' % (n, c))
+        if variant == 'scriptnull' and c:
+            raise SystemExit('scriptnull changed %d extent(s); the assembler '
+                             'is not an inverse' % c)
+        if variant == 'script' and not c:
+            raise SystemExit('script changed nothing - the edit would prove '
+                             'nothing')
+        return b.result(), notes
     if variant in ('textnull', 'text'):
         n, t = _retext(b, rom, _upper if variant == 'text' else lambda x: x)
         notes.append('%d message(s) re-encoded in place, %d changed'

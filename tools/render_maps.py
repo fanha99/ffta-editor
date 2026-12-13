@@ -2,9 +2,23 @@
 """Render each battle map's BG tilemap with its real palettes.
 
 BG entry: bits 0-9 tile index, bit 10 hflip, bit 11 vflip, bits 12-15 palette.
-Layer 0 is drawn first, then layer 1 over it (entry 0 = transparent).
+
+**Layer 1 is the ground, layer 0 the props, so layer 1 is drawn first.**  The
+map's base art - house, snow, border - is layer 1, while layer 0 carries the
+trees, the snowman, the snow mounds, the fences and the scarecrow.  Drawing
+them the other way round lets layer 1's opaque ground cover almost every prop;
+only the ones that happen to sit where layer 1 is empty survive, which is what
+an earlier version of this file did.
+
+**Colour index 0 is transparent in every palette, on both layers**, as it is
+on the hardware.  Treating it as opaque on the lower layer paints a magenta
+fringe along the map border, because palette 3's colour 0 really is
+(248, 0, 248) in the ROM.
+
 Tiles past the end of the tileset are animation tiles we do not load yet;
-they are drawn magenta so they stay visible rather than silently wrong.
+they are drawn MAGENTA so they stay visible rather than silently wrong.  A
+5-bit channel scales to at most 248, so a real palette colour can never be
+exactly (255, 0, 255) - the marker is distinguishable, if only just.
 """
 import json, os, struct, sys
 sys.path.insert(0, 'tools')
@@ -68,7 +82,7 @@ for i in range(COUNT):
     W, H = (x1 - x0 + 1) * 8, (y1 - y0 + 1) * 8
     canvas = [[0] * (W * 3) for _ in range(H)]
 
-    for layer in (0, 1):
+    for layer in (1, 0):        # ground first, props over it
         for k in range(4096):
             e = ent[layer * 4096 + k]
             if not e:
@@ -100,7 +114,7 @@ for i in range(COUNT):
                         c = MAGENTA
                     else:
                         v = px[sy * 8 + sx]
-                        if v == 0 and layer == 1:
+                        if v == 0:
                             continue
                         ci = pi * 16 + v
                         c = colors[ci] if ci < len(colors) else MAGENTA
