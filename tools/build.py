@@ -82,10 +82,10 @@ MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
 
 # The two fixed-stride tables, as blocks that can be moved.
 #
-# `records` is one more than the documented count in both cases, because both
-# are indexed from 1: encounters run 1..442 and maps 1..162, so the block that
-# `base + index * stride` spans is 443 and 163 records long.  Getting that
-# wrong truncates the pointer scan, and a relocation that misses one pointer
+# For encounters `records` is one more than the documented count: they run
+# 1..442 and slot 0 is real data, so the block is 443 long.  Maps are not like
+# that.  Encounter map ids run 1..162, but the table holds 162 records, 0..161;
+# see the note on 'maps' below.  Getting a count too small truncates the pointer scan, and a relocation that misses one pointer
 # boots and then reads a wiped table in whatever scene uses it.
 #
 # `wipe_from` is the first record index the wipe control may touch, and for
@@ -110,9 +110,14 @@ TABLES = {
     'encounters': {'base': ENCOUNTERS, 'stride': ENC_REC, 'records': 443,
                    'at_base': 27, 'inside': 4, 'relative': (),
                    'wipe_from': 1},
-    'maps':       {'base': MAPS, 'stride': MAP_REC, 'records': 163,
+    # 162, not 163. The first tile data starts at base + 162 * 0x58, so a
+    # 163rd "record" is 88 bytes of graphics. Counting it made the wipe
+    # control destroy that graphics, and skipping record 0 left the one record
+    # the opening loads intact: the control failed for a reason unrelated to
+    # the records, and a relocation that worked was reported as ignored.
+    'maps':       {'base': MAPS, 'stride': MAP_REC, 'records': MAP_COUNT,
                    'at_base': 29, 'inside': 0, 'relative': None,
-                   'wipe_from': 1},
+                   'wipe_from': 0},
 }
 ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
 CODE_END = 0x08200000

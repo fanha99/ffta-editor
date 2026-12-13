@@ -29,7 +29,7 @@ Last updated 2026-12-13.
 | 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
 | 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
 | 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
-| 13b | Add a new **map** slot | **blocked again** - fields classified, but the relocation is ignored and the game reads the old table | `mapfields.py`, `make_mod.py` |
+| 13b | Add a new **map** slot | **done, boot-tested** - 29 pointers repointed, table grows; only the opening's map was exercised at run time | `mapfields.py`, `make_mod.py` |
 | 13c | Make the game *reach* a new slot | **traced, not built** - the whole write path is known; what is missing is a record that names the slot | `encchain.py`, `whowrites.py` |
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
@@ -57,6 +57,9 @@ were boot-tested earlier for the in-place and relocation mechanisms.)
 | `enctabwreck` | **control**: encounter records wiped in place | **dead** - flat frame from 3,720 on, the table is read at boot |
 | `enctab` | table moved, 31 pointers repointed, original wiped | identical at 3,720 / 9,000 / 14,000 |
 | `enctabgrow` | the same, plus 8 appended records | identical - a longer table is inert |
+| `maptabwreck` | **control**: all 162 map records wiped in place | **dead** - runs off into unmapped memory by 3,720 |
+| `maptab` | records moved, 29 pointers repointed, original wiped | identical at 3,720 / 9,000 |
+| `maptabgrow` | the same, plus 4 appended records | identical at 3,720 / 9,000 |
 
 The pattern every one of these follows: a relocation that is quietly ignored
 boots and plays perfectly, so a relocation image is worthless without a wipe
@@ -103,21 +106,25 @@ in the code region in any encodable form, and every accessor is
 encounter id (a u16 in RAM reached through `func_0800A018`), which is what
 would have to name it.
 
-The map archive is a different problem and is still **not** relocated, but it
-is no longer a guess. `tools/mapfields.py` puts all 22 words of the 0x58-byte
-record in exactly one class each and counts the records behind every verdict:
-**13 offsets from the table base, 4 absolute object-VRAM addresses, 1 scalar
-word (the four bytes 0x54..0x57), 4 always zero, 0 ambiguous.** A move must
-rewrite 16 words - `0x00 0x04 0x08 0x0C 0x10 0x14 0x18 0x20 0x24 0x28 0x2C
-0x30 0x34 0x38 0x3C 0x50` - and must not touch `0x1C 0x40 0x44 0x48 0x4C 0x54`.
-The two previously unnamed fields turned out to be a `layer_data` offset
-(`0x50`, base-relative by code, zero on all 162 shipped records) and a pair of
-u8 indices plus a palette index and a pad byte (`0x54`..`0x57`).
+The map table moves too. `tools/mapfields.py` puts all 22 words of the
+0x58-byte record in exactly one class each: **13 offsets from the table base,
+4 absolute object-VRAM addresses, 1 scalar word, 4 always zero, 0
+ambiguous.** A move rewrites 16 words (`0x00 0x04 0x08 0x0C 0x10 0x14 0x18
+0x20 0x24 0x28 0x2C 0x30 0x34 0x38 0x3C 0x50`); the data stays where it is and
+the rewritten offsets reach back to it through the 32-bit wrap. Checked over
+all 162 records: 1004 offsets resolve to the byte they named before, 0 wrong,
+and no other word changed.
 
-`relocate_table('maps')` still refuses, because nobody has *passed it that
-tuple and booted the result*. The classification is the input it asks for; the
-remaining work is a relocation image with a wipe control next to it, exactly
-as `enctabwreck`/`enctab` did for the encounter table.
+It was briefly written up here as "the relocation is ignored". That was wrong,
+and the fault was in the test. The table was declared **163** records long; it
+is 162, and the "163rd" is the first 88 bytes of tile graphics. The wipe
+control started at record 1, so it destroyed those graphics and spared record
+0, the one the opening loads. The control and the relocated image broke in the
+same way for a reason unrelated to the records. **A control has to be checked
+for what it actually destroys**, not only for failing.
+
+Not settled: encounter map ids run 1..162 and the records are 0..161, so which
+id reaches an appended record has not been traced.
 
 In rough order of how much they block a campaign:
 
@@ -129,28 +136,10 @@ In rough order of how much they block a campaign:
    search: what structure carries the `u16 +0xA4` that picks the record, and
    what `func_08036350` does to the progress byte at 0x02001F69. A 443rd
    encounter needs a record pointing at it, and nothing yet writes a record.
-2. **The map archive cannot be moved** (row 13b). Its 22 record words are
-   classified with 0 ambiguous, and the arithmetic of a move is exact - 1020
-   of 1020 rewritten words resolve to the byte they named before. The move
-   still does not take. `maptab` relocates the records, repoints all 29
-   pointers and wipes the original, and it lands on the *same frame hash as
-   the wipe control*: the map is gone, flat green under the portrait and the
-   dialogue box. `maptabnowipe`, which relocates and repoints but leaves the
-   original intact, is byte-identical to the unmodified ROM. Those two
-   together say the game reads the **old** records and the relocation is
-   ignored, which is the failure this file has warned about all along.
-
-   What that rules out: a missed pointer is not the explanation in the
-   obvious form, because no 4-aligned word anywhere in the 16 MiB holds an
-   address inside the table beyond the 29, and all 29 are repointed in the
-   image. The address must be reached some other way. It also means the
-   relocated copy has never been read, so nothing is known about whether its
-   offsets - which have to reach backwards to data left behind, as huge
-   unsigned values that only work if the add wraps at 32 bits - would work
-   at all. The archive is one self-relative block of records *and* data,
-   0x08569104 to about 0x08698330, 1.18 MiB; moving the whole block would
-   leave every offset correct without touching one, and is the next thing
-   to try.
+2. **A new map slot has no data of its own** (after row 13b). The table can
+   grow, but an appended record is a clone until someone writes new tiles,
+   arrangement, palette and terrain and points it at them, and something has
+   to name its id.
 
 3. **Insertion in the middle of a script is refused** (row 12). Jump operands
    are distances from their own instruction, and there is no label pass, so

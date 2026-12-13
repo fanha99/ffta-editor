@@ -122,7 +122,7 @@ meaning is unknown is a guess.  tools/mapfields.py settled all 22, and the
 tuple handed to relocate_table is computed from that classifier rather than
 written out here, so the two cannot drift apart.
 
-  maptabwreck  CONTROL: map records 1..162 overwritten with 0xFF where they
+  maptabwreck  CONTROL: map records 0..161 overwritten with 0xFF where they
                sit, nothing relocated.  The archive is read at boot, so this
                must break; if it plays normally the two below prove nothing.
   maptab       the archive copied to free space, all 29 pointers repointed,
@@ -468,9 +468,9 @@ def _maptab(b, rom, variant):
         lo = base + stride * spec['wipe_from']
         size = stride * (spec['records'] - spec['wipe_from'])
         b.write(lo, b'\xFF' * size)
-        notes.append('CONTROL: map records 1..%d wiped at 0x%08X (%d bytes), '
+        notes.append('CONTROL: map records %d..%d wiped at 0x%08X (%d bytes), '
                      'nothing relocated'
-                     % (spec['records'] - 1, lo, size))
+                     % (spec['wipe_from'], spec['records'] - 1, lo, size))
         return notes
     _, verdicts, _ = mapfields.summary(rom)
     rel = mapfields.rewrite_set(verdicts)
@@ -491,11 +491,11 @@ def _maptab(b, rom, variant):
                      'a relocation that is wrong apart from the wipe from a '
                      'relocation the game simply ignores')
     else:
-        notes.append('CONTROL: records 1..%d wiped at the old address, so the '
-                     'repointed pointers are the only path to a map'
-                     % (spec['records'] - 1))
+        notes.append('CONTROL: records %d..%d wiped at the old address, so the '
+                     'repointed pointers are the only path to a map record'
+                     % (spec['wipe_from'], spec['records'] - 1))
     if extra:
-        notes.append('%d record(s) appended, cloned from map 1; nothing '
+        notes.append('%d record(s) appended, cloned from record 1; nothing '
                      'references them, so the game must not notice'
                      % len(extra))
     return notes
