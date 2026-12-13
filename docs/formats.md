@@ -860,6 +860,57 @@ between scripts. Note that our `0x00` is a 4-byte *jump*, not an end - an
 earlier version of this test treated it as a terminator and mis-attributed 27
 scripts.
 
+### Authoring scripts: tools/scriptasm.py
+
+The assembler is the counterpart of `dialogue.py`, and it is held to the same
+standard: `assemble(disassemble(x))` must return `x` for **all 213 extents**,
+and it does. 34,505 instructions decode, **46.6% carry a verified name**, the
+rest come back as `op_XX` with hex operands, and 90 loose bytes become
+`.byte` - so every byte is accounted for and nothing is guessed.
+
+Three design rules, each forced by something recorded above.
+
+**Lengths come from the ROM, never from the tool.** `check_spec()` compares
+every operand layout it names against the width the dispatch table gives, and
+refuses to load on any disagreement. Naming a field wrongly is therefore a
+startup error, not a corrupted build. The proof script breaks this on purpose
+and confirms the refusal.
+
+**An extent is not a script.** The unit of work is the pointer-sliced extent,
+so the 41% of the archive past each first `0x02` survives, and the 31 extents
+whose walk desynchronises come back verbatim rather than being "fixed".
+
+**A length change is refused, not relocated.** Scripts are sized by distance to
+the next pointer, so growing one would need the archive moved. `apply` says so
+and stops.
+
+What it looks like - the opening snowball fight, group 1 script 0:
+
+```
+000B: setmap scene
+000D: maptype 1
+0010: place5 15 3/5 0 1
+...
+003D: bgm 24
+0057: op_06 13 3c 64
+005B: wait 60
+005D: spawn 14
+007C: end
+007D: wait 28
+```
+
+`setmap scene` is operand 0, which the handler resolves to the encounter
+record's own map; `end` at `007C` with code continuing at `007D` is the extent
+rule made visible.
+
+Verified end to end: an unedited document rebuilds the source ROM **byte for
+byte** (sha1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`, the same null-edit
+control used for the text codec), and changing `bgm 24` to `bgm 11` moves
+**exactly one byte**, at `0x089A5EAA`.
+
+Not verified: that an edited script still plays. The text edit needed an
+emulator run before it could be believed, and so will this.
+
 ### Data Crystal's opcode page as a reference
 
 `Final_Fantasy_Tactics_Advance:Scripting` describes **75 opcode rows** with

@@ -11,6 +11,7 @@ machine either reproduces our numbers or says plainly where it diverged.
 Nothing here needs the fftadecomp checkout: the formats are implemented in this
 repo (see docs/formats.md for where each one came from and how it was proved).
 """
+import collections
 import hashlib
 import json
 import os
@@ -307,6 +308,41 @@ def main(rom_path):
     print(f"    {len(recs)} messages -> assets/text/dialogue.txt"
           f" ({named} fully named, the rest carry {{bank:code}} escapes)")
     results['text'] = (len(recs), named)
+
+    # ---- 12. script assembler ------------------------------------------
+    # The same argument as stage 11, for cutscene code instead of prose: an
+    # assembler that is only nearly exact corrupts a script the first time it
+    # is rebuilt.  Extents come from the pointers, so this also re-proves that
+    # nothing is lost past a script's first 0x02.
+    stage(12, "script assembler: cutscene bytes out and back again")
+    import scriptasm as sa
+    lens = sa.lengths(rom)
+    check("opcodes in the ROM dispatch table", len(lens), 114)
+    check("named operand layouts disagreeing with the ROM width",
+          0 if sa.check_spec(lens) else 1, 0)
+    uniq = {}
+    for sc in raw_scripts(rom):
+        uniq.setdefault(sc['addr'], sc['bytes'])
+    check("distinct script extents", len(uniq), 213)
+    check("extents where loads(dumps(x)) != x",
+          sum(1 for b in uniq.values()
+              if sa.loads(sa.dumps(b, lens), lens) != b), 0)
+    kinds = collections.Counter()
+    for b in uniq.values():
+        for it in sa.items(b, lens):
+            kinds['raw' if it[0] == 'raw'
+                  else ('named' if it[1] in sa.OPERANDS else 'other')] += 1
+    tot = sum(kinds.values())
+    check("instructions decoded from the archive", tot, 34505)
+    check("instructions carrying a verified name", kinds['named'], 16077)
+    os.makedirs('assets/scripts', exist_ok=True)
+    with open('assets/scripts/cutscenes.txt', 'w', encoding='utf-8',
+              newline='\n') as f:
+        f.write(sa.dump_archive(rom))
+    print(f"    {len(uniq)} extents, {tot} instructions"
+          f" ({100 * kinds['named'] / tot:.1f}% named,"
+          f" {kinds['raw']} loose bytes) -> assets/scripts/cutscenes.txt")
+    results['scriptasm'] = (len(uniq), kinds['named'])
 
     print("\n" + "=" * 62)
     if failures:

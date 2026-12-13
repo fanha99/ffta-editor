@@ -45,6 +45,22 @@ To edit dialogue, dump it, change the text lines, and check it still encodes:
 ```sh
 python tools/dialogue.py dump "path/to/rom.gba" assets/text/dialogue.txt
 python tools/text_roundtrip.py "path/to/rom.gba"
+
+Cutscene scripts, the same way:
+
+```
+python tools/scriptasm.py "path/to/rom.gba" dump
+python tools/script_roundtrip.py "path/to/rom.gba"
+python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
+```
+
+`scriptasm.py` reads opcode lengths from the ROM's own dispatch table and
+refuses to load if any operand layout it names disagrees with that table, so a
+wrong field spec is a startup error rather than silent corruption. An extent is
+sliced by pointer, not by its first `0x02` - 41% of the archive lies past those
+- and `apply` refuses any length change, because changing one would mean
+relocating the archive. An unedited document rebuilds the source ROM byte for
+byte; a one-instruction edit moves exactly the bytes it should.
 ```
 
 `text_roundtrip.py` is the proof the codec is an inverse: every format-0
@@ -115,6 +131,8 @@ the ROM each fact came from.
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
+| `scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
+| `script_roundtrip.py` | **write side** - proves the assembler over every extent |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
