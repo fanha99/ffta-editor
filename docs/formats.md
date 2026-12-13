@@ -1343,28 +1343,13 @@ live from boot, the original is gone, and the game still plays frame for
 frame as it shipped - so all 31 pointers are reaching the new copy, including
 the four that name records 1 and 29.
 
-#### Why the map archive is not relocated
+#### Relocating the map table
 
-Every field of a map record is an offset **from the table base**, so moving
-the table means rewriting all of them - and the fields are not all the same
-kind of thing:
-
-| Field | What the 163 values look like |
-|---|---|
-| +0x00 .. +0x10 | base-relative ROM offsets, every record |
-| +0x14, +0x18 | base-relative, 84 of 163 non-zero |
-| +0x1C | `0x06000020` and friends - **VRAM addresses**, not offsets |
-| +0x40 .. +0x48 | also VRAM (`0x068xxxxx`) |
-| +0x20 .. +0x38 | offsets, but only 4 to 7 records use them |
-| +0x54 | 163 non-zero values, 159 distinct, not obviously either |
-
-Three offsets also point back **inside the table itself**. Rewriting a field
-whose kind is a guess is the same mistake as re-serialising bank 61, so
-`relocate_table('maps')` raises unless the caller passes an explicit list of
-which fields are base-relative. The 29 pointers are found and verified; the
-record format is what is missing.
-
-### Growth: both archives, boot-tested
+The table at `0x08569104` holds **162 records** (0..161); the first tile data
+starts at base + 162 * 0x58. Sixteen words of each record are offsets from the
+table base and are rewritten by a move, the data staying put (see
+`tools/mapfields.py` for the classification). 29 literals reach the table.
+`maptabwreck` / `maptab` / `maptabgrow` boot-test this; see `progress.md`.
 
 ### Growth: both archives, boot-tested
 
