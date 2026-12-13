@@ -82,6 +82,14 @@ needs.  These four do, and each one is paired with a control:
   dlggrow      the same, plus the opening line rewritten **longer than its
                slot** - 63 bytes of payload to 117.  This is the deliverable:
                new dialogue of a length the original archive could not hold.
+  dlgpack      the same line, the same length, but stored **compressed** -
+               flags bit 1 set and the payload run through the FFTA LZSS
+               encoder, in a slot that shipped uncompressed.  1,087 of the
+               2,881 editable messages are compressed, so the authoring path
+               has to write that form too, and our compressor had only ever
+               been checked against our own decompressor.  The pass is a frame
+               that matches `dlggrow`: same text on screen, reached through a
+               stream the game has to inflate.
 
 Run:  python tools/make_mod.py "path/to/rom.gba" OUTDIR [variant ...]
 
@@ -113,7 +121,7 @@ NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
 ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'textnull', 'text', 'scriptnull', 'script',
          'scriptgrow0', 'scriptgrow',
-         'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow']
+         'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow', 'dlgpack']
 
 # The opening snowball fight: group 1 script 0, and what the 3,600-frame
 # checkpoint is looking at.  Editing anything else would be invisible there.
@@ -313,8 +321,14 @@ def _grow_archive(b, rom, prepend_waits):
     return at, added
 
 
-def _longer_line(rom):
-    """The opening line re-encoded longer than the slot it shipped in."""
+def _longer_line(rom, pack=False):
+    """The opening line re-encoded longer than the slot it shipped in.
+
+    With `pack`, also *compressed* - flags bit 1 set in a slot that shipped
+    without it.  Our compressor had only ever been checked against our own
+    decompressor, which proves the pair agree and nothing about whether the
+    game's decoder agrees with either.
+    """
     e = next((x for x in message_entries(rom)
               if x['archive'] == 'story' and x['bank'] == DLG_BANK
               and x['index'] == DLG_SLOT), None)
@@ -333,7 +347,16 @@ def _longer_line(rom):
         raise SystemExit('the replacement is %d bytes and the original %d - '
                          'it has to be longer or it proves nothing'
                          % (len(raw), len(e['payload'])))
-    return (struct.pack('<H', e['flags']) + raw, len(e['payload']), len(raw))
+    if not pack:
+        return (struct.pack('<H', e['flags']) + raw, len(e['payload']),
+                len(raw))
+    from ffta_lzss import compress, decompress
+    body = compress(raw)
+    back, used = decompress(body, 0)
+    if used != len(body) or bytes(back)[:len(raw)] != raw:
+        raise SystemExit('our own compressor and decompressor disagree')
+    return (struct.pack('<H', e['flags'] | 2) + body, len(e['payload']),
+            len(body))
 
 
 def build(rom, variant):
@@ -342,11 +365,16 @@ def build(rom, variant):
     notes = []
     if variant.startswith('dlg'):
         edits = None
-        if variant == 'dlggrow':
-            entry, was, now = _longer_line(rom)
+        if variant in ('dlggrow', 'dlgpack'):
+            entry, was, now = _longer_line(rom, pack=variant == 'dlgpack')
             edits = {(DLG_BANK, DLG_SLOT): entry}
-            notes.append('story %d:%d payload %d -> %d bytes: %r'
-                         % (DLG_BANK, DLG_SLOT, was, now, DLG_NEW))
+            notes.append('story %d:%d payload %d -> %d %s bytes: %r'
+                         % (DLG_BANK, DLG_SLOT, was, now,
+                            'compressed' if variant == 'dlgpack'
+                            else 'uncompressed', DLG_NEW))
+            if variant == 'dlgpack':
+                notes.append('flags bit 1 set in a slot that shipped '
+                             'uncompressed; the game has to inflate it')
         if variant == 'dlgwreck':
             import dlgarc
             base = dlgarc.BASE
@@ -355,15 +383,15 @@ def build(rom, variant):
                          'bytes), nothing relocated'
                          % (base, dlgarc.END - base))
             return b.result(), notes
-        at, rep = b.rebuild_dialogue(edits, wipe=variant in ('dlgmoved',
-                                                            'dlggrow'))
+        at, rep = b.rebuild_dialogue(
+            edits, wipe=variant in ('dlgmoved', 'dlggrow', 'dlgpack'))
         notes.append('dialogue archive rebuilt at 0x%08X (%d bytes, %+d), '
                      'literal 0x08009A88 repointed'
                      % (at, rep['size'], rep['grew']))
         notes.append('%d bank slot(s) over %d distinct bank(s); %d rebuilt, '
                      'the rest copied verbatim'
                      % (rep['bank_slots'], rep['banks'], len(rep['rebuilt'])))
-        if variant in ('dlgmoved', 'dlggrow'):
+        if variant in ('dlgmoved', 'dlggrow', 'dlgpack'):
             notes.append('CONTROL: the original archive is wiped, so the '
                          'repointed literal is the only path to any text')
         return b.result(), notes

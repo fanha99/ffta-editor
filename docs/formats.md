@@ -428,6 +428,55 @@ offset, so `u16[bank] / 2` is the slot count. At the top level slot 0 is bank
 shortcut gives **49,757 bank slots** instead of 63. The count has to come from
 the smallest offset, which means walking the table.
 
+#### Eleven messages that were never in the game
+
+Relocating the archive a second time, to join it to the authoring path,
+exposed a third reader bug - the worst of the three, because it had been
+feeding the editable dump all along.
+
+A slot holding `0xFFFF` is unused. `dlgarc.entries()` has always skipped
+those; `dialogue.py`, `text_roundtrip.py` and `messages.read_bank` did not.
+`bank + 0xFFFF` lands in whatever follows the bank, so each one decoded as a
+message - usually the **tail of a real message in the next bank**, which is
+exactly why nobody noticed:
+
+| Slot | Decoded as |
+|---|---|
+| `story 9:9` | `decision.@a@c@0` |
+| `story 13:31` | ` mythril ore!@a@c@0` |
+| `story 44:52` | `po!@a@c@0` |
+
+53 story slots are sentinels and 13 more point inside their own bank's slot
+table (all in bank 61); 11 of the 66 survived the codec and reached the dump
+as editable messages. The dump is now **2,881 messages, not 2,892**.
+
+Two consequences worth stating plainly:
+
+* `make_mod.py text` was **writing to two of them.** One landed in the middle
+  of `story 61:38`, a **format-1** entry - the one format `textcodec`
+  deliberately refuses to touch - and uppercased glyph bytes over it. That
+  image had been boot-tested and passed, because the corruption is nowhere
+  near the opening scene. It is fixed, and the rebuilt image is otherwise
+  byte-identical to the one that was tested.
+* The count of format-0 entries that **fail** to tokenise falls from 53 to
+  **5**. Most of our "unreadable messages" were never messages.
+
+The rule now lives in one place, `messages.entry_slots()`, and all three
+readers call it.
+
+#### A reader pinned to the shipped layout
+
+The same relocation found a fourth. `cutscenes.raw_scripts()` and
+`dlgarc.banks()` both default their `end` argument to where the archive stops
+*in the shipped ROM*. Follow the literal into a relocated archive and that
+default is below the whole structure: `raw_scripts` raised a `KeyError` three
+frames deep, and `banks` silently returned the last bank as **zero bytes**.
+
+Nothing in this ROM records where a structure ends - that is the extent rule
+this whole project runs on - so a relocated archive genuinely cannot be
+walked without being told its size. Both now say so instead of guessing, and
+`scriptasm.apply()` returns the size for exactly this reason.
+
 ### The font
 
 `tools/font.py`. Found by reading the consumer, not by scanning for
@@ -925,14 +974,13 @@ and confirms the refusal.
 so the 41% of the archive past each first `0x02` survives, and the 31 extents
 whose walk desynchronises come back verbatim rather than being "fixed".
 
-**`scriptasm apply` refuses a length change** - it writes extents back where
-they sit, and scripts are sized by distance to the next pointer. That is now a
-limit of this one command rather than of the ROM: `make_mod.py scriptgrow0`
-makes all 233 scripts 16 bytes longer, relocates the archive and wipes the
-original, and the game plays byte-for-byte identically. What the assembler
-still lacks is the path that joins the two - an `apply` that notices a length
-change and rebuilds the whole archive instead of stopping. See "Growth: both
-archives, boot-tested".
+**`scriptasm apply` relocates a length change** rather than refusing it.
+Extents are sized by distance to the next pointer, so a longer one cannot be
+written where it sits; `apply` notices and rebuilds the whole archive in free
+space, repointing `0x081223C0`. What it still refuses is the *shape* of
+change that would break a jump - see "Where it is safe to make a script
+longer" and "Authoring: the dump-and-apply cycle". `--relocate never` brings
+back the old behaviour.
 
 What it looks like - the opening snowball fight, group 1 script 0:
 
@@ -1119,7 +1167,7 @@ is no reason to move them.
 ### Growth: both archives, boot-tested
 
 "One literal" is a claim about the ROM, and a claim like that is cheap until
-something tries to break it. Six images do. Each is paired with a control,
+something tries to break it. Seven images do. Each is paired with a control,
 because a relocation that is simply *ignored* boots and plays perfectly:
 
 | image | what it does | result |
@@ -1130,6 +1178,7 @@ because a relocation that is simply *ignored* boots and plays perfectly:
 | `dlggrow` | the same, plus the opening line grown 63 -> 117 bytes | boots, draws the longer three-line bubble, and reaches the original's frame 3,720 state at its own frame 3,900 |
 | `scriptgrow0` | every one of 233 script extents 16 bytes longer, archive relocated, **original wiped** | **identical hash at both checkpoints.** 3,728 bytes of new script space, every offset at both levels recomputed, and behaviour is byte-exact. |
 | `scriptgrow` | the opening script with eight `wait 255` prepended, same relocation and wipe | differs at both checkpoints - the scene visibly lags, which is what proves the *grown* copy is the one executing |
+| `dlgpack` | the `dlggrow` line again, but stored **compressed** (flags bit 1 set) in a slot that shipped uncompressed | **the same hashes as `dlggrow` at both checkpoints**, `f54ac69b81c0bc8d` and `fff31749c530c718`. Our LZSS encoder had only ever been checked against our own decoder; here the game inflated the stream and drew the right three lines. |
 
 `dlgwreck` is the one that gives the rest their meaning. Without it,
 `dlgmoved` matching the original is equally consistent with "the relocation is
@@ -1150,7 +1199,49 @@ the reason is the same in all three cases. Opcode `0x00`'s target is
   is unchanged. This is where new content goes until there is an operand
   relocation pass.
 - *Inserting in the middle* breaks every jump that spans the insertion point.
-  Nothing in this project does it yet.
+  `scriptasm.growth_risk()` recognises the two safe shapes and refuses this
+  one unless `force` is passed; there is no label pass.
+
+The measurement that makes per-extent growth meaningful at all: **2,251 of
+the 2,258 jump and spawn targets in the shipped archive land inside their own
+extent.** The 7 that do not live in extents of 8, 8, 12 and 48 bytes - the
+sizes where our instruction walk is known to desynchronise - so they are
+almost certainly misparses. Corroboration rather than proof, and
+`scriptgrow0` growing all 233 extents and still playing frame-identically for
+9,000 frames is the stronger evidence.
+
+### Authoring: the dump-and-apply cycle
+
+`dialogue.py apply` and `scriptasm.py apply` used to refuse any change in
+length. Both now decide for themselves:
+
+| | in place | relocated |
+|---|---|---|
+| **dialogue** | every edit keeps its length and is uncompressed | anything else; *all* story edits then go through the rebuild, because once the literal is repointed the original bytes are dead |
+| **scripts** | no extent changed size | any extent did, subject to `growth_risk()` |
+
+`--no-relocate` forces the old behaviour. Compressed entries are no longer
+refused: re-compressing all 1,094 gives a stream of exactly the shipped size
+in 1,087 cases and one byte longer in 7.
+
+Two things are still refused rather than relocated. **The config archive**
+(`0x084E8FD4`, 10 option descriptions) may only shrink or stay the same size -
+it is reached through exactly one literal, `0x080094B8`, measured as the only
+hit in the whole ROM, so the same relocation would work, but it has never
+been run and an untested mechanism does not belong behind a default. And
+**format 1**, which `textcodec` does not claim to invert.
+
+How this inherits a boot test instead of needing one: `selftest.py` section
+[7] runs the full dump-edit-apply cycle and checks the result is **byte-
+identical** to `dlggrow` and to `scriptgrow0`, the two images that were run in
+an emulator and watched frame by frame. Same bytes, same test.
+
+One trap the authoring path has to handle that the hand-built images did not.
+Nine of the 63 bank slots are aliases for a single block, and slots 0 and 60
+for another. Two edits can therefore name different "banks" and mean the same
+bytes; taking the last one quietly is how an edit to bank 40 stops being an
+edit to bank 41. `dlgarc.rebuild()` raises instead, naming every slot in the
+alias group.
 
 ### Free space
 
@@ -1284,7 +1375,10 @@ Text and script:
 
 - about 42% of story messages carry control bytes we have not identified, so
   they render with gaps
-- the script archive for the 114-opcode cutscene engine at `0x083A7EE4`
+- bank 61 of the story archive: reached as a message bank by 20 dialogue
+  instructions, decodes as nothing. Copied verbatim, never rebuilt
+- 31 of 213 script extents desynchronise under our instruction walk; they
+  round-trip verbatim but cannot be edited instruction by instruction
 - the per-bank script table length in the small archive at `0x08A1A908`
 - `g_table_08563A70` (`ScriptEntry`, 12 B) - not yet looked at
 

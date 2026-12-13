@@ -4,6 +4,7 @@
     python -I tools/dialogue.py dump  <rom> assets/text/dialogue.txt
     python -I tools/dialogue.py check <rom> assets/text/dialogue.txt
     python -I tools/dialogue.py apply <rom> assets/text/dialogue.txt out.gba
+                                      [--no-relocate] [--wipe]
 
 The file is one record per message:
 
@@ -16,21 +17,44 @@ that point into the middle of a message, the 0xFF padding entries - is left
 alone and keeps its original bytes, so a dump-and-rebuild with no edits must
 reproduce the ROM exactly.  `check` is that test.
 
-**Edits through this module must keep their length**, and that is a property
-of `apply` here, not of the ROM any more.  A glyph is two bytes whatever it
-says, so substituting characters one for one is free and needs nothing moved;
-a longer line changes every later offset in its bank and the bank offsets
-above it.
+Length changes, and how `apply` decides
+--------------------------------------
+A line that keeps its length can be written where it sits: a glyph is two
+bytes whatever it says, so substituting characters one for one moves nothing.
+A longer line changes its entry's offset, every later offset in its bank, and
+the bank offsets above that - so the whole archive has to be rebuilt somewhere
+else and found through its single literal.
 
-Longer lines now work - `dlgarc.py` rebuilds the archive around them,
-`build.rebuild_dialogue()` relocates it and repoints the one literal that
-finds it, and `make_mod.py dlggrow` is that running end to end with the
-result on screen.  What this module still lacks is the *editing* path for it:
-a dump-and-apply cycle that collects every changed message, rebuilds each
-affected bank once and relocates the whole archive, instead of writing
-payloads back one at a time.  Until that exists, `apply` refuses a length
-change rather than truncating quietly, and anything longer goes through
-dlgarc directly.
+`apply` now does both, and picks between them by itself:
+
+* every edit keeps its length and is uncompressed -> written in place, and the
+  patch stays a few bytes;
+* anything else -> the **story** archive is rebuilt around the new payloads by
+  `dlgarc.rebuild()`, dropped in free space by `build.rebuild_dialogue()`, and
+  reached through 0x08009A88.  `make_mod.py dlggrow` is that mechanism running
+  with the result on screen, and `selftest.py` section [7] checks that going
+  through this module produces that exact image.
+
+Once the archive is relocated the original bytes are dead, so **all** story
+edits go through the rebuild in that case, not just the ones that grew -
+otherwise a same-length edit would be written to a region nothing reads any
+more.  `--no-relocate` forces the old behaviour and refuses a length change
+instead.
+
+Two things are still refused rather than relocated:
+
+* **The config archive** (0x084E8FD4, 10 option descriptions) may change
+  length only if the new text is no longer than the old.  It is reached
+  through exactly one literal, 0x080094B8 - measured, one hit in the whole
+  ROM - so the same relocation would work; it is simply not boot-tested, and
+  a mechanism nobody has run is not something to put behind a default.
+* **Format 1** entries, which `textcodec` does not claim to invert.
+
+Compressed entries are *not* refused any more.  1,094 of the 2,892 editable
+entries are compressed, and re-compressing all of them gives a stream of
+exactly the shipped size in 1,087 cases and one byte longer in 7 - so they
+round trip, and through the relocator their size does not have to match
+anyway.
 """
 import os
 import re
@@ -41,10 +65,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ffta_lzss import compress, decompress          # noqa: E402
 from dlgarc import archive_base, bank_offsets       # noqa: E402
+from messages import entry_slots                    # noqa: E402
+import dlgarc                                      # noqa: E402
 import textcodec as tc                              # noqa: E402
 
 B = 0x08000000
 CONFIG = 0x084E8FD4
+SENTINEL = 0xFFFF
 
 
 def archives(rom):
@@ -71,10 +98,13 @@ def entries(rom):
         else:
             banks = [(0, base)]
         for bi, bb in banks:
-            first = struct.unpack_from('<H', rom, bb - B)[0]
             seen = set()
-            for k in range(first // 2):
-                off = struct.unpack_from('<H', rom, bb - B + k * 2)[0]
+            # entry_slots() drops the 0xFFFF sentinels and the offsets that
+            # point inside a bank's own slot table.  Decoding those put 11
+            # phantom messages in this dump - slot 9:9 read as
+            # 'decision.@a@c@0', the tail of a real message in the next bank -
+            # and `make_mod.py text` was writing to one of them.
+            for k, off in entry_slots(rom, bb):
                 if off in seen:
                     continue
                 seen.add(off)
@@ -165,34 +195,130 @@ def encode(text, compressed):
     return compress(raw) if compressed else raw
 
 
-def apply(rom, path):
-    """Write the edited text back over the ROM.  Returns (image, report)."""
-    from build import RomBuilder
-    b = RomBuilder(rom)
+def entry_bytes(e, text):
+    """One archive entry's bytes for `text`: the flags word, then the payload.
+
+    This is the unit `dlgarc.rebuild()` takes, and it is why a compressed
+    entry is now editable: the payload is re-compressed here, and the result
+    does not have to fit the stream it replaces.  The compressor is checked
+    against its own decompressor on the spot - a stream that does not decode
+    back to the text we meant is a bug worth raising at the point it is made,
+    not a corrupt message to find on screen later.
+    """
+    raw = tc.loads(text)
+    if not e['compressed']:
+        return struct.pack('<H', e['flags']) + raw, len(raw)
+    body = compress(raw)
+    back, used = decompress(body, 0)
+    if used != len(body) or bytes(back)[:len(raw)] != raw:
+        raise ValueError('re-compressing %s %d:%d does not decode back to the '
+                         'text it was made from'
+                         % (e['archive'], e['bank'], e['index']))
+    return struct.pack('<H', e['flags']) + body, len(body)
+
+
+def story_extents(rom):
+    """{(bank_slot, entry_slot): bytes the entry occupies now}.
+
+    The entry's *extent*, not its payload: an entry runs to the next one, so
+    this is what a replacement has to be measured against if the predicted
+    growth is to equal the archive's actual growth.  The two came apart the
+    first time this was written, because `used` counts decoded text bytes and
+    a compressed entry stores far fewer of them.
+    """
+    base = archive_base(rom)
+    top = bank_offsets(rom, base)
+    blocks = dict(dlgarc.banks(rom, base))
+    out = {}
+    for bslot, off in enumerate(top):
+        sl, ent = dlgarc.entries(blocks[off])
+        for k, sv in enumerate(sl):
+            if sv in ent:
+                out[(bslot, k)] = len(ent[sv])
+    return out
+
+
+def plan(rom, path, relocate='auto'):
+    """What `apply` would do, without doing it.
+
+    Returns a report with `inplace` (entry, payload bytes), `arc`
+    ({(bank_slot, entry_slot): entry bytes} for the relocator), `refused`
+    ((key, reason)), and the byte counts.  `relocate` is 'auto', 'always' or
+    'never'.
+    """
+    if relocate not in ('auto', 'always', 'never'):
+        raise ValueError("relocate must be 'auto', 'always' or 'never'")
     want = load(path)
-    changed = skipped = 0
-    toolong = []
+    rep = {'inplace': [], 'arc': {}, 'refused': [], 'skipped': 0,
+           'edited': 0, 'payload_grew': 0, 'relocate': False,
+           'compressed': 0}
+    extent = story_extents(rom)
+    base = archive_base(rom)
+    alias = bank_offsets(rom, base)
+    story, delta = [], {}           # (entry, entry bytes, fits in place)
     for e in editable(rom):
         key = (e['archive'], e['bank'], e['index'])
         if key not in want:
-            skipped += 1
+            rep['skipped'] += 1
             continue
-        text = want[key]
-        if text == e['text']:
+        if want[key] == e['text']:
             continue
-        raw = tc.loads(text)
-        if len(raw) != e['used']:
-            toolong.append((key, e['used'], len(raw)))
-            continue
+        rep['edited'] += 1
+        new, stored = entry_bytes(e, want[key])
+        fits = not e['compressed'] and stored == e['used']
         if e['compressed']:
-            # the stored bytes are compressed; an equal-length payload is not
-            # an equal-length *entry*, so this path needs the archive rebuilt
-            toolong.append((key, e['used'], len(raw)))
+            rep['compressed'] += 1
+        if e['archive'] != 'story':
+            # single-level archive, no relocation path that has been run
+            if not fits:
+                rep['refused'].append(
+                    (key, 'the %s archive is not relocated, and this edit '
+                     'needs %d stored byte(s) where the entry holds %d'
+                     % (e['archive'], stored, e['used'])))
+            else:
+                rep['inplace'].append((e, new[2:]))
             continue
-        b.write(e['addr'] + 2, raw)
-        changed += 1
-    return b.result(), {'changed': changed, 'skipped': skipped,
-                        'rejected': toolong}
+        story.append((e, new, fits))
+        # keyed by the *distinct* bank, so two slots aliasing one block and
+        # carrying the same edit are one change, not two
+        delta[(alias[e['bank']], e['index'])] = (
+            len(new) - extent[(e['bank'], e['index'])])
+    move = relocate == 'always' or (relocate == 'auto'
+                                    and any(not f for _, _, f in story))
+    for e, new, fits in story:
+        if move:
+            rep['arc'][(e['bank'], e['index'])] = new
+        elif fits:
+            rep['inplace'].append((e, new[2:]))
+        else:
+            rep['refused'].append(
+                ((e['archive'], e['bank'], e['index']),
+                 'needs %d stored byte(s) where the entry holds %d, and '
+                 'relocation is off' % (len(new) - 2, e['used'])))
+    rep['relocate'] = bool(rep['arc'])
+    if move:
+        rep['payload_grew'] = sum(delta.values())
+    return rep
+
+
+def apply(rom, path, relocate='auto', wipe=False):
+    """Write the edited text back.  Returns (image, report).
+
+    In place where every edit keeps its length, and otherwise by rebuilding
+    the story archive somewhere else - see the module docstring.  `wipe`
+    fills the original archive with 0xFF, which is a control for proving the
+    relocation is the live copy, not housekeeping.
+    """
+    from build import RomBuilder
+    b = RomBuilder(rom)
+    rep = plan(rom, path, relocate)
+    for e, payload in rep['inplace']:
+        b.write(e['addr'] + 2, payload)
+    if rep['arc']:
+        at, arc = b.rebuild_dialogue(rep['arc'], wipe=wipe)
+        rep['base'], rep['archive'] = at, arc
+    rep['changed'] = len(rep['inplace']) + len(rep['arc'])
+    return b.result(), rep
 
 
 def main(argv):
@@ -227,23 +353,55 @@ def main(argv):
             print('   %s %d:%d' % (e['archive'], e['bank'], e['index']))
         return 1 if (bad or wrong) else 0
     if cmd == 'apply':
-        if len(argv) < 4:
+        rest = [a for a in argv[3:] if not a.startswith('--')]
+        flags = {a for a in argv[3:] if a.startswith('--')}
+        bad = flags - {'--no-relocate', '--wipe', '--always-relocate'}
+        if bad:
+            raise SystemExit('unknown flag(s) %s' % ', '.join(sorted(bad)))
+        if not rest:
             raise SystemExit('apply needs an output path')
-        img, rep = apply(rom, argv[2])
-        for key, was, now in rep['rejected'][:10]:
-            print('refused %s %d:%d - %d bytes of text, the entry holds %d'
-                  % (key[0], key[1], key[2], now, was))
-        if rep['rejected']:
-            print('%d edit(s) refused: an edit must keep its length until the '
-                  'archive can be rebuilt (see docs/formats.md).'
-                  % len(rep['rejected']))
+        mode = ('never' if '--no-relocate' in flags else
+                'always' if '--always-relocate' in flags else 'auto')
+        img, rep = apply(rom, argv[2], relocate=mode,
+                         wipe='--wipe' in flags)
+        for key, why in rep['refused'][:10]:
+            print('refused %s %d:%d - %s' % (key[0], key[1], key[2], why))
+        if rep['refused']:
+            print('%d edit(s) refused; see the module docstring for what is '
+                  'relocatable and what is not.' % len(rep['refused']))
+        print('%d message(s) edited (%d compressed), %d written in place, '
+              '%d through the archive'
+              % (rep['edited'], rep['compressed'], len(rep['inplace']),
+                 len(rep['arc'])))
+        if rep['relocate']:
+            a = rep['archive']
+            print('story archive rebuilt at 0x%08X, %d bytes (%+d), literal '
+                  '0x08009A88 repointed; %d of %d bank(s) taken apart, the '
+                  'rest copied verbatim'
+                  % (rep['base'], a['size'], a['grew'], len(a['rebuilt']),
+                     a['banks']))
+            # A bound, not an equality, and the difference is alignment:
+            # entries are packed to 2-byte boundaries, so each rebuilt entry
+            # can take or give back one padding byte and so can its bank.
+            # The point of checking at all is that an edit landing in the
+            # wrong slot is out by tens or hundreds of bytes, not by one.
+            slack = a['grew'] - rep['payload_grew']
+            if abs(slack) > len(rep['arc']) + 1:
+                raise SystemExit(
+                    'the archive grew %d bytes, the edits account for %d, and '
+                    'alignment explains at most %d of the %d-byte difference '
+                    '- stop here'
+                    % (a['grew'], rep['payload_grew'], len(rep['arc']) + 1,
+                       slack))
+            print('the edits account for %+d byte(s) of that; %+d is 2-byte '
+                  'alignment' % (rep['payload_grew'], slack))
         diff = sum(1 for x, y in zip(rom, img) if x != y)
-        print('%d message(s) rewritten, %d byte(s) differ' % (rep['changed'], diff))
+        print('%d byte(s) differ from the source' % diff)
         if rep['changed']:
-            with open(argv[3], 'wb') as fh:
+            with open(rest[0], 'wb') as fh:
                 fh.write(img)
-            print('wrote %s' % argv[3])
-        return 1 if rep['rejected'] else 0
+            print('wrote %s' % rest[0])
+        return 1 if rep['refused'] else 0
     raise SystemExit('unknown command %r' % cmd)
 
 

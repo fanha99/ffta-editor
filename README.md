@@ -7,6 +7,11 @@ art.
 Everything here is written from documented facts about the ROM's formats. It
 reads a ROM you supply; no game data is included.
 
+**[`docs/progress.md`](docs/progress.md) is the scoreboard** - the fifteen
+things a new campaign needs, which are done, which are boot-tested, and what
+is still in the way. Start there if you want the state of the project rather
+than how to run it.
+
 ## Requirements
 
 - Python 3.8+ - **standard library only** for extraction (the PNG writer is
@@ -57,11 +62,10 @@ python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
 `scriptasm.py` reads opcode lengths from the ROM's own dispatch table and
 refuses to load if any operand layout it names disagrees with that table, so a
 wrong field spec is a startup error rather than silent corruption. An extent is
-sliced by pointer, not by its first `0x02` - 41% of the archive lies past those
-- and `apply` refuses any length change, because changing one would mean
-relocating the archive. An unedited document rebuilds the source ROM byte for
-byte; a one-instruction edit moves exactly the bytes it should. And the edit
-reaches the screen: doubling the opening script's waits makes frame 3,600 draw
+sliced by pointer, not by its first `0x02` - 41% of the archive lies past
+those. An unedited document rebuilds the source ROM byte for byte; a
+one-instruction edit moves exactly the bytes it should. And the edit reaches
+the screen: doubling the opening script's waits makes frame 3,600 draw
 `He didn't wa` where the original draws `What's yo`.
 ```
 
@@ -90,6 +94,28 @@ it. The whole cutscene archive took 3,728 bytes of new script space across all
 233 scripts and played byte-for-byte identically. In both cases the original
 archive was **wiped to `0xFF` first**, so the relocated copy is the only one
 that could have been read.
+
+And you write it from the text dumps, not from Python:
+
+```sh
+python tools/dialogue.py  dump  "path/to/rom.gba" assets/text/dialogue.txt
+#   edit any line to any length
+python tools/dialogue.py  apply "path/to/rom.gba" assets/text/dialogue.txt \
+       build/mod.gba
+
+python tools/scriptasm.py "path/to/rom.gba" dump  -o assets/scripts/cutscenes.txt
+#   add instructions at the head or the tail of an extent
+python tools/scriptasm.py "path/to/rom.gba" apply -i assets/scripts/cutscenes.txt \
+       --rom-out build/mod.gba
+```
+
+Each decides for itself whether the edit fits where it sits or needs the
+archive moved, and `scriptasm` refuses an insertion in the *middle* of an
+extent that has relative jumps, because there is no label pass to fix their
+operands. `selftest.py` section [7] checks that this cycle produces bytes
+**identical** to `dlggrow` and `scriptgrow0` - the two images that were run in
+an emulator - so the authoring path inherits their boot test rather than
+needing one of its own.
 
 The control is the part that makes those claims mean anything. `dlgwreck`
 wipes the dialogue archive without relocating it: the game freezes mid-scene
@@ -209,6 +235,34 @@ one bank instead of 63. What makes this one worth recording is the order it
 happened in: the relocated images had **already booted and played correctly**
 when our reader declared them broken. The emulator was right and the tool was
 wrong.
+
+**Eleven messages that were never in the game, and we were writing to two of
+them.** A dialogue slot holding `0xFFFF` is unused. `dlgarc.py` had always
+skipped those; `dialogue.py`, `text_roundtrip.py` and `messages.read_bank` had
+not, and `bank + 0xFFFF` lands in whatever follows the bank - so each one
+decoded as the *tail of a real message in the next bank*. `story 9:9` read as
+`decision.@a@c@0`. They looked like messages because they were messages, just
+not that slot's. 53 sentinel slots plus 13 pointing into their own slot table;
+11 survived the codec and reached the editable dump. The dump is 2,881
+messages, not 2,892 - and the count of format-0 entries that *fail* to decode
+drops from 53 to 5, because most of our "unreadable messages" were phantoms.
+Worse, `make_mod.py text` was writing to two of them, one of them landing in
+the middle of a **format-1** entry, the one format the codec refuses to touch.
+That image had been boot-tested and passed: the corruption is nowhere near the
+opening scene. Found by relocating the archive a second time - moving it
+changes the bytes after the last bank, so seven of the eleven changed with it
+and the readers stopped agreeing with each other.
+
+**A reader pinned to where the archive used to be.** `cutscenes.raw_scripts()`
+and `dlgarc.banks()` both default their `end` to where the structure stops in
+the shipped ROM. Follow the literal into a relocated archive and that default
+is *below* the whole thing: one raised a `KeyError` three frames deep, the
+other silently returned the last bank as zero bytes. The silent one is the
+dangerous half. Nothing in this ROM stores where a structure ends - that is
+the extent rule the whole project runs on - so a moved archive genuinely
+cannot be walked without being told its size. Both now say that instead of
+guessing. This is the fourth time the thing that was wrong turned out to be
+our reader rather than the ROM.
 
 **Assuming assets are BIOS LZ77.** The obvious first guess - scan for the `0x10`
 header - found **0 of 174** candidate segments. Tile graphics use FFTA's own

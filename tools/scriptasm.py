@@ -5,7 +5,7 @@ This is to the script archive what dialogue.py is to the message archive: the
 readable form is authored, not just inspected, and `assemble(disassemble(x))`
 is required to return `x` exactly for every extent in the archive.
 
-Three rules keep it honest.
+Four rules keep it honest.
 
 **Lengths come from the ROM, never from here.**  cutscenes.opcode_lengths()
 reads the dispatch table at 0x083A7EE4, whose entries are a packed
@@ -26,6 +26,30 @@ Otherwise it becomes `op_XX` with its operands as hex, and a byte that cannot
 begin any instruction becomes `.byte`.  Every byte is therefore accounted for,
 and the round trip is exact over the whole archive - including the 31 extents
 whose instruction walk desynchronises, which come back verbatim.
+
+**A length change relocates, but only where that cannot break a jump.**
+`apply` used to refuse any change in size.  It now rebuilds the whole archive
+somewhere else and repoints 0x081223C0, the one literal that finds it - the
+same mechanism `make_mod.py scriptgrow0` boot-tests, and `selftest.py` section
+[7] checks that going through this module produces that exact image.
+
+What it still refuses is the dangerous shape of a length change.  Opcodes 0x00
+(jump) and 0x01 (spawn) take their target as a distance from their own
+instruction, so **adding bytes at the start or the end of an extent is free** -
+nothing inside it moves relative to anything else - while inserting in the
+middle silently retargets every jump that spans the insertion point.  There is
+no label pass here, so `growth_risk()` recognises the two safe shapes, lets an
+extent with no relative jumps through regardless, and otherwise refuses unless
+you pass `force`.
+
+Two measurements behind that:  2,251 of the 2,258 jump and spawn targets in
+the shipped archive land inside their own extent, which is what makes
+per-extent growth meaningful at all.  The 7 that do not live in extents of 8,
+8, 12 and 48 bytes - the sizes where our instruction walk is known to
+desynchronise - so they are very likely misparses rather than real
+cross-extent jumps.  Corroboration, not proof: `scriptgrow0` grew all 233
+extents by 16 bytes each and played frame-identically to the original for
+9,000 frames, which it could not do if a live jump crossed an extent boundary.
 """
 import argparse
 import os
@@ -250,15 +274,22 @@ def dump_archive(rom):
     return '\n\n'.join(parts) + '\n'
 
 
-def load_archive(text, lens):
-    """The document -> {addr: bytes}, refusing any length change."""
+def load_archive(text, lens, allow_growth=True):
+    """The document -> {addr: bytes}.
+
+    With `allow_growth` false an extent that no longer matches the length its
+    header records is an error, which is what `apply(..., relocate='never')`
+    wants.  With it true the length is still read and cross-checked against
+    the ROM by `apply`, which is the stricter of the two tests - the header is
+    only what the dump wrote down.
+    """
     out, addr, want, body = {}, None, None, []
 
     def flush():
         if addr is None:
             return
         got = loads('\n'.join(body), lens)
-        if len(got) != want:
+        if len(got) != want and not allow_growth:
             raise AsmError('0x%08X: extent is %d bytes, assembled %d. '
                            'Scripts are sliced by pointer, so a length change '
                            'needs the archive relocated - refusing.'
@@ -276,23 +307,126 @@ def load_archive(text, lens):
     return out
 
 
-def apply(rom, text):
-    """A ROM with the document's scripts written back. Returns (bytes, changed).
+RELATIVE = (0x00, 0x01)     # target = own length + i16 operand, from itself
 
-    Only extents named in the document are touched, and only at their own
-    address, so an unedited document reproduces the input byte for byte.  A
-    length change is refused by load_archive() rather than relocated.
+
+def relative_jumps(buf, lens):
+    """Byte offsets of the instructions whose operand is a relative target."""
+    out, i, n = [], 0, len(buf)
+    while i < n:
+        op = buf[i]
+        ln = lens[op] if op < len(lens) else 0
+        if ln < 1 or i + ln > n:
+            i += 1
+            continue
+        if op in RELATIVE:
+            out.append(i)
+        i += ln
+    return out
+
+
+def growth_risk(old, new, lens):
+    """None if resizing this extent cannot change what a jump means.
+
+    Safe shapes, and the reason each is safe:
+
+    * **the same length** - nothing moves;
+    * **bytes added or removed at the end** - no instruction moves;
+    * **bytes added or removed at the start** - every instruction moves by the
+      same amount, and a relative target is a distance, so every distance
+      inside the extent is unchanged;
+    * **no relative jumps in it at all** - there is nothing to get wrong.
+
+    Anything else is a change in the middle, which moves some instructions
+    and not others.  That is exactly the case a label pass would handle and
+    this module does not, so it returns a reason instead of a silent
+    corruption.
     """
-    out = bytearray(rom)
-    changed = 0
-    for addr, body in load_archive(text, lengths(rom)).items():
-        o = addr - B
-        if not (0 <= o and o + len(body) <= len(out)):
-            raise AsmError('0x%08X: outside the ROM' % addr)
-        if bytes(out[o:o + len(body)]) != body:
-            changed += 1
-        out[o:o + len(body)] = body
-    return bytes(out), changed
+    if len(old) == len(new):
+        return None
+    short, long = (old, new) if len(old) < len(new) else (new, old)
+    if long[:len(short)] == short or long[-len(short):] == short:
+        return None
+    n = len(relative_jumps(old, lens))
+    if not n:
+        return None
+    return ('%d byte(s) changed somewhere other than the head or the tail, '
+            'and this extent has %d relative jump(s) whose targets would move '
+            'with it' % (abs(len(new) - len(old)), n))
+
+
+def apply(rom, text, relocate='auto', wipe=False, force=False):
+    """A ROM with the document's scripts written back.  (image, report).
+
+    `relocate` is 'auto' (relocate only if some extent changed size),
+    'always' or 'never'.  Written in place, only extents named in the
+    document are touched and only at their own address, so an unedited
+    document reproduces the input byte for byte.
+
+    Relocated, the whole archive is rebuilt - every extent, edited or not,
+    taken verbatim from `cutscenes.raw_scripts()` so that the 41% of it that
+    lies past the first terminator comes along.  The archive carries 233 slots
+    over 213 distinct addresses; slots that shared an extent get their own
+    copy of it, which is what `scriptgrow0` did and played identically.
+
+    `wipe` fills the original archive with 0xFF.  That is the control that
+    makes a relocation mean something, not tidying up.
+    """
+    if relocate not in ('auto', 'always', 'never'):
+        raise ValueError("relocate must be 'auto', 'always' or 'never'")
+    lens = lengths(rom)
+    check_spec(lens)
+    want = load_archive(text, lens, allow_growth=relocate != 'never')
+    raw = cs.raw_scripts(rom)
+    orig = {}
+    for r in raw:
+        orig.setdefault(r['addr'], r['bytes'])
+
+    rep = {'extents': len(orig), 'named': len(want), 'changed': 0, 'grew': 0,
+           'resized': 0, 'risky': [], 'relocated': False}
+    for addr, body in sorted(want.items()):
+        if addr not in orig:
+            raise AsmError('0x%08X is not a script extent in this ROM' % addr)
+        if body != orig[addr]:
+            rep['changed'] += 1
+        d = len(body) - len(orig[addr])
+        if d:
+            rep['resized'] += 1
+            rep['grew'] += d
+            why = growth_risk(orig[addr], body, lens)
+            if why:
+                rep['risky'].append((addr, why))
+    if rep['risky'] and not force:
+        raise AsmError(
+            'refusing %d extent(s) whose size changed in a way that moves '
+            'instructions relative to each other:\n  '
+            % len(rep['risky'])
+            + '\n  '.join('0x%08X: %s' % r for r in rep['risky'][:10])
+            + '\nThere is no label pass here, so the jump operands inside '
+              'them would now point elsewhere.  Append or prepend instead, '
+              'or pass force if you have checked the jumps yourself.')
+
+    if not rep['resized'] and relocate != 'always':
+        out = bytearray(rom)
+        for addr, body in want.items():
+            out[addr - B:addr - B + len(body)] = body
+        return bytes(out), rep
+
+    from build import RELOCATABLE, RomBuilder
+    base, _ = RELOCATABLE['cutscenes']
+    b = RomBuilder(rom)
+    groups = [[] for _ in range(max(r['group'] for r in raw))]
+    for r in raw:
+        groups[r['group'] - 1].append(want.get(r['addr'], r['bytes']))
+    rep['base'] = b.rebuild_two_level('cutscenes', groups, width=4)
+    rep['relocated'] = True
+    # the size, because nothing in a relocated archive records where it ends
+    # and any reader that walks it needs to be told - see raw_scripts()
+    rep['size'] = next(e[3] for e in reversed(b.log) if e[0] == 'archive')
+    if wipe:
+        b.write(base, b'\xFF' * (cs.ARCHIVE_END - base))
+        rep['wiped'] = cs.ARCHIVE_END - base
+    return b.result(), rep
 
 
 def main(argv=None):
@@ -303,6 +437,13 @@ def main(argv=None):
     ap.add_argument('-i', '--input', default='assets/scripts/cutscenes.txt',
                     help='the edited document, for apply')
     ap.add_argument('--rom-out', default='build/script.gba')
+    ap.add_argument('--relocate', choices=('auto', 'always', 'never'),
+                    default='auto',
+                    help="auto relocates only if an extent changed size")
+    ap.add_argument('--wipe', action='store_true',
+                    help='fill the original archive with 0xFF (a control)')
+    ap.add_argument('--force', action='store_true',
+                    help='accept a resize that is not an append or a prepend')
     a = ap.parse_args(argv)
     rom = open(a.rom, 'rb').read()
     lens = lengths(rom)
@@ -316,13 +457,23 @@ def main(argv=None):
         return 0
     if a.command == 'apply':
         text = open(a.input, encoding='utf-8').read()
-        built, changed = apply(rom, text)
+        built, rep = apply(rom, text, relocate=a.relocate, wipe=a.wipe,
+                           force=a.force)
         os.makedirs(os.path.dirname(a.rom_out) or '.', exist_ok=True)
         with open(a.rom_out, 'wb') as f:
             f.write(built)
         diff = sum(x != y for x, y in zip(rom, built))
-        print('wrote %s: %d extents changed, %d bytes differ'
-              % (a.rom_out, changed, diff))
+        print('%d of %d extent(s) in the document changed, %d changed size '
+              '(%+d bytes in all)'
+              % (rep['changed'], rep['named'], rep['resized'], rep['grew']))
+        if rep['relocated']:
+            print('archive rebuilt at 0x%08X, literal 0x081223C0 repointed%s'
+                  % (rep['base'],
+                     '; original wiped (%d bytes)' % rep['wiped']
+                     if a.wipe else ''))
+        else:
+            print('written in place; nothing moved')
+        print('wrote %s: %d byte(s) differ' % (a.rom_out, diff))
         return 0
     bad = 0
     seen = set()

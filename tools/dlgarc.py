@@ -127,6 +127,15 @@ def banks(rom, base=None, end=END):
     """
     base = archive_base(rom) if base is None else base
     offs = sorted(set(bank_offsets(rom, base)))
+    if end - base <= offs[-1]:
+        # Same trap as cutscenes.raw_scripts(): END is where the archive stops
+        # in the shipped ROM, so on a relocated one it is below the last bank
+        # and the slice came out empty - a bank that silently read as zero
+        # bytes instead of an error.
+        raise ValueError(
+            'end 0x%08X is inside this archive, whose last bank starts at '
+            '0x%08X - a relocated archive needs its end passed in'
+            % (end, base + offs[-1]))
     stops = offs[1:] + [end - base]
     return [(o, bytes(rom[base - B + o: base - B + s]))
             for o, s in zip(offs, stops)]
@@ -170,12 +179,26 @@ def rebuild(rom, base=None, end=END, edits=None):
     blocks = dict(banks(rom, base, end))
 
     # which distinct bank each edit lands in, keyed by the bank's old offset
-    by_bank = {}
-    for (bslot, eslot), data in edits.items():
+    by_bank, by_who = {}, {}
+    for (bslot, eslot), data in sorted(edits.items()):
         if not 0 <= bslot < len(top):
             raise ValueError('bank slot %d out of range 0..%d'
                              % (bslot, len(top) - 1))
-        by_bank.setdefault(top[bslot], {})[eslot] = data
+        off = top[bslot]
+        seen = by_bank.setdefault(off, {})
+        if eslot in seen and seen[eslot] != bytes(data):
+            # Nine of the 63 bank slots are aliases for one block, so two
+            # edits can name "different banks" and mean the same bytes.  The
+            # game would see only one of them; silently picking one is how an
+            # edit to bank 40 stops being an edit to bank 41.
+            raise ValueError(
+                'bank slots %s are all the one bank at +0x%X, and this edit '
+                'gives entry slot %d two different payloads (via slot %d and '
+                'slot %d)'
+                % (', '.join(str(i) for i, o in enumerate(top) if o == off),
+                   off, eslot, by_who[(off, eslot)], bslot))
+        seen[eslot] = bytes(data)
+        by_who[(off, eslot)] = bslot
 
     report = {'banks': len(blocks), 'bank_slots': len(top),
               'rebuilt': [], 'grew': 0, 'entry_slots': 0}

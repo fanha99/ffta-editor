@@ -1,0 +1,119 @@
+# Progress against the goal
+
+The goal, from the first day: **ship a new campaign for Final Fantasy Tactics
+Advance** - a different story told with the game's own maps, sprites, text and
+music - and get there by building tools, not by hand-patching bytes.
+
+This file is the scoreboard. It is the only file in the repository that is
+allowed to say "mostly" or "not yet"; everything in `docs/formats.md` is a
+claim with a check behind it. Figures here are reproduced by
+`python tools/extract_all.py <rom>` (read side) and `python tools/selftest.py
+<rom>` (write side), and the boot results by `python tools/boot_test.py`.
+
+Last updated 2026-12-13.
+
+## What a new campaign needs, and where each piece stands
+
+| # | Capability | State | Where |
+|---|---|---|---|
+| 1 | Read every map, tileset, palette, terrain grid | **done** | `maps.py`, `terrain.py`, `render_maps.py` |
+| 2 | Read every message and re-encode it byte for byte | **done** | `textcodec.py`, `dialogue.py` |
+| 3 | Read the cutscene scripts and write them back | **done** | `cutscenes.py`, `scriptasm.py` |
+| 4 | Read encounters and unit placement | **done** | `encounters.py` |
+| 5 | Change which map an encounter loads | **done, boot-tested** | `build.set_map` |
+| 6 | Change who fights in it | **done, boot-tested** | `build.set_units` |
+| 7 | Change dialogue, same length | **done, boot-tested** | `dialogue.py apply` |
+| 8 | Change a cutscene instruction, same length | **done, boot-tested** | `scriptasm.py apply` |
+| 9 | Dialogue **longer** than it shipped | **done, boot-tested** | `dlgarc.py`, `build.rebuild_dialogue` |
+| 10 | Cutscenes **longer** than they shipped | **done, boot-tested** | `build.rebuild_two_level` |
+| 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
+| 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
+| 13 | Add a new encounter / map / message slot | **not started** | - |
+| 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
+| 15 | Anything to do with audio | **not started** | - |
+
+Rows 1-11 are what "a new campaign on the existing assets" actually requires,
+and they are done. Rows 13-15 are what a new campaign would *like*.
+
+## What "boot-tested" means here
+
+The images below have been run headlessly through gba-recomp's CLI and
+compared frame by frame against the unmodified ROM, each paired with a control
+that proves the test had the power to fail. (`make_mod.py` builds eight more -
+`map`, `units`, `full`, `wreck`, `moved`, `moved0`, `full0`, `text` - which
+were boot-tested earlier for the in-place and relocation mechanisms.)
+
+| Image | What it does | Result |
+|---|---|---|
+| `null`, `textnull`, `scriptnull` | rebuild with no edits | byte-identical to the source |
+| `dlgwreck` | **control**: wipe the dialogue archive in place | **freezes** - portrait drawn, no bubble, same hash twice |
+| `dlgmoved` | relocate it and wipe the original | identical to the original at both checkpoints |
+| `dlggrow` | and the opening line 63 -> 117 bytes | new three-line bubble on screen |
+| `dlgpack` | the same line **compressed**, in a slot that shipped plain | identical frames to `dlggrow` |
+| `scriptgrow0` | all 233 script slots 16 bytes longer, original wiped | identical to the original at both checkpoints |
+| `scriptgrow` | plus 8 `wait 255` in the opening | the scene lags, as it must |
+
+The pattern every one of these follows: a relocation that is quietly ignored
+boots and plays perfectly, so a relocation image is worthless without a wipe
+control next to it. `dlgwreck` freezing is what makes `dlgmoved` matching
+mean something.
+
+**Not tested on hardware**, and not tested past the ~9,000-frame mark. A
+campaign-length playthrough has never been run.
+
+## The authoring cycle, end to end
+
+```
+python tools/dialogue.py  dump  <rom> assets/text/dialogue.txt
+# edit the text, any length
+python tools/dialogue.py  apply <rom> assets/text/dialogue.txt build/mod.gba
+
+python tools/scriptasm.py <rom> dump  -o assets/scripts/cutscenes.txt
+# edit the scripts, add instructions at the head or the tail
+python tools/scriptasm.py <rom> apply -i assets/scripts/cutscenes.txt \
+                                      --rom-out build/mod.gba
+```
+
+Both decide for themselves whether the edit fits where it sits or needs the
+archive moved. Neither writes to your ROM. `selftest.py` section [7] checks
+that this cycle lands on the exact bytes of `dlggrow` and `scriptgrow0`, which
+is how the authoring path inherits their boot test rather than needing its
+own.
+
+## What is still missing before a campaign can be written
+
+**You can rewrite the game. You cannot yet enlarge it.** Every structure can
+be edited and three of them can grow, but none can gain a *slot*: 442
+encounters, 162 maps, 233 script slots, 63 dialogue banks. A campaign that
+reuses the existing mission skeleton is possible today; one that adds a 443rd
+battle is not.
+
+In rough order of how much they block a campaign:
+
+1. **No slot can be added** (row 13). The tables are reached by 27 and 29
+   separate pointer literals, so growing them means finding and patching all
+   of them - the work is known, it has not been done.
+2. **Insertion in the middle of a script is refused** (row 12). Jump operands
+   are distances from their own instruction, and there is no label pass, so
+   an insertion silently retargets every jump spanning it. Appending and
+   prepending are free; this is the honest gap, not a bug.
+3. **Bank 61 is undecoded.** It is reached as a message bank by 20 dialogue
+   instructions and is not one - read as a u16 slot table it gives 240 decode
+   errors in 400 slots. It is copied verbatim and never rebuilt.
+4. **31 of 213 script extents desynchronise** under our instruction walk.
+   They round-trip verbatim, so nothing is lost, but they cannot be edited
+   instruction by instruction.
+5. **Audio: nothing** (row 15). MP2K/M4A, needs external tooling.
+6. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
+
+## The recurring lesson, in one line
+
+Four times now, the thing that was wrong was **our reader, not the ROM**:
+`_implied_count` demanding 4-byte alignment the hardware does not; the
+"288 bytes of headroom" that was an artifact of reading bank 61 as a message
+bank; three readers decoding `0xFFFF` sentinel slots into 11 phantom messages;
+and `raw_scripts`/`dlgarc.banks` pinned to the shipped archive end so they
+crashed or silently returned nothing on a relocated ROM. Each was exposed by
+*moving* something, which is why the relocation work paid for itself twice.
+
+Full accounts are in README.md, "What we got wrong, and how we found out".

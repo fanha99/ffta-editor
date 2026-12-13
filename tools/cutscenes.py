@@ -245,7 +245,17 @@ def raw_scripts(rom, base=None, end=ARCHIVE_END):
     """
     base = base if base is not None else archive_base(rom)
     sl = slots(rom, base)
-    stops = sorted({a for _, _, a in sl} | set(groups(rom, base)) | {end})
+    inside = {a for _, _, a in sl} | set(groups(rom, base))
+    if end <= max(inside):
+        # `end` defaults to where the archive ends in the shipped ROM.  Follow
+        # the literal into a *relocated* archive and that default is below the
+        # whole structure, which used to come out as a KeyError three frames
+        # deep.  Nothing stores an archive's size, so the caller has to say.
+        raise ValueError(
+            'end 0x%08X is inside this archive, whose highest pointer is '
+            '0x%08X - a relocated archive needs its end passed in, because '
+            'nothing in the ROM records where one stops' % (end, max(inside)))
+    stops = sorted(inside | {end})
     nxt = {a: stops[i + 1] for i, a in enumerate(stops[:-1])}
     out = []
     for g, k, a in sl:

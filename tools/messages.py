@@ -36,6 +36,7 @@ from text import char
 
 B = 0x08000000
 MAX_ENTRIES = 4096
+SENTINEL = 0xFFFF
 
 # func_0801439C: format-1 control byte -> the @-letter the renderer emits
 CONTROL = {
@@ -166,6 +167,36 @@ def _implied_count(rom, base, width, align=None):
     return (bound // width) if bound else 0
 
 
+def entry_slots(rom, base, limit=MAX_ENTRIES):
+    """[(slot, offset)] for the slots of a u16 archive that name an entry.
+
+    Two kinds of slot are **not** entries, and decoding them anyway invents
+    messages the archive does not contain:
+
+    * **0xFFFF, an unused slot.**  There are 56 in the story archive, and 53
+      of its 54 banks end with one.  `bank + 0xFFFF` lands in whatever
+      follows the bank, so it reads as a message - usually the tail of a real
+      one in the next bank, which is why it looks plausible.  Eleven such
+      phantoms were in the dump this project shipped, including slot 9:9
+      reading as 'decision.@a@c@0'.
+    * **an offset inside the slot table itself.**  1,312 slots in bank 61,
+      which is reached as a message bank but is not one.
+
+    `dlgarc.entries()` has applied this rule from the start, and that is how
+    the discrepancy surfaced: relocating the archive moves what follows its
+    last bank, so seven of the eleven phantoms changed when the archive did
+    and the other readers disagreed with it.
+    """
+    first = struct.unpack_from('<H', rom, base - B)[0]
+    out = []
+    for k in range(min(first // 2, limit)):
+        off = struct.unpack_from('<H', rom, base - B + k * 2)[0]
+        if off == SENTINEL or off < first:
+            continue
+        out.append((k, off))
+    return out
+
+
 def read_bank(rom, base, limit=None):
     """Decode every message in a u16-offset archive at ROM address `base`."""
     if not (B <= base < B + len(rom) - 4):
@@ -179,8 +210,12 @@ def read_bank(rom, base, limit=None):
 
     msgs = []
     seen = {}
+    real = dict(entry_slots(rom, base))
     for k in range(count):
-        off = struct.unpack_from('<H', rom, base - B + k * 2)[0]
+        if k not in real:
+            msgs.append({'index': k, 'unused': True})
+            continue
+        off = real[k]
         if off in seen:
             # an unused table slot: it repeats an offset already decoded
             msgs.append({'index': k, 'duplicate_of': seen[off]})

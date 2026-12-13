@@ -16,7 +16,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ffta_lzss import compress, decompress
-from messages import _implied_count, expand_format1
+from messages import _implied_count, entry_slots, expand_format1
 import textcodec as tc
 
 B = 0x08000000
@@ -50,14 +50,14 @@ def read_entries(rom):
     for label, base, two in (('config', CONFIG, False), ('story', STORY, True)):
         if two:
             banks = [(i, base + struct.unpack_from('<I', rom, base - B + i * 4)[0])
-                     for i in range(_implied_count(rom, base, 4))]
+                     for i in range(_implied_count(rom, base, 4, align=2))]
         else:
             banks = [(0, base)]
         for bi, bb in banks:
-            first = struct.unpack_from('<H', rom, bb - B)[0]
             seen = set()
-            for k in range(first // 2):
-                off = struct.unpack_from('<H', rom, bb - B + k * 2)[0]
+            # the sentinel and table-pointing slots are not entries; see
+            # messages.entry_slots()
+            for k, off in entry_slots(rom, bb):
                 if off in seen:
                     continue
                 seen.add(off)
@@ -88,9 +88,9 @@ def main(path):
     valid = lambda f: f < 0x100 and (f & 0x0C) == 0            # noqa: E731
 
     print('\n[1] the corpus')
-    check('entries with a readable payload', len(ent), 3185)
-    check('of those, format 0', sum(1 for e in ent if not e['fmt']), 2945)
-    check('of those, format 1', sum(1 for e in ent if e['fmt']), 240)
+    check('entries with a readable payload', len(ent), 3118)
+    check('of those, format 0', sum(1 for e in ent if not e['fmt']), 2886)
+    check('of those, format 1', sum(1 for e in ent if e['fmt']), 232)
     check('distinct in-family flag words',
           sorted({e['flags'] for e in ent if valid(e['flags'])}),
           [16, 17, 18, 32, 34, 48, 50])
@@ -109,22 +109,22 @@ def main(path):
     print('\n[2] the glyph-bank reading of 0x80..0x8F')
     check('format-0 entries with in-family flags',
           sum(1 for e in f0 if valid(e['flags'])), 2866)
-    check('format-0 entries that tokenise', len(good), 2892)
-    check('format-0 entries that do not', len(bad), 53)
+    check('format-0 entries that tokenise', len(good), 2881)
+    check('format-0 entries that do not', len(bad), 5)
     check('in-family entries that fail to tokenise',
           sum(1 for e in bad if valid(e['flags'])), 0)
     check('out-of-family entries that tokenise anyway',
-          sum(1 for e in good if not valid(e['flags'])), 26)
+          sum(1 for e in good if not valid(e['flags'])), 15)
     check('entries using a glyph bank above 0',
           sum(1 for e in good
               if any(t[0] == 'glyph' and t[1] >= 0x100 for t in e['tokens'])),
-          875)
+          873)
 
     print('\n[3] padding past the terminator')
     pads = [e['payload'][e['used']:] for e in good]
     check('entries padded with exactly one byte',
           sum(1 for p in pads if len(p) == 1), 859)
-    check('entries with no padding', sum(1 for p in pads if len(p) == 0), 2033)
+    check('entries with no padding', sum(1 for p in pads if len(p) == 0), 2022)
     check('entries padded with more than one byte',
           sum(1 for p in pads if len(p) > 1), 0)
     check('padding bytes that are not zero',
@@ -152,11 +152,11 @@ def main(path):
         if gs and not un:
             named += 1
     check('entries where loads(dumps(x)) != x', len(off), 0)
-    check('entries round-tripped through the textual form', len(good), 2892)
-    check('entries whose every glyph has a name', named, 2306)
+    check('entries round-tripped through the textual form', len(good), 2881)
+    check('entries whose every glyph has a name', named, 2302)
     check('entries with no glyphs at all',
           sum(1 for e in good
-              if not any(t[0] == 'glyph' for t in e['tokens'])), 29)
+              if not any(t[0] == 'glyph' for t in e['tokens'])), 24)
     print('      (%d glyph indices unnamed, %d uses, carried as {bank:code})'
           % (len(unnamed), sum(unnamed.values())))
 

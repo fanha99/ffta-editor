@@ -10,6 +10,7 @@ right - docs/formats.md records how those were verified separately.
 """
 import collections
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,11 +143,86 @@ def main(path):
                lambda: sa.loads('op_FF 00', lens))
     must_raise('op_XX with the wrong operand count',
                lambda: sa.loads('op_4D 01', lens))
-    must_raise('a document whose extent changed length',
+    must_raise('a document whose extent changed length, relocation off',
                lambda: sa.load_archive(
-                   '[script 1:0 addr=0x089A5E6C len=4]\nwait 1\n', lens))
+                   '[script 1:0 addr=0x089A5E6C len=4]\nwait 1\n', lens,
+                   allow_growth=False))
+    must_raise('an address the archive does not contain',
+               lambda: sa.apply(
+                   rom, '[script 1:0 addr=0x08123456 len=1]\nend\n'))
 
-    print('\n11. a changed instruction really changes the bytes')
+    print('\n11. the authoring path: growing an extent, and refusing to')
+    OPENING = 0x089A5E6C
+    doc = sa.dump_archive(rom)
+    orig = {}
+    for r in cs.raw_scripts(rom):
+        orig.setdefault(r['addr'], r['bytes'])
+
+    def edit(addr, fn):
+        out = []
+        for blk in re.split(r'(?m)^(?=\[script )', doc):
+            if not blk.strip():
+                continue
+            h = sa.HEAD.match(blk.splitlines()[0])
+            out.append(fn(blk) if int(h.group(3), 16) == addr else blk)
+        return ''.join(out)
+
+    img, rep = sa.apply(rom, doc)
+    check('an unedited document reproduces the ROM', img == rom, True)
+    check('and relocates nothing', rep['relocated'], False)
+
+    def tail(blk):
+        return blk.rstrip('\n') + '\nFFFF: .byte 0x02\n' * 16
+
+    img, rep = sa.apply(rom, edit(OPENING, tail))
+    check('16 bytes appended to one extent: it relocated',
+          rep['relocated'], True)
+    check('and only that extent grew', (rep['resized'], rep['grew']), (1, 16))
+    check('the archive is reachable through its literal',
+          '0x%08X' % cs.archive_base(img), '0x%08X' % rep['base'])
+    must_raise('reading a relocated archive with the shipped end address',
+               lambda: cs.raw_scripts(img))
+    before = cs.raw_scripts(rom)
+    after = cs.raw_scripts(img, end=rep['base'] + rep['size'])
+    check('the slot count is unchanged', (len(before), len(after)),
+          (233, 233))
+    # Slots that shared an extent get their own copy when the archive is
+    # rebuilt: 233 slots over 213 addresses becomes 233 over 233.  Nothing
+    # reads an extent's identity, only its bytes, which is why `scriptgrow0`
+    # played frame-identically after the same change.
+    check('distinct addresses: sharing is not preserved',
+          (len({r['addr'] for r in before}), len({r['addr'] for r in after})),
+          (213, 233))
+    check('slots whose length is not what it was (+16 for the grown one)',
+          sum(1 for x, y in zip(before, after)
+              if len(y['bytes']) != len(x['bytes'])
+              + (16 if x['addr'] == OPENING else 0)), 0)
+    check('and the grown slots are the ones that shared that address',
+          sum(1 for x in before if x['addr'] == OPENING),
+          sum(1 for a, b in zip(before, after)
+              if len(b['bytes']) == len(a['bytes']) + 16))
+
+    # the dangerous shape: bytes inserted where instructions move apart
+    def middle(blk):
+        lines = blk.splitlines()
+        h = len(lines) // 2
+        return '\n'.join(lines[:h] + ['FFFF: wait 10'] + lines[h:]) + '\n'
+
+    check('relative jumps in the opening extent',
+          len(sa.relative_jumps(orig[OPENING], lens)), 23)
+    must_raise('an insertion in the middle of an extent with jumps',
+               lambda: sa.apply(rom, edit(OPENING, middle)))
+    img, rep = sa.apply(rom, edit(OPENING, middle), force=True)
+    check('force accepts it, and says which extent was risky',
+          ['0x%08X' % a for a, _ in rep['risky']], ['0x%08X' % OPENING])
+    check('growth_risk passes an append', sa.growth_risk(
+        orig[OPENING], orig[OPENING] + b'\x02' * 4, lens), None)
+    check('growth_risk passes a prepend', sa.growth_risk(
+        orig[OPENING], b'\x15\xFF' + orig[OPENING], lens), None)
+    check('growth_risk passes any resize with no relative jump',
+          sa.growth_risk(b'\x15\x01\x15\x02', b'\x15\x03', lens), None)
+
+    print('\n12. a changed instruction really changes the bytes')
     orig = sa.dumps(one, lens)
     edited = orig.replace('maptype 1', 'maptype 0', 1)
     check('the edit is present in the text', edited != orig, True)

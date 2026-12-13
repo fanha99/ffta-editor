@@ -20,6 +20,7 @@ patch that passes here is not known to boot - use tools/boot_test.py for
 that, and read its note on controls before trusting a green result.
 """
 import os
+import re
 import struct
 import sys
 
@@ -205,6 +206,96 @@ def main(path):
     # addresses, that every 0x0F operand in the archive depends on.
     check('no message landed under a different slot index',
           sorted(after_msgs), sorted(before_msgs))
+
+    print('\n[7] the authoring path lands on the images that were boot-tested')
+    # The two growth images in make_mod.py are the ones that were run in an
+    # emulator and watched frame by frame.  So the useful question about the
+    # dump-edit-apply cycle is not whether it is internally consistent - it is
+    # whether it produces *those bytes*.  If it does, it inherits their boot
+    # test instead of needing one of its own.
+    import hashlib
+    import tempfile
+    import make_mod as mm
+    import scriptasm as sa
+    import dialogue as dlg
+
+    def sha1(x):
+        return hashlib.sha1(x).hexdigest()
+
+    with tempfile.TemporaryDirectory() as tmp:
+        txt = os.path.join(tmp, 'dialogue.txt')
+        dlg.dump(rom, txt)
+        doc = open(txt, encoding='utf-8').read()
+        was = "What's your problem,@nnew kid?@a@c@0"
+        check('the opening line is in the dump', was + '\n' in doc, True)
+        open(txt, 'w', encoding='utf-8', newline='\n').write(
+            doc.replace(was + '\n', DLG_NEW + '\n', 1))
+        authored, rep = dlg.apply(rom, txt, wipe=True)
+        hand, _ = mm.build(rom, 'dlggrow')
+        check('one message went through the archive', len(rep['arc']), 1)
+        check('authored dialogue == the boot-tested dlggrow image',
+              sha1(authored), sha1(hand))
+
+        doc = sa.dump_archive(rom)
+        grown = ''.join(
+            blk.rstrip('\n') + '\nFFFF: .byte 0x02\n' * mm.GROW_PAD
+            for blk in re.split(r'(?m)^(?=\[script )', doc) if blk.strip())
+        authored, rep = sa.apply(rom, grown, wipe=True)
+        hand, _ = mm.build(rom, 'scriptgrow0')
+        check('every extent grew', rep['resized'], 213)
+        check('authored scripts == the boot-tested scriptgrow0 image',
+              sha1(authored), sha1(hand))
+
+        # A *compressed* entry made longer.  `apply` used to refuse these
+        # outright: an equal-length payload is not an equal-length entry once
+        # it is re-compressed, so there was nowhere to put it.
+        dlg.dump(rom, txt)
+        doc = open(txt, encoding='utf-8').read()
+        src = {(e['archive'], e['bank'], e['index']): e
+               for e in dlg.editable(rom)}
+        ck = next(k for k, e in sorted(src.items())
+                  if e['archive'] == 'story' and e['compressed']
+                  and '@a@c@0' in e['text'])
+        longer = src[ck]['text'].replace('@a@c@0', ' indeed.@a@c@0')
+        open(txt, 'w', encoding='utf-8', newline='\n').write(
+            doc.replace(src[ck]['text'] + '\n', longer + '\n', 1))
+        img, rep = dlg.apply(rom, txt)
+        check('a compressed message was re-compressed longer',
+              rep['compressed'], 1)
+        check('one bank was taken apart, the other 53 copied',
+              len(rep['archive']['rebuilt']), 1)
+        after = {(e['archive'], e['bank'], e['index']): e['text']
+                 for e in dlg.editable(img)}
+        check('it reads back as written', after.get(ck), longer)
+        # Editing one bank slot edits every slot that aliases it - slots 0 and
+        # 60 are one block, as are 36, 40, 41, 43, 54, 56, 57, 58 and 59.  So
+        # the set that changed is not {the slot named}; it is {every slot that
+        # reaches the same bytes}, and anything outside that set is a bug.
+        import dlgarc as _da
+        _top = _da.bank_offsets(rom)
+        _aliases = {('story', bi, ck[2]) for bi, o in enumerate(_top)
+                    if o == _top[ck[1]]}
+        check('%d alias(es) of that bank slot' % len(_aliases),
+              sorted(b for _, b, _ in _aliases), [0, 60])
+        check('and nothing outside them moved',
+              {k for k in src if src[k]['text'] != after.get(k)}, _aliases)
+
+        img, rep = dlg.apply(rom, txt, relocate='never')
+        check('with relocation off the same edit is refused',
+              len(rep['refused']), 1)
+
+    # Nine bank slots are aliases for one block, so two edits can name
+    # different "banks" and mean the same bytes.  Taking the last one quietly
+    # is how an edit to bank 40 stops being an edit to bank 41.
+    import dlgarc
+    try:
+        dlgarc.rebuild(rom, edits={(36, 2): b'\x20\x00\x00',
+                                   (41, 2): b'\x20\x00\x01'})
+        check('conflicting edits to two aliases of one bank', 'accepted',
+              'refused')
+    except ValueError:
+        check('conflicting edits to two aliases of one bank', 'refused',
+              'refused')
 
     print('\n' + '=' * 64)
     if fail:
