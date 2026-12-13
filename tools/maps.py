@@ -14,26 +14,32 @@ BASE = 0x08000000
 TABLE = 0x08569104
 TOFF = TABLE - BASE
 REC = 0x58          # 8*u32 + 12*u32 + 8 bytes
-FIELDS = ('tiles_offset', 'unknown_04', 'unknown_08', 'palette_offset',
-          'unknown_10', 'animation_offset', 'animation_source',
-          'animation_parameters')
+# Field names for 0x04, 0x08 and the three arrays at 0x20/0x30/0x40 come from
+# the community editor's source in other/; see docs/formats.md. The animation
+# reading is checked here - map 4 carries three animations whose destinations
+# are 0x06000020, 0x060001A0 and 0x060002A0, which only parses as a (data,
+# graphics, VRAM destination) triple. "clipping" is their name and is not
+# verified: what is verified is that compositing 0x08 as a BG layer is wrong.
+FIELDS = ('tiles_offset', 'arrangement_offset', 'clipping_offset',
+          'palette_offset', 'terrain_offset', 'anim0_data', 'anim0_graphics',
+          'anim0_dest')
 
 def record(i):
     o = TOFF + i * REC
     head = struct.unpack_from('<8I', ROM, o)
-    first = struct.unpack_from('<4I', ROM, o + 0x20)
-    second = struct.unpack_from('<4I', ROM, o + 0x30)
-    params = struct.unpack_from('<4I', ROM, o + 0x40)
+    data = struct.unpack_from('<4I', ROM, o + 0x20)
+    graphics = struct.unpack_from('<4I', ROM, o + 0x30)
+    dest = struct.unpack_from('<4I', ROM, o + 0x40)
     r = dict(zip(FIELDS, head))
-    r.update(first=first, second=second, parameters=params, index=i)
+    r.update(anim_data=data, anim_graphics=graphics, anim_dest=dest, index=i)
     return r
 
 def plausible(r):
     # offsets are table-relative and must land inside the ROM
     return (0 < r['tiles_offset'] < len(ROM) - TOFF
             and 0 <= r['palette_offset'] < len(ROM) - TOFF
-            and r['unknown_04'] < len(ROM) - TOFF
-            and r['unknown_08'] < len(ROM) - TOFF)
+            and r['arrangement_offset'] < len(ROM) - TOFF
+            and r['clipping_offset'] < len(ROM) - TOFF)
 
 # how many records? walk until they stop looking like records
 count = 0
@@ -89,5 +95,5 @@ for i, typ, dest, n, consumed, r in samples:
     print(f"  map[{i:3d}] type 0x{typ:02X} dest 0x{dest:04X}  packed {consumed:6d} -> {n:6d} B"
           f"  = {layers:.2f} x (64x64 u16 layer)")
     print(f"           tiles@0x{TABLE + r['tiles_offset']:08X}  pal@0x{TABLE + r['palette_offset']:08X}"
-          f"  anim@{'0x%08X' % (TABLE + r['animation_offset']) if r['animation_offset'] else '-'}"
-          f"  objects={sum(1 for v in r['first'] if v)}")
+          f"  anim@{'0x%08X' % (TABLE + r['anim0_data']) if r['anim0_data'] else '-'}"
+          f"  extra anims={sum(1 for v in r['anim_data'] if v)}")

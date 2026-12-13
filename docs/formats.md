@@ -20,18 +20,41 @@ table base*, so the table is a self-relative archive.
 
 | Offset | Field | Contents |
 |---|---|---|
-| 0x00 | `tiles_offset` | tile graphics, 4bpp 8x8 |
-| 0x04 | `unknown_04` | BG tilemap layer |
-| 0x08 | `unknown_08` | BG tilemap layer |
-| 0x0C | `palette_offset` | BGR555 palettes |
-| 0x10 | `unknown_10` | **16x16 gameplay terrain grid** |
-| 0x14 | `animation_offset` | tile animation |
-| 0x18 | `animation_source` | |
-| 0x1C | `animation_parameters` | |
-| 0x20 | `first[4]` | up to 4 map objects |
-| 0x30 | `second[4]` | |
-| 0x40 | `parameters[4]` | |
-| 0x50 | 8 bytes | |
+| Offset | Field | Contents | Buffer |
+|---|---|---|---|
+| 0x00 | `tiles_offset` | tile graphics, 4bpp 8x8 | 0x8000 |
+| 0x04 | `arrangement_offset` | the BG tilemap | 0x2000 |
+| 0x08 | `clipping_offset` | clipping, *not* a second BG layer | 0x2000 |
+| 0x0C | `palette_offset` | BGR555 palettes | 0x800 |
+| 0x10 | `terrain_offset` | **16x16 gameplay terrain grid** | 0x400 |
+| 0x14 | `anim0_data` | animation 0: the stream | |
+| 0x18 | `anim0_graphics` | animation 0: its tiles | |
+| 0x1C | `anim0_dest` | animation 0: VRAM destination | |
+| 0x20 | `anim_data[4]` | animations 1..4, the same three fields | |
+| 0x30 | `anim_graphics[4]` | | |
+| 0x40 | `anim_dest[4]` | | |
+| 0x50 | 4 bytes | | |
+| 0x54..0x57 | 4 bytes, `0x56` an index | | |
+
+The names for 0x04, 0x08 and the three arrays come from the community
+editor's source in `other/` - see "Unit battle sprites" for what that is.
+Two of them are checked here rather than taken on trust:
+
+- **The animations.** 83 maps set `anim0`, and 6 of them set more. Map 4
+  carries three, with one shared graphics blob and three distinct
+  destinations - `0x06000020`, `0x060001A0`, `0x060002A0`, all object VRAM.
+  Three parallel arrays of four, grouped as (data, graphics, destination),
+  is the only reading that fits. The earlier guess here - `first[4]` as "up
+  to 4 map objects, which load their own graphics" - had the shape right and
+  the meaning wrong.
+- **0x08 is not a BG layer.** That was already known the hard way:
+  compositing it into the BG map produces noise. `clipping` is the editor's
+  name for it and fits `func_0801ED24`, which takes a clipped path that
+  `tools/bglayer.py` deliberately does not use (it passes
+  `screen0 == screen1 == 0`). Not confirmed end to end.
+
+Byte `0x56` equals the map index on only 29 of the 162 maps, so it is a real
+field and not a self-index; the editor calls it a palette index.
 
 Tilesets are shared between maps with different palettes - maps 6..9 all point at
 tiles `0x08582270`. That is how FFTA varies terrain by time of day.
@@ -1741,8 +1764,10 @@ Gameplay data:
 
 Graphics:
 
-- `unknown_08` and the buffer it feeds, `data_0200D1A0` (via `func_0801EFB0`).
-  It is not a second BG layer - compositing it into the BG map produces noise
+- the clipping data at `MapRecord+0x08` and the buffer it feeds,
+  `data_0200D1A0` (via `func_0801EFB0`). Not a second BG layer - compositing
+  it into the BG map produces noise - and `func_0801ED24`'s clipped path,
+  which would use it, has not been traced
 - 520 of 237,940 BG entries (0.219%) do not resolve to a tile in the map's own
   tileset; 95 of 162 maps are completely clean
 - the last three words of a unit sprite's 20-byte frame record. The two that

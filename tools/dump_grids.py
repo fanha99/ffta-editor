@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Decode the three per-map streams: unknown_04/_08 (BG tilemap layers) and
-unknown_10 (the 16x16 gameplay cell grid).
+"""Decode the three per-map streams: the tile arrangement at +0x04, the
+clipping data at +0x08, and the terrain grid at +0x10 (16x16 gameplay cells).
 
 Stream dispatch, from func_0801F1A8:
   src[0] == 0x10  -> BIOS LZ77 straight into the destination
@@ -17,7 +17,7 @@ from lz77 import lz77
 ROM = open(sys.argv[1], 'rb').read()
 BASE, TABLE, REC, COUNT = 0x08000000, 0x08569104, 0x58, 162
 TOFF = TABLE - BASE
-FIELD = {'unknown_04': 0x04, 'unknown_08': 0x08, 'unknown_10': 0x10}
+FIELD = {'arrangement': 0x04, 'clipping': 0x08, 'terrain': 0x10}
 
 def rec_u32(i, off):
     return struct.unpack_from('<I', ROM, TOFF + i * REC + off)[0]
