@@ -396,24 +396,39 @@ def main(rom_path):
     check("entries whose size is a whole number of 8bpp tiles",
           sum(1 for z in sizes if z % 64 == 0), 103)
     check("decompressed bytes", sum(sizes), 353536)
-    widths = {}
-    low = []
-    for i in range(arc.count):
-        tiles, ntiles, _ = pt.portrait_tiles(rom, arc, i)
-        cols, sc = pt.detect_width(tiles, ntiles)
-        widths[cols] = widths.get(cols, 0) + 1
-        if sc.get(cols, 0) < 0.8:
-            low.append(i)
-    check("portraits measuring 4 tiles across", widths.get(4), 98)
-    check("portraits measuring 8 tiles across", widths.get(8), 5)
-    # Portrait 58 at 4 across is the control: it is the one that shipped
-    # banded, and the measure has to keep rejecting that layout.
-    t58, n58, _ = pt.portrait_tiles(rom, arc, 58)
-    check("portrait 58 is measured at", pt.detect_width(t58, n58)[0], 8)
-    check("its empty tiles with drawing above and below, laid out 4 across",
-          pt.interior_blank(t58, n58, 4)[0], 14)
-    check("the same laid out 8 across", pt.interior_blank(t58, n58, 8)[0], 1)
-    check("portraits whose layout scores under 0.8", len(low), 8)
+    frames = arcfmt.OffsetArchive(rom, pt.FRAMES)
+    check("the frame archive at 0x08417F88 passes its own check",
+          frames.check() or "ok", "ok")
+    check("frame entries, one per portrait", frames.count, 103)
+    spr = []
+    dims = {}
+    for i in range(frames.count):
+        f = pt.frame(rom, frames.entry_offset(i))
+        spr.append(len(f))
+        x0 = min(s['x'] for s in f); y0 = min(s['y'] for s in f)
+        w = max(s['x'] + s['w'] for s in f) - x0
+        h = max(s['y'] + s['h'] for s in f) - y0
+        dims[i] = (w, h)
+    check("sprites over all 103 frames", sum(spr), 576)
+    check("frames of one sprite only", sum(1 for n in spr if n == 1), 4)
+    check("sprites that are 8bpp out of palette bank 0",
+          sum(1 for i in range(frames.count)
+              for s in pt.frame(rom, frames.entry_offset(i))
+              if s['bpp8'] and not s['palbank']), 576)
+    # Portrait 58 is the control: it shipped as 32 px wide with blank bands
+    # through the face, and the frame says what it really is.
+    check("portrait 58 is", '%dx%d' % dims[58], '64x64')
+    # And 97 is the one no measured width ever resolved.
+    check("portrait 97 is", '%dx%d' % dims[97], '64x88')
+    check("distinct portrait sizes", len(set(dims.values())), 19)
+    short = 0
+    for i in range(frames.count):
+        tiles, _, _ = pt.portrait_tiles(rom, arc, i)
+        f = pt.frame(rom, frames.entry_offset(i))
+        need = max(s['tile'] * 32 + (s['w'] // 8) * (s['h'] // 8) * 64
+                   for s in f)
+        short += need > len(tiles)
+    check("frames asking for tiles their entry does not hold", short, 0)
     check("lowest palette index used", '0x%02X' % lo, '0x61')
     check("highest palette index used", '0x%02X' % hi, '0x90')
     chars = pt.character_records(rom)
@@ -445,7 +460,7 @@ def main(rom_path):
             pnaive += a.entry(i)[1:1 + plen] == body
     check("palette entries, all 96 bytes = 48 colours", pdec, 495)
     check("palettes a bare read would get right", pnaive, 52)
-    print(f"    103 portraits, 32x64 or 64x64, 8bpp -> assets/portraits/"
+    print(f"    103 portraits, 48x56 to 64x104, 8bpp -> assets/portraits/"
           f" (run tools/portraits.py for the PNGs)")
     results['portraits'] = (arc.count, len(chars))
 

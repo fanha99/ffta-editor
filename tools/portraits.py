@@ -12,26 +12,33 @@ bare streams of the func_0800543C codec - no ResourceHeader, just the
 big-endian length the codec reads for itself. Every one of the 103 decodes,
 and every decoded length is a multiple of 64, which is one 8bpp tile.
 
-The pixels are 8bpp GBA tiles. Nothing in the ROM states how wide a portrait
-is, and it is not the same for all of them: most are 4 tiles across, 32 px,
-but a few are 8. Getting that wrong is quiet - portrait 58 at 4 tiles came out
-as a face with blank bands through it, which reads as a palette fault rather
-than a layout one.
+A portrait is a group of sprites, not a rectangle
+-------------------------------------------------
+The tiles are 8bpp, but they are not one grid. A second archive, at
+**0x08417F88**, has 103 entries too, one per portrait, and each is a list of
+GBA object attributes:
 
-So the width is measured, by `detect_width`. Halve an image's width and every
-row of it is split in two, so the row below a given row stops being its
-continuation, and the break lands exactly on the boundary between tile rows.
-Scoring how often a pixel equals the pixel below it, across those boundaries
-against inside a tile, separates 4 from 8 by a factor of two or more and needs
-neither a palette nor any idea what the picture is.
+    u16 count, then count * 6 bytes = attr0, attr1, attr2
 
-An entry also holds more than the portrait. The picture is the first 32 tiles
-at 4 across (32x64) or the first 64 at 8 across (64x64); what follows is a
-loose set of face tiles, presumably the patches for a second expression, with
-no layout of their own that we have found. They go to a separate file rather
-than being tacked under the portrait, which is what made portrait 58 look
-banded before. The width is scored on the portrait region alone for the same
-reason - the tail dragged the measurement around.
+the same three halfwords the hardware reads out of OAM. attr0 gives Y, the
+shape and the colour depth; attr1 gives X and the size; attr2 gives the first
+tile. Shape and size together give the sprite's pixel size, and that is where
+a portrait's real dimensions come from - 32x64, 48x64, 56x80, 64x64, 64x88 -
+rather than from anything we measure. func_080CB968 reads it:
+
+    func_080071A8(0x08417F88, index)
+
+Tiles within one sprite run in 1D mapping order: row-major across its width,
+64 bytes a tile, and attr2 counts in 32-byte units, so an 8bpp tile advances
+it by two.
+
+This is the second answer here. The first assumed one rectangle per portrait
+and measured its width from pixel continuity across tile-row seams. That gets
+58 of the obvious cases right and is wrong in two ways at once: portrait 97
+resolves at no width at all, and the tiles past the first 32 are not a second
+expression, as was guessed, but the rest of the body, drawn by further
+sprites at their own coordinates. Both fall out of the frame list. The
+measuring code is gone; the ROM states it, so we read it.
 
 Palette indices run 0x61..0x90 across all 103 entries - 48 colours - and a
 character's palette index comes from the same record as its portrait index:
@@ -56,7 +63,6 @@ Two files per portrait:
 """
 import json
 import os
-import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -65,103 +71,94 @@ from ffta_lzss import decompress
 from png import write_png
 
 PORTRAITS = 0x083E105C
+FRAMES = 0x08417F88
 CHARS = 0x085273D8
 CHAR_REC = 14
 PAL_ARCHIVES = {1: 0x083D965C, 2: 0x083DD360, 0: 0x083D5A1C}
 PAL_BASE = 0x61          # palette index of colour 0
-TILE_COLS = 4            # 32 px wide
 OUT = 'assets/portraits'
 
-
-PORTRAIT_TILES = {4: 32, 8: 64}
-
-
-def detect_width(tiles, ntiles, candidates=(4, 8)):
-    """(width in tiles, {width: score}). See the module docstring."""
-    scores = {}
-    for cols in candidates:
-        n = min(ntiles, PORTRAIT_TILES[cols])
-        rows = (n + cols - 1) // cols
-        w, h = cols * 8, rows * 8
-        px = bytearray(w * h)
-        for t in range(n):
-            tx, ty = (t % cols) * 8, (t // cols) * 8
-            for py in range(8):
-                px[(ty + py) * w + tx:(ty + py) * w + tx + 8] = \
-                    tiles[t * 64 + py * 8:t * 64 + py * 8 + 8]
-        seam = seam_n = inner = inner_n = 0
-        for y in range(h - 1):
-            r, r2 = y * w, (y + 1) * w
-            for x in range(w):
-                eq = px[r + x] == px[r2 + x]
-                if y % 8 == 7:
-                    seam_n += 1
-                    seam += eq
-                else:
-                    inner_n += 1
-                    inner += eq
-        if seam_n and inner:
-            scores[cols] = (seam / seam_n) / (inner / inner_n)
-    if not scores:
-        return candidates[0], scores
-    return max(scores, key=scores.get), scores
+# GBA object dimensions, [shape][size], in pixels. Shape 3 does not exist.
+OBJ_SIZE = {
+    0: [(8, 8), (16, 16), (32, 32), (64, 64)],
+    1: [(16, 8), (32, 8), (32, 16), (64, 32)],
+    2: [(8, 16), (8, 32), (16, 32), (32, 64)],
+}
 
 
-def interior_blank(tiles, ntiles, cols):
-    """(blank tiles with drawing on both sides of them, blank tiles).
+def frame(rom, off):
+    """The sprite list at `off`: [{x, y, w, h, tile, bpp8, palbank}, ...].
 
-    A portrait's empty tiles belong at its margins. Empty tiles with drawing
-    both above and below, or both left and right, mean the rows have been
-    spliced wrongly: portrait 58 laid out 4 across has 14 such holes out of
-    25 empty tiles, and laid out 8 across it has 1.
+    Raises if a sprite is one the hardware would not accept, which is what
+    keeps this from reading an arbitrary run of bytes as a frame.
     """
-    rows = (ntiles + cols - 1) // cols
-    blank = [[True] * cols for _ in range(rows)]
-    for t in range(ntiles):
-        blank[t // cols][t % cols] = not any(tiles[t * 64:t * 64 + 64])
-    hole = tot = 0
-    for y in range(rows):
-        for x in range(cols):
-            if not blank[y][x]:
-                continue
-            tot += 1
-            if ((any(not blank[y][k] for k in range(x))
-                 and any(not blank[y][k] for k in range(x + 1, cols)))
-                    or (any(not blank[k][x] for k in range(y))
-                        and any(not blank[k][x] for k in range(y + 1, rows)))):
-                hole += 1
-    return hole, tot
+    n = rom[off] | rom[off + 1] << 8
+    if n < 1 or n > 64:
+        raise ValueError('frame at 0x%08X claims %d sprites' % (off + BASE, n))
+    out = []
+    for k in range(n):
+        p = off + 2 + k * 6
+        a0 = rom[p] | rom[p + 1] << 8
+        a1 = rom[p + 2] | rom[p + 3] << 8
+        a2 = rom[p + 4] | rom[p + 5] << 8
+        shape, size = a0 >> 14, a1 >> 14
+        if shape == 3:
+            raise ValueError('sprite %d of the frame at 0x%08X has shape 3'
+                             % (k, off + BASE))
+        w, h = OBJ_SIZE[shape][size]
+        y, x = a0 & 0xFF, a1 & 0x1FF
+        # Both wrap, and a portrait's sprites sit around an anchor, so the
+        # coordinates come out negative as often as not.
+        if y >= 128:
+            y -= 256
+        if x >= 256:
+            x -= 512
+        out.append({'x': x, 'y': y, 'w': w, 'h': h,
+                    'tile': a2 & 0x3FF, 'bpp8': bool(a0 & 0x2000),
+                    'palbank': a2 >> 12})
+    return out
 
 
 def portrait_tiles(rom, arc, i):
-    """One entry: (tile bytes, tile count). 8bpp, 64 bytes a tile."""
+    """One entry: (tile bytes, tile count, packed length). 8bpp, 64 B a tile."""
     data, packed = decompress(rom, arc.entry_offset(i))
     return data, len(data) // 64, packed
 
 
-def render(tiles, ntiles, palette, cols=TILE_COLS, bg=(248, 248, 248)):
-    rows = (ntiles + cols - 1) // cols
-    w, h = cols * 8, rows * 8
+def render(tiles, sprites, palette, bg=(248, 248, 248)):
+    """(w, h, rows) - the sprites drawn where the frame puts them.
+
+    The canvas is cropped to the sprites' own bounding box, so the origin is
+    the top left of the drawing rather than the anchor the game places it by.
+    """
+    x0 = min(s['x'] for s in sprites)
+    y0 = min(s['y'] for s in sprites)
+    w = max(s['x'] + s['w'] for s in sprites) - x0
+    h = max(s['y'] + s['h'] for s in sprites) - y0
     canvas = [[0] * (w * 3) for _ in range(h)]
-    for y in range(h):
-        row = canvas[y]
+    for row in canvas:
         for x in range(w):
             row[x * 3:x * 3 + 3] = bg
-    for t in range(ntiles):
-        tx, ty = (t % cols) * 8, (t // cols) * 8
-        for py in range(8):
-            row = canvas[ty + py]
-            for px in range(8):
-                v = tiles[t * 64 + py * 8 + px]
-                if not v:
-                    continue                      # index 0 is transparent
-                if palette:
-                    k = v - PAL_BASE
-                    c = palette[k] if 0 <= k < len(palette) else (255, 0, 255)
-                else:
-                    g = max(0, min(255, (v - PAL_BASE) * 5))
-                    c = (g, g, g)
-                row[(tx + px) * 3:(tx + px) * 3 + 3] = c
+    for s in sprites:
+        tw = s['w'] // 8
+        stride = 64 if s['bpp8'] else 32
+        for k in range(tw * (s['h'] // 8)):
+            base = s['tile'] * 32 + k * stride
+            tx, ty = s['x'] - x0 + (k % tw) * 8, s['y'] - y0 + (k // tw) * 8
+            for py in range(8):
+                row = canvas[ty + py]
+                for px in range(8):
+                    o = base + py * 8 + px
+                    v = tiles[o] if o < len(tiles) else 0
+                    if not v:
+                        continue                  # index 0 is transparent
+                    if palette:
+                        c = palette[v - PAL_BASE] \
+                            if 0 <= v - PAL_BASE < len(palette) else (255, 0, 255)
+                    else:
+                        g = max(0, min(255, (v - PAL_BASE) * 5))
+                        c = (g, g, g)
+                    row[(tx + px) * 3:(tx + px) * 3 + 3] = c
     return w, h, canvas
 
 
@@ -197,11 +194,16 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
 
     arc = OffsetArchive(rom, PORTRAITS)
-    bad = arc.check()
-    print('portrait archive @ 0x%08X: type %d, %d entries%s'
-          % (PORTRAITS, arc.type, arc.count,
-             '' if bad is None else '  REJECTED: ' + bad))
-    if bad:
+    frames = OffsetArchive(rom, FRAMES)
+    for label, a in (('portrait', arc), ('frame', frames)):
+        bad = a.check()
+        print('%s archive @ 0x%08X: type %d, %d entries%s'
+              % (label, a.addr, a.type, a.count,
+                 '' if bad is None else '  REJECTED: ' + bad))
+        if bad:
+            return 1
+    if frames.count != arc.count:
+        print('  the two archives disagree on how many portraits there are')
         return 1
 
     pals = {k: A7Archive(rom, a) for k, a in PAL_ARCHIVES.items()}
@@ -229,62 +231,50 @@ def main():
 
     index = []
     decoded = coloured = empty = 0
-    widths = {}
-    shaky = []
+    sizes_seen = {}
+    short = []
     for i in range(arc.count):
         tiles, ntiles, packed = portrait_tiles(rom, arc, i)
-        cols, scores = detect_width(tiles, ntiles)
-        widths[cols] = widths.get(cols, 0) + 1
-        top = scores.get(cols, 0)
-        rest = max([v for c, v in scores.items() if c != cols] or [0])
-        npix = min(ntiles, PORTRAIT_TILES[cols])
-        extra = ntiles - npix
-        hole, nblank = interior_blank(tiles[:npix * 64], npix, cols)
-        # A layout that is right scores near 1. Report the number rather than
-        # a verdict, and name the ones that fall short: portrait 97 does not
-        # resolve at 4 or at 8, and only the eye caught that.
-        if top < 0.8:
-            shaky.append(i)
+        sprites = frame(rom, frames.entry_offset(i))
+        # Every sprite must be 8bpp out of palette bank 0; these entries are
+        # not shared with the 4bpp object graphics.
+        for s in sprites:
+            if not s['bpp8'] or s['palbank']:
+                raise ValueError('portrait %d has a 4bpp or banked sprite' % i)
+        need = max((s['tile'] * 32 + (s['w'] // 8) * (s['h'] // 8) * 64)
+                   for s in sprites)
+        if need > len(tiles):
+            short.append(i)
         nz = [b for b in tiles if b]
         if not nz:
             empty += 1
         decoded += 1
         rec = by_portrait.get(i)
-        pal = None
-        pal_src = None
+        pal = pal_src = None
         if rec:
             pal = pals[1].colors(rec['palette_a'])
             pal_src = {'archive': '0x%08X' % pals[1].addr,
                        'entry': rec['palette_a']}
-        head = tiles[:npix * 64]
         name = 'portrait%03d.png' % i
-        w, h, canvas = render(head, npix, None, cols=cols)
+        w, h, canvas = render(tiles, sprites, None)
         write_png(os.path.join(out_dir, name), w, h, canvas)
         rgb_name = None
         if pal:
             coloured += 1
             rgb_name = 'portrait%03d_rgb.png' % i
-            w2, h2, c2 = render(head, npix, pal, cols=cols)
+            w2, h2, c2 = render(tiles, sprites, pal)
             write_png(os.path.join(out_dir, rgb_name), w2, h2, c2)
-        extra_name = None
-        if extra:
-            extra_name = 'portrait%03d_extra.png' % i
-            w3, h3, c3 = render(tiles[npix * 64:], extra, pal, cols=cols)
-            write_png(os.path.join(out_dir, extra_name), w3, h3, c3)
+        sizes_seen['%dx%d' % (w, h)] = sizes_seen.get('%dx%d' % (w, h), 0) + 1
         index.append({
             'index': i,
             'file': name,
             'addr': '0x%08X' % arc.entry_addr(i),
+            'frame_addr': '0x%08X' % frames.entry_addr(i),
             'packed': packed,
             'size': len(tiles),
             'tiles': ntiles,
-            'portrait_tiles': npix,
-            'extra_tiles': extra,
-            'extra_file': extra_name,
-            'tile_cols': cols,
-            'layout_score': round(top, 3),
-            'layout_score_alt': round(rest, 3),
-            'interior_blank': [hole, nblank],
+            'sprites': [{k: s[k] for k in ('x', 'y', 'w', 'h', 'tile')}
+                        for s in sprites],
             'width': w,
             'height': h,
             'index_range': [min(nz), max(nz)] if nz else None,
@@ -299,19 +289,23 @@ def main():
     sizes = [e['size'] for e in index]
     mult = sum(1 for s in sizes if s % 64 == 0)
     ranges = [e['index_range'] for e in index if e['index_range']]
+    nspr = sum(len(e['sprites']) for e in index)
     print()
     print('decoded %d of %d entries, %d of them empty' % (decoded, arc.count, empty))
     print('  decompressed total: %d B   sizes that are whole 8bpp tiles: %d/%d'
           % (sum(sizes), mult, len(sizes)))
     print('  palette index range over all portraits: 0x%02X..0x%02X'
           % (min(r[0] for r in ranges), max(r[1] for r in ranges)))
-    print('  tile widths chosen: %s'
-          % ', '.join('%d across: %d' % (c, n) for c, n in sorted(widths.items())))
+    print('  %d sprites over %d frames, %.1f a portrait'
+          % (nspr, arc.count, nspr / arc.count))
+    print('  sizes: %s' % ', '.join(
+        '%s x%d' % (k, v) for k, v in sorted(sizes_seen.items(),
+                                             key=lambda t: -t[1])))
     print('  written to %s: %d greyscale PNG, %d in colour'
           % (out_dir, decoded, coloured))
-    if shaky:
-        print('  layout scores below 0.8, so not settled (%d): %s'
-              % (len(shaky), ', '.join(str(i) for i in shaky)))
+    if short:
+        print('  frames asking for tiles the entry does not have (%d): %s'
+              % (len(short), ', '.join(str(i) for i in short)))
     return 0
 
 

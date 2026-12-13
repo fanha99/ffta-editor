@@ -1475,10 +1475,13 @@ leaving it a guess.
   They are compressed, not raw tiles. A per-block entropy survey calls them
   graphics-like, which is exactly the trap.
 - The portraits read as 4bpp tiles, as linear 8bpp, and as 8bpp in 16x16 OBJ
-  cells all come out scrambled. 8bpp tiles is right, but the width is not one
-  number for all of them - see "Width, and the tail" - and taking the first
-  one that worked and applying it to all 103 is how portrait 58 shipped with
-  blank bands through its face.
+  cells all come out scrambled. 8bpp tiles is right, but a portrait is not
+  one rectangle, and no single width fits all 103 - taking the first width
+  that worked and applying it to every entry is how portrait 58 shipped with
+  blank bands through its face. Measuring the width per entry is better and
+  still wrong: it cannot place the tiles past the first 32, and portrait 97
+  resolves at no width. The frame archive at `0x08417F88` settles both, and
+  it was there the whole time.
 
 ### Layout
 
@@ -1486,51 +1489,51 @@ leaving it a guess.
 |---|---|
 | portrait archive | `0x083E105C`, offset archive, 103 entries |
 | entry | bare `func_0800543C` stream, 8bpp tiles |
-| picture | first 32 tiles at 4 across (32x64), or 64 at 8 across (64x64) |
-| rest of the entry | loose face tiles, layout unknown |
+| frame archive | `0x08417F88`, offset archive, 103 entries |
+| frame | `u16 count`, then `count` x 6 bytes of OAM attributes |
 | character records | `0x085273D8`, 14 bytes, `+0x0B` portrait, `+0x0C`/`+0x0D` palette |
 | palette archives | `0x083D5A1C`, `0x083D965C`, `0x083DD360`, 165 'A7' entries each |
 
-### Width, and the tail
+### A portrait is a group of sprites
 
-Nothing in the ROM states a portrait's width, and it is not the same for all
-of them: 98 are 4 tiles across and 5 - entries 40, 42, 52, 58 and 97 - score
-as 8. Guessing one width for all is a quiet failure. Portrait 58 laid out 4
-across comes out as a face with blank bands through it, which reads as a
-palette fault rather than a layout one, and it is what sent this back for a
-second look.
+Nothing measures a portrait's width, because a second archive states it. At
+**`0x08417F88`** sits another offset archive, 103 entries, one per portrait,
+read by `func_080CB968` through the same `func_080071A8`. Each entry is a
+frame: `u16 count`, then `count` x 6 bytes that are the three halfwords the
+hardware reads out of OAM.
 
-So `detect_width` measures it. Halve an image's width and every row of it is
-split in two, so the row below a given row stops being its continuation, and
-the break lands exactly on the tile-row boundary. Scoring how often a pixel
-equals the pixel below it, across those boundaries against inside a tile,
-separates the two by a factor of two or more:
-
-| portrait | 4 across | 8 across |
+| field | bits | meaning |
 |---|---|---|
-| 0 | **0.85** | 0.32 |
-| 57 | **0.98** | 0.28 |
-| 58 | 0.49 | **1.00** |
-| 42 | 0.49 | **1.00** |
+| attr0 | 0-7 | Y, wrapping, so usually negative here |
+| attr0 | 13 | 1 = 8bpp; every portrait sprite has it set |
+| attr0 | 14-15 | shape: 0 square, 1 wide, 2 tall |
+| attr1 | 0-8 | X, wrapping |
+| attr1 | 14-15 | size, which with the shape gives the pixel size |
+| attr2 | 0-9 | first tile, counted in 32-byte units |
 
-It needs no palette and no idea what the picture is. `interior_blank` is the
-cross-check: a portrait's empty tiles belong at its margins, and portrait 58
-laid out 4 across has 14 empty tiles with drawing both above and below them,
-against 1 laid out 8 across.
+Tiles within a sprite run in 1D mapping order, row-major across its width, so
+an 8bpp tile advances attr2 by two. 576 sprites over the 103 frames, 5.6 to a
+portrait, and the sizes they add up to run from 48x56 to 64x104 - nineteen
+distinct sizes, not one.
 
-An entry also holds more than the portrait. The picture is the first 32 tiles
-at 4 across or the first 64 at 8; what follows - 16 to 24 tiles - is a loose
-set of face fragments, eyes and mouths, presumably the patch tiles for a
-second expression. No layout has been found for them, so they go to
-`portraitNNN_extra.png` rather than being tacked under the portrait, which is
-what made 58 look banded. The width is scored on the portrait region alone
-for the same reason: the tail dragged the measurement around.
+This is the second answer here, and the first was wrong twice over. It
+assumed one rectangle a portrait and measured the width from how often a
+pixel equals the pixel below it across tile-row seams. That reading gets most
+portraits right, but portrait 97 resolves at no width at all - 4, 5, 6, 8,
+10, 12, 15, 16, 20 and 30 across, 2x2 OBJ cells, vertical 8x32 strips, and
+shifted by leading blanks were all tried - and the tiles past the first 32
+were written off as patches for a second expression. They are not. They are
+the rest of the body, drawn by further sprites at their own coordinates, and
+the frame places them exactly. Portrait 97 is a 64x88 Viera and comes out
+clean.
 
-Portrait 97 does not resolve. It was tried at 4, 5, 6, 8, 10, 12, 15, 16, 20
-and 30 tiles across, in 2x2 OBJ cells, as vertical 8x32 strips, and with
-leading blank tiles to shift it; all of them band or scramble it. Entries
-whose best score is under 0.8 are named when the tool runs - 11, 16, 30, 49,
-52, 84, 97 and the empty 101 - though 52 scores poorly and still looks right.
+What sent it back for a second look was a reported bug: portrait 58 rendered
+as a face with blank bands through it. The bands are in the index data, not
+the palette, which is what made it read as a colour fault.
+
+The frame archive was found by scanning the ROM for offset archives that pass
+their own self-check, not by reading code. There are exactly two in the whole
+ROM: the portraits and this.
 
 Every portrait uses palette indices `0x61`..`0x90`, 48 colours, so colour 0
 sits at index `0x61` and index 0 is transparent. The character table has 99
@@ -1632,6 +1635,71 @@ names, so every line here came from reading Thumb.
 | `func_080CB868` / `func_080CB8B4` | decompress a portrait |
 | `func_080CB8D4(dest, i)` | picks a palette archive by a config byte |
 
+## Looking for the unit sprites
+
+Not found yet. This records the ground covered, because most of it is ruled
+out and the next person should not re-walk it.
+
+What is in hand
+---------------
+
+**4bpp palettes, `0x08419D60` onwards.** A family of sixteen tables, mostly
+`0x200` apart, each reached from its own accessor in `0x080CBA40`..`0x080CBBC0`
+and read as `base + (index << 5)` - 32 bytes, so 16 BGR555 colours. The bank
+is chosen by a config byte's low two bits, exactly as the portrait palettes
+are chosen by `func_080CB8D4`. These are object palettes for 4bpp graphics,
+and the portraits do not use them: every portrait sprite is 8bpp out of bank
+0.
+
+**An animation index.** `0x08390E44` holds 248 pointers into `0x0836DAA4`,
+which is a table of 12-byte records, `{pointer, 0, 0}`, the two zero words
+presumably filled in at run time. 1,712 of the records carry a pointer, all
+into `0x0885`..`0x0886`.
+
+**Frame part lists.** What those point to is `u32 count`, then `count` x 20
+bytes. Over all 1,069 distinct targets that is 6,715 records, and the first
+word of every single one is a multiple of 32 - 6,715 of 6,715 - running from
+0 to 385,504. That is a byte offset into about 376 KiB of 4bpp tiles. The
+third word is small, `0x0101`..`0x0110`, and the fourth reads as two signed
+16-bit numbers in the range -4..10, which is where a part sits relative to
+the unit.
+
+What is ruled out
+-----------------
+
+- **The tiles are not where the offsets point in the ROM.** Every asset
+  region big enough to hold 385,504 bytes was tried as the base and none of
+  them renders a sprite. The likeliest reading is that the offset is into a
+  buffer the game decompresses a unit's sheet into, not into the cartridge,
+  which means the loader has to be read before the offset means anything.
+- **They are not bare `func_0800543C` streams.** A whole-ROM scan finds 665
+  of those of 32 bytes or more, 1.46 MiB in total, and they are accounted
+  for: the portraits at `0x083E`..`0x0841`, the map archive at
+  `0x0856`..`0x0869`, and small change.
+- **They are not BIOS LZ77 either.** 783 blobs, 1.03 MiB, in two groups: the
+  map region and `0x088F`..`0x0895`. The second group decodes cleanly and
+  renders as noise at 4bpp and 8bpp alike.
+- **They are not plain OAM frame lists.** Scanning the ROM for runs of 20 or
+  more back-to-back frames in the portrait format finds 60 runs, and they sit
+  in the portrait region, in `0x084F`..`0x0850`, and nowhere near the unit
+  graphics.
+- **`0x084F0000`..`0x0850A000` is interface art, not units.** 73 distinct
+  addresses in it are each loaded by a literal from one or two places in the
+  code - one screen apiece - rather than through any index.
+- **No table indexes the graphics by pointer.** Across the whole ROM only 17
+  words inside the code region point anywhere into `0x086E`..`0x0888`, and
+  of those, 25 words in the entire 16 MiB point into `0x08747D00`..`0x0877D264`,
+  which is confirmed 4bpp tile data by eye. Whatever reaches it reaches it
+  as base plus offset.
+- **`0x06014300` is a dead end.** Ten functions in `0x08074`..`0x08086` load
+  that object-VRAM address, which looks like a shared unit slot. It is the
+  portrait slot: `func_0807478C` next to it calls `func_080CB808`,
+  `func_080CB7C0`, `func_080CB8D4` and `func_080CB928`.
+
+Also worth knowing: the ROM's last 6 MiB, from about `0x08A39800`, is filler.
+Shannon entropy over it is 0.01 bits a byte. A mod has room.
+
+
 ## Still undecoded
 
 Gameplay data:
@@ -1650,11 +1718,8 @@ Graphics:
   tileset; 95 of 162 maps are completely clean
 - the palette of the 55 generic job portraits, which comes from a unit field
   at run time (`func_080C92F0(unit, 0x0A)`) rather than from a table
-- how the tiles after a portrait are laid out - they are face fragments, so
-  presumably a second expression, but nothing says where each one goes
-- portrait 97, which bands or scrambles at every width and grouping tried
-- unit battle sprites. The portraits are found; the sprites a unit is drawn
-  with on the map are not, and no table has been traced to them yet
+- unit battle sprites. The tile data has not been located; what has been
+  found of the chain around it is under "Looking for the unit sprites"
 
 Text and script:
 
