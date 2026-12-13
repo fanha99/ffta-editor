@@ -1553,8 +1553,15 @@ Reading an entry as bare colours instead agrees with the real thing on only
 read produces a picture, not noise, and on portrait 71 it gets the hair right
 and blotches the face.
 
-The 48 portraits a character record names come out in colour. The other 55 are
-the generic job portraits, and their palette is not in any static table:
+All 103 come out in colour. 48 of them are named by a special unit and the
+other 55 by a job - see "Who uses which set" under unit battle sprites, where
+the job table is laid out; a job carries its portrait at +0x0D and the two
+palette entries at +0x0E and +0x0F, the same three fields in the same order a
+special unit has at +0x0B..+0x0D. Between the two tables every portrait is
+named and none twice.
+
+What follows is what was believed before that table was found, kept because
+the reasoning was sound and the conclusion wrong:
 `func_080CB7C0` falls back to unit field `0x0A` through `func_080C92F0`, as
 `func_080CB808` falls back to field `0x09` for the portrait itself. Pairing
 generic portrait N with palette N does not work - most come out garish - so
@@ -1635,69 +1642,91 @@ names, so every line here came from reading Thumb.
 | `func_080CB868` / `func_080CB8B4` | decompress a portrait |
 | `func_080CB8D4(dest, i)` | picks a palette archive by a config byte |
 
-## Looking for the unit sprites
+## Unit battle sprites
 
-Not found yet. This records the ground covered, because most of it is ruled
-out and the next person should not re-walk it.
+248 sprite sets, 5,917 animated actions, 34,714 frames. Found, and the honest
+version of how is: not from the ROM. `other/FFTA_AIO_2020` is a community
+editor that ships its C# source, and its sprite loader names the four
+pointers. What follows was re-derived against the cartridge and every figure
+is measured by `extract_all`, but the tile base is the one thing the blind
+search below could not have reached, and it came from there.
 
-What is in hand
----------------
+### The chain
 
-**4bpp palettes, `0x08419D60` onwards.** A family of sixteen tables, mostly
-`0x200` apart, each reached from its own accessor in `0x080CBA40`..`0x080CBBC0`
-and read as `base + (index << 5)` - 32 bytes, so 16 BGR555 colours. The bank
-is chosen by a config byte's low two bits, exactly as the portrait palettes
-are chosen by `func_080CB8D4`. These are object palettes for 4bpp graphics,
-and the portraits do not use them: every portrait sprite is 8bpp out of bank
-0.
+Four pointers sit in the code and are read out of it rather than hard-coded,
+so a ROM whose tables have moved still works:
 
-**An animation index.** `0x08390E44` holds 248 pointers into `0x0836DAA4`,
-which is a table of 12-byte records, `{pointer, 0, 0}`, the two zero words
-presumably filled in at run time. 1,712 of the records carry a pointer, all
-into `0x0885`..`0x0886`.
+| literal | points to | holds |
+|---|---|---|
+| `0x0802102C` | `0x08390E44` | 248 pointers, one a sprite set |
+| `0x08021048` | `0x0869B89C` | 4bpp tile data |
+| `0x08021050` | `0x08852E7C` | OAM frame lists |
+| `0x080CBA80` | `0x08419D60` | unit palettes, 16 colours each |
 
-**Frame part lists.** What those point to is `u32 count`, then `count` x 20
-bytes. Over all 1,069 distinct targets that is 6,715 records, and the first
-word of every single one is a multiple of 32 - 6,715 of 6,715 - running from
-0 to 385,504. That is a byte offset into about 376 KiB of 4bpp tiles. The
-third word is small, `0x0101`..`0x0110`, and the fourth reads as two signed
-16-bit numbers in the range -4..10, which is where a part sits relative to
-the unit.
+Then for sprite set `s`, action `a`, frame `f`:
 
-What is ruled out
------------------
+    actions = u32[0x08390E44 + 4*s]      a table of 12-byte records
+    anim    = u32[actions + 12*a]        0 where the action is unused
+    count   = u16[anim]
+    rec     = anim + 4 + 0x14*f          20 bytes a frame
 
-- **The tiles are not where the offsets point in the ROM.** Every asset
-  region big enough to hold 385,504 bytes was tried as the base and none of
-  them renders a sprite. The likeliest reading is that the offset is into a
-  buffer the game decompresses a unit's sheet into, not into the cartridge,
-  which means the loader has to be read before the offset means anything.
-- **They are not bare `func_0800543C` streams.** A whole-ROM scan finds 665
-  of those of 32 bytes or more, 1.46 MiB in total, and they are accounted
-  for: the portraits at `0x083E`..`0x0841`, the map archive at
-  `0x0856`..`0x0869`, and small change.
-- **They are not BIOS LZ77 either.** 783 blobs, 1.03 MiB, in two groups: the
-  map region and `0x088F`..`0x0895`. The second group decodes cleanly and
-  renders as noise at 4bpp and 8bpp alike.
-- **They are not plain OAM frame lists.** Scanning the ROM for runs of 20 or
-  more back-to-back frames in the portrait format finds 60 runs, and they sit
-  in the portrait region, in `0x084F`..`0x0850`, and nowhere near the unit
-  graphics.
-- **`0x084F0000`..`0x0850A000` is interface art, not units.** 73 distinct
-  addresses in it are each loaded by a literal from one or two places in the
-  code - one screen apiece - rather than through any index.
-- **No table indexes the graphics by pointer.** Across the whole ROM only 17
-  words inside the code region point anywhere into `0x086E`..`0x0888`, and
-  of those, 25 words in the entire 16 MiB point into `0x08747D00`..`0x0877D264`,
-  which is confirmed 4bpp tile data by eye. Whatever reaches it reaches it
-  as base plus offset.
-- **`0x06014300` is a dead end.** Ten functions in `0x08074`..`0x08086` load
-  that object-VRAM address, which looks like a shared unit slot. It is the
-  portrait slot: `func_0807478C` next to it calls `func_080CB808`,
-  `func_080CB7C0`, `func_080CB8D4` and `func_080CB928`.
+    tiles   = 0x0869B89C + u32[rec + 0]
+    oam     = 0x08852E7C + u32[rec + 4]
 
-Also worth knowing: the ROM's last 6 MiB, from about `0x08A39800`, is filler.
-Shannon entropy over it is 0.01 bits a byte. A mod has room.
+A set's action count is not stated anywhere: its action table runs to where
+the next set's begins, which gives 0 to 118 actions a set.
+
+`oam` is the same frame format the portraits use - a count, then six bytes of
+object attributes a sprite. The difference is depth. Unit sprites are 4bpp out
+of a 16-colour bank, portraits 8bpp, so attr2's tile number, which counts
+32-byte units either way, is a whole tile here and half a tile there.
+
+The remaining three words of a frame record go unread. The third is small
+(`0x0101`..`0x0110`), the fourth reads as two signed 16-bit numbers in -4..10,
+so they are most likely a duration and a per-frame nudge. The picture does not
+need them.
+
+### Who uses which set
+
+| table | records | sprite | palette |
+|---|---|---|---|
+| jobs | `0x08521A14`, 115 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
+| special units | `0x085273D8`, 93 x `0x0E` | u16 at +0x04 | +0x08 |
+
+120 of the 248 sets are named by one or the other. A palette nibble of 0..2
+indexes the table above; higher means the unit carries its own, chosen at run
+time from a second table (`0x080CBBC0` -> `0x0841A560`).
+
+### Where the junk is
+
+401 of the 34,714 frames fail two independent tests at once: their tile offset
+is not a whole number of 4bpp tiles, and their OAM list is one the hardware
+would refuse. They are the same 401 records both times, and they live in 60
+sets that nothing names. Treating them as junk rather than as a format we have
+not understood is the reading those two agreeing tests support.
+
+### What the blind search had, and what it missed
+
+Before the editor's source was read, scanning alone had found the animation
+index at `0x08390E44`, the 12-byte action records at `0x0836DAA4`, the 20-byte
+frame records, and the 4bpp palette banks at `0x08419D60`. It had also
+established that the first word of all 6,715 frame records examined was a
+multiple of 32, which is what said it was a tile offset at all.
+
+What it could not do was find the base. Only 17 words in the whole code region
+point anywhere into `0x086E`..`0x0888`, and the tile base `0x0869B89C` is not
+one of them - it is reached through a literal at `0x08021048`, which the
+search for pointers *into the graphics* could never see. Every asset region
+big enough to hold the largest offset was tried as the base and none rendered
+a sprite; the guess that the offset must therefore be into a decompressed RAM
+buffer was wrong. It was a plain ROM offset the whole time, from a base 0x1D7A
+past where the region scan put the boundary.
+
+Worth keeping from that search anyway: the unit tiles are not compressed. A
+whole-ROM scan finds 665 bare `func_0800543C` streams of 32 bytes or more,
+1.46 MiB, all accounted for by the portraits and the map archive, and 783 BIOS
+LZ77 blobs, 1.03 MiB, none of which is a unit. And the ROM's last 6 MiB, from
+about `0x08A39800`, is filler - entropy 0.01 bits a byte. A mod has room.
 
 
 ## Still undecoded
@@ -1716,10 +1745,10 @@ Graphics:
   It is not a second BG layer - compositing it into the BG map produces noise
 - 520 of 237,940 BG entries (0.219%) do not resolve to a tile in the map's own
   tileset; 95 of 162 maps are completely clean
-- the palette of the 55 generic job portraits, which comes from a unit field
-  at run time (`func_080C92F0(unit, 0x0A)`) rather than from a table
-- unit battle sprites. The tile data has not been located; what has been
-  found of the chain around it is under "Looking for the unit sprites"
+- the last three words of a unit sprite's 20-byte frame record. The two that
+  matter are read; the third is `0x0101`..`0x0110` and the fourth reads as two
+  signed 16-bit numbers in -4..10, so a duration and a nudge is the guess
+- what the 128 sprite sets no job and no special unit names are for
 
 Text and script:
 

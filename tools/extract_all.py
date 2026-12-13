@@ -434,6 +434,13 @@ def main(rom_path):
     chars = pt.character_records(rom)
     check("character records naming a portrait", len(chars), 99)
     check("distinct portraits they name", len(set(c['portrait'] for c in chars)), 48)
+    jobs = pt.job_records(rom)
+    check("job records", len(jobs), 115)
+    jp = set(j['portrait'] for j in jobs)
+    cp = set(c['portrait'] for c in chars)
+    check("distinct portraits the jobs name", len(jp), 56)
+    check("portraits only the jobs name", len(jp - cp), 55)
+    check("portraits the two tables name between them", len(jp | cp), 103)
     a7 = arcfmt.find_a7(rom)
     check("'A7' archives that pass their own check", len(a7), 37)
     # The palette codec copies from a static dictionary, so a bare read of an
@@ -521,6 +528,47 @@ def main(rom_path):
     print("    31 pointers pin the encounter table, 29 the map archive;"
           " neither index is bounds-checked")
     results['tables'] = (31, 29)
+
+    stage(16, "unit battle sprites")
+    import sprites as sp
+    b = sp.bases(rom)
+    check("the sprite index pointer at 0x0802102C", '0x%08X' % b['index'], '0x08390E44')
+    check("the tile base at 0x08021048", '0x%08X' % b['tiles'], '0x0869B89C')
+    check("the OAM base at 0x08021050", '0x%08X' % b['oam'], '0x08852E7C')
+    check("the unit palette table at 0x080CBA80", '0x%08X' % b['palettes'], '0x08419D60')
+    sets = sp.sprite_sets(rom, b)
+    check("sprite sets", len(sets), 248)
+    nact = nframe = bad = 0
+    aligned = 0
+    for st in sets:
+        for anim in st['actions']:
+            if anim is None:
+                continue
+            nact += 1
+            for tiles, oam in sp.frames_of(rom, b, anim):
+                nframe += 1
+                aligned += (tiles - b['tiles']) % 32 == 0
+                try:
+                    sp.frame_sprites(rom, oam)
+                except (ValueError, IndexError):
+                    bad += 1
+    check("actions that have an animation", nact, 5917)
+    check("frames in total", nframe, 34714)
+    # Every frame's tile offset is a whole number of 4bpp tiles. That is the
+    # property that said the first word was an offset at all, before the base
+    # was known, and the 401 that break it are exactly the 401 whose OAM list
+    # the hardware would refuse - the same records, junk on both counts, in
+    # sets nothing names.
+    check("frames whose tile offset is a whole 4bpp tile", aligned, 34313)
+    check("frames whose OAM list the hardware would refuse", bad, 401)
+    check("and those two are the same frames", aligned + bad, 34714)
+    who = sp.users(rom)
+    check("sprite ids named by a job or a special unit", len(who), 122)
+    check("of those, ids that are a real sprite set",
+          sum(1 for k in who if k < len(sets)), 120)
+    print("    248 sprite sets, %d frames -> assets/sprites/"
+          " (run tools/sprites.py for the PNGs)" % nframe)
+    results['sprites'] = (len(sets), nframe)
 
     print("\n" + "=" * 62)
     if failures:

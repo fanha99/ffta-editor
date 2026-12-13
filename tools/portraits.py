@@ -55,11 +55,17 @@ Reading an entry as bare colours instead, which is tempting because it works
 on some, is wrong on 139 of the 165: that read agrees with the real one only
 where the entry happens to be all literals.
 
+The 55 portraits no special unit names are the generic job ones, and the job
+table has them: 0x08521A14, 115 records of 0x34 bytes, portrait at +0x0D and
+its two palette entries at +0x0E and +0x0F - the same three fields a special
+unit carries at +0x0B..+0x0D. Between the two tables every one of the 103 is
+named, and none twice. That address came from the community editor's source
+in other/, as the unit sprite addresses did; see tools/sprites.py.
+
 Two files per portrait:
 
     portraitNNN.png      greyscale, straight from the indices
-    portraitNNN_rgb.png  in colour, for the 48 portraits a character record
-                         names
+    portraitNNN_rgb.png  in colour - all 103 of them
 """
 import json
 import os
@@ -74,6 +80,9 @@ PORTRAITS = 0x083E105C
 FRAMES = 0x08417F88
 CHARS = 0x085273D8
 CHAR_REC = 14
+JOBS = 0x08521A14
+JOB_REC = 0x34
+JOB_COUNT = 0x73
 PAL_ARCHIVES = {1: 0x083D965C, 2: 0x083DD360, 0: 0x083D5A1C}
 PAL_BASE = 0x61          # palette index of colour 0
 OUT = 'assets/portraits'
@@ -188,6 +197,26 @@ def character_records(rom):
     return best
 
 
+def job_records(rom):
+    """Jobs, from the table at 0x08521A14: 115 records of 0x34 bytes.
+
+    The special-unit table names 48 portraits; the other 55 are the generic
+    job ones, and this is where they and their palettes are. +0x0D is the
+    portrait, +0x0E and +0x0F the two palette entries, laid out exactly as
+    +0x0B..+0x0D of a special unit. Between the two tables all 103 portraits
+    are named and none is named twice over.
+    """
+    o = JOBS - BASE
+    out = []
+    for i in range(JOB_COUNT):
+        r = rom[o + i * JOB_REC:o + (i + 1) * JOB_REC]
+        out.append({'job': i, 'sprite': r[7] | r[8] << 8,
+                    'sprite_palette': r[0x0B],
+                    'portrait': r[0x0D],
+                    'palette_a': r[0x0E], 'palette_b': r[0x0F]})
+    return out
+
+
 def main():
     rom = open(sys.argv[1], 'rb').read()
     out_dir = sys.argv[2] if len(sys.argv) > 2 else OUT
@@ -226,8 +255,14 @@ def main():
     by_portrait = {}
     for c in chars:
         by_portrait.setdefault(c['portrait'], c)
-    print('  character records: %d, naming %d distinct portraits'
-          % (len(chars), len(by_portrait)))
+    named_by_unit = len(by_portrait)
+    jobs = job_records(rom)
+    for j in jobs:
+        by_portrait.setdefault(j['portrait'], j)
+    print('  special-unit records: %d, naming %d distinct portraits'
+          % (len(chars), named_by_unit))
+    print('  job records: %d, and between them %d of %d portraits are named'
+          % (len(jobs), len(by_portrait), arc.count))
 
     index = []
     decoded = coloured = empty = 0
@@ -254,7 +289,9 @@ def main():
         if rec:
             pal = pals[1].colors(rec['palette_a'])
             pal_src = {'archive': '0x%08X' % pals[1].addr,
-                       'entry': rec['palette_a']}
+                       'entry': rec['palette_a'],
+                       'named_by': 'job %d' % rec['job'] if 'job' in rec
+                                   else 'special unit %d' % rec['character']}
         name = 'portrait%03d.png' % i
         w, h, canvas = render(tiles, sprites, None)
         write_png(os.path.join(out_dir, name), w, h, canvas)
@@ -285,6 +322,7 @@ def main():
 
     json.dump(index, open(os.path.join(out_dir, 'index.json'), 'w'), indent=1)
     json.dump(chars, open(os.path.join(out_dir, 'characters.json'), 'w'), indent=1)
+    json.dump(jobs, open(os.path.join(out_dir, 'jobs.json'), 'w'), indent=1)
 
     sizes = [e['size'] for e in index]
     mult = sum(1 for s in sizes if s % 64 == 0)

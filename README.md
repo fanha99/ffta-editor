@@ -151,7 +151,8 @@ test passed everything and was measuring nothing.
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
 | `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
 | `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
-| `assets/portraits/` | 103 character portraits, 8bpp, 48x56 to 64x104; 48 in colour |
+| `assets/portraits/` | 103 character portraits, 8bpp, 48x56 to 64x104, all in colour |
+| `assets/sprites/` | 248 unit battle sprite sets, 34,714 frames, as contact sheets |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/related-work.md` covers the other projects in this space - the matching
@@ -188,6 +189,7 @@ the ROM each fact came from.
 | `font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
 | `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
 | `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
+| `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
