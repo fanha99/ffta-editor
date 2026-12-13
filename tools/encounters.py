@@ -87,6 +87,18 @@ FIRST = 1
 COUNT = 442
 UNIT = 0x30
 
+# One of the 31 pointers to this table, picked because func_080C84F4 around it
+# is four instructions long and plainly a getter.  Following it means a ROM
+# whose table has been relocated reads correctly - the same rule the archives
+# use.  It is only *one* of 31, so it proves the table is found, not that
+# every accessor was repointed; `tools/literals.py` is what checks that, and a
+# wipe control is what proves it on the hardware.
+BASE_LITERAL = 0x080C851C
+
+
+def table_base(rom):
+    return struct.unpack_from('<I', rom, BASE_LITERAL - B)[0]
+
 
 def _u16(rom, a):
     return struct.unpack_from('<H', rom, a - B)[0]
@@ -122,22 +134,24 @@ def coord_list(rom, addr, end):
     return out
 
 
-def check_layout(rom):
+def check_layout(rom, base=None, count=COUNT):
     """The gap between consecutive unit pointers must be count * 0x30."""
+    base = table_base(rom) if base is None else base
     bad = []
-    for i in range(FIRST, COUNT):
-        cnt = _u16(rom, TABLE + i * REC)
-        gap = _ptr(rom, TABLE + (i + 1) * REC + 4) - _ptr(rom, TABLE + i * REC + 4)
+    for i in range(FIRST, count):
+        cnt = _u16(rom, base + i * REC)
+        gap = _ptr(rom, base + (i + 1) * REC + 4) - _ptr(rom, base + i * REC + 4)
         if gap != cnt * UNIT:
             bad.append(i)
     return bad
 
 
-def read_encounters(rom, names=None):
+def read_encounters(rom, names=None, base=None, count=COUNT):
     # Coordinate-list lengths are implied by the next pointer in address order.
+    base = table_base(rom) if base is None else base
     marks = set()
-    for i in range(FIRST, COUNT + 1):
-        o = TABLE + i * REC
+    for i in range(FIRST, count + 1):
+        o = base + i * REC
         for f in (0x10, 0x1C):
             p = _ptr(rom, o + f)
             if p:
@@ -147,8 +161,8 @@ def read_encounters(rom, names=None):
     nxt[marks[-1]] = marks[-1] + 2
 
     out = []
-    for i in range(FIRST, COUNT + 1):
-        o = TABLE + i * REC
+    for i in range(FIRST, count + 1):
+        o = base + i * REC
         cnt = _u16(rom, o)
         pU = _ptr(rom, o + 0x04)
         rec = {

@@ -194,6 +194,7 @@ the ROM each fact came from.
 | `scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
 | `script_roundtrip.py` | **write side** - proves the assembler over every extent |
 | `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
+| `literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
@@ -238,6 +239,18 @@ one bank instead of 63. What makes this one worth recording is the order it
 happened in: the relocated images had **already booted and played correctly**
 when our reader declared them broken. The emulator was right and the tool was
 wrong.
+
+**A dummy record that was live data.** The encounter table is indexed from 1,
+so the 0x28 bytes at its base look like an unused slot 0 and the first
+relocation copied them and wiped the original. Everything passed: the game's
+own reader found all 442 records through the repointed literals, and the
+unit-pointer invariant that pinned the table in the first place still held
+exactly. Diffing the read-back against the original record by record is what
+caught it - encounters 440, 441 and 442 had lost their coordinate lists,
+because slot 0 is not a record at all but coordinate data that five absolute
+pointers reach. The lesson is about which check found it: the invariant and
+the structural reads both passed, and only comparing *every field of every
+record* against the source disagreed.
 
 **Eleven messages that were never in the game, and we were writing to two of
 them.** A dialogue slot holding `0xFFFF` is unused. `dlgarc.py` had always

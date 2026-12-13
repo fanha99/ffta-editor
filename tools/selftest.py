@@ -26,7 +26,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from build import RomBuilder
+from build import RomBuilder, B
 from cutscenes import (read_archive, archive_base, opcode_lengths,
                        raw_scripts)
 from dialogue import editable
@@ -295,6 +295,66 @@ def main(path):
               'refused')
     except ValueError:
         check('conflicting edits to two aliases of one bank', 'refused',
+              'refused')
+
+    print('\n[8] move the encounter table, and make it longer')
+    # The archives each hang off one literal.  This table does not: 31
+    # pointers reach it, and the scan that finds them is the whole mechanism.
+    import literals
+    import encounters as en
+    from build import TABLES, ENC_REC
+
+    spec = TABLES['encounters']
+    at_base, inside, rejected = literals.table_pointers(
+        rom, spec['base'], spec['stride'], spec['records'])
+    check('pointers holding the encounter base', len(at_base), 27)
+    check('pointers into the middle of it', len(inside), 4)
+    check('words in range that no load reaches', len(rejected), 0)
+    check('the interior ones name records 1 and 29',
+          sorted({(v - spec['base']) // spec['stride'] for _, v, _ in inside}),
+          [1, 29])
+    mspec = TABLES['maps']
+    mb, mi, mr = literals.table_pointers(
+        rom, mspec['base'], mspec['stride'], mspec['records'])
+    check('pointers holding the map archive base', len(mb), 29)
+    check('pointers into the middle of it', len(mi), 0)
+
+    b8 = RomBuilder(rom)
+    at, trep = b8.relocate_table('encounters', wipe=True)
+    moved = b8.result()
+    check('every pointer was repointed', trep['pointers'], 31)
+    check('the table is found through a literal', en.table_base(moved), at)
+    before_enc = en.read_encounters(rom, base=spec['base'])
+    check('all 442 records read back identical',
+          en.read_encounters(moved), before_enc)
+    check('the unit-pointer invariant still holds',
+          en.check_layout(moved), [])
+    # Slot 0 is coordinate data, not a record: five absolute pointers reach
+    # it, so the wipe must not touch it and the bytes must still be there.
+    check('slot 0 is left where it was',
+          moved[spec['base'] - B:spec['base'] - B + ENC_REC],
+          rom[spec['base'] - B:spec['base'] - B + ENC_REC])
+    check('records 1.. are wiped at the old address',
+          set(moved[spec['base'] - B + ENC_REC:
+                    spec['base'] - B + spec['records'] * ENC_REC]), {0xFF})
+
+    b9 = RomBuilder(rom)
+    tmpl = rom[spec['base'] - B + ENC_REC:spec['base'] - B + 2 * ENC_REC]
+    at9, grep = b9.relocate_table('encounters', extra=[tmpl] * 8, wipe=True)
+    grown = b9.result()
+    check('8 appended records', (grep['records'], grep['added']), (451, 8))
+    check('the builder now addresses encounter 450', b9.enc_count, 450)
+    check('records 1..442 are untouched by the growth',
+          en.read_encounters(grown, count=442), before_enc)
+    check('record 443 is the clone of encounter 1',
+          grown[at9 - B + 443 * ENC_REC:at9 - B + 444 * ENC_REC], tmpl)
+
+    try:
+        RomBuilder(rom).relocate_table('maps')
+        check('moving the map archive without a field list', 'accepted',
+              'refused')
+    except ValueError:
+        check('moving the map archive without a field list', 'refused',
               'refused')
 
     print('\n' + '=' * 64)

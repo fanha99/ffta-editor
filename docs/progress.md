@@ -28,7 +28,9 @@ Last updated 2026-12-13.
 | 10 | Cutscenes **longer** than they shipped | **done, boot-tested** | `build.rebuild_two_level` |
 | 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
 | 12 | Insert instructions in the *middle* of a script | **refused, by design** | `scriptasm.growth_risk` |
-| 13 | Add a new encounter / map / message slot | **not started** | - |
+| 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
+| 13b | Add a new **map** slot | **blocked** - record fields are base-relative and partly undecoded | see formats.md |
+| 13c | Make the game *reach* a new slot | **not started** - the id is a u16 in RAM; nothing writes it to >442 yet | - |
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **not started** | - |
 
@@ -52,6 +54,9 @@ were boot-tested earlier for the in-place and relocation mechanisms.)
 | `dlgpack` | the same line **compressed**, in a slot that shipped plain | identical frames to `dlggrow` |
 | `scriptgrow0` | all 233 script slots 16 bytes longer, original wiped | identical to the original at both checkpoints |
 | `scriptgrow` | plus 8 `wait 255` in the opening | the scene lags, as it must |
+| `enctabwreck` | **control**: encounter records wiped in place | **dead** - flat frame from 3,720 on, the table is read at boot |
+| `enctab` | table moved, 31 pointers repointed, original wiped | identical at 3,720 / 9,000 / 14,000 |
+| `enctabgrow` | the same, plus 8 appended records | identical - a longer table is inert |
 
 The pattern every one of these follows: a relocation that is quietly ignored
 boots and plays perfectly, so a relocation image is worthless without a wipe
@@ -82,29 +87,45 @@ own.
 
 ## What is still missing before a campaign can be written
 
-**You can rewrite the game. You cannot yet enlarge it.** Every structure can
-be edited and three of them can grow, but none can gain a *slot*: 442
-encounters, 162 maps, 233 script slots, 63 dialogue banks. A campaign that
-reuses the existing mission skeleton is possible today; one that adds a 443rd
-battle is not.
+**You can rewrite the game, and the encounter table can now grow. What is
+still missing is a way to make the game *look* at a new slot.**
+
+The encounter table moves: all 31 pointers are found by confirming a
+PC-relative load reaches them, the table is copied to free space with any
+number of extra records appended, and the original is wiped so the test has
+power - and it has real power here: wiping the table without relocating it
+kills the game outright at boot, a flat one-colour frame, while the relocated
+copy plays frame for frame as it shipped at 3,720, 9,000 and 14,000.
+Crucially, **nothing in the code bounds either index** - 442 appears nowhere
+in the code region in any encodable form, and every accessor is
+`u16 index * stride + base` with no compare. So a 443rd encounter record
+*exists and is readable*; what nobody has found yet is what writes the
+encounter id (a u16 in RAM reached through `func_0800A018`), which is what
+would have to name it.
+
+The map archive is a different problem and is **not** relocated: every field
+of a map record is an offset from the table base, mixed with absolute VRAM
+addresses, and several fields are undecoded. Rewriting those is a guess, so
+`relocate_table('maps')` refuses.
 
 In rough order of how much they block a campaign:
 
-1. **No slot can be added** (row 13). The tables are reached by 27 and 29
-   separate pointer literals, so growing them means finding and patching all
-   of them - the work is known, it has not been done.
-2. **Insertion in the middle of a script is refused** (row 12). Jump operands
+1. **Nothing names a new encounter yet** (row 13c). The slot can exist; the
+   mission or script that selects it is the missing link.
+2. **The map archive cannot grow** (row 13b) until its record fields are
+   classified.
+3. **Insertion in the middle of a script is refused** (row 12). Jump operands
    are distances from their own instruction, and there is no label pass, so
    an insertion silently retargets every jump spanning it. Appending and
    prepending are free; this is the honest gap, not a bug.
-3. **Bank 61 is undecoded.** It is reached as a message bank by 20 dialogue
+4. **Bank 61 is undecoded.** It is reached as a message bank by 20 dialogue
    instructions and is not one - read as a u16 slot table it gives 240 decode
    errors in 400 slots. It is copied verbatim and never rebuilt.
-4. **31 of 213 script extents desynchronise** under our instruction walk.
+5. **31 of 213 script extents desynchronise** under our instruction walk.
    They round-trip verbatim, so nothing is lost, but they cannot be edited
    instruction by instruction.
-5. **Audio: nothing** (row 15). MP2K/M4A, needs external tooling.
-6. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
+6. **Audio: nothing** (row 15). MP2K/M4A, needs external tooling.
+7. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
 
 ## The recurring lesson, in one line
 

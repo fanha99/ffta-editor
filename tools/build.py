@@ -79,6 +79,41 @@ ROM_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
 
 ENCOUNTERS, ENC_REC, ENC_COUNT, UNIT = 0x0854CD54, 0x28, 442, 0x30
 MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
+
+# The two fixed-stride tables, as blocks that can be moved.
+#
+# `records` is one more than the documented count in both cases, because both
+# are indexed from 1: encounters run 1..442 and maps 1..162, so the block that
+# `base + index * stride` spans is 443 and 163 records long.  Getting that
+# wrong truncates the pointer scan, and a relocation that misses one pointer
+# boots and then reads a wiped table in whatever scene uses it.
+#
+# `wipe_from` is the first record index the wipe control may touch, and for
+# encounters it is **1, not 0**.  Slot 0 is not a dummy record: it is 0x28
+# bytes of coordinate-list data that encounters 440, 441 and 442 point into
+# with five absolute pointers.  The first relocation copied it and wiped it,
+# the game's own reader still found the records, and three encounters quietly
+# lost their coordinate lists - caught by diffing the read-back, which is the
+# only reason this is in the table and not in the game.  The bytes are copied
+# to the new base so index 0 reads what it always did, and the originals are
+# left where they are because those five pointers are absolute.
+#
+# `relative` names the record fields that hold an offset **from the table
+# base** rather than an absolute address.  Those have to be adjusted by the
+# move; absolute ones must not be touched.  The encounter record's three
+# pointer fields (+0x04 unit list, +0x10 and +0x1C coordinate lists) are
+# absolute - every non-zero value in all three is a valid ROM address - so the
+# tuple is empty and nothing inside the records changes.  Every field of a map
+# record is base-relative, including several nobody has decoded, which is why
+# it is `None`: see relocate_table().
+TABLES = {
+    'encounters': {'base': ENCOUNTERS, 'stride': ENC_REC, 'records': 443,
+                   'at_base': 27, 'inside': 4, 'relative': (),
+                   'wipe_from': 1},
+    'maps':       {'base': MAPS, 'stride': MAP_REC, 'records': 163,
+                   'at_base': 29, 'inside': 0, 'relative': None,
+                   'wipe_from': 1},
+}
 ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
 CODE_END = 0x08200000
 
@@ -103,6 +138,8 @@ class RomBuilder:
         self._next = ARENA
         self.log = []
         self._staged_units = {}
+        self.enc_base = ENCOUNTERS
+        self.enc_count = ENC_COUNT
         self.arena_clear()
 
     # ------------------------------------------------------------ primitives
@@ -145,6 +182,10 @@ class RomBuilder:
         self.buf[o:o + len(data)] = data
         return addr
 
+    def next_free(self, align=4):
+        """Where the next alloc() of this alignment would land."""
+        return (self._next + align - 1) // align * align
+
     def alloc(self, data, align=4):
         """Copy data into free space and return its address."""
         a = (self._next + align - 1) // align * align
@@ -186,9 +227,13 @@ class RomBuilder:
     # ------------------------------------------------------------ encounters
 
     def _enc(self, i):
-        if not 1 <= i <= ENC_COUNT:
-            raise IndexError("encounter %d out of range 1..%d" % (i, ENC_COUNT))
-        return ENCOUNTERS + i * ENC_REC
+        # base and count are instance state, not constants: relocate_table()
+        # moves the table and may make it longer, and every accessor below has
+        # to follow it there.
+        if not 1 <= i <= self.enc_count:
+            raise IndexError("encounter %d out of range 1..%d"
+                             % (i, self.enc_count))
+        return self.enc_base + i * ENC_REC
 
     def get_map(self, encounter):
         """The battle map this encounter currently loads."""
@@ -227,7 +272,7 @@ class RomBuilder:
         if not self._staged_units:
             return None
         lists = [self._staged_units.get(i) or self.get_units(i)
-                 for i in range(1, ENC_COUNT + 1)]
+                 for i in range(1, self.enc_count + 1)]
         base = self.alloc(b''.join(b''.join(l) for l in lists))
         off = base
         for i, l in enumerate(lists, start=1):
@@ -281,6 +326,95 @@ class RomBuilder:
         self.repoint(literal, addr, expect=base)
         self.log.append(('archive', which, addr, len(archive)))
         return addr
+
+    def relocate_table(self, which, extra=(), relative=None, wipe=False):
+        """Move a fixed-stride table and repoint every pointer that finds it.
+
+        This is the third relocation strategy, and the hard one.  The
+        self-relative archives each hang off a single literal; these tables do
+        not.  The encounter table is reached from **31** places - 27 holding
+        the base and 4 holding the address of a record inside it - and the map
+        archive from 29.  Every one has to move together, and `literals.py`
+        finds them by confirming a Thumb or ARM PC-relative load would read
+        the word, not by matching the value.
+
+        `extra` appends whole records after the last one, which is how a table
+        gains a slot.  Nothing in the code bounds either index: the accessors
+        read a **u16** index, multiply by the stride and add the base, with no
+        compare in sight - 442 does not appear anywhere in the code region as
+        an immediate or a literal.  So the ceiling on these tables is free
+        space and whatever supplies the index, not the table.
+
+        `relative` names record fields holding an offset from the table base.
+        They are adjusted by the move; absolute pointers are left alone.  For
+        encounters the tuple is empty.  For maps there is no safe default and
+        the caller must pass one - see the note on TABLES.
+
+        `wipe` fills the original with 0xFF, from `wipe_from` onwards.  As
+        everywhere else here that is a control, not tidying: a relocation that
+        missed a pointer still boots if the old table is readable.
+
+        Returns (new base, report).
+        """
+        import literals
+        spec = TABLES[which]
+        base, stride, n = spec['base'], spec['stride'], spec['records']
+        rel = spec['relative'] if relative is None else relative
+        if rel is None:
+            raise ValueError(
+                "every field of a %s record is an offset from the table base, "
+                "including ones nobody has decoded, so moving the table means "
+                "rewriting values whose meaning is unknown. Pass `relative` "
+                "explicitly if you have measured which fields they are."
+                % which)
+        for r in extra:
+            if len(r) != stride:
+                raise ValueError("a %s record must be exactly %d bytes, got %d"
+                                 % (which, stride, len(r)))
+
+        at_base, inside, rejected = literals.table_pointers(
+            self.src, base, stride, n)
+        if (len(at_base), len(inside)) != (spec['at_base'], spec['inside']):
+            raise AssertionError(
+                "expected %d pointer(s) to the %s base and %d into it, found "
+                "%d and %d - the table has not been relocated"
+                % (spec['at_base'], which, spec['inside'],
+                   len(at_base), len(inside)))
+
+        block = bytearray(self.src[base - B:base - B + stride * n])
+        block += b''.join(bytes(r) for r in extra)
+        addr = self.next_free(4)
+        delta = addr - base
+        for i in range(len(block) // stride):
+            for f in rel:
+                o = i * stride + f
+                v = struct.unpack_from('<I', block, o)[0]
+                if v:
+                    # the add wraps in 32 bits on the hardware too, so an
+                    # offset that has to go "backwards" is a large unsigned
+                    # number and still lands on the right byte
+                    struct.pack_into('<I', block, o, (v - delta) & 0xFFFFFFFF)
+        got = self.alloc(bytes(block), align=4)
+        if got != addr:
+            raise AssertionError("allocation moved: expected 0x%08X, got "
+                                 "0x%08X" % (addr, got))
+        for lit, v, _ in at_base + inside:
+            self.repoint(lit, v + delta, expect=v)
+        if wipe:
+            # not from `base`: see wipe_from in TABLES
+            lo = base + stride * spec['wipe_from']
+            size = stride * (n - spec['wipe_from'])
+            self.buf[lo - B:lo - B + size] = b'\xFF' * size
+            self.log.append(('wipe', lo, size))
+        if which == 'encounters':
+            self.enc_base = addr
+            self.enc_count = n - 1 + len(extra)
+        rep = {'base': addr, 'records': len(block) // stride,
+               'added': len(extra), 'pointers': len(at_base) + len(inside),
+               'at_base': len(at_base), 'inside': len(inside),
+               'bytes': len(block), 'relative': len(rel)}
+        self.log.append(('table', which, addr, rep['records']))
+        return addr, rep
 
     def rebuild_dialogue(self, edits=None, wipe=False):
         """Relocate the story dialogue archive, with messages of any length.

@@ -1149,20 +1149,94 @@ ROM in memory and hands back a patch; it never writes to your ROM file.
 
 ### Three structures, three strategies
 
-| Structure | Literals pointing at it | Strategy |
+| Structure | Pointers to it | Strategy |
 |---|---|---|
-| encounter table `0x0854CD54` | 27 | fixed stride - edit in place |
-| map archive `0x08569104` | 29 | fixed stride - edit in place |
+| encounter table `0x0854CD54` | **31** - 27 to the base, 4 into it | edit in place, or move all 31 to gain slots |
+| map archive `0x08569104` | 29, all to the base | fixed stride - edit in place only |
 | cutscene archive `0x089A5D54` | **1** (`0x081223C0`) | rebuild whole, relocate, repoint |
 | story dialogue `0x089C1484` | **1** (`0x08009A88`) | rebuild whole, relocate, repoint |
+| story config `0x084E8FD4` | **1** (`0x080094B8`) | relocatable in principle, never run |
 | event directory `0x08A19970` | **1** (`0x08009A20`) | rebuild whole, relocate, repoint |
 
-That the three self-relative archives are each reached through exactly one
-literal is what makes arbitrary script and dialogue growth possible: every
-offset inside them is relative to their own base, so the archive can be rebuilt
-anywhere and hooked up by patching one pointer. The two fixed-stride tables are
-referenced from dozens of places, but their records never change size, so there
-is no reason to move them.
+That the self-relative archives are each reached through exactly one literal
+is what makes arbitrary script and dialogue growth possible: every offset
+inside them is relative to their own base, so the archive can be rebuilt
+anywhere and hooked up by patching one pointer.
+
+The counts come from `tools/literals.py`, which keeps a word only if a Thumb
+or ARM **PC-relative load would actually read it** - the literal-pool
+addressing mode is exact, so this is not a statistical filter. On this ROM
+every word that holds one of these addresses survives the test, which is
+worth knowing: the plain value scan was not over-counting. The encounter
+table's four extra pointers hold the address of **record 1** (twice) and
+**record 29** (twice), and missing those would leave two accessors reading a
+table that is no longer there.
+
+### Making a fixed-stride table longer
+
+`base + index * stride` needs the records contiguous, so a table gains a slot
+only by moving somewhere with room. Three facts decide whether that is
+possible, and all three were measured rather than assumed:
+
+**Nothing bounds either index.** Every encounter accessor is the same five
+instructions - `bl func_0800A018` for the id, zero-extend it to 16 bits,
+`idx*4 + idx` then `<<3` for `idx*0x28`, add the base - with no compare
+anywhere. The constant **442 does not appear in the code region at all**: not
+as a word literal, not as an immediate (it does not fit Thumb's 8 bits), and
+not as the one cheap two-instruction build of it. The map accessors read a
+u16 index and `muls` by 0x58, likewise unchecked. So the ceiling is free
+space and whatever supplies the id, not the table.
+
+**The encounter record's pointers are absolute.** Fields +0x04 (unit list),
++0x10 and +0x1C (coordinate lists) hold full ROM addresses - every non-zero
+value in all three is a valid one - so moving the table does not invalidate
+anything inside it. Nothing in the records needs rewriting.
+
+**Slot 0 is not a dummy record.** It looks like one, because encounters are
+numbered from 1. It is 0x28 bytes of *coordinate data*, and encounters 440,
+441 and 442 point into it with five absolute pointers. The first relocation
+copied it and wiped the original; the game's own reader still found all 442
+records, the unit-pointer invariant still held, and three encounters had
+silently lost their coordinate lists. Diffing the read-back caught it. The
+bytes are now copied to the new base so index 0 reads what it always did, and
+the originals are left in place because those five pointers are absolute.
+
+#### The encounter table moved, boot-tested
+
+| image | what it does | result |
+|---|---|---|
+| `enctabwreck` | **control**: records 1..442 wiped where they sit, nothing relocated | **Dead.** Flat frame - one colour, DISPCNT `0140` - at 3,720, 9,000 and 14,000, PC wandering in `0x080C89xx`. The table is read during boot, so this control has as much power as a control can have. |
+| `enctab` | the table copied to free space, all 31 pointers repointed, **original wiped** | **identical hash to the original at all three checkpoints** |
+| `enctabgrow` | the same, plus 8 appended records | **identical too** - a longer table is inert |
+| `enctabmap` | the same relocation, encounter 1's map changed in the relocated copy only | identical to the original, which means **this one proves nothing**: encounter 1's map is not drawn in the frames sampled. Recorded because a variant with no power is worth saying so about, not quietly dropping. |
+
+`enctabwreck` dying is what makes the other two mean something. The table is
+live from boot, the original is gone, and the game still plays frame for
+frame as it shipped - so all 31 pointers are reaching the new copy, including
+the four that name records 1 and 29.
+
+#### Why the map archive is not relocated
+
+Every field of a map record is an offset **from the table base**, so moving
+the table means rewriting all of them - and the fields are not all the same
+kind of thing:
+
+| Field | What the 163 values look like |
+|---|---|
+| +0x00 .. +0x10 | base-relative ROM offsets, every record |
+| +0x14, +0x18 | base-relative, 84 of 163 non-zero |
+| +0x1C | `0x06000020` and friends - **VRAM addresses**, not offsets |
+| +0x40 .. +0x48 | also VRAM (`0x068xxxxx`) |
+| +0x20 .. +0x38 | offsets, but only 4 to 7 records use them |
+| +0x54 | 163 non-zero values, 159 distinct, not obviously either |
+
+Three offsets also point back **inside the table itself**. Rewriting a field
+whose kind is a guess is the same mistake as re-serialising bank 61, so
+`relocate_table('maps')` raises unless the caller passes an explicit list of
+which fields are base-relative. The 29 pointers are found and verified; the
+record format is what is missing.
+
+### Growth: both archives, boot-tested
 
 ### Growth: both archives, boot-tested
 

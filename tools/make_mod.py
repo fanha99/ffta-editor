@@ -91,6 +91,30 @@ needs.  These four do, and each one is paired with a control:
                that matches `dlggrow`: same text on screen, reached through a
                stream the game has to inflate.
 
+Lifting the slot ceiling: the fixed-stride tables
+-------------------------------------------------
+Everything above moves a *self-relative archive*, each of which hangs off one
+pointer literal.  The encounter table does not: it is reached from **31**
+places, 27 holding the base and 4 holding the address of a record inside it.
+Moving it is the first step towards a table that can gain a slot, because
+`base + index * 0x28` needs the records contiguous.
+
+  enctabwreck  CONTROL: records 1..442 overwritten with 0xFF where they sit,
+               nothing relocated.  If this still plays normally the table is
+               not read in the frames observed and the three below prove
+               nothing.
+  enctab       the table copied to free space, all 31 pointers repointed, the
+               original wiped.  Nothing else changed, so it must play exactly
+               as it shipped.
+  enctabgrow   the same, plus 8 appended records.  Nothing references them, so
+               this must *also* play identically - what it shows is that a
+               longer table is harmless, which is the thing a new campaign
+               needs before it can use one.
+  enctabmap    the same relocation, and then encounter 1's map changed in the
+               **relocated copy only**.  The original is wiped, so if the map
+               the opening battle loads changes, the repointed table is the
+               one being read.
+
 Run:  python tools/make_mod.py "path/to/rom.gba" OUTDIR [variant ...]
 
 Writes OUTDIR/<variant>.gba and, for each one that differs, OUTDIR/<variant>.bps
@@ -121,7 +145,8 @@ NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
 ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'textnull', 'text', 'scriptnull', 'script',
          'scriptgrow0', 'scriptgrow',
-         'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow', 'dlgpack']
+         'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow', 'dlgpack',
+         'enctabwreck', 'enctab', 'enctabgrow', 'enctabmap']
 
 # The opening snowball fight: group 1 script 0, and what the 3,600-frame
 # checkpoint is looking at.  Editing anything else would be invisible there.
@@ -359,10 +384,65 @@ def _longer_line(rom, pack=False):
             len(body))
 
 
+ENCTAB_EXTRA = 8            # records appended by enctabgrow
+ENCTAB_ENC = 1              # the encounter enctabmap retargets
+ENCTAB_MAP = 51
+
+
+def _enctab(b, rom, variant):
+    """The encounter table moved, grown, or wiped where it sits."""
+    from build import ENC_REC, TABLES
+    spec = TABLES['encounters']
+    base, stride = spec['base'], spec['stride']
+    notes = []
+    if variant == 'enctabwreck':
+        lo = base + stride * spec['wipe_from']
+        size = stride * (spec['records'] - spec['wipe_from'])
+        b.write(lo, b'\xFF' * size)
+        notes.append('CONTROL: encounter records 1..%d wiped at 0x%08X (%d '
+                     'bytes), nothing relocated'
+                     % (spec['records'] - 1, lo, size))
+        notes.append('the 0x28 bytes at 0x%08X are left alone: they are not a '
+                     'dummy record but coordinate data five pointers reach'
+                     % base)
+        return notes
+    extra = []
+    if variant == 'enctabgrow':
+        tmpl = rom[base - B + ENC_REC:base - B + 2 * ENC_REC]
+        extra = [tmpl] * ENCTAB_EXTRA
+    at, rep = b.relocate_table('encounters', extra=extra, wipe=True)
+    notes.append('encounter table rebuilt at 0x%08X: %d records, %d bytes, '
+                 '%d pointer(s) repointed (%d to the base, %d into it)'
+                 % (at, rep['records'], rep['bytes'], rep['pointers'],
+                    rep['at_base'], rep['inside']))
+    notes.append('CONTROL: records 1..%d wiped at the old address, so the '
+                 'repointed pointers are the only path to one'
+                 % (spec['records'] - 1))
+    if extra:
+        notes.append('%d record(s) appended, cloned from encounter 1; nothing '
+                     'references them, so the game must not notice'
+                     % len(extra))
+    if variant == 'enctabmap':
+        was = b.get_map(ENCTAB_ENC)
+        if was == ENCTAB_MAP:
+            raise SystemExit('encounter %d is already map %d'
+                             % (ENCTAB_ENC, ENCTAB_MAP))
+        b.set_map(ENCTAB_ENC, ENCTAB_MAP)
+        notes.append('encounter %d: map %d -> %d, written in the RELOCATED '
+                     'copy only' % (ENCTAB_ENC, was, ENCTAB_MAP))
+    return notes
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant.startswith('enctab'):
+        # notes first: the edits happen inside _enctab, and a tuple evaluates
+        # left to right, so `return b.result(), _enctab(...)` snapshots the
+        # ROM before anything is written to it
+        notes = _enctab(b, rom, variant)
+        return b.result(), notes
     if variant.startswith('dlg'):
         edits = None
         if variant in ('dlggrow', 'dlgpack'):

@@ -431,6 +431,64 @@ def main(rom_path):
           f" (run tools/portraits.py for the PNGs)")
     results['portraits'] = (arc.count, len(chars))
 
+    # ---- 15. the pointers that pin the two fixed-stride tables -----------
+    # The archives hang off one literal each, which is why relocating them is
+    # a one-word patch.  These two do not, and the count is the whole reason
+    # they were the last thing left: every pointer has to move together.
+    stage(15, "pointers into the encounter table and the map archive")
+    import literals
+    from build import TABLES as _T
+    for name, want_base, want_in in (('encounters', 27, 4), ('maps', 29, 0)):
+        sp = _T[name]
+        at_base, inside, rejected = literals.table_pointers(
+            rom, sp['base'], sp['stride'], sp['records'])
+        check(f"{name}: literals holding the base", len(at_base), want_base)
+        check(f"{name}: literals pointing inside it", len(inside), want_in)
+        # A word that merely holds the value is not a pointer.  Reporting the
+        # rejects keeps the word scan and the load scan from drifting apart
+        # silently; today they agree exactly.
+        check(f"{name}: words in range no PC-relative load reaches",
+              len(rejected), 0)
+    sp = _T['encounters']
+    enc_in = sorted({(v - sp['base']) // sp['stride']
+                     for _, v, _ in literals.table_pointers(
+                         rom, sp['base'], sp['stride'], sp['records'])[1]})
+    check("the interior encounter pointers name records", enc_in, [1, 29])
+    # Slot 0 of the encounter table is not a dummy record: it is coordinate
+    # data that the last three encounters point into.
+    import encounters as _en
+    slot0 = sum(1 for i in range(1, 443)
+                for f in (0x04, 0x10, 0x1C)
+                if sp['base'] <= _en._ptr(rom, sp['base'] + i * sp['stride'] + f)
+                < sp['base'] + sp['stride'])
+    check("pointers landing in the 0x28 bytes before record 1", slot0, 5)
+    check("pointers landing inside records 1..442",
+          sum(1 for i in range(1, 443)
+              for f in (0x04, 0x10, 0x1C)
+              if sp['base'] + sp['stride']
+              <= _en._ptr(rom, sp['base'] + i * sp['stride'] + f)
+              < sp['base'] + 443 * sp['stride']), 0)
+    # 442 and 162 as bound checks: there are none.  This is what says a
+    # longer table is possible at all.
+    code = rom[:0x08200000 - 0x08000000]
+    check("the constant 442 anywhere in the code region as a word",
+          sum(1 for o in range(0, len(code) - 3, 4)
+              if struct.unpack_from('<I', code, o)[0] == 442), 0)
+    # 442 cannot be an 8-bit Thumb immediate, so a bound check would have to
+    # build it. 442 = 0xDD << 1, so `movs rN,#0xDD; lsls rN,rN,#1` is the one
+    # cheap way; count those pairs anywhere in the code.
+    built = 0
+    for o in range(0, len(code) - 3, 2):
+        h0, h1 = struct.unpack_from('<HH', code, o)
+        if (h0 & 0xF8FF) == 0x20DD and (h1 & 0xF83F) == 0x0040 \
+                and ((h1 >> 6) & 0x1F) == 1 and (h0 >> 8 & 7) == (h1 & 7):
+            built += 1
+    check("`movs rN,#0xDD; lsls rN,rN,#1` (the cheap way to make 442)",
+          built, 0)
+    print("    31 pointers pin the encounter table, 29 the map archive;"
+          " neither index is bounds-checked")
+    results['tables'] = (31, 29)
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")
