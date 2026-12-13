@@ -266,7 +266,18 @@ Walking the whole corpus:
 | `0x80`/`0x81` only, rest stray | 71.90% |
 | all sixteen as `<bank><code>` | **100% of well-formed entries** |
 
-378 distinct glyphs are in use across banks 0 to 12. The entries that still
+378 distinct glyphs are in use across banks 0 to 12.
+
+One honest qualification, from reading `func_0801407C` in the decompilation:
+the renderer does not validate the lead byte at all. Its loop is "if the byte
+is `@`, dispatch on the next one; **otherwise copy two bytes**". So the game
+would happily draw a pair led by any byte, and `0x80..0x8F` is a property of
+the data, not a rule the code enforces. Our tokeniser is deliberately stricter
+than the ROM, because that strictness is what separates a real message from a
+table slot pointing into the middle of one. The same function also shows a
+control we have never seen stored - `@S`, which copies two NUL-terminated
+strings and has no fixed width. It appears in **0** archive entries, so
+nothing here depends on it. The entries that still
 refuse to parse - 53 of 2,945 format-0 ones - every single one has a flag word
 outside the family the archive actually uses (`0x10 0x11 0x12 0x20 0x22 0x30
 0x32`), because their table slot points into the middle of another message.
