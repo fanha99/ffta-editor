@@ -701,6 +701,57 @@ def main(rom_path):
     print(f"    slot = id, no offset and no indirection table -> {path}")
     results['songmap'] = (len(bgm), len(sound))
 
+    stage(19, "map record fields: offset, address, scalar or zero")
+    import mapfields as MF
+    mf_counts, mf_verdicts, mf_tally = MF.summary(rom)
+    # Every word of the 0x58-byte record put in exactly one class. The classes
+    # are what build.relocate_table('maps') needs: a base-relative word has to
+    # be adjusted when the table moves, an absolute one must not be touched.
+    check("words of the record classified", sum(mf_tally.values()), MF.WORDS)
+    check("base-relative words", mf_tally['base-relative'], 13)
+    check("absolute-address words", mf_tally['absolute'], 4)
+    check("small-scalar words", mf_tally['scalar'], 1)
+    check("always-zero words", mf_tally['zero'], 4)
+    check("still-ambiguous words", mf_tally['ambiguous'], 0)
+    # The evidence behind those verdicts, counted per record: how many of the
+    # 162 records decode through this repo's own readers at base+word.
+    base_ev = sum(mf_counts[f][MF.BASE] for f, _, _ in MF.FIELDS)
+    vram_ev = sum(mf_counts[f]['absolute:VRAM'] for f, _, _ in MF.FIELDS)
+    check("record-fields that decode as their resource at base+offset", base_ev, 1004)
+    check("record-fields holding an object-VRAM address", vram_ev, 97)
+    check("maps with animation 0 set", mf_counts[0x14][MF.BASE], 83)
+    check("maps with any of the four extra animation slots set",
+          mf_counts[0x20][MF.BASE], 6)
+    check("animation slot 3 used by any map",
+          mf_counts[0x2C][MF.BASE] + mf_counts[0x3C][MF.BASE]
+          + mf_counts[0x4C]['absolute:VRAM'], 0)
+    check("records whose layer_data_offset (0x50) is non-zero",
+          COUNT - mf_counts[0x50][MF.ZERO], 0)
+    # The control. One shifted pointer at a time is not enough - a tile
+    # resource shifted by 4 still decodes 80 times - so the whole table is slid
+    # half a record out of phase, which makes every word read a real offset of
+    # the wrong kind. If these readers were only recognising "a plausible
+    # number", this count would not move.
+    mf_decoy = MF.classify(MF.decoy(rom))
+    decoy_ev = sum(mf_decoy[f][MF.BASE] for f, _, k in MF.FIELDS
+                   if k in MF.DECODERS)
+    check("the same decode on a table slid 0x2C out of phase", decoy_ev, 0)
+    # Bytes 0x54..0x57: four u8 fields, no address among them.
+    ib = MF.index_bytes(rom)
+    check("maps where alternate (0x55) == normal (0x54) + 16",
+          sum(1 for b in ib if b[1] == b[0] + 16), 157)
+    check("maps whose palette_index (0x56) is 0xFF",
+          sum(1 for b in ib if b[2] == 0xFF), 5)
+    check("distinct palette_index values, 0xFF included",
+          len(set(b[2] for b in ib)), 158)
+    check("entries in the two tables palette_index indexes",
+          sorted(MF.alt_palette_tables(rom).values()), [158, 158])
+    check("maps whose byte 0x57 is non-zero", sum(1 for b in ib if b[3]), 0)
+    rewrite = MF.rewrite_set(mf_verdicts)
+    check("words a relocation must rewrite", len(rewrite), 16)
+    print("    relative=" + repr(tuple('0x%02X' % f for f in rewrite)))
+    results['mapfields'] = (mf_tally['base-relative'], mf_tally['ambiguous'])
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")

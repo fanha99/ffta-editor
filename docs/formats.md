@@ -18,23 +18,34 @@ claim by decoding the real ROM. Implementations in `tools/` are our own.
 records**, ending `0x0856C8B4`. Every offset inside a record is *relative to the
 table base*, so the table is a self-relative archive.
 
-| Offset | Field | Contents |
-|---|---|---|
-| Offset | Field | Contents | Buffer |
-|---|---|---|---|
-| 0x00 | `tiles_offset` | tile graphics, 4bpp 8x8 | 0x8000 |
-| 0x04 | `arrangement_offset` | the BG tilemap | 0x2000 |
-| 0x08 | `clipping_offset` | clipping, *not* a second BG layer | 0x2000 |
-| 0x0C | `palette_offset` | BGR555 palettes | 0x800 |
-| 0x10 | `terrain_offset` | **16x16 gameplay terrain grid** | 0x400 |
-| 0x14 | `anim0_data` | animation 0: the stream | |
-| 0x18 | `anim0_graphics` | animation 0: its tiles | |
-| 0x1C | `anim0_dest` | animation 0: VRAM destination | |
-| 0x20 | `anim_data[4]` | animations 1..4, the same three fields | |
-| 0x30 | `anim_graphics[4]` | | |
-| 0x40 | `anim_dest[4]` | | |
-| 0x50 | 4 bytes | | |
-| 0x54..0x57 | 4 bytes, `0x56` an index | | |
+Every one of the 22 words is classified, with the per-record evidence counted
+by `python tools/mapfields.py <rom>` and asserted by `extract_all.py` stage 19.
+**Class** is what a relocation has to know: `offset` must be adjusted when the
+table moves, `absolute` must not be touched, `scalar` is not an address.
+
+| Offset | Field | Class | Contents | Buffer | Set on |
+|---|---|---|---|---|---|
+| 0x00 | `tiles_offset` | offset | tile graphics, 4bpp 8x8 | 0x8000 | 162 |
+| 0x04 | `arrangement_offset` | offset | the BG tilemap | 0x2000 | 162 |
+| 0x08 | `clipping_offset` | offset | clipping, *not* a second BG layer | 0x2000 | 162 |
+| 0x0C | `palette_offset` | offset | BGR555 palettes | 0x800 | 162 |
+| 0x10 | `terrain_offset` | offset | **16x16 gameplay terrain grid** | 0x400 | 162 |
+| 0x14 | `anim0_data` | offset | animation 0: the descriptor | | 83 |
+| 0x18 | `anim0_graphics` | offset | animation 0: its tiles | | 83 |
+| 0x1C | `anim0_dest` | **absolute** (VRAM) | always `0x06000020` | | 83 |
+| 0x20 | `anim_data[0..3]` | offset | animations 1..4, the same three fields | | 6, 5, 3, 0 |
+| 0x30 | `anim_graphics[0..3]` | offset | | | 6, 5, 3, 0 |
+| 0x40 | `anim_dest[0..3]` | **absolute** (VRAM) | `0x06000020`..`0x060003A0` | | 6, 5, 3, 0 |
+| 0x50 | `layer_data_offset` | offset, **always 0** | a `LayerData` block; dead in retail | | 0 |
+| 0x54 | `normal` (u8) | scalar | the pair `func_0801DB98` picks between | | 162 |
+| 0x55 | `alternate` (u8) | scalar | `== normal + 16` on 157 of 162 maps | | 157 |
+| 0x56 | `palette_index` (u8) | scalar | index into two 158-entry tables | | 157 |
+| 0x57 | pad (u8) | always zero | | | 0 |
+
+Totals, by word: **13 offsets, 4 absolute addresses, 1 scalar word
+(0x54..0x57), 4 always zero, 0 ambiguous.** The four always-zero words are
+`anim_data[3]`, `anim_graphics[3]`, `anim_dest[3]` - slot 3 of the animation
+arrays, which no map uses - and `layer_data_offset`.
 
 The names for 0x04, 0x08 and the three arrays come from the community
 editor's source in `other/` - see "Unit battle sprites" for what that is.
@@ -53,8 +64,87 @@ Two of them are checked here rather than taken on trust:
   `tools/bglayer.py` deliberately does not use (it passes
   `screen0 == screen1 == 0`). Not confirmed end to end.
 
-Byte `0x56` equals the map index on only 29 of the 162 maps, so it is a real
-field and not a self-index; the editor calls it a palette index.
+### How each class was established
+
+Two independent lines of evidence, and they agree on all 22 words.
+
+**From the code.** Every base-relative field is reached as
+`(const u8 *)data_08569104 + field`. `func_08019FC8` settles the three arrays
+in three lines: it passes `base + first[i]` and `base + second[i]` but
+`parameters[i]` *raw*, and `func_0801A518` case 6 does exactly the same with
+the 0x14/0x18/0x1C triple, into the same `func_08020DA0`. So the destination is
+an address the record states outright. Word 0x50 is read by seven functions -
+`func_08020008`, `func_0802006C`, `func_08020628`, `func_0802066C` and
+`func_080206C0` guard on `!= 0`, `func_080200C8` and `func_08020274` follow it -
+and all of them compute `base + it`.
+
+**From the ROM.** A word counts as an offset only if `base + word` decodes as
+the resource that field is supposed to hold, through this repo's own readers
+(`ffta_lzss`, `lz77`, `bglayer`, `terrain`) - never a fresh reimplementation.
+That is 1,004 record-fields decoding, and 97 holding an object-VRAM address.
+
+The control is a decoy table: slide the whole archive **0x2C bytes - half a
+record - out of phase** and every word reads a real archive offset of the wrong
+kind. All 1,004 decodes fail. Shifting one pointer at a time is *not* enough
+and the numbers say so: a tile resource shifted by +4 still decodes on 80 of
+162 maps (type `0x22` keeps its inner header exactly 4 bytes in), a palette
+shifted by +2 on 94 of 162, and an animation descriptor shifted by +0x18 on 7
+of 97, because 0x18 is the stride between siblings packed in front of a shared
+blob. `mapfields.py` prints all of these rather than quoting only the clean one.
+
+### The animation descriptor
+
+Decoding 0x14 and 0x20.. meant decoding what they point at:
+
+```
+u16 bytes_per_frame            always a multiple of 32: whole 4bpp tiles
+u16 frame_count                4 (79 slots), 8 (16) or 12 (2)
+frame_count x { u16 duration; u16 tile_offset }
+```
+
+`func_08020DA0` reads `+0` as the object's identifier and `+6 << 5` as the
+graphics extent; `func_0801A518` case 5 copies `+0 >> 2` words to the
+destination, which is one frame. The graphics blob begins at
+`data + 4 + 4 * frame_count` of the **last** descriptor pointing at it - on 89
+of 97 slots that is the descriptor's own end, and on the other 8 two or three
+descriptors are packed in front of one shared blob (maps 4, 5, 62, 63, 67).
+97 of 97 check out against that arithmetic.
+
+Frame tile offsets do **not** ascend: map 63 ping-pongs
+(`0,0,0,0,28,28,56,...,28,28`), and three slots start part way into a blob they
+share. What holds on 97 of 97 is that every offset is congruent to the first
+modulo `bytes_per_frame / 32`.
+
+### Bytes 0x54..0x57
+
+Four u8 fields, no address among them. `func_0801DB98` picks between `0x54`
+`normal` and `0x55` `alternate` - on this ROM `alternate == normal + 16` on 157
+of 162 maps, and `alternate == 0` on the other five. Both stay under 32.
+
+`0x56` `palette_index` is what `func_0801A42C` and `func_0801A320` use to index
+the two u16 offset tables at `0x08427A04` and `0x0842CC80`. Both hold **158
+entries** (each table's first u16 is `0x013C`), and the field runs `0..156` in
+order with `0xFF` on maps 29, 31, 144, 145 and 146 - the same five maps whose
+`alternate` is 0. This file used to say only that `0x56` "equals the map index
+on only 29 of the 162 maps", which is true and much weaker than the truth: it
+is a dense index into a parallel table, and the 29 agreements are just the
+maps before the first `0xFF` at index 29.
+
+`0x57` is zero on all 162 records.
+
+### Wrong turns on the way to this table
+
+- An earlier probe reimplemented the resource reader inline instead of using
+  the repo's decoders and printed `type 11 dest FFFFFF len 0` for every
+  record. It was reading the `+0x04` stream - whose header really is type
+  `0x11` with the indirection id `0xFFFFFF` - with the *tile* reader, which
+  expects `0x20`/`0x22`. Nothing was wrong with the ROM.
+- "The decoded buffer must come out non-empty" looked free and cost a cycle:
+  maps 62, 67 and 155 have a clipping stream that decodes cleanly and
+  composites to all zeros, which made three good records - and word 0x08 with
+  them - look ambiguous. Emptiness is not an error here.
+- "The graphics blob is somewhere after its descriptor" passes a pointer
+  shifted by 4, so it was replaced by the exact arithmetic above.
 
 Tilesets are shared between maps with different palettes - maps 6..9 all point at
 tiles `0x08582270`. That is how FFTA varies terrain by time of day.
@@ -1190,7 +1280,7 @@ ROM in memory and hands back a patch; it never writes to your ROM file.
 | Structure | Pointers to it | Strategy |
 |---|---|---|
 | encounter table `0x0854CD54` | **31** - 27 to the base, 4 into it | edit in place, or move all 31 to gain slots |
-| map archive `0x08569104` | 29, all to the base | fixed stride - edit in place only |
+| map archive `0x08569104` | 29, all to the base | fixed stride; all 22 record words now classified, so a move is no longer a guess |
 | cutscene archive `0x089A5D54` | **1** (`0x081223C0`) | rebuild whole, relocate, repoint |
 | story dialogue `0x089C1484` | **1** (`0x08009A88`) | rebuild whole, relocate, repoint |
 | story config `0x084E8FD4` | **1** (`0x080094B8`) | relocatable in principle, never run |
@@ -1776,6 +1866,16 @@ Gameplay data:
 - encounter record fields +0x08, +0x0C, +0x14, +0x18, +0x20, +0x24
 - the link between the 512 mission *names* and the 442 encounter records; the
   two index spaces do not line up one to one
+- what `MapRecord+0x54` `normal` and `+0x55` `alternate` are indices *into*.
+  Their class is settled - small scalars, never addresses, `alternate ==
+  normal + 16` on 157 of 162 maps - and `func_0801DB98` picks between them on
+  the same day/night flag as the palette, but what the chosen number then
+  selects has not been traced past that function's callers
+- the `LayerData` block `MapRecord+0x50` would point at. `func_080200C8` and
+  `func_08020274` read it as three offsets, a `variable_counts` flag, an
+  index array and an array of signed `(x, y)` scroll positions - but the word
+  is **zero on all 162 shipped records**, so nothing in the retail game ever
+  takes that path and the format has never been exercised against real bytes
 
 Graphics:
 
