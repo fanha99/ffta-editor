@@ -357,7 +357,7 @@ def main(path):
         check('moving the map archive without a field list', 'refused',
               'refused')
 
-    print('\n[9] jobs, abilities and items through the spreadsheet')
+    print('\n[9] the data tables through the spreadsheet')
     import stats
     with tempfile.TemporaryDirectory() as d:
         stats.dump(rom, d)

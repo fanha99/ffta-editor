@@ -80,6 +80,7 @@ PORTRAITS = 0x083E105C
 FRAMES = 0x08417F88
 CHARS = 0x085273D8
 CHAR_REC = 14
+CHAR_FIRST, CHAR_LAST = 2, 0x5E
 JOBS = 0x08521A14
 JOB_REC = 0x34
 JOB_COUNT = 0x74
@@ -172,29 +173,13 @@ def render(tiles, sprites, palette, bg=(248, 248, 248)):
 
 
 def character_records(rom):
-    """Characters that name a portrait, from the table func_080CB808 reads."""
-    o = CHARS - BASE
+    """The special units, 2..0x5E, from the table func_080CB808 reads."""
     out = []
-    for i in range(512):
-        r = rom[o + i * CHAR_REC:o + i * CHAR_REC + CHAR_REC]
-        if len(r) < CHAR_REC:
-            break
-        portrait, pal_a, pal_b = r[0x0B], r[0x0C], r[0x0D]
-        ok = (portrait < 103 and pal_a < 165 and pal_b < 165
-              and abs(pal_a - pal_b) < 40)
-        out.append({'character': i, 'portrait': portrait,
-                    'palette_a': pal_a, 'palette_b': pal_b} if ok else None)
-    # The table is not the first thing at CHARS and it runs into filler at the
-    # end, so take its longest unbroken run of plausible records.
-    best = cur = []
-    for r in out + [None]:
-        if r is None:
-            if len(cur) > len(best):
-                best = cur
-            cur = []
-        else:
-            cur.append(r)
-    return best
+    for i in range(CHAR_FIRST, CHAR_LAST + 1):
+        o = CHARS - BASE + i * CHAR_REC
+        out.append({'character': i, 'portrait': rom[o + 0x0B],
+                    'palette_a': rom[o + 0x0C], 'palette_b': rom[o + 0x0D]})
+    return out
 
 
 def job_records(rom):

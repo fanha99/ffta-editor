@@ -1,0 +1,261 @@
+# Code map - which routine does what
+
+Routines met while decoding data, so the next person does not have to find them
+again. Addresses are for the pinned US ROM. The descriptions are ours; the
+routines were read in `vendor/fftadecomp` (unlicensed: facts only, no code
+copied) or disassembled with `tools/disasm.py`.
+
+**Read** = what the routine does was followed in decompiled C or disassembly.
+**Partly** = one use is understood, not the whole routine.
+
+A change in behaviour (a new law, a new effect, a new mission rule) means
+changing one of these; a change in content usually does not.
+
+## Missions
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `080CE4DC` | field getter `(mission, selector 0..64)`; the best index of the record layout | `0855AE4C` | read |
+| `080CFCD0` | builds the list of missions that appear: rank, month, story flags, encounter entry, rolls random rewards | mission records, `08529494` | read |
+| `080D0590` | picks and orders what a pub shows | mission records | read |
+| `080D1218` | second list, filtered by the category of the 12-byte record | `08563A70` | partly |
+| `080D29D4` | adds every mission whose icon value is 3 | mission records | partly |
+| `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | read |
+| `080CF310` | dispatch score of one unit against a mission, gives grade 0..5 | `08527E2A` (nine weight pairs) | read |
+| `080D1C94` | counts a running dispatch down | mission +0x0E bits 19..29 | read |
+| `080D1E70`, `080D0F74` | apply the win or lose effects, set the done flag `0x2FF + id` | mission +0x12 | read |
+| `080CF118`, `0812C030` | return or consume mission items, free the unit | | read |
+| `080CF51C` | once a day: expiry and the wait before a mission returns | | read |
+| `080D0ED4` | drops a mission, keeping the wait time | | read |
+| `080CEECC` | do you hold the items and clan skill level? | | read |
+| `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
+| `080CEC78` | fee after the location discount | `08528984` | partly |
+| `08046200`, `08049500` | show and apply clan experience (save `0x21B4` level, `0x21B5` points) | mission +0x2A | partly |
+| `08047870` | gil and second reward with their percentage bonus | mission +0x33, +0x34 | partly |
+| `08018EB4`, `080192C0`, `080194E4`, `08019574` | fill item, reward and card names into mission text | | read |
+| `08013C20` | picks the message for a mission text code | `084A002C`, `084AADFC` (mission descriptions, split at 200) | partly |
+
+## Flags and variables (used by missions and scripts)
+
+| Routine | Does |
+|---|---|
+| `080C9540` / `080C9574` | read / set story flag n: bit n from save `0x1F70` |
+| `080C95A8` / `080C95C0` | read / write story variable n |
+| `080C9400` / `080C93F0` | job key to job and back (`085231F4`, 43 pairs) |
+| `080CB4A4`, `080CB524` | mission item code to item id (+375) and to its name |
+| `080CB4E0` | law card name (cards above 85 are a second block of names) |
+
+## Jobs, units, abilities, items
+
+| Routine | Does |
+|---|---|
+| `080C8570` | job field getter `(job, other job, selector)` |
+| `080C8A24` | which jobs a unit has unlocked |
+| `080C9644` | creates a unit |
+| `080C9B8C` | level up |
+| `080C9078` | list of jobs for a race |
+| `080CA7A4` | item field getter |
+| `080CB5A8` | may this unit equip this item (hard-coded exceptions) |
+| `080CBC14`, `080CBDC0` | price; shop stock by progress rank |
+
+## Scripts, maps, text
+
+| Routine | Does |
+|---|---|
+| `08122ABC` | cutscene script dispatcher (table `083A7EE4`, 114 opcodes) |
+| `0812237C` | loads a script from the archive |
+| `08123898` | opcode `op_53`: start the encounter named by an identifier |
+| `0801A100` | loads a map (id is one-based) |
+| `0801F1A8`, `0801ED24` | builds the two background layers |
+| `0800543C` | FFTA's own LZSS decompressor |
+| `08013E9C` | reads a message from an archive |
+| `08009A24`, `08009A90` | dialogue id to bank and index |
+| `080142DC` | prints a number |
+| `08015110` | draws a string into a window |
+
+## Special units and recruitment
+
+Decoded with `tools/specials.py`.
+
+### Table readers and getters
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `080C817C` | is this a special unit (index above 1); no upper bound | unit +0x04 | read |
+| `080CB65C` | loads the unit's own battle palette if it has one, returns the bank; falls back to the job's nibble | record +8..+A, `0841A560` | read |
+| `08071704` | same as `080CB65C`, into a different palette buffer | same | read |
+| `080CBB7C` | address of own palette n, from one of three sets by a config byte | `0841A560`, `0841BB40`, `0841B060` | read |
+| `080CB714` / `080CB750` | sprite set / in-water sprite set, special record or job | record +4 / +6 | read |
+| `08022238` / `08022268` | sprite set plus palette bank for the unit's side | unit flag 0x8000 | read |
+| `0809801C` | chooses between the two sprite sets for a map object | unit +0xFD, tile tests | partly |
+| `0809A36C` | sets the in-water sprite on a map object | | partly |
+| `080CB78C` | portrait index of a unit | record +0xB | read |
+| `080CB7C0` | portrait palette index, by side | record +0xC / +0xD | read |
+| `080CB808`, `080CB868`, `080CB928` | portrait size, pixels, sprite layout | record +0xB, `083E105C`, `08417F88` | read |
+| `080CA0BC` | points a unit at its name; index 2 is the typed name | `085516D0`, save `02001F1C` | read |
+| `080CA0F8` | name pointer back to an index; scans 107 named and 725 random entries | `085516D0`, `085680DC` | read |
+| `080C9E00` | gives a random unused name | `085680DC` | read |
+| `080CEA80` | at a state reset, rerolls names of units whose record has name 0 | record +0 | partly |
+| `080C92F0` | unit's job field, own job redirecting to current job | unit +5, +7 | read |
+| `080C9F88` | sets up the unit's ability record, including the second command set | unit +5..+8 | partly |
+| `08087C5C` | job-screen previews: own sprite for the record's starting job, generic otherwise | record +2 | partly |
+| `08087B30` | loads small per-unit graphics chosen by sprite set | `08393F0C`, `083B5A5C` | partly |
+
+### Selecting and placing units
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `080C83CC` | finds the live or clan unit with a special index | unit +4 | read |
+| `080C83A4` | first free temporary unit slot (12) | `02002FC4` | read |
+| `080C8194` | is this unit special index n | unit +4 | read |
+| `08125578` | resolves a script actor byte: index, scene binding or flagged unit | | read |
+| `08121CB4`, `08121C70` | scene binding for selectors 0x80 and up | | partly |
+| `08122F58` | script opcode 0x1F: unpacks operands for the placement routine | | read |
+| `081242A0` | places or builds the unit with a given index; judges come from encounter 29 | `0852324C`, `0854D1DC` | read |
+| `08125444` | picks a free tile of three and places a unit there | script operands | partly |
+| `08125A5C` | dialogue handler; speaker with no live unit uses the table's portrait | record +0xB, +0xC | partly |
+| `08124BB4`, `081256D4` | build a battle's units from encounter records | `0854CD54` | partly |
+| `080CA744` | builds units from an encounter's list into an array | `0854CD54` | read |
+| `08096E18` | the same, then puts them on the map | | partly |
+| `0812BA08`, `080BAB90` | add the encounter's judge | encounter +0x21, encounter 29 | partly |
+
+### Recruitment and behaviour tied to an index
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `080D241C` | builds a recruit for a mission: pool, weighted pick, coded characters | `08529764` | read |
+| `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | partly |
+| `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | partly |
+| `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | partly |
+| `080802E4` | accepting a new member: copies the unit into the clan, sets flag 0x258..0x25C | flags | partly |
+| `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | partly |
+| `080C8EBC` | second command-set choices; differs for enemies and indices 9, 10, 0x5E | unit +4 | partly |
+| `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
+| `08009CE0` | sets story flags 0x256 / 0x257 when the first clan unit or index 8 is down | unit state | guessed |
+
+## Laws, judges, law cards
+
+Decoded with `tools/laws.py`.
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `081343C8` | does this action break this law record? | `08528F34`, `0813442C`, `083A8C3C` | read |
+| `08135750`, `0813569C` | first active law broken by an action (index+1) | `02003C34` | read |
+| `0813522C` | same for the paired (recommended) laws | `02003C34`, +0x01 | read |
+| `081352CC` | walks an action's targets looking for a recommended-law match | | partly |
+| `08135624` | HP-law test for one unit | type 5 | read |
+| `08135550`, `081357E8` | yellow or red from record +0x0C | +0x0C | partly |
+| `08134BD0` area | combo-attack law test, then severity | | partly |
+| `08134A10` | hand out a card: counters, flags, prison term, judge points reset, log | unit +0x28, +0x102, +0x103 | read |
+| `08134AFC`, `08134B38` | wrappers for the above (B38: plain yellow) | | read |
+| `080D2F0C` | prison term in battles | +0x102, +0x103 | read |
+| `0802DC60` / `0802DF50` | add an entry to the offence log / find a free one | `02003C3C` | read |
+| `0802DF90` | penalty tier 0..3 | +0x102, +0x103 | read |
+| `0802DD58`, `0802FF84`, `0802DE10`, `0802DE58` | count / fetch logged offenders | `02003C3C` | read |
+| `08128FC4` | apply a penalty and write its message | `08129008`, `083A8260..827E` | read (kind 5 partly) |
+| `08128C3C` | the stat cut of kind 1 | `083A8260` | read |
+| `08128E40` | remove n random law cards | `02001F3C` | read |
+| `08128EE0` | remove a monster from the bank | `02002E78` | read |
+| `08128968`, `081295C8`, `0812949C`, `08128B4C` | post-battle judge panel and its text | | partly |
+| `08133758` | forgive one yellow card | log, +0x103 | read (caller unknown) |
+| `0802DA00` | build today's law list | `08528E1C`, `02001F6A`, `02002190`, mission id | read |
+| `0802DBA0` | battle setup: clears the log, builds the list | | read |
+| `0802D764`, `0802D7A0` | count / compact the active list | `02003C34` | read |
+| `0802D824`, `0802D934` | clear per-battle law flags on units | unit +0x28 | partly |
+| `08035E04` | choose the law set from story flags | `02001F6A/6B` | read |
+| `080360F8` | advance the day and month; re-roll card market every 4th day | `02002FBA/BB` | read |
+| `08122EF8` | cutscene `op_1D`: set the law-mode / stage byte | `02002190` | read |
+| `08039424` | screen listing the 20-day set with both laws | `08528E1C` | partly |
+| `0802E160`, `0802FC74`, `0802F560`, `0802F100` | in-battle Laws screen and card menu | | partly |
+| `0802E338` | may a card be used now (flag 0x207, no law 83) | | read |
+| `0802755C`, `0802ECEC` | which cards are usable / which laws a card hits | +0x00 | read |
+| `0802F040` | play a card | active list | read |
+| `080CCA80`, `080CCAAC`, `080CC2B4`, `080CB27C` | count, add, compact, sort held cards | `02001F3C` | read |
+| `080CCA20` | rank of a card | +0x00, `0839475C` | read |
+| `080CC218` | market value of a card | +0x00, +0x0E | read (use guessed) |
+| `080CC0DC`, `080CC198` | roll the market's up / down categories | `02002E5E` | read |
+| `080CBF34` | refill the card stock | `08528C86` | read |
+| `080D21A8` | random reward card | `08528E1C` | read |
+| `080BB5C4` | who earns judge points from an action | | partly |
+
+## World map
+
+Decoded with `tools/worldmap.py`.
+
+### World map
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `08030088` | sets up the world-map block; on a new game clears the 30 place records and puts two places down | `08391E40`, `083931B0`, save `0x2C10` | read |
+| `08030044` | put location in a slot: flags, slot (+1), progress cleared | save `0x2CC0` | read |
+| `08030200` | world-map task entry states; on return from a mission, copies the awarded symbol into the placement window | mission +0x12, variable 0x80 | partly |
+| `0803197C` | main state machine (jump table `080319A0`); states 12/13 (`08033364`, `080333E4`) place Bervenia Palace and Ambervale and unlock their slots | save `0x2E58` | partly |
+| `08036330` | slot of a location | save `0x2CC0` | read |
+| `08036350`, `080363C0` | location sitting in a slot, 0 if none or locked | save `0x2CC0`, `0x2E58` | read |
+| `0803616C` | cursor over a slot: which one, and pull the cursor to it | `08391E40` | read |
+| `080366BC` | draws the place name banner (`080366E8` inside it) | `08391DE4`, `08391E02`, `08391A48` | partly |
+| `08036B18` | draws a marker over the current slot | `08391E40`, save `0x2E54` | partly |
+| `08043F64` | new game: current slot = 18 | save `0x2E54`, `0x1F69` | read |
+| `08043F90` | puts the party marker on the current slot | save `0x2E54` | partly |
+| `0804BB10` | neighbour of a slot along a given path | `08391E40` | read |
+| `0804BB5C`, `0804BBC0` | route between two slots: fewest paths, then shortest | `08391E40`, `083931B0`, save `0x2E58` | read |
+| `0804BD4C` | n-th point of a path, optionally from the far end | `083931B0` | read |
+| `080445DC` | moves markers along routes (calls `0804BB5C`) | 6-byte records, save `0x2E34` | guessed |
+| `0803D290` | prints the selected place's name | units strings 717+n | read |
+| `0803D320` | menu list of placed locations | `0839191C`, save `0x2CC0` | read |
+| `0803283E` (inside a task) | shows a place's description message | `0839191C` | partly |
+| `08019A50`, `08019A8C` | global message id to bank and index; show it | `0836DA1C` | read |
+| `0803CDAC` | builds a town's menu | `08391D1C`, `08391B20`/`A6C`/`B48`/`B50`/`B58` | read |
+| `0803CEF8` | list of items shown for a place, plus the Treasure Hunt line | save flags +1, `085668B0` | partly |
+
+### Treasure, areas, clans, money
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `0803AD08` | collects a slot's occupied neighbours and their area types | `08391E40`, `08391CA4` | read |
+| `0803A958` | after a placement, decides treasure codes, recursing two steps | above, save record +8..+B | read (from fftadecomp Parked) |
+| `0803A7EC`, `0803A838`, `0803A8C0`, `0803A920` | match neighbour types against the treasure patterns | `08391BBC`, `BD0`, `BE8`, `C08` | read |
+| `0803A07C` | treasure hunt screen: turns codes into rewards, hands them over | those tables, `08391C78` | partly |
+| `080CECF4` | number of placed and freed areas | save `0x2CC0` | read |
+| `080CFAD4` | daily turf step for locations 7..30: countdown, attack roll, loss | `085653F0`, variables 20+n | read |
+| `080CFA48` | mark area n freed, restart its countdown, set flag `0x59F` when all are | `085653F0` | read |
+| `080D2FD8` | take the freed state off an area, set flag `0x580`+n | save `0x2CB4` | read |
+| `080CF7F4` | maybe spawn a wandering clan, weighted by place | `08563A4C`, `08563A50`, `085644FC`, `08564670` | partly |
+| `080CF690` | ages the five clan records and picks one to remove | save `0x2E34` | partly |
+| `080CC958`, `080CC9A0`, `080CC9F0`, `080CCCF0` | town row lookups: item type in the discount mask, item in the list, n-th item | `08528984` | read |
+| `080CC8D0` | has a town gained items since last visit | variables 14..18 | read |
+| `080CBC14` | shop price with clan and town discount | `0851D180`, `08527E62` | partly |
+
+`08019758` (mission text: place name) reads mission +0x45, then byte +0 of that
+12-byte record. `080D1E70` (already listed) is also what awards location
+symbols: success effect on id `0x680`.
+
+## Save file
+
+Decoded with `tools/savefile.py`.
+
+| Address | What it does | Data | |
+|---|---|---|---|
+| `0813B0D4` | save slot entry: fills header fields, converts name pointers to indices, calls the writer, converts back | EWRAM buffer, slot | read |
+| `0813B2A8` | writer: header, counter + 1, CRC, chooses four sectors, writes last quarter first | `03000860`, `030027B0` | read |
+| `0813B480` | load entry: runs the loader, converts name indices back to pointers | EWRAM buffer | read |
+| `0813B57C` | loader: reads four sectors, checks magic and CRC, up to three tries | `030027B0`, `030009CC` | read |
+| `0813AE30` | scans the 16 sectors, keeps the highest counter per slot, builds the sector table | `FFTEX000` at `08149FF8` | read |
+| `0813ADF0` | CRC-32 | table `08393318` | read |
+| `0813AF98` | list of sectors to write: free ones from a timer-based start, then the slot's own | `030027B0`, `03000EB4` | read |
+| `0813B060` | the four sectors of one slot, in order | `030027B0` | read |
+| `0813BB04` | copies the load-menu summary into the header | save `0x1F1C`, `0x21A0`, `0x21B4`, `0x2FBC`, unit 0 level | read |
+| `0813B9F8` | counts cleared missions for that summary | ids at `08529EE4`, flags `0x2FF + id` | read |
+| `0813BA5C` | two more summary values, chosen by save `0x2182` | `08563A70`, `08564670`, save `0x3C28` | partly |
+| `0813BBB8` | play-time clock (seconds, minutes, hours) | save `0x2FBC..0x2FBF` | read |
+| `0813BC7C` | erases a slot's sectors (save with no buffer) | `030027B0` | partly |
+| `0813BC30` | erases all 16 sectors | flash | read |
+| `08141B14` | reads bytes from a flash sector | flash | partly |
+| `0814224C` | writes one 4 KiB sector | flash | guessed |
+| `08141BE0` | verifies a written sector | flash | guessed |
+| `08142248` | erases a sector | flash | guessed |
+| `080CA0F8` / `080CA1BC` | unit name pointer to index and back | `085680DC`, `085516D0`, `02001F1C` | read |
+| `080CA150` / `080CA1F0` | the same for the 16-byte compact records | same tables | partly |
+| `08000460` | per-frame routine of the main loop (keys are read here) | `04000130` | partly |
+
+The status screen's own drawing routine was not looked for.

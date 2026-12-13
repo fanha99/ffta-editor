@@ -459,7 +459,7 @@ def main(rom_path):
     check("lowest palette index used", '0x%02X' % lo, '0x61')
     check("highest palette index used", '0x%02X' % hi, '0x90')
     chars = pt.character_records(rom)
-    check("character records naming a portrait", len(chars), 99)
+    check("character records naming a portrait", len(chars), 93)
     check("distinct portraits they name", len(set(c['portrait'] for c in chars)), 48)
     jobs = pt.job_records(rom)
     check("job records", len(jobs), 116)
@@ -592,7 +592,7 @@ def main(rom_path):
     who = sp.users(rom)
     check("sprite ids named by a job or a special unit", len(who), 122)
     check("of those, ids that are a real sprite set",
-          sum(1 for k in who if k < len(sets)), 120)
+          sum(1 for k in who if k < len(sets)), 121)
     print("    248 sprite sets, %d frames -> assets/sprites/"
           " (run tools/sprites.py for the PNGs)" % nframe)
     results['sprites'] = (len(sets), nframe)
@@ -761,7 +761,11 @@ def main(rom_path):
     # dumps under assets/; only the verdict is repeated here.
     for n, tool, what in ((20, 'jobs.py', 'job table'),
                           (21, 'abilities.py', 'abilities, effects, learn lists'),
-                          (22, 'items.py', 'items and weapons')):
+                          (22, 'items.py', 'items and weapons'),
+                          (23, 'missions.py', 'missions'),
+                          (24, 'specials.py', 'special units and recruit pools'),
+                          (25, 'worldmap.py', 'world map'),
+                          (26, 'laws.py', 'laws and law cards')):
         stage(n, what)
         run = subprocess.run(
             [sys.executable, os.path.join('tools', tool), rom_path],

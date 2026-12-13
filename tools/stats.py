@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Jobs, abilities and items out to a spreadsheet, and back into the ROM.
+"""Jobs, abilities, items and missions out to a spreadsheet, and back into the ROM.
 
     python tools/stats.py <rom> dump  DIR
     python tools/stats.py <rom> apply DIR OUT.gba
 
-`dump` writes DIR/jobs.tsv, DIR/abilities.tsv and DIR/items.tsv, one row per record.  Edit
-any cell and `apply`.  Only the bits of fields that differ from the ROM are
+`dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv and missions.tsv, one row
+per record.  Edit any cell and `apply`.  Only the bits of fields that differ from the ROM are
 written, so an unedited dump applies to a byte-identical image, and the parts
 of a record nobody has decoded are never touched.  The `name` column is there
 to read by; it is not written.
@@ -14,7 +14,7 @@ What a value may be is checked here only as far as the field is understood:
 it must fit the field, and an index must point inside its table.  Whether the
 game *likes* a value is what a boot test is for.
 
-The layouts are the ones tools/jobs.py, tools/abilities.py and tools/items.py
+The layouts are the ones tools/jobs.py, abilities.py, items.py and missions.py
 verify.
 """
 import csv
@@ -29,6 +29,9 @@ from abilities import UI_NAMES, UNIT_NAMES
 from build import B, RomBuilder
 from items import FIELDS as ITEM_LAYOUT, ITEM, ITEM_COUNT, ITEM_STRIDE
 from jobs import COUNT as JOB_COUNT, JOB, STRIDE as JOB_STRIDE
+from missions import COUNT as MISSION_COUNT, FIELDS as MISSION_FIELDS
+from missions import MISSION, NAMES as MISSION_NAMES
+from missions import STRIDE as MISSION_STRIDE
 from text import decode, pointer_table
 
 
@@ -89,12 +92,15 @@ ITEM_FIELDS = [_item_field(*f) for f in ITEM_LAYOUT
                if f[0] not in ('name_id', 'description_id')
                and not f[0].startswith('byte_')]
 
+
 # table -> (base, stride, count, fields, string table of the u16 name at +0)
 TABLES = {
     'jobs': (JOB, JOB_STRIDE, JOB_COUNT, JOB_FIELDS, UNIT_NAMES),
     'abilities': (ABILITY, ABILITY_STRIDE, ABILITY_COUNT, ABILITY_FIELDS,
                   UI_NAMES),
     'items': (ITEM, ITEM_STRIDE, ITEM_COUNT, ITEM_FIELDS, UNIT_NAMES),
+    'missions': (MISSION, MISSION_STRIDE, MISSION_COUNT, MISSION_FIELDS,
+                 MISSION_NAMES),
 }
 
 

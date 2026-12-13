@@ -761,7 +761,7 @@ what confirms +0x05/+0x06 as coordinates and +0x07 as facing.
 ### What is not established
 
 The mission *names* (512 of them) do not align one-to-one with these 442
-records; the two index spaces are linked by something we have not found.
+records; the link is byte +0x45 of the mission record (see "Missions").
 Fields +0x08, +0x0C, +0x14, +0x18, +0x20 and +0x24 are unidentified.
 
 ## How a battle picks its map
@@ -1808,9 +1808,9 @@ need them.
 | table | records | sprite | palette |
 |---|---|---|---|
 | jobs | `0x08521A14`, 116 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
-| special units | `0x085273D8`, 93 x `0x0E` | u16 at +0x04 | +0x08 |
+| special units | `0x085273D8`, indices 2..0x5E x `0x0E` | u16 at +0x04 | +0x08 |
 
-120 of the 248 sets are named by one or the other. A palette nibble of 0..2
+121 of the 248 sets are named by one or the other. A palette nibble of 0..2
 indexes the table above; higher means the unit carries its own, chosen at run
 time from a second table (`0x080CBBC0` -> `0x0841A560`).
 
@@ -2023,6 +2023,321 @@ Support ids used by equip and damage code (= ref of the learn-list entry):
 6 Monkey Grip, 7 Doublehand (x307/256 on a plain one-hand attack), 8 Double
 Sword, 15 Shieldbearer.
 
+### Missions - `0x0855AE4C`, 512 records of 0x46
+
+`python tools/missions.py <rom>` reads them; `stats.py` writes them
+(`missions.tsv`). Record n holds n in its first u16 and is named by string n of
+the mission-name table `0x0855A64C`. The table ends at `0x08563A4C`, where the
+next one starts. Field boundaries come from the getter `func_080CE4DC`
+(selectors 0..64); meanings from its callers and the direct readers.
+
+| Where | Field | Read by |
+|---|---|---|
+| +0x02 bits 0..2 | **type**: 0 dispatch, 1 takes a place on the world map, 2 battle, 3 story-line battle, 4 only dummies, 5 scripted story | `080D0B48`, `080D1C94` |
+| +0x02 bits 3..5 | icon / category | `080CEBF8` |
+| +0x02 bits 12..14 (from 16) | rank; 0 = never listed. **inferred** | `080CFCD0` |
+| +0x02 bits 15..17 | which pub lists it. **inferred** | `080D0590` |
+| +0x05, +0x08, +0x0B | three conditions `{u16 flag, u8 value}`: flag < 0x600 is a story bit that must equal value; else variable `flag - 0x600` must be >= value | `080CFCD0` |
+| +0x0E bits 0..2 | month restriction, compared with save byte 0x2FBA. **inferred** | `080CFCD0` |
+| +0x0E bits 3..10 | days it stays listed, 0 = for ever | `080CFCD0` |
+| +0x0E bits 19..21, 22..29 | how a dispatch completes (1, 2, 3) and the amount | `080D1C94` |
+| +0x12 4 x 4 | effects, two on success then two on failure: `{u16 target, u8 op, s8 amount}`; op 1 add, 2 subtract, 3 set | `080D1E70`, `080D0F74` |
+| +0x22, +0x24 | reward items; 0xFFF1.. pick at random from `0x08529494[n][20]`, 0xFFFF from row 7 | `080CFCD0` |
+| +0x26, +0x28 | reward law cards, 0xFF at random | `080CFCD0` |
+| +0x2A, +0x2B..0x32 | experience for the clan level, then Combat, Magic, Smithing, Craft, Appraise, Gather, Negotiate, Track | `0x08046204` |
+| +0x33 | gil reward / 200 | `0x08047890` |
+| +0x34 | a second reward, scaled by the same kind of bonus; unit unknown | `0x080478F8` |
+| +0x35 | recruit pool: who may join on completion (150 Ezel, 152 Babus, 154 Ritz, 158 Cid); 0 none | `080D241C` |
+| +0x36, +0x37 | required mission items: item id is 375 + value | `080CEECC` |
+| +0x38 bits 0..10 | required clan skill (1..8) and level | `080CEECC`, `0805DF94` |
+| +0x38 bits 11..16 | job that must be sent (key into `0x085231F4`) | `080611F0` |
+| +0x38 bits 17..27 | clan skill and level that give score x1.05 | `080CF310` |
+| +0x38 bits 28..33, 34..39 | job with score x1.2; job that fails | `080CF310` |
+| +0x3D | mission item that makes it fail | `080CF310` |
+| +0x3E | fee / 200 | `080CEC78` |
+| +0x3F, +0x40 | wait before it returns, after success / failure | `080D1E70` |
+| +0x41 u16 | flags: 1 listed first, 8 repeatable, 0x10 / 0x20 item 1 / 2 is consumed, 0x400 not listed | `080CFCD0`, `080CF118`, `080D0590` |
+| +0x43 u16 | score a dispatched unit has to beat | `080CF310` |
+| +0x45 | **record of the 12-byte table `0x08563A70`**, whose +2 is the encounter | `080D0B48`, `08019758` |
+
+**This is the link between a mission name and a battle** that was missing. All
+175 non-zero values of +0x45 lead to an encounter id in 1..442; every record of
+type 1, 2 and 3 has one and no dispatch does. Mission 1 "Snowball Fight" leads
+to record 1 and encounter 30, the one the opening plays.
+
+Flag `0x2FF + id` marks mission `id` as done.
+
+Two fields read separately agree, which is the evidence that the experience
+columns and the skill bits are placed right: the skill that gives a dispatch
+its bonus is the skill the mission trains most, in 90% of the 161 that have
+both (the check in the tool; one column off it falls below half). Only the
+first experience byte has been followed to the save data in the disassembly;
+the eight after it are read from their position.
+
+Not established: +0x02 bits 6..11, +0x0E bits 11..18.
+
+The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
+successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first
+the chance in 256).
+
+## Special units (named characters)
+
+`0x085273D8`, 14-byte records. The index is unit field +0x04 and byte +0x00 of an
+encounter unit record. 0 = no unit, 1 = generic unit, **2..0x5E = 93 records**.
+`python tools/specials.py <rom>`.
+
+| Off | Field | Read by |
+|---|---|---|
+| 0x00 u8 | name: index into 107 string pointers at `0x085516D0`; 0 = random name, 2 = the player's typed name (`0x02001F1C`) | `func_080C9644` -> `func_080CA0BC`; `func_080CEA80` |
+| 0x01 u8 | the character's own job record -> unit +0x05 | `func_080C9644` |
+| 0x02 u8 | current job -> unit +0x07, only when the creator names none | `func_080C9644`; job-screen preview `0x08087C5C` |
+| 0x03 u8 | job of the second command set -> unit +0x08, same condition | `func_080C9644` |
+| 0x04 u16 | sprite set | `func_080CB714` |
+| 0x06 u16 | sprite set in water | `func_080CB750` <- `0x0809801C` |
+| 0x08 u16 | bits 0-3 palette bank (player), 4-11 own palette (1-based, 0 none), 12-15 palette bank (enemy) | `func_080CB65C`, `func_08071704` |
+| 0x0A u8 | own palette, enemy side | same |
+| 0x0B u8 | portrait | `func_080CB78C`, `808`, `868`, `928`; speaker fallback `func_08125A5C` |
+| 0x0C u8 | portrait palette, player | `func_080CB7C0`; `func_08125A5C` |
+| 0x0D u8 | portrait palette, enemy | `func_080CB7C0` |
+
+"Enemy" means unit flags +0x28 bit 0x8000. Own palettes are 32-byte entries at
+`0x0841A560` (or `0x0841BB40`/`0x0841B060`, chosen by `0x02002FC2 & 3`), loaded into
+the named bank. All records use one only in banks 3 and 4.
+
+**Jobs.** Job data come from unit +0x05. Jobs 80, 81, 82 and 85 have redirect 0xFF,
+so for Marche, Ritz, Montblanc and Shara the data follow unit +0x07, the job they
+are changed to. The sprite, portrait and name come from this table whatever the job.
+
+**Creation.** An encounter unit record with +0x01 != 0 puts that job in unit +0x07
+and its +0x02 in unit +0x08; unit +0x05 is still the special record's +0x01. All 249
+special placements in encounters name a job, so +0x02/+0x03 matter only for script
+placements and similar. Other encounter-unit bytes `func_080C9644` reads:
++0x05..07 -> unit +0xF6..F8 (x, y, facing), +0x2A flags (ORed), +0x2C name override
+(index into `0x085516D0`), +0x2D job-title override (unit +0x100, a 'units' string id).
+
+**Selection from scripts.** Actor selectors are one byte: 0..0x7F = the live unit with
+that special index (`func_080C83CC`), 0x80..0xFE = a scene binding, 0xFF = the unit
+flagged 0x400 (`func_08125578`). Opcode `0x1F` (`0x08122F58` -> `0x081242A0`) is
+`[index, x|y, facing, team|mode, job]`; it reuses the unit with that index or builds
+one from the 48-byte default at `0x0852324C` (job > 1 overrides +0x02). Indices
+0x14..0x17 are instead copied from encounter 29's four units. A dialogue speaker
+2..0x80 with no live unit takes +0x0B/+0x0C from this table.
+
+Encounter 29 is that template list (indices 0x14..0x17, the judges). Encounter
+record +0x21 (values 0..4) picks one of them, 1-based (`0x0812BA08`, `0x080BAB90`).
+
+**Indices the code knows by number** (none of this follows to a new record):
+2 (Marche), 4, 9, 10, 12, 0x5E (recruit flags; 9, 10, 0x5E get no job list; 12
+unlocks job 35), 6, 8, 0xD, 0x35 (tests not all traced), 0x14..0x17 (fixed stats,
+unit flag 0x1000), 0x4D..0x50 (script placement sets object flag 4), 0x52 (battle
+setup clears unit +0xF8). `func_080C8194(unit, index)` has 66 callers, 47 of them
+with a constant (2, 4, 6, 8, 9, 0xA, 0xC, 0x5E) and 19 not read.
+
+**Growing the table.** Fourteen code literals hold `0x085273D8` (listed in
+`tools/specials.py`), all the base, none interior. The table is followed directly by
+a zero record, 2 bytes of padding and other data, so it has to move. Copy from
+index 0: records 0 and 1 are the tail of the preceding data, and their byte 0 must
+stay zero because unit creation and `func_080CEA80` read it for empty and generic
+units. No count is checked (`func_080C817C` only tests index > 1). The ceiling found
+is 0x7F, from script selectors: 33 new records. Names are a separate limit: 107
+pointers ending where the ability table starts, and `func_080CA0F8` scans exactly
+107. **Not boot-tested.**
+
+## Recruitment (partial)
+
+`func_080D241C(mission, unit)` builds a recruit. Called from `0x080488E8` and, with
+fixed mission ids, from `0x08122328`.
+
+* Pool = mission record +0x35 (`func_080CE4DC` selector 0x1D). If that is 0 or 1, the
+  two items sent with the mission supply it instead (`func_080D2380`: row +0x0E of
+  the 16-byte table at `0x08521214`; `func_080D2300` adds row +0x0D as a bonus).
+  A field of 1 with no better item pool gives pool 0x5E (94, a generic pool).
+* Records at `0x08529764`, 12 bytes, 160 of them: +0 weight, +1 level offset + 3,
+  +2 type (0 ends a pool), +3 job, +4/+6 u16 learned-ability numbers, +8 looks like
+  the cumulative weight left (no reader seen).
+* Selection walks from the pool's first record: roll mod the remaining total (starts
+  at 100) against weight + bonus. Weight is doubled for missions 0x7B..0x7F and
+  0x168..0x16D.
+* Level = clan average + (+1) - 3, clamped to 1..99.
+
+Five special units are written into the code, not the table:
+
+| Pool | Index | Who | Job | Blocked by flag | Also blocked by | except mission |
+|---|---|---|---|---|---|---|
+| 150 | 0x0A | Ezel | 0x54 | 0x258 | 0x26A | 0x180 |
+| 152 | 0x09 | Babus | 0x53 | 0x259 | 0x26B | 0x181 |
+| 154 | 0x04 | Ritz | 0x1C Fencer | 0x25A | 0x26C | 0x182 |
+| 156 | 0x0C | Shara | 0x23 Sniper | 0x25B | 0x26D | none |
+| 158 | 0x5E | Cid | 0x73 Judgemaster | 0x25C | 0x26E | 0x183 |
+
+Their abilities and equipment are immediates too. Recruitment also fails if the
+party already holds that index. Flags 0x258..0x25C are set when the unit is added
+(`0x08080824`) and cleared when it is dismissed (`0x08086EFC`), so they read as
+"in the clan". Mission 0x17F is hidden once any of the five is set (`0x080CFEF8`).
+Who sets 0x26A..0x26E was not found.
+
+Pools 138, 140, ... 148 give generic units with fixed names (index into
+`0x085516D0`, from code): Eldena, Littlevili, Cheney, Pallanza, Quin, Lini. They are
+not special units.
+
+Not established about special units: that "enemy" is what flag 0x8000 means (an
+analogy with the job palette nibbles); what unit +0xFD is; how the permanent
+story joins are triggered; whether a save keeps the whole index byte. `+6` being
+the in-water sprite is inferred from how sets 231..238 look. Checked by
+`python tools/specials.py <rom>`.
+
+## Laws
+
+Law records: `0x08528F34`, 86 x 0x10, indexed by law id (0 empty). The name is
+'units' string 625 + id.
+
+| Off | Contents |
+|---|---|
+| 0x00 | rank 1..7 (an "Rn Antilaw" removes laws of rank n) |
+| 0x01 | paired "recommended" law |
+| 0x02 | u16: 0x80 has a law card, 0x40 has an antilaw card; rest unread |
+| 0x04 | test type (switch in func_081343C8, jump table 0x0813442C) |
+| 0x05 | seven parameter bytes: command sets, elements, item types, status bits or races |
+| 0x0C | 0 yellow only, 1 red if the target is downed, 3 extra test |
+| 0x0D | yellow-card penalty 1..8 ('ui' string 716 + n), 9 none |
+| 0x0E | card-market category |
+
+Calendar: `0x08528E1C`, 7 sets x 20 u16 law ids. Set = story progress
+(`0x02001F6A`), column = (day - 1) % 20; one, two or three consecutive columns as
+the story advances. Byte `0x02002190` (cutscene op_1D) = 1 means no laws, 2 means
+only 'Items'; four tourney missions force their own.
+
+Law cards (save `0x02001F3C`, 20 x u16): 1..85 law card, 86..170 antilaw of
+id - 85, 171..176 R1..R6 Antilaw, 177 Allmighty.
+
+Penalty tier is from yellow + 2*red (under 3, 7, 12, more). Prison term is half
+that, plus one, in battles. Checked by `python tools/laws.py <rom>`; not
+boot-tested. How jagds turn laws off is not found.
+
+## World map
+
+Decoded by `tools/worldmap.py`, which carries the checks. Read side only.
+
+A **slot** (1..30) is a fixed place on the picture; a **location** (1..30,
+Bervenia Palace..Ambervale, units string 717+n) is what the player puts in one.
+The pairing is save data: 12-byte records at 0x02002CC0, one per location,
++1 flags (1 placed, 2 freed, 4 treasure, 8 attacked), +3 slot, +8..+0xB
+treasure codes.
+
+| address | stride x count | indexed by | contents |
+|---|---|---|---|
+| `0x08391E40` | 20 x 30 | slot | x/8, y/8, 4 x {path, neighbour slot-1, 0, 0} |
+| `0x083931B0` | 8 x 45 | path | {u8 points, u32 ptr to s8 dx,dy} from the lower slot |
+| `0x08391CA4` | 4 x 30 | location | area type 1..8 (7 town, 8 jagd) |
+| `0x0839191C` | 2 x 31 | location | description message id (1586..1615) |
+| `0x08391DE4`, `0x08391E02` | 1, 2 x 30 | location | name banner width-5, tile offset |
+| `0x08563A70` rec 225+n | 12 | location | +2/+4 the two clan-battle encounters |
+| `0x085653F0` | 38 x 31 | location | turf: interval, days, "Help" mission, odds |
+| `0x08391D1C` | 8 x 5 | location-2 | pub, shop, prison, card keeper, monster bank |
+| `0x08528984` | 96 | location | town discounts, new items, mission cost |
+| `0x08391BBC` / `BD0` / `BE8` / `C08` / `C78` | | | treasure rewards |
+| `0x08563A50` | 1 x 30 | location | wandering-clan weight |
+
+Slots 9 and 28 are reserved for Ambervale and Bervenia Palace. A new game puts
+Giza Plains in slot 20 and Cyril in slot 18, then hands over Sprohm. Every
+other location is awarded by one mission, through a mission effect that sets
+variable 0x80 (id 0x680 at record +0x12); 27 missions, 27 places, no overlap.
+Flag 0x580+n marks area n as waiting to be freed.
+
+Byte +0 of a 0x08563A70 record is a location id, and mission record +0x45
+indexes that table.
+
+## Save file
+
+`tools/savefile.py` checks, shows, edits and (with the emulator) creates them.
+
+64 KiB flash, 16 sectors of 0x1000. One save = 4 sectors in any order.
+Header, at the start of its first sector:
+
+| off | size | meaning |
+|---|---|---|
+| 0x00 | 10 | "FFTEX0000\0" (8 bytes are compared) |
+| 0x08 | u32 | save counter; highest per slot wins |
+| 0x0C | u32 | CRC-32 (= zlib.crc32) |
+| 0x10 | u8 | slot 0, 1, 2 (2 = battle save) |
+| 0x12 | u8x4 | sector of each quarter, in order |
+| 0x17 | u8 | 1 for slot 2, else 0 |
+| 0x18, 0x19 | u8 | 1, 1 |
+| 0x1A | 20 | hero name (load menu copy) |
+| 0x2E | u8 | hero level |
+| 0x30..0x31 | bits | play time shown in the menu |
+| 0x52 | 20 | clan name |
+| 0x74 | u16 | clan level |
+| 0x76 | u16 | missions cleared |
+
+The quarters concatenated are a copy of EWRAM from 0x02000000. CRC covers
+0x2FC4 bytes (slots 0, 1) or 0x3CA8 (slot 2) with 0x0C..0x0F and 0x12..0x16
+zeroed. A bad newest copy is not replaced by an older one: the loader retries
+the same sectors three times.
+
+Unit names are stored as table indices, not pointers: the game converts on the
+way out (080CA0F8) and back (080CA1BC). Byte +0x106 of a unit says which table
+(0: 085680DC, 1: 085516D0, other: the hero's name buffer at 0x1F1C).
+
+### Contents (offsets in the concatenated data)
+
+"Checked" = seen in a file the game wrote and consistent with what the game
+then showed, or read from a routine. "Note" = third-party EWRAM note in other/
+only.
+
+| off | contents | status |
+|---|---|---|
+| 0x0080 | 24 units x 0x108 | checked (6 occupied; level, HP, job, items) |
+| 0x1940 | inventory, 361 x {u16 id, u8 owned, u8 equipped} | checked |
+| 0x1EE4 | consumables, 4 bytes each | note |
+| 0x1F1C | hero name | checked |
+| 0x1F3C | law cards, 20 x u16 | note (tools/laws.py agrees) |
+| 0x1F64 | u32 gil | checked in game (edited value displayed) |
+| 0x1F70 | story flags, LSB first (080C9540) | read |
+| 0x1FD0 | mission-done = flags 0x2FF + id | read (0813B9F8 counts them) |
+| 0x2030 | story variables, bytes (080C95A8/C0) | read |
+| 0x2182 | u8, which kind of place the save is from | partly |
+| 0x21A0 | clan name | checked |
+| 0x21B4 | clan level, +1 points | checked (level) |
+| 0x21C8 | mission data used when building the list | partly |
+| 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
+| 0x2CC0 | 30 locations x 12 bytes (tools/worldmap.py) | not checked here |
+| 0x2E78 | 20 x 16-byte compact unit records (name ref converted like units) | read, contents unknown |
+| 0x2FBA | u8 read by the mission list builder (month?) | guessed |
+| 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
+| 0x2FC4 | slot 2 only: 12 more unit records, then battle state | read, contents unknown |
+
+Unit record (from 0x0080 + i*0x108): +0 name ref, +4 occupied, +5 portrait,
++6 race, +7 job, +8 second job, +9 level, +0xA exp, +0x18/+0x1A HP/max,
++0x1C/+0x1E MP/max, +0x20 attack, +0x22 defence, +0x24 power, +0x26
+resistance, +0x2A..+0x33 five item ids. The status screen's W.Atk is +0x20
+plus the weapon's attack from the ROM item table (96 + 19 = 115).
+
+The emulator never writes a save back, so `savefile.py newgame` patches a hook
+(`tools/savehook.s`) into a temporary ROM: the game's own save routine runs and
+the flash is drawn on screen, then decoded. The result is the state at boot
+(Marche + 5 members, 5000 gil, day 0), not a playthrough. Only slot 0 has been
+written and loaded.
+
+### Seeing a `stats.py` edit in the game
+
+With that save, on the unit status screen (frame 8600): job 33's move 4 -> 7
+shows Move 7, item 162's attack 19 -> 99 takes Weapon Atk from 115 to 195, and
+editing a job and an item the unit does not use leaves the frame identical to
+the original's. Keys, as `gba-input v1` (load slot 1, open Party, pick a unit):
+
+```
+gba-input v1): Start at title, Load, slot 1,
+dismiss the world-map notices, Start, Party, pick the unit shown.
+```
+
+```
+python tools/savefile.py newgame <rom> build/new.sav --recomp <recomp.exe>
+cp build/new.sav build/run.sav
+<recomp.exe> frames <rom or mod> --frames 8600 --input status.keys \
+             --sav build/run.sav --out build/status.ppm
+```
+
 ## Still undecoded
 
 Gameplay data:
@@ -2030,8 +2345,10 @@ Gameplay data:
 - the terrain cell flags byte - it takes exactly 7 values (0, 1, 2, 3, 4, 8, 9)
   across all 162 maps, so it is a small enum, but which one is unknown
 - encounter record fields +0x08, +0x0C, +0x14, +0x18, +0x20, +0x24
-- the link between the 512 mission *names* and the 442 encounter records; the
-  two index spaces do not line up one to one
+- mission record +0x02 bits 6..11, +0x0E bits 11..18, and the unit of the
+  reward at +0x34
+- the 27-byte records at `0x08564670` (128 of them), which the 12-byte records
+  select with +6 and which carry a cost and a reward
 - what `MapRecord+0x54` `normal` and `+0x55` `alternate` are indices *into*.
   Their class is settled - small scalars, never addresses, `alternate ==
   normal + 16` on 157 of 162 maps - and `func_0801DB98` picks between them on
@@ -2054,7 +2371,7 @@ Graphics:
 - the last three words of a unit sprite's 20-byte frame record. The two that
   matter are read; the third is `0x0101`..`0x0110` and the fourth reads as two
   signed 16-bit numbers in -4..10, so a duration and a nudge is the guess
-- what the 128 sprite sets no job and no special unit names are for
+- what the 127 sprite sets no job and no special unit names are for
 
 Text and script:
 

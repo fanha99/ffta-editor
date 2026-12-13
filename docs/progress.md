@@ -42,6 +42,10 @@ Last updated 2026-12-13.
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,
 and they are done. Rows 13-19 are what a new campaign would *like*.
 
+Of rows 16-18, a job's move and a weapon's attack edited through `stats.py`
+have been **seen in the game** (unit status screen; `docs/formats.md`, "Save
+file"). Abilities and missions edits have not.
+
 ## What "boot-tested" means here
 
 The images below have been run headlessly through gba-recomp's CLI and
@@ -164,6 +168,46 @@ In rough order of how much they block a campaign:
    song that already exists. No track events are decoded, so no song can be
    written or lengthened.
 7. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
+
+## Data not read yet - the backlog
+
+Listed 2026-12-13 from "Still undecoded" in `docs/formats.md`, from the save
+layout notes in `other/` and from what no tool of ours touches. "Not located"
+means nobody here has looked for it yet, not that it was looked for and missed.
+Each is meant to be taken one at a time.
+
+**A. Blocks writing a campaign.** Do these first.
+
+| # | Data | What we have | Where to start |
+|---|---|---|---|
+| D1 | **Mission records** - **done**: `missions.py`, written through `stats.py` | 512 records at 0x0855AE4C; +0x45 links a mission to its encounter. No boot test of an edit yet | a few bytes unnamed (`docs/formats.md`, "Missions") |
+| D2 | **Laws and judges** - **read**: `laws.py` (86 laws, the 7 x 20 day calendar, penalties, law cards) | `docs/formats.md`, "Laws". No write path, no boot test | how jagds turn laws off; what a law card is worth |
+| D3 | **World map** - **read**: `worldmap.py` (30 slots, 30 locations, 45 paths, per-place tables, treasure hunt) | `docs/formats.md`, "World map". No write path, no boot test | wandering-clan movement, days per journey, facility contents |
+| D4 | The other fields of the 12-byte records at 0x08563A70 and of encounter records (+0x08 +0x0C +0x14 +0x18 +0x20 +0x24) | +0 location, +1, +2, +4 of the first, +6 picks a 27-byte record at 0x08564670; map, units and two coordinate lists of the second | read the consumers |
+| D5 | **Story flags and variables** the scripts and missions test | opcodes move them; which number means what is unknown | cross-reference the script operands |
+
+**B. Wanted for new content, not blocking.**
+
+| # | Data | What we have |
+|---|---|---|
+| D6 | Special units (`0x085273D8`, indices 2..0x5E) - **read**: `specials.py` | every byte of the record; no write path, no boot test |
+| D7 | Recruitment, clan skills and dispatch | recruit pools and the five coded characters (`specials.py`), dispatch grade and clan experience (`missions.py`). How the story characters join, and clan skill effects, are not traced |
+| D8 | Status effects: duration and behaviour | effect routine ids only; behaviour is code |
+| D9 | Enemy AI | two percentages (job +0x32, ability +0x1A); the decision code is unread |
+| D10 | Spell and attack animations | the u16 animation id in an ability; what it indexes is unread |
+| D11 | World map, menu, title and ending graphics | portraits, unit sprites and map tiles are read; these are not identified |
+| D12 | Event scripts we mis-walk (31 of 213), bank 61, names for 89 opcodes | see items 4 and 5 above and row 19 |
+
+**C. Small or cosmetic.** Terrain flag values (7 of them); map record +0x54 and
++0x55; clipping data at +0x08; 0.2% of BG entries; three words of a sprite frame
+record; 127 sprite sets nobody names; job movement nibbles (+0x2B); audio track
+events (row 15 - large, only needed for new music); the 964-byte table at
+0x0814B768.
+
+Side item, **reading the save file format**: done (`savefile.py`,
+`docs/formats.md` "Save file"). It puts the party screens within reach of a
+scripted boot test. What it does not yet give is a save further into the story,
+or one just before a battle.
 
 ## The recurring lesson, in one line
 

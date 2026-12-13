@@ -59,6 +59,17 @@ python tools/script_roundtrip.py "path/to/rom.gba"
 python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
 ```
 
+Jobs, abilities, items and missions go through a spreadsheet, and saves can be
+inspected or edited:
+
+```
+python tools/stats.py    "path/to/rom.gba" dump  assets/stats
+python tools/stats.py    "path/to/rom.gba" apply assets/stats build/mod.gba
+python tools/savefile.py info "path/to/rom.sav" --rom "path/to/rom.gba"
+```
+
+`docs/code-map.md` lists which game routine handles what.
+
 `scriptasm.py` reads opcode lengths from the ROM's own dispatch table and
 refuses to load if any operand layout it names disagrees with that table, so a
 wrong field spec is a startup error rather than silent corruption. An extent is

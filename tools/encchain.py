@@ -36,7 +36,7 @@ The table: 0x08563A70, 257 records of 12 bytes
 docs/formats.md called this `g_table_08563A70` (ScriptEntry, 12 B) and "not
 yet looked at".
 
-    +0  u8   an index within the record's block
+    +0  u8   a world-map location, 1..30, 0 = none (tools/worldmap.py)
     +1  u8   the identifier a script's op_53 names
     +2  u16  an encounter id
     +4  u16  a second encounter id, 0 when there is none

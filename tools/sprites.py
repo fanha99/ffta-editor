@@ -76,7 +76,8 @@ JOB_REC = 0x34
 JOB_COUNT = 0x74
 UNITS = 0x085273D8
 UNIT_REC = 0x0E
-UNIT_COUNT = 0x5E
+UNIT_FIRST = 2            # 0 is no unit, 1 a generic one: not records
+UNIT_LAST = 0x5E          # Cid as Judgemaster
 FRAME_REC = 0x14
 ACTION_REC = 0x0C
 OUT = 'assets/sprites'
@@ -209,7 +210,7 @@ def users(rom):
         s, p = u16(rom, o + 7), rom[(o + 0x0B) - BASE]
         e = out.setdefault(s, {'jobs': [], 'units': [], 'palette': p & 0xF})
         e['jobs'].append(i)
-    for i in range(1, UNIT_COUNT):
+    for i in range(UNIT_FIRST, UNIT_LAST + 1):
         o = UNITS + i * UNIT_REC
         s, p = u16(rom, o + 4), rom[(o + 8) - BASE]
         e = out.setdefault(s, {'jobs': [], 'units': [], 'palette': p & 0xF})
