@@ -323,6 +323,31 @@ wrong or format 1 carries no prose, and we have not settled which. So new
 dialogue is written as format 0, which is proven byte for byte, and format-1
 entries we do not touch keep their original bytes.
 
+### Running it: the edit reaches the screen
+
+For the text variants the verdict inverts. Everywhere else in this project a
+frame hash matching the original is the pass; here it is the failure, because
+dialogue that changed without the screen changing proves nothing. Three
+images, three checkpoints, `--demo --sav`:
+
+| Image | 3,600 | 9,000 | 18,000 |
+|---|---|---|---|
+| original | `b6fbaf39fbf4e0f3` | `803998bb0acbf883` | `0e90ec8658c5268e` |
+| `textnull` | same | same | same |
+| `text` | **`36459847fd89428e`** | same | same |
+
+At 3,600 frames the game is part-way through the opening snowball fight, one
+character at a time into the message box. The original draws `What's yo`; the
+edited image draws `WHAT'S Y`. DISPCNT `1f40`, 140 colours, no unhandled SWIs
+and no flat frame in either - the game is running normally and simply drawing
+different text. 9,000 and 18,000 match because what is on screen there is not
+driven by these messages.
+
+`textnull` matching is not evidence of anything by itself - it is byte-identical
+to the source, so it is a check on the harness, not on the codec. The codec's
+own proof is that it comes out byte-identical at all, over 1,798 messages
+decoded and re-encoded in place.
+
 ### What the codec does not yet let you do
 
 A glyph is two bytes whatever it says, so substituting characters one for one
