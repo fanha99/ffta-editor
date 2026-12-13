@@ -279,6 +279,35 @@ def main(rom_path):
           f" (permuted baseline 11.4%)")
     results['cutscenes'] = (arc['groups'], len(good))
 
+    # ---- 11. text codec -------------------------------------------------
+    # Reading the dialogue was never the hard part; writing it back is.  This
+    # stage checks the codec is an exact inverse on the real archive, because
+    # an encoder that is close enough corrupts a message the first time it is
+    # used and nothing notices until the game is on screen.
+    stage(11, "text codec: dialogue out and back again")
+    from dialogue import editable, encode
+    import textcodec as tc
+    recs = editable(rom)
+    check("messages the codec will rewrite", len(recs), 2892)
+    check("messages that do not re-encode to their own bytes",
+          sum(1 for e in recs
+              if encode(e['text'], 0) != e['payload'][:e['used']]), 0)
+    check("messages using a glyph bank above 0",
+          sum(1 for e in recs
+              if any(t[0] == 'glyph' and t[1] >= 0x100 for t in e['tokens'])),
+          875)
+    named = sum(1 for e in recs
+                if any(t[0] == 'glyph' for t in e['tokens'])
+                and all(t[1] in tc.CHARS
+                        for t in e['tokens'] if t[0] == 'glyph'))
+    check("messages whose every glyph has a name", named, 1925)
+    os.makedirs("assets/text", exist_ok=True)
+    from dialogue import dump as dump_dialogue
+    dump_dialogue(rom, "assets/text/dialogue.txt")
+    print(f"    {len(recs)} messages -> assets/text/dialogue.txt"
+          f" ({named} fully named, the rest carry {{bank:code}} escapes)")
+    results['text'] = (len(recs), named)
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")

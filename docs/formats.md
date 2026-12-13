@@ -253,6 +253,94 @@ Aww, man! \nWhy do I get stuck\non the weak team?@p@c...
 Hey, @r.\nWhere's your little\nbear today?@a@c
 ```
 
+### Sixteen glyph banks, not two
+
+The reader above knew `0x80` and `0x81` and treated `0x82..0x8F` as stray
+bytes. They are not stray. All sixteen are the same thing - `0x8N <code>` is
+one glyph, index `(N << 8) | code` - and the proof is that reading them any
+other way desynchronises the walk and starts misreading letters as controls.
+Walking the whole corpus:
+
+| Reading of `0x80..0x8F` | Entries that parse cleanly |
+|---|---|
+| `0x80`/`0x81` only, rest stray | 71.90% |
+| all sixteen as `<bank><code>` | **100% of well-formed entries** |
+
+378 distinct glyphs are in use across banks 0 to 12. The entries that still
+refuse to parse - 53 of 2,945 format-0 ones - every single one has a flag word
+outside the family the archive actually uses (`0x10 0x11 0x12 0x20 0x22 0x30
+0x32`), because their table slot points into the middle of another message.
+**Zero entries with an in-family flag word fail to parse**, which is what makes
+the reading believable rather than merely better.
+
+Control widths were not guessed either. `expand_format1` emits each control
+from the ROM's own format-1 table, and what it emits fixes the width: 2 bytes
+for `@a @b @c @k @n @p @s @u @w @x @y`, 3 for `@! @% @< @> @g @l @r @t`, and 4
+for `@f`, which carries a fixed `L`/`R` discriminator before its parameter.
+
+### Writing text back
+
+`tools/textcodec.py` is the inverse of all of the above, and
+`tools/dialogue.py` exports the lot to one editable file:
+
+```
+[story 1:10 flags=32 comp=1]
+You should speak@nup. Tell them your@nname, at least.@p@cYou can't be the@n"new kid" forever!@a@c@0
+```
+
+Spaces are written as spaces - a space has exactly one encoding, so that stays
+reversible and the text stays readable. Glyphs with no known character survive
+as `{bank:code}` escapes, so a message can be carried through the file and back
+without understanding every byte in it.
+
+Measured over the real archives, not a fixture:
+
+| Claim | Result |
+|---|---|
+| format-0 entries the codec parses | 2,892 |
+| `untokens(tokens(x)) != x` | **0** |
+| `loads(dumps(x)) != x` | **0** |
+| entries whose every glyph has a name | 1,925 of 2,863 |
+| entries using a glyph bank above 0 | 875 |
+| payloads that fail to survive a recompress | **0** |
+
+The padding needed accounting for before any of that was true. An entry
+decompressed from LZSS can carry bytes past its terminator: 859 entries carry
+exactly one, every one of them zero, and no entry carries more. The message is
+what precedes the terminator; the rest is the compressor's block size and is
+not ours to reproduce. Claiming a round trip without separating the two fails
+on 859 entries, which is exactly how this was found.
+
+### Format 1 is refused, not guessed
+
+226 in-family entries use format 1 and `compact()` will not write it. Under the
+reading of `func_08013F20` in `messages.py`, a format-1 byte below `0x80`
+becomes glyph code `<b>` itself - but bank-0 letters live at `0xB0..0xE3`, so
+that reading cannot express a single letter. Brute-forcing a constant offset
+gets 58.0% of bytes onto a letter glyph against a 20.3% chance baseline: better
+than nothing and nowhere near an answer. Either the reader's character case is
+wrong or format 1 carries no prose, and we have not settled which. So new
+dialogue is written as format 0, which is proven byte for byte, and format-1
+entries we do not touch keep their original bytes.
+
+### Naming the glyphs
+
+68 glyph names come from `text.char`. Four more were read off their context in
+otherwise fully readable messages:
+
+| Glyph | Character | The message that shows it |
+|---|---|---|
+| `{0:F6}` | `"` | `I know some "little girls" who can kick...` (132 uses, always paired) |
+| `{1:09}` | `*` | `No problem! *hick* I feel great!` (14 uses, always paired) |
+| `{0:F1}` | `/` | `Turn attack name display during battle ON/OFF.` |
+| `{0:EE}` | `...` | `I ask again...` / `let me explain...` |
+
+That is weaker evidence than rendering the font, and it is marked as inferred
+in the source. Getting one wrong costs a wrong-looking character in the dump
+and nothing else - the escape it replaced was already lossless, and the round
+trip has to pass either way. The remaining 307 unnamed glyph indices, 18,669
+uses, need the font rendered and read off.
+
 ## Encounters and unit placement
 
 **442 encounter records of 0x28 bytes at ROM `0x0854CD54`.** This is

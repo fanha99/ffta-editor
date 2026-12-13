@@ -39,6 +39,20 @@ more images measure what the ladder cannot:
             original frame for frame while `wreck` dies, the relocation is
             exact and the repointed literal is genuinely being followed.
 
+Two more for the text codec, where the logic of the test inverts
+----------------------------------------------------------------
+Everywhere above, matching the original's frame hash is the pass.  For text
+that is the failure: if the dialogue really changed, the screen must change.
+
+  textnull  every uncompressed format-0 message decoded to text and encoded
+            straight back, written over itself.  The codec claims to be an
+            exact inverse, so this must come out byte-identical to the
+            source - the same bar `null` has to clear.
+  text      the same messages with every lowercase letter uppercased at the
+            glyph level, so the byte count cannot change and nothing has to
+            move.  A frame hash equal to the original's here means the edit
+            never reached the screen, and proves nothing.
+
 Run:  python tools/make_mod.py "path/to/rom.gba" OUTDIR [variant ...]
 
 Writes OUTDIR/<variant>.gba and, for each one that differs, OUTDIR/<variant>.bps
@@ -54,6 +68,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import RomBuilder
 from patch import apply_bps, make_bps
 from cutscenes import ARCHIVE_END, opcode_lengths, raw_scripts
+from dialogue import entries as message_entries
+import textcodec as tc
 
 ENC = 20
 ENC_NEW_MAP = 51        # encounter 20 ships as map 7; 51 is a real change
@@ -61,7 +77,8 @@ GROUP, SCRIPT = 4, 0
 SCRIPT_NEW_MAP = 7      # that script's opcode 0x0C ships as 0 ("no map")
 NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
 
-ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0']
+ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
+         'textnull', 'text']
 
 # the archive runs from its base to the start of the dialogue archive
 ARCHIVE = 0x089A5D54          # ARCHIVE_END comes from cutscenes.py
@@ -123,10 +140,63 @@ def _rebuild_archive(b, rom, edit=True):
                                              for g in groups], width=4)
 
 
+def _upper(t):
+    """Uppercase one glyph token, leaving controls and unnamed glyphs alone."""
+    if t[0] == 'glyph' and t[1] < 0x100:
+        ch = tc.CHARS.get(t[1])
+        if ch and ch.islower():
+            return ('glyph', tc.CODES[ch.upper()])
+    return t
+
+
+def _retext(b, rom, change):
+    """Rewrite every uncompressed format-0 message in place.
+
+    In place is the point: a glyph is two bytes whatever it says, so a
+    one-for-one substitution cannot change a single length and nothing has to
+    be relocated or repointed.  Any length change here is a bug, so it raises
+    rather than quietly padding.
+    """
+    done = touched = 0
+    for e in message_entries(rom):
+        if e['fmt'] or e['compressed']:
+            continue
+        try:
+            toks, used = tc.scan(e['payload'])
+        except tc.TextError:
+            continue
+        if used != len(e['payload']):
+            raise SystemExit('uncompressed message %s %d:%d has %d padding '
+                             'byte(s)' % (e['archive'], e['bank'], e['index'],
+                                          len(e['payload']) - used))
+        new = [change(t) for t in toks]
+        raw = tc.untokens(new)
+        if len(raw) != used:
+            raise SystemExit('re-encoding %s %d:%d changed its length, %d -> %d'
+                             % (e['archive'], e['bank'], e['index'], used,
+                                len(raw)))
+        b.write(e['addr'] + 2, raw)
+        done += 1
+        if raw != e['payload']:
+            touched += 1
+    return done, touched
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant in ('textnull', 'text'):
+        n, t = _retext(b, rom, _upper if variant == 'text' else lambda x: x)
+        notes.append('%d message(s) re-encoded in place, %d changed'
+                     % (n, t))
+        if variant == 'textnull' and t:
+            raise SystemExit('textnull changed %d message(s); the codec is '
+                             'not an inverse' % t)
+        if variant == 'text' and not t:
+            raise SystemExit('text changed nothing - the edit would prove '
+                             'nothing')
+        return b.result(), notes
     if variant in ('null', 'moved0', 'full0'):
         pass        # moved0 is a pure relocation control: no data edits at all
     else:
@@ -165,8 +235,9 @@ def main(argv):
         if variant not in ORDER:
             raise SystemExit('unknown variant %r; pick from %s' % (variant, ORDER))
         img, notes = build(rom, variant)
-        if variant == 'null' and img != rom:
-            raise SystemExit('null build differs from the source - stop here')
+        if variant in ('null', 'textnull') and img != rom:
+            raise SystemExit('%s build differs from the source - stop here'
+                             % variant)
         path = os.path.join(outdir, variant + '.gba')
         with open(path, 'wb') as fh:
             fh.write(img)

@@ -40,6 +40,17 @@ That makes real edits, emits both patch formats, and re-reads the modified ROM
 with the same readers. It never writes to your ROM, and it does not run the
 game.
 
+To edit dialogue, dump it, change the text lines, and check it still encodes:
+
+```sh
+python tools/dialogue.py dump "path/to/rom.gba" assets/text/dialogue.txt
+python tools/text_roundtrip.py "path/to/rom.gba"
+```
+
+`text_roundtrip.py` is the proof the codec is an inverse: every format-0
+message in the ROM, decoded to text and encoded back, compared byte for byte,
+plus twelve negative controls that must fail.
+
 To actually run one, you need [gba-recomp](https://github.com/)'s CLI - its
 `recomp frames` boots an image headlessly and prints a frame hash plus boot
 diagnostics:
@@ -95,6 +106,9 @@ the ROM each fact came from.
 | `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
 | `boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
 | `ppm2png.py` | converts a `recomp frames` capture to PNG |
+| `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
+| `dialogue.py` | **write side** - exports every message to one editable file |
+| `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
@@ -226,6 +240,25 @@ build from a destroyed one. Real power needed `--demo --sav` to reach content
 that uses it; there `wreck` dies with CPU mode `Und` and a blank screen.
 **Before believing a passing test, break the thing on purpose and check the
 test notices.**
+
+**Stray bytes that were the format.** The dialogue reader knew glyph banks
+`0x80` and `0x81` and treated `0x82..0x8F` as stray bytes to step over. Stepping
+over them desynchronises the walk, so letters get read as controls and controls
+as letters - and because the damage looks like unknown control bytes, it reads
+as "some of the format is still undecoded" rather than "the walk is wrong".
+Reading all sixteen as `<bank><code>` took the corpus from 71.90% to 100% of
+well-formed entries. **When a parser reports unknown values spread evenly over
+the whole byte range at roughly letter frequencies, it is not finding unknowns,
+it is lost.**
+
+**A round trip that was 859 entries short.** With the codec written, decoding
+and re-encoding every message disagreed on 859 of them - by exactly one
+trailing zero byte. An entry decompressed from LZSS carries padding past its
+terminator, so the message is what precedes the terminator and the rest belongs
+to the compressor. The first instinct was to make the comparison looser.
+Instead the padding got measured: 859 entries carry one byte, none carries
+more, and every one of those bytes is zero. **A round trip that needs a
+tolerance is telling you about a field you have not named yet.**
 
 **A rebuild that was structurally perfect and 41% empty.** With the boot test
 finally able to discriminate, a faithful relocation of the cutscene archive

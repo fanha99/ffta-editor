@@ -27,6 +27,12 @@ Run:  python tools/boot_test.py "path/to/rom.gba" MODDIR [--frames N ...]
       python tools/boot_test.py ... --demo          deterministic Start/A taps
       python tools/boot_test.py ... --sav FILE      boot from a save
       python tools/boot_test.py ... --recomp "path/to/recomp.exe"
+
+Pass --frames once per checkpoint: --frames 3600 --frames 9000.
+
+For the `text` variant the verdict inverts: the edit changes dialogue, so a
+hash equal to the original's means the changed text never reached the screen
+and the run proves nothing.  Read DIFFERS as the pass there.
 """
 import os
 import re
@@ -36,6 +42,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from make_mod import ORDER
 from ppm2png import convert
 
 DEFAULT_FRAMES = [120, 600, 1200, 2400]
@@ -101,9 +108,10 @@ def main(argv):
     shots = os.path.join(moddir, 'shots')
     os.makedirs(shots, exist_ok=True)
 
+    # ORDER comes from make_mod so this list cannot fall behind the builder;
+    # it silently skipped `textnull` and `text` when it was written out here.
     images = [('original', rom)]
-    for name in ('null', 'map', 'units', 'full', 'full0', 'wreck',
-                 'moved0', 'moved'):
+    for name in ORDER:
         p = os.path.join(moddir, name + '.gba')
         if os.path.exists(p):
             images.append((name, p))
