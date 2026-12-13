@@ -80,6 +80,11 @@ test passed everything and was measuring nothing.
 | `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
+`docs/related-work.md` covers the other projects in this space - the matching
+decompilation we read for facts, the recompiler we test with, the PC port that
+already exists, and the public wiki - with what each one does and does not
+cover, and the licence position on each.
+
 `docs/formats.md` documents every format, with the address and the function in
 the ROM each fact came from.
 

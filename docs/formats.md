@@ -983,6 +983,16 @@ Audio:
 - nothing extracted. The engine is MP2K/M4A; this needs external tooling and is
   the one area where no work has started.
 
+## Other projects in this space
+
+`docs/related-work.md` is the survey: gba-recomp (which we test with),
+fftadecomp (which we read for facts and never copy), ffta-recomp (a PC port
+that already exists, via static recompilation), FFTAUtils (an abandoned 2014
+map editor) and the Data Crystal wiki. It records what each one covers, the
+licence position on each, and the two facts the wiki gave back to us - the
+terrain permission values, and why its "163 maps" and our 162 are the same
+number counted differently.
+
 ## Caveat on provenance
 
 `vendor/fftadecomp` has **no LICENSE file** - all rights reserved. We read it for
