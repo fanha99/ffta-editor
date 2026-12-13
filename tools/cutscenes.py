@@ -191,7 +191,17 @@ def events(rom, base=None, n_groups=None, counts=None):
 
 
 def disassemble(rom, addr, lengths, limit=20000):
-    """Walk one script. Returns (instructions, ok); ok means it ended on 0x02."""
+    """Walk one script. Returns (instructions, ok).
+
+    ok means the walk reached opcode 0x02, which is a heuristic rather than the
+    engine's rule.  func_08122ABC has no terminator opcode at all: it loops
+    while a handler returns 0x110 and stops when one returns anything else, so
+    0x02 is simply an opcode whose handler returns otherwise.  The dispatcher
+    also has no bounds check - it indexes a 114-entry table with any byte - so
+    reaching 0xFF means this walk has desynchronised, not that the script
+    ended.  That happens for 31 of 213 distinct scripts; see docs/formats.md,
+    "The 15% of scripts we still mis-walk".
+    """
     out = []
     p = addr - B
     for _ in range(limit):

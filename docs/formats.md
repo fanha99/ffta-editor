@@ -718,6 +718,97 @@ waiting and spawning sub-scripts:
 02                 end
 ```
 
+### How the engine actually dispatches, and why there is no terminator
+
+`func_08122ABC` is the whole interpreter loop:
+
+```c
+typedef struct { u16 length; CommandHandler handler; }
+    __attribute__((packed)) CommandEntry;
+
+const CommandEntry *entry = &table[*command];    /* table = 0x083A7EE4 */
+result = entry->handler(state, command);
+state->position += entry->length;
+/* repeats while result == 0x110 */
+```
+
+Three things follow, and each one corrected something we believed.
+
+**The length table reading is confirmed.** A packed `{u16, pointer}` is a
+6-byte entry with the length at offset 0, which is exactly what
+`opcode_lengths()` reads and exactly how the engine advances. Where Data
+Crystal's wiki lists a different length - `0x16`, `0x2B`, `0x2E`, `0x3C`,
+`0x65` - ours comes from the structure the game itself indexes, so those five
+are wiki transcription errors. Their other 67 lengths agree with the ROM and
+are a free cross-check.
+
+**There is no bounds check.** The loop indexes `table[*command]` for any byte
+value, with no range test against the 114 entries. A stray `0xFF` would read
+255 entries in and call whatever that garbage decodes to as a function
+pointer.
+
+**There is no terminator opcode.** A script stops when a handler returns
+something other than `0x110`. `END = 0x02` in `cutscenes.py` is a convenient
+approximation of that - opcode `0x02`'s handler is one that returns otherwise -
+not the mechanism. So "ended on `0x02`" is a heuristic, and `disassemble()`'s
+`ok` means only that.
+
+This confirms from the code what the write side had already found by running
+the game: `selftest.py` records that rebuilding the archive from disassembled
+instructions "silently drops everything past each script's first `0x02` - 41%
+of this archive - because a script does not end there", a bug that booted fine
+and then froze the opening cutscene. The dispatcher is why.
+
+### The 15% of scripts we still mis-walk
+
+`disassemble()` walks **181 of 213** distinct scripts to `0x02` - **85.0%**.
+Of the 32 that do not, **31 stop on `0xFF`** and one on `0x89`, neither of
+which is in the 114-entry table.
+
+`0xFF` is **not** a second terminator, and the path to being sure is worth
+recording because two separate tests said it was.
+
+Adding `0xFF` as an accepted end lifted "clean walks" from 62.2% to 99.1%, and
+a permutation test looked emphatic: the real lengths landed on `0xFF` 84 times
+where 300 random length tables averaged 8.6 and never exceeded 27. Both
+numbers were artifacts.
+
+- The 99.1% came from a walk that did not stop at `0x02`. Freed to run past
+  each script's real end, it eventually hit some `0xFF` downstream.
+- `0x00` is **18.5%** of bytes in that region, so with `0x00` as the only stop,
+  **random length tables beat the real one, 72.4% to 60.1%**. The metric had
+  negative discriminating power - it rewarded tripping over a common byte.
+- The extent check could not rescue it. Even the known `0x02` is followed
+  immediately by another script start only **8 times in 154**, because slots
+  are shared between groups and are not laid out in address order. Against a
+  0.165% chance baseline that is still signal, but far too weak to adjudicate.
+- The dispatcher then made it moot: with no bounds check, `0xFF` cannot be a
+  graceful end.
+
+So the 31 are **desynchronised walks**, and the real figure is 85.0%. Candidate
+causes, none tested: a variable-length opcode whose table length is only its
+minimum, an opcode whose handler advances `position` itself, or data embedded
+between scripts. Note that our `0x00` is a 4-byte *jump*, not an end - an
+earlier version of this test treated it as a terminator and mis-attributed 27
+scripts.
+
+### Data Crystal's opcode page as a reference
+
+`Final_Fantasy_Tactics_Advance:Scripting` describes **75 opcode rows** with
+operand meanings. We had 10. It is the fastest available route to the
+authoring vocabulary a new campaign needs - set map (`0x0C`), set map type
+(`0x48`), place character (`0x1F`, `0x20`), teleport (`0x2F`), facing (`0x25`,
+`0x26`), sprite (`0x27`, `0x31`), move (`0x39`, `0x3A`, `0x3D`, `0x3E`),
+camera (`0x46`, `0x47`), fade (`0x06`), BGM (`0x4B`), sound (`0x4C`), weather
+(`0x54`), clip (`0x5A`), message (`0x0F`, `0x11`, `0x12`), and predefined
+events (`0x18`, where `0x0A` sets Marche's name, `0x0B` the clan name).
+
+Treat every one of those as **unverified** until checked against the ROM, on
+the evidence above: of the 72 lengths it gives, five are wrong, and many rows
+carry the page's own "needs verification" marker. The page gives **no ROM
+address for the script archive** and no pointer table - we found those
+ourselves - so the two sources are complementary rather than overlapping.
+
 ### Dialogue
 
 **Opcode `0x0F`, length 4, is the dialogue opcode:**

@@ -255,10 +255,87 @@ What it has:
 - A **TBL** (text table) page exists and has **not been read yet** - it is the
   one page that might overlap our character encoding. Worth checking.
 
-What it does **not** have, checked across all three pages read: nothing on the
-encounter/unit tables, nothing on the dialogue or message archives, nothing on
-the cutscene script engine or its opcodes, and nothing on the font or glyph
-data.
+**That claim was wrong, and the correction matters.** The three pages above are
+in the `/` namespace; there is a second set in the `:` namespace, reached from
+the game's index page, and I had not looked at it. `:Strings`, `:Scripting` and
+`:String_Tables` (all last edited 24 Jan 2024) are substantial. So Data Crystal
+**does** document the message encoding and the script engine, and the survey
+below is the corrected version.
+
+- **`/TBL`**, the page the index calls "Text table", is a **stub** - one line of
+  template text pointing at `:Strings`. No table, no byte values.
+- **`:Strings`** documents the character encoding: `0x8X 0xXX` printed
+  characters in rows `800x`-`812x`, the `0x40` control prefix, a control-code
+  list, the `0x32` LZSS string header, the `0x01` single-byte mode, CRN data at
+  `0x0855128C` with pointers at `0x085516D0`, and character names at
+  `0x08566A00`.
+- **`:Scripting`** documents **75 opcode rows** with descriptions and operand
+  meanings - set map, place character, move character, camera, fade, BGM,
+  weather, show clip, show message box.
+- **`:String_Tables`** gives four table addresses with pointer counts.
+
+What it still does not have: nothing on the **encounter/unit tables**, nothing
+on the **font or glyph bitmaps**, no **ROM address or pointer table for the
+script archive** (only operand values), and no **terminator** for a script.
+
+### What came out of reading it
+
+Everything below was checked against the ROM before being believed. The wiki
+won some and lost some, and so did we.
+
+**Confirmed, independently, in both directions:**
+
+| | wiki | ours | verdict |
+|---|---|---|---|
+| digits | `0x80 0xA6`-`0x80 0xAF` | `0xA6`-`0xAF` | agree - and this independently confirms the digit fix that replaced our wrong `0x30`-`0x39` |
+| `0x01` single-byte mode, byte-1 | yes | `text.py` already had it | agree; `text.decode(0x08566A00)` returns `Arthur` |
+| control prefix `0x40` | yes | yes | agree |
+| 11 control codes | gives **meanings** | we had only **widths** | their meanings fit our widths exactly: `0x6E` newline, `0x73` space, `0x74 0xXX` delay, `0x72 0xXX` CRN, `0x25 0xXX` party name, `0x3E 0xXX` custom space, `0x61` wait, `0x63` clear, `0x70` next-page icon, `0x53` choice |
+| universal strings | 767 pointers | 767 | agree |
+| item/location names | 753 | 753 | agree |
+| mission names | 512 | 512 | agree |
+| random names | 725 | 725 | agree |
+| dialogue opcode | `0x0F`, length 4 | `0x0F` found independently | agree |
+| 72 opcode lengths | documented | read from the ROM table | **67 agree, 5 differ** |
+
+**Where we are right and the wiki is wrong.** The five disputed lengths are
+`0x16` (ours 3, theirs 1), `0x2B` (5 / 9), `0x2E` (8 / 7), `0x3C` (6 / 2) and
+`0x65` (5 / 2). `func_08122ABC`, the script dispatcher, settles it:
+
+```c
+const CommandEntry *entry = &table[*command];
+result = entry->handler(state, command);
+state->position += entry->length;
+```
+
+with `typedef struct { u16 length; CommandHandler handler; } __attribute__((packed)) CommandEntry;`
+
+That is a packed 6-byte entry with the length at offset 0 - exactly how
+`opcode_lengths()` reads it, and exactly how the engine advances. Our five are
+read correctly from the structure the game itself uses, so the wiki's five are
+transcription errors. Their other 67 are a free cross-check on ours.
+
+**Where the wiki's silence is informative.** The same dispatcher has **no
+bounds check** - it indexes `table[*command]` for any byte, and loops only
+while a handler returns `0x110`. So there is no terminator opcode: a script
+stops when a handler returns something else. Our `END = 0x02` is an
+approximation of that, not the mechanism.
+
+**A wrong turn, recorded.** Our disassembler walks 181 of 213 distinct scripts
+to `0x02` (85.0%); of the 32 failures, 31 stop on `0xFF`. I tried to call
+`0xFF` a second terminator, and the first test seemed to agree - adding it took
+"clean walks" from 62.2% to 99.1%, and real lengths reached `0xFF` 84 times
+where 300 random length tables averaged 8.6 and never passed 27. Both figures
+were artifacts. The 99.1% came from excluding `0x02` as a stop, so walks ran
+past their real end; and `0x00` is 18.5% of bytes in that region, so with
+`0x00` alone **random lengths beat the real table, 72.4% to 60.1%** - the test
+had negative discriminating power. The extent check then failed for every
+candidate: even the known `0x02` is followed immediately by another script
+start only 8 times in 154, because slots are shared and not laid out in
+address order. And the dispatcher shows `0xFF` would index 255 entries into a
+114-entry table and jump through garbage. **So `0xFF` is not a terminator; the
+31 scripts that reach it are being mis-walked.** Our real figure is 85.0%, not
+99.1%, and the remaining 15% is an open problem rather than a solved one.
 
 ### Two things it gave back to us
 
