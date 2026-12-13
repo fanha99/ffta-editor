@@ -357,6 +357,33 @@ def main(path):
         check('moving the map archive without a field list', 'refused',
               'refused')
 
+    print('\n[9] jobs, abilities and items through the spreadsheet')
+    import stats
+    with tempfile.TemporaryDirectory() as d:
+        stats.dump(rom, d)
+        b10 = RomBuilder(rom)
+        check('applying an unedited dump changes nothing',
+              (stats.apply(b10, d), bytes(b10.result()) == rom), (0, True))
+    b11 = RomBuilder(rom)
+    stats.edit(b11, 'jobs', 2, move=7, resist_fire=3, attack=999)
+    stats.edit(b11, 'items', 1, attack=-5)
+    out = bytes(b11.result())
+    soldier = stats.rows(out, 'jobs')[2]
+    check('three job fields read back',
+          (soldier['move'], soldier['resist_fire'], soldier['attack']),
+          (7, 3, 999))
+    check('a negative item stat reads back',
+          stats.rows(out, 'items')[1]['attack'], -5)
+    check('neighbouring bit fields are untouched',
+          (soldier['resist_wind'], soldier['defence']),
+          (stats.rows(rom, 'jobs')[2]['resist_wind'],
+           stats.rows(rom, 'jobs')[2]['defence']))
+    try:
+        stats.edit(RomBuilder(rom), 'jobs', 2, resist_fire=4)
+        check('a value that does not fit its field', 'accepted', 'refused')
+    except ValueError:
+        check('a value that does not fit its field', 'refused', 'refused')
+
     print('\n' + '=' * 64)
     if fail:
         print('FAILED %d check(s): %s' % (len(fail), ', '.join(fail)))

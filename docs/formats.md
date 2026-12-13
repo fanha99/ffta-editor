@@ -1966,6 +1966,63 @@ Job behaviour hardcoded in code (not from the table):
 This list is what a scan of accessor callers and the matched C turned up; it is
 not an exhaustive proof.
 
+### Items - `0x0851D180`, 376 records of 0x20 (record 0 empty)
+
+| off | type | field |
+|---|---|---|
+| +0x00 | u16 | name, 'units' strings (item id + 123) |
+| +0x02 | u16 | description message id (item id + 706) |
+| +0x04 / +0x06 | u16 | buy / sell price; sell is also the discount floor |
+| +0x08 | u8 | type 1..29, 30 consumable |
+| +0x09 | u8 | element 0..8 |
+| +0x0A | u8 | range |
+| +0x0B | u8 | slot: 1 one hand, 2 two hands, 3 head, 4 body, 5 feet, 6 arms, 7 accessory |
+| +0x0C | u8 | flags: 1 Doublehand takes both hands, 3 discountable, 4/5/6 in shop at rank 0/1/2, 7 in the random pool at any rank; 0 and 2 have no reader found |
+| +0x0D | u8 | battle weapon palette |
+| +0x0E | u16 | battle weapon graphic (0 on non-weapons) |
+| +0x10..+0x13 | s8 | attack, defence, magic power, resistance |
+| +0x14..+0x17 | s8 | speed, evade, move, jump |
+| +0x18 | u8 | "unidentified" class 1..30; ui string 686+n; price u16[`0x08528968`+4n+2]*200 |
+| +0x1A..+0x1C | u8 | properties while equipped |
+| +0x1D | u8 | ability-grant record (`0x08520080`) |
+| +0x0F, +0x19, +0x1E, +0x1F | | zero in all records |
+
+Property codes: 1..40 = `1 + 5*(element-1) + k`, k = absorb, null, half, weak,
+enhance. 41..55 immunity to frog, stop, slow, charm, immobilize, disable,
+berserk, blind, confuse, doom, sleep, petrify, KO, silence, poison. 56 all.
+57 KO/petrify/confuse/berserk/stop/charm/sleep. 58 zombie/blind/silence/frog/
+poison/slow/immobilize/disable/doom. 59 petrify/frog/confuse/poison/blind/
+silence. 60 better steal, 61 drain HP, 62 removes doom, 63 heals target,
+64 auto-raise, 65 auto-reflect.
+
+A grant entry with job 0xFF sets the unit's movement type to its second byte
+(`func_080CCF44`): Feather Boots 5, Galmia Shoes 4, Fairy Shoes 6. This
+resolves the "three boots; meaning unknown" comment in `tools/abilities.py`
+(check_grants).
+
+Descriptions: 376-message bank at `0x084D276C` (literal `0x0836D6CC`), message
+= item id - 1. Ids are split into (bank, index) by `func_08019A50` through the
+8-byte records at `0x0836DA1C`; items are bank 21, ids 707..1081. These text
+banks are not among those `messages.py` reads.
+
+Data versus code:
+
+- Data: stats, price, element, properties, shop rank, grants, graphic.
+- Code, by type: plain-attack reach (`func_0812E1A8`). Spear: 1 tile, or 2 in a
+  straight line - **the range byte is not read**. Bows/guns (13, 14, 19):
+  Manhattan distance <= range. Others: adjacent; range byte not read.
+- Code, by item id: Sequence 51 (attack), Sapere Aude 148 (magic), Acacia Hat
+  286 (resistance), Peytral 302 (defence) add a save counter at 0x02002030+n
+  (`func_080CA7A4`); items 287, 311, 316 and all hair ornaments are viera-only
+  (`func_080CB5A8`).
+- Outside the record: icon, indexed by item id (`0x083C83FC`, palette nibble
+  from `0x083C7FE4`, `func_080CB980` / `func_080CB99C`).
+- There is no per-weapon hit rate and no on-hit status.
+
+Support ids used by equip and damage code (= ref of the learn-list entry):
+6 Monkey Grip, 7 Doublehand (x307/256 on a plain one-hand attack), 8 Double
+Sword, 15 Shieldbearer.
+
 ## Still undecoded
 
 Gameplay data:

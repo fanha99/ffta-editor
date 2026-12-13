@@ -760,7 +760,8 @@ def main(rom_path):
     # Both tools carry their own checks and shifted controls, and write their
     # dumps under assets/; only the verdict is repeated here.
     for n, tool, what in ((20, 'jobs.py', 'job table'),
-                          (21, 'abilities.py', 'abilities, effects, learn lists')):
+                          (21, 'abilities.py', 'abilities, effects, learn lists'),
+                          (22, 'items.py', 'items and weapons')):
         stage(n, what)
         run = subprocess.run(
             [sys.executable, os.path.join('tools', tool), rom_path],

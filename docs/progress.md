@@ -34,9 +34,9 @@ Last updated 2026-12-13.
 | 14 | Change sprites and tiles | **partly** - read yes, write only if it re-compresses no larger | `build.set_tiles` |
 | 15 | Anything to do with audio | **read side done** - 454 songs, 285 samples as WAV, and script ids are direct song-table indices | `audio.py`, `songmap.py` |
 
-| 16 | Read jobs | **read done** - 116 records: race, stats, growth, resistances, equipment mask, ability range, unlock requirements; writing untested | `jobs.py` |
-| 17 | Read abilities / skills / magic | **read done** - 347 abilities, 209 effects, race learn lists. A new spell from existing effect routines is data; a new effect needs code. Writing untested | `abilities.py` |
-| 18 | Read items and equipment | **partly** - table at 0x0851D180 (376 x 0x20) and what equipment teaches are read; no item extractor yet | `abilities.py` |
+| 16 | Read and write jobs | **written from a spreadsheet**, round trip checked - race, stats, growth, resistances, equipment, ability range | `jobs.py`, `stats.py` |
+| 17 | Read and write abilities / skills / magic | **written from a spreadsheet**, round trip checked - 347 abilities, 209 effects. A new spell from existing effect routines is data; a new effect needs code | `abilities.py`, `stats.py` |
+| 18 | Read and write items and weapons | **written from a spreadsheet**, round trip checked - 376 items, 252 of them weapons | `items.py`, `stats.py` |
 | 19 | Named opcodes in script dumps | **not started** - 89 opcodes still print as `op_XX` | `scriptasm.py` |
 
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,
@@ -88,6 +88,10 @@ python tools/scriptasm.py <rom> dump  -o assets/scripts/cutscenes.txt
 # edit the scripts, add instructions at the head or the tail
 python tools/scriptasm.py <rom> apply -i assets/scripts/cutscenes.txt \
                                       --rom-out build/mod.gba
+
+python tools/stats.py <rom> dump  assets/stats
+# edit jobs.tsv, abilities.tsv, items.tsv in a spreadsheet
+python tools/stats.py <rom> apply assets/stats build/mod.gba
 ```
 
 Both decide for themselves whether the edit fits where it sits or needs the

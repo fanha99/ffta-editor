@@ -358,7 +358,7 @@ def check_grants(rom, grants, races):
     total = inside = in_job = 0
     for g in grants:
         for t in g['teaches']:
-            if t['job'] == 0xFF:        # three boots; meaning unknown
+            if t['job'] == 0xFF:        # boots: sets the movement type (items.py)
                 continue
             total += 1
             race, idx = t['race'], t['index']
