@@ -1418,15 +1418,25 @@ sits at index `0x61` and index 0 is transparent. The character table has 99
 usable records naming 48 distinct portraits; the other 55 are the generic job
 portraits, which `func_080CB808` takes from a unit field instead.
 
-### Colour is not settled
+### Colour
 
-`func_08005318` passes each 'A7' entry to `func_080051C4` together with a
-pointer just past the archive, so entries share a codebook that sits there.
-That codec is not written. Reading an entry as 48 bare BGR555 colours is right
-for some portraits and wrong for others, and the failure is quiet: on portrait
-71 the hair is correct and the face is blotched. `portraitNNN_rgb.png` is
-written only where the entry is long enough to hold 48 colours outright
-(21 of the 48), and is marked unverified in `index.json`.
+A palette is an 'A7' entry behind `func_080051C4`'s codec, described under
+"Two archive containers". All three archives use the same codebook settings -
+mode 0, 5 bits, 96 bytes out - and all 165 entries of all three decode to
+exactly 96 bytes, which is the 48 colours a portrait needs.
+
+Reading an entry as bare colours instead agrees with the real thing on only
+26 of 165 in `0x083D965C`, 20 of 165 in `0x083DD360` and 6 of 165 in
+`0x083D5A1C` - the all-literal ones. That is the trap worth naming: the wrong
+read produces a picture, not noise, and on portrait 71 it gets the hair right
+and blotches the face.
+
+The 48 portraits a character record names come out in colour. The other 55 are
+the generic job portraits, and their palette is not in any static table:
+`func_080CB7C0` falls back to unit field `0x0A` through `func_080C92F0`, as
+`func_080CB808` falls back to field `0x09` for the portrait itself. Pairing
+generic portrait N with palette N does not work - most come out garish - so
+those 55 are written in greyscale only.
 
 ## Two archive containers
 
@@ -1450,6 +1460,38 @@ Offset archive, per `func_080071A8` with its count from `func_080071E4`:
 37 'A7' archives pass the check, 1,859 entries, 153 KiB, all between `0x083A`
 and `0x0842`.
 
+An 'A7' entry is not stored plainly. `func_08005318` hands it to
+`func_080051C4` with a pointer just past the archive, where a codebook sits:
+
+    +0  u8   mode
+    +1  u8   bits
+    +2  u16  output length, big-endian, only when mode <= 2
+    then the dictionary
+
+The entry is then a stream of two tokens:
+
+    1nnnnnnn               nnnnnnn+1 literal bytes follow
+    0lllllOO oooooooo      copy from the DICTIONARY, not from the output
+
+`bits` splits the copy token: length is `((b << 1) >> (8 - bits)) + 3` and
+offset is `((b << 8) | next) & (0xFFFF >> (bits + 1))`. At the `bits = 5` the
+palette codebooks use, that is a 5-bit length of 3..34 and a 10-bit offset.
+Decoding stops at the output length, which comes from the codebook when mode
+is 0 and from a big-endian `u16` at the head of the entry when mode is 3.
+`func_080051C4` returns 0 without writing for modes 1 and 2, and
+`A7Archive.decode` refuses them the same way.
+
+Copying from a static dictionary rather than from the output is what makes
+this unlike every other codec in the ROM, and it is why a bare read of an
+entry can look almost right: an all-literal entry *is* its own payload. Of the
+1,859 entries only 96 are like that.
+
+All 1,859 decode, each stopping exactly on the length its codebook declares,
+with no mode the decoder refuses and nothing left over. Every codebook in the
+ROM is mode 0 with `bits = 5`; the declared lengths are 64, 96, 128, 192, 256,
+320, 640, 768, 1,472, 3,840 and 6,144 bytes. That is the whole correctness
+claim: 1,859 independent streams that all land on their stated length.
+
 ## What the asset code does
 
 Collected while tracing the portraits; the decompilation has no function
@@ -1458,7 +1500,7 @@ names, so every line here came from reading Thumb.
 | Function | What it does |
 |---|---|
 | `func_0800543C(dest, src)` | FFTA's own LZSS codec |
-| `func_080051C4(entry, codebook)` | decodes one 'A7' entry - **not written** |
+| `func_080051C4(entry, codebook)` | decodes one 'A7' entry against its codebook |
 | `func_08005318(a7, dest, first, n)` | extracts 'A7' entries |
 | `func_0800588C(p)` | big-endian `u32` - a stream's decompressed size |
 | `func_08000ADC(node, src, dst, n)` | queues a DMA3 transfer, `0x84000000 \| size` |
@@ -1487,8 +1529,8 @@ Graphics:
   It is not a second BG layer - compositing it into the BG map produces noise
 - 520 of 237,940 BG entries (0.219%) do not resolve to a tile in the map's own
   tileset; 95 of 162 maps are completely clean
-- `func_080051C4`, the codec for 'A7' entries, which is what portrait colour
-  waits on
+- the palette of the 55 generic job portraits, which comes from a unit field
+  at run time (`func_080C92F0(unit, 0x0A)`) rather than from a table
 - unit battle sprites. The portraits are found; the sprites a unit is drawn
   with on the map are not, and no table has been traced to them yet
 

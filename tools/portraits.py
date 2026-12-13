@@ -22,19 +22,20 @@ character's palette index comes from the same record as its portrait index:
     0x085273D8, 14-byte records, +0x0B portrait, +0x0C and +0x0D palette
     (func_080CB808 and func_080CB7C0)
 
-Colour is NOT settled. The palettes are 'A7' entries, picked from one of three
-archives by a config byte (func_080CB8D4), and func_08005318 hands each entry
-to func_080051C4 along with a pointer just past the archive, so they share a
-codebook sitting there. That codec is not written. Reading an entry as 48 bare
-BGR555 colours is right often enough to be tempting - portraits 0, 67, 70 and
-89 come out clean - but on others the hair is right and the face is not, so
-the read is wrong in a way that is easy to miss. Hence two files per portrait:
+The palettes are 'A7' entries, picked from one of three archives by a config
+byte (func_080CB8D4), and each is 48 BGR555 colours behind func_080051C4's
+codec - see tools/arcfmt.py. All 165 entries of all three archives decode, and
+every one yields exactly the 96 bytes the codebook asks for.
 
-    portraitNNN.png      greyscale, from the indices themselves - always right
-    portraitNNN_rgb.png  the bare-colour read - only for the 48 portraits a
-                         character record names, and NOT verified
+Reading an entry as bare colours instead, which is tempting because it works
+on some, is wrong on 139 of the 165: that read agrees with the real one only
+where the entry happens to be all literals.
 
-Writing func_080051C4 is what would make _rgb.png trustworthy.
+Two files per portrait:
+
+    portraitNNN.png      greyscale, straight from the indices
+    portraitNNN_rgb.png  in colour, for the 48 portraits a character record
+                         names
 """
 import json
 import os
@@ -130,9 +131,17 @@ def main():
     for k, a in sorted(pals.items()):
         print('  palette archive %d @ 0x%08X: %d entries%s'
               % (k, a.addr, a.count, '' if a.check() is None else '  REJECTED'))
-    plain = sum(1 for i in range(pals[1].count) if pals[1].colors(i))
-    print('  palettes stored plainly: %d of %d (the rest need func_080051C4)'
-          % (plain, pals[1].count))
+    mode, bits, plen, _ = pals[1].codebook()
+    good = 0
+    for i in range(pals[1].count):
+        try:
+            good += len(pals[1].decode(i)) == plen
+        except Exception:
+            pass
+    print('  palette codebook: mode %d, %d bits, %d bytes an entry'
+          % (mode, bits, plen))
+    print('  palette entries that decode to exactly that: %d of %d'
+          % (good, pals[1].count))
 
     chars = character_records(rom)
     by_portrait = {}
@@ -154,12 +163,8 @@ def main():
         pal_src = None
         if rec:
             pal = pals[1].colors(rec['palette_a'])
-            if pal:
-                pal_src = {'archive': '0x%08X' % pals[1].addr,
-                           'entry': rec['palette_a'], 'storage': 'plain'}
-            else:
-                pal_src = {'archive': '0x%08X' % pals[1].addr,
-                           'entry': rec['palette_a'], 'storage': 'coded'}
+            pal_src = {'archive': '0x%08X' % pals[1].addr,
+                       'entry': rec['palette_a']}
         name = 'portrait%03d.png' % i
         w, h, canvas = render(tiles, ntiles, None)
         write_png(os.path.join(out_dir, name), w, h, canvas)
@@ -182,7 +187,6 @@ def main():
             'colours': len(set(nz)) if nz else 0,
             'palette': pal_src,
             'rgb_file': rgb_name,
-            'colour_verified': False,
         })
 
     json.dump(index, open(os.path.join(out_dir, 'index.json'), 'w'), indent=1)
@@ -197,10 +201,8 @@ def main():
           % (sum(sizes), mult, len(sizes)))
     print('  palette index range over all portraits: 0x%02X..0x%02X'
           % (min(r[0] for r in ranges), max(r[1] for r in ranges)))
-    print('  written to %s: %d greyscale PNG, %d unverified colour PNG'
+    print('  written to %s: %d greyscale PNG, %d in colour'
           % (out_dir, decoded, coloured))
-    print('  colour is a bare read of the palette entry; func_080051C4 is not')
-    print('  written, so some _rgb.png have wrong colours in part')
     return 0
 
 

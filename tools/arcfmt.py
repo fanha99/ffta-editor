@@ -22,11 +22,26 @@ Offset archive - func_080071A8, with its count from func_080071E4:
     which is 4 + 4*count here and 8 + 4*count for 'A7'. A random 'A7' in the
     ROM fails that within a few bytes.
 
-The payload of an 'A7' entry is *not* decoded here. func_08005318 hands each
-entry to func_080051C4 together with a pointer just past the archive, so the
-entries share a codebook that sits there; that codec has not been written yet.
-Entries whose length is exactly 1 + 2*48 are stored plainly and `colors()`
-reads those.
+An 'A7' entry is decoded by func_080051C4 against a codebook that sits just
+past the archive, which is what func_08005318 passes it. The codebook is
+
+    +0  u8   mode
+    +1  u8   bits
+    +2  u16  output length, big-endian, present when mode <= 2
+    then the dictionary
+
+and an entry is a stream of two kinds of token:
+
+    1nnnnnnn               nnnnnnn+1 literal bytes follow
+    0lllllOO oooooooo      copy, from the DICTIONARY, not from the output
+
+For a copy, `bits` splits the two fields: the length is ((b << 1) >> (8-bits))
++ 3 and the offset is ((b << 8) | next) & (0xFFFF >> (bits+1)). With the
+bits = 5 the palette codebooks use that is a 5-bit length, 3..34, and a 10-bit
+dictionary offset. Decoding stops at the output length: from the codebook when
+mode is 0, from a big-endian u16 at the head of the entry when mode is 3.
+Modes 1 and 2 make func_080051C4 return 0 without writing, and `decode`
+refuses them the same way.
 """
 import struct
 
@@ -120,18 +135,52 @@ class A7Archive:
         """Where func_08005318 points func_080051C4 for the shared codebook."""
         return self.addr + self.total
 
-    PLAIN_LEN = 1 + 2 * 48
+    def codebook(self):
+        """(mode, bits, length, dictionary offset) - func_080051C4's header."""
+        c = self.codebook_addr() - BASE
+        mode, bits = self.rom[c], self.rom[c + 1]
+        p = c + 2
+        length = 0
+        if mode <= 2:
+            length = self.rom[p] << 8 | self.rom[p + 1]
+            p += 2
+        return mode, bits, length, p
+
+    def decode(self, i):
+        """One entry's payload, per func_080051C4."""
+        mode, bits, length, dic = self.codebook()
+        src, si = self.entry(i), 0
+        if mode == 3:
+            length = src[0] << 8 | src[1]
+            si = 2
+        elif mode != 0:
+            raise ValueError('codebook mode %d is refused, as func_080051C4 '
+                             'refuses it' % mode)
+        mask = 0xFFFF >> (bits + 1)
+        shift = 8 - bits
+        out = bytearray()
+        while len(out) < length:
+            b = src[si]
+            if b & 0x80:
+                n = (b & 0x7F) + 1
+                si += 1
+                out += src[si:si + n]
+                si += n
+            else:
+                n = ((b << 1) >> shift) + 3
+                off = ((b << 8) | src[si + 1]) & mask
+                si += 2
+                out += self.rom[dic + off:dic + off + n]
+        if len(out) != length:
+            raise ValueError('entry %d overran: %d bytes for a length of %d'
+                             % (i, len(out), length))
+        return bytes(out)
 
     def colors(self, i, n=48):
-        """The entry's colours, for entries that are stored plainly.
-
-        Returns None when the entry is shorter than 1 + 2*n, which means it
-        went through func_080051C4's codec and we cannot read it yet.
-        """
-        raw = self.entry(i)
-        if len(raw) < 1 + 2 * n:
+        """The entry decoded as n BGR555 colours."""
+        body = self.decode(i)
+        if len(body) < 2 * n:
             return None
-        body = raw[1:]
         out = []
         for k in range(n):
             v = body[2 * k] | body[2 * k + 1] << 8

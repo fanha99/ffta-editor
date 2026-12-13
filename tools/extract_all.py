@@ -403,6 +403,30 @@ def main(rom_path):
     check("distinct portraits they name", len(set(c['portrait'] for c in chars)), 48)
     a7 = arcfmt.find_a7(rom)
     check("'A7' archives that pass their own check", len(a7), 37)
+    # The palette codec copies from a static dictionary, so a bare read of an
+    # entry looks almost right on the all-literal ones. Count them, because a
+    # regression here would show up as colour that is wrong only in places.
+    dec = naive = 0
+    for a in a7:
+        _, _, plen, _ = a.codebook()
+        for i in range(a.count):
+            body = a.decode(i)
+            dec += len(body) == plen
+            naive += a.entry(i)[1:1 + plen] == body
+    # Every entry has to stop exactly on the length its codebook declares.
+    # 1,859 independent streams doing that is the evidence the codec is right.
+    check("'A7' entries that decode to their codebook's length", dec, 1859)
+    check("of those, the ones a bare read would also get right", naive, 96)
+    pdec = pnaive = 0
+    for addr in pt.PAL_ARCHIVES.values():
+        a = arcfmt.A7Archive(rom, addr)
+        _, _, plen, _ = a.codebook()
+        for i in range(a.count):
+            body = a.decode(i)
+            pdec += len(body) == plen
+            pnaive += a.entry(i)[1:1 + plen] == body
+    check("palette entries, all 96 bytes = 48 colours", pdec, 495)
+    check("palettes a bare read would get right", pnaive, 52)
     print(f"    103 portraits, 32 px wide, 8bpp -> assets/portraits/"
           f" (run tools/portraits.py for the PNGs)")
     results['portraits'] = (arc.count, len(chars))
