@@ -151,7 +151,7 @@ test passed everything and was measuring nothing.
 | `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
 | `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
 | `assets/scripts/` | 199 cutscene scripts disassembled, dialogue resolved to bank and index |
-| `assets/portraits/` | 103 character portraits, 8bpp; 48 of them in colour |
+| `assets/portraits/` | 103 character portraits, 8bpp, 32x64 or 64x64; 48 in colour |
 | `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
 
 `docs/related-work.md` covers the other projects in this space - the matching

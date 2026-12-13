@@ -396,6 +396,24 @@ def main(rom_path):
     check("entries whose size is a whole number of 8bpp tiles",
           sum(1 for z in sizes if z % 64 == 0), 103)
     check("decompressed bytes", sum(sizes), 353536)
+    widths = {}
+    low = []
+    for i in range(arc.count):
+        tiles, ntiles, _ = pt.portrait_tiles(rom, arc, i)
+        cols, sc = pt.detect_width(tiles, ntiles)
+        widths[cols] = widths.get(cols, 0) + 1
+        if sc.get(cols, 0) < 0.8:
+            low.append(i)
+    check("portraits measuring 4 tiles across", widths.get(4), 98)
+    check("portraits measuring 8 tiles across", widths.get(8), 5)
+    # Portrait 58 at 4 across is the control: it is the one that shipped
+    # banded, and the measure has to keep rejecting that layout.
+    t58, n58, _ = pt.portrait_tiles(rom, arc, 58)
+    check("portrait 58 is measured at", pt.detect_width(t58, n58)[0], 8)
+    check("its empty tiles with drawing above and below, laid out 4 across",
+          pt.interior_blank(t58, n58, 4)[0], 14)
+    check("the same laid out 8 across", pt.interior_blank(t58, n58, 8)[0], 1)
+    check("portraits whose layout scores under 0.8", len(low), 8)
     check("lowest palette index used", '0x%02X' % lo, '0x61')
     check("highest palette index used", '0x%02X' % hi, '0x90')
     chars = pt.character_records(rom)
@@ -427,7 +445,7 @@ def main(rom_path):
             pnaive += a.entry(i)[1:1 + plen] == body
     check("palette entries, all 96 bytes = 48 colours", pdec, 495)
     check("palettes a bare read would get right", pnaive, 52)
-    print(f"    103 portraits, 32 px wide, 8bpp -> assets/portraits/"
+    print(f"    103 portraits, 32x64 or 64x64, 8bpp -> assets/portraits/"
           f" (run tools/portraits.py for the PNGs)")
     results['portraits'] = (arc.count, len(chars))
 

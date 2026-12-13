@@ -12,9 +12,26 @@ bare streams of the func_0800543C codec - no ResourceHeader, just the
 big-endian length the codec reads for itself. Every one of the 103 decodes,
 and every decoded length is a multiple of 64, which is one 8bpp tile.
 
-The pixels are 8bpp GBA tiles, four tiles to a row, so 32 px wide and as tall
-as the entry is long. Nothing in the ROM states the width; it is what makes
-the image come out, and at any other width the portrait is sliced.
+The pixels are 8bpp GBA tiles. Nothing in the ROM states how wide a portrait
+is, and it is not the same for all of them: most are 4 tiles across, 32 px,
+but a few are 8. Getting that wrong is quiet - portrait 58 at 4 tiles came out
+as a face with blank bands through it, which reads as a palette fault rather
+than a layout one.
+
+So the width is measured, by `detect_width`. Halve an image's width and every
+row of it is split in two, so the row below a given row stops being its
+continuation, and the break lands exactly on the boundary between tile rows.
+Scoring how often a pixel equals the pixel below it, across those boundaries
+against inside a tile, separates 4 from 8 by a factor of two or more and needs
+neither a palette nor any idea what the picture is.
+
+An entry also holds more than the portrait. The picture is the first 32 tiles
+at 4 across (32x64) or the first 64 at 8 across (64x64); what follows is a
+loose set of face tiles, presumably the patches for a second expression, with
+no layout of their own that we have found. They go to a separate file rather
+than being tacked under the portrait, which is what made portrait 58 look
+banded before. The width is scored on the portrait region alone for the same
+reason - the tail dragged the measurement around.
 
 Palette indices run 0x61..0x90 across all 103 entries - 48 colours - and a
 character's palette index comes from the same record as its portrait index:
@@ -54,6 +71,66 @@ PAL_ARCHIVES = {1: 0x083D965C, 2: 0x083DD360, 0: 0x083D5A1C}
 PAL_BASE = 0x61          # palette index of colour 0
 TILE_COLS = 4            # 32 px wide
 OUT = 'assets/portraits'
+
+
+PORTRAIT_TILES = {4: 32, 8: 64}
+
+
+def detect_width(tiles, ntiles, candidates=(4, 8)):
+    """(width in tiles, {width: score}). See the module docstring."""
+    scores = {}
+    for cols in candidates:
+        n = min(ntiles, PORTRAIT_TILES[cols])
+        rows = (n + cols - 1) // cols
+        w, h = cols * 8, rows * 8
+        px = bytearray(w * h)
+        for t in range(n):
+            tx, ty = (t % cols) * 8, (t // cols) * 8
+            for py in range(8):
+                px[(ty + py) * w + tx:(ty + py) * w + tx + 8] = \
+                    tiles[t * 64 + py * 8:t * 64 + py * 8 + 8]
+        seam = seam_n = inner = inner_n = 0
+        for y in range(h - 1):
+            r, r2 = y * w, (y + 1) * w
+            for x in range(w):
+                eq = px[r + x] == px[r2 + x]
+                if y % 8 == 7:
+                    seam_n += 1
+                    seam += eq
+                else:
+                    inner_n += 1
+                    inner += eq
+        if seam_n and inner:
+            scores[cols] = (seam / seam_n) / (inner / inner_n)
+    if not scores:
+        return candidates[0], scores
+    return max(scores, key=scores.get), scores
+
+
+def interior_blank(tiles, ntiles, cols):
+    """(blank tiles with drawing on both sides of them, blank tiles).
+
+    A portrait's empty tiles belong at its margins. Empty tiles with drawing
+    both above and below, or both left and right, mean the rows have been
+    spliced wrongly: portrait 58 laid out 4 across has 14 such holes out of
+    25 empty tiles, and laid out 8 across it has 1.
+    """
+    rows = (ntiles + cols - 1) // cols
+    blank = [[True] * cols for _ in range(rows)]
+    for t in range(ntiles):
+        blank[t // cols][t % cols] = not any(tiles[t * 64:t * 64 + 64])
+    hole = tot = 0
+    for y in range(rows):
+        for x in range(cols):
+            if not blank[y][x]:
+                continue
+            tot += 1
+            if ((any(not blank[y][k] for k in range(x))
+                 and any(not blank[y][k] for k in range(x + 1, cols)))
+                    or (any(not blank[k][x] for k in range(y))
+                        and any(not blank[k][x] for k in range(y + 1, rows)))):
+                hole += 1
+    return hole, tot
 
 
 def portrait_tiles(rom, arc, i):
@@ -152,8 +229,22 @@ def main():
 
     index = []
     decoded = coloured = empty = 0
+    widths = {}
+    shaky = []
     for i in range(arc.count):
         tiles, ntiles, packed = portrait_tiles(rom, arc, i)
+        cols, scores = detect_width(tiles, ntiles)
+        widths[cols] = widths.get(cols, 0) + 1
+        top = scores.get(cols, 0)
+        rest = max([v for c, v in scores.items() if c != cols] or [0])
+        npix = min(ntiles, PORTRAIT_TILES[cols])
+        extra = ntiles - npix
+        hole, nblank = interior_blank(tiles[:npix * 64], npix, cols)
+        # A layout that is right scores near 1. Report the number rather than
+        # a verdict, and name the ones that fall short: portrait 97 does not
+        # resolve at 4 or at 8, and only the eye caught that.
+        if top < 0.8:
+            shaky.append(i)
         nz = [b for b in tiles if b]
         if not nz:
             empty += 1
@@ -165,15 +256,21 @@ def main():
             pal = pals[1].colors(rec['palette_a'])
             pal_src = {'archive': '0x%08X' % pals[1].addr,
                        'entry': rec['palette_a']}
+        head = tiles[:npix * 64]
         name = 'portrait%03d.png' % i
-        w, h, canvas = render(tiles, ntiles, None)
+        w, h, canvas = render(head, npix, None, cols=cols)
         write_png(os.path.join(out_dir, name), w, h, canvas)
         rgb_name = None
         if pal:
             coloured += 1
             rgb_name = 'portrait%03d_rgb.png' % i
-            w2, h2, c2 = render(tiles, ntiles, pal)
+            w2, h2, c2 = render(head, npix, pal, cols=cols)
             write_png(os.path.join(out_dir, rgb_name), w2, h2, c2)
+        extra_name = None
+        if extra:
+            extra_name = 'portrait%03d_extra.png' % i
+            w3, h3, c3 = render(tiles[npix * 64:], extra, pal, cols=cols)
+            write_png(os.path.join(out_dir, extra_name), w3, h3, c3)
         index.append({
             'index': i,
             'file': name,
@@ -181,6 +278,13 @@ def main():
             'packed': packed,
             'size': len(tiles),
             'tiles': ntiles,
+            'portrait_tiles': npix,
+            'extra_tiles': extra,
+            'extra_file': extra_name,
+            'tile_cols': cols,
+            'layout_score': round(top, 3),
+            'layout_score_alt': round(rest, 3),
+            'interior_blank': [hole, nblank],
             'width': w,
             'height': h,
             'index_range': [min(nz), max(nz)] if nz else None,
@@ -201,8 +305,13 @@ def main():
           % (sum(sizes), mult, len(sizes)))
     print('  palette index range over all portraits: 0x%02X..0x%02X'
           % (min(r[0] for r in ranges), max(r[1] for r in ranges)))
+    print('  tile widths chosen: %s'
+          % ', '.join('%d across: %d' % (c, n) for c, n in sorted(widths.items())))
     print('  written to %s: %d greyscale PNG, %d in colour'
           % (out_dir, decoded, coloured))
+    if shaky:
+        print('  layout scores below 0.8, so not settled (%d): %s'
+              % (len(shaky), ', '.join(str(i) for i in shaky)))
     return 0
 
 

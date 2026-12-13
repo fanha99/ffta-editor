@@ -1475,17 +1475,62 @@ leaving it a guess.
   They are compressed, not raw tiles. A per-block entropy survey calls them
   graphics-like, which is exactly the trap.
 - The portraits read as 4bpp tiles, as linear 8bpp, and as 8bpp in 16x16 OBJ
-  cells all come out scrambled. 8bpp tiles four to a row is the one that
-  works, and nothing in the ROM states that width.
+  cells all come out scrambled. 8bpp tiles is right, but the width is not one
+  number for all of them - see "Width, and the tail" - and taking the first
+  one that worked and applying it to all 103 is how portrait 58 shipped with
+  blank bands through its face.
 
 ### Layout
 
 | What | Where |
 |---|---|
 | portrait archive | `0x083E105C`, offset archive, 103 entries |
-| entry | bare `func_0800543C` stream, 8bpp tiles, 4 tiles a row |
+| entry | bare `func_0800543C` stream, 8bpp tiles |
+| picture | first 32 tiles at 4 across (32x64), or 64 at 8 across (64x64) |
+| rest of the entry | loose face tiles, layout unknown |
 | character records | `0x085273D8`, 14 bytes, `+0x0B` portrait, `+0x0C`/`+0x0D` palette |
 | palette archives | `0x083D5A1C`, `0x083D965C`, `0x083DD360`, 165 'A7' entries each |
+
+### Width, and the tail
+
+Nothing in the ROM states a portrait's width, and it is not the same for all
+of them: 98 are 4 tiles across and 5 - entries 40, 42, 52, 58 and 97 - score
+as 8. Guessing one width for all is a quiet failure. Portrait 58 laid out 4
+across comes out as a face with blank bands through it, which reads as a
+palette fault rather than a layout one, and it is what sent this back for a
+second look.
+
+So `detect_width` measures it. Halve an image's width and every row of it is
+split in two, so the row below a given row stops being its continuation, and
+the break lands exactly on the tile-row boundary. Scoring how often a pixel
+equals the pixel below it, across those boundaries against inside a tile,
+separates the two by a factor of two or more:
+
+| portrait | 4 across | 8 across |
+|---|---|---|
+| 0 | **0.85** | 0.32 |
+| 57 | **0.98** | 0.28 |
+| 58 | 0.49 | **1.00** |
+| 42 | 0.49 | **1.00** |
+
+It needs no palette and no idea what the picture is. `interior_blank` is the
+cross-check: a portrait's empty tiles belong at its margins, and portrait 58
+laid out 4 across has 14 empty tiles with drawing both above and below them,
+against 1 laid out 8 across.
+
+An entry also holds more than the portrait. The picture is the first 32 tiles
+at 4 across or the first 64 at 8; what follows - 16 to 24 tiles - is a loose
+set of face fragments, eyes and mouths, presumably the patch tiles for a
+second expression. No layout has been found for them, so they go to
+`portraitNNN_extra.png` rather than being tacked under the portrait, which is
+what made 58 look banded. The width is scored on the portrait region alone
+for the same reason: the tail dragged the measurement around.
+
+Portrait 97 does not resolve. It was tried at 4, 5, 6, 8, 10, 12, 15, 16, 20
+and 30 tiles across, in 2x2 OBJ cells, as vertical 8x32 strips, and with
+leading blank tiles to shift it; all of them band or scramble it. Entries
+whose best score is under 0.8 are named when the tool runs - 11, 16, 30, 49,
+52, 84, 97 and the empty 101 - though 52 scores poorly and still looks right.
 
 Every portrait uses palette indices `0x61`..`0x90`, 48 colours, so colour 0
 sits at index `0x61` and index 0 is transparent. The character table has 99
@@ -1605,6 +1650,9 @@ Graphics:
   tileset; 95 of 162 maps are completely clean
 - the palette of the 55 generic job portraits, which comes from a unit field
   at run time (`func_080C92F0(unit, 0x0A)`) rather than from a table
+- how the tiles after a portrait are laid out - they are face fragments, so
+  presumably a second expression, but nothing says where each one goes
+- portrait 97, which bands or scrambles at every width and grouping tried
 - unit battle sprites. The portraits are found; the sprites a unit is drawn
   with on the map are not, and no table has been traced to them yet
 
