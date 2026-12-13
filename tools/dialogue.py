@@ -16,13 +16,21 @@ that point into the middle of a message, the 0xFF padding entries - is left
 alone and keeps its original bytes, so a dump-and-rebuild with no edits must
 reproduce the ROM exactly.  `check` is that test.
 
-Edits must keep their length.  A glyph is two bytes whatever it says, so
-substituting characters one for one is free; writing a longer or shorter line
-changes every later offset in its bank and the bank offsets above it, which
-means rebuilding and relocating the archive.  That is a separate job with four
-measured obstacles - see "What the codec does not yet let you do" in
-docs/formats.md.  Until it is done this module refuses a length change rather
-than truncating quietly.
+**Edits through this module must keep their length**, and that is a property
+of `apply` here, not of the ROM any more.  A glyph is two bytes whatever it
+says, so substituting characters one for one is free and needs nothing moved;
+a longer line changes every later offset in its bank and the bank offsets
+above it.
+
+Longer lines now work - `dlgarc.py` rebuilds the archive around them,
+`build.rebuild_dialogue()` relocates it and repoints the one literal that
+finds it, and `make_mod.py dlggrow` is that running end to end with the
+result on screen.  What this module still lacks is the *editing* path for it:
+a dump-and-apply cycle that collects every changed message, rebuilds each
+affected bank once and relocates the whole archive, instead of writing
+payloads back one at a time.  Until that exists, `apply` refuses a length
+change rather than truncating quietly, and anything longer goes through
+dlgarc directly.
 """
 import os
 import re
@@ -32,21 +40,34 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ffta_lzss import compress, decompress          # noqa: E402
-from messages import _implied_count                 # noqa: E402
+from dlgarc import archive_base, bank_offsets       # noqa: E402
 import textcodec as tc                              # noqa: E402
 
 B = 0x08000000
-ARCHIVES = (('config', 0x084E8FD4, False), ('story', 0x089C1484, True))
+CONFIG = 0x084E8FD4
+
+
+def archives(rom):
+    """(label, base, two_level) for each archive, story read via its literal.
+
+    The story base is **followed, not assumed**: once the archive has been
+    relocated, 0x089C1484 holds nothing but 0xFF, and a reader that still
+    points there would report an empty archive rather than the edits it was
+    supposed to check.  This is the same rule cutscenes.archive_base() uses,
+    and it is what lets selftest.py re-read a relocated build the way the
+    game reads it.
+    """
+    return (('config', CONFIG, False), ('story', archive_base(rom), True))
 HEAD = re.compile(r'^\[(\w+) (\d+):(\d+) flags=([0-9A-Fa-f]+) comp=([01])\]$')
 
 
 def entries(rom):
     """Every unique archive entry, with the payload and where it came from."""
     out = []
-    for label, base, two in ARCHIVES:
+    for label, base, two in archives(rom):
         if two:
-            banks = [(i, base + struct.unpack_from('<I', rom, base - B + i * 4)[0])
-                     for i in range(_implied_count(rom, base, 4))]
+            banks = list(enumerate(base + o
+                                   for o in bank_offsets(rom, base)))
         else:
             banks = [(0, base)]
         for bi, bb in banks:

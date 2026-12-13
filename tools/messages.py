@@ -131,13 +131,24 @@ def render(buf):
     return ''.join(out)
 
 
-def _implied_count(rom, base, width):
+def _implied_count(rom, base, width, align=None):
     """Entry count of a self-relative offset table, from its smallest offset.
 
     Every offset must clear the table itself, so the table holds
     min(offsets) / width entries.  Walking the prefix and shrinking the bound
     as we go terminates at that count without trusting any single word.
+
+    `align` is what an offset in this table has to be a multiple of, and it
+    is **not** the same thing as the table's own entry width.  It defaulted
+    to `width`, which was wrong for the story archive's bank table: nine of
+    its 63 u32 offsets are even but not 4-aligned, because what they point at
+    is a u16 table and 2 is all the engine needs.  The walk aborted at bank
+    37 and still returned 63, because by then the bound was already the
+    minimum - the right answer by luck.  Relocate the archive so those banks
+    shift by an odd multiple of 2 and the luck runs out: the walk breaks at
+    bank 0 and reports one bank out of 63.  That is how this was found.
     """
+    align = width if align is None else align
     bound = None
     k = 0
     while k < 1 << 16:
@@ -146,7 +157,7 @@ def _implied_count(rom, base, width):
             break
         v = (struct.unpack_from('<H', rom, off)[0] if width == 2
              else struct.unpack_from('<I', rom, off)[0])
-        if v < width or v % width:
+        if v < width or v % align:
             break
         bound = v if bound is None else min(bound, v)
         if (k + 1) * width > bound:
@@ -199,8 +210,12 @@ def read_bank(rom, base, limit=None):
 
 
 def read_archive(rom, base):
-    """Two-level archive: u32 bank offsets, each bank a u16 message table."""
-    nbanks = _implied_count(rom, base, 4)
+    """Two-level archive: u32 bank offsets, each bank a u16 message table.
+
+    `align=2` because nine shipped bank offsets are even but not 4-aligned;
+    see _implied_count.
+    """
+    nbanks = _implied_count(rom, base, 4, align=2)
     banks = []
     for i in range(nbanks):
         off = struct.unpack_from('<I', rom, base - B + i * 4)[0]

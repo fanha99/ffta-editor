@@ -359,29 +359,74 @@ to the source, so it is a check on the harness, not on the codec. The codec's
 own proof is that it comes out byte-identical at all, over 1,798 messages
 decoded and re-encoded in place.
 
-### What the codec does not yet let you do
+### Writing dialogue longer than the slot it shipped in
 
 A glyph is two bytes whatever it says, so substituting characters one for one
 cannot change a length and needs nothing moved - that is what `make_mod.py
 text` does, in place, to 1,798 messages. Writing *new* dialogue is a different
-matter: a longer or shorter line changes its entry's length, every later offset
-in its bank, and the bank offsets above that. The archive has to be rebuilt and
-relocated.
+matter: a longer line changes its entry's offset, every later offset in its
+bank, and the bank offsets above that. The archive has to be rebuilt and
+relocated. `tools/dlgarc.py` does that, and `make_mod.py dlggrow` is it
+running end to end.
 
-The mechanism exists and is proven - the story archive is reached through
-exactly one literal, `0x08009A88`, confirmed to hold `0x089C1484`, and the same
-one-literal relocation is what already works for the cutscene archive. Four
-things measured here have to be handled first, and none of them is guesswork:
+**It is done, and it is on screen.** The opening line went from 63 bytes of
+payload to 117 - a third line of text the original archive had no room for -
+and the game drew it:
 
-| Obstacle | Measured |
+| | original | `dlggrow` |
+|---|---|---|
+| frame 3,600 | `What's yo` | `What's yo` (identical: the edit is later in the line) |
+| frame 3,720 | `Le` (already on the next speaker) | **`What's your problem,` / `new kid? Lost in` / `the snow, are you?`** |
+| frame 3,900 | - | hash `30dbfffb68c748ad`, which is the **original's frame 3,720** |
+
+That last row is the part worth keeping. The modded run does not merely survive
+the longer line; it reaches a state the original also reaches, bit for bit,
+180 frames later - exactly the delay a longer line of typewriter text costs.
+Nothing downstream is damaged, it is just behind.
+
+#### The four obstacles, and what each turned out to be
+
+The previous version of this section listed four measured obstacles. Three
+were real and are handled. **One was an artifact of our own misreading**, and
+that is the more useful entry:
+
+| Obstacle | What it turned out to be |
 |---|---|
-| Bank offsets are **not monotonic** | out of order at bank indices 1, 37, 42, 44, 55 |
-| A sentinel offset marks unused slots | `0xFFFF` in 65 slots |
-| Per-bank offsets are u16, so a bank cannot exceed 64 KB | largest in-bank offset is `0xFEE0` - one bank has **288 bytes of headroom** |
-| Slot indices are load-bearing | every `0x0F` operand in every script names a slot by index, so slot counts and the 1,471 duplicate slots must survive a rebuild unchanged |
+| Bank offsets are **not monotonic** (out of order at 1, 37, 42, 44, 55) | Real, and harmless once banks are packed in *address* order rather than slot order. The rebuilt table keeps every slot pointing where it did. |
+| A sentinel offset marks unused slots | Real: `0xFFFF`, 56 of them over the 54 distinct banks, and 53 banks end with one. It is copied through as the raw number it is, never recomputed as an offset. |
+| Slot indices are load-bearing | Real, and the strictest constraint here: every `0x0F` operand names a *slot*, and 1,471 of the 4,028 slots deliberately repeat an offset so two events can share a line. Slot count, slot order and slot sharing all survive a rebuild unchanged; `selftest.py` asserts that no message lands under a different index. |
+| Per-bank offsets are u16, so a bank cannot exceed 64 KB - "one bank has **288 bytes of headroom**" | **Artifact.** That 288 came from bank 61, which is reached as a message bank but is not one: read as a u16 slot table it gives 240 decode errors in its first 400 slots, and its "offsets" are plainly u32 values whose high half counts 3, 3, 3, 4, 4 as you walk it. The largest offset in a bank that *does* decode is bank 1's `0x4104`, so a real message bank has about **48 KB of headroom**, not 288 bytes. |
 
-Until that is done and boot-tested, edits must keep their length, and
-`dialogue.py` says so rather than silently truncating.
+Bank 61 is why `dlgarc.rebuild()` copies banks **verbatim by default** and only
+takes one apart when something inside it changes. A structure nobody has
+decoded must not be re-serialised - and it does not need to be, because its
+offsets are relative to its own base, so moving the bytes is enough.
+
+#### Two more things the shipped ROM does that our readers did not allow
+
+Both were found by relocating, not by reading:
+
+**Nine bank offsets are even but not 4-aligned** (`0x252EE`, `0x2560E`,
+`0x256C2`, `0x2839A`, `0x29F8E`, `0x2AADE`, `0x2BA36`, `0x2C632`, `0x2DAFE`).
+`_implied_count()` required every offset to be a multiple of the table's entry
+width, so it aborted at bank 37 - and still returned 63, because by then the
+bound was already the minimum. **The right answer by luck.** Relocate the
+archive so those banks shift by an odd multiple of 2 and the luck runs out:
+the walk breaks at bank 0 and reports one bank out of 63. The engine never
+cared; it loads the offset as a u32 from the table, which *is* aligned, and
+what the offset points at only needs u16 alignment. `_implied_count` now takes
+`align` separately from `width`.
+
+The order that happened in is worth recording. The relocated images had
+**already booted and played correctly** when our own reader declared the
+archive broken. The emulator was right and the reader was wrong, which is the
+opposite of the usual direction and the reason this was caught at all.
+
+**The top-level count cannot use slot 0.** Inside a bank, slot 0 is the lowest
+offset, so `u16[bank] / 2` is the slot count. At the top level slot 0 is bank
+0, which sits at `+0x30974`, two thirds of the way in - taking the same
+shortcut gives **49,757 bank slots** instead of 63. The count has to come from
+the smallest offset, which means walking the table.
 
 ### The font
 
@@ -880,9 +925,14 @@ and confirms the refusal.
 so the 41% of the archive past each first `0x02` survives, and the 31 extents
 whose walk desynchronises come back verbatim rather than being "fixed".
 
-**A length change is refused, not relocated.** Scripts are sized by distance to
-the next pointer, so growing one would need the archive moved. `apply` says so
-and stops.
+**`scriptasm apply` refuses a length change** - it writes extents back where
+they sit, and scripts are sized by distance to the next pointer. That is now a
+limit of this one command rather than of the ROM: `make_mod.py scriptgrow0`
+makes all 233 scripts 16 bytes longer, relocates the archive and wipes the
+original, and the game plays byte-for-byte identically. What the assembler
+still lacks is the path that joins the two - an `apply` that notices a length
+change and rebuilds the whole archive instead of stopping. See "Growth: both
+archives, boot-tested".
 
 What it looks like - the opening snowball fight, group 1 script 0:
 
@@ -1065,6 +1115,42 @@ offset inside them is relative to their own base, so the archive can be rebuilt
 anywhere and hooked up by patching one pointer. The two fixed-stride tables are
 referenced from dozens of places, but their records never change size, so there
 is no reason to move them.
+
+### Growth: both archives, boot-tested
+
+"One literal" is a claim about the ROM, and a claim like that is cheap until
+something tries to break it. Six images do. Each is paired with a control,
+because a relocation that is simply *ignored* boots and plays perfectly:
+
+| image | what it does | result |
+|---|---|---|
+| `dlgwreck` | **control**: dialogue archive wiped to `0xFF` where it sits, nothing relocated | **Frozen.** Hash `14059137404eb42f` at 3,600 *and* 9,000 - the same frame twice. The scene sets up, the portrait appears, and then nothing: no bubble, ever. PC sits in `0x08012Axx` instead of the idle loop. The archive is unquestionably live in these frames. |
+| `dlgnull` | relocated and repointed, original left intact | matches the original at both checkpoints |
+| `dlgmoved` | relocated and repointed, **original wiped**, no text changed | **matches the original at both checkpoints.** With the original gone, the repointed literal is the only path to a single line of text, and the game plays frame for frame as it shipped. |
+| `dlggrow` | the same, plus the opening line grown 63 -> 117 bytes | boots, draws the longer three-line bubble, and reaches the original's frame 3,720 state at its own frame 3,900 |
+| `scriptgrow0` | every one of 233 script extents 16 bytes longer, archive relocated, **original wiped** | **identical hash at both checkpoints.** 3,728 bytes of new script space, every offset at both levels recomputed, and behaviour is byte-exact. |
+| `scriptgrow` | the opening script with eight `wait 255` prepended, same relocation and wipe | differs at both checkpoints - the scene visibly lags, which is what proves the *grown* copy is the one executing |
+
+`dlgwreck` is the one that gives the rest their meaning. Without it,
+`dlgmoved` matching the original is equally consistent with "the relocation is
+exact" and "nothing read the archive during these frames". It froze, so the
+second reading is out.
+
+#### Where it is safe to make a script longer
+
+Appending and prepending are both safe; inserting in the middle is not, and
+the reason is the same in all three cases. Opcode `0x00`'s target is
+`length + i16(operand)` measured **from the instruction itself**:
+
+- *Appending* moves nothing, so no operand changes meaning. `scriptgrow0`
+  appends `0x02` - the opcode whose handler ends a script - rather than `0xFF`
+  filler, because 31 of 213 scripts walk off their own end under our reading,
+  and landing on an end is the benign version of that.
+- *Prepending* moves the whole body by a constant, so every distance inside it
+  is unchanged. This is where new content goes until there is an operand
+  relocation pass.
+- *Inserting in the middle* breaks every jump that spans the insertion point.
+  Nothing in this project does it yet.
 
 ### Free space
 

@@ -69,6 +69,35 @@ reaches the screen: doubling the opening script's waits makes frame 3,600 draw
 message in the ROM, decoded to text and encoded back, compared byte for byte,
 plus twelve negative controls that must fail.
 
+### Writing content that is longer than the original
+
+Everything above edits in place. To write a line, or a scene, that does not
+fit where the old one sat, the archive holding it has to be rebuilt somewhere
+with room and hooked up again - which works because each of these archives is
+reached through exactly one pointer literal, and every offset inside it is
+relative to its own base.
+
+```sh
+python tools/dlgarc.py "path/to/rom.gba"          # structure + self-proof
+python tools/make_mod.py "path/to/rom.gba" build dlgwreck dlgmoved dlggrow
+python tools/boot_test.py "path/to/rom.gba" build --demo --sav build/blank.sav \
+       --frames 3720 --frames 9000
+```
+
+**This is done and it is on screen.** The opening line grew from 63 bytes to
+117 - a third line of text the original had no room for - and the game drew
+it. The whole cutscene archive took 3,728 bytes of new script space across all
+233 scripts and played byte-for-byte identically. In both cases the original
+archive was **wiped to `0xFF` first**, so the relocated copy is the only one
+that could have been read.
+
+The control is the part that makes those claims mean anything. `dlgwreck`
+wipes the dialogue archive without relocating it: the game freezes mid-scene
+with the portrait up and no bubble, the same frame at 3,600 and at 9,000. The
+archive is therefore live in exactly the frames the other images are judged
+in, so `dlgmoved` matching the original cannot be explained by nothing having
+read it.
+
 To actually run one, you need [gba-recomp](https://github.com/)'s CLI - its
 `recomp frames` boots an image headlessly and prints a frame hash plus boot
 diagnostics:
@@ -135,6 +164,7 @@ the ROM each fact came from.
 | `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
 | `scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
 | `script_roundtrip.py` | **write side** - proves the assembler over every extent |
+| `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out
@@ -158,6 +188,27 @@ magenta fringe along each map's border, because palette 3's colour 0 really is
 layers, as on the hardware. Note the resolve-rate check in `extract_all.py`
 stayed green throughout at 99.781%: it reads the tilemap buffer, not the
 picture, so it could never have caught this.
+
+**Publishing an obstacle that was our own misreading.** The dialogue archive's
+documented blockers included "per-bank offsets are u16, so a bank cannot exceed
+64 KB - one bank has **288 bytes of headroom**". That 288 came from bank 61,
+which is reached as a message bank but is not one: read as a u16 slot table it
+yields 240 decode errors in its first 400 slots, and its "offsets" are plainly
+u32 values whose high half counts 3, 3, 3, 4, 4 as you walk it. The largest
+offset in a bank that *does* decode is `0x4104`, so a real bank has about 48 KB
+of headroom. A measured number is not a checked one, and this one had been
+sitting in the docs as a reason not to attempt the work.
+
+**Writing a reader stricter than the ROM.** `_implied_count()` required every
+offset in a self-relative table to be a multiple of the table's entry width.
+Nine of the story archive's 63 bank offsets are even but not 4-aligned, so the
+walk aborted at bank 37 - and still returned 63, because by then it had already
+recorded the minimum. The right answer by luck. Relocating the archive shifts
+those banks by an odd multiple of 2, the luck runs out, and the walk reports
+one bank instead of 63. What makes this one worth recording is the order it
+happened in: the relocated images had **already booted and played correctly**
+when our reader declared them broken. The emulator was right and the tool was
+wrong.
 
 **Assuming assets are BIOS LZ77.** The obvious first guess - scan for the `0x10`
 header - found **0 of 174** candidate segments. Tile graphics use FFTA's own

@@ -57,9 +57,15 @@ What is verified, and what is not
 `RomBuilder.patch()` builds the patch, applies it to the source, and compares
 byte for byte; it raises rather than return an unverified patch.  `selftest()`
 additionally re-reads the modified ROM with the same readers that validated the
-original and confirms the edits come back.  **None of this has been run on
-hardware or in an emulator.**  Round-tripping through our own decoders says the
-structures are consistent; it does not prove the game accepts them.
+original and confirms the edits come back.
+
+That is consistency, not acceptance, and the two came apart once in a way
+worth remembering: a relocated dialogue archive **booted and played correctly**
+while our own reader reported it as one bank out of 63.  The reader was wrong
+(see _implied_count), but it could as easily have been the other way round.
+So the structures here are additionally boot-tested headlessly, each against a
+control that wipes what it relocated - `tools/boot_test.py`, and "Growth: both
+archives, boot-tested" in docs/formats.md.  **Not tested on hardware.**
 """
 import hashlib
 import struct
@@ -275,6 +281,45 @@ class RomBuilder:
         self.repoint(literal, addr, expect=base)
         self.log.append(('archive', which, addr, len(archive)))
         return addr
+
+    def rebuild_dialogue(self, edits=None, wipe=False):
+        """Relocate the story dialogue archive, with messages of any length.
+
+        This is the one that lifts the length ceiling on dialogue.  Writing a
+        longer line changes its entry's offset, every later offset in its
+        bank, and the bank offsets above that - so the archive is taken apart,
+        re-packed around the new payload, dropped in free space, and found
+        through the single literal 0x08009A88.
+
+        `edits` is {(bank_slot, entry_slot): entry_bytes}, the flags word
+        included, of any length.  Banks nobody edits are copied verbatim
+        rather than rebuilt: bank 61 is reached as a message bank but is not
+        one, and a structure nobody has decoded must not be re-serialised.
+        See dlgarc.py.
+
+        `wipe` fills the original archive with 0xFF afterwards.  That is a
+        control, not housekeeping: with the original still readable, a wrong
+        repoint boots and plays identically, so the relocation would prove
+        nothing.  Wiping makes the repointed literal the only path to a line
+        of text.
+
+        Returns (new base address, report).
+        """
+        import dlgarc
+        base, literal = RELOCATABLE['dialogue']
+        if self.u32(literal) != base:
+            raise AssertionError(
+                "the dialogue literal at 0x%08X holds 0x%08X, not 0x%08X"
+                % (literal, self.u32(literal), base))
+        block, rep = dlgarc.rebuild(self.src, base, dlgarc.END, edits)
+        addr = self.alloc(block, align=4)
+        self.repoint(literal, addr, expect=base)
+        if wipe:
+            self.buf[base - B:dlgarc.END - B] = b'\xFF' * (dlgarc.END - base)
+            self.log.append(('wipe', base, dlgarc.END - base))
+        rep['base'] = addr
+        self.log.append(('dialogue', addr, len(block), rep['grew']))
+        return addr, rep
 
     # ------------------------------------------------------------- resources
 

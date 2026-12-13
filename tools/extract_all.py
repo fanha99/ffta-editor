@@ -344,6 +344,42 @@ def main(rom_path):
           f" {kinds['raw']} loose bytes) -> assets/scripts/cutscenes.txt")
     results['scriptasm'] = (len(uniq), kinds['named'])
 
+    stage(13, "dialogue archive: take it apart and pack it back")
+    import dlgarc
+    dbase = dlgarc.archive_base(rom)
+    check("the literal 0x08009A88 still points at the archive",
+          '0x%08X' % dbase, '0x%08X' % dlgarc.BASE)
+    top = dlgarc.bank_offsets(rom, dbase)
+    bl = dlgarc.banks(rom, dbase)
+    check("bank slots", len(top), 63)
+    check("distinct banks behind them", len(bl), 54)
+    check("bank offsets that are even but not 4-aligned",
+          sum(1 for o in top if o % 4), 9)
+    eslots = edup = esent = 0
+    for _, blob in bl:
+        sl, _ = dlgarc.entries(blob)
+        eslots += len(sl)
+        edup += len(sl) - len(set(sl))
+        esent += sum(1 for s in sl if s == dlgarc.SENTINEL)
+    check("entry slots", eslots, 4028)
+    check("entry slots repeating an offset", edup, 1471)
+    check("unused slots marked 0xFFFF", esent, 56)
+    block, rep = dlgarc.rebuild(rom, dbase)
+    check("an unedited rebuild differs from the original by",
+          sum(1 for a, c in zip(block, dlgarc.verbatim(rom, dbase)) if a != c), 0)
+    check("bytes an unedited rebuild produces", len(block), 361708)
+    # a longer entry must move every later offset and nothing earlier
+    sl, ent = dlgarc.entries(dict(bl)[top[1]])
+    grown, _ = dlgarc.rebuild(rom, dbase,
+                              edits={(1, 5): ent[sl[5]] + b'\x80\xb0' * 8})
+    check("16 bytes added grow the archive by", len(grown) - len(block), 16)
+    newtop = [struct.unpack_from('<I', grown, i * 4)[0] for i in range(len(top))]
+    check("banks that shifted by anything other than 0 or 16",
+          sum(1 for n, o in zip(newtop, top) if n - o not in (0, 16)), 0)
+    print(f"    {len(top)} bank slots over {len(bl)} banks, {eslots} entry"
+          f" slots; rebuild is byte-exact and grows only where asked")
+    results['dlgarc'] = (len(top), len(bl), eslots)
+
     print("\n" + "=" * 62)
     if failures:
         print(f"FINISHED WITH {len(failures)} DIVERGENCE(S) from the known-good run:")

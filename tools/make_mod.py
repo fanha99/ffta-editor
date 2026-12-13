@@ -53,6 +53,36 @@ that is the failure: if the dialogue really changed, the screen must change.
             move.  A frame hash equal to the original's here means the edit
             never reached the screen, and proves nothing.
 
+Growth: the images that lift the fixed-length ceiling
+-----------------------------------------------------
+Everything above edits in place or relocates the same bytes.  Neither writes
+anything *longer* than the original, which is the one thing a new campaign
+needs.  These four do, and each one is paired with a control:
+
+  scriptgrow0  every script extent 16 bytes longer, the archive relocated and
+               the original wiped.  The added bytes are inert, so the game
+               must play exactly as it shipped - a matching frame hash here
+               means 233 scripts grew, every offset at both levels was
+               recomputed, and the result is byte-exact behaviour.
+  scriptgrow   the opening script with eight `wait 255` instructions
+               prepended, same relocation and wipe.  Prepending is the safe
+               place to insert: jump operands are relative to their own
+               instruction, so shifting a whole script body keeps every
+               internal jump correct.  The opening must now visibly lag,
+               which is what proves the *grown* copy is the one running.
+  dlgnull      the dialogue archive relocated and repointed, nothing else.
+  dlgwreck     CONTROL: the dialogue archive wiped where it sits, nothing
+               relocated.  If this still draws the opening dialogue, the
+               archive is not read in the frames observed and none of the
+               three below proves anything.
+  dlgmoved     relocated *and* the original wiped, messages unchanged.  The
+               decisive control: the only path to a line of text is the
+               repointed literal, so matching the original frame for frame
+               means the relocation is exact.
+  dlggrow      the same, plus the opening line rewritten **longer than its
+               slot** - 63 bytes of payload to 117.  This is the deliverable:
+               new dialogue of a length the original archive could not hold.
+
 Run:  python tools/make_mod.py "path/to/rom.gba" OUTDIR [variant ...]
 
 Writes OUTDIR/<variant>.gba and, for each one that differs, OUTDIR/<variant>.bps
@@ -62,6 +92,7 @@ never written to.
 import hashlib
 import os
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,6 +103,7 @@ from cutscenes import ARCHIVE_END, opcode_lengths, raw_scripts
 from dialogue import entries as message_entries
 import textcodec as tc
 
+B = 0x08000000
 ENC = 20
 ENC_NEW_MAP = 51        # encounter 20 ships as map 7; 51 is a real change
 GROUP, SCRIPT = 4, 0
@@ -79,7 +111,9 @@ SCRIPT_NEW_MAP = 7      # that script's opcode 0x0C ships as 0 ("no map")
 NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
 
 ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
-         'textnull', 'text', 'scriptnull', 'script']
+         'textnull', 'text', 'scriptnull', 'script',
+         'scriptgrow0', 'scriptgrow',
+         'dlgnull', 'dlgwreck', 'dlgmoved', 'dlggrow']
 
 # The opening snowball fight: group 1 script 0, and what the 3,600-frame
 # checkpoint is looking at.  Editing anything else would be invisible there.
@@ -234,10 +268,116 @@ def _rescript(b, rom, edit):
     return total, changed
 
 
+# --------------------------------------------------------------- growth
+
+GROW_PAD = 16               # inert bytes appended to every script extent
+GROW_WAITS = 8              # `wait 255` instructions prepended to the opening
+WAIT_OP, END_OP = 0x15, 0x02
+
+DLG_BANK, DLG_SLOT = 1, 5
+DLG_OLD = "What's your problem,@nnew kid?@a@c@0"
+DLG_NEW = ("What's your problem,@nnew kid? Lost in@nthe snow, are you?"
+           "@a@c@0")
+
+
+def _grow_archive(b, rom, prepend_waits):
+    """Rebuild the cutscene archive with every script longer than it was.
+
+    Two ways to make a script longer, and only one of them is safe without a
+    relocation pass over its operands:
+
+    *Appending* cannot disturb anything - no instruction moves, so no jump
+    operand changes meaning.  The bytes are `0x02`, the opcode whose handler
+    ends a script, rather than `0xFF` filler: 31 of 213 scripts walk off their
+    own end under our reading, and where that happens it used to land in the
+    next script's bytes.  Landing on an end is the benign version of that.
+
+    *Prepending* is safe too, and for a reason worth stating: opcode 0x00's
+    target is `length + i16(operand)` measured from the instruction itself, so
+    moving an entire script body leaves every distance inside it unchanged.
+    Inserting in the *middle* is what would need operand fix-ups, and this
+    does not do that.
+    """
+    raw = raw_scripts(rom)
+    groups = [[] for _ in range(max(r['group'] for r in raw))]
+    added = 0
+    for r in raw:
+        body = bytearray(r['bytes'])
+        if prepend_waits and r['addr'] == OPENING:
+            body[0:0] = bytes([WAIT_OP, 0xFF]) * GROW_WAITS
+            added += 2 * GROW_WAITS
+        body += bytes([END_OP]) * GROW_PAD
+        added += GROW_PAD
+        groups[r['group'] - 1].append(bytes(body))
+    at = b.rebuild_two_level('cutscenes', groups, width=4)
+    return at, added
+
+
+def _longer_line(rom):
+    """The opening line re-encoded longer than the slot it shipped in."""
+    e = next((x for x in message_entries(rom)
+              if x['archive'] == 'story' and x['bank'] == DLG_BANK
+              and x['index'] == DLG_SLOT), None)
+    if e is None:
+        raise SystemExit('story %d:%d not found' % (DLG_BANK, DLG_SLOT))
+    if e['fmt'] or e['compressed']:
+        raise SystemExit('story %d:%d is format %d comp %d; this edit needs an'
+                         ' uncompressed format-0 entry'
+                         % (DLG_BANK, DLG_SLOT, e['fmt'], e['compressed']))
+    was = tc.render_tokens(tc.scan(e['payload'])[0])
+    if was != DLG_OLD:
+        raise SystemExit('story %d:%d reads %r, not the line this edit was '
+                         'written against' % (DLG_BANK, DLG_SLOT, was))
+    raw = tc.loads(DLG_NEW)
+    if len(raw) <= len(e['payload']):
+        raise SystemExit('the replacement is %d bytes and the original %d - '
+                         'it has to be longer or it proves nothing'
+                         % (len(raw), len(e['payload'])))
+    return (struct.pack('<H', e['flags']) + raw, len(e['payload']), len(raw))
+
+
 def build(rom, variant):
     """Return (image_bytes, notes) for one rung of the ladder."""
     b = RomBuilder(rom)
     notes = []
+    if variant.startswith('dlg'):
+        edits = None
+        if variant == 'dlggrow':
+            entry, was, now = _longer_line(rom)
+            edits = {(DLG_BANK, DLG_SLOT): entry}
+            notes.append('story %d:%d payload %d -> %d bytes: %r'
+                         % (DLG_BANK, DLG_SLOT, was, now, DLG_NEW))
+        if variant == 'dlgwreck':
+            import dlgarc
+            base = dlgarc.BASE
+            b.buf[base - B:dlgarc.END - B] = b'\xFF' * (dlgarc.END - base)
+            notes.append('CONTROL: dialogue archive at 0x%08X wiped (%d '
+                         'bytes), nothing relocated'
+                         % (base, dlgarc.END - base))
+            return b.result(), notes
+        at, rep = b.rebuild_dialogue(edits, wipe=variant in ('dlgmoved',
+                                                            'dlggrow'))
+        notes.append('dialogue archive rebuilt at 0x%08X (%d bytes, %+d), '
+                     'literal 0x08009A88 repointed'
+                     % (at, rep['size'], rep['grew']))
+        notes.append('%d bank slot(s) over %d distinct bank(s); %d rebuilt, '
+                     'the rest copied verbatim'
+                     % (rep['bank_slots'], rep['banks'], len(rep['rebuilt'])))
+        if variant in ('dlgmoved', 'dlggrow'):
+            notes.append('CONTROL: the original archive is wiped, so the '
+                         'repointed literal is the only path to any text')
+        return b.result(), notes
+    if variant in ('scriptgrow', 'scriptgrow0'):
+        at, added = _grow_archive(b, rom, prepend_waits=variant == 'scriptgrow')
+        b.write(ARCHIVE, b'\xFF' * (ARCHIVE_END - ARCHIVE))
+        notes.append('cutscene archive rebuilt at 0x%08X, %d byte(s) of new '
+                     'script space, literal repointed' % (at, added))
+        notes.append('CONTROL: the original archive at 0x%08X is wiped'
+                     % ARCHIVE)
+        if variant == 'scriptgrow':
+            notes.append('the opening script carries %d extra `wait 255`, so '
+                         'the scene must lag' % GROW_WAITS)
+        return b.result(), notes
     if variant in ('scriptnull', 'script'):
         n, c = _rescript(b, rom, variant == 'script')
         notes.append('%d script extent(s) re-assembled, %d changed' % (n, c))

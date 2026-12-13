@@ -20,6 +20,7 @@ patch that passes here is not known to boot - use tools/boot_test.py for
 that, and read its note on controls before trusting a green result.
 """
 import os
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -27,14 +28,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build import RomBuilder
 from cutscenes import (read_archive, archive_base, opcode_lengths,
                        raw_scripts)
+from dialogue import editable
+from dlgarc import archive_base as dlg_base
 from encounters import read_encounters, check_layout
 from patch import apply_bps, apply_ips
+import textcodec as tc
 
 ENC = 20            # the encounter we retarget
 NEW_MAP = 51        # it ships as map 7, so 7 would assert nothing
 GROUP, SCRIPT = 4, 0
 SCRIPT_NEW_MAP = 7  # that script's opcode 0x0C ships as 0
 NEW_MESSAGE = 5
+DLG_BANK, DLG_SLOT = 1, 5           # the opening line, uncompressed format 0
+DLG_NEW = ("What's your problem,@nnew kid? Lost in@nthe snow, are you?"
+           "@a@c@0")
 
 
 def main(path):
@@ -103,6 +110,28 @@ def main(path):
     addr = b.rebuild_two_level('cutscenes',
                                [[bytes(x) for x in g] for g in groups], width=4)
     print('    archive rebuilt at 0x%08X, literal 0x081223C0 repointed' % addr)
+
+    print('\n[3b] rebuild and relocate the dialogue archive, with a LONGER line')
+    before_msgs = {(e['archive'], e['bank'], e['index']): e['text']
+                   for e in editable(rom)}
+    src = next(e for e in editable(rom) if e['archive'] == 'story'
+               and e['bank'] == DLG_BANK and e['index'] == DLG_SLOT)
+    newraw = tc.loads(DLG_NEW)
+    check('the replacement line is longer than the one that shipped',
+          len(newraw) > len(src['payload']), True)
+    dlg_at, rep = b.rebuild_dialogue(
+        {(DLG_BANK, DLG_SLOT): struct.pack('<H', src['flags']) + newraw},
+        wipe=True)
+    print('    story %d:%d payload %d -> %d bytes'
+          % (DLG_BANK, DLG_SLOT, len(src['payload']), len(newraw)))
+    print('    archive rebuilt at 0x%08X (%d bytes, %+d), literal 0x08009A88 '
+          'repointed' % (dlg_at, rep['size'], rep['grew']))
+    print('    %d bank slot(s) over %d distinct bank(s); %d rebuilt'
+          % (rep['bank_slots'], rep['banks'], len(rep['rebuilt'])))
+    check('the archive grew by exactly what the line gained',
+          rep['grew'], len(newraw) - len(src['payload']))
+    print('    the original archive is wiped, so nothing can read it by '
+          'accident')
     print('    %s' % b.summary())
 
     print('\n[4] emit patches (each one is applied back and compared)')
@@ -158,6 +187,24 @@ def main(path):
     check('event directory still agrees with the walk',
           [(e['group'], e['script']) for e in arc2['events']],
           [(s['group'], s['script']) for s in arc2['scripts']])
+
+    print('\n[6] read the relocated dialogue archive back, through its literal')
+    check('dialogue base followed from the literal', dlg_base(new), dlg_at)
+    after_msgs = {(e['archive'], e['bank'], e['index']): e['text']
+                  for e in editable(new)}
+    check('every message still readable', len(after_msgs), len(before_msgs))
+    check('the edited line reads back as written',
+          after_msgs.get(('story', DLG_BANK, DLG_SLOT)), DLG_NEW)
+    moved_text = {k for k in before_msgs
+                  if before_msgs[k] != after_msgs.get(k)}
+    check('exactly one message changed', moved_text,
+          {('story', DLG_BANK, DLG_SLOT)})
+    # The slot a script names must still point at the same line. Growth moves
+    # every later entry in the bank, so this is the check that would catch an
+    # off-by-one in the offset table - and it is slot *indices*, not
+    # addresses, that every 0x0F operand in the archive depends on.
+    check('no message landed under a different slot index',
+          sorted(after_msgs), sorted(before_msgs))
 
     print('\n' + '=' * 64)
     if fail:
