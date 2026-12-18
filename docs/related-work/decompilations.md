@@ -24,9 +24,8 @@ bytes (needs agbcc), and the codecs were not run as round trips.
 Use it for:
 
 - looking up a routine by address (start here);
-- **new music**: `tools/mp2k_track_assets.py` defines the track event widths from
-  the retail dispatcher. Its event parser ran over the 1,610 distinct track
-  pointers in the song table without error (a weak check: it rejects little);
+- track events: done in [audio](../formats/audio.md#track-events);
+  `tools/mp2k_track_assets.py` can also re-encode a track;
 - **write sprites and tiles**: `tools/indexed_graphics_codec.py`, not yet
   compared with our formats.
 
@@ -39,8 +38,8 @@ the battle AI. Only 173 functions matched, so its value is the documents.
 | Document | What it gives |
 |---|---|
 | `docs/mission-data.md` | mission fields, mission index `0x08563A70` |
-| `docs/ai-findings.md`, `ai-case-rules.md`, `ability-table.md`, `turn-order.md` | enemy AI, a gap in our [status](../status.md) |
-| `docs/unit-struct.md`, `unit-flags.md` | unit struct stats, status effect bits |
+| `docs/ai-findings.md`, `ai-case-rules.md`, `ability-table.md`, `turn-order.md` | enemy AI detail beyond [battle engine](../formats/battle-engine.md) |
+| `docs/unit-struct.md`, `unit-flags.md` | remaining unit struct stats (status bits are merged) |
 | `docs/job-table.md`, `item-table.md` | second opinion on [game data](../formats/game-data.md) |
 | `docs/map-data.md`, `tools/map_data.py` | packed-block redirects and re-compression (for **new map slot data**) |
 

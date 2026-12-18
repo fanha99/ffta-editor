@@ -146,6 +146,19 @@ Decoded with `tools/specials.py`.
 | `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
 | `08009CE0` | sets story flags 0x256 / 0x257 when the first clan unit or index 8 is down | unit state | guessed |
 
+## Status, turns, AI
+
+Details: [battle engine](formats/battle-engine.md).
+
+| Routine | Does | |
+|---|---|---|
+| `0809DF7C` | charges CT for every unit | read |
+| `0812E368` | effective speed (Haste, Slow, Speed down) | read |
+| `0812F1DC` | AI percent roll | read |
+| `08131C58` | clears duration counters whose status bit is off | read |
+| `080CDD1C`..`080CE380` | status bit setters | read |
+| `080C32C0` | AI ability evaluator, 92 cases | partly |
+
 ## Laws, judges, law cards
 
 Decoded with `tools/laws.py`.

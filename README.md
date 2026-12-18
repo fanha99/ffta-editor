@@ -55,6 +55,7 @@ To edit dialogue, scripts and data, dump, change, apply:
 python tools/dialogue.py  dump "path/to/rom.gba" assets/text/dialogue.txt
 python tools/scriptasm.py "path/to/rom.gba" dump
 python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
+python tools/tracks.py    "path/to/rom.gba"
 python tools/stats.py     "path/to/rom.gba" dump  assets/stats
 python tools/stats.py     "path/to/rom.gba" apply assets/stats build/mod.gba
 python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
@@ -112,7 +113,8 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 `docs/related-work.md` covers the other projects in this space - the matching
 decompilation we read for facts, the recompiler we test with, the PC port that
 already exists, and the public wiki - with what each one does and does not
-cover, and the licence position on each.
+cover, and the licence position on each, in topic files under
+`docs/related-work/`.
 
 `docs/formats.md` indexes the notes in `docs/formats/`, which document every format, with the address and the function in
 the ROM each fact came from.
@@ -145,6 +147,7 @@ the ROM each fact came from.
 | `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
 | `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
 | `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
+| `tracks.py` | MP2K track events of any song (read only) |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
 | `tests/text_roundtrip.py` | **write side** - proves the codec over the whole corpus |

@@ -3,7 +3,7 @@
 [All formats](../formats.md)
 
 Code: `tools/audio.py` (samples and `assets/audio/index.json`),
-`tools/songmap.py` (`songmap.json`).
+`tools/songmap.py` (`songmap.json`), `tools/tracks.py` (track events).
 
 ## MP2K audio
 
@@ -93,7 +93,33 @@ so moving a sound effect means fixing the mode byte too.
 Unknown: what else the mode byte means; what `func_08121D80` (also called by
 `0x4B`) does. Fanfares are started from compiled code, not scripts.
 
+## Track events
+
+`tools/tracks.py <rom> [song]` decodes them; all 454 songs (1,610 distinct
+tracks) decode. Standard MP2K:
+
+| Byte | Command | Operands |
+|---|---|---|
+| `80..B0` | wait 0..96 clocks | |
+| `B1` | end of track | |
+| `B2`, `B3` | goto, call pattern | u32 address |
+| `B4` | return from pattern | |
+| `B5` | repeat | u8 count, u32 address |
+| `B9` | memory access | 3 bytes |
+| `BA..C5`, `C8` | priority, tempo, key shift, voice, volume, pan, bend, bend range, LFO speed and delay, mod, mod type, tune | 1 byte |
+| `CD` | extended | 2 bytes |
+| `CE` | note off | optional key |
+| `CF` | tie | optional key, velocity |
+| `D0..FF` | note of 1..96 clocks | optional key, velocity, gate |
+
+An operand is a byte below `0x80`. A byte below `0x80` where a command is
+expected repeats the last command `>= 0xBD`.
+
+A song's tracks are stored back to back, then its header on a 4-byte boundary;
+446 songs fit exactly, and the other 8 have a spare `B1`, padding, or (402, 443)
+a track no header points at.
+
 ### What this does not do
 
-No track events: no MIDI and no rebuilding. To choose music, use `index.json`
-and `songmap.json`.
+No MIDI import or export and no writing: new music still needs an encoder. To
+choose among existing songs use `index.json` and `songmap.json`.

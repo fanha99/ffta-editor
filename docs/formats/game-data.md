@@ -40,7 +40,10 @@ Ability record (getter `func_080CCD50(id, selector)`):
 
 Flags: bit 0 may target self; 7 reflectable; 9 usable while silenced; 11 blue magic;
 13 usable while confused; 16 thrown item; 18 physical (weapon attack/defence instead of magic).
-Bits 5, 6, 8, 10, 12, 14, 15, 17, 19, 20 are read by code but not named. Bits 1-4 are never set.
+Bits 5, 6, 8, 10, 12, 14, 15, 17, 19, 20 are read by code. Public names, as listed by
+charlie-troy (membership is plausible, readers not checked): 5 offensive, 6 ignores reaction,
+8 usable with Doublecast, 10 Beastmaster, 12 blocked by Cover, 14 stealable, 15 Return Magic,
+17 triggers Absorb MP, 19 Morpher. Bit 20 is unnamed. Bits 1-4 are never set.
 
 Effect record: `{target condition, routine, hit formula, power formula}`, each an index into a
 function table above. A routine record is `{u32 code, u8 stat (0 none/status, 1 HP, 2 MP, ...),
@@ -250,7 +253,7 @@ next one starts. Field boundaries come from the getter `func_080CE4DC`
 | +0x3D | mission item that makes it fail | `080CF310` |
 | +0x3E | fee / 200 | `080CEC78` |
 | +0x3F, +0x40 | wait before it returns, after success / failure | `080D1E70` |
-| +0x41 u16 | flags: 1 listed first, 8 repeatable, 0x10 / 0x20 item 1 / 2 is consumed, 0x400 not listed | `080CFCD0`, `080CF118`, `080D0590` |
+| +0x41 u16 | flags: 1 listed first, 4 may be cancelled (charlie-troy), 8 repeatable, 0x10 / 0x20 item 1 / 2 is consumed, 0x40 / 0x80 item reward 1 / 2 shown as `????`, 0x100 / 0x200 the same for law card 1 / 2, 0x400 not listed | `080CFCD0`, `080CF118`, `080D0590` |
 | +0x43 u16 | score a dispatched unit has to beat | `080CF310` |
 | +0x45 | **record of the 12-byte table `0x08563A70`**, whose +2 is the encounter | `080D0B48`, `08019758` |
 
@@ -266,6 +269,10 @@ Not established: +0x02 bits 6..11 (1..30 on 53 missions, no reader found).
 The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
 successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first
 the chance in 256).
+
+## Status, turns, AI
+
+See [battle engine](battle-engine.md).
 
 ## Special units (named characters)
 

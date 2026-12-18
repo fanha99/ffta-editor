@@ -6,7 +6,7 @@ Formats: docs/formats/audio.md.
 Samples are written as WAV with the sign flipped, because 8-bit WAV is
 unsigned and 8-bit GBA PCM is signed. Nothing resamples: the rate in the WAV
 header is the ROM's own pitch/1024, so a player reproduces the pitch the
-driver would at base_key. Track events are not decoded.
+driver would at base_key. Track events: tracks.py.
 """
 import json
 import os

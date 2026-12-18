@@ -20,7 +20,7 @@ tested on hardware or past about 9,000 frames; no campaign-length playthrough.
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | read only | `portraits.py`, `sprites.py`, `icons.py` | [graphics](formats/graphics.md) |
-| Audio | read only: 454 songs, script ids are song-table slots | `audio.py`, `songmap.py` | [audio](formats/audio.md) |
+| Audio | read only: 454 songs and their track events, script ids are song-table slots | `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create | `savefile.py` | [save](formats/save.md) |
 
 ## To do
@@ -37,8 +37,8 @@ Roughly by how much each blocks a campaign.
 | Bank 61 | a directory of 26 message banks; `messages.py` does not read it that way | [text](formats/text.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
 | Recruitment, clan skills | story-character joins and skill effects not traced | [game data](formats/game-data.md) |
-| Status effects, enemy AI, spell animations | behaviour is code, not decoded | [game data](formats/game-data.md) |
-| New music | no track events decoded | [audio](formats/audio.md) |
+| Spell animations; AI rules per effect | status bits, turn order and AI chance are known; the 92-case evaluator is code | [battle engine](formats/battle-engine.md) |
+| New music | tracks decode; no encoder or MIDI import | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter

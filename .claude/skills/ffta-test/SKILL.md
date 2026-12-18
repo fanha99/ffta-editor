@@ -21,6 +21,7 @@ python tests/test.py all [--boot]
 | `core` | `selftest.py`: the write side (build, dialogue, scripts, encounters) |
 | `text`, `scripts` | text codec and script assembler round trips |
 | `labels` | a mid-script insertion, booted with `--boot` |
+| `tracks` | music track events |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.

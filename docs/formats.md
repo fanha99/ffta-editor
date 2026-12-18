@@ -22,6 +22,7 @@ claim by decoding the real ROM. Implementations in `tools/` are our own.
 | [Script engine](formats/scripts.md) | Cutscene scripts, the 114 opcodes, dialogue |
 | [Battles](formats/battles.md) | Unit placement, map choice, battle records |
 | [Game data](formats/game-data.md) | Jobs, abilities, items, missions, units, laws, world map, flags |
+| [Battle engine](formats/battle-engine.md) | Status bits and durations, turn order, enemy AI |
 | [Graphics](formats/graphics.md) | Portraits, unit sprites, item icons, menu and title screens |
 | [Save file](formats/save.md) | Save layout and contents |
 | [Audio](formats/audio.md) | MP2K songs, voice groups, script audio ids |
@@ -56,9 +57,8 @@ Text and script:
 
 Audio:
 
-- the track event streams. 454 songs name 2,935 tracks between them and not
-  one byte of a track is decoded here, so there is no MIDI and no way to
-  rebuild a song. The inventory below is what exists
+- no writer for track events: they decode (`tools/tracks.py`), but there is
+  no MIDI and no way to add a song
 - which of the 186 dead song slots were ever songs. The live ones fall in
   bands by player, and the dead ones fall in nine runs (`50..99`, `169..199`,
   `512..599` and six shorter), so a dead slot is not random - but nothing
