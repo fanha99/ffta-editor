@@ -39,7 +39,7 @@ Last updated 2026-12-18.
 | 16 | Read and write jobs | **written from a spreadsheet**, round trip checked - race, stats, growth, resistances, equipment, ability range | `jobs.py`, `stats.py` |
 | 17 | Read and write abilities / skills / magic | **written from a spreadsheet**, round trip checked - 347 abilities, 209 effects. A new spell from existing effect routines is data; a new effect needs code | `abilities.py`, `stats.py` |
 | 18 | Read and write items and weapons | **written from a spreadsheet**, round trip checked - 376 items, 252 of them weapons | `items.py`, `stats.py` |
-| 19 | Named opcodes in script dumps | **not started** - 89 opcodes still print as `op_XX` | `scriptasm.py` |
+| 19 | Named opcodes in script dumps | **done** - all 114 named; 29 of them only by what the code does | `scriptasm.py`, `docs/formats.md` |
 | 20 | Edit laws, the law calendar and which judge a battle gets | **done, boot-tested** (law calendar) | `laws.py dump/apply` |
 | 21 | Edit world map tables: facilities, clans, towns, paths, treasure | **done**; facilities and clans boot-tested | `worldmap.py dump/apply` |
 | 22 | Edit which battle happens: entries, offers, encounter records | **written**, round trip checked; in-game proof is weak | `battles.py dump/apply` |
@@ -160,8 +160,9 @@ In rough order of how much they block a campaign:
    arrangement, palette and terrain and points it at them, and something has
    to name its id.
 
-3. **Insertion in the middle of a script works** (row 12). What is missing is
-   readable names: 89 opcodes still dump as `op_XX` (row 19).
+3. **29 opcodes have a name but no known purpose** (row 19): mostly screen
+   tasks (`0x5C`..`0x62`), the clip system and actor tasks. Running each in
+   the emulator, as was done for `hide`, would settle them.
 4. **Bank 61** turned out to be a directory of 26 message banks
    (`battles.py check`). `messages.py` does not read or rebuild it that way yet.
 5. **Every script now decodes** (207 non-empty extents, 34,395 instructions;
@@ -204,7 +205,7 @@ Each is meant to be taken one at a time.
 | D9 | Enemy AI | two percentages (job +0x32, ability +0x1A); the decision code is unread |
 | D10 | Spell and attack animations | the u16 animation id in an ability; what it indexes is unread |
 | D11 | World map, menu, title and ending graphics - **done**: `screens_export.py`, `screens_import.py` | `docs/formats.md`, "World map, title, ... graphics"; palettes and tilemaps not written |
-| D12 | Bank 61, names for 89 opcodes | see items 4 and 5 above and row 19 |
+| D12 | Bank 61, what 29 opcodes are for | see items 3 and 4 above |
 
 **C. Small or cosmetic.** Terrain flag values (7 of them); map record +0x54 and
 +0x55; clipping data at +0x08; 0.2% of BG entries; three words of a sprite frame

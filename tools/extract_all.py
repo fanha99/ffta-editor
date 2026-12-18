@@ -361,7 +361,7 @@ def main(rom_path):
                   else ('named' if it[1] in sa.OPERANDS else 'other')] += 1
     tot = sum(kinds.values())
     check("instructions decoded from the archive", tot, 34505)
-    check("instructions carrying a verified name", kinds['named'], 16077)
+    check("instructions written under a name", kinds['named'], 34415)
     os.makedirs('assets/scripts', exist_ok=True)
     with open('assets/scripts/cutscenes.txt', 'w', encoding='utf-8',
               newline='\n') as f:

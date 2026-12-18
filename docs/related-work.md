@@ -412,6 +412,10 @@ re-checked against the ROM:
   programs and 34,395 instructions);
 - the list of opcodes with relative targets (`0x19`, `0x64`..`0x71`).
 
+Our opcode names (`formats.md`, "The 114 opcodes") were written from our own
+disassembly of the handlers, after reading their table, which served as a
+second opinion on what the handlers do. Their names and wording are not copied.
+
 It inserts dialogue by jumping to the tail and back (`src/insertion.mjs`); we
 recompute jumps from labels instead. Not yet checked, worth reading next:
 native two-way choices (`0x71`), and spare

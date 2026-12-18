@@ -20,10 +20,10 @@ the unit of work is the whole extent, sliced by pointer, and the walk continues
 through `end` to whatever follows - usually another sub-script that a 0x01 or
 0x00 jumps into.
 
-**Nothing is guessed.**  A byte becomes a named mnemonic only where the opcode
-is in the ROM table and docs/formats.md records what its operands mean.
-Otherwise it becomes `op_XX` with its operands as hex, and a byte that cannot
-begin any instruction becomes `.byte`.  Every byte is therefore accounted for,
+**Every opcode has a name.**  Some say only what the handler calls, where
+what it is for is not known (docs/formats.md marks them).  `op_XX` with hex
+operands is still accepted, and a byte that cannot begin any instruction
+becomes `.byte`.  Every byte is therefore accounted for,
 and the round trip is exact over the whole archive, padding and the table
 bytes of the empty slots included.
 
@@ -65,34 +65,129 @@ class AsmError(Exception):
 
 
 # opcode -> (mnemonic, field types).  Field widths must add up to length - 1;
-# check_spec() enforces that against the ROM.  Only opcodes whose operand
-# meaning is recorded in docs/formats.md appear here.
+# check_spec() enforces that against the ROM.  What each one does, and how well
+# that is known, is the table in docs/formats.md, "The 114 opcodes".
 OPERANDS = {
-    0x00: ('jump',      ('u8', 'i16')),
-    0x01: ('spawn',     ('i16',)),
-    0x02: ('end',       ()),
-    0x0C: ('setmap',    ('map',)),
-    0x0F: ('message',   ('u8', 'u8', 'u8')),
+    0x00: ('spawn_as', ('u8', 'i16')),
+    0x01: ('spawn', ('i16',)),
+    0x02: ('end', ()),
+    0x03: ('wait_kind', ('u8',)),
+    0x04: ('wait_all', ()),
+    0x05: ('stop_children', ()),
+    0x06: ('brightness', ('u8', 'u8', 'u8')),
+    0x07: ('brightness_default', ()),
+    0x08: ('blend_on', ()),
+    0x09: ('blend_off', ()),
+    0x0A: ('actor_sprite_value', ('u8', 'u8')),
+    0x0B: ('fade_alpha', ('u8', 'u8', 'u8')),
+    0x0C: ('setmap', ('map',)),
+    0x0D: ('scene_state_12', ()),
+    0x0E: ('show_bg01', ('u8',)),
+    0x0F: ('message', ('u8', 'u8', 'u8')),
+    0x10: ('set_state_a4', ('u16',)),
     0x11: ('message_centered', ('u8',)),
-    0x12: ('notice',    ('u8',)),
-    0x15: ('wait',      ('u8',)),
-    0x18: ('event',     ('u8',)),
-    0x1F: ('place',     ('u8', 'nib', 'u8', 'nib', 'u8')),
-    0x20: ('place5',    ('u8', 'nib', 'u8', 'u8')),
-    0x25: ('facing',    ('u8', 'u8', 'u8')),
-    0x26: ('lookat',    ('u8', 'u8')),
-    0x2F: ('teleport',  ('u8', 'keep', 'keep')),
-    0x48: ('maptype',   ('u8',)),
+    0x12: ('notice', ('u8',)),
+    0x13: ('message_advance', ()),
+    0x14: ('await_signal', ('u8',)),
+    0x15: ('wait', ('u8',)),
+    0x16: ('wait_long', ('u16',)),
+    0x17: ('finish', ('u8',)),
+    0x18: ('event', ('u8',)),
+    0x19: ('goto', ('i16',)),
+    0x1A: ('set_flag', ('u16', 'u8')),
+    0x1B: ('set_var', ('u16', 'u8')),
+    0x1C: ('queue_scene', ('u16',)),
+    0x1D: ('set_byte_2190', ('u8',)),
+    0x1E: ('set_location', ('u8',)),
+    0x1F: ('place', ('u8', 'nib', 'u8', 'nib', 'u8')),
+    0x20: ('place5', ('u8', 'nib', 'u8', 'u8')),
+    0x21: ('actor_to_spot', ('u8', 'u8')),
+    0x22: ('remove_actor', ('u8',)),
+    0x23: ('show', ('u8',)),
+    0x24: ('hide', ('u8',)),
+    0x25: ('facing', ('u8', 'u8', 'u8')),
+    0x26: ('lookat', ('u8', 'u8')),
+    0x27: ('animate', ('u8', 'u16', 'u8')),
+    0x28: ('refresh', ('u8',)),
+    0x29: ('set_facing', ('u8', 'u8')),
+    0x2A: ('restore', ('u8',)),
+    0x2B: ('actor_palette', ('u8', 'u8', 'u8', 'u8')),
+    0x2C: ('actor_task_2c', ('u8', 'u8', 'u8')),
+    0x2D: ('set_unit_bit', ('u8', 'u8', 'u8')),
+    0x2E: ('move_by', ('u8', 'i16', 'i16', 'i16')),
+    0x2F: ('teleport', ('u8', 'keep', 'keep')),
+    0x30: ('actor_flags', ('u8', 'u8', 'u8')),
+    0x31: ('set_animation', ('u8', 'u16', 'u8')),
+    0x32: ('reset_palette', ('u8',)),
+    0x33: ('spawn_actor', ('u8', 'u8', 'u8', 'u8', 'u8', 'u8', 'u8', 'u8')),
+    0x34: ('select_unit', ('u8', 'u8')),
+    0x35: ('bind_selected', ('u8', 'u8')),
+    0x36: ('unit_result', ('u8',)),
+    0x37: ('mark_unit', ('u8',)),
+    0x38: ('change_height', ('u8', 'u16', 'u8', 'u16')),
+    0x39: ('slide_by', ('u8', 'i16', 'i16', 'u8', 'u16')),
+    0x3A: ('slide_to', ('u8', 'i8', 'i8', 'u8', 'u16')),
+    0x3B: ('nop8', ('u8', 'u8', 'u8', 'u8', 'u8', 'u8', 'u8')),
+    0x3C: ('nop6', ('u8', 'u8', 'u8', 'u8', 'u8')),
+    0x3D: ('walk_by', ('u8', 'i16', 'i16', 'u8', 'u8', 'u16')),
+    0x3E: ('walk_to', ('u8', 'u8', 'u8', 'u8', 'u8', 'u16')),
+    0x3F: ('path_line', ('nib', 'nib', 'u8')),
+    0x40: ('path_line_from', ('u8', 'nib', 'u8')),
+    0x41: ('path_walk', ('u8', 'u8', 'u8')),
+    0x42: ('path_walk_range', ('u8', 'u8', 'u8')),
+    0x43: ('path_join', ('nib', 'u8')),
+    0x44: ('path_move', ('u8', 'u8', 'u8', 'nib')),
+    0x45: ('path_load', ('u16', 'u8')),
+    0x46: ('camera_on', ('u8', 'u8', 'u8')),
+    0x47: ('camera', ('u16', 'u16', 'u8', 'u8')),
+    0x48: ('maptype', ('u8',)),
     0x49: ('decompress', ('u8',)),
-    0x4B: ('bgm',       ('ff',)),
-    0x4C: ('sfx',       ('u16', 'u8')),
-    0x54: ('weather',   ('u8',)),
-    0x5A: ('clip',      ('u8',)),
+    0x4A: ('spawn_encounter_units', ()),
+    0x4B: ('bgm', ('ff',)),
+    0x4C: ('sfx', ('u16', 'u8')),
+    0x4D: ('volume', ('u8', 'u16', 'u8')),
+    0x4E: ('load_units', ()),
+    0x4F: ('units_refresh', ('u8', 'u8')),
+    0x50: ('task_50', ('u8',)),
+    0x51: ('call_51', ()),
+    0x52: ('clear_law_marks', ()),
+    0x53: ('set_battle', ('u16',)),
+    0x54: ('weather', ('u8',)),
+    0x55: ('layer_effect', ('u8', 'u8', 'u8', 'u8')),
+    0x56: ('layer_effect_off', ()),
+    0x57: ('clip_open', ()),
+    0x58: ('clip_close', ()),
+    0x59: ('clip_actor', ('u8',)),
+    0x5A: ('clip', ('u8',)),
+    0x5B: ('clip_wait', ()),
+    0x5C: ('ui_5c', ('u16',)),
+    0x5D: ('set_state_a6', ('u8', 'u8')),
+    0x5E: ('ui_5e', ()),
+    0x5F: ('ui_5f', ('u8',)),
+    0x60: ('ui_60', ()),
+    0x61: ('var13_done', ()),
+    0x62: ('ui_62', ('u8', 'u8', 'u8', 'u8', 'u8', 'u8', 'u8', 'u8')),
+    0x63: ('reset_view', ()),
+    0x64: ('if_unit_ok', ('u8', 'i16')),
+    0x65: ('if_flag', ('u16', 'i16')),
+    0x66: ('if_unit_bit', ('u8', 'u8', 'i16')),
+    0x67: ('if_above_21b4', ('u8', 'i16')),
+    0x68: ('if_location', ('u8', 'i16')),
+    0x69: ('if_battle_bit0', ('i16',)),
+    0x6A: ('unless_battle_bit1', ('i16',)),
+    0x6B: ('nop', ()),
+    0x6C: ('if_unit_free', ('u8', 'i16')),
+    0x6D: ('if_no_enc22', ('i16',)),
+    0x6E: ('if_var13', ('i16',)),
+    0x6F: ('if_hp_above', ('u8', 'u8', 'i16')),
+    0x70: ('if_none_left', ('i16',)),
+    0x71: ('if_first_choice', ('i16',)),
 }
 
-WIDTH = {'u8': 1, 'i16': 2, 'u16': 2, 'map': 1, 'keep': 1, 'ff': 1, 'nib': 1}
+WIDTH = {'u8': 1, 'i8': 1, 'i16': 2, 'u16': 2, 'map': 1, 'keep': 1, 'ff': 1, 'nib': 1}
 
 BY_NAME = {name: op for op, (name, _) in OPERANDS.items()}
+BY_NAME['jump'] = 0x00      # what spawn_as was called in older dumps
 
 
 def lengths(rom):
@@ -127,6 +222,8 @@ def _render(fields, ops):
             out.append(str(ops[i] | (ops[i + 1] << 8)))
         elif f == 'i16':
             out.append(str(struct.unpack_from('<h', bytes(ops), i)[0]))
+        elif f == 'i8':
+            out.append(str(struct.unpack_from('<b', bytes(ops), i)[0]))
         elif f == 'map':
             out.append('scene' if ops[i] == 0 else str(ops[i]))
         elif f == 'keep':
@@ -162,6 +259,8 @@ def _parse(fields, words):
         v = int(w, 0)
         if f == 'i16':
             out += struct.pack('<h', v)
+        elif f == 'i8':
+            out += struct.pack('<b', v)
         elif f == 'u16':
             out += struct.pack('<H', v)
         else:

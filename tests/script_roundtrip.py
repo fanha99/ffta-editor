@@ -55,7 +55,16 @@ def main(path):
     report('lengths seen', '%d..%d' % (min(lens), max(lens)))
 
     print('\n2. every named operand layout matches the width the ROM gives')
-    check('named opcodes', len(sa.OPERANDS), 20)
+    check('named opcodes', len(sa.OPERANDS), 114)
+    check('and no two share a name',
+          len({n for n, _ in sa.OPERANDS.values()}), 114)
+    check('an old dump\'s jump is still understood',
+          sa.loads('jump 5 0', lens), sa.loads('spawn_as 5 0', lens))
+    check('signed byte operands go round',
+          sa.dumps(sa.loads('slide_to 1 -1 -128 0 512', lens), lens),
+          '0000: slide_to 1 -1 -128 0 512')
+    check('op_XX is still accepted for a named opcode',
+          sa.loads('op_24 0f', lens), sa.loads('hide 15', lens))
     check('check_spec accepts the spec', sa.check_spec(lens), True)
     saved = sa.OPERANDS[0x15]
     try:
@@ -107,6 +116,7 @@ def main(path):
     report('instructions', tot)
     for k in ('named', 'op_XX', '.byte'):
         report('  %s' % k, '%d (%.1f%%)' % (kinds[k], 100 * kinds[k] / tot))
+    check('instructions left as op_XX', kinds['op_XX'], 0)
     report('distinct opcodes used', len({it[1] for b in uniq.values()
                                          for it in sa.items(b, lens)
                                          if it[0] == 'op'}))
@@ -316,8 +326,8 @@ def main(path):
         return 1
     print('Every check passed: text <-> bytes is an exact inverse over all '
           '%d extents,' % len(uniq))
-    print('%.1f%% of instructions carry a verified name, and the rest come '
-          'back verbatim.' % (100 * kinds['named'] / tot))
+    print('%.1f%% of items are written under a name; the rest are loose bytes.'
+          % (100 * kinds['named'] / tot))
     return 0
 
 
