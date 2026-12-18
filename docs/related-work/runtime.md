@@ -13,6 +13,12 @@ recomp frames <rom> --frames N --demo --sav <save> --out f.ppm
 
 prints a frame hash, DISPCNT, PC, CPU mode and the unhandled-SWI count.
 
+The tests use a local build, `E:/BGA/out/windows/recomp.exe`, which adds to
+`frames`: `--dump-at F,F` (a hash and `x_F.ppm` per mark in one run),
+`--save-state` / `--load-state` (frame numbers stay absolute) and `--any-rom`
+(load a state into another ROM; not tried with a patched one, not used here).
+The same state format serves F5/F8 in windowed `play`.
+
 - FFTA is not in `gamedb.sqlite`, so only the interpreter path (`frames`) is used.
 - `gba-pack` pins ROM and BIOS by SHA-256, so a packaged build refuses a modded
   ROM. We ship `.gba` + `.bps`.

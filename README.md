@@ -124,6 +124,22 @@ file; every key is optional. `maps` are `mapdata.py` directories and become ids
 battles whose script names a unit their encounter lacks
 (`python tools/actors.py rom.gba out.gba` does that for any built ROM).
 
+### Music
+
+```sh
+python tools/midisong.py "rom.gba" voices 24               # instruments of a song
+python tools/midisong.py "rom.gba" import tune.mid 24 out.gba
+```
+
+Slots 0..49 are music; script `bgm` takes the slot number.
+
+### A save further into the story
+
+```sh
+python tools/savefile.py set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
+python tools/savefile.py set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
+```
+
 ### A test scene of your own
 
 ```sh
@@ -152,7 +168,8 @@ Each tool decides whether the edit fits in place or the archive must move. A
 jump typed as a number makes `scriptasm` refuse an insertion in the middle of
 that extent.
 
-To boot test, you need gba-recomp's CLI (`recomp frames`):
+To boot test, you need gba-recomp's CLI (`recomp frames`). The test suites also
+need its `--dump-at`, which release 0.4 does not have:
 
 ```sh
 python tools/make_mod.py  "path/to/rom.gba" OUTDIR
@@ -196,7 +213,7 @@ the ROM each fact came from.
 | `lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
 | `terrain.py` | the 16x16 gameplay grid |
 | `mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
-| `picmap.py` | **write side** - a 512x512 picture of flat ground to a map directory |
+| `picmap.py` | **write side** - 512x512 pictures of ground and things, with heights, to a map directory |
 | `bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
 | `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
 | `text.py` | character encoding and the string-pointer tables |
@@ -219,7 +236,9 @@ the ROM each fact came from.
 | `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
 | `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
 | `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
-| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in an empty slot |
+| `specials.py` | the special-unit table (read; `stats.py` writes it) |
+| `midisong.py` | **write side** - a MIDI file into a song slot, with the game's instruments |
+| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in an empty slot (`clone` keeps every pose) |
 | `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
 | `tracks.py` | MP2K track events of any song (read only) |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |

@@ -129,7 +129,10 @@ The first byte dispatches as for terrain; the stream has no header:
 Two planes of 0x1000 bytes, 32 u16 a row: one u16 per pair of BG tiles.
 Value 0 is nothing; otherwise bits 0-4 terrain x, 5-9 height, 10-14 terrain y
 of the tile that picture belongs to. The sprite code reads plane 0 to decide
-what hides a unit (`0x0801D7A8`, `0x0801E742`). 112,734 of 119,842 values name
+what hides a unit (`0x0801D7A8`, `0x0801E742`): a cell under the sprite hides it
+when the cell's height is above the unit's and its tile is level with the unit's
+or in front of it (booted, `tests/picture_test.py --boot`). One height unit is
+8 pixels. 112,734 of 119,842 values name
 a tile at its own terrain height.
 
 ## Drawing order

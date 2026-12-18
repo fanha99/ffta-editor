@@ -55,7 +55,28 @@ class Game:
     def path(self, name):
         return os.path.join(self.out, name)
 
-    def frame(self, name, rom, sav, presses, frames):
+    def frames(self, name, rom, sav, presses, marks):
+        """One run to the last of `marks`, leaving name_F.ppm and .png for
+        each; returns {F: ppm bytes}."""
+        marks = sorted(marks)
+        files = {f: self.path('%s_%d.ppm' % (name, f)) for f in marks}
+        for path in files.values():
+            if os.path.exists(path):
+                os.remove(path)
+        extra = (['--dump-at', ','.join(map(str, marks[:-1]))]
+                 if marks[:-1] else [])
+        self.frame(name, rom, sav, presses, marks[-1], extra)
+        os.replace(self.path(name + '.ppm'), files[marks[-1]])
+        os.replace(self.path(name + '.png'), files[marks[-1]][:-3] + 'png')
+        out = {}
+        for f, path in files.items():
+            if f != marks[-1]:
+                convert(path)
+            with open(path, 'rb') as shot:
+                out[f] = shot.read()
+        return out
+
+    def frame(self, name, rom, sav, presses, frames, extra=()):
         """Run `frames` frames and leave name.ppm and name.png."""
         keys_file(self.path(name + '.keys'), presses)
         with open(self.path(name + '.run.sav'), 'wb') as f:
@@ -66,7 +87,8 @@ class Game:
         run = subprocess.run(
             [self.recomp, 'frames', rom, '--frames', str(frames), '--input',
              self.path(name + '.keys'), '--sav', self.path(name + '.run.sav'),
-             '--out', ppm], capture_output=True, text=True, timeout=900)
+             '--out', ppm, *extra], capture_output=True, text=True,
+            timeout=900)
         if not os.path.exists(ppm):
             raise SystemExit('recomp failed: %s' % (run.stdout + run.stderr))
         convert(ppm)

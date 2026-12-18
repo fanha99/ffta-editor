@@ -1,6 +1,7 @@
 # Boot tests
 
-Images run headlessly through gba-recomp and compared frame by frame with the
+Images run headlessly through gba-recomp (`E:/BGA/out/windows/recomp.exe`, or
+`RECOMP`) and compared frame by frame with the
 unmodified ROM (`tests/boot_test.py`). Every relocation image needs a wipe
 control next to it: a relocation that is ignored plays perfectly. Check what the
 control actually destroys, not only that it fails.

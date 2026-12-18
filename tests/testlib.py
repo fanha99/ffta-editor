@@ -22,7 +22,7 @@ SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
 ROM = os.environ.get(
     'FFTA_ROM', 'E:/nds/GBA/Final Fantasy Tactics Advance (USA).gba')
 RECOMP = os.environ.get('RECOMP') or shutil.which('recomp') or \
-    'E:/Downloads/gba-recomp-cli-0.4-x86_64-pc-windows-msvc/recomp.exe'
+    'E:/BGA/out/windows/recomp.exe'
 
 sys.path.insert(0, TOOLS)
 

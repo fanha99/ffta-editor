@@ -111,11 +111,22 @@ the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 `tools/spritewrite.py <rom> export|import SET DIR`: one indexed PNG per picture,
 pixels only; a tile shared with other frames changes for them too.
 
+`clone SET DONOR DIR` fills an empty set with a copy of the donor's tiles, drawn
+from the edited `export DONOR DIR`: every pose (30 pictures for the Goblin, 42
+for the Archer), sizes and OAM lists as the donor's. Booted in a battle: an
+unedited clone looks as its donor, a repainted one shows, attacked and fallen.
+
 `new_set()` fills an empty set (112, 117, 186): four 16x32 pictures (front,
 back, and the two bobbing), a donor's action table and frame records, one 16x32
 OAM object. The new action table ends in 12 bytes of `0xFF`, which is how
 `sprites.py` finds its length. Booted: standing and walking in a scene, palette
-0. Not seen in battle, where weapon and damage poses use the same four pictures.
+0, and in a battle, where a fallen unit still stands (attack, damage and fallen
+poses use the same four pictures).
+
+Only the 3 empty slots are usable: with the pointer table moved and lengthened,
+a job pointed at set 248 is not drawn (reason unknown). `func_08087B30` reads a
+small picture per set from a u16 table at `0x08393F0C` that ends near set 89;
+what a new set shows where that is drawn has not been seen.
 
 ## Item icons
 

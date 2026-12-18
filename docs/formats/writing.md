@@ -90,6 +90,7 @@ python tools/mapdata.py import "rom.gba" out.gba mymap --encounter 30
 | `layer0.tsv`, `layer1.tsv` | 64x64 BG entries in hex: props, ground |
 | `clip0.tsv`, `clip1.tsv` | 64 rows of 32 clipping values |
 | `terrain.tsv` | 16x16 `height/flags` |
+| `animK.png`, `animK.tsv` | animation K (0..4): its tiles; `dest bytes_per_frame`, then `duration first_tile` per frame |
 | `map.json` | template map id, tile base, tile count, whether to keep the animations |
 
 The data goes to free space and the table moves once (`add_maps`, one call per
@@ -103,8 +104,8 @@ build). Encodings written, all forms the game ships:
 | clipping, terrain | `11 FFFFFF` + BIOS LZ77 records |
 
 Limits: tile base + tiles <= 1024; layer entries use palette banks 0..7 (shipped
-maps have 2..8); animations, sky gradient and `palette_index` are the
-template's. A layer entry counts from the start of tile VRAM, so it includes the
+maps have 2..8); sky gradient and `palette_index` are the template's, and so are
+the animations when the directory has no `anim` files. A layer entry counts from the start of tile VRAM, so it includes the
 tile base.
 
 Booted: encounter 30 on a new slot plays frame for frame as shipped with a
@@ -112,14 +113,25 @@ re-encoded copy, and each of the five resources edited shows on screen
 (`tests/mapdata_test.py --boot`). A new mission's battle on a new slot is won
 (`tests/campaign_test.py --boot`).
 
-### A map from a picture
+### A map from pictures
 
-`tools/picmap.py <rom> PICTURE.png DIR X0 Y0 X1 Y1` writes a map directory from
-a 512x512 picture: all on the ground layer, standing tiles flat at height 2.
-Tile (x, y) is the 32x16 diamond centred on pixel `(256 + 16*(x-y),
-244 + 8*(x+y))`. Limits: 1023 different tiles, 8 palettes of 15 colours. Booted
-in a scene (`tests/picture_test.py --boot`); no cursor or battle on it. Nothing
-in the picture hides a unit.
+`tools/picmap.py <rom> GROUND.png DIR X0 Y0 X1 Y1 [--heights FILE] [--prop
+THING.png X Y H]...` writes a map directory from 512x512 pictures. The ground
+goes on layer 1; each thing goes on layer 0, marked in clipping plane 0 as
+standing H height units tall on tile (X, Y), so it hides lower units there and
+behind. Tile (x, y) at height h is the 32x16 diamond centred on pixel
+`(256 + 16*(x-y), 244 + 8*(x+y) - 8*(h-2))`. Limits: 1023 different tiles and
+8 palettes of 15 colours over all pictures; hiding is by 16x8 cells.
+Nothing draws the sides of a raised tile: they are part of the pictures, and a
+raised tile hides a unit behind it only if it is also a `--prop`.
+
+Every tile gets terrain flags 0; water, no-standing and out-of-play bits are set
+in the written `terrain.tsv` ([terrain grid](maps.md#terrain-grid)).
+
+Booted (`tests/picture_test.py --boot`): in a scene, and in a battle. There the
+cursor takes each tile's height, the move range leaves out a wall too high to
+jump and a hole (height 0), a unit walks up stairs, a closed tile is not
+entered and the battle is won. Water on such a map is not booted.
 
 ## A test image that opens on new content
 

@@ -23,7 +23,7 @@ from build import B, RomBuilder
 rom = t.rom()
 SHIPPED = mapdata.COUNT
 originals = {i: mapdata.read_map(rom, i) for i in range(1, SHIPPED + 1)}
-KEYS = ('tile_base', 'tiles', 'palette', 'layers', 'clip', 'terrain')
+KEYS = ('tile_base', 'tiles', 'palette', 'layers', 'clip', 'terrain', 'anims')
 
 
 def read_back(image, map_id):
@@ -56,11 +56,18 @@ t.check('all 162 maps read back unchanged from new slots', not wrong, wrong[:5])
 
 with tempfile.TemporaryDirectory() as d:
     differ = []
-    for i in (1, 19, 62):               # plain, tile base and animations
+    for i in (1, 5, 19, 62):            # plain, animations, tile base
         mapdata.write_dir(originals[i], d)
         got = mapdata.read_dir(d)
         differ += [(i, k) for k in got if got[k] != originals[i][k]]
 t.check('export then import of a directory changes nothing', not differ, differ)
+
+
+slots = sorted({k for m in originals.values() for k in m['anims']})
+t.check('animations are read from the maps that have them',
+        slots and len(originals[5]['anims']) == 3,
+        '%d maps, slots %s' % (sum(bool(m['anims'])
+                                   for m in originals.values()), slots))
 
 
 def refused(call):
@@ -76,6 +83,12 @@ t.check('too many tiles are refused',
 t.check('palette bank 8 is refused',
         refused(lambda: mapdata.encode_arrangement(
             struct.pack('<HH', 0x8001, 2) + bytes(0x3FFC))))
+strip = {'dest': mapdata.VRAM + 32, 'size': 128 * 32, 'tiles': bytes(
+    [0x11]) * (128 * 32), 'frames': [(8, 0)] * 4}
+t.check('a frame past its tiles is refused', refused(
+    lambda: mapdata.encode_animation(dict(strip, frames=[(8, 1)] * 4))))
+t.check('a frame count of 3 is refused', refused(
+    lambda: mapdata.encode_animation(dict(strip, frames=[(8, 0)] * 3))))
 empty = RomBuilder(rom)
 slot = mapdata.add_maps(empty, [dict(
     originals[1], layers=bytes(0x4000), clip=bytes(0x2000),
@@ -108,6 +121,7 @@ if '--boot' in sys.argv:
     images['clipping'] = image(dict(opening, clip=bytes(0x2000)))
     images['layers'] = image(dict(           # the props layer (0) removed
         opening, layers=bytes(0x2000) + opening['layers'][0x2000:]))
+    images['animation'] = image(dict(opening, anims={0: strip}))
     save = t.work('blank.sav')
     with open(save, 'wb') as f:
         f.write(b'\xFF' * 0x10000)

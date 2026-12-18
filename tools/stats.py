@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Jobs, abilities, items, missions, recruits and clan tables, to a spreadsheet and back.
+"""Jobs, abilities, items, missions, special units and the recruit and clan tables,
+to a spreadsheet and back.
 
     python tools/stats.py <rom> dump  DIR
     python tools/stats.py <rom> apply DIR OUT.gba
 
 `dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv, missions.tsv,
-recruits.tsv, clan_levels.tsv and clan_gifts.tsv, one row per record.  Edit any
+specials.tsv, recruits.tsv, clan_levels.tsv and clan_gifts.tsv, one row per
+record.  Edit any
 cell and `apply`.  Only the bits of fields that differ from the ROM are
 written, so an unedited dump applies to a byte-identical image, and the parts
 of a record nobody has decoded are never touched.  The `name` column is there
@@ -23,6 +25,11 @@ mission's `recruit_pool` is the id of its first row.  `weight` is a chance in
 100; the rest of the 100 is that nobody joins, so a pool's weights may not
 exceed 100, and the running totals are recomputed.  A joiner's level is the
 clan average + `level_plus_3` - 3.
+
+specials.tsv: the named characters, ids 2..94.  Rows with ids 95..127 (no gap)
+add characters: the table then moves to free space.  A new row starts from
+zero, so give it every column.  The code knows some ids by number (flags,
+judges), and none of that follows to a new one.
 """
 import csv
 import os
@@ -39,6 +46,9 @@ from jobs import COUNT as JOB_COUNT, JOB, STRIDE as JOB_STRIDE
 from missions import COUNT as MISSION_COUNT, FIELDS as MISSION_FIELDS
 from missions import MISSION, NAMES as MISSION_NAMES
 from missions import STRIDE as MISSION_STRIDE
+from specials import END as SPECIAL_END, FIRST as SPECIAL_FIRST, LITERALS
+from specials import MAX_INDEX, PORTRAIT_PALETTES, REC as SPECIAL_STRIDE
+from specials import TABLE as SPECIAL, read_names
 from text import decode, pointer_table
 
 
@@ -117,6 +127,18 @@ CLAN_GIFT_FIELDS = ([u16('item', 1, 375 + 255), u8('count', 3, 0, 99)]
                        for i, n in enumerate(SKILLS)])
 
 
+SPECIAL_FIELDS = [
+    u8('name_id', 0x00, 0, 106), u8('job', 0x01, 0, JOB_COUNT - 1),
+    u8('start_job', 0x02, 0, JOB_COUNT - 1),
+    u8('second_job', 0x03, 0, JOB_COUNT - 1), u16('sprite', 0x04, 247),
+    u16('water_sprite', 0x06, 247), bits('palette_bank', 0x08, 0, 4),
+    bits('custom_palette', 0x08, 4, 8),
+    bits('enemy_palette_bank', 0x08, 12, 4), u8('enemy_custom_palette', 0x0A),
+    u8('portrait', 0x0B, 0, 102),
+    u8('portrait_palette', 0x0C, 0, PORTRAIT_PALETTES - 1),
+    u8('portrait_palette_enemy', 0x0D, 0, PORTRAIT_PALETTES - 1)]
+
+
 # table -> (base, stride, count, fields, string table of the u16 name at +0,
 # or None where a record has no name)
 TABLES = {
@@ -126,6 +148,7 @@ TABLES = {
     'items': (ITEM, ITEM_STRIDE, ITEM_COUNT, ITEM_FIELDS, UNIT_NAMES),
     'missions': (MISSION, MISSION_STRIDE, MISSION_COUNT, MISSION_FIELDS,
                  MISSION_NAMES),
+    'specials': (SPECIAL, SPECIAL_STRIDE, SPECIAL_END, SPECIAL_FIELDS, None),
     'recruits': (RECRUIT, RECRUIT_STRIDE, RECRUIT_COUNT, RECRUIT_FIELDS, None),
     'clan_levels': (CLAN_LEVEL, CLAN_LEVEL_STRIDE, CLAN_LEVELS,
                     CLAN_LEVEL_FIELDS, None),
@@ -167,10 +190,13 @@ def rows(rom, table):
     names = ([] if strings is None
              else [decode(rom, p) for p in pointer_table(rom, strings)])
     out = []
-    for i in range(count):
+    special_names = read_names(rom) if table == 'specials' else None
+    for i in range(SPECIAL_FIRST if table == 'specials' else 0, count):
         rec = rom[base - B + i * stride:][:stride]
         n = struct.unpack_from('<H', rec, 0)[0]
         row = {'id': i, 'name': names[n] if n < len(names) else ''}
+        if special_names and rec[0] < len(special_names):
+            row['name'] = special_names[rec[0]]
         if table == 'recruits':
             row['type'] = rec[2]
         row.update((f[0], read_field(rec, f)) for f in fields)
@@ -181,8 +207,10 @@ def rows(rom, table):
 def edit(builder, table, index, **values):
     """Set fields of one record on a RomBuilder.  Returns how many changed."""
     base, stride, count, fields, _ = TABLES[table]
-    if not 0 <= index < count:
-        raise IndexError('%s %d out of range 0..%d' % (table, index, count - 1))
+    first = SPECIAL_FIRST if table == 'specials' else 0
+    if not first <= index < count:
+        raise IndexError('%s %d out of range %d..%d'
+                         % (table, index, first, count - 1))
     known = {f[0]: f for f in fields}
     addr = base + index * stride
     rec = bytearray(builder.buf[addr - B:addr - B + stride])
@@ -213,7 +241,8 @@ def dump(rom, outdir):
             w.writeheader()
             w.writerows(rows(rom, table))
         print('%-10s %4d rows, %2d editable columns -> %s'
-              % (table, spec[2], len(spec[3]), path))
+              % (table, spec[2] - (SPECIAL_FIRST if table == 'specials' else 0),
+                 len(spec[3]), path))
 
 
 def _changed(rom, table, index, values):
@@ -259,10 +288,29 @@ def _balance_pools(builder, edited):
                                  'at row %d add up to more than 100' % first)
 
 
+def add_specials(builder, records):
+    """Append special units: [{field: value}], the first becoming id 95.
+    Returns their ids.  Call once per builder, after any edit of the others."""
+    if SPECIAL_END + len(records) - 1 > MAX_INDEX:
+        raise ValueError('a script can name no special unit past %d'
+                         % MAX_INDEX)
+    known = {f[0]: f for f in SPECIAL_FIELDS}
+    table = bytearray(builder.buf[SPECIAL - B:][:SPECIAL_END * SPECIAL_STRIDE])
+    for values in records:
+        rec = bytearray(SPECIAL_STRIDE)
+        for name, value in values.items():
+            write_field(rec, 0, known[name], value)
+        table += rec
+    address = builder.alloc(bytes(table))
+    for literal in LITERALS:
+        builder.repoint(literal, address, expect=SPECIAL)
+    return list(range(SPECIAL_END, SPECIAL_END + len(records)))
+
+
 def apply(builder, indir):
     """Apply every DIR/<table>.tsv present.  Returns how many fields changed."""
     total = seen = 0
-    recruits = set()
+    recruits, new = set(), {}
     for table in TABLES:
         path = os.path.join(indir, table + '.tsv')
         if not os.path.exists(path):
@@ -280,6 +328,13 @@ def apply(builder, indir):
                         if int(row.pop('type'), 0) != kind:
                             raise ValueError('type is read only')
                     values = {k: int(v, 0) for k, v in row.items()}
+                    if table == 'specials' and index >= SPECIAL_END:
+                        wanted = {f[0] for f in SPECIAL_FIELDS}
+                        if set(values) != wanted or index in new:
+                            raise ValueError('a new unit is one row with '
+                                             'every column')
+                        new[index] = values
+                        continue
                     changed = _changed(builder.src, table, index, values)
                     total += edit(builder, table, index, **changed)
                     if table == 'recruits' and changed:
@@ -287,6 +342,15 @@ def apply(builder, indir):
                 except (ValueError, KeyError, IndexError, TypeError) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
     _balance_pools(builder, recruits)
+    if new:
+        if sorted(new) != list(range(SPECIAL_END, SPECIAL_END + len(new))):
+            raise SystemExit('specials.tsv: new ids run from %d without a gap'
+                             % SPECIAL_END)
+        try:
+            add_specials(builder, [new[i] for i in sorted(new)])
+        except ValueError as e:
+            raise SystemExit('specials.tsv: %s' % e)
+        total += len(new) * len(SPECIAL_FIELDS)
     if not seen:
         raise SystemExit('no %s in %s'
                          % (' or '.join(t + '.tsv' for t in TABLES), indir))

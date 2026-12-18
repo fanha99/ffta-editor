@@ -107,27 +107,38 @@ def main():
     frames = [int(x) for x in a.frames.split(',')]
     names = a.only.split(',')
     roms = {n: build(rom, n) for n in names}
-    scripts = {n: keys_file(n) for n in frames}
+    marks = sorted(frames)
+    script = keys_file(marks[-1])
 
-    def shot(job):
-        name, n = job
-        ppm = os.path.join(OUT, '%s_%d.ppm' % (name, n))
-        sav = ppm[:-4] + '.sav'
+    def shot(name):                             # one run, a shot per mark
+        base = os.path.join(OUT, name)
+        out = base + '.ppm'
+        shots = {n: '%s_%d.ppm' % (base, n) for n in marks}
+        for path in shots.values():
+            if os.path.exists(path):
+                os.remove(path)
+        sav = base + '.sav'
         with open(a.sav, 'rb') as src, open(sav, 'wb') as dst:
             dst.write(src.read())
+        extra = (['--dump-at', ','.join(map(str, marks[:-1]))]
+                 if marks[:-1] else [])
         run = subprocess.run(
-            [a.recomp, 'frames', roms[name], '--frames', str(n), '--input',
-             scripts[n], '--sav', sav, '--out', ppm],
+            [a.recomp, 'frames', roms[name], '--frames', str(marks[-1]),
+             '--input', script, '--sav', sav, '--out', out, *extra],
             capture_output=True, text=True, timeout=1800)
-        if run.returncode or not os.path.exists(ppm):
+        if run.returncode or not os.path.exists(out):
             raise SystemExit('recomp failed: %s' % (run.stdout + run.stderr))
-        convert(ppm)
-        line = [x for x in run.stdout.splitlines() if x.startswith('frames:')]
-        print('%-10s %6d  %s' % (name, n, line[0].split('hash: ')[1][:16]),
-              flush=True)
+        os.replace(out, shots[marks[-1]])
+        for line in run.stdout.splitlines():
+            if line.startswith('frames:'):
+                n = int(line.split()[1])
+                convert(shots[n])
+                print('%-10s %6d  %s' % (name, n,
+                                         line.split('hash: ')[1][:16]),
+                      flush=True)
 
     with ThreadPoolExecutor(max(4, os.cpu_count() // 2)) as pool:
-        list(pool.map(shot, [(name, n) for n in frames for name in names]))
+        list(pool.map(shot, names))
 
 
 if __name__ == '__main__':

@@ -119,13 +119,13 @@ def boot(rom, look):
         with open(game.path(name + '.gba'), 'wb') as f:
             f.write(data)
 
-    def shot(job):
-        name, frame = job
-        return job, game.frame('%s_%d' % (name, frame),
-                               game.path(name + '.gba'), sav, nb.keys(), frame)
+    def shot(name):
+        return name, game.frames(name, game.path(name + '.gba'), sav,
+                                 nb.keys(), look)
 
     with ThreadPoolExecutor(min(8, os.cpu_count())) as pool:
-        seen = dict(pool.map(shot, [(n, f) for n in images for f in look]))
+        seen = {(n, f): shown for n, shots in pool.map(shot, images)
+                for f, shown in shots.items()}
     t.check('a rebuilt archive plays the battle as before',
             all(seen['moved', f] == seen['plain', f] for f in look))
     t.check('the new line shows in the new battle',

@@ -103,13 +103,14 @@ if '--boot' in sys.argv:
             f.write(image(ops) if ops else rom)
         with open(save, 'wb') as f:
             f.write(b'\xFF' * 0x10000)
-        for n in (3400, 4200):
-            p = subprocess.run(
-                [t.RECOMP, 'frames', t.work('story', name + '.gba'),
-                 '--frames', str(n), '--input', keys, '--sav', save,
-                 '--out', t.work('story', '%s_%d.ppm' % (name, n))],
-                capture_output=True, text=True, timeout=900)
-            seen[name, n] = (p.stdout.split('hash:') + [''])[1].split()[:1]
+        p = subprocess.run(
+            [t.RECOMP, 'frames', t.work('story', name + '.gba'),
+             '--frames', '4200', '--dump-at', '3400', '--input', keys,
+             '--sav', save, '--out', t.work('story', name + '.ppm')],
+            capture_output=True, text=True, timeout=900)
+        for line in p.stdout.splitlines():
+            if line.startswith('frames:'):
+                seen[name, int(line.split()[1])] = line.split('hash:')[1].split()[:1]
     print(seen)
     t.check('with no input the dialogue stands still',
             seen['plain', 3400] == seen['plain', 4200] != [])

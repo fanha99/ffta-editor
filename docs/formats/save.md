@@ -62,6 +62,19 @@ only.
 | 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
 | 0x2FC4 | slot 2 only: 12 more unit records, then battle state | read, contents unknown |
 
+`savefile.py set` writes a later point of the story: `--place LOC=SLOT`,
+`--here SLOT`, `--date M/D`, `--flag`, `--var`, and `--done MISSION` (done flag;
+with `--rom`, the mission's two winning effects). Booted: places and flags load
+and survive a save (`tests/progress_test.py --boot`).
+
+`--story MISSION --rom ROM` moves to the point where that mission is offered:
+story missions ask for the done flag of the one before (conditions at mission
++0x05), so it finishes the whole chain with its winning effects (`--story 26`,
+Royal Valley, finishes 35). The mission is listed only once its location (+0 of
+its battle entry) is on the map; the tool names it for `--place`. Booted: the
+pub offers Herb Picking (3) and Thesis Hunt (4). Held missions, roster growth,
+rewards and the places the player would have chosen are not filled in.
+
 Held missions: 16-byte records from 0x21C8 (u16 id in bits 0..9, status in byte
 2 bits 2..4, byte 3 days left, 0xFF = no limit), 12-byte list nodes `{record,
 previous, next}` (EWRAM pointers) from 0x25C8, list head at 0x28C8. Poking one

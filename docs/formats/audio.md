@@ -3,7 +3,8 @@
 [All formats](../formats.md)
 
 Code: `tools/audio.py` (samples and `assets/audio/index.json`),
-`tools/songmap.py` (`songmap.json`), `tools/tracks.py` (track events).
+`tools/songmap.py` (`songmap.json`), `tools/tracks.py` (track events),
+`tools/midisong.py` (writing).
 
 ## MP2K audio
 
@@ -119,7 +120,16 @@ A song's tracks are stored back to back, then its header on a 4-byte boundary;
 446 songs fit exactly, and the other 8 have a spare `B1`, padding, or (402, 443)
 a track no header points at.
 
-### What this does not do
+## Writing a song
 
-No MIDI import or export and no writing: new music still needs an encoder. To
-choose among existing songs use `index.json` and `songmap.json`.
+`tools/midisong.py <rom> import SONG.mid SLOT OUT.gba` converts a MIDI file to
+tracks and a header in free space and repoints the slot's song-table entry. A
+MIDI program is a voice number in the donor song's voice group (`voices SONG`
+lists what a song selects); a voice number indexes on from the group's address,
+past the next group's start. A channel is a track: 16 on player 0, 6 and 3 on
+the sound players. Loops jump back to the start.
+
+Booted: a two-track song in slot 24, the opening's music; the player holds its
+header, both tracks run and the clock moves (`tests/music_test.py --boot`, from
+RAM). **Not listened to**: the emulator run has no sound output, so levels,
+instruments and tempo are unheard. No MIDI export, no new samples.

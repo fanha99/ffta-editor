@@ -1,16 +1,23 @@
 #!/usr/bin/env python3
-"""A picture of flat ground -> a map directory for mapdata.py.
+"""Pictures of ground and of things standing on it -> a map directory.
 
-    python tools/picmap.py <rom> PICTURE.png DIR X0 Y0 X1 Y1
+    python tools/picmap.py <rom> GROUND.png DIR X0 Y0 X1 Y1
+                           [--heights FILE] [--prop THING.png X Y H]...
 
-PICTURE is 512x512 (RGB, RGBA or indexed; transparent pixels stay empty) and is
-drawn as the ground layer exactly as given.  X0..X1, Y0..Y1 are the terrain
-tiles units may stand on, all at one height.  Tile (x, y) is the 32x16 diamond
-centred on pixel (256 + 16*(x-y), 244 + 8*(x+y)); draw the picture to that grid.
+The pictures are 512x512 (RGB, RGBA or indexed; transparent pixels stay empty)
+and are drawn exactly as given.  X0..X1, Y0..Y1 are the terrain tiles units may
+stand on, at height 2.  --heights replaces them by a file of 16 rows (y) of 16
+numbers (x): a height 1..31, or 0 for no tile.
 
-Limits: 1023 different 8x8 tiles and 8 palettes of 15 colours.  Colours are
-coarsened until they fit.  Everything is on the ground layer, so nothing in the
-picture hides a unit.
+Tile (x, y) at height h is the 32x16 diamond centred on pixel
+(256 + 16*(x-y), 244 + 8*(x+y) - 8*(h-2)); draw the ground to that grid.
+
+--prop draws THING over the ground, as an object H height units tall standing
+on tile (X, Y): a unit lower than its top, on that tile or behind it, is hidden
+by it.  One picture for each object.
+
+Limits: 1023 different 8x8 tiles and 8 palettes of 15 colours, over all the
+pictures together.  Colours are coarsened until they fit.
 """
 import json
 import os
@@ -98,10 +105,10 @@ def _pack(tiles):
     return banks if len(banks) <= 8 else None
 
 
-def convert(rows):
-    """(tiles, palette, layer1 words) for a 512x512 picture."""
-    if len(rows) != SIZE or len(rows[0]) != SIZE:
-        raise ValueError('the picture must be %dx%d' % (SIZE, SIZE))
+def convert(*pictures):
+    """(tiles, palette, words of each picture) for 512x512 pictures."""
+    if any(len(r) != SIZE or len(r[0]) != SIZE for r in pictures):
+        raise ValueError('a picture must be %dx%d' % (SIZE, SIZE))
     for shift in range(3, 8):               # BGR555, then coarser
         def colour(p):
             if p is None:
@@ -110,6 +117,7 @@ def convert(rows):
             return r | g << 5 | b << 10
         cells = [[colour(rows[y + j][x + i]) for j in range(8)
                   for i in range(8)]
+                 for rows in pictures
                  for y in range(0, SIZE, 8) for x in range(0, SIZE, 8)]
         banks = _pack(cells)
         if banks:
@@ -143,42 +151,99 @@ def convert(rows):
         raise ValueError('%d different tiles; 1023 is the limit' % len(tiles))
     palette = [c for b in lists + [[]] * (8 - len(lists))
                for c in [0] + b + [0] * (15 - len(b))]
-    return b''.join(tiles), struct.pack('<%dH' % len(palette), *palette), words
+    n = SIZE // 8 * (SIZE // 8)
+    return (b''.join(tiles), struct.pack('<%dH' % len(palette), *palette),
+            *[words[i:i + n] for i in range(0, len(words), n)])
 
 
-def standing(area):
-    """(clipping, terrain) for units on the tiles of `area` = x0, y0, x1, y1."""
+def flat(area):
+    """The height grid of tiles x0..x1, y0..y1 of `area`, at height 2."""
     x0, y0, x1, y1 = area
     if not (0 <= x0 <= x1 <= 15 and 0 <= y0 <= y1 <= 15):
         raise ValueError('tiles run 0..15')
-    clip, grid = [0] * 4096, bytearray(512)
-    for ty in range(y0, y1 + 1):
-        for tx in range(x0, x1 + 1):
-            grid[2 * (ty * 16 + tx)] = HEIGHT
-            cx = (256 + 16 * (tx - ty) - 16) // 16
-            cy = (244 + 8 * (tx + ty) - 4) // 8
-            for x in (cx, cx + 1):
-                clip[2048 + cy * 32 + x] = tx | HEIGHT << 5 | ty << 10
-    return struct.pack('<4096H', *clip), bytes(grid)
+    return [[HEIGHT if x0 <= x <= x1 and y0 <= y <= y1 else 0
+             for x in range(16)] for y in range(16)]
 
 
-def map_data(rows, area):
+def standing(heights):
+    """(clipping plane 1, terrain) for a 16x16 grid of heights."""
+    if len(heights) != 16 or any(len(r) != 16 for r in heights) \
+            or any(not 0 <= h <= 31 for r in heights for h in r):
+        raise ValueError('heights are 16 rows of 16 numbers 0..31')
+    clip, grid = [0] * 2048, bytearray(512)
+    # back to front, so the nearer tile keeps a cell two tiles share
+    for ty, tx in sorted(((y, x) for y in range(16) for x in range(16)),
+                         key=sum):
+        h = heights[ty][tx]
+        if not h:
+            continue
+        grid[2 * (ty * 16 + tx)] = h
+        cx = (256 + 16 * (tx - ty) - 16) // 16
+        cy = (244 + 8 * (tx + ty) - 8 * (h - HEIGHT) - 4) // 8
+        for x in (cx, cx + 1):
+            if 0 <= cy < 64:
+                clip[cy * 32 + x] = tx | h << 5 | ty << 10
+    return clip, bytes(grid)
+
+
+def things(props, heights):
+    """(picture, clipping plane 0) of [(rows, x, y, height)]."""
+    picture = [[None] * SIZE for _ in range(SIZE)]
+    clip = [0] * 2048
+    for rows, tx, ty, tall in sorted(props, key=lambda p: p[1] + p[2]):
+        if not (0 <= tx <= 15 and 0 <= ty <= 15):
+            raise ValueError('tiles run 0..15')
+        top = (heights[ty][tx] or HEIGHT) + tall
+        if tall < 0 or top > 31:
+            raise ValueError('a thing on (%d, %d) may not reach past height '
+                             '31' % (tx, ty))
+        if len(rows) != SIZE or len(rows[0]) != SIZE:
+            raise ValueError('a picture must be %dx%d' % (SIZE, SIZE))
+        for y, line in enumerate(rows):
+            for x, p in enumerate(line):
+                if p is not None:
+                    picture[y][x] = p
+                    clip[y // 8 * 32 + x // 16] = tx | top << 5 | ty << 10
+    return picture, clip
+
+
+def map_data(rows, area, heights=None, props=()):
     """What mapdata.add_maps and write_dir take."""
-    tiles, palette, words = convert(rows)
-    clip, grid = standing(area)
-    layers = bytes(0x2000) + struct.pack('<4096H', *words)
+    heights = flat(area) if heights is None else heights
+    ground, grid = standing(heights)
+    over, hides = things(props, heights)
+    tiles, palette, layer0, layer1 = convert(over, rows)
+    layers = struct.pack('<8192H', *layer0, *layer1)
     return {'template': TEMPLATE, 'tile_base': 0, 'tiles': tiles,
-            'palette': palette, 'layers': layers, 'clip': clip,
+            'palette': palette, 'layers': layers,
+            'clip': struct.pack('<4096H', *hides, *ground),
             'terrain': grid, 'animation': False}
 
 
 def main(argv):
-    if len(argv) != 7:
-        print(__doc__)
-        return 2
-    data = map_data(read_png(argv[1]), tuple(map(int, argv[3:])))
-    mapdata.write_dir(data, argv[2])
-    print('%d tiles -> %s' % (len(data['tiles']) // 32, argv[2]))
+    words, heights, props = [], None, []
+    args = iter(argv)
+    try:
+        for a in args:
+            if a == '--heights':
+                with open(next(args), encoding='utf-8-sig') as f:
+                    heights = [[int(v) for v in line.split()]
+                               for line in f if line.strip()]
+            elif a == '--prop':
+                path = next(args)
+                props.append((read_png(path), int(next(args)),
+                              int(next(args)), int(next(args))))
+            else:
+                words.append(a)
+        if len(words) != 7:
+            print(__doc__)
+            return 2
+        data = map_data(read_png(words[1]), tuple(map(int, words[3:])),
+                        heights, props)
+    except (ValueError, StopIteration) as e:
+        raise SystemExit(str(e) or 'an option lacks its values')
+    mapdata.write_dir(data, words[2])
+    print('%d tiles -> %s' % (len(data['tiles']) // 32, words[2]))
     return 0
 
 

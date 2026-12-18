@@ -6,7 +6,15 @@
     python tools/savefile.py set   SAV OUT [--slot N] [--money N]
                              [--unit I.field=V] [--item ID=QTY]
                              [--card I=ID] [--poke OFF=HEX]
+                             [--flag N=0|1] [--var N=V] [--date MONTH/DAY]
+                             [--place LOC=SLOT] [--here SLOT]
+                             [--done MISSION] [--story MISSION] [--rom ROM]
     python tools/savefile.py newgame ROM OUT.sav --recomp PATH [--frame N]
+
+To move a save on in the story: --place puts location LOC (1..30) on world map
+slot SLOT, --here moves the party there, --done marks a mission finished and,
+with --rom, applies what winning it does to flags and variables.  Nothing checks
+that the result is a state the game could have reached.
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
 fails its checksum.  `set` never writes over its input.
@@ -35,7 +43,14 @@ MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
 CLAN_LEVEL = 0x21B4
 FLAGS = 0x1F70
 CLOCK = 0x2FBC                                   # u16 hours, u8 min, u8 sec
+ENTRY, ENTRY_STRIDE = 0x08563A70, 12
 MISSION_DONE_FLAG = 0x2FF                        # story flag = this + id
+FLAG_COUNT, VARIABLES = 0x600, 0x2030
+VARIABLE_COUNT = 0x100
+PLACES, PLACE_REC, PLACE_COUNT, SLOTS = 0x2CC0, 12, 30, 30
+SLOT_NOW, SLOT_DRAWN = 0x1F69, 0x2E54
+MONTH, DAY = 0x2FBA, 0x2FBB
+MISSION, MISSION_STRIDE, MISSION_COUNT = 0x0855AE4C, 0x46, 512
 
 # name: (offset in the 0x108-byte unit record, size)
 UNIT_FIELDS = {
@@ -212,6 +227,126 @@ def pair(text):
     return key, value
 
 
+def set_flag(d, n, on):
+    if not 0 <= n < FLAG_COUNT:
+        raise SystemExit('flags are 0..%d' % (FLAG_COUNT - 1))
+    bit = 1 << (n & 7)
+    d[FLAGS + n // 8] = d[FLAGS + n // 8] & ~bit | (bit if on else 0)
+
+
+def set_variable(d, n, value):
+    if not 0 <= n < VARIABLE_COUNT or not 0 <= value <= 0xFF:
+        raise SystemExit('variables are 0..%d, values 0..255'
+                         % (VARIABLE_COUNT - 1))
+    d[VARIABLES + n] = value
+
+
+def finish_mission(d, rom, ident):
+    """The done flag and, with a ROM, the two effects of winning."""
+    if not 1 <= ident < MISSION_COUNT:
+        raise SystemExit('missions are 1..%d' % (MISSION_COUNT - 1))
+    set_flag(d, MISSION_DONE_FLAG + ident, True)
+    if rom is None:
+        return
+    rec = MISSION - 0x08000000 + ident * MISSION_STRIDE
+    for k in range(2):
+        target, op, amount = struct.unpack_from('<HBb', rom,
+                                                rec + 0x12 + 4 * k)
+        if not target or not op:
+            continue
+        if target < FLAG_COUNT:
+            set_flag(d, target, op != 2)
+            continue
+        n = target - FLAG_COUNT
+        now = d[VARIABLES + n]
+        new = {1: now + amount, 2: now - amount, 3: amount & 0xFF}[op]
+        set_variable(d, n, min(255, max(0, new)))
+
+
+def story_chain(rom, ident):
+    """The missions that must be finished before `ident` is offered, in the
+    order to finish them, and the other flags and variables they ask for."""
+    order, flags, variables, seen = [], {}, {}, {ident}
+
+    def visit(n):
+        rec = MISSION - 0x08000000 + n * MISSION_STRIDE
+        for k in range(3):
+            target, value = struct.unpack_from('<HB', rom, rec + 5 + 3 * k)
+            before = target - MISSION_DONE_FLAG
+            if not target:
+                continue
+            if target >= FLAG_COUNT:
+                n_ = target - FLAG_COUNT
+                variables[n_] = max(value, variables.get(n_, 0))
+            elif value and 0 < before < MISSION_COUNT:
+                if before not in seen:
+                    seen.add(before)
+                    visit(before)
+                    order.append(before)
+            else:
+                flags[target] = value
+
+    visit(ident)
+    return order, flags, variables
+
+
+def location_of(rom, ident):
+    """The place whose pub and menu a mission needs on the map; 0 = none."""
+    entry = rom[MISSION - 0x08000000 + ident * MISSION_STRIDE + 0x45]
+    return rom[ENTRY - 0x08000000 + entry * ENTRY_STRIDE] if entry else 0
+
+
+def progress(d, args):
+    rom = None
+    if args.rom:
+        with open(args.rom, 'rb') as f:
+            rom = f.read()
+    if args.story is not None:
+        if rom is None or not 1 <= args.story < MISSION_COUNT:
+            raise SystemExit('--story MISSION needs --rom; missions are 1..%d'
+                             % (MISSION_COUNT - 1))
+        order, flags, variables = story_chain(rom, args.story)
+        for ident in order:
+            finish_mission(d, rom, ident)
+        for n, value in flags.items():
+            set_flag(d, n, value)
+        for n, value in variables.items():
+            set_variable(d, n, max(d[VARIABLES + n], value))
+        need = location_of(rom, args.story)
+        if need:
+            print('mission %d is offered once location %d is on the map '
+                  '(--place %d=SLOT)' % (args.story, need, need))
+    for ident in args.done:
+        finish_mission(d, rom, ident)
+    for spec in args.flag:
+        n, on = (int(x, 0) for x in pair(spec))
+        set_flag(d, n, on)
+    for spec in args.var:
+        set_variable(d, *(int(x, 0) for x in pair(spec)))
+    for spec in args.place:
+        loc, slot = (int(x, 0) for x in pair(spec))
+        if not 1 <= loc <= PLACE_COUNT or not 1 <= slot <= SLOTS:
+            raise SystemExit('--place: locations and slots are 1..30')
+        for other in range(PLACE_COUNT):
+            a = PLACES + PLACE_REC * other
+            if other != loc - 1 and d[a + 1] & 1 and d[a + 3] == slot:
+                raise SystemExit('--place: slot %d holds location %d'
+                                 % (slot, other + 1))
+        a = PLACES + PLACE_REC * (loc - 1)
+        d[a + 1] |= 1
+        d[a + 3] = slot
+    if args.here is not None:
+        if not 1 <= args.here <= SLOTS:
+            raise SystemExit('--here: slots are 1..30')
+        d[SLOT_NOW] = d[SLOT_DRAWN] = args.here
+    if args.date:
+        month, _, day = args.date.partition('/')
+        if not (month.isdigit() and day.isdigit() and 1 <= int(month) <= 5
+                and 1 <= int(day) <= 20):
+            raise SystemExit('--date is MONTH/DAY: 1..5 / 1..20')
+        d[MONTH], d[DAY] = int(month), int(day)
+
+
 def edit(sav, args):
     found = newest(sav)
     c = found.get(args.slot)
@@ -250,6 +385,7 @@ def edit(sav, args):
         if not 0x17 <= off <= SLOT_SIZE[args.slot] - len(value):
             raise SystemExit('--poke %s: outside the checksummed data' % spec)
         d[off:off + len(value)] = value
+    progress(d, args)
     return rebuild(sav, c, d)
 
 
@@ -347,8 +483,14 @@ def main(argv):
     p.add_argument('out')
     p.add_argument('--slot', type=int, default=0, choices=(0, 1, 2))
     p.add_argument('--money', type=int)
-    for name in ('--unit', '--item', '--card', '--poke'):
+    for name in ('--unit', '--item', '--card', '--poke', '--flag', '--var',
+                 '--place'):
         p.add_argument(name, action='append', default=[])
+    p.add_argument('--done', action='append', default=[], type=int)
+    p.add_argument('--story', type=int)
+    p.add_argument('--here', type=int)
+    p.add_argument('--date')
+    p.add_argument('--rom')
     p = sub.add_parser('newgame')
     p.add_argument('rom')
     p.add_argument('out')

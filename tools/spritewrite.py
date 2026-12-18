@@ -3,13 +3,15 @@
 
     python tools/spritewrite.py <rom> export SET DIR
     python tools/spritewrite.py <rom> import SET DIR OUT.gba
+    python tools/spritewrite.py <rom> clone SET DONOR DIR OUT.gba
 
 `export` writes one indexed PNG for every different picture of a sprite set;
 `import` puts edited pixels back where the tiles are.  A picture keeps its size
 and layout.  A tile that other frames or sets also use changes for them too.
 
-`new_set()` (used by demo/make.py) builds a set in one of the empty slots from
-four pictures of one's own.  Formats: docs/formats/graphics.md.
+`clone` fills an empty set (112, 117, 186) with a copy of DONOR redrawn from
+DIR, the edited `export DONOR DIR`: every pose, sizes as the donor's.
+`new_set()` (used by demo/make.py) builds a set from four pictures only.  Formats: docs/formats/graphics.md.
 """
 import os
 import struct
@@ -72,10 +74,10 @@ def export(rom, number, folder):
     return len(found)
 
 
-def apply(builder, number, folder):
-    """Write the PNGs of `folder` back.  Returns how many pictures changed."""
-    rom, edits, changed = builder.src, {}, 0
-    for (tiles, oam), sprites in pictures(rom, number).items():
+def _edits(rom, found, folder):
+    """({(address, high nibble): colour}, pictures changed) for `folder`."""
+    edits, changed = {}, 0
+    for (tiles, oam), sprites in found.items():
         path = os.path.join(folder, _name(tiles, oam))
         if not os.path.exists(path):
             continue
@@ -94,9 +96,18 @@ def apply(builder, number, folder):
                 edits[key] = rows[y][x]
                 differs = True
         changed += differs
+    return edits, changed
+
+
+def _nibble(byte, high, v):
+    return byte & 0x0F | v << 4 if high else byte & 0xF0 | v
+
+
+def apply(builder, number, folder):
+    """Write the PNGs of `folder` back.  Returns how many pictures changed."""
+    edits, changed = _edits(builder.src, pictures(builder.src, number), folder)
     for (addr, high), v in sorted(edits.items()):
-        old = builder.u8(addr)
-        builder.set_u8(addr, old & 0x0F | v << 4 if high else old & 0xF0 | v)
+        builder.set_u8(addr, _nibble(builder.u8(addr), high, v))
     return changed
 
 
@@ -112,25 +123,15 @@ def tiles_of(rows):
                  for y in range(8) for x in range(0, 8, 2))
 
 
-def new_set(builder, number, donor, four):
-    """Make empty set `number` draw `four` pictures with `donor`'s animations.
-
-    `four` is [front, back, front again, back again]; the second pair is the
-    other half of the standing and walking cycle.  Even actions are taken to be
-    the front view, odd ones the back; the game mirrors them for the other two
-    directions.
-    """
+def _install(builder, number, donor, place):
+    """Give empty set `number` a copy of `donor`'s actions and frame records;
+    place(action, frame, count, record) returns the frame's (tiles, oam)."""
     if number not in EMPTY_SETS:
         raise ValueError('set %d is in use; free ones: %s'
                          % (number, ', '.join(map(str, EMPTY_SETS))))
     rom = builder.src
     b = sp.bases(rom)
     donor_set = sp.sprite_sets(rom, b)[donor]
-    tiles = [builder.alloc(tiles_of(rows)) - b['tiles'] for rows in four]
-    # one 16x32 object, its foot at the unit's position
-    oam = builder.alloc(struct.pack(
-        '<HHHH', 1, (-32 & 0xFF) | 2 << 14, (-8 & 0x1FF) | 2 << 14, 0)
-    ) - b['oam']
     table = bytearray(rom[donor_set['addr'] - B:]
                       [:12 * len(donor_set['actions'])])
     for a, anim in enumerate(donor_set['actions']):
@@ -142,17 +143,68 @@ def new_set(builder, number, donor, four):
             rec = 4 + 0x14 * f
             if block[rec + 9] in (sp.BLANK, sp.EVENT):
                 continue
-            view = a % 2 + (2 if f % 4 in (1, 2) and count > 1 else 0)
-            struct.pack_into('<II', block, rec, tiles[view], oam)
+            struct.pack_into('<II', block, rec,
+                             *place(a, f, count, anim + rec))
         struct.pack_into('<I', table, 12 * a, builder.alloc(bytes(block)))
     index = builder.u32(sp.SPRITE_INDEX_PTR)
     table += b'\xFF' * 12                          # where sprites.py stops
     builder.set_u32(index + 4 * number, builder.alloc(bytes(table)))
 
 
+def new_set(builder, number, donor, four):
+    """Make empty set `number` draw `four` pictures with `donor`'s animations.
+
+    `four` is [front, back, front again, back again]; the second pair is the
+    other half of the standing and walking cycle.  Even actions are taken to be
+    the front view, odd ones the back; the game mirrors them for the other two
+    directions.  A unit in this set also attacks and falls in these pictures;
+    clone() keeps the donor's poses.
+    """
+    b = sp.bases(builder.src)
+    tiles = [builder.alloc(tiles_of(rows)) - b['tiles'] for rows in four]
+    # one 16x32 object, its foot at the unit's position
+    oam = builder.alloc(struct.pack(
+        '<HHHH', 1, (-32 & 0xFF) | 2 << 14, (-8 & 0x1FF) | 2 << 14, 0)
+    ) - b['oam']
+
+    def place(a, f, count, record):
+        view = a % 2 + (2 if f % 4 in (1, 2) and count > 1 else 0)
+        return tiles[view], oam
+
+    _install(builder, number, donor, place)
+
+
+def clone(builder, number, donor, folder=None):
+    """Make empty set `number` a copy of `donor` with tiles of its own, drawn
+    from the PNGs that export() of `donor` wrote into `folder` and you edited.
+    Every pose keeps its size; `donor` is unchanged.  Returns how many pictures
+    differ from the donor's."""
+    rom = builder.src
+    found = pictures(rom, donor)
+    size = {}
+    for (tiles, _), sprites in found.items():
+        end = max(t + w * h // 64 for _, _, w, h, t in sprites) * 32
+        size[tiles] = max(end, size.get(tiles, 0))
+    data = {a: bytearray(rom[a - B:a - B + n]) for a, n in size.items()}
+    edits, changed = _edits(rom, found, folder) if folder else ({}, 0)
+    for (addr, high), v in edits.items():
+        for tiles, block in data.items():
+            if 0 <= addr - tiles < len(block):
+                block[addr - tiles] = _nibble(block[addr - tiles], high, v)
+    b = sp.bases(rom)
+    moved = {a: builder.alloc(bytes(d)) - b['tiles'] for a, d in data.items()}
+
+    def place(a, f, count, record):
+        tiles = b['tiles'] + sp.u32(rom, record)
+        return moved[tiles], sp.u32(rom, record + 4)
+
+    _install(builder, number, donor, place)
+    return changed
+
+
 def main(argv):
-    if len(argv) < 4 or argv[1] not in ('export', 'import') \
-            or len(argv) != (4 if argv[1] == 'export' else 5):
+    lengths = {'export': 4, 'import': 5, 'clone': 6}
+    if len(argv) < 2 or len(argv) != lengths.get(argv[1]):
         print(__doc__)
         return 2
     with open(argv[0], 'rb') as f:
@@ -162,13 +214,20 @@ def main(argv):
                                      argv[3]))
         return 0
     from build import RomBuilder
-    if os.path.exists(argv[4]) and os.path.samefile(argv[4], argv[0]):
+    out = argv[-1]
+    if os.path.exists(out) and os.path.samefile(out, argv[0]):
         raise SystemExit('refusing to write over the source ROM')
     builder = RomBuilder(rom)
-    n = apply(builder, int(argv[2]), argv[3])
-    with open(argv[4], 'wb') as f:
+    try:
+        if argv[1] == 'import':
+            n = apply(builder, int(argv[2]), argv[3])
+        else:
+            n = clone(builder, int(argv[2]), int(argv[3]), argv[4])
+    except ValueError as e:
+        raise SystemExit(str(e))
+    with open(out, 'wb') as f:
         f.write(builder.result())
-    print('%d picture(s) changed -> %s' % (n, argv[4]))
+    print('%d picture(s) changed -> %s' % (n, out))
     return 0
 
 

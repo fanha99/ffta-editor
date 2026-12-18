@@ -4,12 +4,16 @@
     python tests/picture_test.py [--boot]
 
 --boot runs the demo from the title screen into its scene, and twice more with
-one piece of art changed: the screen must change with it.
+one piece of art changed: the screen must change with it.  Then it fights the
+newbattle_test battle on a map with stairs, a wall and a hole: one run to the
+victory, and a walk up the stairs with a control whose top stair is closed.
+The Goblin is also put in a clone of its own set, unedited and repainted.
 """
 import os
 import shutil
 import struct
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
@@ -18,13 +22,19 @@ sys.path.insert(0, os.path.join(t.ROOT, 'demo'))
 import art
 import bootjobs
 import make
+import mapdata
+import newbattle
+import newbattle_test as nb
 import picmap
+import savefile
 import spritewrite
 import sprites as sp
+import worldmap_data_boot as wm
 from build import B, RomBuilder
 from screens_gba import read_indexed, write_indexed
 
 SET = 38                                    # a moogle
+GOBLIN_JOB, GOBLIN_SET = 44, 88
 ART = 'picture/art'
 
 
@@ -82,6 +92,43 @@ def sprites(rom):
             == [a is None for a in donor['actions']]
             and {spritewrite.tiles_of(r) for r in four} <= seen,
             '%d actions' % len(new['actions']))
+
+
+def clones(rom):
+    folder = t.work('picture', 'donor', 'x')[:-1]
+    shutil.rmtree(folder, ignore_errors=True)
+    n = spritewrite.export(rom, SET, folder)
+    b = RomBuilder(rom)
+    same = spritewrite.clone(b, 117, SET, folder)
+    out = b.result()
+
+    def shown(image, number):
+        folder_ = t.work('picture', 'clone%d' % number, 'x')[:-1]
+        shutil.rmtree(folder_, ignore_errors=True)
+        spritewrite.export(image, number, folder_)
+        return sorted(repr(read_indexed(os.path.join(folder_, f))[0])
+                      for f in os.listdir(folder_))
+
+    original = shown(rom, SET)
+    t.check('a clone shows the donor\'s %d pictures and leaves it alone' % n,
+            same == 0 and shown(out, 117) == original
+            and shown(out, SET) == original)
+
+    name = sorted(os.listdir(folder))[0]
+    path = os.path.join(folder, name)
+    rows, pal = read_indexed(path)[:2]
+    y, x = next((y, x) for y, r in enumerate(rows)
+                for x, v in enumerate(r) if v)
+    rows[y][x] = rows[y][x] % 15 + 1
+    write_indexed(path, rows, pal, transparent=[0])
+    b = RomBuilder(rom)
+    changed = spritewrite.clone(b, 117, SET, folder)
+    out = b.result()
+    t.check('an edited clone differs, its donor does not',
+            changed == 1 and shown(out, 117) != original
+            and shown(out, SET) == original)
+    t.check('a clone into a set in use is refused',
+            refused(spritewrite.clone, RomBuilder(rom), SET, SET))
 
 
 def rebuild(tiles, palette, words):
@@ -146,6 +193,48 @@ def repaint(folder, copy, names, change):
     return out
 
 
+def relief(rom, folder, keys, sav):
+    """Heights and props on screen, around Bip on tile (6, 9)."""
+    plain, scene = picmap.map_data, make.scene
+    block = [[(200, 40, 200) if 196 <= x < 220 and 344 <= y < 368 else None
+              for x in range(512)] for y in range(512)]
+
+    def image(**kw):
+        picmap.map_data = lambda rows, area: plain(rows, area, **kw)
+        try:
+            return make.build(rom, folder).result()
+        finally:
+            picmap.map_data = plain
+
+    # no talk: its window would cover the raised unit
+    make.scene = lambda says: [x for x in scene(says)
+                               if not x.startswith(('message', 'walk_by'))]
+    high = picmap.flat(art.AREA)
+    high[9][6] = 6
+    images = {'flat': image(), 'high': image(heights=high),
+              'short': image(props=[(block, 7, 10, 0)]),
+              'front': image(props=[(block, 7, 10, 4)]),
+              'behind': image(props=[(block, 5, 8, 4)])}
+    make.scene = scene
+    seen = bootjobs.run('picture', images,
+                        {n: (n, keys, 3000, sav) for n in images})
+
+    def pixels(name):
+        with open(t.work('picture', name + '.ppm'), 'rb') as f:
+            return f.read()[-240 * 160 * 3:]
+
+    a, b = pixels('flat'), pixels('high')
+    rows = [i // 720 for i in range(0, len(a), 3)
+            if i % 720 < 360 and a[i:i + 3] != b[i:i + 3]]
+    t.check('four height units lift the unit 32 pixels',
+            rows and 48 <= max(rows) - min(rows) <= 56,
+            '%d..%d' % (min(rows, default=0), max(rows, default=0)))
+    t.check('a tall thing in front hides the unit',
+            seen['front'] != seen['short'])
+    t.check('but not one behind, nor one no taller than the ground',
+            seen['behind'] == seen['short'])
+
+
 def boot(rom, folder, image):
     images = {'demo': image}
     for copy, name, change in (
@@ -165,15 +254,103 @@ def boot(rom, folder, image):
     t.check('the sprite on screen is the one in the art folder',
             seen['nobip'] != seen['demo'], 'build/test/picture/demo.png')
     t.check('the ground on screen is the picture', seen['path'] != seen['demo'])
+    relief(rom, folder, keys, sav)
+
+
+def blocks(heights):
+    """A ground picture of one block for each tile, drawn back to front."""
+    rows = [[None] * 512 for _ in range(512)]
+    for ty, tx in sorted(((y, x) for y in range(16) for x in range(16)),
+                         key=sum):
+        z = heights[ty][tx]
+        if not z:
+            continue
+        cx, cy = 256 + 16 * (tx - ty), 244 + 8 * (tx + ty) - 8 * (z - 2)
+        top = (88, 160, 72) if z == 2 else (200, 176, 104) if z < 6 \
+            else (150, 150, 160)
+        for dx in range(-16, 16):
+            half = 8 - abs(2 * dx + 1) // 4
+            side = (120, 80, 48) if dx < 0 else (88, 56, 32)
+            for y in range(cy - half, cy + half + 8 * z):
+                if 0 <= y < 512:
+                    rows[y][cx + dx] = side if y >= cy + half else \
+                        (48, 96, 40) if y in (cy - half, cy + half - 1) \
+                        else top
+    return rows
+
+
+def battle(rom):
+    heights = picmap.flat((3, 3, 12, 12))
+    heights[5][11], heights[4][11] = 3, 4       # stairs beside the deploy tile
+    heights[6][12] = 8                          # a wall
+    heights[8][10] = heights[8][11] = 0         # a hole
+    data = picmap.map_data(blocks(heights), None, heights=heights)
+    closed = bytearray(data['terrain'])
+    closed[2 * (4 * 16 + 11) + 1] = 1           # no standing on the top stair
+
+    def image(map_data, art_=None):
+        b = RomBuilder(rom)
+        if art_:                                # the Goblin in set 112
+            spritewrite.clone(b, 112, GOBLIN_SET, art_)
+            for off in (7, 9):
+                a = sp.JOBS + GOBLIN_JOB * sp.JOB_REC + off
+                if sp.u16(rom, a) == GOBLIN_SET:
+                    b.set_u16(a, 112)
+        mapdata.add_maps(b, [map_data])
+        spec = dict(nb.SPEC['battles'][0])
+        spec['encounter'] = dict(spec['encounter'], map=163)
+        newbattle.add(b, {'battles': [spec]})
+        return b.result()
+
+    donor = t.work('picture', 'goblin', 'x')[:-1]
+    shutil.rmtree(donor, ignore_errors=True)
+    spritewrite.export(rom, GOBLIN_SET, donor)
+    painted = repaint(donor, 'painted', os.listdir(donor),
+                      lambda v: 16 - v if v else 0)
+
+    game = wm.Game(t.RECOMP, os.path.dirname(t.work('picture', 'battle', 'x')))
+    images = {'stairs': image(data),
+              'closed': image(dict(data, terrain=bytes(closed))),
+              'cloned': image(data, donor),
+              'painted': image(data, painted)}
+    for name, rom_ in images.items():
+        with open(game.path(name + '.gba'), 'wb') as f:
+            f.write(rom_)
+    with open(t.new_game_save(), 'rb') as f:
+        sav = wm.world_save(f.read())
+    for i in range(6):
+        sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + 0x20,
+                      nb.ATTACK.to_bytes(2, 'little'))
+    # at the first turn's menu: Move, two tiles up the stairs, confirm
+    walk = [k for k in nb.keys() if k[0] < 18700] + [
+        (18800, wm.A), (19200, wm.UP), (19300, wm.UP), (19800, wm.A)]
+
+    with ThreadPoolExecutor(5) as pool:
+        end = pool.submit(game.peek, 'won', game.path('stairs.gba'), sav,
+                          nb.keys(), 24000)
+        seen = dict(pool.map(lambda n: (n, game.frame(
+            n, game.path(n + '.gba'), sav, walk, 20600)), images))
+        ram = end.result()
+    t.check('the unit walks up the stairs, and not onto a closed tile',
+            seen['stairs'] != seen['closed'], 'build/test/picture/battle/')
+    t.check('a cloned set looks in battle as its donor does',
+            seen['cloned'] == seen['stairs'])
+    t.check('and a repainted clone does not', seen['painted'] != seen['stairs'])
+    flag = savefile.MISSION_DONE_FLAG + nb.FIRST
+    t.check('the battle on the picture map is won',
+            ram is not None
+            and ram[savefile.FLAGS + flag // 8] >> (flag % 8) & 1)
 
 
 def main():
     rom = t.rom()
     sprites(rom)
+    clones(rom)
     pictures()
     folder, image = demo(rom)
     if '--boot' in sys.argv:
         boot(rom, folder, image)
+        battle(rom)
     t.finish()
 
 

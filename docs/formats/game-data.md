@@ -366,7 +366,12 @@ stay zero because unit creation and `func_080CEA80` read it for empty and generi
 units. No count is checked (`func_080C817C` only tests index > 1). The ceiling found
 is 0x7F, from script selectors: 33 new records. Names are a separate limit: 107
 pointers ending where the ability table starts, and `func_080CA0F8` scans exactly
-107. **Not boot-tested.**
+107.
+
+**Writing.** `stats.py`'s `specials.tsv` edits ids 2..94; rows 95..127 move the
+table. Booted: unit 95 placed by a script and drawn with its record's sprite
+(`tests/specials_test.py --boot`). Not booted: a new unit in a battle, in the
+clan or in a save.
 
 ## Recruitment
 

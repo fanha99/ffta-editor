@@ -213,10 +213,9 @@ def boot(rom):
         with open(game.path(name + '.gba'), 'wb') as f:
             f.write(data_)
 
-    def shot(job):
-        name, frame = job
-        return job, game.frame('%s_%d' % (name, frame),
-                               game.path(name + '.gba'), sav, nb.keys(), frame)
+    def shot(name):
+        return name, game.frames(name, game.path(name + '.gba'), sav,
+                                 nb.keys(), frames)
 
     # deployment screen, then the battle under way; and, at the same time,
     # one run to the end of the battle
@@ -224,7 +223,8 @@ def boot(rom):
     with ThreadPoolExecutor(min(7, os.cpu_count())) as pool:
         end = pool.submit(game.peek, 'copy', game.path('copy.gba'), sav,
                           nb.keys(), 24000)
-        seen = dict(pool.map(shot, [(n, f) for n in images for f in frames]))
+        seen = {(n, f): shown for n, shots in pool.map(shot, images)
+                for f, shown in shots.items()}
         ram = end.result()
     for f in frames:
         t.check('a copy of the map looks as the shipped one, frame %d' % f,

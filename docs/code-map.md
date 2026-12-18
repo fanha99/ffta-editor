@@ -295,6 +295,7 @@ Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
 | `08038324`, `080314C8` | world map graphics / palettes | `08391960` | partly |
 | `08137EC4` area | menu graphics | | partly |
 | `08135D6C` | title screen | `083A8C54` | partly |
+| `08136084` | title screen state machine: a switch on a state byte that runs the New Game / Saved Game / Color Mode menu | | partly |
 | `0813BEEC` | Square Enix logo | `089569F8` | partly |
 | `0813F604..0813FCF0` | opening pictures | | partly |
 | `08140310` | the book of the opening | | partly |

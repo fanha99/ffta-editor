@@ -38,6 +38,9 @@ SUITES = {
     'generic': ('generic_test.py', []),
     'clan': ('clan_test.py', []),
     'picture': ('picture_test.py', []),
+    'specials': ('specials_test.py', []),
+    'music': ('music_test.py', []),
+    'progress': ('progress_test.py', []),
 }
 
 

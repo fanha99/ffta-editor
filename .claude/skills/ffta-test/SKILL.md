@@ -30,7 +30,10 @@ python tests/test.py all [--boot]
 | `campaign` | every tool in one build, the missing-actor warning; with `--boot`, a battle won on a new map slot (3 min) |
 | `generic` | bank 61 lines written, kept across a rebuild; with `--boot`, a new battle speaks its line (3 min) |
 | `clan` | recruit, clan level and gift tables; with `--boot`, the shop discount on screen (2 min) |
-| `picture` | sprite writing, picture to map, the demo image; with `--boot`, its scene on screen (1 min) |
+| `picture` | sprite writing, picture to map, the demo image; with `--boot`, its scene on screen and a battle on a picture map (5 min) |
+| `specials` | the special-unit sheet, a unit past the last record; with `--boot`, it is drawn (1 min) |
+| `music` | MIDI into a song slot; with `--boot`, the game's player is at it (1 min) |
+| `progress` | places, flags and finished missions written into a save; with `--boot`, loaded (1 min) |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
@@ -48,6 +51,9 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 1. `tests/<x>_test.py`: import `testlib as t`; use `t.check(label, ok)`,
    `t.screens(...)` under `'--boot' in sys.argv`, end with `t.finish()`.
 2. Add it to `SUITES` in `tests/test.py`.
+
+For several frames of one image use `worldmap_data_boot.Game.frames` (one run,
+`--dump-at`), not one run per frame.
 
 A write test needs both controls: an unedited apply is byte-identical, and an
 edit changes only the named bytes. A boot test needs the edited frame to
