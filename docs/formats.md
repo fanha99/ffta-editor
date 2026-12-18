@@ -50,10 +50,9 @@ Graphics:
 
 Text and script:
 
-- bank 61 of the story archive is a directory, not a bank: 26 u32 offsets from
-  the archive base, each to a u16 message bank (6,120 messages, 0 decode
-  errors; `battles.py check`). `messages.py` does not read it that way yet and
-  copies it verbatim
+- no write path for the lines inside bank 61
+  ([text](formats/text.md#bank-61-lines-of-the-generic-battles))
+- script opcodes `0x1D`, `0x30`, `0x51` ([scripts](formats/scripts.md))
 
 Audio:
 

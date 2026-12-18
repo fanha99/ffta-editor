@@ -12,7 +12,7 @@ tested on hardware or past about 9,000 frames; no campaign-length playthrough.
 | New map / encounter slot | add and have the game reach it (booted) | `build.py`, `mapfields.py` | [writing](formats/writing.md) |
 | Map data | export a map, edit, import as a new slot: tiles, layers, clipping, palette, terrain (booted) | `mapdata.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
 | Dialogue | read and write, any length (booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md) |
-| Cutscene scripts | read and write, insert anywhere (booted) | `scriptasm.py` | [scripts](formats/scripts.md) |
+| Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
@@ -35,10 +35,9 @@ Roughly by how much each blocks a campaign.
 | Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
 | Check a script against its encounter | a swap that loses an actor the script names hangs; nothing warns | [battles](formats/battles.md) |
 | Write sprites and tiles | only if the re-compressed data is no larger; portraits and unit sprites have no write path | [graphics](formats/graphics.md) |
-| Purpose of 29 opcodes | mostly screen tasks (`0x5C`..`0x62`), clips, actor tasks; test in the emulator | [scripts](formats/scripts.md) |
-| Bank 61 | a directory of 26 message banks; `messages.py` does not read it that way | [text](formats/text.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
-| Recruitment, clan skills | story-character joins and skill effects not traced | [game data](formats/game-data.md) |
+| Edit generic battle lines | bank 61 is read, not written | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
+| Write path for recruit and clan tables | recruit pools, clan level and skill gifts are documented only | [game data](formats/game-data.md) |
 | Spell animations; AI rules per effect | status bits, turn order and AI chance are known; the 92-case evaluator is code | [battle engine](formats/battle-engine.md) |
 | New music | tracks decode; no encoder or MIDI import | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |

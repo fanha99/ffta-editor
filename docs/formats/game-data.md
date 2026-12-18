@@ -274,6 +274,32 @@ the chance in 256).
 
 See [battle engine](battle-engine.md).
 
+## Clan level and clan skills
+
+Save `0x21B4`: nine `{u8 level, u8 experience}`: the clan, then Combat, Magic,
+Smithing, Craft, Appraise, Gather, Negotiate, Track. A mission adds record
++0x2A..+0x32 to them; 100 experience is a level, 99 the cap.
+
+**Clan level** (`0x08527E62`, 100 x 10 bytes, indexed by level):
+
+| Off | Contents |
+|---|---|
+| 0x00..0x07 | levels added to each of the eight skills when the clan reaches this level (`0x0804957A`, `func_08046854`) |
+| 0x08 u8 | shop discount in percent, 0..50, on items with the `discountable` flag; `func_080CC958` can add 10 (`0x080CBC14`) |
+| 0x09 | zero |
+
+Reaching clan level 10, 20 ... 90 or 96 (tests at `0x080CBBCC`) sets story flag
+0x3C.
+
+**Clan skills** have three uses: a mission's required skill (+0x38), its x1.05
+dispatch score, and one-time gifts. The gifts are 64 rows of 12 bytes at
+`0x08528256` (`func_08046910`): `u8` row number, `u16` item (above 375: mission
+item id - 375), `u8` count, `u8[8]` skill levels that must all be reached. The
+first row not yet taken whose levels are met is given; taken rows are a 64-bit
+mask in the save.
+
+No other literal reference to the skill levels exists in the code.
+
 ## Special units (named characters)
 
 `0x085273D8`, 14-byte records. The index is unit field +0x04 and byte +0x00 of an
@@ -337,7 +363,7 @@ is 0x7F, from script selectors: 33 new records. Names are a separate limit: 107
 pointers ending where the ability table starts, and `func_080CA0F8` scans exactly
 107. **Not boot-tested.**
 
-## Recruitment (partial)
+## Recruitment
 
 `func_080D241C(mission, unit)` builds a recruit. Called from `0x080488E8` and, with
 fixed mission ids, from `0x08122328`.
@@ -354,6 +380,22 @@ fixed mission ids, from `0x08122328`.
   0x168..0x16D.
 * Level = clan average + (+1) - 3, clamped to 1..99.
 
+**Story characters** join through script opcode `0x36` (`recruit`). The handler
+chain (`0x08122160`) turns the unit index into a fixed mission and calls the same
+builder:
+
+| Unit | Mission | Pool | Script group |
+|---|---|---|---|
+| 10 Ezel | 377 | 150 | 55 |
+| 9 Babus | 379 | 152 | 44 |
+| 4 Ritz | 380 | 154 | 45 |
+| 94 Cid | 382 | 158 | 47 |
+| 12 Shara | 400 | 156 | 46 |
+
+After `recruit` the script tests the in-clan flag and, if it is clear, sets the
+"declined" flag 0x26A (Ezel), 0x26B (Babus), 0x26C (Ritz), 0x26D (Shara) or
+0x26E (Cid).
+
 Five special units are written into the code, not the table:
 
 | Pool | Index | Who | Job | Blocked by flag | Also blocked by | except mission |
@@ -368,15 +410,14 @@ Their abilities and equipment are immediates too. Recruitment also fails if the
 party already holds that index. Flags 0x258..0x25C are set when the unit is added
 (`0x08080824`) and cleared when it is dismissed (`0x08086EFC`), so they read as
 "in the clan". Mission 0x17F is hidden once any of the five is set (`0x080CFEF8`).
-Who sets 0x26A..0x26E was not found.
+0x26A..0x26E are set by the join scripts above.
 
 Pools 138, 140, ... 148 give generic units with fixed names (index into
 `0x085516D0`, from code): Eldena, Littlevili, Cheney, Pallanza, Quin, Lini. They are
 not special units.
 
 Not established about special units: that "enemy" is what flag 0x8000 means (an
-analogy with the job palette nibbles); what unit +0xFD is; how the permanent
-story joins are triggered; whether a save keeps the whole index byte. `+6` being
+analogy with the job palette nibbles); what unit +0xFD is; whether a save keeps the whole index byte. `+6` being
 the in-water sprite is inferred from how sets 231..238 look. Checked by
 `python tools/specials.py <rom>`.
 

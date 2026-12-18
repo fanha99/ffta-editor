@@ -23,6 +23,7 @@ python tests/test.py all [--boot]
 | `labels` | a mid-script insertion, booted with `--boot` |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
+| `story` | recruitment, clan skills, bank 61, `auto_advance` |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.

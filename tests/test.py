@@ -30,6 +30,7 @@ SUITES = {
     'labels': ('labels_test.py', []),
     'tracks': ('tracks_test.py', []),
     'mapdata': ('mapdata_test.py', []),
+    'story': ('story_test.py', []),
 }
 
 

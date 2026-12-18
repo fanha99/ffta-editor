@@ -113,10 +113,11 @@ load) or the game freezes. The rebuild pads with `0xFF`.
 
 ### The 114 opcodes
 
-The names `scriptasm` writes. Evidence: **screen** (9) seen in the emulator;
-**handler** (76) read from the handler; **unclear** (29) handler read, purpose
-unknown. Operand types: `nib` is two 4-bit values written `x/y`; `keep` is a byte
-where 0xFF means unchanged; label operands are `i16`.
+The names `scriptasm` writes (names used before 2026-12-18 still assemble).
+Evidence: **screen** (21) seen in the emulator; **handler** (90) read from the
+handler; **unclear** (3) handler read, purpose unknown. Operand types: `nib` is
+two 4-bit values written `x/y`; `keep` is a byte where 0xFF means unchanged;
+label operands are `i16`.
 
 | op | name | operands | what it does | evidence |
 |---|---|---|---|---|
@@ -127,19 +128,19 @@ where 0xFF means unchanged; label operands are `i16`.
 | `04` | `wait_all` |  | wait for every child script | handler |
 | `05` | `stop_children` |  | release all 16 child script slots | handler |
 | `06` | `brightness` | `u8 u8 u8` | brightness task: mode, frames, level; waits | handler |
-| `07` | `brightness_default` |  | the same task with no operands | unclear |
+| `07` | `fade_default` |  | run screen transition 15 and wait | handler |
 | `08` | `blend_on` |  | write 0, 3, 16, 0 to the blend registers | handler |
 | `09` | `blend_off` |  | clear the blend registers | handler |
-| `0A` | `actor_sprite_value` | `u8 u8` | pass a value to the actor's two sprite objects | unclear |
+| `0A` | `actor_blend` | `u8 u8` | actor semi-transparent on or off (needs `blend_on`) | screen |
 | `0B` | `fade_alpha` | `u8 u8 u8` | interpolate the two BLDALPHA weights over frames; waits | handler |
 | `0C` | `setmap` | `map` | load a map | screen |
-| `0D` | `scene_state_12` |  | set scene state 12 and wait for 14 | unclear |
+| `0D` | `leave_scene` |  | sound 162, drop the scene's raster effects (sky gradient) and wait | screen |
 | `0E` | `show_bg01` | `u8` | set or clear display bits for BG0 and BG1 | handler |
 | `0F` | `message` | `u8 u8 u8` | dialogue: text, speaker, flags | screen |
-| `10` | `set_state_a4` | `u16` | store a halfword in mission state +0xA4 | unclear |
+| `10` | `auto_advance` | `u16` | frames after which the next message turns itself; needs story flag 594 | screen |
 | `11` | `message_centered` | `u8` | centred message | handler |
 | `12` | `notice` | `u8` | notice box | handler |
-| `13` | `message_advance` |  | task that closes or advances the bubble | unclear |
+| `13` | `to_title` |  | return to the title screen (end of game) | screen |
 | `14` | `await_signal` | `u8` | wait for a completion nothing here starts; unused | handler |
 | `15` | `wait` | `u8` | wait frames | screen |
 | `16` | `wait_long` | `u16` | wait frames, 16-bit | handler |
@@ -149,12 +150,12 @@ where 0xFF means unchanged; label operands are `i16`.
 | `1A` | `set_flag` | `u16 u8` | set or clear a story flag | handler |
 | `1B` | `set_var` | `u16 u8` | write a story variable; unused | handler |
 | `1C` | `queue_scene` | `u16` | append a scene to the queue (4 entries, unchecked) | handler |
-| `1D` | `set_byte_2190` | `u8` | write the same byte to 0x02002190 and 0x02002191 | unclear |
+| `1D` | `set_byte_2190` | `u8` | write the same byte to 0x02002190 and 0x02002191 (a world-map flow state) | unclear |
 | `1E` | `set_location` | `u8` | make a world map location the current one | handler |
 | `1F` | `place` | `u8 nib u8 nib u8` | create an actor on the map | screen |
 | `20` | `place5` | `u8 nib u8 u8` | create an actor, shorter form | screen |
 | `21` | `actor_to_spot` | `u8 u8` | put an actor on encounter position n | handler |
-| `22` | `remove_actor` | `u8` | destroy an actor (0: all), then wait the countdown | unclear |
+| `22` | `remove_actor` | `u8` | destroy an actor (0: all, 255: the marked unit), then wait | handler |
 | `23` | `show` | `u8` | clear the actor's hidden bit | screen |
 | `24` | `hide` | `u8` | set the actor's hidden bit | screen |
 | `25` | `facing` | `u8 u8 u8` | turn with animation; waits | handler |
@@ -163,18 +164,18 @@ where 0xFF means unchanged; label operands are `i16`.
 | `28` | `refresh` | `u8` | redraw the actor from its unit's facing | handler |
 | `29` | `set_facing` | `u8 u8` | write the facing byte, no redraw | handler |
 | `2A` | `restore` | `u8` | current HP and MP back to maximum | handler |
-| `2B` | `actor_palette` | `u8 u8 u8 u8` | timed palette override task | unclear |
-| `2C` | `actor_task_2c` | `u8 u8 u8` | small actor task, callback 0x08126910 | unclear |
+| `2B` | `actor_palette` | `u8 u8 u8 u8` | tint an actor for a number of frames | screen |
+| `2C` | `actor_palette_set` | `u8 u8 u8` | the same without an end: actor, keep, delay | screen |
 | `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP | handler |
 | `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | handler |
 | `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | handler |
-| `30` | `actor_flags` | `u8 u8 u8` | actor, group, value: bits of actor +0x30 | unclear |
+| `30` | `actor_flags` | `u8 u8 u8` | actor, group, value: bits of actor +0x30; nothing visible on a standing actor | unclear |
 | `31` | `set_animation` | `u8 u16 u8` | change animation without waiting | handler |
 | `32` | `reset_palette` | `u8` | restore the actor's own palette | handler |
 | `33` | `spawn_actor` | `u8 u8 u8 u8 u8 u8 u8 u8` | type, unit, three tiles: first free one | handler |
-| `34` | `select_unit` | `u8 u8` | save a unit into selection slot 0..2 | unclear |
+| `34` | `select_unit` | `u8 u8` | save a unit into selection slot 0..2; 254, 255 pick a clan unit and mark it | handler |
 | `35` | `bind_selected` | `u8 u8` | bind saved selection n to an actor binding | handler |
-| `36` | `unit_result` | `u8` | enter the reward or unit result sequence | unclear |
+| `36` | `recruit` | `u8` | offer a story character a place in the clan | handler |
 | `37` | `mark_unit` | `u8` | set bit 0x100 of unit +0x28 | handler |
 | `38` | `change_height` | `u8 u16 u8 u16` | raise or lower an actor over time; waits | handler |
 | `39` | `slide_by` | `u8 i16 i16 u8 u16` | actor, dx, dy, mode, speed; waits | handler |
@@ -193,32 +194,32 @@ where 0xFF means unchanged; label operands are `i16`.
 | `46` | `camera_on` | `u8 u8 u8` | camera to an actor: mode, amount | handler |
 | `47` | `camera` | `u16 u16 u8 u8` | camera to x, y: mode, amount | handler |
 | `48` | `maptype` | `u8` | map scene type | handler |
-| `49` | `decompress` | `u8` | nonzero: rebuild scene graphics | unclear |
+| `49` | `restore_screen` | `u8` | nonzero: rebuild the scene graphics and compact the roster if pending | handler |
 | `4A` | `spawn_encounter_units` |  | build the encounter's units and put them on the map | handler |
 | `4B` | `bgm` | `ff` | music | screen |
 | `4C` | `sfx` | `u16 u8` | sound effect | handler |
 | `4D` | `volume` | `u8 u16 u8` | fade volume: level, frames, channels; waits | handler |
 | `4E` | `load_units` |  | build the units of the scene | handler |
-| `4F` | `units_refresh` | `u8 u8` | walk the scene units, by selector | unclear |
-| `50` | `task_50` | `u8` | task, callback 0x0812803C; waits | unclear |
-| `51` | `call_51` |  | calls 0x0809A260 and 0x080A9548 | unclear |
+| `4F` | `units_pose` | `u8 u8` | set a pose or state on a group of units: selector, mode | handler |
+| `50` | `mission_banner` | `u8` | the "Mission:" banner; waits | screen |
+| `51` | `call_51` |  | move a screen panel off-screen | unclear |
 | `52` | `clear_law_marks` |  | clear per-battle law flags on units | handler |
 | `53` | `set_battle` | `u16` | select a battle entry by id | handler |
 | `54` | `weather` | `u8` | weather | handler |
-| `55` | `layer_effect` | `u8 u8 u8 u8` | start a background effect: which, three values | unclear |
-| `56` | `layer_effect_off` |  | stop both | unclear |
-| `57` | `clip_open` |  | load the clip system; waits | unclear |
-| `58` | `clip_close` |  | unload it; waits | unclear |
-| `59` | `clip_actor` | `u8` | actor the next clip is about | unclear |
-| `5A` | `clip` | `u8` | play clip n (1-based) | handler |
-| `5B` | `clip_wait` |  | wait for the clip, then free it | unclear |
-| `5C` | `ui_5c` | `u16` | screen task, callback 0x0812B5F8 | unclear |
-| `5D` | `set_state_a6` | `u8 u8` | store two bytes in mission state +0xA6, +0xA7 | unclear |
-| `5E` | `ui_5e` |  | screen task, callback 0x0812BA08; waits | unclear |
-| `5F` | `ui_5f` | `u8` | screen task about an actor, callback 0x0812B7F0; waits | unclear |
-| `60` | `ui_60` |  | screen task that waits for a key; waits | unclear |
-| `61` | `var13_done` |  | if variable 13 is 1: clear it and signal the deploy screen | unclear |
-| `62` | `ui_62` | `u8 u8 u8 u8 u8 u8 u8 u8` | screen task; the last byte makes it wait | unclear |
+| `55` | `shake` | `u8 u8 u8 u8` | shake the map: axis (1 x, 2 y, 3 both), distance, period, jitter | screen |
+| `56` | `shake_off` |  | stop shaking | handler |
+| `57` | `clip_open` |  | load the battle effect system; waits | handler |
+| `58` | `clip_close` |  | unload it; waits | handler |
+| `59` | `clip_actor` | `u8` | actor the next effect is about | handler |
+| `5A` | `clip` | `u8` | play effect n (1-based) | screen |
+| `5B` | `clip_wait` |  | wait for the effect, then free it | handler |
+| `5C` | `gate` | `u16` | an animated gate, repeated n times | screen |
+| `5D` | `entrance_tile` | `u8 u8` | tile for the next `judge_entrance` | handler |
+| `5E` | `judge_entrance` |  | the judge drops in, fading; waits | handler |
+| `5F` | `vanish` | `u8` | an actor flickers out; inside `clip_open`; waits | screen |
+| `60` | `wait_key` |  | wait for a button; waits | handler |
+| `61` | `var13_done` |  | if variable 13 is 1: clear it and signal the deploy screen | handler |
+| `62` | `picture` | `u8 u8 u8 u8 u8 u8 u8 u8` | full-screen card: delay u16, fade in, picture, hold u16, fade out, wait (staff roll) | screen |
 | `63` | `reset_view` |  | clear the scene's video buffers, wait the countdown | handler |
 | `64` | `if_unit_ok` | `u8 i16` | branch if the unit passes two state checks | handler |
 | `65` | `if_flag` | `u16 i16` | branch if the story flag is set | handler |
@@ -240,6 +241,8 @@ Operand notes:
 | Opcode | Note |
 |---|---|
 | `0x06` | no-op when the scene mode is 3 |
+| `0x36` | 4 Ritz, 9 Babus, 10 Ezel, 12 Shara, 94 Cid; see [recruitment](game-data.md#recruitment) |
+| `0x5F` | without `clip_open` before it, or with an actor it cannot take, the game hung |
 | `0x12` | bit 7 of the operand picks the category; index is then operand - `0x80` |
 | `0x18` | `0x0A` set Marche's name, `0x0B` clan name, `0x0E` save; 3, 6, 7, 9 also exist |
 | `0x2F` | 1 tile = 32 subunits |

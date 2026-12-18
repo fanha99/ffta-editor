@@ -58,8 +58,8 @@ compact: bytes under 0x80 are characters, the rest expand through
 Rules every reader must follow (`messages.entry_slots()`):
 
 - Slot `0xFFFF` is unused, not a message.
-- Bank 61 is not a real message bank; `dlgarc.rebuild()` copies unchanged banks
-  verbatim.
+- Bank 61 is a directory, not a bank: see below. `dlgarc.rebuild()` copies
+  unchanged banks verbatim.
 - Bank offsets are not monotonic, and nine are only 2-byte aligned.
 - The bank count comes from the smallest top-level offset, not slot 0.
 - Every `0x0F` operand names a slot, so slot count, order and sharing must survive
@@ -129,3 +129,19 @@ A second digit set is at `0x118`-`0x121`.
 All bank-0 glyphs are named. 155 indices (kanji) are still unnamed; they occur
 only in leftover Japanese. `{0:F6}` `"`, `{0:F1}` `/`, `{1:09}` `*` and `{0:EE}`
 (colon) are identified from context and the font.
+
+### Bank 61: lines of the generic battles
+
+26 u32 offsets from the archive base, each to a u16 message bank; 6,120 messages.
+An event whose bank is 61 (events 115..118, 121, 122, 173..177: script groups 40,
+41, 43, 61) reads lines that depend on the battle. With `e` = the battle entry
+index (save `0x3C2A`, written by `set_battle`), for message ids below 240
+(`0x08009A24`, `0x08009A90`):
+
+```c
+sub  = (e - 1) / 10;
+text = bank61[sub] message (id + 24 * ((e - 1) % 10));
+```
+
+So each entry owns 24 lines. 92 of the 94 entries that use such an event have
+text. `messages.py` and `dlgarc.py` do not edit inside the directory.
