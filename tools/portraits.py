@@ -8,6 +8,15 @@ Two files per portrait:
 
     portraitNNN.png      greyscale, straight from the indices
     portraitNNN_rgb.png  in colour
+
+To edit them:
+
+    python tools/portraits.py export ROM DIR      indexed PNGs
+    python tools/portraits.py import ROM DIR OUT  a modded copy of the ROM
+
+An exported PNG's pixel value is the colour number: 0 transparent, 1..48 the
+portrait's own palette.  Edit the pixels, keep the palette: import writes no
+colours.
 """
 import json
 import os
@@ -17,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from arcfmt import BASE, A7Archive, OffsetArchive
 from ffta_lzss import decompress
 from png import write_png
+from screens_gba import read_indexed, write_indexed
 
 PORTRAITS = 0x083E105C
 FRAMES = 0x08417F88
@@ -144,7 +154,109 @@ def job_records(rom):
     return out
 
 
+def palettes(rom):
+    """{portrait: its 48 colours}, as named by a special unit, else a job."""
+    by = {}
+    for rec in character_records(rom) + job_records(rom):
+        by.setdefault(rec['portrait'], rec['palette_a'])
+    arc = A7Archive(rom, PAL_ARCHIVES[1])
+    return {i: arc.colors(entry) for i, entry in by.items()}
+
+
+def pixels(rom, i):
+    """[(x, y, tile byte offset)] for every pixel, plus the canvas (w, h).
+
+    The sprites of a shipped portrait do not overlap and use every tile, so
+    this maps the picture to the tiles and back without loss.
+    """
+    sprites = frame(rom, OffsetArchive(rom, FRAMES).entry_offset(i))
+    x0 = min(s['x'] for s in sprites)
+    y0 = min(s['y'] for s in sprites)
+    out = []
+    for s in sprites:
+        tw = s['w'] // 8
+        for k in range(tw * (s['h'] // 8)):
+            for p in range(64):
+                out.append((s['x'] - x0 + k % tw * 8 + p % 8,
+                            s['y'] - y0 + k // tw * 8 + p // 8,
+                            s['tile'] * 32 + k * 64 + p))
+    size = (max(x for x, _, _ in out) + 1, max(y for _, y, _ in out) + 1)
+    return out, size
+
+
+def picture(rom, i):
+    """(rows of colour numbers, palette) of portrait i."""
+    tiles = portrait_tiles(rom, OffsetArchive(rom, PORTRAITS), i)[0]
+    where, (w, h) = pixels(rom, i)
+    rows = [[0] * w for _ in range(h)]
+    for x, y, o in where:
+        if tiles[o]:
+            rows[y][x] = tiles[o] - PAL_BASE + 1
+    return rows, [(255, 0, 255)] + palettes(rom)[i]
+
+
+def tiles_from_picture(rom, i, rows, pal):
+    """Tile bytes for an edited picture; refuses what cannot be written."""
+    tiles = bytearray(portrait_tiles(rom, OffsetArchive(rom, PORTRAITS), i)[0])
+    where, (w, h) = pixels(rom, i)
+    if len(rows) != h or any(len(r) != w for r in rows):
+        raise ValueError('portrait %d is %dx%d' % (i, w, h))
+    colours = palettes(rom)[i]
+    covered = set()
+    for x, y, o in where:
+        v = rows[y][x]
+        if v > len(colours):
+            raise ValueError('portrait %d: colour number %d, the palette ends '
+                             'at %d' % (i, v, len(colours)))
+        if v and (v >= len(pal) or tuple(pal[v]) != tuple(colours[v - 1])):
+            raise ValueError('portrait %d: the palette was changed or reordered '
+                             '(colour %d); only pixels can be written' % (i, v))
+        tiles[o] = v + PAL_BASE - 1 if v else 0
+        covered.add((x, y))
+    if any(rows[y][x] for y in range(h) for x in range(w)
+           if (x, y) not in covered):
+        raise ValueError('portrait %d: paint outside its sprites would be lost'
+                         % i)
+    return bytes(tiles)
+
+
+def export(rom, out_dir):
+    for i in range(OffsetArchive(rom, PORTRAITS).count):
+        rows, pal = picture(rom, i)
+        write_indexed(os.path.join(out_dir, 'portrait%03d.png' % i), rows, pal,
+                      transparent=[0])
+
+
+def apply(rom, indir):
+    """(ROM image, changed portraits) from the PNGs found in `indir`."""
+    from build import RomBuilder
+    arc = OffsetArchive(rom, PORTRAITS)
+    edits = {}
+    for i in range(arc.count):
+        path = os.path.join(indir, 'portrait%03d.png' % i)
+        if os.path.exists(path):
+            tiles = tiles_from_picture(rom, i, *read_indexed(path))
+            if tiles != portrait_tiles(rom, arc, i)[0]:
+                edits[i] = tiles
+    b = RomBuilder(rom)
+    if edits:
+        b.rebuild_portraits(edits)
+    return b.result(), sorted(edits)
+
+
 def main():
+    if sys.argv[1] == 'export':
+        export(open(sys.argv[2], 'rb').read(), sys.argv[3])
+        return 0
+    if sys.argv[1] == 'import':
+        source, indir, out = sys.argv[2:5]
+        if os.path.exists(out) and os.path.samefile(source, out):
+            raise SystemExit('refusing to write over the source ROM')
+        image, changed = apply(open(source, 'rb').read(), indir)
+        with open(out, 'wb') as f:
+            f.write(image)
+        print('%d portrait(s) changed: %s' % (len(changed), changed))
+        return 0
     rom = open(sys.argv[1], 'rb').read()
     out_dir = sys.argv[2] if len(sys.argv) > 2 else OUT
     os.makedirs(out_dir, exist_ok=True)

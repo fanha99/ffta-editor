@@ -32,6 +32,9 @@ DUMP = L | R | SELECT
 
 # Start at the title, Load, slot 1, and on to the world map with its notices
 LOAD = [(4000, START)] + [(f, A) for f in range(4300, 6600, 300)]
+# from a world_save: cursor one path down, go there, then A to the end
+TRAVEL_KEYS = (LOAD + [(f, DOWN) for f in range(6900, 7060, 20)] + [(7300, A)]
+               + [(f, A) for f in range(8700, 9200, 120)])
 
 DAY, MONTH, SLOT_NOW, STEP = 0x2FBB, 0x2FBA, 0x1F69, 0x2190
 CLANS = 0x2E34

@@ -62,7 +62,7 @@ been seen in the game.
       entry+4  encounter -> enemy units, if nonzero
       entry+6  offer     -> 27-byte record (0x08564670): the "do you want to" menu
 
-### 12-byte entry, 0x08563A70, 257 records
+### 12-byte entry, 0x08563A70, 256 records
 
 | off | field | meaning | confidence |
 | --- | --- | --- | --- |
@@ -185,6 +185,21 @@ Columns starting with `_` are labels.
 - The menu option that entry +7 disables.
 - Which `result_*` code is which button; offer +0x14 and +0x1A.
 - Offer name rows 121..124 and offers no entry names.
+
+### Spare entries
+
+Entries 171..200 are all zero in the ROM and no mission's +0x45 names them.
+Booted (`tests/slots_test.py --boot`):
+
+- a copy of entry 1 in 171 drives the opening through script op 0x53, as far as
+  the battle menu;
+- a held scripted-story mission whose +0x45 is 171 or 200 starts its battle
+  when the party reaches the location, as far as deployment.
+
+Changing +0x45 on such a mission breaks the "+0x45 == mission id" rule of path 3
+below, which these tests do not reach. Slots 172..199 were not booted. +0x45 and
+the index op 0x53 stores (`0x02003C2A`) are bytes, so an index past 255 needs
+code changes.
 
 ### Boot tests
 

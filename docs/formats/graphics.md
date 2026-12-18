@@ -39,6 +39,19 @@ A palette is an 'A7' entry and must be decoded with its codebook
 out. Which portrait and palettes: special units `+0x0B..+0x0D`
 ([game data](game-data.md)), jobs `+0x0D..+0x0F`.
 
+### Writing portraits
+
+`RomBuilder.rebuild_portraits()` moves the pixel archive to free space and
+repoints `0x080CB828`, `0x080CB864`, `0x080CB88C` and `0x080CB8D0`, so a portrait
+may compress larger than the original. Tile length and frame list stay. Booted
+with the original wiped: dialogue box and battle status box
+(`tests/portraits_test.py --boot`).
+
+`tools/portraits.py export ROM DIR` writes indexed PNGs and `import ROM DIR OUT`
+puts edited ones back. Pixels only: the pixel value is the colour number (0
+transparent, 1..48), the palette must stay as exported, and nothing may be drawn
+outside the sprites of the frame.
+
 ## Unit battle sprites
 
 248 sprite sets, 5,917 animated actions, 34,714 frames. The layout follows the

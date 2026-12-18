@@ -62,6 +62,11 @@ only.
 | 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
 | 0x2FC4 | slot 2 only: 12 more unit records, then battle state | read, contents unknown |
 
+Held missions: 16-byte records from 0x21C8 (u16 id in bits 0..9, status in byte
+2 bits 2..4, byte 3 days left, 0xFF = no limit), 12-byte list nodes `{record,
+previous, next}` (EWRAM pointers) from 0x25C8, list head at 0x28C8. Poking one
+record, node and head makes a mission held (`tests/slots_test.py`, booted).
+
 Unit record (from 0x0080 + i*0x108): +0 name ref, +4 occupied, +5 portrait,
 +6 race, +7 job, +8 second job, +9 level, +0xA exp, +0x18/+0x1A HP/max,
 +0x1C/+0x1E MP/max, +0x20 attack, +0x22 defence, +0x24 power, +0x26

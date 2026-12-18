@@ -20,7 +20,7 @@ tested on hardware or past about 9,000 frames; no campaign-length playthrough.
 | World map | read and write (facilities, clans booted) | `worldmap.py` | [game data](formats/game-data.md) |
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
-| Portraits, unit sprites, icons | read only | `portraits.py`, `sprites.py`, `icons.py` | [graphics](formats/graphics.md) |
+| Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); sprites and icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
 | Audio | read only: 454 songs and their track events, script ids are song-table slots | `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create | `savefile.py` | [save](formats/save.md) |
 
@@ -30,11 +30,11 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| New mission has to borrow a name | the entry table cannot grow | [battles](formats/battles.md) |
+| New mission has to borrow a name | entry index is a u8; spare entries 171..200 work from a script and from a mission (booted); no tool makes the mission yet | [battles](formats/battles.md) |
 | Battle on a new map slot | only a cutscene on one is booted | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
 | Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
 | Check a script against its encounter | a swap that loses an actor the script names hangs; nothing warns | [battles](formats/battles.md) |
-| Write sprites and tiles | only if the re-compressed data is no larger; portraits and unit sprites have no write path | [graphics](formats/graphics.md) |
+| Write sprites and tiles | unit sprites have no write path; map tiles and screens only if no larger | [graphics](formats/graphics.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
 | Edit generic battle lines | bank 61 is read, not written | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Write path for recruit and clan tables | recruit pools, clan level and skill gifts are documented only | [game data](formats/game-data.md) |

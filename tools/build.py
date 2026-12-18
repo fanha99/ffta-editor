@@ -71,6 +71,11 @@ TABLES = {
 ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
 CODE_END = 0x08200000
 
+# portrait pixels: an offset archive that ends where the frame archive starts,
+# and the four literals that find it (docs/formats/graphics.md)
+PORTRAITS, PORTRAITS_END = 0x083E105C, 0x08417F88
+PORTRAIT_LITERALS = (0x080CB828, 0x080CB864, 0x080CB88C, 0x080CB8D0)
+
 # archive base -> the single literal that points at it
 RELOCATABLE = {
     'cutscenes': (0x089A5D54, 0x081223C0),
@@ -441,6 +446,51 @@ class RomBuilder:
         rep['base'] = addr
         self.log.append(('dialogue', addr, len(block), rep['grew']))
         return addr, rep
+
+    # ------------------------------------------------------------- portraits
+
+    def rebuild_portraits(self, edits=None, wipe=False):
+        """Relocate the portrait archive; an edited portrait may be any size.
+
+        `edits` is {portrait: 8bpp tile bytes}, the same length as the shipped
+        tiles (the frame lists are not rewritten).  Other entries keep their
+        bytes.  `wipe` fills the original with 0xFF, so a literal that was not
+        repointed shows.  Returns the new base address.
+        """
+        from arcfmt import OffsetArchive
+        edits = edits or {}
+        arc = OffsetArchive(self.src, PORTRAITS)
+        if arc.check() or arc.width != 4:
+            raise AssertionError('the portrait archive is not as expected')
+        starts = [arc.entry_offset(i) for i in range(arc.count)]
+        ends = starts[1:] + [PORTRAITS_END - B]
+        bad = [i for i in edits if not 0 <= i < arc.count]
+        if bad:
+            raise IndexError('no portrait %r' % bad)
+        offs, blob = [], bytearray()
+        for i, (lo, hi) in enumerate(zip(starts, ends)):
+            if i in edits:
+                old = decompress(self.src, lo)[0]
+                if len(edits[i]) != len(old):
+                    raise ValueError('portrait %d has %d bytes of tiles, not %d'
+                                     % (i, len(old), len(edits[i])))
+                entry = compress(edits[i])
+                entry += b'\xFF' * (-len(entry) % 4)
+            else:
+                entry = self.src[lo:hi]
+            offs.append(4 * arc.count + len(blob))
+            blob += entry
+        o = PORTRAITS - B
+        block = (self.src[o:o + 4] + struct.pack('<%dI' % arc.count, *offs)
+                 + bytes(blob))
+        addr = self.alloc(block, align=4)
+        for lit in PORTRAIT_LITERALS:
+            self.repoint(lit, addr, expect=PORTRAITS)
+        if wipe:
+            size = PORTRAITS_END - PORTRAITS
+            self.buf[o:o + size] = b'\xFF' * size
+            self.log.append(('wipe', PORTRAITS, size))
+        return addr
 
     # ------------------------------------------------------------- resources
 

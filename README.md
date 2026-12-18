@@ -65,6 +65,16 @@ python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
 script codecs rebuild the ROM byte for byte. `docs/code-map.md` lists which game
 routine handles what.
 
+### Editing portraits
+
+```sh
+python tools/portraits.py export "rom.gba" mypics      # indexed PNGs
+python tools/portraits.py import "rom.gba" mypics out.gba
+```
+
+Edit pixels only and keep the palette
+([graphics](docs/formats/graphics.md#writing-portraits)).
+
 ### Writing content that is longer than the original
 
 ```sh
