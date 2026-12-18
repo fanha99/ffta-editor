@@ -71,7 +71,7 @@ def _apply(rom, index, field, buf, depth):
     rel = struct.unpack_from('<I', rom, TOFF + index * REC + field)[0]
     if rel == 0:
         return
-    o = TOFF + rel
+    o = (TOFF + rel) & 0xFFFFFFFF
     t = rom[o]
     if t == 0x10:
         data, _ = lz77(rom, o)
@@ -98,7 +98,7 @@ def clip_buffer(rom, index, depth=0):
     if depth > 8:
         raise ValueError("indirection loop")
     rel = struct.unpack_from('<I', rom, TOFF + index * REC + 0x08)[0]
-    o = TOFF + rel
+    o = (TOFF + rel) & 0xFFFFFFFF
     t = rom[o]
     buf = bytearray(0x2000)
     if t == 0x10:

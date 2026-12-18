@@ -2,7 +2,8 @@
 
 [All formats](../formats.md)
 
-Code: `tools/maps.py`, `tools/terrain.py`, `tools/bglayer.py`;
+Code: `tools/maps.py`, `tools/terrain.py`, `tools/bglayer.py`; writing:
+[`tools/mapdata.py`](writing.md#a-new-map-slot-with-its-own-data);
 `tools/mapfields.py <rom>` checks the record layout.
 
 ## Map archive

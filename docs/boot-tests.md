@@ -24,6 +24,10 @@ control actually destroys, not only that it fails.
 | `slotnew` | same content as encounter 443 on map id 163 | identical to `slotref` |
 | `slotnoenc`, `slotnomap` | **controls**: wipe the new record | dead by 3,720 |
 
+`tests/mapdata_test.py --boot`: the opening on a new map slot with a re-encoded
+copy of its map is identical to the original; edited tiles, palette, layers,
+clipping or terrain each differ.
+
 `make_mod.py` also builds `map`, `units`, `full`, `wreck`, `moved`, `moved0`,
 `full0` and `text`, for the in-place and relocation mechanisms.
 

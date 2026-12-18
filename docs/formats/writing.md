@@ -73,6 +73,44 @@ original size. `set_tiles()` refuses a stream that grew.
 `tools/patch.py` writes and verifies IPS and BPS. Prefer BPS: it has checksums;
 IPS also cannot address past 16 MiB or truncate.
 
+## A new map slot with its own data
+
+`tools/mapdata.py` exports a shipped map to editable files and imports a
+directory as map id 163 onwards.
+
+```sh
+python tools/mapdata.py export "rom.gba" 1 mymap
+python tools/mapdata.py import "rom.gba" out.gba mymap --encounter 30
+```
+
+| File | Holds |
+|---|---|
+| `tiles.png` | 8x8 tiles, 16 a row; the pixel value is the colour within a bank (the PNG shows bank 0) |
+| `palette.txt` | BGR555, one 16-colour bank a line |
+| `layer0.tsv`, `layer1.tsv` | 64x64 BG entries in hex: props, ground |
+| `clip0.tsv`, `clip1.tsv` | 64 rows of 32 clipping values |
+| `terrain.tsv` | 16x16 `height/flags` |
+| `map.json` | template map id, tile base, tile count, whether to keep the animations |
+
+The data goes to free space and the table moves once (`add_maps`, one call per
+build). Encodings written, all forms the game ships:
+
+| Resource | Form |
+|---|---|
+| tiles | type 0x20, or 0x22 when there is a tile base; FFTA LZSS |
+| palette | BIOS LZ77 |
+| arrangement | `01 FFFFFF`, tile-pair table, u16 indices |
+| clipping, terrain | `11 FFFFFF` + BIOS LZ77 records |
+
+Limits: tile base + tiles <= 1024; layer entries use palette banks 0..7 (shipped
+maps have 2..8); animations, sky gradient and `palette_index` are the
+template's. A layer entry counts from the start of tile VRAM, so it includes the
+tile base.
+
+Booted: encounter 30 on a new slot plays frame for frame as shipped with a
+re-encoded copy, and each of the five resources edited shows on screen
+(`tests/mapdata_test.py --boot`). Not shown: a whole battle on such a slot.
+
 ## Running it
 
 ```sh

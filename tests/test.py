@@ -29,6 +29,7 @@ SUITES = {
     'scripts': ('script_roundtrip.py', [t.ROM]),
     'labels': ('labels_test.py', []),
     'tracks': ('tracks_test.py', []),
+    'mapdata': ('mapdata_test.py', []),
 }
 
 

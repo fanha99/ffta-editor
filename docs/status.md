@@ -10,6 +10,7 @@ tested on hardware or past about 9,000 frames; no campaign-length playthrough.
 |---|---|---|---|
 | Maps, terrain | read; change an encounter's map (booted) | `maps.py`, `terrain.py`, `render_maps.py` | [maps](formats/maps.md) |
 | New map / encounter slot | add and have the game reach it (booted) | `build.py`, `mapfields.py` | [writing](formats/writing.md) |
+| Map data | export a map, edit, import as a new slot: tiles, layers, clipping, palette, terrain (booted) | `mapdata.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
 | Dialogue | read and write, any length (booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md) |
 | Cutscene scripts | read and write, insert anywhere (booted) | `scriptasm.py` | [scripts](formats/scripts.md) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
@@ -30,7 +31,8 @@ Roughly by how much each blocks a campaign.
 | What | Note | Details |
 |---|---|---|
 | New mission has to borrow a name | the entry table cannot grow | [battles](formats/battles.md) |
-| New map slot has no data of its own | need to write tiles, arrangement, palette, terrain for it | [maps](formats/maps.md) |
+| Battle on a new map slot | only a cutscene on one is booted | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
+| Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
 | Check a script against its encounter | a swap that loses an actor the script names hangs; nothing warns | [battles](formats/battles.md) |
 | Write sprites and tiles | only if the re-compressed data is no larger; portraits and unit sprites have no write path | [graphics](formats/graphics.md) |
 | Purpose of 29 opcodes | mostly screen tasks (`0x5C`..`0x62`), clips, actor tasks; test in the emulator | [scripts](formats/scripts.md) |

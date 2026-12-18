@@ -126,6 +126,7 @@ the ROM each fact came from.
 | `ffta_lzss.py` | FFTA's own LZSS codec (tile graphics, compressed messages) |
 | `lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
 | `terrain.py` | the 16x16 gameplay grid |
+| `mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
 | `bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
 | `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
 | `text.py` | character encoding and the string-pointer tables |
