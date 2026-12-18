@@ -35,10 +35,17 @@ python tools/extract_all.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 Each stage prints what it produced and compares against the figures from our
 known-good run, so you can tell immediately whether you got the same thing.
 
+Tests live in `tests/`; the tools never import from them. One line per suite:
+
+```sh
+python tests/test.py all           # round trips and checks
+python tests/test.py all --boot    # also boots images in gba-recomp
+```
+
 For the write side:
 
 ```sh
-python tools/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+python tests/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 ```
 
 That makes real edits, emits both patch formats, and re-reads the modified ROM
@@ -49,13 +56,13 @@ To edit dialogue, dump it, change the text lines, and check it still encodes:
 
 ```sh
 python tools/dialogue.py dump "path/to/rom.gba" assets/text/dialogue.txt
-python tools/text_roundtrip.py "path/to/rom.gba"
+python tests/text_roundtrip.py "path/to/rom.gba"
 
 Cutscene scripts, the same way:
 
 ```
 python tools/scriptasm.py "path/to/rom.gba" dump
-python tools/script_roundtrip.py "path/to/rom.gba"
+python tests/script_roundtrip.py "path/to/rom.gba"
 python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
 ```
 
@@ -95,7 +102,7 @@ relative to its own base.
 ```sh
 python tools/dlgarc.py "path/to/rom.gba"          # structure + self-proof
 python tools/make_mod.py "path/to/rom.gba" build dlgwreck dlgmoved dlggrow
-python tools/boot_test.py "path/to/rom.gba" build --demo --sav build/blank.sav \
+python tests/boot_test.py "path/to/rom.gba" build --demo --sav build/blank.sav \
        --frames 3720 --frames 9000
 ```
 
@@ -141,7 +148,7 @@ diagnostics:
 
 ```sh
 python tools/make_mod.py  "path/to/rom.gba" OUTDIR
-python tools/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav"
+python tests/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav"
 ```
 
 `make_mod.py` writes one `.gba` per mechanism, **including two deliberately
@@ -194,9 +201,9 @@ the ROM each fact came from.
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
 | `build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
 | `patch.py` | **write side** - IPS and BPS writers, each with an applier |
-| `selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
+| `tests/selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
 | `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
-| `boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
+| `tests/boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
 | `ppm2png.py` | converts a `recomp frames` capture to PNG |
 | `font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
 | `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
@@ -205,11 +212,17 @@ the ROM each fact came from.
 | `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
 | `dialogue.py` | **write side** - exports every message to one editable file |
-| `text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
+| `tests/text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
 | `scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
-| `script_roundtrip.py` | **write side** - proves the assembler over every extent |
+| `tests/script_roundtrip.py` | **write side** - proves the assembler over every extent |
 | `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
 | `literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
+| `laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
+| `worldmap.py` | world map tables; `dump` / `apply` |
+| `battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
+| `flags.py` | where every story flag and variable is used |
+| `icons.py` | item and UI icons as PNG |
+| `screens_export.py`, `screens_import.py` | world map, title, menu and ending pictures as PNG, and back |
 | `probe_*.py`, `diag_bg.py` | the diagnostics that settled each question below |
 
 ## What we got wrong, and how we found out

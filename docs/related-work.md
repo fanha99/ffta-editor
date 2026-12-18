@@ -14,7 +14,7 @@ do what any of them does.
 ## 1. gba-recomp - the emulator we test with
 
 Upstream source, plus the prebuilt CLI toolkit (`recomp.exe`, `gba-pack.exe`,
-`tcc/`, `docs/`). `tools/boot_test.py` finds it via `--recomp`, then `$RECOMP`,
+`tcc/`, `docs/`). `tests/boot_test.py` finds it via `--recomp`, then `$RECOMP`,
 then `PATH`; it hardcodes no location.
 
 A Rust static-recompilation toolkit: it translates a cartridge ahead of time
@@ -29,7 +29,7 @@ recomp frames <rom> --frames N --demo --sav <save> --out f.ppm
 ```
 
 which prints a frame hash plus DISPCNT, PC, CPU mode and unhandled-SWI count.
-That is the whole basis of `tools/boot_test.py`, and it is how we proved the
+That is the whole basis of `tests/boot_test.py`, and it is how we proved the
 dialogue edit reaches the screen.
 
 Verified facts, each one checked rather than assumed:

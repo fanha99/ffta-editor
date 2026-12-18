@@ -40,6 +40,7 @@ changing one of these; a change in content usually does not.
 | Routine | Does |
 |---|---|
 | `080C9540` / `080C9574` | read / set story flag n: bit n from save `0x1F70` |
+| `080C95D8` / `080C960C` | the same two on a save buffer |
 | `080C95A8` / `080C95C0` | read / write story variable n |
 | `080C9400` / `080C93F0` | job key to job and back (`085231F4`, 43 pairs) |
 | `080CB4A4`, `080CB524` | mission item code to item id (+375) and to its name |
@@ -178,6 +179,10 @@ Decoded with `tools/laws.py`.
 | `080D21A8` | random reward card | `08528E1C` | read |
 | `080BB5C4` | who earns judge points from an action | | partly |
 
+| `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
+| `08099544` | "is there a judge", asked before every law effect | | read |
+| `08052870` | card keeper trade screen; `080531AC` is the price gate | `08528C86` | partly |
+
 ## World map
 
 Decoded with `tools/worldmap.py`.
@@ -200,7 +205,9 @@ Decoded with `tools/worldmap.py`.
 | `0804BB10` | neighbour of a slot along a given path | `08391E40` | read |
 | `0804BB5C`, `0804BBC0` | route between two slots: fewest paths, then shortest | `08391E40`, `083931B0`, save `0x2E58` | read |
 | `0804BD4C` | n-th point of a path, optionally from the far end | `083931B0` | read |
-| `080445DC` | moves markers along routes (calls `0804BB5C`) | 6-byte records, save `0x2E34` | guessed |
+| `080445DC`, `08044E44` | moves clan markers along routes (calls `0804BB5C`); stays put on odd days | 6-byte records, save `0x2E34` | read |
+| `08044B8C` | arriving on a location: chooses the battle entry | window +0xA4 | read |
+| `080D2E60` | the daily step (clan ageing and spawning), after a path is walked | | partly |
 | `0803D290` | prints the selected place's name | units strings 717+n | read |
 | `0803D320` | menu list of placed locations | `0839191C`, save `0x2CC0` | read |
 | `0803283E` (inside a task) | shows a place's description message | `0839191C` | partly |
@@ -229,6 +236,59 @@ Decoded with `tools/worldmap.py`.
 `08019758` (mission text: place name) reads mission +0x45, then byte +0 of that
 12-byte record. `080D1E70` (already listed) is also what awards location
 symbols: success effect on id `0x680`.
+
+## Battle records
+
+Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `08009C18` (`08009AFC`) | start a battle from a 12-byte entry: event, encounter, roster override | `08563A70`, `08A19970`, EWRAM `02002170/72` | read |
+| `0800A040` | passes the chosen entry to `08009C18` | save `0x3C2A`, `0x1F69` | read |
+| `0800A018` / `0800A024` | encounter for map and deployment / for units, objective, BGM | | read |
+| `080D17C4` | which entry a location plays: marker, then held missions | save `0x2E34` | read |
+| `080D1A18`, `0803197C` (`08032628`, `080326B6`) | world-map state machine setting +0xA4 | mission +0x45 | read |
+| `0803AE80` (`0803B616`, `0803B7DE`) | pub / pending mission menu: sets +0xA4 | mission +0x45 | read |
+| `08123898`, `08123BC8`, `08123C0C` | script ops 0x53, 0x69, 0x6A: search entries, test flag bits | `08563A70` | read |
+| `081253CC`, `08023AF4` | entry flag bits 2 and 3 | | read |
+| `080B8414` | deployment tiles | encounter +0x10/+0x18 | read |
+| `08124BB4` | place enemy units on spawn spots | encounter +0x14 | read |
+| `080C84F4`, `080C8530` | where the judge stands | encounter +0x1C | read |
+| `080B91DC`, `0802BA40`, `08075574` | deploy limit | encounter +0x20 | read |
+| `08009E9C`, `0809A7B8` | win test by objective; defeat test | encounter +0x22, +0x24 | read |
+| `080338E4`, `0803E3B4` | marker dialogue menu; its cost | `08564670` | read |
+| `08046A4C`, `080330DE`, `0804834E` | marker result: money, lose effects, story flag | `08564670` | partly |
+| `080354AC` | window kind and message index for an offer | | partly |
+
+## Card stock, icons, screen graphics
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `08005318` | extract entries of an 'A7' archive | | read |
+| `080CB980` / `080CB99C` | item icon / its palette | `083C83FC`, `083C7FE8` | read |
+| `080CB9B0`, `080CB9CC` | UI icon set / its palette | `083D3D64`, `083D3D18` | read |
+| `08038324`, `080314C8` | world map graphics / palettes | `08391960` | partly |
+| `08137EC4` area | menu graphics | | partly |
+| `08135D6C` | title screen | `083A8C54` | partly |
+| `0813BEEC` | Square Enix logo | `089569F8` | partly |
+| `0813F604..0813FCF0` | opening pictures | | partly |
+| `08140310` | the book of the opening | | partly |
+| `0812BD4C` | staff roll pages | `083A832C`, `08A1BEDC` | read |
+
+## Our scripts
+
+| Script | Works on |
+|---|---|
+| `tools/battles.py`, `battles_consumers.py`, `disasm_range.py` | battle records; `assets/battles/` |
+| `tools/laws.py` | laws, calendar, cards, fines, judges |
+| `tools/worldmap.py` | slots, paths, locations, towns, clans, treasure |
+| `tools/flags.py`, `flags_thumb.py`, `flags_rules.py` | story flag and variable cross-reference |
+| `tools/icons.py` | item and UI icons |
+| `tools/screens_assets.py`, `screens_codec.py`, `screens_gba.py`, `screens_export.py`, `screens_import.py`, `screens_probe/` | screen graphics |
+| `tests/test.py`, `testlib.py` | runner and shared helpers |
+| `tests/laws_test.py`, `worldmap_test.py`, `battles_test.py`, `flags_test.py`, `icons_test.py`, `screens_test.py` | one suite per area |
+| `tests/worldmap_data_check.py`, `worldmap_data_boot.py`, `worldmap_data_cases.py`, `battles_boot.py`, `screens_save.py` | parts of those suites |
+| `tests/selftest.py`, `boot_test.py`, `text_roundtrip.py`, `script_roundtrip.py` | write side, boot comparison, text and script round trips |
 
 ## Save file
 

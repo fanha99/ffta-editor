@@ -1,0 +1,42 @@
+---
+name: ffta-test
+description: Run the FFTA-MOD test suites (round trips, refusals, emulator boot tests) with one-line results. Use after changing anything under tools/ or tests/, or when asked to test or verify.
+---
+
+# Testing FFTA-MOD
+
+All test code is in `tests/`; `tools/` holds only the tools and never imports
+from `tests/`.
+
+```sh
+python tests/test.py                    # list suites
+python tests/test.py <name>... [--boot]
+python tests/test.py all [--boot]
+```
+
+| suite | covers |
+|---|---|
+| `laws`, `worldmap`, `battles`, `flags`, `icons`, `screens` | the tool of that name |
+| `core` | `selftest.py`: the write side (build, dialogue, scripts, encounters) |
+| `text`, `scripts` | text codec and script assembler round trips |
+
+One line per suite; only FAIL lines are expanded. Do not read the logs or the
+screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
+
+- Run after an edit: the suite for that tool, without `--boot`.
+- `--boot` (about 1 to 3 minutes per suite): when the write path or the offsets
+  changed. Frames are compared by hash; PNGs are under `build/test/`.
+- ROM and emulator paths: `FFTA_ROM` and `RECOMP` override the defaults in
+  `tests/testlib.py`.
+- `tests/boot_test.py` compares `make_mod.py` images against the original; it is
+  not a suite (see README).
+
+## Adding a suite
+
+1. `tests/<x>_test.py`: import `testlib as t`; use `t.check(label, ok)`,
+   `t.screens(...)` under `'--boot' in sys.argv`, end with `t.finish()`.
+2. Add it to `SUITES` in `tests/test.py`.
+
+A write test needs both controls: an unedited apply is byte-identical, and an
+edit changes only the named bytes. A boot test needs the edited frame to
+differ and the null frame to match; look at the PNGs once when first written.

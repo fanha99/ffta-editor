@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Proof that scriptasm turns cutscene bytes into text and back exactly.
 
-Run:  python tools/script_roundtrip.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+Run:  python tests/script_roundtrip.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 
 Every figure is measured here, not remembered, and each claim is followed by
 the control that would catch it being wrong.  A passing round trip proves only
@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 import cutscenes as cs                                       # noqa: E402
 import scriptasm as sa                                       # noqa: E402

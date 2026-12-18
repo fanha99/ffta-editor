@@ -23,10 +23,10 @@ A differing hash is not automatically a failure either - `full` deliberately
 edits a script.  Read it with the diagnostics: a sane PC, zero unhandled SWIs
 and a non-flat frame mean the game is running, whatever it is drawing.
 
-Run:  python tools/boot_test.py "path/to/rom.gba" MODDIR [--frames N ...]
-      python tools/boot_test.py ... --demo          deterministic Start/A taps
-      python tools/boot_test.py ... --sav FILE      boot from a save
-      python tools/boot_test.py ... --recomp "path/to/recomp.exe"
+Run:  python tests/boot_test.py "path/to/rom.gba" MODDIR [--frames N ...]
+      python tests/boot_test.py ... --demo          deterministic Start/A taps
+      python tests/boot_test.py ... --sav FILE      boot from a save
+      python tests/boot_test.py ... --recomp "path/to/recomp.exe"
 
 Pass --frames once per checkpoint: --frames 3600 --frames 9000.
 
@@ -40,7 +40,7 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 from make_mod import ORDER
 from ppm2png import convert

@@ -1,7 +1,13 @@
 #!/usr/bin/env python3
 """FFTA world map: slots, paths, locations and what hangs off them.
 
-    python tools/worldmap.py <rom> [outdir]   # read-only; writes assets/worldmap/
+    python tools/worldmap.py <rom> [outdir]   # read and check; assets/worldmap/
+    python tools/worldmap.py <rom> dump DIR           # editable TSVs
+    python tools/worldmap.py <rom> apply DIR OUT.gba  # <rom> is never written
+
+`apply` writes only the values that differ from the ROM, so an unedited dump
+applies to a byte-identical image.  Missing TSVs, rows and columns are left
+alone.  `name` columns are there to read by.
 
 Two different index spaces, and mixing them up is the easy mistake:
 
@@ -17,8 +23,12 @@ func_0803616C (cursor -> slot), func_0803AD08 / func_0803A958 (neighbours and
 treasure), func_0804BD4C and 0x0804BC20 (path points, route search),
 func_0803D290 (names), func_0803CDAC (town menu), func_080CFAD4 (turf
 attacks), func_080CF7F4 (wandering clans), func_080CEC78 (mission fee),
-func_080D1E70 (mission effects).
+func_080D1E70 (mission effects), func_080CF690 (clan ageing), func_080445DC
+and 0x08044E44 (clan movement), 0x080360F8 (calendar), func_080CBF34 (card
+stock).  Rules read from those are in docs/formats.md ("World map");
+tests/worldmap_data_check.py checks the instructions they rest on.
 """
+import csv
 import json
 import os
 import struct
@@ -26,6 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from build import RomBuilder
 from literals import pointers_to
 from messages import read_bank
 from text import decode, pointer_table
@@ -60,6 +71,19 @@ ENC, ENC_STRIDE = 0x0854CD54, 0x28
 ITEM, ITEM_STRIDE, ITEMS = 0x0851D180, 0x20, 376
 UNIT_NAMES, MISSION_NAMES = 0x08526680, 0x0855A64C
 NAME_BASE = 717                             # units string of location n
+
+FACILITY_MAX = [5, 5, 1, 1, 1]             # entries in each facility's table
+CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
+BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
+              'wander', 'go to goal, then wander', 'wander within 1 of home']
+CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
+CARD_TIERS = [('common_65pct', 0, 20), ('uncommon_25pct', 20, 20),
+              ('rare_5pct', 40, 5), ('special_5pct', 45, 1)]
+# clan constants held in `cmp`/`movs` immediates: name, address, opcode byte,
+# immediate per unit, lowest, highest
+CLAN_RULES = [('spawn_after_story_step', 0x080CF802, 0x28, 1, 0, 255),
+              ('spawn_if_clans_at_most', 0x080CF826, 0x2F, 1, 0, 4),
+              ('clan_lifetime_days', 0x080CFA38, 0x20, 2, 1, 120)]
 
 # instructions that hold constants: (address, halfword)
 NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),     # movs r0, r1
@@ -167,6 +191,32 @@ def read_town(rom, loc):
             'fee_discount_percent_by_freed': list(at(rom, a + 66, 30))}
 
 
+def clan_address(rom, loc):
+    """The 27-byte record a clan spawned at `loc` takes its movement from."""
+    return CLAN + CLAN_STRIDE * u8(rom, REF + REF_STRIDE * (LOC_REF + loc) + 6)
+
+
+def clan_move(rom, loc):
+    """(behaviour, goal): bits 10..12 and 13..20 of the record."""
+    v = u32(rom, clan_address(rom, loc)) >> 10
+    return v & 7, v >> 3 & 0xFF
+
+
+def goal_text(goal):
+    """0 none, 'sN' slot N, otherwise a location id."""
+    return 's%d' % (goal & 0x7F) if goal & 0x80 else str(goal)
+
+
+def read_cards(rom):
+    out = []
+    for i in range(STAGES):
+        row = {'stage': i}
+        for name, off, count in CARD_TIERS:
+            row[name] = list(at(rom, CARD_STOCK + CARD_STRIDE * i + off, count))
+        out.append(row)
+    return out
+
+
 def new_game(rom):
     ops = [u16(rom, a) for a, _ in NEWGAME]
     ok = all(u16(rom, a) & 0xFF00 == want for a, want in NEWGAME)
@@ -204,6 +254,8 @@ def decode_all(rom):
             'maps': [u8(rom, ENC + ENC_STRIDE * e + 2)
                      for e in ref['encounters']],
             'clan_weight': u8(rom, CLAN_WEIGHT + loc - 1),
+            'clan_behaviour': clan_move(rom, loc)[0],
+            'clan_goal': goal_text(clan_move(rom, loc)[1]),
             'turf': read_turf(rom, loc),
             'awarded_by': [m['id'] for m in missions
                            if (VAR_SYMBOL, 3, loc) in m['success']],
@@ -246,6 +298,9 @@ def decode_all(rom):
                           for k, v in enumerate(pool) if v],
         'locked_slots': {'9': 'Ambervale', '28': 'Bervenia Palace'},
         'clan_spawn_percent_by_count': list(at(rom, CLAN_CHANCE, 4)),
+        'clan_rules': {r[0]: (u16(rom, r[1]) & 0xFF) // r[3]
+                       for r in CLAN_RULES},
+        'card_stock_by_stage': read_cards(rom),
         'new_game': {'placed_location_to_slot': placed,
                      'first_award': first_award, 'constants_ok': newgame_ok},
     }, {'missions': missions, 'desc_range': desc_range, 'pool': pool}
@@ -387,6 +442,28 @@ def run_checks(rom, data, extra):
           len(named) >= 12 and all(a == b for a, b in named),
           '%d/%d' % (sum(a == b for a, b in named), len(named)))
 
+    print('facilities, clans, cards')
+    towns = {l['location']: l.get('facilities', {}) for l in locs
+             if l['type'] == 7 and l['location'] > 1}
+    c.row('pub and shop value = town - 1; the rest are 0 or 1', all(
+          f.get('pub') == f.get('shop') == t - 1
+          and all(f.get(n, 1) == 1 for n in FACILITIES[2:])
+          for t, f in towns.items()), '%d towns' % len(towns))
+    good = sum(u8(rom, clan_address(rom, i)) == i for i in range(1, N + 1))
+    c.row('clan record of location n starts with n', good == N,
+          '%d/30' % good)
+    moves = [clan_move(rom, i)[0] for i in range(1, N + 1)]
+    c.row('clan behaviours are inside the 6-entry jump table',
+          all(b < len(BEHAVIOURS) for b in moves),
+          str({b: moves.count(b) for b in sorted(set(moves))}))
+    c.row('clan rule immediates sit in the expected instructions',
+          all(u16(rom, r[1]) >> 8 == r[2] for r in CLAN_RULES),
+          str(data['clan_rules']))
+    used = [x for row in data['card_stock_by_stage']
+            for n, _, _ in CARD_TIERS for x in row[n]]
+    c.row('card stock ids are law card ids 1..176',
+          all(0 < x <= 176 for x in used), '%d entries' % len(used))
+
     print('treasure')
     pairs = {frozenset(t['types']) for t in data['treasure']
              if t['record_byte'] == 11 and len(set(t['types'])) == 2}
@@ -404,7 +481,8 @@ def run_checks(rom, data, extra):
     print('code loads each table')
     tables = [SLOT, PATH, TYPE, LABEL_WIDTH, LABEL_TILE, DESC_ID, TREASURE_PAIRS,
               TREASURE_POOL, FACILITY, TURF, CLAN_CHANCE, CLAN_WEIGHT,
-              TREASURE[0][0], TREASURE[1][0], TREASURE[2][0]]
+              TREASURE[0][0], TREASURE[1][0], TREASURE[2][0],
+              CLAN, CARD_STOCK]
     loaded = sum(bool(pointers_to(rom, t, t + 1)[0]) for t in tables)
     c.row('a PC-relative load holds each table base', loaded == len(tables),
           '%d/%d' % (loaded, len(tables)))
@@ -455,8 +533,327 @@ def write(data, extra, out):
            for t in data['treasure_pool']])
 
 
+# ----------------------------------------------------------------- editing
+
+class Field:
+    """One TSV cell: how to read it, parse it and put it back."""
+
+    def __init__(self, read, write, parse=None, show=str):
+        self.read, self.write, self.show = read, write, show
+        self.parse = parse or (lambda t: int(t, 0))
+
+
+def _in(value, lo, hi):
+    if not lo <= value <= hi:
+        raise ValueError('%d is outside %d..%d' % (value, lo, hi))
+    return value
+
+
+def num(addr, size=1, lo=0, hi=None):
+    top = (1 << 8 * size) - 1 if hi is None else hi
+
+    def read(buf):
+        return int.from_bytes(at(buf, addr, size), 'little')
+
+    def write(b, v):
+        b.write(addr, _in(v, lo, top).to_bytes(size, 'little'))
+    return Field(read, write)
+
+
+def nums(addr, count, size=1, lo=0, hi=None):
+    """A space separated list of exactly `count` integers."""
+    cells = [num(addr + size * k, size, lo, hi) for k in range(count)]
+
+    def parse(t):
+        v = [int(x, 0) for x in t.split()]
+        if len(v) != count:
+            raise ValueError('%d values, need %d' % (len(v), count))
+        return v
+
+    def write(b, v):
+        for cell, x in zip(cells, v):
+            if cell.read(b.buf) != x:
+                cell.write(b, x)
+    return Field(lambda buf: [c.read(buf) for c in cells], write, parse,
+                 lambda v: ' '.join(map(str, v)))
+
+
+def coordinate(addr):
+    def write(b, v):
+        if v % 8:
+            raise ValueError('%d is not a multiple of 8' % v)
+        b.write(addr, bytes([_in(v // 8, 0, 255)]))
+    return Field(lambda buf: u8(buf, addr) * 8, write)
+
+
+def link(slot, k):
+    """'slot:path', or empty for none."""
+    addr = SLOT + SLOT_STRIDE * (slot - 1) + 2 + 4 * k
+
+    def read(buf):
+        path, other = at(buf, addr, 2)
+        return (other + 1, path) if path else None
+
+    def parse(t):
+        if not t.strip():
+            return None
+        other, path = (int(x) for x in t.split(':'))
+        return _in(other, 1, N), _in(path, 1, PATHS)
+
+    return Field(read, lambda b, v: b.write(
+        addr, bytes([v[1], v[0] - 1] if v else [0, 0])), parse,
+        lambda v: '%d:%d' % v if v else '')
+
+
+def points(rom, path):
+    """A polyline.  It may shrink, or grow back up to its room in the ROM."""
+    head = PATH + 8 * (path - 1)
+    addr = u32(rom, head + 4)
+    starts = [u32(rom, PATH + 8 * i + 4) for i in range(PATHS)]
+    room = (min([p for p in starts if p > addr], default=PATH) - addr) // 2
+
+    def read(buf):
+        raw = at(buf, addr, 2 * u32(buf, head))
+        return [struct.unpack_from('bb', raw, 2 * k)
+                for k in range(len(raw) // 2)]
+
+    def parse(t):
+        v = [tuple(int(x) for x in p.split(',')) for p in t.split()]
+        if any(len(p) != 2 for p in v):
+            raise ValueError('points are dx,dy pairs')
+        return v
+
+    def write(b, v):
+        _in(len(v), 1, min(room, 255))
+        b.write(addr, b''.join(struct.pack('bb', _in(x, -128, 127),
+                                           _in(y, -128, 127)) for x, y in v))
+        b.write(head, struct.pack('<I', len(v)))
+    return Field(read, write, parse,
+                 lambda v: ' '.join('%d,%d' % p for p in v))
+
+
+def discount_types(addr):
+    def read(buf):
+        return [t + 1 for t in range(32) if u32(buf, addr) >> t & 1]
+
+    def write(b, v):
+        mask = sum(1 << (_in(t, 1, 32) - 1) for t in set(v))
+        b.write(addr, struct.pack('<I', mask))
+    return Field(read, write, lambda t: sorted({int(x) for x in t.split()}),
+                 lambda v: ' '.join(map(str, v)))
+
+
+def clan_field(rom, loc, goal):
+    addr = clan_address(rom, loc)
+    shift, width = (13, 8) if goal else (10, 3)
+    mask = (1 << width) - 1
+
+    def write(b, v):
+        word = u32(b.buf, addr) & ~(mask << shift)
+        b.write(addr, struct.pack('<I', word | v << shift))
+
+    def parse(t):
+        if not goal:
+            return _in(int(t), 0, len(BEHAVIOURS) - 1)
+        if t.startswith('s'):
+            return 0x80 | _in(int(t[1:]), 1, N)
+        return _in(int(t), 0, N)
+
+    return Field(lambda buf: u32(buf, addr) >> shift & mask, write, parse,
+                 goal_text if goal else str)
+
+
+def rule(addr, opcode, scale, lo, hi):
+    def read(buf):
+        if u16(buf, addr) >> 8 != opcode:
+            raise ValueError('0x%08X is not the expected instruction' % addr)
+        return (u16(buf, addr) & 0xFF) // scale
+    return Field(read, lambda b, v: b.write(
+        addr, struct.pack('<H', opcode << 8 | _in(v, lo, hi) * scale)))
+
+
+def tables(rom):
+    """{file: (key columns, [(key, name or None, {column: Field})])}."""
+    names = [decode(rom, p) for p in pointer_table(rom, UNIT_NAMES)]
+    ids = [u16(rom, DESC_ID + 2 * i) for i in range(1, N + 1)]
+    locs = range(1, N + 1)
+    out = {}
+
+    rows = []
+    for s in locs:
+        base = SLOT + SLOT_STRIDE * (s - 1)
+        fields = {'x': coordinate(base), 'y': coordinate(base + 1)}
+        for k in range(4):
+            fields['link%d' % (k + 1)] = link(s, k)
+        rows.append(((s,), None, fields))
+    out['slots'] = (['slot'], rows)
+    out['paths'] = (['path'], [((p,), None, {'points': points(rom, p)})
+                               for p in range(1, PATHS + 1)])
+
+    rows = []
+    for n in locs:
+        turf = TURF + TURF_STRIDE * n
+        rows.append(((n,), names[NAME_BASE + n], {
+            'type': num(TYPE + 4 * (n - 1), 4, 1, 8),
+            'description_id': num(DESC_ID + 2 * n, 2, min(ids), max(ids)),
+            'clan_weight': num(CLAN_WEIGHT + n - 1),
+            'attack_interval': num(turf + 1),
+            'days_to_respond': num(turf + 2, 2),
+            'help_mission': num(turf + 4, 2, 0, MISSIONS - 1),
+            'safe_percent': nums(turf + 7, 31, 1, 0, 100)}))
+    out['locations'] = (['location'], rows)
+
+    rows = []
+    for n in range(2, 7):
+        base = FACILITY + 8 * (n - 2) + 1
+        rows.append(((n,), names[NAME_BASE + n], {
+            f: num(base + k, 1, 0, FACILITY_MAX[k])
+            for k, f in enumerate(FACILITIES)}))
+    out['facilities'] = (['location'], rows)
+
+    rows = []
+    for n in range(2, 7):
+        base = TOWN + 96 * n
+        rows.append(((n,), names[NAME_BASE + n], {
+            'discount_item_types': discount_types(base),
+            'items_by_freed_areas': nums(base + 4, 30, 2, 0, ITEMS - 1),
+            'fee_surcharge_percent_unfreed': num(base + 64, 2),
+            'fee_discount_percent_by_freed': nums(base + 66, 30)}))
+    out['towns'] = (['location'], rows)
+
+    out['clans'] = (['location'], [(
+        (n,), names[NAME_BASE + n], {
+            'behaviour': clan_field(rom, n, False),
+            'goal': clan_field(rom, n, True)}) for n in locs])
+    out['clan_chance'] = (['active_clans'], [(
+        (i,), None, {'percent_minus_1': num(CLAN_CHANCE + i, 1, 0, 100)})
+        for i in range(4)])
+    out['clan_rules'] = (['rule'], [(
+        (r[0],), None, {'value': rule(*r[1:])}) for r in CLAN_RULES])
+
+    rows = []
+    for base, count, _, byte in TREASURE:
+        rows += [((byte, k + 1), None, {
+            'type1': num(base + 4 * k, 1, 1, 8),
+            'reward': num(base + 4 * k + 2, 2)}) for k in range(count)]
+    rows += [((11, k + 1), None, {
+        'type1': num(TREASURE_PAIRS + 4 * k, 1, 1, 8),
+        'type2': num(TREASURE_PAIRS + 4 * k + 1, 1, 1, 8),
+        'reward': num(TREASURE_PAIRS + 4 * k + 2, 2)}) for k in range(PAIRS)]
+    # the random pool: 21 entries are reachable (rand % 21)
+    rows += [(('random', 0x81 + k), None, {
+        'reward': num(TREASURE_POOL + 2 * k, 2)}) for k in range(21)]
+    out['treasure'] = (['record_byte', 'code'], rows)
+
+    out['cards'] = (['stage'], [((i,), None, {
+        n: nums(CARD_STOCK + CARD_STRIDE * i + o, c, 1, 0, 176)
+        for n, o, c in CARD_TIERS}) for i in range(STAGES)])
+    return out
+
+
+def dump_tables(rom, outdir):
+    os.makedirs(outdir, exist_ok=True)
+    for name, (keys, rows) in tables(rom).items():
+        cols = []
+        for _, _, fields in rows:
+            cols += [c for c in fields if c not in cols]
+        named = rows[0][1] is not None
+        path = os.path.join(outdir, name + '.tsv')
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            w = csv.writer(f, delimiter='\t', lineterminator='\n')
+            w.writerow(keys + ['name'] * named + cols)
+            for key, label, fields in rows:
+                w.writerow(list(key) + [label] * named + [
+                    fields[c].show(fields[c].read(rom)) if c in fields else ''
+                    for c in cols])
+        print('%-12s %3d rows -> %s' % (name, len(rows), path))
+
+
+def check_edit(rom, new):
+    """Refuse what the game's code could not survive."""
+    if at(new, SLOT, SLOT_STRIDE * N) != at(rom, SLOT, SLOT_STRIDE * N):
+        links = {}
+        for i in range(N):
+            r = at(new, SLOT + SLOT_STRIDE * i, SLOT_STRIDE)
+            for k in range(4):
+                if r[2 + 4 * k]:
+                    links.setdefault(r[2 + 4 * k], []).append((i, r[3 + 4 * k]))
+        for p, v in sorted(links.items()):
+            if len(v) != 2 or v[0] != v[1][::-1]:
+                raise SystemExit('slots.tsv: path %d must be named by two '
+                                 'slots that name each other' % p)
+    # 080CBF34 redraws until it gets a non-zero card
+    for row in read_cards(new):
+        for tier, _, _ in CARD_TIERS[:3]:
+            if not any(row[tier]):
+                raise SystemExit('cards.tsv: stage %d %s is all zero, the '
+                                 'game would loop' % (row['stage'], tier))
+    slots = read_slots(new)
+    for p in read_paths(new):
+        ends = [s for s in slots
+                if any(x['path'] == p['path'] for x in s['links'])]
+        if len(ends) == 2:
+            a, b = ends
+            dx = b['x'] - a['x'] - p['points'][-1][0]
+            dy = b['y'] - a['y'] - p['points'][-1][1]
+            if abs(dx) > 1 or abs(dy) > 1:
+                print('warning: path %d ends %d,%d px short of slot %d'
+                      % (p['path'], dx, dy, b['slot']))
+
+
+def apply_tables(builder, indir):
+    """Apply every DIR/<table>.tsv present.  Returns the cells that changed."""
+    source = bytes(builder.buf)
+    changed, seen = [], 0
+    for name, (keys, rows) in tables(source).items():
+        path = os.path.join(indir, name + '.tsv')
+        if not os.path.exists(path):
+            continue
+        seen += 1
+        known = {tuple(map(str, k)): f for k, _, f in rows}
+        with open(path, encoding='utf-8-sig', newline='') as f:
+            for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
+                try:
+                    key = tuple(row.pop(k) for k in keys)
+                    row.pop('name', None)
+                    fields = known[key]
+                    for col, text in row.items():
+                        if col not in fields:
+                            if text:
+                                raise ValueError('no %r in this row' % col)
+                            continue
+                        field = fields[col]
+                        value = field.parse(text or '')
+                        if field.read(builder.buf) != value:
+                            field.write(builder, value)
+                            changed.append((name, key, col, text))
+                except (ValueError, KeyError, TypeError, struct.error) as e:
+                    raise SystemExit('%s line %d: %s' % (path, line, e))
+    if not seen:
+        raise SystemExit('no world map TSV in %s' % indir)
+    check_edit(source, bytes(builder.buf))
+    return changed
+
+
 def main(argv):
-    if not argv:
+    if len(argv) == 3 and argv[1] == 'dump':
+        with open(argv[0], 'rb') as f:
+            dump_tables(f.read(), argv[2])
+        return 0
+    if len(argv) == 4 and argv[1] == 'apply':
+        with open(argv[0], 'rb') as f:
+            builder = RomBuilder(f.read())
+        out = argv[3]
+        if os.path.exists(out) and os.path.samefile(out, argv[0]):
+            raise SystemExit('refusing to overwrite the source ROM')
+        changed = apply_tables(builder, argv[2])
+        with open(out, 'wb') as f:
+            f.write(builder.result())
+        for name, key, col, text in changed:
+            print('  %s %s %s = %s' % (name, ':'.join(key), col, text))
+        print('%d cell(s) changed -> %s' % (len(changed), out))
+        return 0
+    if not 1 <= len(argv) <= 2 or argv[-1] in ('dump', 'apply'):
         print(__doc__)
         return 2
     with open(argv[0], 'rb') as f:

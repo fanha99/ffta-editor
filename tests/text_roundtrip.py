@@ -6,14 +6,14 @@ authoring: the first new line of dialogue would silently corrupt an archive.
 So every claim here is a byte comparison over the whole corpus, and every
 mechanism has a negative control that must fail.
 
-    python -I tools/text_roundtrip.py "<rom>.gba"
+    python -I tests/text_roundtrip.py "<rom>.gba"
 """
 import collections
 import os
 import struct
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 from ffta_lzss import compress, decompress
 from messages import _implied_count, entry_slots, expand_format1

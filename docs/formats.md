@@ -1486,7 +1486,7 @@ rather than emit a patch that would be wrong.
 
 ### What is verified, and what is not
 
-`tools/selftest.py` makes real edits, emits both formats, then re-reads the
+`tests/selftest.py` makes real edits, emits both formats, then re-reads the
 **modified** ROM with the same readers that validated the original, following
 the same pointer literals the game follows. All checks pass.
 
@@ -1498,11 +1498,11 @@ green.
 
 ## Running it
 
-`tools/boot_test.py` boots images headlessly with gba-recomp's CLI:
+`tests/boot_test.py` boots images headlessly with gba-recomp's CLI:
 
 ```sh
 python tools/make_mod.py  "rom.gba" OUTDIR            # emit the variants
-python tools/boot_test.py "rom.gba" OUTDIR --demo --sav "rom.sav"
+python tests/boot_test.py "rom.gba" OUTDIR --demo --sav "rom.sav"
 ```
 
 `recomp frames` prints a frame hash plus DISPCNT, PC, CPU mode and the
@@ -2211,12 +2211,29 @@ Law cards (save `0x02001F3C`, 20 x u16): 1..85 law card, 86..170 antilaw of
 id - 85, 171..176 R1..R6 Antilaw, 177 Allmighty.
 
 Penalty tier is from yellow + 2*red (under 3, 7, 12, more). Prison term is half
-that, plus one, in battles. Checked by `python tools/laws.py <rom>`; not
-boot-tested. How jagds turn laws off is not found.
+that, plus one, in battles.
+
+What a card is worth at the card keeper (**read**, func_080CC218): the card you
+take costs 2 x rank points (4 x if its market category is the hot one, 1 x if
+the cold one; antilaw cards R1..Allmighty: 4 x, 8 x or 2 x by category 9), and
+each card you hand over pays its rank. No change is given (080CCA20, the gate
+at 080531AC). The price has not been seen on screen: the trade screen opens and
+lists the clan's cards, but a hand-built save has no keeper stock.
+
+**Judges and jagds.** A law binds only while a judge is on the map. Encounter
+record +0x21 says which judge the battle gets (1..4, a unit of encounter 29);
+0 means none, and every law test, card, judge-point award, card menu and Laws
+menu first asks for the judge (08099544). All jagd encounters have 0 (**checked**,
+30/30). The day's law list is still built there; nothing enforces it.
+
+`python tools/laws.py <rom>` checks the tables; `dump DIR` / `apply DIR OUT`
+edit them as spreadsheets. **Boot-tested:** setting every day of every calendar
+set to law 1 turns the world-map Law list into that law on every row.
 
 ## World map
 
-Decoded by `tools/worldmap.py`, which carries the checks. Read side only.
+Decoded by `tools/worldmap.py`, which carries the checks; `dump DIR` /
+`apply DIR OUT` edit ten spreadsheets, writing only changed values.
 
 A **slot** (1..30) is a fixed place on the picture; a **location** (1..30,
 Bervenia Palace..Ambervale, units string 717+n) is what the player puts in one.
@@ -2246,6 +2263,278 @@ Flag 0x580+n marks area n as waiting to be freed.
 
 Byte +0 of a 0x08563A70 record is a location id, and mission record +0x45
 indexes that table.
+
+Rules, **seen in the emulator**: walking one path advances the date one day and
+standing still does not; day 20 is followed by day 1 of the next month; editing
+`facilities` changes the town menu; with the clan story gate at 0 and spawn
+chance 100% a wandering clan appears after one day's walk in a new game
+(unedited: none), lasting `clan_lifetime_days` (6 as shipped).
+
+Rules **read from code only** (the instructions are asserted by
+`tests/worldmap_data_check.py`): 5 months of 20 days; clans do not move on odd
+days, behaviour jump table takes 0..5; clans spawn only with at most 3 about;
+shop rank steps at 10 and 20 (`0x02001F6C`), selecting item flags
+0x10 / 0x20 / 0x40; card stock refill gives 10..20 cards with tiers cut at 65,
+90 and 95 percent, from 08035F70 and 08124F68. Town discounts, mission cost,
+turf, treasure and paths are checked byte for byte on write, not booted.
+
+The card keeper entry of a town menu is drawn only when story flag `0x5A8` is
+set (0803CE5C), whatever the facility byte says. A new-game save loads at day 0
+with no town placed; `world_save()` in `tests/worldmap_data_boot.py` places
+Cyril, Sprohm and Giza for testing.
+
+## Battle records: entries, offers, encounters
+
+The three tables that decide which battle happens. `tools/battles.py`
+(`check`, `dump` to `assets/battles/`, `apply`, `roundtrip`);
+`tools/battles_consumers.py` lists who reads and writes them;
+`tools/disasm_range.py` disassembles a range, stepping over literal pools.
+
+**checked** = a script run over the ROM backs it (with a control where one was
+possible). **read** = taken from the routine that consumes the field, not run.
+**guess / unknown** = as it says. Only what "Boot tests" lists has been seen in
+the game.
+
+### The chain
+
+    world map -> u16 at window+0xA4 -> 12-byte entry (0x08563A70)
+      entry+1  event id  -> event directory 0x08A19970 -> cutscene script
+      entry+2  encounter -> map, deployment tiles
+      entry+4  encounter -> enemy units, if nonzero
+      entry+6  offer     -> 27-byte record (0x08564670): the "do you want to" menu
+
+### 12-byte entry, 0x08563A70, 257 records
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0 | location | 1..30, 0 none. Place name is units string 717+n. Missions are listed and matched by it | read (08019758, 080CFCD0, 080D0590, 080D1218, 080D17C4) |
+| +1 | event | **the event id**: row of the event directory, so it picks the cutscene script that runs the battle. Script op 0x53 also searches it, from record 255 down to 1, so the highest duplicate wins | read (08009C18 -> 08009AFC; 08123898); checked: 210 of 220 entries with a battle name a script containing a unit load (op 0x4A/0x4E), against 85 with event+1 |
+| +2 | encounter | u16; map and positions come from this record | read (stored at 0x02002170, getter 0800A018) |
+| +4 | roster | u16, nonzero in 49 records; replaces the units only (see below) | read (08009C18, 081237D0, 08124BB4) |
+| +6 | offer | row of the 27-byte table. Rows used: 0..50, 115..122 | read |
+| +7 | no_escape | 0/1. Battle menu option index 4 is disabled when set; 08122160 also reads it | read (08027B2C, 08028FF4). The NAME is a guess: the menu label was not identified |
+| +8 | flags | u8, only bits 0..3 (values 0,1,3,4,8,12) | checked |
+| +9 | | 0 in all records | checked |
+| +10 | unk_0A | u16, 0 in all records | checked |
+
+battles.py treats +8..+9 as one u16 called `flags`.
+
+Flags:
+
+- bit0: script op 0x69 (08123BC8) takes its branch if set. read
+- bit1: script op 0x6A (08123C0C) jumps if NOT set. read
+- bit2: at scene end 081253CC enables the special unit with index 2
+  (080C83CC(2), 080CE380(unit,1)). Set on records 1..26, 51, 116, 216..220. read
+- bit3: 08023AF4 builds its request from the entry's own index instead of the
+  pending mission. Set on 216..255. read
+
+**+4, the two-record battle.** When +4 is nonzero, 08009C18 replaces the id in
++2 by the one in entry `225 + L` (L = location in the current map slot) and
+keeps +4 as an override (0x02002172; getter 0800A024 returns the override when
+there is one). Script op 0x4E then takes the units from the +4 encounter and
+the positions from the +2 encounter (enemy spawn spots +0x14, facing target =
+first tile of +0x10). So one layout per location serves many enemy parties.
+The BGM op 0x4B, the objective banner, op 0x6D, the objective text and the win
+check ask 0800A024; the map and deployment lists ask 0800A018.
+
+Special records: **211** (index 0xD3) is the "no battle" entry used when a
+mission arrives with no entry of its own. 174 and 211..215 are all zero.
+**226..255** are wandering clans: location = offer = index-225, event 168
+(checked).
+
+### Which entry a world-map mission plays (the +0xA4 question)
+
+Read from code; `battles_consumers.py` lists the writers.
+
+`(*0x03002810)->+4 ->+0xA4` is a u16 holding an entry index.
+
+1. Pub / pending-mission menu, func_0803AE80 cases 9 and 10 (0803B616,
+   0803B7DE): `A4 = mission[id].+0x45`, save 0x3C28 = id, 0x3C2A = A4, then
+   func_0800A040(&entry[A4]).
+2. Arriving on a location, 08044B8C calls func_080D17C4(location = window+0xAB,
+   slot, &kind), first match wins:
+   a. a world-map marker on the slot (five 6-byte records at EWRAM 0x2E34):
+      its `resource` byte is the entry (kind 3);
+   b. held missions of type 4/5 (only if func_0800A5D4(1)): mission +0x45
+      (kind 2), or the mission id if +0x45 is 0 (kind 1);
+   c. held missions of type 4/5 whose entry +0 is this location: +0x45.
+   For kind 1 the caller stores A4 = 0xD3 and the mission id in window+0x20.
+3. World-map state machine 0803197C: 08032628 (A4 = 0xD3) and 080326B6, which
+   does `A4 = mission[value returned by 080D1A18].+0x45`. For kind 2 that
+   value is already an entry index, so it works only because every type 4/5
+   mission with an entry has entry == its own id (checked, 9 of 9; with id+1,
+   0). **Modding rule: keep +0x45 == id on those missions.**
+
+The state machine then copies A4 to save byte 0x3C2A and calls
+func_0800A040(entry) at 08034456 / 08034500 / 08034590; that is
+func_08009C18(entry, func_08036350(u8[0x02001F69])). So 0x1F69 is the current
+map slot and func_08036350 gives the location placed in it, which answers the
+other open question in encchain.py. A4 is parked in +0xA6 while the marker's
+offer menu is open (flag talk_first below).
+
+Wandering clans get their entry from 080CF7F4, which creates a marker with
+resource = 225 + location.
+
+### Encounter record, 0x0854CD54, 442 records of 0x28
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0x00 | unit_count | u16 | known before |
+| +0x02 | map | | known before |
+| +0x04 | units | pointer, 0x30 each | known before |
+| +0x08..+0x0B | facing0..3 | 0..3, facing of units placed from lists 0..3 | 0 and 2 read (080B9826: unit+0xF8 = rec[8+k]); 1 and 3 by symmetry. Range checked |
+| +0x0C..+0x0F | counts | lengths of the four lists | checked: 691 lists tile 0x0854BB30..0x0854CD7C with no gap |
+| +0x10 | deploy | (x,y) tiles where the player may place units | read (080B8414) |
+| +0x14 | enemy_spots | enemy spawn tiles, one picked at random per unit; 10 each in 34 records | read (08124BB4) |
+| +0x18 | deploy_p2 | second deployment zone, used when story var 13 != 0 and bit 3 of 0x030028A0 is clear; 12 records | read; "link battle player 2" is a guess |
+| +0x1C | judge_spot | one (x,y): where the judge stands, unless story flag 0x253 is set | read (080C84F4, 080C8530) |
+| +0x20 | deploy_limit | most units the player may deploy | read (080B91DC, 0802BA40, 08075574) |
+| +0x21 | judge | 0 none, else 1-based unit of encounter 29 | read (080BC7AC, 080BAB90, 0812BA08); range checked |
+| +0x22 | objective | 0 "Defeat @!", 1 "Defeat all enemies!", 2 "Survive a few turns!", 3 "Destroy all targets!", other = as 1. Also picks the banner picture and the win test (08009E9C) | read |
+| +0x23 | turns | nonzero only on record 54 (10), the one survive battle | **guess**, no reader found |
+| +0x24 | defeat_check_off | the defeat test 0809A7B8 runs only when 0; always 0 | read |
+| +0x26 | bgm | | known before |
+| +0x03, +0x25, +0x27 | | always 0 | checked |
+
+Objective counts: 1 -> 196 records, 0 -> 239, 3 -> 5 (39, 47, 305, 318, 323),
+2 -> 1 (54), 5 -> 1 (30, the opening).
+
+### 27-byte offer record, 0x08564670, 128 records (ends 0x085653F0)
+
+The world-map marker: its title, its menu and what it costs and pays.
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0 | name_index | title, pointer table 0x08565F14 | checked readable |
+| +1 bit0 | talk_first | there is a dialogue / choice menu | read (080338E4) |
+| +1 bit1 | no_gil | if clear, the battle adds [0x0201F510] to money | read (08046A4C) |
+| +1 bits2..4 | marker_type | 2 and 4 move along a route | read (080445DC) |
+| bits 13..20 | marker_dest | destination location; bit 7 = it is a slot | read (08045424, 080CF7F4, 080D0B48) |
+| bits 29..35 | choices | message in archive 0x084B64A4: two labels split at "@c" | checked (16 non-dummy talking offers) |
+| +4.4 / +5.4 | speaker1 / line1 | bits 36..43 / 44..51. Speaker <= 0x7F = job id, above = special unit; line = message in bank `[12]` of table 0x0836D678 (0x084B5374) | read; line ids checked in range |
+| +0x0E / +0x0F | speaker2 / line2 | bank `[13]` (0x084B5A10), shown on accept | read |
+| +0x10 / +0x11 | speaker3 / line3 | bank `[14]` (0x084B6128) | read |
+| +7 / +9 | cost_item / cost_count | see codes | read (0803E3B4) |
+| +0x0A / +0x0C | reward / reward_qty | qty is signed | read |
+| +0x0D | result_a..d | four 2-bit codes: a no reader seen; b == 2 applies the mission's lose effects (080330DE); c selects window mode 6 (2) or 4 (3), or takes the item (1); d selects mode 7 (2) or 5 (3) | read; meaning only partly known |
+| +0x12 / +0x15 | set_flag / set_flag_value | story flag written when the marker ends with result 6 (0804834E) | read |
+| +0x14 | unk_b14 | 3 where a flag is set; same place as an opcode in mission effects, not read here | unknown |
+| +0x16..+0x19 | unk_b16 | 0 in all 128 rows | counted |
+| +0x1A | unk_b1A | nonzero in 53 rows, equal to the row number in most of them; no reader found | unknown |
+
+Item codes: 0 none; 0x8000 gil in units of 200; 0x4000|n law card n; >= 376
+mission item, name = units string 0x1F2 + (code-375); otherwise item id. The
+decompilation notes a game bug: paying with a mission item removes every copy
+(rows 44, 46). Not verified here.
+
+### Write path
+
+`dump` to TSV, edit, `apply` to a copy of the ROM. No pointer is moved: a tile
+list can shrink, not grow; unit_count is read-only (units belong to
+encounters.py). Columns starting with `_` are labels. checked by `roundtrip`:
+an unedited dump applies byte-identically; single-field edits change only their
+bytes; a longer list, a read-only column and an out-of-range value are refused.
+
+### Not known
+
+- +0x23 (turns) has no reader; record 54 is the only sample.
+- The menu option that entry +7 disables.
+- Which result_* code corresponds to which button; offer +0x14 and +0x1A.
+- Offer name rows 121..124 and offers no entry names were not traced.
+- The write path cannot add records or lengthen lists.
+
+### Wrong turns
+
+- The decompilation calls two arguments of func_080354AC `x` and `y`; we first
+  took them for screen coordinates. They are a window kind and a message index.
+- Its struct names for the 27-byte record (`second_selection = y`) are
+  misleading for the same reason.
+- encchain.py's "+8 is a u16 of 0/4/8/12" was carried along until a whole-table
+  dump showed 1 and 3, i.e. bits 0 and 1 are used.
+- +1 looked like a mere identifier because op 0x53 searches for it. Its reader
+  in 08009C18 shows it starts the event.
+- The script dispatch table has 6-byte entries (u16 length, u32 handler), not 4.
+- A linear capstone disassembly stops at the first literal pool; hence
+  tools/disasm_range.py. A scratch script named dis.py shadowed Python's `dis`
+  and broke `import capstone`.
+- The first control for the choice labels was run including the 'dummy' rows
+  and failed for the real claim too.
+
+### Boot tests
+
+Run 2026-12-18 with `tests/battles_boot.py` (new game, frames 7000..16000; the
+opening battle, encounter 30, is on screen at 16000).
+
+| image | edit | result |
+| --- | --- | --- |
+| null | entry 1 encounter written back as 30 | same frames as original |
+| entry1enc | entry 1 encounter 30 -> 31 | black screen from frame 7000 |
+| (by hand) | 30 -> 2 and 30 -> 23 (9+ units, other maps) | same black screen |
+| obj30 | encounter 30 objective 5 -> 2 | same frames: **not seen** |
+| judge30 | encounter 30 judge_spot 4,6 -> 8,7 | same frames: **not seen** |
+
+So the only thing shown in game is that entry +2 is read: changing it changes
+what happens.  It is **not** shown that another encounter can be swapped into
+the opening; every value tried hangs it (PC around 080C7BFC, a list search).
+Nothing else in this file has been seen in the game.
+
+The key script has to answer the name entry's "Confirm action. OK?" with
+Left (the default is No); the earlier script looped on that screen.
+
+Also found: `encounters.py`'s `coords_a` is wrong in 46 records. It sizes a
+list by the next pointer, so it swallows the +0x14 / +0x18 lists (record 170:
+12 tiles printed, 6 real). The counts at +0x0C..+0x0F are exact.
+
+## Story flags and variables
+
+Storage (the save is a copy of EWRAM from 0x02000000): flag n is bit n&7 of
+byte `0x02001F70 + n//8` (n < 0x600); variable n is byte `0x02002030 + n`. In
+mission records and other condition tables a u16 >= 0x600 means variable
+(u16 - 0x600).
+
+`python tools/flags.py <rom>` (about 45 s, default `build/D5/`) collects every
+reference from code (all calls of the six accessors, with r0 propagated),
+cutscene ops 0x1A / 0x1B / 0x65, the trigger VM at `0x08A1A908`, missions and
+ROM tables; `--show flag 0x265` prints one. 716 flags and 53 variables are used;
+of 589 accessor call sites none is unresolved without a hand rule
+(`flags_rules.py`). `free.txt` lists numbers with no reference. It is **not**
+proof they are free: 46 of 213 cutscene extents desynchronise, and numbers
+found only in those bytes are listed apart (flag 0x101, variables 0x00B, 0x048).
+
+**Seen in the emulator:** setting flag 0x5A8 in a save by the formula above,
+with a card keeper in the town, makes Card Keeper appear in the menu; either
+alone does not. Variable storage and any flag's story meaning have not been seen.
+
+## Item icons
+
+`python tools/icons.py <rom>` writes `assets/icons/`. Item icons: 'A7' archive
+at `0x083C83FC`, entry = item id, 128 bytes = 16x16 4bpp as four 8x8 tiles
+(func_080CB980). Palette: high nibble of `0x083C7FE8 + 2*id` (func_080CB99C)
+picks one of three 16-colour banks at `0x0841A100`, loaded as BG palettes
+13..15. A second set of 38 UI icons is at `0x083D3D64` (func_080CB9B0); its
+nibble table `0x083D3D18` holds the BG palette number itself. **Boot-tested:**
+icons 288, 303, 304, 323 match the item list pixel for pixel. Export only; ids
+past 501 have no name at 'units' id+123.
+
+## World map, title, opening, menu and ending graphics
+
+Addresses and loaders are in `tools/screens_assets.py`, codecs and write-back
+in `tools/screens_codec.py`. `screens_export.py <rom>` writes 38 pictures and 18
+sheets to `assets/screens/`; `screens_import.py <rom> DIR OUT.gba` writes edited
+tile pixels back (not palettes or tilemaps). `tools/screens_probe/` (Rust, needs
+a local gba-recomp checkout) dumps video memory and traces loaders.
+
+An unedited import is byte-identical. **Boot-tested:** storing every compressed
+block again, several relocated to `0x08E00000`.., draws the same boot logo,
+title, world map and party screen; recolouring `worldmap/island` and
+`title/picture` shows on screen. Ending, menu sheets one by one, opening
+pictures and book pages have not been seen. Which pictures are still missing
+from the catalogue is unknown.
+
+`title/obj_logo_letters` is 0x2C00 bytes: a longer figure runs into the
+compressed `opening/panel_1`. Three pairs of raw blocks overlap by a few bytes
+(at 0x089569F8, 0x08960EC0, 0x08964838); import writes raw blocks byte by byte
+and refuses an edit to a shared byte.
 
 ## Save file
 
@@ -2344,11 +2633,10 @@ Gameplay data:
 
 - the terrain cell flags byte - it takes exactly 7 values (0, 1, 2, 3, 4, 8, 9)
   across all 162 maps, so it is a small enum, but which one is unknown
-- encounter record fields +0x08, +0x0C, +0x14, +0x18, +0x20, +0x24
+- encounter records: nothing reads +0x23 (turns) outside one sample; the menu
+  option that entry +7 disables; offer +0x14 and +0x1A
 - mission record +0x02 bits 6..11, +0x0E bits 11..18, and the unit of the
   reward at +0x34
-- the 27-byte records at `0x08564670` (128 of them), which the 12-byte records
-  select with +6 and which carry a cost and a reward
 - what `MapRecord+0x54` `normal` and `+0x55` `alternate` are indices *into*.
   Their class is settled - small scalars, never addresses, `alternate ==
   normal + 16` on 157 of 162 maps - and `func_0801DB98` picks between them on
@@ -2375,13 +2663,13 @@ Graphics:
 
 Text and script:
 
-- bank 61 of the story archive: reached as a message bank by 20 dialogue
-  instructions, decodes as nothing. Copied verbatim, never rebuilt
+- bank 61 of the story archive is a directory, not a bank: 26 u32 offsets from
+  the archive base, each to a u16 message bank (6,120 messages, 0 decode
+  errors; `battles.py check`). `messages.py` does not read it that way yet and
+  copies it verbatim
 - 31 of 213 script extents desynchronise under our instruction walk; they
   round-trip verbatim but cannot be edited instruction by instruction
 - the per-bank script table length in the small archive at `0x08A1A908`
-- `0x08563A70`, 12-byte records: +1 the identifier `op_53` names, +2 / +4
-  encounter ids (see `tools/encchain.py`); the other fields are not decoded
 
 Audio:
 

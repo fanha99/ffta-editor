@@ -13,10 +13,10 @@ script does not end there.  The game boots either way and then freezes on the
 opening cutscene; only running it in an emulator found this.  See
 cutscenes.raw_scripts().
 
-Run:  python tools/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+Run:  python tests/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
 
 **This verifies internal consistency only.**  It does not run the game.  A
-patch that passes here is not known to boot - use tools/boot_test.py for
+patch that passes here is not known to boot - use tests/boot_test.py for
 that, and read its note on controls before trusting a green result.
 """
 import os
@@ -24,7 +24,7 @@ import re
 import struct
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 from build import RomBuilder, B
 from cutscenes import (read_archive, archive_base, opcode_lengths,
@@ -390,7 +390,7 @@ def main(path):
         return 1
     print('All write-side checks passed. The edits survive a patch round trip')
     print('and read back through the pointer literals the game uses.')
-    print('Not verified here: that the game boots - run tools/boot_test.py.')
+    print('Not verified here: that the game boots - run tests/boot_test.py.')
     return 0
 
 

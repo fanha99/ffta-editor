@@ -7,10 +7,12 @@ music - and get there by building tools, not by hand-patching bytes.
 This file is the scoreboard. It is the only file in the repository that is
 allowed to say "mostly" or "not yet"; everything in `docs/formats.md` is a
 claim with a check behind it. Figures here are reproduced by
-`python tools/extract_all.py <rom>` (read side) and `python tools/selftest.py
-<rom>` (write side), and the boot results by `python tools/boot_test.py`.
+`python tools/extract_all.py <rom>` (read side) and `python tests/selftest.py
+<rom>` (write side), and the boot results by `python tests/boot_test.py`.
 
-Last updated 2026-12-13.
+Tests are run by `python tests/test.py all [--boot]` (the `ffta-test` skill).
+
+Last updated 2026-12-18.
 
 ## What a new campaign needs, and where each piece stands
 
@@ -38,6 +40,12 @@ Last updated 2026-12-13.
 | 17 | Read and write abilities / skills / magic | **written from a spreadsheet**, round trip checked - 347 abilities, 209 effects. A new spell from existing effect routines is data; a new effect needs code | `abilities.py`, `stats.py` |
 | 18 | Read and write items and weapons | **written from a spreadsheet**, round trip checked - 376 items, 252 of them weapons | `items.py`, `stats.py` |
 | 19 | Named opcodes in script dumps | **not started** - 89 opcodes still print as `op_XX` | `scriptasm.py` |
+| 20 | Edit laws, the law calendar and which judge a battle gets | **done, boot-tested** (law calendar) | `laws.py dump/apply` |
+| 21 | Edit world map tables: facilities, clans, towns, paths, treasure | **done**; facilities and clans boot-tested | `worldmap.py dump/apply` |
+| 22 | Edit which battle happens: entries, offers, encounter records | **written**, round trip checked; in-game proof is weak | `battles.py dump/apply` |
+| 23 | Edit world map, title, menu and ending pictures | **done, boot-tested** (title, world map) | `screens_export.py`, `screens_import.py` |
+| 24 | Item icons as images | **read**, matched on screen | `icons.py` |
+| 25 | Which story flags and variables are used | **read**; flag storage boot-tested | `flags.py` |
 
 Rows 1-11 are what "a new campaign on the existing assets" actually requires,
 and they are done. Rows 13-19 are what a new campaign would *like*.
@@ -140,13 +148,13 @@ disassembly.)
 
 In rough order of how much they block a campaign:
 
-1. **A new mission has to borrow a name.** A script picks an encounter with
-   `op_53 ident`, which searches the 12-byte records at 0x08563A70 from 255
-   down to 1 for byte +1 and takes the u16 at +2 as the encounter id. So any
-   slot can be reached by editing +2. What is limited is identifiers: they are
-   one byte, and the search starts at record 255, so that table does not grow
-   the way the other two do. How world-map missions (as opposed to scripted
-   scenes) choose a record is still the `u16 +0xA4` question in `encchain.py`.
+1. **A new mission has to borrow a name.** An entry's +1 is the event id (the
+   cutscene script) and +2 the encounter; `op_53` searches from record 255 down,
+   and the byte is the limit, so this table does not grow the way the others do.
+   World-map missions pick an entry through `u16 +0xA4`, now traced
+   (`docs/formats.md`, "Battle records"). Keep mission +0x45 == mission id on
+   type 4/5 missions. Swapping the opening's encounter hangs the game, so a
+   swap has not been shown to work there.
 2. **A new map slot has no data of its own** (after row 13b). The table can
    grow, but an appended record is a clone until someone writes new tiles,
    arrangement, palette and terrain and points it at them, and something has
@@ -156,9 +164,8 @@ In rough order of how much they block a campaign:
    are distances from their own instruction, and there is no label pass, so
    an insertion silently retargets every jump spanning it. Appending and
    prepending are free; this is the honest gap, not a bug.
-4. **Bank 61 is undecoded.** It is reached as a message bank by 20 dialogue
-   instructions and is not one - read as a u16 slot table it gives 240 decode
-   errors in 400 slots. It is copied verbatim and never rebuilt.
+4. **Bank 61** turned out to be a directory of 26 message banks
+   (`battles.py check`). `messages.py` does not read or rebuild it that way yet.
 5. **31 of 213 script extents desynchronise** under our instruction walk.
    They round-trip verbatim, so nothing is lost, but they cannot be edited
    instruction by instruction.
@@ -167,7 +174,11 @@ In rough order of how much they block a campaign:
    ids are plain indices into the 640 slots, so a scene can be pointed at a
    song that already exists. No track events are decoded, so no song can be
    written or lengthened.
-7. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
+7. **`encounters.py` sizes tile lists wrongly** in 46 records; take the counts
+   from +0x0C..+0x0F, add +0x14 / +0x18, rename `coords_a`/`coords_b` to
+   `deploy`/`judge_spot`. `encchain.py`'s comments predate the entry layout
+   (+1 event id, +8 u8 flags 0,1,3,4,8,12).
+8. Smaller holes are listed under "Still undecoded" in `docs/formats.md`.
 
 ## Data not read yet - the backlog
 
@@ -181,10 +192,10 @@ Each is meant to be taken one at a time.
 | # | Data | What we have | Where to start |
 |---|---|---|---|
 | D1 | **Mission records** - **done**: `missions.py`, written through `stats.py` | 512 records at 0x0855AE4C; +0x45 links a mission to its encounter. No boot test of an edit yet | a few bytes unnamed (`docs/formats.md`, "Missions") |
-| D2 | **Laws and judges** - **read**: `laws.py` (86 laws, the 7 x 20 day calendar, penalties, law cards) | `docs/formats.md`, "Laws". No write path, no boot test | how jagds turn laws off; what a law card is worth |
-| D3 | **World map** - **read**: `worldmap.py` (30 slots, 30 locations, 45 paths, per-place tables, treasure hunt) | `docs/formats.md`, "World map". No write path, no boot test | wandering-clan movement, days per journey, facility contents |
-| D4 | The other fields of the 12-byte records at 0x08563A70 and of encounter records (+0x08 +0x0C +0x14 +0x18 +0x20 +0x24) | +0 location, +1, +2, +4 of the first, +6 picks a 27-byte record at 0x08564670; map, units and two coordinate lists of the second | read the consumers |
-| D5 | **Story flags and variables** the scripts and missions test | opcodes move them; which number means what is unknown | cross-reference the script operands |
+| D2 | **Laws and judges** - **done**: `laws.py` read and write | `docs/formats.md`, "Laws" | card keeper price not seen on screen |
+| D3 | **World map** - **done**: `worldmap.py` read and write | `docs/formats.md`, "World map" | some rules read from code only |
+| D4 | **Battle records** - **done**: `battles.py` read and write | `docs/formats.md`, "Battle records" | +0x23, entry +7 option, offer +0x14/+0x1A; boot proof weak |
+| D5 | **Story flags and variables** - **done**: `flags.py` cross-reference | `docs/formats.md`, "Story flags and variables" | story meaning of each number |
 
 **B. Wanted for new content, not blocking.**
 
@@ -195,7 +206,7 @@ Each is meant to be taken one at a time.
 | D8 | Status effects: duration and behaviour | effect routine ids only; behaviour is code |
 | D9 | Enemy AI | two percentages (job +0x32, ability +0x1A); the decision code is unread |
 | D10 | Spell and attack animations | the u16 animation id in an ability; what it indexes is unread |
-| D11 | World map, menu, title and ending graphics | portraits, unit sprites and map tiles are read; these are not identified |
+| D11 | World map, menu, title and ending graphics - **done**: `screens_export.py`, `screens_import.py` | `docs/formats.md`, "World map, title, ... graphics"; palettes and tilemaps not written |
 | D12 | Event scripts we mis-walk (31 of 213), bank 61, names for 89 opcodes | see items 4 and 5 above and row 19 |
 
 **C. Small or cosmetic.** Terrain flag values (7 of them); map record +0x54 and
@@ -203,6 +214,8 @@ Each is meant to be taken one at a time.
 record; 127 sprite sets nobody names; job movement nibbles (+0x2B); audio track
 events (row 15 - large, only needed for new music); the 964-byte table at
 0x0814B768.
+
+Side item, **item and icon images**: done (`icons.py`).
 
 Side item, **reading the save file format**: done (`savefile.py`,
 `docs/formats.md` "Save file"). It puts the party screens within reach of a

@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Run tests quietly: one line per suite, FAIL lines only when something breaks.
+
+    python tests/test.py                 list the suites
+    python tests/test.py NAME... [--boot]
+    python tests/test.py all [--boot]
+
+--boot also boots images in the emulator (minutes).  Full output of each suite
+is kept in build/test/<name>.log.
+"""
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+import testlib as t
+
+# name -> (script, arguments before any --boot)
+SUITES = {
+    'laws': ('laws_test.py', []),
+    'worldmap': ('worldmap_test.py', []),
+    'battles': ('battles_test.py', []),
+    'flags': ('flags_test.py', []),
+    'icons': ('icons_test.py', []),
+    'screens': ('screens_test.py', []),
+    'core': ('selftest.py', [t.ROM]),
+    'text': ('text_roundtrip.py', [t.ROM]),
+    'scripts': ('script_roundtrip.py', [t.ROM]),
+}
+
+
+def run(name):
+    script, args = SUITES[name]
+    if '--boot' in sys.argv and script.endswith('_test.py'):
+        args = args + ['--boot']
+    start = time.time()
+    code, out = t.tool(script, *args)
+    log = t.work(name + '.log')
+    with open(log, 'w', encoding='utf-8') as f:
+        f.write(out)
+    return name, code, out, log, time.time() - start
+
+
+def main():
+    names = [a for a in sys.argv[1:] if a != '--boot']
+    if names == ['all']:
+        names = list(SUITES)
+    if not names or any(n not in SUITES for n in names):
+        print(__doc__)
+        print('suites: %s' % ' '.join(SUITES))
+        return 2
+    bad = 0
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for name, code, out, log, secs in pool.map(run, names):
+            lines = out.splitlines()
+            fails = [s for s in lines if 'FAIL' in s]
+            oks = sum(s.strip().startswith(('[ok]', 'ok ')) or s.rstrip().endswith(' ok')
+                      or ' PASS ' in s
+                      for s in lines)
+            broken = code != 0 or fails
+            bad += bool(broken)
+            print('%-4s %-10s %3s ok %2d FAIL  %4.0fs  %s'
+                  % ('FAIL' if broken else 'ok', name, oks or '-', len(fails), secs,
+                     log))
+            for s in (fails or lines[-8:]) if broken else []:
+                print('     ' + s.strip()[:200])
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
