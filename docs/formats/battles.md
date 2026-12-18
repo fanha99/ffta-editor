@@ -201,6 +201,30 @@ below, which these tests do not reach. Slots 172..199 were not booted. +0x45 and
 the index op 0x53 stores (`0x02003C2A`) are bytes, so an index past 255 needs
 code changes.
 
+### Adding a battle
+
+`tools/newbattle.py` writes a mission record, a 12-byte entry and an encounter,
+plus the name and description. No code is changed.
+
+| Part | Where it goes |
+|---|---|
+| mission | records 407..486, all zero but their number; their done flags 0x496.. are otherwise unused (`tools/flags.py`) |
+| entry | 171..200; +0 location, +1 the template's event, +2 the new encounter |
+| encounter | 443 up, with the encounter table moved to free space |
+| name | the mission's pointer in `0x0855A64C` |
+| description | missions 201..512 use u16 offsets at `0x084AADFC`, one literal `0x08013CC0`; the table is moved and the new slot repointed |
+
+A mission of type 2 with a rank and no conditions is listed by the pub, then
+appears in the menu of its entry's location; choosing it there starts the battle.
+The template's event 173 addresses no actor, so any units will do.
+
+Booted (`tests/newbattle_test.py --boot`): accept, deploy, win, done flag set,
+gil paid. The town scales the fee (200 costs 300 in Cyril).
+
+Limits: 30 battles (the spare entries). Tools that read mission names from a
+built ROM stop at the last new one, because they expect rising pointers. The map,
+objective and bgm keys are not booted, nor is playing a second new mission.
+
 ### Boot tests
 
 `tests/battles_boot.py`. Seen in game: entry +2 picks the encounter. Edits to
