@@ -51,7 +51,7 @@ def read_unit(buf):
         'y': buf[0x06],
         'facing': buf[0x07],
         'equipment': list(struct.unpack_from('<5H', buf, 0x08)),
-        'abilities': buf[0x14:0x26].hex(),
+        'abilities': buf[0x14:0x28].hex(),
         'kind': buf[0x00],
     }
 

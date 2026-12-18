@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 import battles as R
+from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
 from ppm2png import convert
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -40,11 +41,30 @@ EDITS = {
 }
 
 
+def lend_units(rom):
+    """Entry 1 names encounter 31, which is given encounter 30's unit list.
+
+    The opening script drives units by the ids in encounter 30, so this is
+    `entry1enc` with those units present.
+    """
+    b = RomBuilder(rom)
+    for field, size in ((0x00, 2), (0x04, 4)):          # unit_count, units
+        src = ENCOUNTERS + 30 * ENC_REC + field - B
+        b.write(ENCOUNTERS + 31 * ENC_REC + field, rom[src:src + size])
+    b.set_u16(DEFS + 1 * DEF_REC + 2, 31)
+    return b.result()
+
+
+BUILDERS = {'entry1units': lend_units}
+
+
 def build(rom, name):
     path = os.path.join(OUT, name + '.gba')
-    edit = EDITS[name]
+    edit = EDITS.get(name)
     new = rom
-    if edit:
+    if name in BUILDERS:
+        new = BUILDERS[name](rom)
+    elif edit:
         table, index, column, value = edit
         src = os.path.join(OUT, name + '_tsv')
         os.makedirs(src, exist_ok=True)
@@ -80,7 +100,7 @@ def main():
     ap.add_argument('--recomp', default=os.environ.get('RECOMP', 'recomp'))
     ap.add_argument('--sav', default=os.path.join(ROOT, 'build', 'blank.sav'))
     ap.add_argument('--frames', default='7000,9000,12000,16000')
-    ap.add_argument('--only', default=','.join(EDITS))
+    ap.add_argument('--only', default=','.join([*EDITS, *BUILDERS]))
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
     rom = open(a.rom, 'rb').read()

@@ -18,6 +18,7 @@ Unit lists are packed back to back (gap = `count * 0x30`).
 
 | Offset | Field |
 |---|---|
+| +0x00 | 1 generic unit; otherwise a special-unit id, and the actor id scripts use |
 | +0x01 | job, index into the job table `0x08521A14` (name = that record's u16 at +0) |
 | +0x03 | level, 0..99 |
 | +0x05, +0x06 | x, y |
@@ -187,7 +188,13 @@ Columns starting with `_` are labels.
 
 ### Boot tests
 
-`tests/battles_boot.py`. Seen in game: entry +2 is read (changing it changes
-behaviour). Swapping the opening's encounter (to 31, 2 or 23) hangs the game, so
-a swap is **not** shown to work. Edits to the encounter objective and judge_spot
-produced no visible change. Nothing else here has been seen in the game.
+`tests/battles_boot.py`. Seen in game: entry +2 picks the encounter. Edits to
+the encounter objective and judge_spot produced no visible change. Nothing else
+here has been seen in the game.
+
+**Swapping an encounter under a script.** A script addresses its actors by id,
+which for these units is byte +0x00 of the unit record. The opening (event 1,
+script 1:0) drives 15, 16, 17, 23, 24, 25, 26, 56 and 76: the nine units of
+encounter 30. Pointing entry 1 at encounter 31 hangs on a black screen; the same
+swap with encounter 30's unit list copied to 31 plays on 31's map as far as the
+player's battle menu (booted, `entry1units`). No tool checks this.

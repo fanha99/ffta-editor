@@ -384,6 +384,14 @@ def main(path):
     except ValueError:
         check('a value that does not fit its field', 'refused', 'refused')
 
+    print('\n[10] the unit record keeps its whole ability mask')
+    # 20 bytes, +0x14..+0x27 (func_080C9F88).  No shipped unit sets the last
+    # two, so only a made-up record can tell a short read from a full one.
+    unit = bytearray(en.UNIT)
+    unit[0x14], unit[0x27], unit[0x28] = 0x01, 0x80, 0xAA
+    check('first and last mask bit read, reaction byte left out',
+          en.read_unit(bytes(unit))['abilities'], '01' + '00' * 18 + '80')
+
     print('\n' + '=' * 64)
     if fail:
         print('FAILED %d check(s): %s' % (len(fail), ', '.join(fail)))
