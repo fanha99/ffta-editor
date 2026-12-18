@@ -93,6 +93,14 @@ first tile of +0x10). So one layout per location serves many enemy parties.
 The BGM op 0x4B, the objective banner, op 0x6D, the objective text and the win
 check ask 0800A024; the map and deployment lists ask 0800A018.
 
+Records 225..255 are the block code reaches through the literal `0x085644FC`.
+Their +2 and +4 hold 61 encounter ids, 174..234, each once. All 31 +2
+encounters are the same placeholder (one level-1 Soldier); the 30 +4 ones are
+the real rosters (26 of five units, 4 of six, all level 0).
+
+The id at `0x02002170` is written by `func_08009C04`. 16 of the 19 callers of
+getter `func_0800A018` index the encounter table with it.
+
 Special records: **211** (index 0xD3) is the "no battle" entry used when a
 mission arrives with no entry of its own. 174 and 211..215 are all zero.
 **226..255** are wandering clans: location = offer = index-225, event 168

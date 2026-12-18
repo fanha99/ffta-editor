@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
 """Decode FFTA's 16x16 gameplay terrain grid for every battle map.
 
-Chain, read out of the ROM's own loader:
-  MapRecord.unknown_10 -> stream
-    type 0x10  : BIOS LZ77 straight into the 512-byte grid
-    type 0x01  : 24-bit record id at +1; follow THAT record's +0x10 and restart
-                 (0xFFFFFF = clear the grid instead)
-    type 0x11  : same indirection, then BIOS LZ77 from +4 into a scratch buffer
-    otherwise  : 0x80 words (512 bytes) of raw grid at +4
-  the scratch buffer is then scattered into the grid by func_0801F098:
-    repeat { u16 offset; u16 count; count/2 x u16 } until the next offset is 0
-  grid = 16 x 16 cells of { u8 value (height); u8 unknown_01 }
+Stream and grid format: docs/formats/maps.md ("Terrain grid").
 """
 import struct, sys
 from collections import Counter

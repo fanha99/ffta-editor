@@ -3,23 +3,11 @@
 
     python tools/missions.py <rom> [outdir]      # read-only; assets/missions/
 
-The table runs straight into the next one at 0x08563A4C, and record n holds the
-number n in its first two bytes and is named by string n of the mission-name
-table.  Editing goes through the spreadsheet tool: `stats.py dump` writes
-missions.tsv from FIELDS below.
+Editing goes through the spreadsheet tool: `stats.py dump` writes missions.tsv
+from FIELDS below.  Field names ending in a hex offset are read by the game but
+not understood.
 
-Where each reading comes from (fftadecomp is unlicensed: facts only)
-    func_080CE4DC   getter; selectors 0..64 give the field boundaries
-    func_080CFCD0   what appears in a pub: rank, pub, month, encounter,
-                    three conditions, pub lifetime, completion, rewards
-    func_080D1E70   four effects applied on success (first two) or failure
-    func_080CF310   dispatch: the score a unit needs, job and skill bonuses
-    func_080CF118   mission items, consumed or returned
-    0x08046200      clan experience: +0x2A is added to the clan level bar
-    0x08047890      gil reward, +0x33 in units of 200 with a percentage bonus
-
-Field names ending in a hex offset are read by the game but not understood.
-Names said to be "inferred" in docs/formats/game-data.md have one reader and no proof.
+Layout and readers: docs/formats/game-data.md ("Missions").
 """
 import json
 import os

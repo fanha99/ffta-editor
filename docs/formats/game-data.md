@@ -54,6 +54,8 @@ Race learn list entry: `u16 name, u16 (unread), u16 ref, u8 type, u8 AP/10`. Typ
 an ability id. Type 2 reaction, 3 support, 5 combo: `ref` is that family's own id (what those do is
 code, not decoded here). List 0 is the item commands, 1..5 the playable races (Human 142, Bangaa 77,
 Nu Mou 95, Viera 85, Moogle 88 entries), 6..23 monsters. Lengths are a switch in `func_080C9ED8`.
+Other readers: `func_080CD480` (learn list), `func_080C8D14` (equipment),
+`func_0812F230` / `func_0812F328` (effect lookup).
 Job record `+0x2E`/`+0x2F` = first and last list index the job owns; `+0x04` = race.
 
 Encounter unit mask (+0x14, `func_080C9F88`): bit b set = list entry b+1 starts mastered.
@@ -158,18 +160,31 @@ Descriptions: 376-message bank at `0x084D276C` (literal `0x0836D6CC`), message
 8-byte records at `0x0836DA1C`; items are bank 21, ids 707..1081. These text
 banks are not among those `messages.py` reads.
 
+Readers: `func_080CA7A4` (getter, sign-extends +0x10..+0x17), `func_080CBC14`
+(price), `func_080CBDC0` (shop stock; rank from `func_080CC8B4`: u16
+`0x02001F6C` <= 9, <= 19, more), `func_080D2114` (random pick: this rank's bit
+or bit 7), `func_080CABA8` (equip rules), `func_0812EED0` (range byte, 1
+bare-handed), `func_0812F8A4` (element), `func_0812F914` (affinity),
+`func_0812CB64` (immunity).
+
++0x10..+0x13 are loaded signed, then clamped as unsigned to 255, so 128 or more
+reads as 255. Bare hands count as type 17 (knuckles); a unit with bit 2 of field
+0x28 counts as holding a gun, range 4 (`func_0812EE98`).
+
 Data versus code:
 
 - Data: stats, price, element, properties, shop rank, grants, graphic.
 - Code, by type: plain-attack reach (`func_0812E1A8`). Spear: 1 tile, or 2 in a
   straight line - **the range byte is not read**. Bows/guns (13, 14, 19):
-  Manhattan distance <= range. Others: adjacent; range byte not read.
+  Manhattan distance <= range, no height test. Others: adjacent; range byte not
+  read. Height limits: spear dh -4..3 (tighter at 2 tiles), others -3..2; which
+  end dh is measured from was not traced.
 - Code, by item id: Sequence 51 (attack), Sapere Aude 148 (magic), Acacia Hat
   286 (resistance), Peytral 302 (defence) add a save counter at 0x02002030+n
   (`func_080CA7A4`); items 287, 311, 316 and all hair ornaments are viera-only
   (`func_080CB5A8`).
 - Outside the record: icon, indexed by item id (`0x083C83FC`, palette nibble
-  from `0x083C7FE4`, `func_080CB980` / `func_080CB99C`).
+  from `0x083C7FE8 + 2*id`, `func_080CB980` / `func_080CB99C`).
 - There is no per-weapon hit rate and no on-hit status.
 
 Support ids used by equip and damage code (= ref of the learn-list entry):
@@ -356,6 +371,11 @@ only 'Items'; four tourney missions force their own.
 Law cards (save `0x02001F3C`, 20 x u16): 1..85 law card, 86..170 antilaw of
 id - 85, 171..176 R1..R6 Antilaw, 177 Allmighty.
 
+Routines: `func_081343C8` (the test), `func_0802DA00` (today's laws),
+`func_08134A10` (handing out cards), `func_08128FC4` (penalties),
+`func_0802F040` (using a card), `func_08092784` / `func_080BAB90` (judge),
+`func_080CC218` and the screen at `0x08052870` (card trading).
+
 Penalty tier is from yellow + 2*red (under 3, 7, 12, more). Prison term is half
 that, plus one, in battles.
 
@@ -398,6 +418,13 @@ treasure codes.
 | `0x08528984` | 96 | location | town discounts, new items, mission cost |
 | `0x08391BBC` / `BD0` / `BE8` / `C08` / `C78` | | | treasure rewards |
 | `0x08563A50` | 1 x 30 | location | wandering-clan weight |
+
+Routines: `func_0803616C` (cursor -> slot), `func_0803AD08` / `func_0803A958`
+(neighbours, treasure), `func_0804BD4C` and `0x0804BC20` (paths),
+`func_0803D290` (names), `func_0803CDAC` (town menu), `func_080CFAD4` (turf),
+`func_080CF7F4`, `func_080445DC`, `0x08044E44` (clans), `func_080CF690` (clan
+ageing), `func_080CEC78` (mission fee), `0x080360F8` (calendar),
+`func_080CBF34` (card stock).
 
 Slots 9 and 28 are reserved for Ambervale and Bervenia Palace. A new game puts
 Giza Plains in slot 20 and Cyril in slot 18, then hands over Sprohm. Every

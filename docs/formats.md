@@ -67,7 +67,6 @@ Text and script:
   the archive base, each to a u16 message bank (6,120 messages, 0 decode
   errors; `battles.py check`). `messages.py` does not read it that way yet and
   copies it verbatim
-- the per-bank script table length in the small archive at `0x08A1A908`
 
 Audio:
 

@@ -3,32 +3,8 @@
 
     python tools/abilities.py <rom>          # read-only; writes assets/abilities/
 
-Five tables, all fixed stride and contiguous where it matters:
-
-    0x0855187C  347 x 0x1C  action abilities (spells, skills, items, summons)
-    0x08553E70  209 x 4     effects: what one "slot" of an ability does
-    0x083A87B0   93 x 12    effect routines: {code pointer, stat, sign}
-    0x0851BA84   24 x u32   per-race learn lists, 8 bytes an entry
-    0x08520080  225 x 0x14  what a piece of equipment teaches
-
-An ability holds up to three effect ids at +0x0C.  An effect is four bytes,
-each an index into its own table of Thumb functions:
-
-    [0] target condition   0x083A8604   29 functions
-    [1] effect routine     0x083A87B0   93 records
-    [2] hit-rate formula   0x083A8678   32 functions
-    [3] power formula      0x083A86F8   46 functions
-
-So an ability is data that picks code.  Recombining the four indices, and
-changing cost, power, range, area and element, is data; a new behaviour is not.
-
-Where each fact comes from
---------------------------
-Layouts were read off fftadecomp (unlicensed: facts only, no code taken) and
-disassembly of the ROM: func_080CCD50 (ability field getter), func_080CD480
-(learn list), func_080C9F88 (encounter bitmask), func_080C8D14 (equipment),
-func_0812F230/0812F328 (effect lookup), 0x0812FE38 (damage).  Names of fields
-and flags that no code read pins down are left as raw bytes.
+Layouts: docs/formats/game-data.md ("Abilities"), read off fftadecomp
+(unlicensed: facts only, no code taken) and disassembly.
 
 The checks at the end compare independent tables against each other, then run
 the same comparisons on deliberately shifted tables.  A check that still passes

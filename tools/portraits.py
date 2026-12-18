@@ -1,71 +1,13 @@
 #!/usr/bin/env python3
-"""Character portraits: the archive at 0x083E105C, rendered to PNG.
+"""Character portraits, rendered to PNG.
 
-How this was found, in the order it happened, is in docs/formats/graphics.md under
-"Character portraits". In short: func_080CB8B4(dest, index) is
-
-    func_080071A8(0x083E105C, index)   ->  entry pointer
-    func_0800543C(dest, entry)         ->  decompress
-
-so the archive is an offset archive (tools/arcfmt.py) whose 103 entries are
-bare streams of the func_0800543C codec - no ResourceHeader, just the
-big-endian length the codec reads for itself. Every one of the 103 decodes,
-and every decoded length is a multiple of 64, which is one 8bpp tile.
-
-A portrait is a group of sprites, not a rectangle
--------------------------------------------------
-The tiles are 8bpp, but they are not one grid. A second archive, at
-**0x08417F88**, has 103 entries too, one per portrait, and each is a list of
-GBA object attributes:
-
-    u16 count, then count * 6 bytes = attr0, attr1, attr2
-
-the same three halfwords the hardware reads out of OAM. attr0 gives Y, the
-shape and the colour depth; attr1 gives X and the size; attr2 gives the first
-tile. Shape and size together give the sprite's pixel size, and that is where
-a portrait's real dimensions come from - 32x64, 48x64, 56x80, 64x64, 64x88 -
-rather than from anything we measure. func_080CB968 reads it:
-
-    func_080071A8(0x08417F88, index)
-
-Tiles within one sprite run in 1D mapping order: row-major across its width,
-64 bytes a tile, and attr2 counts in 32-byte units, so an 8bpp tile advances
-it by two.
-
-This is the second answer here. The first assumed one rectangle per portrait
-and measured its width from pixel continuity across tile-row seams. That gets
-58 of the obvious cases right and is wrong in two ways at once: portrait 97
-resolves at no width at all, and the tiles past the first 32 are not a second
-expression, as was guessed, but the rest of the body, drawn by further
-sprites at their own coordinates. Both fall out of the frame list. The
-measuring code is gone; the ROM states it, so we read it.
-
-Palette indices run 0x61..0x90 across all 103 entries - 48 colours - and a
-character's palette index comes from the same record as its portrait index:
-
-    0x085273D8, 14-byte records, +0x0B portrait, +0x0C and +0x0D palette
-    (func_080CB808 and func_080CB7C0)
-
-The palettes are 'A7' entries, picked from one of three archives by a config
-byte (func_080CB8D4), and each is 48 BGR555 colours behind func_080051C4's
-codec - see tools/arcfmt.py. All 165 entries of all three archives decode, and
-every one yields exactly the 96 bytes the codebook asks for.
-
-Reading an entry as bare colours instead, which is tempting because it works
-on some, is wrong on 139 of the 165: that read agrees with the real one only
-where the entry happens to be all literals.
-
-The 55 portraits no special unit names are the generic job ones, and the job
-table has them: 0x08521A14, 116 records of 0x34 bytes, portrait at +0x0D and
-its two palette entries at +0x0E and +0x0F - the same three fields a special
-unit carries at +0x0B..+0x0D. Between the two tables every one of the 103 is
-named, and none twice. That address came from the community editor's source
-in other/, as the unit sprite addresses did; see tools/sprites.py.
+Archives, frame lists and palettes: docs/formats/graphics.md ("Character
+portraits").
 
 Two files per portrait:
 
     portraitNNN.png      greyscale, straight from the indices
-    portraitNNN_rgb.png  in colour - all 103 of them
+    portraitNNN_rgb.png  in colour
 """
 import json
 import os

@@ -11,41 +11,8 @@ written, so an unedited dump applies to a byte-identical image.  The columns
 `name`, `test`, `targets`, `map`, `worth*` and `item_names` are there to read
 by and are never written.  Round trip and edit checks: tests/laws_test.py.
 
-86 records of 0x10 bytes at 0x08528F34, indexed by law id (0 is empty).  The
-name of law n is string 625+n of the 'units' strings.
-
-    +0x00 u8   rank 1..7; an "Rn Antilaw" card removes active laws of rank n
-    +0x01 u8   the paired (recommended) law shown beside it, 0 none
-    +0x02 u16  0x80 a law card exists, 0x40 an antilaw card exists;
-               lower bits unread
-    +0x04 u8   test type, the switch in func_081343C8 (see TYPES)
-    +0x05 u8x7 parameters of the test, 0 ends nothing - zeros are skipped
-    +0x0C u8   card escalation: 0 yellow only; 1 red if the target is downed;
-               3 the same after an extra test
-    +0x0D u8   end-of-battle penalty 1..8 for a yellow card (9: none)
-    +0x0E u8   card-market category 1..9
-    +0x0F u8   zero
-
-Judges and jagds: a law binds only while a judge stands on the map.  Encounter
-record +0x21 says which judge the battle gets (1..4, a unit of encounter 29);
-0 means none, and every law test, card, judge-point award, the card menu and
-the Laws menu first ask for the judge (08099544).  The jagd encounters are all
-0.  The day's law list is still built there; nothing enforces it.
-
-What a card is worth: at the card keeper, the card you take costs
-2 x rank points (4 x if its market category is the hot one, 1 x if the cold
-one; antilaw cards R1..Allmighty: 4 x, 8 x or 2 x by category 9), and each
-card you hand over pays its rank.  No change is given (080CC218, 080CCA20,
-the gate at 080531AC).
-
-Card ids (save data 0x02001F3C, 20 x u16): 1..85 law card n, 86..170 antilaw
-card for law n-85, 171..176 R1..R6 Antilaw, 177 Allmighty.
-
-Layouts were read off fftadecomp (unlicensed: facts only, no code taken) and
-disassembly: func_081343C8 (the test), func_0802DA00 (today's laws),
-func_08134A10 (handing out cards), func_08128FC4 (penalties), func_0802F040
-(using a card), func_08092784 and func_080BAB90 (the judge), func_080CC218
-and the screen at 0x08052870 (trading cards).
+Record layout, calendar, card ids and judges: docs/formats/game-data.md
+("Laws").
 """
 import csv
 import json

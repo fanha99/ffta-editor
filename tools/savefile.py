@@ -4,37 +4,14 @@
     python tools/savefile.py check SAV
     python tools/savefile.py info  SAV [--rom ROM]
     python tools/savefile.py set   SAV OUT [--slot N] [--money N]
-                                   [--unit I.field=V] [--item ID=QTY]
-                                   [--card I=ID] [--poke OFF=HEX]
+                             [--unit I.field=V] [--item ID=QTY]
+                             [--card I=ID] [--poke OFF=HEX]
     python tools/savefile.py newgame ROM OUT.sav --recomp PATH [--frame N]
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
 fails its checksum.  `set` never writes over its input.
 
-The layout
-----------
-64 KiB of flash, 16 sectors of 0x1000.  A save is four sectors, in any order.
-The first of them begins with a header:
-
-    +0x00  "FFTEX000" (the game copies 10 bytes: a '0' and a NUL follow)
-    +0x08  u32  save counter; the highest one per slot wins
-    +0x0C  u32  CRC-32 (the common one, as zlib.crc32)
-    +0x10  u8   slot: 0, 1, or 2 for the battle save
-    +0x12  u8x4 the sector holding each of the four quarters, in order
-
-The four quarters, concatenated, are a copy of EWRAM from 0x02000000.  The CRC
-covers the first 0x2FC4 bytes (slots 0, 1) or 0x3CA8 (slot 2), computed with
-+0x0C..+0x0F and +0x12..+0x16 zeroed.  Read from the writer (0x0813B2A8),
-loader (0x0813B57C), scanner (0x0813AE30) and CRC routine (0x0813ADF0), and
-matched against a file the game wrote itself (`newgame`).
-
-`newgame`
----------
-The emulator used here cannot write its save back out.  So this builds a copy
-of the ROM with a small hook: on L+R+Select it calls the game's own save
-routine for slot 0, then draws the whole flash chip on screen, 15 bits to a
-pixel.  The frame is decoded back into the file.  Every byte of the save,
-header and checksum included, is written by the game.
+Layout, and how `newgame` gets the game to write a save: docs/formats/save.md.
 """
 import argparse
 import os

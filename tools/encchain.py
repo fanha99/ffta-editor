@@ -1,83 +1,10 @@
 #!/usr/bin/env python3
-"""How the game names an encounter.  usage: encchain.py <rom>
+"""How the game names an encounter: the 12-byte records at 0x08563A70 and the
+block of them reached through 0x085644FC.
 
-The question this answers: a 443rd encounter record can
-exist and be read, but nothing was known to *name* one.  The chain, start to
-finish, all five steps checked against the cartridge:
+    python tools/encchain.py <rom>
 
-    r1 = u16[something + 0xA4]                   an index
-    r0 = 0x08563A70 + r1 * 12                    a record in the table below
-    func_0800A040(r0):
-        i = func_08036350(u8[0x02001F69])         an index from story progress
-        func_08009C18(r0, i):
-            if u16[r0+4] != 0:
-                id = u16[0x085644FC + i*12 + 2]   <- and 0x085644FC is
-                ov = u16[r0+4]                       record 225 of the
-            else:                                    very same table
-                id = u16[r0+2]
-                ov = 0
-            func_08009C04(id, ov):
-                u16[0x02002170] = id              the encounter id
-                u16[0x02002172] = ov              an override
-
-Two getters read the result, and the difference matters: `func_0800A018`
-returns 0x02002170 flat, while `func_0800A024` returns 0x02002172 when it is
-nonzero and falls back to 0x02002170.  So on the second path the id written
-to the default slot is *not* the battle that happens - the override is.
-
-That 0x02002170 holds an encounter id is not taken on trust, since the whole
-row rests on it: of `func_0800A018`'s 19 call sites, 16 do the same five
-instructions to the result - (id*4 + id) << 3, which is id * 0x28, the
-encounter record stride - and then index 0x0854CD54.  Sixteen of sixteen
-reach the encounter table and none reaches anything else.
-
-The table: 0x08563A70, 257 records of 12 bytes
-----------------------------------------------
-docs/formats/battles.md called this `g_table_08563A70` (ScriptEntry, 12 B) and "not
-yet looked at".
-
-    +0  u8   a world-map location, 1..30, 0 = none (tools/worldmap.py)
-    +1  u8   the identifier a script's op_53 names
-    +2  u16  an encounter id
-    +4  u16  a second encounter id, 0 when there is none
-    +6  u16  an index, or two bytes
-    +8  u16  0, 4, 8 or 12
-    +10 u16  always 0
-
-Records 225..255 are the block the code reaches through 0x085644FC, and they
-are not 31 arbitrary rows.  Their +2 and +4 fields together hold **61 ids
-covering 174..234, each exactly once, with no gap and no duplicate** - the
-kind of coincidence that does not happen.  Record 225 carries only +2; the
-other 30 carry a consecutive pair.
-
-The two halves are not the same kind of thing, and the encounter data says so
-without being asked:
-
-    +2  all 31 name a one-unit encounter, and it is the *same* unit every
-        time - job 2, which is Soldier, at level 1
-    +4  all 30 name a real roster: 26 of five units, 4 of six, all level 0
-
-So +2 is a placeholder and +4 is the battle, which is exactly what the two
-code paths do with them.
-
-A wrong turn worth keeping
---------------------------
-The first reading of this table took byte +1 for a constant, because it is
-0xA8 for all 31 records of the block the literal points at.  It is not: the
-literal 0x085644FC lands at record **225** of a longer table, and +1 varies
-across the rest of it.  Reading a table from the address the code happens to
-hold is reading it from the middle; `tools/literals.py` already warns about
-exactly this, for exactly this reason.
-
-Scripts take a shorter road.  `op_53 ident` (handler 0x08123898) searches the
-same records from 255 down to 1 for **byte +1 == ident** - that byte is the
-record's identifier, not an index within its block - and calls
-func_08009C04(u16[+2], 0).  `build.select_encounter` edits +2 by the same
-search, and the `slot*` images in make_mod.py boot a 443rd encounter that way.
-
-Still open: what `u16[something + 0xA4]` is a field of, and what
-`func_08036350` does to the progress byte at 0x02001F69, which is the other
-road into this table.
+Record layout and the chain: docs/formats/battles.md ("Battle records").
 """
 import json
 import os

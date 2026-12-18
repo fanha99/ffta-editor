@@ -32,8 +32,7 @@ P = lambda *a: PICTURES.append(Picture(*a))
 S = lambda *a: SHEETS.append(Sheet(*a))
 
 # ------------------------------------------------------------- world map
-# Loader func_08038324; palettes func_080314C8 via the table at 0x08391960,
-# one set per COLOR MODE.  These are mode 0.
+# Color mode 0.
 WM_BG = [(0x089552B8, 0, 256)]
 WM_OBJ = [(0x089554B8, 0, 256)]
 WM = [T(0x08951588, 'lz77')]
@@ -62,7 +61,6 @@ S('worldmap/obj_parts', T(0x083AA184, 'a7'), 4, 15, (1, 2), WM_OBJ, 0,
   'OBJ 0x060134C0, 8x16 cells')
 
 # ------------------------------------------------------------- menus
-# Loaders func_08137EC4 region and func_08087xxx (load and party screens).
 MENU_BG = [(0x0894EBDC, 0, 256)]
 MENU_OBJ = [(0x0894EDDC, 0, 256)]
 S('menu/panel_a', T(0x083A9CA4, 'a7'), 4, 11, (1, 1), MENU_BG, 13, 'BG 0x06008A40')
@@ -74,7 +72,6 @@ S('menu/obj_a', T(0x083BBC7C, 'ffta'), 4, 16, (1, 1), MENU_OBJ, 0, 'OBJ 0x060125
 S('menu/obj_b', T(0x083B53A4, 'ffta'), 4, 4, (1, 1), MENU_OBJ, 12, 'OBJ 0x06013600')
 
 # ------------------------------------------------------------- title
-# Loader func_08135D6C; palettes from the table at 0x083A8C54 (mode 0).
 TI_BG = [(0x089581D8, 0, 256)]
 TI_OBJ = [(0x089583D8, 0, 256)]
 TI8 = [raw(0x08958DD8, 0x8000)]
@@ -95,12 +92,10 @@ S('title/obj_logo_letters', raw(0x089675AC, 0x2C00), 4, 32, (4, 8), TI_OBJ, 0,
   'OBJ 0x06012C00 (tile 352): the logo letters as 32x64 sprites')
 
 # ------------------------------------------------------------- logo
-# func_0813BEEC.  The map is written one entry to the right.
 P('opening/square_enix', [raw(0x089569F8, 0x9AC)],
   Map(0x089564FC, 'raw', 30, 600), 4, [(0x089569AC, 0, 16)], 'first screen')
 
 # ------------------------------------------------------------- opening
-# funcs 0813F604 .. 0813FCF0
 P('opening/sky_pan', [T(0x089710B4, 'ffta')], Map(0x089994BC, 'raw', 10, 320),
   8, [(0x089983E0, 0, 240)], '80x256, scrolled up behind the first captions')
 P('opening/sky_frame', [T(0x08979748, 'ffta', start=0x1120)],
@@ -129,7 +124,7 @@ S('opening/obj_words', T(0x08979748, 'ffta', length=0x1120), 4, 16,
   + [(2, 2, 15), (4, 1, 15), (4, 1, 15), (2, 1, 15)],
   OP_OBJ, None, 'OBJ 0x06016440: "It was a day..." and "Presents" captions')
 
-# ------------------------------------------- the book, func_08140310
+# ------------------------------------------- the book
 FL_BG = [(0x08998C60, 0, 256)]
 FL = [raw(0x089951A0, 0x2DE0)]
 P('opening/book_bg_a', FL, Map(0x0899F31C, 'raw', 32, 1024), 4, FL_BG, 'BG2 map')
@@ -138,9 +133,6 @@ S('opening/book_obj', raw(0x0897D078, 0x8000), 8, 32, (1, 1),
   [(0x08998900, 0, 256)], 0, 'OBJ 0, 8bpp: the book, in pieces')
 
 # ------------------------------------------------------------- ending
-# func_0812BD4C: table 0x083A832C of {offset, size, tilemap}; graphics archive
-# 0x08A1BEDC, loaded at tile 0x52 and drawn with BG palette bank 8, which is
-# palette 25 of func_080CBABC.
 ENDING_TABLE, ENDING_COUNT, ENDING_TILES = 0x083A832C, 19, 0x08A1BEDC
 ENDING_PAL = [(0x0841A360 + 9 * 32, 128, 16)]
 

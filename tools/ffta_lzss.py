@@ -1,25 +1,11 @@
 #!/usr/bin/env python3
 """FFTA's own LZSS-family codec (the one func_0800543C implements).
 
-Written from the documented stream format, not ported from any source:
-  header   big-endian u32 = decompressed length
-  commands
-    c & 0x80   len = ((c>>3)&15)+3          disp = ((c&7)<<8) + b + 1
-    c & 0x40   len = (c&63)+1               literal run, len bytes follow
-    c & 0x20   len = (c&31)+2               zero fill
-    c & 0x10   h = b; len = ((c&15) | ((h>>2)&0x30)) + 4
-                                            disp = (((h&63)<<8) | b) + 1
-    c == 0     len = b+5;  h = b;           disp = ((h<<8) | b) + 1
-    c == 1     len = b+3                    0xFF fill
-    c == 2     len = b+3                    zero fill
-Back-references copy byte by byte, so they may overlap their own output.
+Stream format: docs/formats/compression.md.  Written from that description, not
+ported from any source.
 
-compress() emits the same command set.  Every command it writes is derived from
-the decoder above by inverting it bit for bit, and `roundtrip` below asserts
-that decompress(compress(x)) == x.  That is the only correctness claim made
-here: the streams are accepted by our decoder, which reproduces func_0800543C
-on all 162 real tile resources.  A stream this encoder emits has not been run
-on hardware or in an emulator.
+compress() inverts the decoder, and `roundtrip` asserts that
+decompress(compress(x)) == x.
 """
 
 

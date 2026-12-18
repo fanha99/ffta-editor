@@ -1,24 +1,11 @@
 #!/usr/bin/env python3
 """Render each battle map's BG tilemap with its real palettes.
 
-BG entry: bits 0-9 tile index, bit 10 hflip, bit 11 vflip, bits 12-15 palette.
+BG entries and drawing order: docs/formats/maps.md.
 
-**Layer 1 is the ground, layer 0 the props, so layer 1 is drawn first.**  The
-map's base art - house, snow, border - is layer 1, while layer 0 carries the
-trees, the snowman, the snow mounds, the fences and the scarecrow.  Drawing
-them the other way round lets layer 1's opaque ground cover almost every prop;
-only the ones that happen to sit where layer 1 is empty survive, which is what
-an earlier version of this file did.
-
-**Colour index 0 is transparent in every palette, on both layers**, as it is
-on the hardware.  Treating it as opaque on the lower layer paints a magenta
-fringe along the map border, because palette 3's colour 0 really is
-(248, 0, 248) in the ROM.
-
-Tiles past the end of the tileset are animation tiles we do not load yet;
-they are drawn MAGENTA so they stay visible rather than silently wrong.  A
-5-bit channel scales to at most 248, so a real palette colour can never be
-exactly (255, 0, 255) - the marker is distinguishable, if only just.
+Tiles past the end of the tileset are drawn MAGENTA so they stay visible rather
+than silently wrong.  A 5-bit channel scales to at most 248, so a real palette
+colour can never be exactly (255, 0, 255).
 """
 import json, os, struct, sys
 sys.path.insert(0, 'tools')

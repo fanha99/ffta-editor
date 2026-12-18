@@ -1,62 +1,17 @@
 #!/usr/bin/env python3
 """Unit battle sprites: the 248 sprite sets, rendered to contact sheets.
 
-Where the addresses came from
------------------------------
-Not from the ROM this time. `other/FFTA_AIO_2020` is a community editor that
-ships its C# source, and its sprite loader names the four pointers this needs.
-Those are facts about the cartridge, not code, and nothing here is ported from
-it - the chain below was re-derived against the ROM and every figure in
-extract_all is measured here. Two of the four were already in hand from the
-blind search recorded in docs/formats/graphics.md ("Looking for the unit sprites"); the
-tile base, which was the one thing that search could not pin down, was not.
+The pointer chain, frame records and palettes: docs/formats/graphics.md ("Unit
+battle sprites").
 
-The chain
----------
-Four pointers live in the code and are read from it rather than hard-coded, so
-a ROM whose tables have been relocated still works:
+Output:
 
-    0x0802102C -> 0x08390E44   248 pointers, one a sprite set
-    0x08021048 -> 0x0869B89C   4bpp tile data
-    0x08021050 -> 0x08852E7C   OAM frame lists
-    0x080CBA80 -> 0x08419D60   unit palettes, 16 colours each
-
-Then, for sprite set `s`, action `a`, frame `f`:
-
-    actions = u32[0x08390E44 + 4*s]          a table of 12-byte records
-    anim    = u32[actions + 12*a]            0 where the action is unused
-    count   = u16[anim]                      frames
-    rec     = anim + 4 + 0x14*f              20 bytes a frame
-
-    tiles = 0x0869B89C + u32[rec + 0]        always a multiple of 32
-    oam   = 0x08852E7C + u32[rec + 4]
-
-`oam` is the same frame format the portraits use (tools/portraits.py): a count,
-then six bytes of object attributes a sprite. The difference is depth - unit
-sprites are 4bpp out of a 16-colour bank, portraits are 8bpp - so attr2's tile
-number, which counts 32-byte units, is one tile here and half a tile there.
-
-The remaining three words of a frame record are not read. The third is small
-(0x0101..0x0110) and the fourth reads as two signed 16-bit numbers in -4..10,
-so they are probably a duration and a per-frame nudge; the picture does not
-need them.
-
-Who uses which set
-------------------
-    jobs           0x08521A14, 116 records of 0x34: u16 sprite at +0x07,
-                   palette at +0x0B (low nibble player, high nibble enemy)
-    special units  0x085273D8, 93 records of 0x0E: u16 sprite at +0x04,
-                   palette at +0x08
-
-A palette nibble of 0..2 indexes the table above. Higher values mean the unit
-carries its own palette from a second table (0x080CBBC0 -> 0x0841A560), chosen
-at run time, so those are drawn here with palette 0 and marked in index.json.
-
-Output
-------
     spriteNNN.png   every action of one set, first frame of each, in a grid
     index.json      every set, action and frame, with its two offsets, so any
                     frame can be rendered without walking the chain again
+
+Sets whose palette is chosen at run time are drawn with palette 0 and marked in
+index.json.
 """
 import json
 import os

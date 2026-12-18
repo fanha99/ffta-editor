@@ -1,32 +1,14 @@
 #!/usr/bin/env python3
-"""FFTA text codec: the inverse of the reader in messages.py.
+"""FFTA text codec: the inverse of the reader in messages.py, byte for byte,
+plus a lossless textual form to edit in.
 
-read_bank() turns an archive entry into readable text and throws away the
-detail; to author a new campaign we need the other direction, byte for byte.
-This module is that direction, plus a lossless textual form to edit in.
-
-The expanded (format 0) stream, as the renderer func_0801407C consumes it:
-
-    0x8N <code>        one glyph, index (N << 8) | code - sixteen banks
-    0x40 <ctrl> ...    a control, 2, 3 or 4 bytes wide (see WIDTH)
-    0x00               end of entry
-
-The glyph banks are the correction that made this work.  messages.py knew
-0x80 and 0x81 and treated 0x82..0x8F as stray bytes; walking the corpus that
-way desynchronises and misreads letters as controls.  Reading all of 0x80..0x8F
-as <bank><code> pairs takes the corpus from 71.90% to 100% of well-formed
-entries.  378 distinct glyphs are in use, spread over banks 0..12.
-
-Control widths are not guesswork: expand_format1() in messages.py emits each
-control from the ROM's own format-1 table, so what it emits fixes the width.
-NO_PARAM -> 2 bytes, ONE_PARAM -> 3, and 0x83/0x84 -> 4 (an @f with a fixed
-L/R discriminator then a parameter).
+The binary stream is in docs/formats/text.md.  Control widths come from
+expand_format1() in messages.py: NO_PARAM 2 bytes, ONE_PARAM 3, 0x83/0x84 4.
 
 The textual form
 ----------------
 Spaces are written as spaces, not as @s - a space has exactly one encoding
-(0x40 0x73), so this stays reversible and the text stays readable.  Everything
-else is explicit:
+(0x40 0x73), so this stays reversible.  Everything else is explicit:
 
     @n @c @a @p @b @k @u @w @x @y      controls with no parameter
     @r(0A) @%(01) @<(04) @>(02) ...    controls with one parameter
@@ -36,12 +18,7 @@ else is explicit:
     {0:3A}                             a bank-0 glyph we cannot yet name
     @0                                 the 0x00 terminator
 
-Most glyphs now have a character, because the font itself was rendered and
-read (tools/font.py).  Bank 0 turns out to be a Japanese font with Latin added:
-hiragana, katakana, punctuation, digits, then A-Z and a-z.  Kanji start at
-0x123.  Anything still unnamed appears as a {bank:code} escape, which is ugly
-but lossless, so a message can be carried through the file and back without
-understanding every glyph in it.
+Anything unnamed appears as a {bank:code} escape, which is ugly but lossless.
 """
 import sys
 import os
@@ -159,18 +136,6 @@ def untokens(toks):
 # ------------------------------------------------------------ textual form
 
 #: glyph index -> character, read off the font itself (tools/font.py).
-#:
-#: The font settled what context could only guess, and overturned one guess.
-#: `text.char` maps 0x30..0x39 to the digits '0'..'9' - a frequency-analysis
-#: result that happened to look like ASCII. Rendering those ten glyphs shows
-#: hiragana (pa hi bi pi fu bu pu he be pe), and `func_080142DC` builds numbers
-#: out of glyphs 0x118..0x121 instead. 52 glyphs of dialogue were decoding as
-#: digits that are nothing of the kind, so that mapping is dropped here.
-#:
-#: Bank 0 is a Japanese font with Latin bolted on: 81 hiragana at 0x00..0x50,
-#: the same 81 katakana at 0x51..0xA1 (both in JIS order, minus the archaic
-#: wi and we), punctuation, the digits at 0xA6..0xAF, then A-Z and a-z where
-#: text.char already had them. Kanji begin at 0x123 and run to the end.
 HIRAGANA = 'ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわをん'
 KATAKANA = 'ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヲン'
 

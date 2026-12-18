@@ -1,71 +1,18 @@
 #!/usr/bin/env python3
 """The write side: edit FFTA's data and emit a patch.
 
-Read tools/ are in docs/formats.md.  This module is the inverse.  Nothing here
-writes to your ROM file: a RomBuilder works on a copy in memory and hands back
-a patch, so the original stays untouched.
+Nothing here writes to your ROM file: a RomBuilder works on a copy in memory and
+hands back a patch.  `patch()` applies the patch to the source and compares byte
+for byte; it raises rather than return an unverified patch.  Consistency is not
+acceptance: boot tests (tests/boot_test.py) are what show the game accepts an
+image.
 
-Three kinds of structure, three strategies
------------------------------------------
-**Fixed-stride tables, edited in place.**  The encounter table (0x0854CD54, 442
-records of 0x28) and the map archive (0x08569104, 162 records of 0x58) are
-referenced by 27 and 29 separate literals, so relocating them means patching
-every one.  Their records never change size, so there is no reason to: write
-the bytes where they already are.
+Strategies per structure, free space and the unit-list invariant:
+docs/formats/writing.md.
 
-**Variable-size payloads behind absolute pointers, relocated as a block.**
-An encounter's unit list hangs off record +0x04 as a ROM pointer.  Relocating a
-single longer list works, but it breaks the property that pinned this table in
-the first place: in the original ROM the gap between consecutive unit pointers
-is exactly `count * 0x30` for all 441 pairs, because the lists are packed back
-to back in record order.
-
-Whether the game depends on that is **not established** - every record carries
-an explicit count at +0x00, and that is what our reader uses - but a
-whole-archive property that exact is not worth betting against for no gain.
-So `set_units()` only stages a change, and `commit_units()` rewrites all 442
-lists contiguously into free space and repoints all 442 record pointers, which
-keeps the invariant exactly true.  `check_layout()` from encounters.py then
-still passes on the modified ROM, and selftest.py asserts that it does.
-
-**Self-relative archives, rebuilt whole and relocated.**  The cutscene archive
-(0x089A5D54), the story dialogue archive (0x089C1484) and the event directory
-(0x08A19970) are each referenced from exactly one literal - 0x081223C0,
-0x08009A88 and 0x08009A20.  Every offset inside them is relative to their own
-base, so the whole archive can be rebuilt at a new address and hooked up by
-patching that single pointer.  That is what makes arbitrary script and dialogue
-growth possible at all.
-
-Free space
-----------
-There are 5,924,516 usable bytes of 0xFF filler at 0x08A3991C.  The run ends
-before 0x08FE068C, where real ARM code resumes, so the arena is bounded well
-short of the end of the ROM.  `arena_clear()` asserts the exact, checkable
-thing: **every byte of the arena is 0xFF in the source ROM**.
-
-It deliberately does *not* assert on "no pointer in the code region targets the
-arena".  Scanning every 4-byte window of the code region for arena-range values
-yields 326 hits, but almost all are instruction pairs that merely look like
-pointers: the same scan over equally sized windows covering regions that are
-definitely in use returns 1,080 to 2,061.  326 is this test's noise floor,
-below the control, so it is weak corroboration and nothing more.
-`arena_reference_estimate()` returns it with that baseline attached, for
-anyone who wants the number without mistaking it for a result.
-
-What is verified, and what is not
----------------------------------
-`RomBuilder.patch()` builds the patch, applies it to the source, and compares
-byte for byte; it raises rather than return an unverified patch.  `selftest()`
-additionally re-reads the modified ROM with the same readers that validated the
-original and confirms the edits come back.
-
-That is consistency, not acceptance, and the two came apart once in a way
-worth remembering: a relocated dialogue archive **booted and played correctly**
-while our own reader reported it as one bank out of 63.  The reader was wrong
-(see _implied_count), but it could as easily have been the other way round.
-So the structures here are additionally boot-tested headlessly, each against a
-control that wipes what it relocated - `tests/boot_test.py`, and "Growth: both
-archives, boot-tested" in docs/formats/writing.md.  **Not tested on hardware.**
+`arena_clear()` asserts that every byte of the arena is 0xFF in the source.
+`arena_reference_estimate()` counts apparent arena pointers in code, with a
+control; most hits are instruction pairs, so it is weak corroboration only.
 """
 import hashlib
 import struct

@@ -1,103 +1,14 @@
 #!/usr/bin/env python3
 """Classify every word of FFTA's MapRecord: offset, address, scalar or zero.
 
-    python -I tools/mapfields.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+    python -I tools/mapfields.py <rom>
 
-Why this exists
----------------
-The map archive at `0x08569104` is 162 records of 0x58 bytes = 22 words.
-`build.relocate_table('maps')` refuses to move it because a record mixes
-*offsets from the table base* - which must be rewritten when the table moves -
-with *absolute addresses* and plain scalars, which must not.  Rewriting the
-wrong word corrupts a map; leaving the right one alone makes the record point
-at nothing.  This script puts every one of the 22 words in exactly one class
-and counts how many of the 162 records back that class.
+A relocation of the map archive must rewrite the base-relative words and leave
+the rest, so this puts every one of the 22 words in exactly one class and counts
+how many of the 162 records back it.  Each class is tested by decoding with the
+repo's own readers, with shifted-pointer and shifted-table controls.
 
-The record, as the ROM's own code reads it
-------------------------------------------
-Every base-relative field is reached as `(const u8 *)data_08569104 + field`,
-which is what makes the table a self-relative archive.
-
-| Word        | Field                 | Read by                          |
-|-------------|-----------------------|----------------------------------|
-| 0x00        | `tiles_offset`        | `func_0801A518` case 1/2/3       |
-| 0x04        | `arrangement_offset`  | `func_0801A518` case 6 (2nd arg) |
-| 0x08        | `clipping_offset`     | `func_0801A518` case 6 (3rd arg) |
-| 0x0C        | `palette_offset`      | `func_0801A42C`, `func_0801A320` |
-| 0x10        | `terrain_offset`      | `func_0801A518` case 6 (1st arg) |
-| 0x14        | `anim0_data`          | `func_0801A518` case 5 / 6       |
-| 0x18        | `anim0_graphics`      | `func_0801A518` case 5 / 6       |
-| 0x1C        | `anim0_dest`          | **not** added to the base        |
-| 0x20..0x2C  | `anim_data[4]`        | `func_08019FC8` `first[index]`   |
-| 0x30..0x3C  | `anim_graphics[4]`    | `func_08019FC8` `second[index]`  |
-| 0x40..0x4C  | `anim_dest[4]`        | `func_08019FC8` `parameters[]`   |
-| 0x50        | `layer_data_offset`   | `func_080200C8`, `func_08020274` |
-| 0x54        | four u8 scalars       | `func_0801DB98`, `func_0801A42C` |
-
-`func_08019FC8` is the whole argument for the 0x20/0x30/0x40 split in three
-lines: it passes `base + first[i]` and `base + second[i]` but `parameters[i]`
-raw.  `func_0801A518` case 6 does the same thing for the 0x14/0x18/0x1C triple,
-calling the same `func_08020DA0`.  The destination is therefore an address the
-record states outright, and on this ROM it is always object VRAM.
-
-Word 0x50 is the one the previous pass could not name.  Five functions read it
-(`func_08020008`, `func_0802006C`, `func_08020628`, `func_0802066C`,
-`func_080206C0` guard on `!= 0`; `func_080200C8` and `func_08020274` follow it)
-and all of them compute `base + it`, so it is base-relative - but it is **zero
-on all 162 shipped records**, so the whole layer-data path is dead code in the
-retail game.  That costs nothing for relocation: a zero stays zero.
-
-Bytes 0x54..0x57 are four u8 fields, not an address:
-  0x54 `normal`, 0x55 `alternate` - the pair `func_0801DB98` picks between,
-       on this ROM always `alternate == normal + 16`, except on the five maps
-       below where `alternate == 0`.  Both stay under 32.
-  0x56 `palette_index` - `func_0801A42C`/`func_0801A320` use it to index the
-       two u16 offset tables at `0x08427A04` and `0x0842CC80`.  Both tables
-       hold 158 entries (their first u16 is 0x013C), and the field runs 0..156
-       in order with `0xFF` on maps 29, 31, 144, 145 and 146 - the same five
-       maps whose `alternate` is 0.
-  0x57 - zero on all 162 records.
-
-The animation descriptor, decoded here because the check needed it
------------------------------------------------------------------
-Proving 0x14 and 0x20.. are offsets means decoding what they point at:
-
-    u16 bytes_per_frame      (a multiple of 32: whole 4bpp tiles)
-    u16 frame_count          (4, 8 or 12 on this ROM)
-    frame_count x { u16 duration; u16 tile_offset }
-
-`func_08020DA0` reads `+0` as the object's identifier and `+6 << 5` as the
-graphics extent; `func_0801A518` case 5 copies `+0 >> 2` words to the
-destination, which is one frame.  The graphics blob follows the descriptor,
-usually at `data + 4 + 4 * frame_count` exactly (89 of 97 slots); the other 8
-are descriptors packed in front of a blob two or three of them share.
-
-Wrong turns, recorded so the next pass does not repeat them
------------------------------------------------------------
-1. An earlier throwaway probe reimplemented the resource reader inline instead
-   of using the repo's decoders, and printed "type 11 dest FFFFFF len 0" for
-   every record: it was reading the +0x04 stream - whose header really is type
-   0x11 with the indirection id 0xFFFFFF - with the tile-resource reader, which
-   expects type 0x20/0x22.  Nothing was wrong with the ROM.  Everything below
-   decodes through `ffta_lzss`, `lz77`, `bglayer` and `terrain`.
-2. "Frame tile offsets ascend" rejected 9 of 97 descriptors.  They do not:
-   map 63 ping-pongs (0,0,0,0,28,28,56,...,28,28) and three slots start part
-   way into a shared blob.  What holds on 97 of 97 is that every offset is
-   congruent to the first modulo `bytes_per_frame / 32`.
-3. "The buffer must come out non-empty" looked like a free sanity check and
-   cost a cycle: maps 62, 67 and 155 have a clipping stream that decodes
-   perfectly and composites to all zeros, so three good records were reported
-   ambiguous and word 0x08 with them.  Emptiness is not an error here.
-4. "The blob is somewhere after its descriptor" passes a pointer shifted by 4,
-   so it was replaced by the exact arithmetic - and the exact rule needed the
-   shared-blob groups to be collected first (see `ok_anim_gfx`).
-5. The shift controls have blind spots, and they are printed rather than
-   hidden: a tile pointer shifted by +4 still decodes 80 of 162 times (type
-   0x22 keeps its inner header exactly 4 bytes in), a palette shifted by +2
-   decodes 94 of 162, and an animation descriptor shifted by +0x18 validates 7
-   of 97 because that is the stride between packed siblings.  The control that
-   does have power across the board is the decoy table: slide the whole table
-   0x2C bytes out of phase and every base-relative count falls to 0 of 162.
+The record and what reads each field: docs/formats/maps.md.
 """
 import os
 import struct
@@ -328,7 +239,7 @@ def classify_word(rom, index, field, kind):
         return 'absolute:' + region if region else AMBIG
     if kind == 'layer_data':
         # base-relative by code (five readers guard it, two follow it), but
-        # see the docstring: never non-zero on a shipped record, so this arm
+        # docs/formats/maps.md: never non-zero on a shipped record, so this arm
         # is unreachable on the retail ROM and says so rather than guessing.
         return BASE if in_data_region(rom, value) else AMBIG
     if DECODERS[kind](rom, index, field):
@@ -398,7 +309,7 @@ def controls(rom, shifts=(1, 2, 4, -2, 0x10, 0x18, 0x100)):
 def index_bytes(rom):
     """The four u8 fields at 0x54..0x57, per record.
 
-    (normal, alternate, palette_index, pad) - see the docstring.  Returned as
+    (normal, alternate, palette_index, pad) - see docs/formats/maps.md.  Returned as
     data rather than described, because the only interesting things about them
     are relations between records.
     """

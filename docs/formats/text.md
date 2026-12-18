@@ -67,6 +67,12 @@ Rules every reader must follow (`messages.entry_slots()`):
 - A relocated archive needs its size passed in (`cutscenes.raw_scripts()`,
   `dlgarc.banks()`).
 
+The story archive at `0x089C1484` in numbers: 63 bank slots over 54 distinct
+banks; 4,894 entry slots over 2,258 distinct offsets (1,469 repeat one); 56
+`0xFFFF` slots. The top table ends at `0xFC`, banks tile with no gaps up to the
+event directory `0x08A19970`, and offsets are 2-aligned (one entry offset is
+odd). The largest offset in a bank that decodes cleanly is `0x4104`.
+
 The dump holds 2,881 editable messages.
 
 ### Sixteen glyph banks, not two

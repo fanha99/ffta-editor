@@ -1,30 +1,8 @@
 #!/usr/bin/env python3
 """FFTA dialogue archive reader.
 
-Implements func_08013E9C (entry), func_08013F20 (format 1), func_0801407C
-(format 0) and func_0801439C (the format-1 control map).
-
-An archive is self-relative:
-
-    u16 offsets[]        at the base, each relative to the base
-    entry = base + offsets[index]
-        u16 flags        bit0 format, bit1 compressed, bits 4-7 mode
-        payload          FFTA-LZSS compressed when bit1 is set
-
-The entry count is implied: offsets[0] is where the table ends, so
-count = offsets[0] / 2.
-
-Format 0 is already the expanded encoding: 0x80 <char> for characters, and
-0x40 <code> for an @-control.  Format 1 is compact - bytes below 0x80 are
-characters, the rest are controls that expand through CONTROL below.
-
-The story archive (0x089C1484) has one more level: it starts with a u32 table
-of bank offsets, and each bank is an ordinary u16 archive.  That table's length
-is implied the same way, by its smallest offset.
-
-Controls, as the ROM emits them:
-    @s space   @n newline   @p page break   @a@c end of message
-    @< @>      kerning      @r              substitute a name
+Archive shape, entry flags, formats 0 and 1 and control codes:
+docs/formats/text.md.
 """
 import struct
 import sys

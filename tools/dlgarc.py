@@ -1,73 +1,15 @@
 #!/usr/bin/env python3
 """The story dialogue archive as a *relocatable* structure.
 
-`messages.py` and `dialogue.py` read this archive and edit messages in place.
-In place is a hard ceiling: a message's bytes are sliced by offsets, so a
-longer line would run into the next one.  This module is what lifts that
-ceiling.  It takes the archive apart into pieces that can each change size,
-packs them back together, and hands the result to `build.rebuild_dialogue()`,
-which drops it in free space and repoints the one literal that finds it.
+`messages.py` and `dialogue.py` edit messages in place, which cannot grow one.
+This module takes the archive apart into pieces that can each change size, packs
+them back together, and hands the result to `build.rebuild_dialogue()`.
 
     python -I tools/dlgarc.py <rom>            structure + self-proof
 
-Layout
-------
-Reached through exactly one literal, `0x08009A88`, which holds `0x089C1484`.
-Two levels, and **both** are self-relative - every offset is measured from the
-structure that holds it, which is the whole reason a relocation needs no more
-than that one literal patched:
-
-    bank  = base + u32[base + bank_no * 4]        63 bank slots
-    entry = bank + u16[bank + slot_no * 2]        per-bank slot table
-
-Counts are implied, not stored: the number of slots in a table is its
-*smallest* offset divided by the offset width, because every offset has to
-clear the table itself.  Inside a bank slot 0 happens to be that smallest
-offset, so `u16[bank] / 2` works there - but at the top level it does not, and
-taking the shortcut yields 49,757 bank slots instead of 63.  The archive runs from `base` to the event directory at
-`0x08A19970`, which is the next structure in address order.
-
-Four things in here will break a naive rebuild
-----------------------------------------------
-Each was measured on the shipped ROM, and each is preserved exactly rather
-than normalised away:
-
-1. **Bank slots share banks.**  63 slots, **54 distinct addresses**.  Slots 0
-   and 60 are the same bank; slots 36, 40, 41, 43, 54, 56, 57, 58 and 59 are
-   one other.  Give them separate copies and the archive grows by 9 banks for
-   no reason; worse, a later edit to "bank 40" would silently stop being an
-   edit to bank 41.
-2. **Entry slots share entries.**  4,894 slots over 2,258 distinct offsets -
-   **1,469 slots repeat an offset** already used.  The repeats are not junk:
-   an id in a script names a *slot*, so two slots sharing an entry is how two
-   events show the same line.
-3. **`0xFFFF` marks an unused slot.**  56 of them, and 53 of the 54 banks end
-   with one.  It is kept verbatim: it is not an offset to be recomputed.
-4. **Bank 61 is not a message bank.**  It is reached as one - 20 dialogue
-   instructions resolve into it - but read as a u16 slot table it yields 240
-   decode errors in its first 400 slots, and its "offsets" are plainly u32
-   values with a high half that counts 3, 3, 3, 4, 4 as you walk it.  Its
-   1,744-slot reading is also where `docs/formats/text.md` got "one bank has 288
-   bytes of headroom" from.  **That obstacle was an artifact.**  The largest
-   offset in any bank that decodes cleanly is bank 1's `0x4104`, so a real
-   message bank has roughly 48 KB of room, not 288 bytes.
-
-Point 4 is why banks are **copied verbatim by default** and only taken apart
-when something inside one actually changes.  A structure nobody has decoded
-cannot be rebuilt correctly, and it does not need to be: its offsets are
-relative to its own base, so moving the bytes is enough.
-
-The self-proof
---------------
-`rebuild()` with no edits must reproduce the archive's bytes *exactly* - all
-361,708 of them, the top table included.  That is checkable without running
-anything, and it is the same bar `raw_scripts()` has to clear for the cutscene
-archive.  It only holds because the pieces tile the region with no gaps: the
-top table ends at `0xFC` and the first bank begins there.
-
-Alignment: bank offsets in the original are 2-aligned but **not** 4-aligned,
-and one entry offset out of 2,258 is odd.  So 2 is the real requirement and
-`rebuild()` pads to it.
+Layout and the rules a rebuild must keep: docs/formats/text.md.  Banks are
+copied verbatim unless something inside one changes, and `rebuild()` with no
+edits must reproduce the archive's bytes exactly.
 """
 import os
 import struct

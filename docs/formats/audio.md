@@ -39,7 +39,9 @@ PCM sample
     s8  data[length]
 ```
 
-454 slots hold a song; 285 samples (1.90 MiB).
+454 slots hold a song; 285 samples (1.90 MiB). Samples are laid end to end,
+aligned to 4. The song table address came from the VG Music Studio config in
+`other/` (`AFXE_00`), checked against the ROM.
 
 ### A voice group has no stated length
 
@@ -54,7 +56,7 @@ byte: 69 + 48, 128, 127, 127.
 | | id | player comes from |
 |---|---|---|
 | `0x4B` BGM | u8; `0xFF` = encounter record +0x26 | the slot's `player` field |
-| `0x4C` sound | u16 | the mode byte: `0xFF`, `2` -> 1; `4` -> 2 |
+| `0x4C` sound | u16 | the mode byte: `0xFF`, `2` -> 1; `4` -> 2; else the mode is the player |
 
 | player | MusicPlayerInfo | max tracks | role |
 |---|---|---|---|
@@ -62,7 +64,21 @@ byte: 69 + 48, 128, 127, 127.
 | 1 | `0x0200F2E0` | 6 | sound A |
 | 2 | `0x0200F320` | 3 | sound B |
 
-The player table is at `0x0814BB24`, 12 bytes per entry.
+The player table is at `0x0814BB24`, 12 bytes per entry, directly before the
+song table.
+
+`func_081416DC` starts the BGM only if bit 0 of `0x020084D8` is set, and keeps
+the playing id at `0x020084D4`.
+
+| id source | distinct ids |
+|---|---|
+| `0x4B` operands | 29 in 11..48, plus `0xFF`; all player-0 slots |
+| `0x4C` operands | 44 in 122..639, mostly 600..639; none player 0 |
+| immediates in code (21 of 29 `bl func_081416DC`) | 2, 6, 10, 12, 15, 42, 49 |
+| encounter +0x26 | almost all 33..41 |
+
+Live slots by player: 45 in `0..49` (music); 327, mostly 293..511 and 600..639;
+82, mostly 100..156 and 275..292.
 
 `0x4C` ids 122..167 are player-2 slots but mostly carry mode `0xFF` (player 1),
 so moving a sound effect means fixing the mode byte too.

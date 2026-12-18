@@ -3,68 +3,11 @@
 
     python tools/items.py <rom> [outdir]     # read-only; writes assets/items/
 
-376 records of 0x20 bytes; record 0 is empty.  FIELDS below is the layout.
+FIELDS below is the layout; meanings, readers and what code does by item type
+or id: docs/formats/game-data.md ("Items").
 
-    +0x00 u16  name (index into the 'units' strings; item id + 123)
-    +0x02 u16  description: global message id, item id + 706
-    +0x04 u16  buy price
-    +0x06 u16  sell price; also the floor of a discounted buy price
-    +0x08 u8   item type, 1..30 (jobs.ITEM_TYPES, 30 = consumable)
-    +0x09 u8   element, 0 none
-    +0x0A u8   weapon range
-    +0x0B u8   slot (SLOTS)
-    +0x0C u8   flags (FLAGS)
-    +0x0D u8   battle weapon palette
-    +0x0E u16  battle weapon graphic, 0 on everything that is not a weapon
-    +0x10 s8x4 attack, defence, magic power, resistance
-    +0x14 s8x4 speed, evade, move, jump
-    +0x18 u8   "unidentified" class: 'Sword?' ...; also picks a mystery price
-    +0x19 u8   zero in every record
-    +0x1A u8x3 properties while equipped (property_name)
-    +0x1D u8   ability-grant record (0x08520080)
-    +0x1E u8x2 zero in every record
-
-Where each fact comes from
---------------------------
-Code, read from the ROM (names of functions as in fftadecomp, which is
-unlicensed: facts only, no code taken):
-
-    func_080CA7A4  field getter; +0x10..+0x17 are sign-extended.  It adds a
-                   save counter to one stat of items 51, 148, 286 and 302.
-    func_080CBC14  price; flag bit 3 = the clan discount applies
-    func_080CBDC0  shop stock: flag bit 4, 5 or 6 by progress rank (rank from
-                   func_080CC8B4: u16 at 0x02001F6C <= 9, <= 19, more)
-    func_080D2114  random pick among (this rank's bit | bit 7)
-    func_080CABA8  equip rules; support 7 (Doublehand) + flag bit 1 = both hands
-    func_080CB5A8  hair ornaments and items 287, 311, 316 are for race 4 only
-    func_0812E1A8  reach of the plain attack, BY TYPE (see reach())
-    func_0812EED0  the range byte (1 bare-handed)
-    func_0812F8A4  a weapon's element
-    func_0812F914  element affinity codes 1..40
-    func_0812CB64  status immunity codes 41..59
-    func_080CCF44  a grant entry with job 0xFF sets the unit's movement type
-    func_08019A50  splits a description id into bank and index
-    func_080CB980  icon: graphics at 0x083C83FC indexed by ITEM ID, palette in
-                   the high nibble of 0x083C7FE8 + 2 * id.  Not in the record.
-
-Plain attack reach (func_0812E1A8).  dh is the height difference; which end
-it is measured from was not traced.
-    spear               1 tile with dh -4..3, or 2 in a straight line with
-                        limits that tighten as the middle tile rises
-    bow, greatbow, gun  any tile within the range byte, no height test here
-    everything else     1 tile with dh -3..2; the range byte is not read
-func_0812EE98 gives bare hands type 17 (knuckles), and treats a unit with bit 2
-of its field 0x28 as holding a gun (range 4).
-
-+0x10..+0x13 are loaded signed and then clamped as unsigned to 255, so a value
-of 128 or more reads as 255.
-
-Not found: a reader for flag bits 0 and 2; any per-weapon hit rate or on-hit
-status (the status codes are immunities).
-
-The descriptions (the 376-message bank at 0x084D276C) state type, hands,
-element, range and every property in words.  They are a second source that does
-not pass through the record, so they carry most of the checks.
+The in-game descriptions state type, hands, element, range and properties in
+words.  They do not pass through the record, so they carry most of the checks.
 """
 import collections
 import json

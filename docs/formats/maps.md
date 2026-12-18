@@ -30,6 +30,12 @@ moves, adjust `offset` fields; leave `absolute` and `scalar` alone.
 | 0x56 | `palette_index` (u8) | scalar | index into the 158-entry u16 offset tables at `0x08427A04` and `0x0842CC80`; `0xFF` on maps 29, 31, 144..146 | | 157 |
 | 0x57 | pad (u8) | | always zero | | 0 |
 
+Read by: `func_0801A518` (tiles, arrangement, clipping, terrain, animation 0),
+`func_0801A42C` / `func_0801A320` (palette), `func_08019FC8` (animations 1..4:
+adds the base to data and graphics, not to the destination), `func_080200C8` /
+`func_08020274` (layer data). The two tables `palette_index` indexes each begin
+with u16 `0x013C` (offset of the second entry).
+
 Maps can share tiles and differ only in palette (maps 6..9 use `0x08582270`);
 this is how terrain varies by time of day.
 
@@ -43,7 +49,9 @@ frame_count x { u16 duration; u16 tile_offset }
 
 The graphics blob starts at `data + 4 + 4 * frame_count` of the **last**
 descriptor pointing at it: maps 4, 5, 62, 63 and 67 pack several descriptors in
-front of one shared blob. Frame tile offsets need not ascend.
+front of one shared blob. Frame tile offsets need not ascend, but all are
+congruent to the first modulo `bytes_per_frame / 32`. `func_08020DA0` takes +0
+as the object identifier and `+6 << 5` as the graphics extent.
 
 ## Terrain grid
 
@@ -92,6 +100,11 @@ With bit31 clear there is no table:
 **Tile base:** type `0x22` tile resources (80 maps) load at a non-zero VRAM
 offset. Subtract `dest / 32` from each tile index, where `dest` is the low 16
 bits of the outer size. Type `0x20` maps (82) have base 0.
+
+## Drawing order
+
+**Layer 1 is the ground, layer 0 the props**, so layer 1 is drawn first. Colour
+index 0 is transparent in every palette on both layers.
 
 ## Animation tiles
 

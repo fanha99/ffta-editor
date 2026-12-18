@@ -18,8 +18,16 @@ the opcode byte; handlers get `(r0 = context, r1 = instruction)`.
 | archive | `0x08A1A908`, ~3.6 KB | `0x089A5D54`, 62 groups |
 | terminator | opcode `0x00` | opcodes `0x02`, `0x17` |
 
-The small archive is only half decoded: the bank header works (first offset 16,
-8 banks), the layout inside a bank is unknown.
+### The small VM (triggers)
+
+The archive at `0x08A1A908` starts with 8 u16 bank offsets; bank = moment, index
+= event group. A bank starts with 63 u16 script offsets (bank 2: only 1). They
+are not in order, so the table size is the **smallest** offset, not the first.
+
+Opcode 0 stops. `0x01` jumps, and `0x04` and up (except `0x05`) branch, by the
+u16 in the last two bytes, forward from the end of the instruction. `0x02` writes
+a flag, `0x03` a variable, `0x04` branches on a flag; `0x05` names an event
+(u16). Decoded by `flags.py`.
 
 The interpreter advances by the table length, with **no bounds check** on the
 opcode byte, and loops while the handler returns `0x110`.
@@ -43,7 +51,8 @@ u8 zero}` per entry (index 0 is a dummy) and lists every slot in archive order.
 
 A script's **extent runs to the next pointer** (next script or group table), not
 to a terminator. `0x02` (returns `0x11E`) and `0x17` (`0x11D`) end one execution
-path; code after them is usually a sub-script started by `0x00`/`0x01`. Up to
+path; code after them is usually a sub-script started by `0x00`/`0x01`. The task
+callback at `0x08121FB8` treats both statuses as finished. Up to
 three `0xFF` bytes at the end are padding. Six addresses are empty slots.
 
 Walked by extent, all 207 non-empty extents decode: 34,395 instructions.
@@ -51,7 +60,8 @@ Walked by extent, all 207 non-empty extents decode: 34,395 instructions.
 ### Dialogue
 
 `[0x0F, message, speaker, offsets]`. The opcode spawns a task
-(`func_0812638C` -> `func_08125A5C`), which calls the text system.
+(`func_0812638C` -> `func_08125A5C`), which calls the text system
+(`func_0801174C` with kind 3, the story-archive case of `func_08018028`).
 
 | Operand | Meaning |
 |---|---|

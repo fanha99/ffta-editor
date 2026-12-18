@@ -3,35 +3,9 @@
 
     python tools/specials.py <rom> [outdir]   # read-only; writes assets/specials/
 
-14-byte records.  The index is what a unit carries at +0x04 and what an
-encounter unit record holds at +0x00.  0 is "no unit", 1 is "generic", and
-2..0x5E are the 93 records.  Records 0 and 1 overlap the data before the
-table: only their byte 0 is read, and it must stay zero.  A zero record and
-two bytes of padding follow 0x5E, so the table cannot grow where it sits.
-
-    +0x00 u8   name: index into the 107 name pointers at 0x085516D0
-               (0 = a random name, 2 = the name the player typed)
-    +0x01 u8   the character's own job record (unit +0x05)
-    +0x02 u8   current job when the creator names none (unit +0x07)
-    +0x03 u8   second command set's job when the creator names none (unit +0x08)
-    +0x04 u16  sprite set
-    +0x06 u16  sprite set used in water
-    +0x08 u16  bits 0-3   palette bank, not flagged 0x8000 (player side)
-               bits 4-11  own palette for it, 1-based, 0 = none
-               bits 12-15 palette bank, flagged 0x8000 (enemy side)
-    +0x0A u8   own palette for the enemy side, 1-based, 0 = none
-    +0x0B u8   portrait
-    +0x0C u8   portrait palette, player side (also dialogue speakers)
-    +0x0D u8   portrait palette, enemy side
-
-Where it comes from: func_080C9644 (unit creation) reads +0..+3, the getters
-0x080CB65C..0x080CB968 and func_08071704 read +4..+0x0D, func_08125A5C reads
-+0x0B/+0x0C.  Those names are fftadecomp's (unlicensed: facts only, no code
-taken).  The community editor in other/ names +0, +4, +8 and +0x0B..+0x0D.
-
-The recruitment side (func_080D241C) is read too, as far as it names special
-units: pools of 12-byte records at 0x08529764, and five characters written
-into the code with the flags that guard them.
+Layout, creation, script selection and recruitment: docs/formats/game-data.md
+("Special units", "Recruitment"), from fftadecomp's names (unlicensed: facts
+only, no code taken) and the community editor in other/.
 """
 import collections
 import json

@@ -23,6 +23,10 @@ Back-references copy byte by byte and may overlap their own output.
 Resource types: `0x20` (stream at header+4) and `0x22` (stream at header+8,
 destination offset in the low half of the outer 24-bit size).
 
+Other headers in front of a resource (`tools/maps.py`): `0x12` wrapped BIOS LZ77
+(low half of the size = destination offset), `0x10` bare BIOS LZ77, `0x02`
+wrapped and stored.
+
 **All 162 maps use this; none uses BIOS LZ77 for tiles.** 162/162 decode.
 
 **BIOS LZ77** - palettes (159 maps) and 783 other blobs. The other 3 palettes

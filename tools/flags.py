@@ -9,11 +9,8 @@
 Read only; needs capstone.  Takes a few minutes, nearly all of it in the code
 pass (flags_thumb.py).
 
-Storage (the save is a copy of EWRAM from 0x02000000)
-    flag n   bit n&7 of byte 0x02001F70 + n//8    n < 0x600
-    var n    byte 0x02002030 + n                  n < 0x100 as far as seen
-In mission records and the other condition tables a u16 >= 0x600 means var
-(u16 - 0x600).
+Storage of flags and variables: docs/formats/game-data.md ("Story flags and
+variables").
 
 Where numbers come from
     code     every BL to the six accessors, with r0 propagated (flags_thumb.py)

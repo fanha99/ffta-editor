@@ -34,12 +34,12 @@ Roughly by how much each blocks a campaign.
 | Write sprites and tiles | only if the re-compressed data is no larger; portraits and unit sprites have no write path | [graphics](formats/graphics.md) |
 | Purpose of 29 opcodes | mostly screen tasks (`0x5C`..`0x62`), clips, actor tasks; test in the emulator | [scripts](formats/scripts.md) |
 | Bank 61 | a directory of 26 message banks; `messages.py` does not read it that way | [text](formats/text.md) |
+| Check `encounters.py` ability mask | reads 18 bytes (+0x14..+0x25), `abilities.py` reads 20 (+0x14..+0x27) | [battles](formats/battles.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
 | Recruitment, clan skills | story-character joins and skill effects not traced | [game data](formats/game-data.md) |
 | Status effects, enemy AI, spell animations | behaviour is code, not decoded | [game data](formats/game-data.md) |
 | New music | no track events decoded | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |
-| `encchain.py` comments are out of date | entry +1 is the event id, +8 a u8 of flags | [battles](formats/battles.md) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also terrain flag
 values, clipping data, 127 unnamed sprite sets, job movement nibbles (+0x2B), the

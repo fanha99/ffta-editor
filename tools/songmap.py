@@ -1,135 +1,12 @@
 #!/usr/bin/env python3
 """How a cutscene's BGM id (opcode 0x4B) and sound id (opcode 0x4C) reach the
-640-slot MP2K song table.
+640-slot MP2K song table: both are direct indices into it.
 
-The answer is the simplest one available: **both ids are direct indices into
-the song table at 0x0814BB48, with no offset and no indirection.** Slot n of
-that table is `0x0814BB48 + n*8`, exactly as `tools/audio.py` reads it.
+    python -I tools/songmap.py <rom> [out_dir]
 
-This is read out of the ROM, not inferred from the data:
+The code path and the per-player bands: docs/formats/audio.md.
 
-    opcode 0x4C, handler 0x08123770 (table 0x083A7EE4, entry 0x4C, length 4)
-
-        r5 = instr[1] | instr[2] << 8        the u16 id, untouched
-        r4 = instr[3]                        the mode byte
-        mode 0xFF -> func_08141570(1, r5)
-        mode 0x02 -> func_08141570(1, r5)
-        mode 0x04 -> func_08141570(2, r5)
-        otherwise -> func_08141570(mode, r5)
-
-    func_08141570(player, id), at 0x08141570
-
-        r2 = &gMPlayInfo[player]             0x0200F2E0 for 1, 0x0200F320 for 2
-        ldr r1, =0x0814BB48                  the word at 0x081415BC
-        lsls r0, r4, #3                      id * 8
-        adds r0, r0, r1                      &songTable[id]
-        ldr  r1, [r0]                        the song header pointer
-        bl   0x081458AC                      MPlayStart(info, header)
-
-    opcode 0x4B, handler 0x08123694 (length 2)
-
-        id = instr[1]; if id == 0xFF, id = encounter record +0x26 instead
-        func_08121D80(id)                    a bookkeeping setter
-        func_081416DC(id)
-
-    func_081416DC(id), at 0x081416DC
-
-        if (*(u8 *)0x020084D8 & 1):
-            func_081451C0(id)
-            *(u16 *)0x020084D4 = id           remembers the playing BGM
-
-    func_081451C0(id), at 0x081451C0 - stock m4aSongNumStart
-
-        lsls r0,#16; lsrs r0,#13             (id & 0xFFFF) * 8
-        r0 += 0x0814BB48                     the word at 0x081451E8
-        r3 = songTable[id].player             ldrh [r0, #4]
-        r1 = gMPlayTable[r3].info             table at 0x0814BB24, 12 B an entry
-        MPlayStart(r1, songTable[id].header)
-
-So the two routes differ only in *which* player gets the song:
-
-    0x4B  takes the player from the slot's own `player` field  (m4aSongNumStart)
-    0x4C  takes the player from the opcode's mode byte         (ignores the field)
-
-`gMPlayTable` at 0x0814BB24 has three entries - 0x0814BB48 minus 0x0814BB24 is
-0x24, three records of 12 bytes, and the table is immediately followed by the
-song table:
-
-    0  info 0x0200F2A0  init 0x03005670  max tracks 16   music
-    1  info 0x0200F2E0  init 0x03005B70  max tracks  6   sound A
-    2  info 0x0200F320  init 0x03005D50  max tracks  3   sound B
-
-which is why the song table's `player` field only ever holds 0, 1 or 2.
-
-What the data says on its own
------------------------------
-The disassembly is the proof; the operands are the check, and they agree.
-
-The 454 live slots fall into clean per-player bands:
-
-    player 0 (music) 45 slots in 0..49
-    player 1         327 slots, mostly 293..511 and 600..639
-    player 2         82 slots, mostly 100..156 and 275..292
-
-Every one of the 29 distinct `0x4B` ids lands on a **live, player-0** slot, and
-only 45 of 640 slots are that. Every one of the 44 distinct `0x4C` ids lands on
-a live slot, and none of them is player 0. A one-off bias in either direction
-would break this: `0x4C` id 600 sits exactly on the bottom edge of the 600..639
-sound band, and slot 599 is dead.
-
-Semantics line up too. Group 1 of the cutscene archive is the St. Ivalice
-snowball fight ("This is practically my first snowball fight..."), and its
-script 0 - the group's opener - is the archive's **only** use of BGM id 24,
-which a third party's VG Music Studio playlist calls "Snow Dancing in the
-Schoolyard". That playlist, in `other/FFTA_AIO_2020/.../MP2K.yaml`, was read to
-sanity-check the mapping and is deliberately not copied into this repo or into
-the JSON this writes; it independently names slots 0, 2..17, 19..42, 45, 47..49
-and nothing else, which is exactly the 45 live player-0 slots measured here.
-Under those names, BGM 15 ("At the Bar") appears in the pub scenes where
-missions are taken, 21 ("Prison") in the jail visit, 30 ("Ritz") in Ritz's
-scenes, and the encounter record's default-BGM field +0x26 holds almost exactly
-the contiguous battle-music run 33..41.
-
-The id space is not the whole table
------------------------------------
-A campaign gets the full 640 slots, but the shipped scripts use a small part:
-
-    0x4B   29 distinct ids in 11..48, plus 0xFF meaning "use the scene default"
-    0x4C   44 distinct ids in 122..639, most of them 600..639
-
-Fanfares (the short player-0 songs) never appear in a `0x4B` operand. They are
-started from compiled code instead: of the 29 Thumb BL sites that call
-func_081416DC, 21 pass an immediate, and those are 7 distinct ids - 2, 6, 10,
-12, 15, 42, 49 - every one a live player-0 slot.
-
-Two things that do not fit the tidy story
------------------------------------------
-* `0x4C` ids 122..167 sit in the player-2 band, yet their mode byte is
-  0xFF, which routes them to player 1. That is not a contradiction - func_
-  08141570 never reads the slot's `player` field - but it means the field is
-  advisory for sound effects, so a campaign that moves a sound between bands
-  must also fix the mode byte.
-* An earlier version counted 22 ids of each kind.  Its walk stopped at the
-  first 0x02, or ran past a 0x17 into the next bytes, so it saw only part of
-  each script (docs/formats/scripts.md, "Where a script ends").
-
-A wrong turn worth recording
------------------------------
-The first attempt went looking for an indirection table, on the theory that a
-2-byte `0x4C` id spanning 122..639 while `0x4B`'s is a single byte in 11..48
-meant two different id spaces behind one translation layer. There is no such
-table: the two opcodes have different operand widths because they index
-different parts of the same flat table, and a single byte cannot reach slot
-600. Time was also lost disassembling func_08141570 straight through with
-capstone, which happily decodes its literal pool - 0x08141590, 0x08141598,
-0x081415B8 and 0x081415BC are all data - as `strh`/`ssat16`/`cbnz`. The
-`ldr rN, [pc, #k]` operands have to be resolved by hand before the function
-reads as code; `0x0814BB48` showing up in that pool is the whole answer and is
-invisible otherwise.
-
-Output
-------
-`assets/audio/songmap.json`:
+Writes assets/audio/songmap.json:
 
     song_table      "0x0814BB48", 8 bytes a slot, index == id
     mplay_table     the three MusicPlayerInfo records at 0x0814BB24
@@ -139,8 +16,6 @@ Output
     sound           per 0x4C id: slot, header, player, modes, uses, scripts
     encounter_bgm   the +0x26 default-BGM values and their slots
     code_bgm        the immediates compiled into calls to func_081416DC
-
-usage: python -I tools/songmap.py <rom> [out_dir]
 """
 import json
 import os

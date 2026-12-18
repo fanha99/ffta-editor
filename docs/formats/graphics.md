@@ -90,6 +90,16 @@ palettes 13..15). 38 UI icons are at `0x083D3D64`, palette numbers at
 
 ## World map, title, opening, menu and ending graphics
 
+| Screen | Loading code |
+|---|---|
+| world map | `func_08038324`; palettes `func_080314C8`, table `0x08391960`, one set per COLOR MODE (we use mode 0) |
+| menus | the `func_08137EC4` region, `func_08087xxx` (load and party screens) |
+| title | `func_08135D6C`; palettes from table `0x083A8C54` (mode 0) |
+| boot logo | `func_0813BEEC`; the map is written one entry to the right |
+| opening | `0x0813F604`..`0x0813FCF0` |
+| book | `func_08140310` |
+| ending | `func_0812BD4C`: table `0x083A832C` of {offset, size, tilemap}, graphics archive `0x08A1BEDC` at tile 0x52, BG palette bank 8 = palette 25 of `func_080CBABC` |
+
 Addresses in `tools/screens_assets.py`, codecs in `tools/screens_codec.py`.
 `screens_export.py <rom>` writes `assets/screens/`;
 `screens_import.py <rom> DIR OUT.gba` writes tile pixels back (not palettes or

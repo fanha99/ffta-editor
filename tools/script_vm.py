@@ -1,47 +1,8 @@
 #!/usr/bin/env python3
-"""FFTA's script engines.
+"""Probe of FFTA's two script opcode tables.
 
-There are two opcode tables, both laid out as `{u16 length, u32 handler}` per
-entry.  The small one is a red herring; the large one is the cutscene engine
-that selects battle maps.
-
-    table         entries  interpreter      archive
-    0x0836D5A4    17       func_0800A154    0x08A1A908, ~3.6 KB
-    0x083A7EE4    114      not located      not located
-
-func_0800A154, the small interpreter, is the one fftadecomp recovered:
-
-    opcode = script[position]
-    if opcode == 0: stop
-    entry = table[opcode]            # {u16 length, u32 handler}
-    handler(context, instruction)
-    position += entry.length
-
-Its context is `{u8 bank; u8 index; s16 position; const u8 *script;}` and
-func_0800A10C resolves it from a two-level self-relative archive:
-
-    bank   = base + base_u16[bank]
-    script = bank + bank_u16[index]
-
-The 114-entry table is reached the same way - handlers take (context,
-instruction) with the instruction pointer in r1 - but its interpreter and
-archive have not been found.  Its extent is recovered by walking entries while
-`1 <= length <= 32` and the handler is an odd ROM pointer; that yields exactly
-0x083A7EE4..0x083A8190.  Lengths include the opcode byte.  Relative jumps
-(opcodes 0x00, 0x01) compute `entry.length + i16(instruction[2..3])`, so an
-offset is measured from the end of its own instruction.
-
-**Opcode 0x0C, length 2, is the map selector** - see docs/formats/scripts.md.
-`[0x0C, 0x00]` uses the current encounter record's map (field +0x02);
-`[0x0C, n]` forces map n.  Its handler at 0x08122D20 holds the only two writes
-to state slot 7 in the ROM, which is the link from an encounter to its map.
-
-**Not solid:** the per-bank script table length in the small archive. Its bank
-header is clean (first offset 16 = header size, so 8 banks), but inside a bank
-the first u16 is not the smallest offset, so the usual implied-count trick
-fails. Every length rule tried yields nonsense - 1,546 scripts inside 3.6 KB,
-and only 52.5% of them ending on opcode 0. Treat `banks()` as a probe, not a
-decoder. This no longer blocks the map link.
+The engines and their archives: docs/formats/scripts.md.  `banks()` is a probe,
+not a decoder; flags.py decodes the small archive.
 """
 import struct
 import sys

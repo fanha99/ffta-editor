@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
 """Decode the three per-map streams: the tile arrangement at +0x04, the
-clipping data at +0x08, and the terrain grid at +0x10 (16x16 gameplay cells).
+clipping data at +0x08, and the terrain grid at +0x10.
 
-Stream dispatch, from func_0801F1A8:
-  src[0] == 0x10  -> BIOS LZ77 straight into the destination
-  src[0] == 0x01  -> indirect: 24-bit record id in src[1..3]; follow that
-                     record's +4 offset and restart (0xFFFFFF = fill instead)
-  src[0] == 0x11  -> same indirection, then LZ77 from src+4 into a scratch
-  otherwise       -> raw bytes at src+4
+Stream dispatch: docs/formats/maps.md ("Terrain grid").
 """
 import struct, sys
 from collections import Counter

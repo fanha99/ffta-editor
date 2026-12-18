@@ -1,27 +1,7 @@
 #!/usr/bin/env python3
-"""FFTA text decoder.
+"""FFTA text decoder for the Latin corner of the font.
 
-Encoding, derived by frequency analysis and confirmed against known strings:
-  0x80 <code>        one character
-  0x81 <code>        character from a second bank (0x08 = '&')
-  0x40 0x73          space
-  0x40 0x3C <n>      kerning adjust, renders as nothing
-  0x40 0x3E <n>      wide space
-  0x01               switch to single-byte mode: each later byte is <code>+1
-  0x00               end of string
-
-Character codes:
-  0xB0..0xC9 'A'..'Z'   0xCA..0xE3 'a'..'z'   0xA6..0xAF '0'..'9'
-  0xE4 '.'  0xEA '?'  0xEB '!'  0xEC ','  0xF4 '\\''  0xFE '-'
-
-The digits were wrong here until the font was rendered.  Frequency analysis
-put '0'..'9' at 0x30..0x39, which looks like ASCII and is not: those ten
-glyphs are hiragana (pa hi bi pi fu bu pu he be pe), and func_080142DC builds
-numbers from a different range entirely.  The real digits sit at 0xA6..0xAF,
-immediately before 'A' at 0xB0.  See tools/font.py for how to look.
-
-This table is the Latin corner of a Japanese font.  tools/textcodec.py carries
-the whole thing - 81 hiragana, 81 katakana, punctuation and kanji from 0x123.
+Encoding: docs/formats/text.md.  tools/textcodec.py carries the whole table.
 """
 import struct, sys
 

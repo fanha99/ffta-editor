@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
-"""Rebuild FFTA's BG tilemap, per func_0801ED24 / func_0801F124 / func_0801F1A8.
+"""Rebuild FFTA's BG tilemap (two 64x64 layers in one 0x4000-byte buffer).
 
-One 0x4000-byte buffer holds both layers: bytes 0x0000..0x1FFF = layer 0,
-0x2000..0x3FFF = layer 1, each 64x64 u16 BG entries.
-
-A resource is:
-    u32 header   bit31 = a u16 lookup table lives at resource + (header & 0x0FFFFFFF)
-                 bit30 = stream indices are u16 rather than u8
-    then, at resource+4, the command stream:
-        repeat { u16 offset; u8 count; count x index }  until the next u16 is 0
-    each index expands through the table to a u32 = two adjacent BG entries.
-With bit31 clear there is no table and the stream carries literal u32 pairs:
-        repeat { u16 offset; u16 byte_count; byte_count/4 x u32 }
+Stream format: docs/formats/maps.md ("BG tilemap").
 """
 import struct, sys
 sys.path.insert(0, 'tools')

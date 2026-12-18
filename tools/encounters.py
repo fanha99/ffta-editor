@@ -1,80 +1,10 @@
 #!/usr/bin/env python3
-"""FFTA encounter / unit-placement tables, and the encounter -> map link.
+"""FFTA encounter records, unit placement, and the encounter -> map link.
 
-442 encounter records of 0x28 bytes at ROM 0x0854CD54.  This is fftadecomp's
-`g_table_0854CD54`, and both the base and the stride are proven from code:
-src/08092784.c declares `extern u8 g_table_0854CD54[][40]`, and the script
-opcode handler at 0x08122D20 indexes it with `idx*40` off a literal 0x0854CD54.
+Layouts and how the map is chosen: docs/formats/battles.md.
 
-Indices are 1-based.  Record 0 overlaps unrelated coordinate data; the first
-real encounter is index 1 at 0x0854CD7C.  The game's own index comes from
-func_0800A018() -> g_state_020020D0.index.
-
-Encounter record:
-    +0x00  u16   unit count
-    +0x02  u8    map id, 1..162 (0 would mean "no map"; never 0 here)
-    +0x04  u32   pointer to `count` unit records
-    +0x0C  u8[4] lengths of the four tile lists below
-    +0x10  u32   deploy: tiles where the player may place units, or 0
-    +0x14  u32   enemy_spots: enemy spawn tiles, or 0
-    +0x18  u32   deploy_p2: second deployment zone, or 0
-    +0x1C  u32   judge_spot: where the judge stands, or 0
-
-Tile lists are (u8 x, u8 y) pairs packed back to back in 0x0854BBxx.  Their
-lengths come from +0x0C..+0x0F, not from the next pointer.
-
-Unit record, 0x30 bytes:
-    +0x01  u8    job, an index into the job table at 0x08521A14 - *not* a
-                 string id; the job record's u16 at +0 is the name
-    +0x03  u8    level, 0..99
-    +0x05  u8    x        +0x06  u8    y
-    +0x07  u8    facing, 0..3
-    +0x08  u16[5] equipment, item ids, 0 for an empty slot
-    +0x14..+0x25                    18 bytes of ability bitmask
-
-Encounter record fields identified so far:
-    +0x02  u8    default map id, 1-based (see below)
-    +0x26  u8    default BGM track
-
-The BGM field came from script opcode 0x4B (handler 0x08123694): when its
-operand is 0xFF the handler reads this field from g_table_0854CD54 for the
-current scene and passes it to func_081416DC/func_08121D80 - the same two
-setters a literal operand reaches, which is what identifies the two values as
-the same kind of thing.  The field holds only 11 distinct values across the 442
-records, in 0..41, with 202 zeros.  Data Crystal's wiki documents neither the
-field nor the 0xFF default.
-
-How the map id is proven
-------------------------
-The answer comes from code.  Script opcode 0x0C (table 0x083A7EE4,
-handler 0x08122D20, 2 bytes: [0x0C, map]) does:
-
-    if instruction[1] == 0:
-        state[7] = g_table_0854CD54[func_0800A018()][0x02]   # this field
-    else:
-        state[7] = instruction[1]                            # literal override
-    battle_mode = 0x0A
-
-and the battle-setup state machine at src/080241B4.c:82, in mode 0x0A, does:
-
-    func_0801A100(func_080C95A8(7), 0);        # func_080C95A8(7) == state[7]
-
-while func_0801A100 (src/0801A100.c) converts 1-based to 0-based:
-
-    if (index == 0) index = 0xFF;   /* no map */
-    else            index--;
-    data_02007F10.index = index;    /* indexes data_08569104[], the map archive */
-
-So the record supplies a default map, a cutscene script may override it with a
-literal, and the chain into the map archive is closed.  There are exactly two
-writers of state slot 7 in the whole ROM, both in this one handler.
-
-Layout self-check
------------------
 read_encounters() asserts that the gap between consecutive unit pointers is
-exactly count * 0x30.  That holds for all 441 consecutive pairs with no
-exceptions, which is what pins the record boundary: an earlier framing of this
-table was 0x38 off and still passed weaker checks.
+exactly count * 0x30, which is what pins the record boundary.
 """
 import json
 import os

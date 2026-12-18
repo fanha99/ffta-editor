@@ -1,40 +1,9 @@
 #!/usr/bin/env python3
 """FFTA font: the glyph bitmaps behind every text index.
 
-Found by reading the consumer, not by scanning for tile-shaped bytes.
-`func_0801344C` is four lines long and says the whole thing:
-
-    const u8 data_08433330[][128];      /* the glyph bitmaps   */
-    const u8 data_084966B0[];           /* one width per glyph */
-
-    u8 func_0801344C(void *destination, s16 index)
-    {
-        data_0836D4BC[0](destination, data_08433330[index], 128);
-        if (g_state_020020D0.mode != 0)
-            return 16;                  /* fixed-width mode    */
-        return data_084966B0[index];
-    }
-
-and `func_0801348C` then walks 64 u16 adding a palette offset to each non-zero
-nibble, which fixes the depth: 128 bytes per glyph, 4 bits per pixel, 16x16.
-
-The *arrangement* is two 8x16 halves, not one 16-wide raster, because that is
-how the 128 bytes reach VRAM. Bytes 0..63 are the left eight columns, four
-bytes per row, low nibble leftmost; bytes 64..127 are the right eight. Reading
-it as a single 16-wide raster draws every glyph twice side by side, which is
-exactly what the first render did - a Latin glyph is 8 wide at most, so its
-right half is all zero and the error shows up as duplication rather than
-noise.
-
-The two addresses check against each other. 0x084966B0 - 0x08433330 = 0x63380,
-exactly 3,175 glyphs of 128 bytes with nothing left over, and the highest index
-any message uses is 0xC28 - inside that range and not far off the end. Every
-width is 3..12, none zero and none above the 16 the fixed-width path returns.
-
-Uncompressed, so no codec is involved: glyph n is simply at
-0x08433330 + n * 128.
-
     python -I tools/font.py <rom> [first] [count]   writes a labelled sheet
+
+Format: docs/formats/text.md ("The font").
 """
 import os
 import sys

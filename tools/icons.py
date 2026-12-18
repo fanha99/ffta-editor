@@ -6,14 +6,7 @@
 Read only.  Writes items/<id>.png (16x16, colour 0 transparent), items.png and
 set2.png (16 per row), and index.tsv.
 
-Item icons: 'A7' archive at 0x083C83FC, entry = item id, 128 bytes = 16x16
-4bpp as four 8x8 tiles (func_080CB980).  Palette: high nibble of
-0x083C7FE8 + 2*id (func_080CB99C) picks one of three 16-colour banks at
-0x0841A100, which the game loads as BG palettes 13..15.
-
-Set 2: archive 0x083D3D64 (38 entries, func_080CB9B0), nibble table
-0x083D3D18, which holds the BG palette number itself (13..15), so it draws
-from the same banks.  What the icons are used for was not traced.
+Formats: docs/formats/graphics.md ("Item icons").
 """
 import os
 import sys

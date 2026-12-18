@@ -1,65 +1,12 @@
 #!/usr/bin/env python3
 """MP2K audio: the song table, its voice groups, and the PCM samples.
 
-FFTA uses Nintendo's M4A/MP2K sound driver, the one every other GBA game from
-a Japanese publisher uses, so none of this format is FFTA's own. What is
-FFTA's own is where the table sits, and that came from the community editor
-in other/ - its VG Music Studio config names the song table for this ROM by
-game code (AFXE_00: SongTableOffsets 0x14BB48, SongTableSizes 640). Verified
-here against the cartridge; see docs/formats/audio.md.
-
-Song table, at 0x0814BB48, 640 entries of 8 bytes:
-
-    u32 header      pointer to the song header, or junk for an unused slot
-    u16 player      which of the driver's players owns it
-    u16 reserved
-
-Song header:
-
-    u8  tracks      1..16
-    u8  blocks
-    u8  priority
-    u8  reverb
-    u32 voicegroup
-    u32 track[tracks]
-
-Voice group: 12 bytes a voice, at most 128 of them. The driver indexes a
-group by the program number a track asks for, so nothing in the ROM states a
-group's length. The four groups the songs name sit 117, 128 and 127 voices
-apart, so reading a flat 128 walks off the end of the first and third into
-the next group's bytes - which is how a voice of "type 0x57" appeared here
-once. Each group is cut three ways: at the next group's address, at 128, and
-at the first slot whose type byte is not one this ROM uses. The third cut is
-what ends the last group, at 127 voices: slot 127 would read 0x57575757, the
-head of a lookup table that sits between the groups and the song table.
-
-    u8  type        0x00/0x08 PCM, 0x01..0x04 the GB channels,
-                    0x40 keysplit, 0x80 percussion
-    u8  base_key
-    u8  pan / sweep
-    u8  (type-dependent)
-    u32 a           PCM: the sample. keysplit/percussion: a sub-group.
-    u32 b           PCM: ADSR, one byte each. keysplit: the key table.
-
-A PCM sample is a header then signed 8-bit data. Samples sit one after
-another, aligned to 4, so reading them right is self-checking: 283 of the
-284 boundaries come out 1 to 4 bytes apart.
-
-    u32 flags       bit30 set = looped
-    u32 pitch       the sample rate times 1024
-    u32 loop_start
-    u32 length
-    s8  data[length]
+Formats: docs/formats/audio.md.
 
 Samples are written as WAV with the sign flipped, because 8-bit WAV is
 unsigned and 8-bit GBA PCM is signed. Nothing resamples: the rate in the WAV
 header is the ROM's own pitch/1024, so a player reproduces the pitch the
-driver would at base_key.
-
-What this does not do: the track event streams are not decoded, so there is
-no MIDI here and no way to rebuild a song. The inventory is the point - 454
-of the 640 slots hold a real song, and a campaign that wants to pick music
-needs the index, not the notes.
+driver would at base_key. Track events are not decoded.
 """
 import json
 import os

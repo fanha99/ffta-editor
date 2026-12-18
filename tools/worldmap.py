@@ -9,24 +9,8 @@
 applies to a byte-identical image.  Missing TSVs, rows and columns are left
 alone.  `name` columns are there to read by.
 
-Two different index spaces, and mixing them up is the easy mistake:
-
-  slot      1..30, a fixed place on the world map picture (x, y, paths)
-  location  1..30, Bervenia Palace .. Ambervale (units string 717 + n)
-
-The ROM holds the slots and the locations.  Which location sits in which slot
-is save data: 30 records of 12 bytes at 0x02002CC0 (+1 flags: 1 placed,
-2 freed, 4 treasure, 8 under attack; +3 slot; +8..+0xB treasure codes).
-
-Code read off the ROM and fftadecomp (unlicensed: facts only, no code taken):
-func_0803616C (cursor -> slot), func_0803AD08 / func_0803A958 (neighbours and
-treasure), func_0804BD4C and 0x0804BC20 (path points, route search),
-func_0803D290 (names), func_0803CDAC (town menu), func_080CFAD4 (turf
-attacks), func_080CF7F4 (wandering clans), func_080CEC78 (mission fee),
-func_080D1E70 (mission effects), func_080CF690 (clan ageing), func_080445DC
-and 0x08044E44 (clan movement), 0x080360F8 (calendar), func_080CBF34 (card
-stock).  Rules read from those are in docs/formats/game-data.md ("World map");
-tests/worldmap_data_check.py checks the instructions they rest on.
+Slots versus locations, tables, routines and rules: docs/formats/game-data.md
+("World map").
 """
 import csv
 import json

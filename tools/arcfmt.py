@@ -1,47 +1,7 @@
 #!/usr/bin/env python3
-"""FFTA's two generic archive containers, read off the ROM's own readers.
+"""FFTA's two generic archive containers (offset and 'A7') and the 'A7' codec.
 
-Offset archive - func_080071A8, with its count from func_080071E4:
-
-    +0  u8   type    (2 selects u16 offsets, anything else u32)
-    +2  u16  count
-    +4  count offsets, each relative to +4
-
-    func_080071A8(archive, i) returns archive + 4 + offset[i], or 0 when i is
-    past the count, which is where the layout above comes from.
-
-'A7' archive - func_08005318, all fields big-endian:
-
-    +0  u8 'A', u8 '7'
-    +2  u16  count
-    +4  u32  total size of the archive
-    +8  u32 x count, each the offset of an entry from the archive start
-
-    Entry i runs to the next offset, the last to the total size. Both readers
-    are self-checking: offset[0] has to equal the directory's own length,
-    which is 4 + 4*count here and 8 + 4*count for 'A7'. A random 'A7' in the
-    ROM fails that within a few bytes.
-
-An 'A7' entry is decoded by func_080051C4 against a codebook that sits just
-past the archive, which is what func_08005318 passes it. The codebook is
-
-    +0  u8   mode
-    +1  u8   bits
-    +2  u16  output length, big-endian, present when mode <= 2
-    then the dictionary
-
-and an entry is a stream of two kinds of token:
-
-    1nnnnnnn               nnnnnnn+1 literal bytes follow
-    0lllllOO oooooooo      copy, from the DICTIONARY, not from the output
-
-For a copy, `bits` splits the two fields: the length is ((b << 1) >> (8-bits))
-+ 3 and the offset is ((b << 8) | next) & (0xFFFF >> (bits+1)). With the
-bits = 5 the palette codebooks use that is a 5-bit length, 3..34, and a 10-bit
-dictionary offset. Decoding stops at the output length: from the codebook when
-mode is 0, from a big-endian u16 at the head of the entry when mode is 3.
-Modes 1 and 2 make func_080051C4 return 0 without writing, and `decode`
-refuses them the same way.
+Layouts: docs/formats/compression.md ("Two archive containers").
 """
 import struct
 

@@ -3,44 +3,8 @@
 
     python tools/jobs.py <rom> [outdir]      # read-only; writes assets/jobs/
 
-116 records of 0x34 bytes (0..115).  Earlier readers said 115: record 115 is a
-fourth Judge variant.  The table ends where the unlock-requirement table starts
-(0x085231A4), func_080C94D0 loops to 116 and func_080C9078 reaches 0x73.
-
-    +0x00 u16  name (index into the 'units' strings)
-    +0x02 u16  variant number 1..4 on jobs 112..115, else 0 (no reader found)
-    +0x04 u8   race; picks the learn list in 0x0851BA84
-    +0x05 u8   redirect: 0 none, 0xFF "use the unit's other job"
-    +0x06 u8   1 or 2 (2 on monsters, totemas, objects)
-    +0x07 u16  sprite set
-    +0x09 u16  second sprite set, 0xFFFF none
-    +0x0B u8   sprite palette: low nibble player, high enemy
-    +0x0C u8   zero in every record
-    +0x0D u8   portrait
-    +0x0E u8x2 portrait palettes
-    +0x10 u8   command set (4-byte records at 0x08527244; u16 'ui' string)
-    +0x11 u8   innate element, 0 none
-    +0x12 u32  8 x 3-bit element resistances from bit 3
-    +0x16 u8   low 7 bits: status resistance %; bit 7: blocks a list of effects
-    +0x17 u8x3 base HP, MP, speed
-    +0x1A 4x12 base weapon attack, weapon defence, magic power, resistance
-    +0x20 u8x7 growth in tenths: HP, MP, speed, atk, def, power, resistance
-    +0x27 u8   copy of +0x26 (no reader found)
-    +0x28 u8x3 move, jump, evade
-    +0x2B u8   movement: low and high nibble
-    +0x2C u8   ability (learn-list index) a new unit is given mastered
-    +0x2D u8   equipment set: index of a u32 item-type mask at 0x0851D0F4
-               (code overrides it: hair ornaments are for race 4 only, and so
-               are items 0x11F, 0x137 and 0x13C - func_080CB5A8)
-    +0x2E u8x2 first and last learn-list index the job uses
-    +0x30 u8   unlock requirement: index of {job,count}x2 at 0x085231A4
-    +0x31 u8   flags: 1 monster, 2 immobile, 4 schoolchild (snowball fight)
-    +0x32 u8   AI percent of the plain attack (cf. ability +0x1A)
-    +0x33 u8   attack power when no weapon is equipped
-
-Layouts were read off fftadecomp (unlicensed: facts only, no code taken), chiefly
-the field getter func_080C8570 (its callers name the fields), unit creation
-func_080C9644, level-up func_080C9B8C and unlocking func_080C8A24.
+Layout: docs/formats/game-data.md ("Jobs"), read off fftadecomp (unlicensed:
+facts only, no code taken).
 """
 import json
 import os
