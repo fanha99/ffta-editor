@@ -37,6 +37,7 @@ SUITES = {
     'campaign': ('campaign_test.py', []),
     'generic': ('generic_test.py', []),
     'clan': ('clan_test.py', []),
+    'picture': ('picture_test.py', []),
 }
 
 

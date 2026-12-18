@@ -25,7 +25,10 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | World map | read and write (facilities, clans booted) | `worldmap.py` | [game data](formats/game-data.md) |
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
-| Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); sprites and icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
+| Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
+| Unit sprite writing | edit a set's pixels as PNG; new set in one of 3 empty slots (booted in a scene) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
+| Picture to map | flat ground from a 512x512 PNG (booted in a scene) | `picmap.py` | [writing](formats/writing.md#a-map-from-a-picture) |
+| Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
 | Audio | read only: 454 songs and their track events, script ids are song-table slots | `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create | `savefile.py` | [save](formats/save.md) |
 
@@ -35,10 +38,11 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
-| Write sprites and tiles | unit sprites have no write path; map tiles and screens only if no larger | [graphics](formats/graphics.md) |
-| Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
+| Draw a new map | pictures give flat ground only: no heights, nothing hides a unit; animation tiles not editable | [maps](formats/maps.md) |
+| Write sprites and tiles | 3 new sets at most, 16x32, not seen in battle; screens only if no larger | [graphics](formats/graphics.md) |
+| Write path for special units | only `demo/make.py` writes records (sprite and portrait booted); table does not grow | [game data](formats/game-data.md) |
 | Spell animations; AI rules per effect | status bits, turn order and AI chance are known; the 92-case evaluator is code | [battle engine](formats/battle-engine.md) |
+| Title menu entry | not decoded; the test scene takes over New Game instead |
 | New music | tracks decode; no encoder or MIDI import | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |
 

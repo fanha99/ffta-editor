@@ -124,6 +124,16 @@ file; every key is optional. `maps` are `mapdata.py` directories and become ids
 battles whose script names a unit their encounter lacks
 (`python tools/actors.py rom.gba out.gba` does that for any built ROM).
 
+### A test scene of your own
+
+```sh
+python demo/make.py "rom.gba" build/demo/demo.gba     # or .bps
+```
+
+New Game goes straight to a new garden map, where two new characters (Bip and
+Na) talk. The pictures are written to `build/demo/art` on the first run; edit or
+replace them (same sizes) and run again.
+
 ### Writing content that is longer than the original
 
 ```sh
@@ -186,6 +196,7 @@ the ROM each fact came from.
 | `lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
 | `terrain.py` | the 16x16 gameplay grid |
 | `mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
+| `picmap.py` | **write side** - a 512x512 picture of flat ground to a map directory |
 | `bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
 | `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
 | `text.py` | character encoding and the string-pointer tables |
@@ -208,6 +219,7 @@ the ROM each fact came from.
 | `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
 | `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
 | `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
+| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in an empty slot |
 | `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
 | `tracks.py` | MP2K track events of any song (read only) |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |

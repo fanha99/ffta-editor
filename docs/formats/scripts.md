@@ -236,6 +236,9 @@ label operands are `i16`.
 | `70` | `if_none_left` | `i16` | branch if no eligible unit remains | handler |
 | `71` | `if_first_choice` | `i16` | branch if the first menu choice was taken | handler |
 
+Seen booting: `place5` hung a scene for a special unit that `load_units` had not
+built, `place` builds it; `to_title` shows "Link broken" before the title.
+
 Operand notes:
 
 | Opcode | Note |

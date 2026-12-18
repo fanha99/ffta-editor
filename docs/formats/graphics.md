@@ -106,6 +106,17 @@ Sets 112, 117 and 186 are empty; 185 and 187 are weapon-like and nothing read
 names them. A palette nibble of 0..2 indexes the palette table; higher means
 the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 
+### Writing unit sprites
+
+`tools/spritewrite.py <rom> export|import SET DIR`: one indexed PNG per picture,
+pixels only; a tile shared with other frames changes for them too.
+
+`new_set()` fills an empty set (112, 117, 186): four 16x32 pictures (front,
+back, and the two bobbing), a donor's action table and frame records, one 16x32
+OAM object. The new action table ends in 12 bytes of `0xFF`, which is how
+`sprites.py` finds its length. Booted: standing and walking in a scene, palette
+0. Not seen in battle, where weapon and damage poses use the same four pictures.
+
 ## Item icons
 
 `tools/icons.py <rom>` writes `assets/icons/`. 'A7' archive at `0x083C83FC`,

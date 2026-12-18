@@ -112,6 +112,21 @@ re-encoded copy, and each of the five resources edited shows on screen
 (`tests/mapdata_test.py --boot`). A new mission's battle on a new slot is won
 (`tests/campaign_test.py --boot`).
 
+### A map from a picture
+
+`tools/picmap.py <rom> PICTURE.png DIR X0 Y0 X1 Y1` writes a map directory from
+a 512x512 picture: all on the ground layer, standing tiles flat at height 2.
+Tile (x, y) is the 32x16 diamond centred on pixel `(256 + 16*(x-y),
+244 + 8*(x+y))`. Limits: 1023 different tiles, 8 palettes of 15 colours. Booted
+in a scene (`tests/picture_test.py --boot`); no cursor or battle on it. Nothing
+in the picture hides a unit.
+
+## A test image that opens on new content
+
+`demo/make.py <rom> OUT.gba`: New Game goes to a drawn map where two new
+characters talk, then stay there. It replaces the opening script (event 1),
+special units 86 and 87, portraits 86 and 102, sprite sets 112 and 117.
+
 ## One build of every edit
 
 `tools/campaign.py rom campaign.json out` runs every write tool on one

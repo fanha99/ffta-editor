@@ -56,6 +56,8 @@ def u16(rom, a):
 def u32(rom, a):
     return int.from_bytes(rom[a - BASE:a - BASE + 4], 'little')
 
+ARENA = (0x08A3991C, 0x08FDFFC0)    # build.py's free space
+
 
 def bases(rom):
     """The four pointers, read out of the code."""
@@ -101,6 +103,10 @@ def frame_sprites(rom, addr):
     return out
 
 
+def _shipped(v):
+    return 0x0836D000 <= v < 0x08392000
+
+
 def sprite_sets(rom, b):
     """[{actions: [frame-address or None]}] for all 248 sets.
 
@@ -112,13 +118,18 @@ def sprite_sets(rom, b):
     i = 0
     while True:
         v = u32(rom, idx + 4 * i)
-        if not (0x0836D000 <= v < 0x08392000):
+        if not (_shipped(v) or ARENA[0] <= v < ARENA[1]):
             break
         tbl.append(v)
         i += 1
     sets = []
     for i, start in enumerate(tbl):
-        end = tbl[i + 1] if i + 1 < len(tbl) else start
+        if _shipped(start):
+            end = next((v for v in tbl[i + 1:] if _shipped(v)), start)
+        else:           # one spritewrite.py made: a record of 0xFF ends it
+            end = start
+            while u32(rom, end) != 0xFFFFFFFF:
+                end += ACTION_REC
         acts = []
         for a in range((end - start) // ACTION_REC):
             p = u32(rom, start + ACTION_REC * a)

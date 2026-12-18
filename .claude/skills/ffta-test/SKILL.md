@@ -30,6 +30,7 @@ python tests/test.py all [--boot]
 | `campaign` | every tool in one build, the missing-actor warning; with `--boot`, a battle won on a new map slot (3 min) |
 | `generic` | bank 61 lines written, kept across a rebuild; with `--boot`, a new battle speaks its line (3 min) |
 | `clan` | recruit, clan level and gift tables; with `--boot`, the shop discount on screen (2 min) |
+| `picture` | sprite writing, picture to map, the demo image; with `--boot`, its scene on screen (1 min) |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
