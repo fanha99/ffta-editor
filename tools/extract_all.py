@@ -328,8 +328,9 @@ def main(rom_path):
     stage(11, "text codec: dialogue out and back again")
     from dialogue import editable, encode
     import textcodec as tc
-    # the figures below are for the archives; dump() adds the battle lines
-    recs = [e for e in editable(rom) if e['archive'] != 'battle']
+    # the figures below are for the two archives; dump() adds the battle
+    # lines and the other banks (textbanks.py)
+    recs = [e for e in editable(rom) if e['archive'] in ('config', 'story')]
     check("messages the codec will rewrite", len(recs), 2874)
     check("messages that do not re-encode to their own bytes",
           sum(1 for e in recs

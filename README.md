@@ -73,6 +73,7 @@ for one of its effects; `spells.py` recolours spell animations and redraws their
 an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
 generic battles as `[battle entry:line]`; a new battle's entry has none until
 you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
+Shop, pub, law, item and ability text is under `[table N:M]` and `[fixed N:M]`.
 
 `tests/text_roundtrip.py` and `tests/script_roundtrip.py` prove the text and
 script codecs rebuild the ROM byte for byte. `docs/code-map.md` lists which game
@@ -228,6 +229,7 @@ the ROM each fact came from.
 | `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
 | `text.py` | character encoding and the string-pointer tables |
 | `messages.py` | the dialogue archives |
+| `textbanks.py` | the message banks outside the archives: read and relocate |
 | `encounters.py` | encounter records and unit placement |
 | `script_vm.py` | both script opcode tables and a script disassembler |
 | `cutscenes.py` | the cutscene script archive, event directory and dialogue opcode |

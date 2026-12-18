@@ -3,7 +3,7 @@
 [All formats](../formats.md)
 
 Code: `tools/textcodec.py`, `tools/dialogue.py`, `tools/messages.py`,
-`tools/text.py`, `tools/dlgarc.py`, `tools/font.py`.
+`tools/textbanks.py`, `tools/text.py`, `tools/dlgarc.py`, `tools/font.py`.
 
 ## Text
 
@@ -17,8 +17,11 @@ Code: `tools/textcodec.py`, `tools/dialogue.py`, `tools/messages.py`,
 Controls in dumps: `@s` space, `@n` newline, `@p` page break, `@a@c` end of
 message, `@<` `@>` kerning, `@r` substitute a name, `@%` counted insert. Widths:
 2 bytes for `@a @b @c @k @n @p @s @u @w @x @y`, 3 for
-`@! @% @< @> @g @l @r @t`, 4 for `@f`. `@S` (two NUL-terminated strings) exists
-in the renderer but no message uses it.
+`@! @% @< @> @g @l @r @S @t`, 4 for `@f`.
+
+`@S(n)` is a choice box (`func_0801407C`, `0x0801427C`): two NUL-terminated
+answers follow. Dumps end each with `@|`: `@S(10)OK!@|No@|`. 38 messages use
+it, all in the banks outside the archives.
 
 String-pointer tables (3,220 strings, dumped to `assets/text/`):
 
@@ -74,15 +77,28 @@ banks; 4,894 entry slots over 2,258 distinct offsets (1,469 repeat one); 56
 event directory `0x08A19970`, and offsets are 2-aligned (one entry offset is
 odd). The largest offset in a bank that decodes cleanly is `0x4104`.
 
-The dump holds the story and config messages and the generic-battle lines.
+The dump holds the story and config messages, the generic-battle lines and
+the banks below.
 
-### A third archive, not read
+### Banks outside the archives
 
-`0x084B83A0` is a u16 offset table (ending `0xFFFF`) of messages in the same
-shape, passed to `func_08013E9C` from `0x08013D86`..`0x08013E7E`. More such
-text lies up to `0x084DFFB9` (clan members' farewells among it); no tool dumps
-it. Open: where the other tables start and who indexes them. A dump made by
-address, `assets/text/dialogue_raw.json`, holds 104 lines found nowhere else.
+Each is one bank by itself (u16 offsets, `0xFFFF` unused, count = first / 2),
+read by `func_08013E9C`. Shop, pub, law, item and ability text, farewells and
+others; 27 banks, `0x08497418`..`0x084EF394`.
+
+| Dump name | Found through |
+|---|---|
+| `[table N:M]` | u32 table at `0x0836D678` (27 slots, 0 = none; slots 23 and 24 share a bank), message M of slot N. Slots 1 and 9 are also named by literals. |
+| `[fixed N:M]` | literals in code: N = 0 `0x08497418`, 1 `0x084B64A4`, 2 `0x084B83A0`, 3 `0x084C3D50` |
+
+2,888 entries: 2,634 of format 0 (dumped), 254 of format 1 (250 an empty
+`@c`). `textbanks.py` lists every literal per bank; a scan of the aligned ROM
+pointers found no other bank.
+
+A line that no longer fits moves its whole bank to free space and repoints
+every literal and table slot (booted: a longer shop greeting; a bank moved with
+its old bytes wiped shows as shipped). Open: which screen uses each bank; the
+choice box has not been edited and then seen on screen.
 
 ### Sixteen glyph banks, not two
 

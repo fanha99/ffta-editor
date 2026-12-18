@@ -250,7 +250,7 @@ def _retext(b, rom, change):
     """
     done = touched = 0
     for e in message_entries(rom):
-        if e['fmt'] or e['compressed']:
+        if e['fmt'] or e['compressed'] or e['archive'] in ('table', 'fixed'):
             continue
         try:
             toks, used = tc.scan(e['payload'])

@@ -16,6 +16,7 @@ Spaces are written as spaces, not as @s - a space has exactly one encoding
     @@                                 a literal '@'
     {5:1F}                             glyph 0x51F, bank 5 code 0x1F
     {0:3A}                             a bank-0 glyph we cannot yet name
+    @S(10)OK!@|No@|                    a choice box; @| closes each answer
     @0                                 the 0x00 terminator
 
 Anything unnamed appears as a {bank:code} escape, which is ugly but lossless.
@@ -35,6 +36,9 @@ for _c in b'abcknpsuwxy':
 for _c in b'%gltr<>!':
     WIDTH[_c] = 3
 WIDTH[ord('f')] = 4
+# a choice box: @S(n), then two strings, each closed by its own NUL
+CHOICE = ord('S')
+WIDTH[CHOICE] = 3
 
 NO_PARAM = {c for c, w in WIDTH.items() if w == 2}
 ONE_PARAM = {c for c, w in WIDTH.items() if w == 3}
@@ -66,8 +70,14 @@ def tokens(buf):
     """
     out = []
     i, n = 0, len(buf)
+    answers = 0             # NULs still owed to an @S
     while i < n:
         b = buf[i]
+        if b == TERMINATOR and answers:
+            out.append(('nul',))
+            answers -= 1
+            i += 1
+            continue
         if b == TERMINATOR:
             out.append(('end',))
             return out
@@ -86,6 +96,8 @@ def tokens(buf):
             if i + w > n:
                 raise TextError('control 0x%02X runs past the end' % c)
             out.append(('ctrl', c) + tuple(buf[i + 2:i + w]))
+            if c == CHOICE:
+                answers = 2
             i += w
         else:
             raise TextError('stray byte 0x%02X at %d' % (b, i))
@@ -112,7 +124,7 @@ def untokens(toks):
     """Tokens -> expanded bytes."""
     out = bytearray()
     for t in toks:
-        if t[0] == 'end':
+        if t[0] in ('end', 'nul'):
             out.append(TERMINATOR)
         elif t[0] == 'glyph':
             idx = t[1]
@@ -207,6 +219,8 @@ def render_tokens(toks):
     for t in toks:
         if t[0] == 'end':
             out.append('@0')
+        elif t[0] == 'nul':
+            out.append('@|')
         elif t[0] == 'glyph':
             idx = t[1]
             ch = CHARS.get(idx)
@@ -255,6 +269,10 @@ def parse(s):
             k = s[i + 1]
             if k == '@':
                 toks.append(('glyph', CODES['@']))
+                i += 2
+                continue
+            if k == '|':
+                toks.append(('nul',))
                 i += 2
                 continue
             if k == '0':

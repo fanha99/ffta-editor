@@ -11,7 +11,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Maps, terrain | read; change an encounter's map (booted) | `maps.py`, `terrain.py`, `render_maps.py` | [maps](formats/maps.md) |
 | New map / encounter slot | add and have the game reach it (booted) | `build.py`, `mapfields.py` | [writing](formats/writing.md) |
 | Map data | export a map, edit, import as a new slot: tiles, layers, clipping, palette, terrain, animation tiles (booted) | `mapdata.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
-| Dialogue | read and write, any length (booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md) |
+| Dialogue | read and write, any length (booted); also shop, pub, law and item text in 27 banks outside the archives (shop greeting booted) | `dialogue.py`, `dlgarc.py`, `textbanks.py` | [text](formats/text.md) |
 | Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
@@ -43,7 +43,6 @@ Roughly by how much each blocks a campaign.
 | What | Note | Details |
 |---|---|---|
 | Write sprites and tiles | new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
-| Third dialogue archive | 0x084B83A0 onwards is not read or written | [text](formats/text.md#a-third-archive-not-read) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Hearing the audio | nothing written has been listened to | [audio](formats/audio.md#writing-a-song) |

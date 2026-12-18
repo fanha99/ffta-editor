@@ -15,6 +15,9 @@ The file is one record per message:
 (docs/formats/text.md, "Bank 61").  Empty lines are not dumped; add a header
 and a text line to give one words.
 
+`[table N:M]` and `[fixed N:M]` are message M of a bank outside the archives
+(textbanks.py).  Such a bank moves by itself when a line no longer fits.
+
 Only format-0 entries are exported, because only those re-encode byte for
 byte (see textcodec.compact).  Every other entry - format 1, the table slots
 that point into the middle of a message, the 0xFF padding entries - is left
@@ -72,6 +75,7 @@ from dlgarc import archive_base, bank_offsets       # noqa: E402
 from messages import entry_slots                    # noqa: E402
 import dlgarc                                      # noqa: E402
 import textcodec as tc                              # noqa: E402
+import textbanks                                    # noqa: E402
 
 B = 0x08000000
 LINES = 24                  # generic-battle lines per battle entry
@@ -92,6 +96,7 @@ def archives(rom):
     game reads it.
     """
     return (('config', CONFIG, False), ('story', archive_base(rom), True))
+BANKED = ('table', 'fixed')        # textbanks.py
 HEAD = re.compile(r'^\[(\w+) (\d+):(\d+) flags=([0-9A-Fa-f]+) comp=([01])\]$')
 
 
@@ -137,7 +142,7 @@ def entries(rom):
                                 'stored': used})
                 except Exception:
                     continue
-    return out + generic_entries(rom)
+    return out + generic_entries(rom) + textbanks.entries(rom)
 
 
 def generic_entries(rom):
@@ -303,7 +308,8 @@ def plan(rom, path, relocate='auto'):
     want = load(path)
     rep = {'inplace': [], 'arc': {}, 'refused': [], 'skipped': 0,
            'edited': 0, 'payload_grew': 0, 'relocate': False,
-           'compressed': 0}
+           'compressed': 0, 'banks': {}}
+    banked = []                     # (entry, entry bytes, fits in place)
     extent = story_extents(rom)
     generic = generic_extents(rom)
     base = archive_base(rom)
@@ -322,6 +328,9 @@ def plan(rom, path, relocate='auto'):
         relocatable = e['archive'] in ('story', 'battle')
         if e['compressed']:
             rep['compressed'] += 1
+        if e['archive'] in BANKED:
+            banked.append((e, new, fits))
+            continue
         if not relocatable:
             # single-level archive, no relocation path that has been run
             if not fits:
@@ -340,6 +349,20 @@ def plan(rom, path, relocate='auto'):
         else:
             delta[(alias[e['bank']], e['index'])] = (
                 len(new) - extent[(e['bank'], e['index'])])
+    # a bank moves on its own: only the ones that must, unless told otherwise
+    moving = {(e['archive'], e['bank']) for e, _, fits in banked
+              if relocate == 'always' or (relocate == 'auto' and not fits)}
+    for e, new, fits in banked:
+        if (e['archive'], e['bank']) in moving:
+            rep['banks'].setdefault((e['archive'], e['bank']),
+                                    {})[e['index']] = new
+        elif fits:
+            rep['inplace'].append((e, new[2:]))
+        else:
+            rep['refused'].append(
+                ((e['archive'], e['bank'], e['index']),
+                 'needs %d stored byte(s) where the entry holds %d, and '
+                 'relocation is off' % (len(new) - 2, e['used'])))
     move = relocate == 'always' or (relocate == 'auto'
                                     and any(not f for _, _, f in story))
     for e, new, fits in story:
@@ -377,7 +400,10 @@ def apply(rom, path, relocate='auto', wipe=False, builder=None):
     if rep['arc']:
         at, arc = b.rebuild_dialogue(rep['arc'], wipe=wipe)
         rep['base'], rep['archive'] = at, arc
-    rep['changed'] = len(rep['inplace']) + len(rep['arc'])
+    for (archive, number), edits in sorted(rep['banks'].items()):
+        textbanks.relocate(b, archive, number, edits)
+    rep['changed'] = (len(rep['inplace']) + len(rep['arc'])
+                      + sum(map(len, rep['banks'].values())))
     return b.result(), rep
 
 
@@ -433,6 +459,9 @@ def main(argv):
               '%d through the archive'
               % (rep['edited'], rep['compressed'], len(rep['inplace']),
                  len(rep['arc'])))
+        for (archive, number), edits in sorted(rep['banks'].items()):
+            print('bank %s %d moved to free space with %d edit(s)'
+                  % (archive, number, len(edits)))
         if rep['relocate']:
             a = rep['archive']
             print('story archive rebuilt at 0x%08X, %d bytes (%+d), literal '
