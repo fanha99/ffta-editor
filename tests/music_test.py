@@ -9,6 +9,7 @@ inside our tracks.
 """
 import struct
 import sys
+import wave
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
@@ -160,6 +161,80 @@ def offline(rom, mid, voice):
             'slot %d' % free)
 
 
+def square(path, frames=2000, rate=8192, width=2):
+    with wave.open(path, 'wb') as w:
+        w.setparams((1, width, rate, 0, 'NONE', ''))
+        high, low = (b'\x00\x60', b'\x00\xa0') if width == 2 \
+            else (b'\xe0', b'\x20')
+        w.writeframes(b''.join(high if i // 16 % 2 else low
+                               for i in range(frames)))
+
+
+def exports(rom):
+    music = [s for s in audio.songs(rom)[:50] if s['header']]
+    bad = []
+    for s in music:
+        slot = s['index']
+        mid = t.work('music', 'export.mid')
+        midisong.export_song(rom, slot, mid)
+        channels = midisong.parts(mid)[0]
+        heard = sorted((e[0], e[3]) for ch in channels.values()
+                       for e in ch if e[2] == 'note')
+        want = []
+        for start in s['header']['track']:
+            clock, key, shift = 0, 60, 0
+            for name, args in midisong._play(rom, start):
+                if name == 'wait':
+                    clock += args[0]
+                elif name == 'keyshift':
+                    shift = args[0] - 256 if args[0] > 127 else args[0]
+                elif name in ('note', 'tie'):
+                    rest = args[1:] if name == 'note' else args
+                    key = rest[0] if rest else key
+                    want.append((clock, key + shift & 0x7F))
+                elif name == 'note_off' and args:
+                    key = args[0]       # it sets the running key too
+        # two equal notes started together are one in MIDI
+        if sorted(set(heard)) != sorted(set(want)):
+            bad.append(slot)
+    t.check('every music song exports with its notes', not bad,
+            '%d songs, wrong: %s' % (len(music), bad))
+    midisong.export_song(rom, SLOT, mid)
+    again = build(rom, mid)
+    old, new = song_of(rom, SLOT), song_of(again, SLOT)
+    t.check('and an exported song imports back',
+            new['tracks'] == old['tracks'])
+
+
+def instruments(rom, mid, voice):
+    wav = t.work('music', 'square.wav')
+    square(wav)
+    out = build(rom, mid, samples={voice: (wav, 72, 500)})
+    header, old = song_of(out, SLOT), song_of(rom, SLOT)
+    group, was = header['voicegroup'], old['voicegroup']
+    at = group - B + 12 * voice
+    pointer = struct.unpack_from('<I', out, at + 4)[0]
+    s = audio.sample(out, pointer)
+    t.check('the song gets its own voice group with one voice replaced',
+            group != was and ARENA <= group < ARENA_END
+            and out[group - B:at] == rom[was - B:was - B + 12 * voice]
+            and out[at + 12:group - B + 1536]
+            == rom[was - B + 12 * voice + 12:was - B + 1536])
+    t.check('the sample reads back: an octave up halves the rate',
+            s and s['looped'] and s['loop_start'] == 500
+            and s['length'] == 2000 and s['rate'] == 4096
+            and out[s['data']:s['data'] + 32] == b'\xa0' * 16 + b'\x60' * 16)
+    eight = t.work('music', 'eight.wav')
+    square(eight, width=1)
+    t.check('an 8 bit WAV gives the same frames',
+            midisong.read_wav(eight)[1] == midisong.read_wav(wav)[1])
+    t.check('a loop past the end is refused',
+            refused(rom, mid, samples={voice: (wav, 60, 2000)}))
+    t.check('a voice over 127 is refused',
+            refused(rom, mid, samples={128: (wav, 60, None)}))
+    return out, pointer
+
+
 def peek_ram(game, name, image, sav, keys, at, address):
     """64 KiB of RAM from `address` as the game holds it at frame `at`."""
     hooked = bytearray(savefile.dumper(image))
@@ -175,7 +250,7 @@ def peek_ram(game, name, image, sav, keys, at, address):
     return savefile.decode_frame(shot)
 
 
-def boot(rom, mid):
+def boot(rom, mid, sampled):
     image = build(rom, mid)
     header = song_of(image, SLOT)
     game = wm.Game(t.RECOMP, t.work('music', 'x')[:-1])
@@ -196,6 +271,15 @@ def boot(rom, mid):
     t.check('the game plays our header', early[0] == header['addr']
             and stock[0] == song_of(rom, SLOT)['addr'],
             '%08X' % early[0])
+    heard, pointer = sampled
+    # the mixer's state: its address is the word at 0x03007FF0
+    iwram = peek_ram(game, 'iwram', heard, sav, keys, 2800, 0x03000000)
+    info = struct.unpack_from('<I', iwram, 0x7FF0)[0]
+    ram = iwram if info >> 24 == 3 else peek_ram(
+        game, 'ewram', heard, sav, keys, 2800, info & ~0xFFFF)
+    state = ram[info & 0xFFFF:][:0x50 + 12 * 0x40]
+    t.check('a sound channel is playing the new sample',
+            struct.pack('<I', pointer) in state, 'mixer at %08X' % info)
     t.check('both tracks are running and the clock moves',
             early[1] & 0xFFFF == 3 and late[1] & 0xFFFF == 3
             and late[2] > early[2] > 0, 'clock %d, %d' % (early[2], late[2]))
@@ -207,8 +291,10 @@ def main():
     mid = t.work('music', 'tune.mid')
     tune(mid, voice)
     offline(rom, mid, voice)
+    exports(rom)
+    sampled = instruments(rom, mid, voice)
     if '--boot' in sys.argv:
-        boot(rom, mid)
+        boot(rom, mid, sampled)
     t.finish()
 
 

@@ -4,11 +4,13 @@
     python tools/ai.py dump  <rom> <dir>
     python tools/ai.py apply <rom> <dir> <out.gba>
 
-dump writes two sheets.  ai_rules.tsv has one row per effect routine; edit
+dump writes three sheets.  ai_rules.tsv has one row per effect routine; edit
 `judged_like` to give a routine another routine's rule (5 = always wanted,
 14 = never).  ai_gates.tsv has one row per dice roll inside the rules; edit
 `chance` (rolls of 101 that pass, 1..101).  A roll belongs to every rule
-listed on its row.
+listed on its row.  ai_checks.tsv has one row per status test in the rules;
+edit `status` to make the test look at another one.  Whether the rule then
+wants the target with or without it stays as the sheet's `wants` says.
 
 Format: docs/formats/battle-engine.md, "Enemy AI".
 """
@@ -27,6 +29,22 @@ ACCEPT, NEXT = 0x080C37B4, 0x080C477A   # want the move; try the next effect
 STOP = (NEXT, 0x080C478C, 0x080C478E)
 MODULO = 0x08142950                     # the game's signed remainder
 CMP_SELF = 0x45C2                       # cmp sl, r8: is the target the actor
+# the one-bit status readers, and what bit n of unit +0xE8 + i means
+READERS = (0x080CD8B4, 0x080CDCA4)
+STATUS = (
+    (None, 'Quicken', 'Auto-Life', 'Regen', 'Astra', 'Reflect', 'Petrify',
+     'Berserk'),
+    ('Frog', 'Poison', 'Blind', 'Zombie', 'Conceal', 'Defending', 'Boost',
+     'Hibernate'),
+    ('Advice', 'Mow Down penalty', 'Morphed', 'Cover', 'Doom', 'Haste',
+     'Slow', 'Stop'),
+    ('Shell', 'Protect', 'Sleep', 'Silence', 'Confuse', 'Charm',
+     'Immobilize', 'Disable'),
+    ('Addle', 'Expert Guard', 'Speed down', 'Attack up', 'Attack down',
+     'Magic up', 'Magic down', 'Defense up'),
+    ('Defense down', 'Resistance up', 'Resistance down', 'Controlled'))
+# the shared ends of a rule: which way the test just made has to come out
+WANTS = {0x080C43DA: 'with', 0x080C4754: 'without'}
 
 
 def read_table(rom):
@@ -41,7 +59,35 @@ def _signed(value, bits):
     return value - (1 << bits) if value >> (bits - 1) else value
 
 
-def walk(rom, entry):
+def readers(rom):
+    """{status name: address of the function that reads it}."""
+    out = {}
+    for at in range(READERS[0], READERS[1], 4):
+        head = [_half(rom, at + 2 * i) for i in range(4)]
+        if head[0] != 0xB500 or head[3] != 0x7800:
+            continue
+        ops = {h >> 8: h & 0xFF for h in head[1:3]}
+        if set(ops) != {0x30, 0x21} or not 0xE8 <= ops[0x30] <= 0xED:
+            continue
+        name = STATUS[ops[0x30] - 0xE8]
+        bit = ops[0x21].bit_length() - 1
+        if bit < len(name) and name[bit]:
+            out[name[bit]] = at
+    return out
+
+
+def _call_target(rom, at):
+    h, low = _half(rom, at), _half(rom, at + 2)
+    return at + 4 + _signed((h & 0x7FF) << 12 | (low & 0x7FF) << 1, 23)
+
+
+def _call(at, target):
+    off = target - (at + 4)
+    return struct.pack('<HH', 0xF000 | off >> 12 & 0x7FF,
+                       0xF800 | off >> 1 & 0x7FF)
+
+
+def walk(rom, entry, calls=None):
     """{(address of a gate's cmp, 'self' | 'other' | 'any')} reachable from a
     rule's first instruction.  Follows both ways of every branch."""
     gates, seen = set(), set()
@@ -81,6 +127,9 @@ def walk(rom, entry):
                             and _half(rom, at - 6) != 0x2165:
                         raise ValueError('unexpected roll at 0x%08X' % at)
                     gates.add((cmp_at, who))
+                elif calls is not None \
+                        and READERS[0] <= target < READERS[1]:
+                    calls.add(at)
                 at += 4
             elif h & 0xFF00 == 0xBD00 or h & 0xFF80 == 0x4700 \
                     or h == 0x4687:
@@ -103,6 +152,31 @@ def read_rules(rom):
             g['who'].add(who)
             g['rules'].add(i)
     return rules, gates
+
+
+def _wants(rom, at):
+    """'with' / 'without' for the test called at `at`, '' if it is not the
+    last one of its rule."""
+    at += 4
+    while _half(rom, at) & 0xF800 == 0xE000:
+        at += 4 + 2 * _signed(_half(rom, at) & 0x7FF, 11)
+    if at not in WANTS and _half(rom, at) & 0xF800 == 0xF000:
+        at = _call_target(rom, at)          # a far jump
+    return WANTS.get(at, '')
+
+
+def read_checks(rom):
+    """{address of a call: {'status', 'wants', 'rules'}}"""
+    names = {a: n for n, a in readers(rom).items()}
+    out = {}
+    for i, entry in enumerate(read_table(rom), 1):
+        calls = set()
+        walk(rom, entry, calls)
+        for at in calls:
+            c = out.setdefault(at, {'status': names[_call_target(rom, at)],
+                                    'wants': _wants(rom, at), 'rules': set()})
+            c['rules'].add(i)
+    return out
 
 
 def abilities_by_rule(rom):
@@ -132,12 +206,18 @@ def sheets(rom):
               'chance': g['chance'],
               'rules': ' '.join(map(str, sorted(g['rules'])))}
              for at, g in sorted(gates.items())]
-    return rows, rolls
+    checks = [{'check': '0x%08X' % at, 'status': c['status'],
+               'wants': c['wants'],
+               'rules': ' '.join(map(str, sorted(c['rules']))),
+               'abilities': ', '.join(sorted({n for r in c['rules']
+                                              for n in used.get(r, [])}))}
+              for at, c in sorted(read_checks(rom).items())]
+    return rows, rolls, checks
 
 
 def dump(rom, outdir):
     os.makedirs(outdir, exist_ok=True)
-    for name, rows in zip(('ai_rules', 'ai_gates'), sheets(rom)):
+    for name, rows in zip(SHEETS, sheets(rom)):
         path = os.path.join(outdir, name + '.tsv')
         with open(path, 'w', encoding='utf-8', newline='') as f:
             w = csv.DictWriter(f, list(rows[0]), delimiter='\t',
@@ -147,18 +227,22 @@ def dump(rom, outdir):
         print('%3d rows -> %s' % (len(rows), path))
 
 
+SHEETS = ('ai_rules', 'ai_gates', 'ai_checks')
+
+
 def _cells(path):
     with open(path, encoding='utf-8-sig', newline='') as f:
         yield from enumerate(csv.DictReader(f, delimiter='\t'), 2)
 
 
 def apply(builder, indir):
-    """Apply DIR/ai_rules.tsv and ai_gates.tsv.  Returns the cells changed."""
+    """Apply the sheets of DIR.  Returns the cells changed."""
     rom = builder.src
     table = read_table(rom)
     _, gates = read_rules(rom)
+    checks, status = read_checks(rom), readers(rom)
     total = found = 0
-    for name, key in (('ai_rules', 'rule'), ('ai_gates', 'gate')):
+    for name, key in zip(SHEETS, ('rule', 'gate', 'check')):
         path = os.path.join(indir, name + '.tsv')
         if not os.path.exists(path):
             continue
@@ -178,6 +262,15 @@ def apply(builder, indir):
                         builder.write(TABLE + 4 * (ident - 1),
                                       struct.pack('<I', table[like - 1]))
                         total += 1
+                elif key == 'check':
+                    if ident not in checks:
+                        raise ValueError('0x%08X is not a test' % ident)
+                    want = row['status'].strip()
+                    if want not in status:
+                        raise ValueError('no test for status %r' % want)
+                    if want != checks[ident]['status']:
+                        builder.write(ident, _call(ident, status[want]))
+                        total += 1
                 else:
                     if ident not in gates:
                         raise ValueError('0x%08X is not a roll' % ident)
@@ -191,7 +284,8 @@ def apply(builder, indir):
             except (ValueError, KeyError, TypeError) as e:
                 raise SystemExit('%s line %d: %s' % (path, line, e))
     if not found:
-        raise SystemExit('no ai_rules.tsv or ai_gates.tsv in %s' % indir)
+        raise SystemExit('no ai_rules, ai_gates or ai_checks sheet in %s'
+                         % indir)
     builder.log.append(('ai', indir, total))
     return total
 

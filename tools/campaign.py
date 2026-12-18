@@ -6,7 +6,10 @@
 campaign.json names the edited files each tool reads; paths are relative to it
 and every key is optional:
 
-    {"stats": "stats",             directory for stats.py apply
+    {"sprites": [{"set": 248,      a new sprite set (spritewrite.py clone):
+                  "donor": 0,      a copy of this one,
+                  "dir": "hero"}], redrawn from its edited export
+     "stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
      "ai": "ai",                   ai.py apply
@@ -38,6 +41,7 @@ import portraits
 import screens_import
 import scriptasm
 import spells
+import spritewrite
 import stats
 import worldmap
 from build import ARENA, B, RomBuilder
@@ -76,9 +80,18 @@ def _new_battles(b, spec):
     newbattle.add(b, spec)
 
 
+def _sprites(b, table, root):
+    for row in table:
+        folder = os.path.join(root, row['dir'])
+        if not os.path.isdir(folder):
+            raise ValueError('%s does not exist' % folder)
+        spritewrite.clone(b, int(row['set']), int(row['donor']), folder)
+
+
 # In build order: edits in place first, then what moves a table, so that a
 # moved table carries the earlier edits with it.  (key, step, kind of value)
 STEPS = (
+    ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
     ('stats', stats.apply, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
@@ -133,7 +146,10 @@ def build(rom, project, root='.'):
         elif kind == 'spec' and isinstance(value, str):
             value = json.loads(_read(path(value)))
         before = bytes(b.buf)
-        step(b, value)
+        if kind == 'rooted':
+            step(b, value, root)
+        else:
+            step(b, value)
         changed = _changed(before, b.buf)
         for o in changed:
             if o in owner:

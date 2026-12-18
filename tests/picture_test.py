@@ -29,6 +29,7 @@ import picmap
 import savefile
 import spritewrite
 import sprites as sp
+import stats
 import worldmap_data_boot as wm
 from build import B, RomBuilder
 from screens_gba import read_indexed, write_indexed
@@ -129,6 +130,28 @@ def clones(rom):
             and shown(out, SET) == original)
     t.check('a clone into a set in use is refused',
             refused(spritewrite.clone, RomBuilder(rom), SET, SET))
+
+    b = RomBuilder(rom)
+    spritewrite.clone(b, 248, SET)
+    spritewrite.clone(b, 249, SET)
+    out = b.result()
+    size = struct.unpack_from('<I', out, spritewrite.SIZE_PTRS[0] - B)[0]
+    tiles = [struct.unpack_from('<H', out, size - B + 2 * s)[0]
+             for s in (SET, 247, 248, 249)]
+    t.check('two new sets follow the shipped 248, with their VRAM size',
+            len(sp.sprite_sets(out, sp.bases(out))) == 250
+            and shown(out, 249) == shown(rom, SET)
+            and tiles[2] == tiles[3] == tiles[0]
+            and out[size - B:size - B + 496]
+            == rom[spritewrite.SIZE_TABLE - B:][:496])
+    t.check('a new set that would leave a gap is refused',
+            refused(spritewrite.clone, RomBuilder(rom), 250, SET))
+    b = RomBuilder(rom)
+    t.check('stats refuses a job drawn by a set nobody made',
+            refused(lambda: stats.edit(b, 'jobs', 2, sprite=248)))
+    spritewrite.clone(b, 248, SET)
+    t.check('and takes one that was made',
+            stats.edit(b, 'jobs', 2, sprite=248) == 1)
 
 
 def rebuild(tiles, palette, words):
@@ -288,14 +311,14 @@ def battle(rom):
     closed = bytearray(data['terrain'])
     closed[2 * (4 * 16 + 11) + 1] = 1           # no standing on the top stair
 
-    def image(map_data, art_=None):
+    def image(map_data, art_=None, number=112):
         b = RomBuilder(rom)
-        if art_:                                # the Goblin in set 112
-            spritewrite.clone(b, 112, GOBLIN_SET, art_)
+        if art_:                                # the Goblin in set `number`
+            spritewrite.clone(b, number, GOBLIN_SET, art_)
             for off in (7, 9):
                 a = sp.JOBS + GOBLIN_JOB * sp.JOB_REC + off
                 if sp.u16(rom, a) == GOBLIN_SET:
-                    b.set_u16(a, 112)
+                    b.set_u16(a, number)
         mapdata.add_maps(b, [map_data])
         spec = dict(nb.SPEC['battles'][0])
         spec['encounter'] = dict(spec['encounter'], map=163)
@@ -312,7 +335,8 @@ def battle(rom):
     images = {'stairs': image(data),
               'closed': image(dict(data, terrain=bytes(closed))),
               'cloned': image(data, donor),
-              'painted': image(data, painted)}
+              'painted': image(data, painted),
+              'past': image(data, donor, 248)}
     for name, rom_ in images.items():
         with open(game.path(name + '.gba'), 'wb') as f:
             f.write(rom_)
@@ -325,7 +349,7 @@ def battle(rom):
     walk = [k for k in nb.keys() if k[0] < 18700] + [
         (18800, wm.A), (19200, wm.UP), (19300, wm.UP), (19800, wm.A)]
 
-    with ThreadPoolExecutor(5) as pool:
+    with ThreadPoolExecutor(6) as pool:
         end = pool.submit(game.peek, 'won', game.path('stairs.gba'), sav,
                           nb.keys(), 24000)
         seen = dict(pool.map(lambda n: (n, game.frame(
@@ -336,6 +360,8 @@ def battle(rom):
     t.check('a cloned set looks in battle as its donor does',
             seen['cloned'] == seen['stairs'])
     t.check('and a repainted clone does not', seen['painted'] != seen['stairs'])
+    t.check('set 248, past the shipped table, is drawn the same',
+            seen['past'] == seen['stairs'])
     flag = savefile.MISSION_DONE_FLAG + nb.FIRST
     t.check('the battle on the picture map is won',
             ram is not None

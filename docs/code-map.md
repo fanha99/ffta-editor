@@ -31,7 +31,7 @@ changing one of these; a change in content usually does not.
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
 | `080CEC78` | fee after the location discount | `08528984` | partly |
 | `08046200`, `08049500` | show and apply clan experience (save `0x21B4` level, `0x21B5` points) | mission +0x2A | partly |
-| `08047870` | gil and second reward with their percentage bonus | mission +0x33, +0x34 | partly |
+| `08047870` | gil and AP reward with their percentage bonus | mission +0x33, +0x34 | partly |
 | `08018EB4`, `080192C0`, `080194E4`, `08019574` | fill item, reward and card names into mission text | | read |
 | `08013C20` | picks the message for a mission text code | `084A002C`, `084AADFC` (mission descriptions, split at 200) | partly |
 

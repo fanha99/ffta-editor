@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
-"""Put a MIDI file into a song slot, played by the game's own instruments.
+"""Put a MIDI file into a song slot, or export a song as one.
 
     python tools/midisong.py <rom> voices SONG
+    python tools/midisong.py <rom> export SONG OUT.mid
     python tools/midisong.py <rom> import SONG.mid SLOT OUT.gba
-                             [--voices SONG] [--map PROG=VOICE]... [--once]
+                             [--voices SONG] [--map PROG=VOICE]...
+                             [--sample VOICE=FILE.wav[,key=N][,loop=N]]...
+                             [--once]
 
 A MIDI program is a voice number in a voice group of the game.  The group is
 the one SLOT already uses, or that of --voices SONG; `voices` lists what a
 song plays.  Channel 10 goes to the group's percussion voice, key for key.
 --map changes a program number on the way in.  The song loops unless --once.
+--sample makes voice VOICE of this song's group a new instrument from a WAV
+(8 or 16 bit; stereo is mixed down).  `key` is the MIDI note the recording
+sounds (60); `loop` is the frame it repeats from while a note is held.
+export writes the notes, programs, volume, pan, bend and tempo of one pass
+(a loop is not repeated); percussion tracks go to channel 10.
 
 Kept: notes, velocity, program, volume, pan, pitch bend, tempo.  Slots 0..49
 are music (script `bgm` takes the slot); an unused one there needs --voices.
@@ -16,6 +24,7 @@ are music (script `bgm` takes the slot); an unused one there needs --voices.
 import os
 import struct
 import sys
+import wave
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -191,7 +200,179 @@ def group_of(rom, song):
     return audio.voice_group(rom, header['voicegroup'])
 
 
-def add_song(builder, path, slot, voices=None, mapping=None, loop=True):
+def read_wav(path):
+    """(rate, signed 8-bit mono bytes)."""
+    try:
+        with wave.open(path, 'rb') as w:
+            channels, width, rate, count = w.getparams()[:4]
+            raw = w.readframes(count)
+    except (wave.Error, EOFError) as e:
+        raise ValueError('%s: %s' % (path, e))
+    if width not in (1, 2):
+        raise ValueError('%s: 8 or 16 bit only' % path)
+    if width == 1:
+        values = [b - 128 for b in raw]
+    else:                               # keep the high byte
+        values = [b - 256 if b > 127 else b for b in raw[1::2]]
+    frames = [sum(values[i:i + channels]) // channels
+              for i in range(0, len(values), channels)]
+    if not frames:
+        raise ValueError('%s holds no sound' % path)
+    return rate, bytes(v & 0xFF for v in frames)
+
+
+def add_sample(builder, path, key=60, loop=None):
+    """A PCM sample in free space.  Returns its address."""
+    rate, data = read_wav(path)
+    if not 0 <= key <= 127:
+        raise ValueError('key: 0..127')
+    if loop is not None and not 0 <= loop < len(data):
+        raise ValueError('loop: %s has frames 0..%d' % (path, len(data) - 1))
+    # the field is the rate (x 1024) that sounds at key 60
+    pitch = round(rate * 1024 * 2 ** ((60 - key) / 12))
+    after = data[loop or 0:][:1] if loop is not None else b'\0'
+    head = struct.pack('<4I', 0 if loop is None else 0x40000000, pitch,
+                       loop or 0, len(data))
+    return builder.alloc(head + data + after)     # one frame for the mixer
+
+
+def add_instruments(builder, group, samples):
+    """A copy of voice group `group` with {voice: (path, key, loop)} made
+    into new instruments.  Returns its address."""
+    o = group - B
+    voices = bytearray(builder.src[o:o + audio.VOICES * audio.VOICE_REC])
+    for n, (path, key, loop) in sorted(samples.items()):
+        if not 0 <= n < audio.VOICES:
+            raise ValueError('voices are 0..%d' % (audio.VOICES - 1))
+        # PCM, then attack, decay, sustain, release
+        voices[n * 12:n * 12 + 12] = struct.pack(
+            '<4BI4B', 0, 60, 0, 0, add_sample(builder, path, key, loop),
+            255, 0, 255, 165)
+    return builder.alloc(bytes(voices))
+
+
+def _play(rom, start):
+    """The events of one pass of a track, patterns and repeats followed."""
+    listed = {}
+
+    def run(at):
+        if at not in listed:
+            for where, name, args in T.events(rom, at):
+                listed[where] = name, args
+        return listed
+
+    order, at, back, repeats = [], start, [], {}
+    run(start)
+    steps = sorted(listed)
+    while True:
+        if at not in listed:
+            run(at)
+            steps = sorted(listed)
+        name, args = listed[at]
+        following = steps[steps.index(at) + 1] if at != steps[-1] else None
+        if name in ('end', 'goto'):
+            return order
+        if name == 'call':
+            back.append(following)
+            at = args[0]
+        elif name == 'return' and back:
+            at = back.pop()
+        elif name == 'repeat' and repeats.get(at, 1) < args[0]:
+            repeats[at] = repeats.get(at, 1) + 1
+            at = args[1]
+        else:
+            if name not in ('return', 'repeat'):
+                order.append((name, args))
+            at = following
+        if len(order) > 200000 or at is None:
+            raise ValueError('the track at 0x%08X does not end' % start)
+
+
+def _midi_varlen(n):
+    out = [n & 0x7F]
+    while n >= 0x80:
+        n >>= 7
+        out.insert(0, n & 0x7F | 0x80)
+    return bytes(out)
+
+
+def export_song(rom, song, path):
+    """Write one pass of `song` as a MIDI file.  Returns the track count."""
+    header = audio.songs(rom)[song]['header']
+    group = group_of(rom, song)
+    drums = {v['slot'] for v in group['voices']
+             if v['type'] == audio.PERCUSSION}
+    chunks, free = [], [c for c in range(16) if c != DRUMS]
+    tracks = [_play(rom, start) for start in header['track']]
+    if not any(n == 'voice' and a and a[0] in drums
+               for played in tracks for n, a in played):
+        free.append(DRUMS)              # a 16th melodic track may take it
+    for played in tracks:
+        first = next((a[0] for n, a in played if n == 'voice' and a), None)
+        if not any(n in ('note', 'tie') for n, _ in played):
+            ch = 0                      # silent: only its tempo matters
+            played = [e for e in played if e[0] in ('wait', 'tempo')]
+        elif first in drums:
+            ch = DRUMS
+        else:
+            if not free:
+                raise ValueError('more than 15 melodic tracks')
+            ch = free.pop(0)
+        events, clock, shift = [], 0, 0
+        key, velocity, ties = 60, 100, {}
+        for name, args in played:
+            if name == 'wait':
+                clock += args[0]
+            elif name in ('note', 'tie'):
+                rest = args[1:] if name == 'note' else args
+                key = rest[0] if rest else key
+                velocity = rest[1] if len(rest) > 1 else velocity
+                sound = key + shift & 0x7F
+                events.append((clock, 1, bytes([0x90 | ch, sound,
+                                                velocity or 1])))
+                if name == 'tie':
+                    ties[key] = sound
+                else:
+                    length = args[0] + (rest[2] if len(rest) > 2 else 0)
+                    events.append((clock + max(1, length), 0,
+                                   bytes([0x80 | ch, sound, 0])))
+            elif name == 'note_off':
+                key = args[0] if args else key
+                if key in ties:
+                    events.append((clock, 0, bytes([0x80 | ch,
+                                                    ties.pop(key), 0])))
+            elif not args:
+                continue
+            elif name == 'keyshift':
+                shift = args[0] - 256 if args[0] > 127 else args[0]
+            elif name == 'tempo':
+                usec = round(30000000 / max(1, args[0]))
+                events.append((clock, 0, b'\xff\x51\x03'
+                               + usec.to_bytes(3, 'big')))
+            elif name == 'voice':
+                if ch != DRUMS:
+                    events.append((clock, 0, bytes([0xC0 | ch, args[0]])))
+            elif name in ('volume', 'pan'):
+                events.append((clock, 0, bytes(
+                    [0xB0 | ch, 7 if name == 'volume' else 10, args[0]])))
+            elif name == 'bend':
+                events.append((clock, 0, bytes([0xE0 | ch, 0, args[0]])))
+        for held in ties.values():
+            events.append((clock, 0, bytes([0x80 | ch, held, 0])))
+        out, now = bytearray(), 0
+        for at, _, body in sorted(events, key=lambda e: (e[0], e[1])):
+            out += _midi_varlen(at - now) + body
+            now = at
+        out += _midi_varlen(max(0, clock - now)) + b'\xff\x2f\x00'
+        chunks.append(struct.pack('>4sI', b'MTrk', len(out)) + bytes(out))
+    with open(path, 'wb') as f:
+        f.write(struct.pack('>4sIHHH', b'MThd', 6, 1, len(chunks), TICKS)
+                + b''.join(chunks))
+    return len(chunks)
+
+
+def add_song(builder, path, slot, voices=None, mapping=None, loop=True,
+             samples=None):
     """Write `path` into `slot`.  Returns the number of tracks."""
     rom = builder.src
     if not 0 <= slot < audio.SONG_COUNT:
@@ -205,6 +386,8 @@ def add_song(builder, path, slot, voices=None, mapping=None, loop=True):
                          % slot)
     group = group_of(rom, slot if voices is None else voices)
     usable = {v['slot']: v['type'] for v in group['voices']}
+    for n in samples or ():
+        usable[n] = audio.PCM[0]
     channels, tempos, length = parts(path)
     limit = MAX_TRACKS[entry['player']]
     if len(channels) > limit:
@@ -214,7 +397,8 @@ def add_song(builder, path, slot, voices=None, mapping=None, loop=True):
                   if k == audio.PERCUSSION), None)
     encoded = []
     for index, (ch, events) in enumerate(channels.items()):
-        if ch == DRUMS:
+        # all 16 channels in use and no drums to play: 10 is one more part
+        if ch == DRUMS and not (drums is None and len(channels) == 16):
             if drums is None:
                 raise ValueError('that voice group has no percussion voice')
             events = [e for e in events if e[2] != 'voice']
@@ -244,7 +428,8 @@ def add_song(builder, path, slot, voices=None, mapping=None, loop=True):
     header = builder.alloc(struct.pack(
         '<4BI%dI' % len(pointers), len(pointers), 0,
         old['priority'] if old else 0, old['reverb'] if old else 0,
-        group['addr'], *pointers))
+        add_instruments(builder, group['addr'], samples) if samples
+        else group['addr'], *pointers))
     builder.set_u32(audio.SONG_TABLE + 8 * slot, header)
     builder.log.append(('song', slot, header, len(pointers)))
     return len(pointers)
@@ -261,7 +446,8 @@ def used_voices(rom, song):
 
 
 def main(argv):
-    options = {'--voices': None, '--map': {}, '--once': False}
+    options = {'--voices': None, '--map': {}, '--once': False,
+               '--sample': {}}
     words = []
     args = iter(argv)
     for a in args:
@@ -269,13 +455,23 @@ def main(argv):
             options[a] = True
         elif a == '--voices':
             options[a] = int(next(args))
+        elif a == '--sample':
+            voice, spec = next(args).split('=', 1)
+            parts_ = spec.split(',')
+            extra = dict(p.split('=') for p in parts_[1:])
+            if set(extra) - {'key', 'loop'}:
+                raise SystemExit('--sample takes key= and loop=')
+            options[a][int(voice)] = (
+                parts_[0], int(extra.get('key', 60)),
+                int(extra['loop']) if 'loop' in extra else None)
         elif a == '--map':
             old, new = next(args).split('=')
             options[a][int(old)] = int(new)
         else:
             words.append(a)
     ok = (len(words) == 3 and words[1] == 'voices') or \
-        (len(words) == 5 and words[1] == 'import')
+        (len(words) == 5 and words[1] == 'import') or \
+        (len(words) == 4 and words[1] == 'export')
     if not ok:
         print(__doc__)
         return 2
@@ -286,13 +482,17 @@ def main(argv):
             for n, kind in used_voices(rom, int(words[2])):
                 print('%3d  %s' % (n, kind))
             return 0
+        if words[1] == 'export':
+            n = export_song(rom, int(words[2]), words[3])
+            print('%d track(s) -> %s' % (n, words[3]))
+            return 0
         mid, slot, out = words[2], int(words[3]), words[4]
         if os.path.exists(out) and os.path.samefile(out, words[0]):
             raise SystemExit('refusing to write over the source ROM')
         builder = RomBuilder(rom)
         n = add_song(builder, mid, slot, options['--voices'], options['--map'],
-                     not options['--once'])
-    except ValueError as e:
+                     not options['--once'], options['--sample'])
+    except (ValueError, OSError) as e:
         raise SystemExit(str(e))
     with open(out, 'wb') as f:
         f.write(builder.result())

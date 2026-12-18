@@ -58,7 +58,7 @@ FIELDS = (
        _u16('reward_card1', 0x26), _u16('reward_card2', 0x28),
        _u8('exp_clan', 0x2A)]
     + [_u8('exp_' + s, 0x2B + i) for i, s in enumerate(CLAN_SKILLS)]
-    + [_u8('gil', 0x33, 0xFF * 200, scale=200), _u8('unk_34', 0x34),
+    + [_u8('gil', 0x33, 0xFF * 200, scale=200), _u8('ap', 0x34, 0xFF * 10, scale=10),
        _u8('recruit_pool', 0x35), _u8('need_item1', 0x36), _u8('need_item2', 0x37),
        _bits('need_skill', 0x38, 0, 4), _bits('need_skill_level', 0x38, 4, 7),
        _bits('need_job', 0x38, 11, 6), _bits('bonus_skill', 0x38, 17, 4),

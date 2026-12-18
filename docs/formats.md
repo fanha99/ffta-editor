@@ -50,14 +50,10 @@ Graphics:
 
 Text and script:
 
-- no write path for the lines inside bank 61
-  ([text](formats/text.md#bank-61-lines-of-the-generic-battles))
 - script opcodes `0x1D`, `0x30`, `0x51` ([scripts](formats/scripts.md))
 
 Audio:
 
-- no writer for track events: they decode (`tools/tracks.py`), but there is
-  no MIDI and no way to add a song
 - which of the 186 dead song slots were ever songs. The live ones fall in
   bands by player, and the dead ones fall in nine runs (`50..99`, `169..199`,
   `512..599` and six shorter), so a dead slot is not random - but nothing

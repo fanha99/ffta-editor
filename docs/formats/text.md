@@ -76,6 +76,14 @@ odd). The largest offset in a bank that decodes cleanly is `0x4104`.
 
 The dump holds the story and config messages and the generic-battle lines.
 
+### A third archive, not read
+
+`0x084B83A0` is a u16 offset table (ending `0xFFFF`) of messages in the same
+shape, passed to `func_08013E9C` from `0x08013D86`..`0x08013E7E`. More such
+text lies up to `0x084DFFB9` (clan members' farewells among it); no tool dumps
+it. Open: where the other tables start and who indexes them. A dump made by
+address, `assets/text/dialogue_raw.json`, holds 104 lines found nowhere else.
+
 ### Sixteen glyph banks, not two
 
 All of `0x80..0x8F` lead a glyph; 378 distinct glyphs are in use, banks 0..12.

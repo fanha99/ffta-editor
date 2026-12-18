@@ -9,8 +9,9 @@
 `import` puts edited pixels back where the tiles are.  A picture keeps its size
 and layout.  A tile that other frames or sets also use changes for them too.
 
-`clone` fills an empty set (112, 117, 186) with a copy of DONOR redrawn from
-DIR, the edited `export DONOR DIR`: every pose, sizes as the donor's.
+`clone` fills an empty set with a copy of DONOR redrawn from DIR, the edited
+`export DONOR DIR`: every pose, sizes as the donor's.  Empty sets are 112, 117,
+186 and then 248..255, the new ones taken in that order.
 `new_set()` (used by demo/make.py) builds a set from four pictures only.  Formats: docs/formats/graphics.md.
 """
 import os
@@ -22,8 +23,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sprites as sp
 from screens_gba import read_indexed, write_indexed
 
+INDEX_TABLE = 0x08390E44
+
 B = 0x08000000
 EMPTY_SETS = (112, 117, 186)
+SHIPPED, MAX_SETS = 248, 256            # one screen keeps a set in a byte
+# the other two per-set u16 tables: VRAM tiles, and the small picture
+SIZE_TABLE, SIZE_PTRS = 0x08391224, (0x08021060,)
+ICON_TABLE, ICON_PTRS = 0x08393F0C, (0x08087BD4, 0x08087C54, 0x08087D8C)
 PICTURE_W, PICTURE_H = 16, 32           # 8 tiles: no more than the game's own
 FRONT, BACK, FRONT2, BACK2 = range(4)
 
@@ -123,13 +130,35 @@ def tiles_of(rows):
                  for y in range(8) for x in range(0, 8, 2))
 
 
+def _extend(builder):
+    """Move the three per-set tables to free space, MAX_SETS long (once)."""
+    if builder.u32(sp.SPRITE_INDEX_PTR) != INDEX_TABLE:
+        return
+    spare = MAX_SETS - SHIPPED
+    for table, literals, data in (
+            (INDEX_TABLE, (sp.SPRITE_INDEX_PTR,),
+             bytes(builder.buf[INDEX_TABLE - B:][:4 * SHIPPED])
+             + bytes(4 * spare)),
+            (SIZE_TABLE, SIZE_PTRS,
+             bytes(builder.buf[SIZE_TABLE - B:][:2 * SHIPPED])
+             + struct.pack('<H', 16) * spare),
+            # read past its end by the game already: keep what it sees
+            (ICON_TABLE, ICON_PTRS,
+             bytes(builder.buf[ICON_TABLE - B:][:2 * MAX_SETS]))):
+        address = builder.alloc(data)
+        for literal in literals:
+            builder.repoint(literal, address, expect=table)
+
+
 def _install(builder, number, donor, place):
     """Give empty set `number` a copy of `donor`'s actions and frame records;
     place(action, frame, count, record) returns the frame's (tiles, oam)."""
-    if number not in EMPTY_SETS:
-        raise ValueError('set %d is in use; free ones: %s'
-                         % (number, ', '.join(map(str, EMPTY_SETS))))
     rom = builder.src
+    count = len(sp.sprite_sets(builder.buf, sp.bases(builder.buf)))
+    free = EMPTY_SETS + ((count,) if count < MAX_SETS else ())
+    if number not in free:
+        raise ValueError('set %d is not free; free now: %s'
+                         % (number, ', '.join(map(str, free))))
     b = sp.bases(rom)
     donor_set = sp.sprite_sets(rom, b)[donor]
     table = bytearray(rom[donor_set['addr'] - B:]
@@ -146,9 +175,13 @@ def _install(builder, number, donor, place):
             struct.pack_into('<II', block, rec,
                              *place(a, f, count, anim + rec))
         struct.pack_into('<I', table, 12 * a, builder.alloc(bytes(block)))
-    index = builder.u32(sp.SPRITE_INDEX_PTR)
     table += b'\xFF' * 12                          # where sprites.py stops
-    builder.set_u32(index + 4 * number, builder.alloc(bytes(table)))
+    address = builder.alloc(bytes(table))
+    _extend(builder)
+    builder.set_u32(builder.u32(sp.SPRITE_INDEX_PTR) + 4 * number, address)
+    for literal in SIZE_PTRS[0], ICON_PTRS[0]:     # as big as the donor
+        t = builder.u32(literal)
+        builder.set_u16(t + 2 * number, builder.u16(t + 2 * donor))
 
 
 def new_set(builder, number, donor, four):

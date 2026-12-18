@@ -29,7 +29,6 @@ t.check('the five recruit missions draw from the five character pools',
         pools == {0x179: 150, 0x17B: 152, 0x17C: 154, 0x17E: 158,
                   0x190: 156}, pools)
 
-BY = scriptasm.BY_NAME
 
 text = scriptasm.dump_archive(rom)
 who = sorted({int(line.split()[2]) for line in text.splitlines()
@@ -69,12 +68,6 @@ uses = {i for i in range(1, 256)
 t.check('each block of bank 61 belongs to a battle entry that uses the bank',
         have and have <= uses and len(uses - have) == 2,
         (len(have), len(uses), sorted(have - uses)[:5]))
-
-# ---- renamed opcodes keep their old names
-t.check('old opcode names still assemble',
-        all(BY[o] == BY[n] for o, n in (('ui_62', 'picture'),
-                                        ('unit_result', 'recruit'),
-                                        ('set_state_a4', 'auto_advance'))))
 
 if '--boot' in sys.argv:
     import subprocess

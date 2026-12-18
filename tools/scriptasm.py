@@ -187,29 +187,6 @@ OPERANDS = {
 WIDTH = {'u8': 1, 'i8': 1, 'i16': 2, 'u16': 2, 'map': 1, 'keep': 1, 'ff': 1, 'nib': 1}
 
 BY_NAME = {name: op for op, (name, _) in OPERANDS.items()}
-BY_NAME['jump'] = 0x00      # what spawn_as was called in older dumps
-# names used before the opcode was understood; older dumps still assemble
-for _old, _new in (
-        ('brightness_default', 'fade_default'),
-        ('actor_sprite_value', 'actor_blend'),
-        ('scene_state_12', 'leave_scene'),
-        ('set_state_a4', 'auto_advance'),
-        ('message_advance', 'to_title'),
-        ('actor_task_2c', 'actor_palette_set'),
-        ('unit_result', 'recruit'),
-        ('decompress', 'restore_screen'),
-        ('units_refresh', 'units_pose'),
-        ('task_50', 'mission_banner'),
-        ('layer_effect', 'shake'),
-        ('layer_effect_off', 'shake_off'),
-        ('ui_5c', 'gate'),
-        ('set_state_a6', 'entrance_tile'),
-        ('ui_5e', 'judge_entrance'),
-        ('ui_5f', 'vanish'),
-        ('ui_60', 'wait_key'),
-        ('ui_62', 'picture'),
-):
-    BY_NAME[_old] = BY_NAME[_new]
 
 
 def lengths(rom):

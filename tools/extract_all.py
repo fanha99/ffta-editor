@@ -82,7 +82,7 @@ def main(rom_path):
     for d in ('terrain', 'tiles', 'palettes', 'blobs', 'maps', 'text'):
         os.makedirs(f'assets/{d}', exist_ok=True)
 
-    stage(2, "terrain grids  (unknown_10 -> LZ77 -> scatter -> 16x16 cells)")
+    stage(2, "terrain grids  (terrain_offset -> LZ77 -> scatter -> 16x16 cells)")
     flags_seen = set()
     n = 0
     for i in range(COUNT):
@@ -328,8 +328,9 @@ def main(rom_path):
     stage(11, "text codec: dialogue out and back again")
     from dialogue import editable, encode
     import textcodec as tc
-    recs = editable(rom)
-    check("messages the codec will rewrite", len(recs), 2881)
+    # the figures below are for the archives; dump() adds the battle lines
+    recs = [e for e in editable(rom) if e['archive'] != 'battle']
+    check("messages the codec will rewrite", len(recs), 2874)
     check("messages that do not re-encode to their own bytes",
           sum(1 for e in recs
               if encode(e['text'], 0) != e['payload'][:e['used']]), 0)
@@ -341,7 +342,7 @@ def main(rom_path):
                 if any(t[0] == 'glyph' for t in e['tokens'])
                 and all(t[1] in tc.CHARS
                         for t in e['tokens'] if t[0] == 'glyph'))
-    check("messages whose every glyph has a name", named, 2302)
+    check("messages whose every glyph has a name", named, 2296)
     os.makedirs("assets/text", exist_ok=True)
     from dialogue import dump as dump_dialogue
     dump_dialogue(rom, "assets/text/dialogue.txt")
@@ -781,7 +782,7 @@ def main(rom_path):
                           (26, 'laws.py', 'laws and law cards')):
         stage(n, what)
         run = subprocess.run(
-            [sys.executable, os.path.join('tools', tool), rom_path],
+            [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), tool), rom_path],
             capture_output=True, text=True)
         check("%s exit code" % tool, run.returncode, 0)
 

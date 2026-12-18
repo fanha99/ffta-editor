@@ -142,8 +142,8 @@ special units 86 and 87, portraits 86 and 102, sprite sets 112 and 117.
 ## One build of every edit
 
 `tools/campaign.py rom campaign.json out` runs every write tool on one
-`RomBuilder` (keys: README, "Building a campaign"). Order: stats, laws, world
-map, battles, dialogue, scripts, portraits, screens, maps, encounter maps, new
+`RomBuilder` (keys: README, "Building a campaign"). Order: sprites, stats,
+laws, world map, AI, spells, battles, dialogue, scripts, portraits, screens, maps, encounter maps, new
 battles: in-place edits come before the steps that move a table, so the moved
 table carries them.
 

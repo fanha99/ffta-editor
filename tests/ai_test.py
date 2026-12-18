@@ -62,6 +62,27 @@ def main():
             and after_gates[0x080C37FE]['chance'] == 101
             and len(after_gates) == 83)
 
+    status, checks = ai.readers(rom), ai.read_checks(rom)
+    t.check('a reader for every named status bit but Controlled',
+            set(status) == {n for row in ai.STATUS for n in row
+                            if n and n != 'Controlled'}, len(status))
+    t.check('the calls decode and encode the same',
+            all(ai._call(at, ai._call_target(rom, at))
+                == rom[at - B:at - B + 4] for at in checks))
+    frog = min(at for at, c in checks.items()
+               if c['status'] == 'Frog' and c['wants'] == 'without')
+    ai.dump(rom, d)
+    rewrite(os.path.join(d, 'ai_checks.tsv'), 'check',
+            {'0x%08X' % frog: {'status': 'Poison'}})
+    b = RomBuilder(rom)
+    n = ai.apply(b, d)
+    out = b.result()
+    t.check('retargeting one test changes one call',
+            n == 1 and set(t.diff_offsets(rom, out[:len(rom)]))
+            <= set(range(frog - B, frog - B + 4))
+            and ai.read_checks(out)[frog]['status'] == 'Poison'
+            and ai.read_checks(out)[frog]['wants'] == 'without')
+
     def refused(label, name, key, ident, edit):
         ai.dump(rom, d)
         rewrite(os.path.join(d, name), key, {ident: edit})
@@ -77,6 +98,10 @@ def main():
             {'chance': '0'})
     refused('a chance over 101', 'ai_gates.tsv', 'gate', '0x080C37FE',
             {'chance': '102'})
+    refused('a status with no test', 'ai_checks.tsv', 'check',
+            '0x%08X' % frog, {'status': 'Hungry'})
+    refused('an address that is no test', 'ai_checks.tsv', 'check',
+            '0x%08X' % frog, {'check': '0x080C3800'})
     refused('an address that is no roll', 'ai_gates.tsv', 'gate',
             '0x080C37FE', {'gate': '0x080C3800'})
 

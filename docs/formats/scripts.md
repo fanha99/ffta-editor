@@ -129,7 +129,7 @@ load) or the game freezes. The rebuild pads with `0xFF`.
 
 ### The 114 opcodes
 
-The names `scriptasm` writes (names used before 2026-12-18 still assemble).
+The names `scriptasm` writes.
 Evidence: **screen** (21) seen in the emulator; **handler** (90) read from the
 handler; **unclear** (3) handler read, purpose unknown. Operand types: `nib` is
 two 4-bit values written `x/y`; `keep` is a byte where 0xFF means unchanged;

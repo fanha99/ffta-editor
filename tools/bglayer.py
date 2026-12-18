@@ -57,7 +57,7 @@ def composite(buf, res):
 def layer_buffer(rom, index, depth=0):
     """Build the 0x4000 BG tilemap buffer (data_020091A0) for a map.
 
-    Only unknown_04 feeds it.  unknown_08 goes to a different buffer
+    Only arrangement_offset feeds it.  clipping_offset goes to a different buffer
     (data_0200D1A0, via func_0801EFB0) and must NOT be composited here.
     """
     buf = bytearray(BUF)

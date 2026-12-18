@@ -243,7 +243,7 @@ next one starts. Field boundaries come from the getter `func_080CE4DC`
 | +0x26, +0x28 | reward law cards, 0xFF at random | `080CFCD0` |
 | +0x2A, +0x2B..0x32 | experience for the clan level, then Combat, Magic, Smithing, Craft, Appraise, Gather, Negotiate, Track | `0x08046204` |
 | +0x33 | gil reward / 200 | `0x08047890` |
-| +0x34 | a second reward, scaled by the same kind of bonus; unit unknown | `0x080478F8` |
+| +0x34 | AP reward / 10, with its percentage bonus; added to each ability the unit is learning from its equipment | `0x080478F8`, `0x08049064` |
 | +0x35 | recruit pool: who may join on completion (150 Ezel, 152 Babus, 154 Ritz, 158 Cid); 0 none | `080D241C` |
 | +0x36, +0x37 | required mission items: item id is 375 + value | `080CEECC` |
 | +0x38 bits 0..10 | required clan skill (1..8) and level | `080CEECC`, `0805DF94` |

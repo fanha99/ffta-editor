@@ -62,12 +62,14 @@ python tools/ai.py        "path/to/rom.gba" dump  assets/ai
 python tools/ai.py        "path/to/rom.gba" apply assets/ai build/mod.gba
 python tools/spells.py    dump  "path/to/rom.gba" assets/spells
 python tools/spells.py    apply "path/to/rom.gba" assets/spells build/mod.gba
+python tools/midisong.py  "path/to/rom.gba" export 24 build/song.mid
+python tools/midisong.py  "path/to/rom.gba" import build/song.mid 24 build/mod.gba --sample 0=voice.wav
 python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
 `stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
 rewards and clan skill gifts. `ai.py` changes when the computer picks an ability
-for one of its effects; `spells.py` recolours spell animations (which animation
+for one of its effects; `spells.py` recolours spell animations and redraws their tiles (which animation
 an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
 generic battles as `[battle entry:line]`; a new battle's entry has none until
 you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
@@ -246,7 +248,7 @@ the ROM each fact came from.
 | `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
 | `specials.py` | the special-unit table (read; `stats.py` writes it) |
 | `midisong.py` | **write side** - a MIDI file into a song slot, with the game's instruments |
-| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in an empty slot (`clone` keeps every pose) |
+| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in one of 11 empty slots (`clone` keeps every pose) |
 | `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
 | `tracks.py` | MP2K track events of any song (read only) |
 | `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
@@ -256,8 +258,8 @@ the ROM each fact came from.
 | `tests/script_roundtrip.py` | **write side** - proves the assembler over every extent |
 | `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
 | `literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
-| `ai.py` | the AI's rule and dice rolls per effect; `dump` / `apply` |
-| `spells.py` | spell animations and their palettes; `dump` / `apply` |
+| `ai.py` | the AI's rule, dice rolls and status tests per effect; `dump` / `apply` |
+| `spells.py` | spell animations, their palettes and tiles; `dump` / `apply` |
 | `laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
 | `worldmap.py` | world map tables; `dump` / `apply` |
 | `battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |

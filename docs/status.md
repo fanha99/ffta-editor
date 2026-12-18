@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-18. **You can rewrite the game, add a map, and add a battle
+Last updated 2026-12-19. **You can rewrite the game, add a map, and add a battle
 mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. Nothing is
 tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 
@@ -28,12 +28,12 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
-| AI rules per effect | give an effect another's rule, change the 85 dice rolls (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Spell colours | recolour the palettes of spell animations (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| Unit sprite writing | edit a set's pixels as PNG; new set in one of 3 empty slots, from 4 pictures or a clone with every pose (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
+| AI rules per effect | give an effect another's rule, change the 85 dice rolls and the status 67 tests read (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures or a clone with every pose (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
 | Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
-| Audio | MIDI into a song slot, with the game's instruments (player runs it, not heard); 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
+| Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one, not heard); 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create; set places, flags, finished missions, jump to a story mission (pub offer booted) | `savefile.py` | [save](formats/save.md) |
 
 ## To do
@@ -42,11 +42,12 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Write sprites and tiles | 3 new sets at most (set 248 not drawn); new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
-| Spell tiles and motion | only colours are written; motion is code, one routine per family | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| What each AI rule checks | 66 bodies of code; only their dice rolls and reuse are editable | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| New instruments | songs use the game's voices; no sample import, no MIDI export | [audio](formats/audio.md#writing-a-song) |
+| Write sprites and tiles | new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
+| Third dialogue archive | 0x084B83A0 onwards is not read or written | [text](formats/text.md#a-third-archive-not-read) |
+| Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| Hearing the audio | nothing written has been listened to | [audio](formats/audio.md#writing-a-song) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter
-+0x23, mission bit fields, and the unit of the second mission reward
++0x23 and mission bit fields
 ([battles](formats/battles.md), [game data](formats/game-data.md)).

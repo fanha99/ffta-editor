@@ -49,6 +49,7 @@ from missions import STRIDE as MISSION_STRIDE
 from specials import END as SPECIAL_END, FIRST as SPECIAL_FIRST, LITERALS
 from specials import MAX_INDEX, PORTRAIT_PALETTES, REC as SPECIAL_STRIDE
 from specials import TABLE as SPECIAL, read_names
+from sprites import bases, sprite_sets
 from text import decode, pointer_table
 
 
@@ -68,7 +69,7 @@ ELEMENTS = ['fire', 'wind', 'earth', 'water', 'ice', 'lightning', 'holy',
             'dark']
 
 JOB_FIELDS = (
-    [u8('race', 0x04, 0, 23), u16('sprite', 0x07, 247), u8('portrait', 0x0D),
+    [u8('race', 0x04, 0, 23), u16('sprite', 0x07, 255), u8('portrait', 0x0D),
      u8('command_set', 0x10), u8('innate_element', 0x11, 0, 8)]
     # 0 weak, 1 normal, 2 and 3 stronger
     + [bits('resist_' + e, 0x12, 3 + 3 * i, 3, 3)
@@ -130,8 +131,8 @@ CLAN_GIFT_FIELDS = ([u16('item', 1, 375 + 255), u8('count', 3, 0, 99)]
 SPECIAL_FIELDS = [
     u8('name_id', 0x00, 0, 106), u8('job', 0x01, 0, JOB_COUNT - 1),
     u8('start_job', 0x02, 0, JOB_COUNT - 1),
-    u8('second_job', 0x03, 0, JOB_COUNT - 1), u16('sprite', 0x04, 247),
-    u16('water_sprite', 0x06, 247), bits('palette_bank', 0x08, 0, 4),
+    u8('second_job', 0x03, 0, JOB_COUNT - 1), u16('sprite', 0x04, 255),
+    u16('water_sprite', 0x06, 255), bits('palette_bank', 0x08, 0, 4),
     bits('custom_palette', 0x08, 4, 8),
     bits('enemy_palette_bank', 0x08, 12, 4), u8('enemy_custom_palette', 0x0A),
     u8('portrait', 0x0B, 0, 102),
@@ -222,6 +223,11 @@ def edit(builder, table, index, **values):
         # range-checked against what we believe the field may be
         if read_field(rec, known[name]) != value:
             write_field(rec, 0, known[name], value)
+            if name in ('sprite', 'water_sprite') and value >= 248 \
+                    and value >= len(sprite_sets(builder.buf,
+                                                 bases(builder.buf))):
+                raise ValueError('%s: there is no sprite set %d; make it '
+                                 'first (spritewrite.py)' % (name, value))
             builder.log.append(('stat', table, index, name, value))
             changed += 1
     if changed:

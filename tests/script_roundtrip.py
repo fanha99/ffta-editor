@@ -58,8 +58,6 @@ def main(path):
     check('named opcodes', len(sa.OPERANDS), 114)
     check('and no two share a name',
           len({n for n, _ in sa.OPERANDS.values()}), 114)
-    check('an old dump\'s jump is still understood',
-          sa.loads('jump 5 0', lens), sa.loads('spawn_as 5 0', lens))
     check('signed byte operands go round',
           sa.dumps(sa.loads('slide_to 1 -1 -128 0 512', lens), lens),
           '0000: slide_to 1 -1 -128 0 512')

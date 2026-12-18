@@ -48,7 +48,7 @@ Facts that add to ours:
 | Claim | Against the ROM |
 |---|---|
 | mission +0x0E days to finish once accepted; they give 6 bits (11..16) | holds, but the getter reads 8 bits (11..18); merged into [game data](../formats/game-data.md) |
-| mission +0x34 = AP reward / 10 (our "unit unknown") | `0x080478F8` scales it like gil; the unit is not confirmed |
+| mission +0x34 = AP reward / 10 (our "unit unknown") | holds: `0x08049064` adds it to ability AP; merged into [game data](../formats/game-data.md) |
 | `0x08563A70` byte +0 = world-map symbol, +1 = script trigger id | not checked; we read +0 as a location id |
 
 Wrong: "formations do not exist as a table". Our encounter records hold the

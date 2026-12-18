@@ -18,7 +18,7 @@ import newbattle
 import newbattle_test as nb
 import spells
 import worldmap_data_boot as wm
-from build import B, RomBuilder
+from build import ARENA, ARENA_END, B, RomBuilder
 
 FIRE, POTION_ABILITY = 24, 251
 FIRE_PALETTES = [0x088E9C0C, 0x088E9C14]
@@ -92,6 +92,65 @@ def static(rom):
             lambda rows: rows[0].update(c15='FFFFFF'))
 
 
+def tiles(rom):
+    found = spells.read_tiles(rom)
+    t.check('373 tile blocks, each unpacking to the size its entries load',
+            len(found) == spells.TILE_BLOCKS
+            and all(len(spells._stored(rom, b, x)[0])
+                    == x['pixels'] * x['bits'] // 8 for b, x in found.items()))
+    t.check('pixels pack back to the same bytes',
+            all(spells.pack_pixels(spells.unpack_pixels(
+                spells._stored(rom, b, x)[0], x['bits'], x['pixels']),
+                x['bits']) == bytes(spells._stored(rom, b, x)[0])
+                for b, x in found.items()))
+
+    def edit(block, change):
+        b = RomBuilder(rom)
+        rows = spells.read_picture(rom, block, found[block])
+        spells.write_picture(b, block, found[block], change(rows))
+        return b.result()
+
+    def one(rows):
+        rows[0][0] ^= 1
+        return rows
+
+    def noise(rows):
+        top = 1 << bits
+        return [[(x * 7 + y * 13 + x * y) % top for x in range(len(r))]
+                for y, r in enumerate(rows)]
+
+    kinds = {}
+    for block, x in sorted(found.items()):
+        kinds.setdefault((x['bits'], x['eight'], x['compressed']), block)
+    good = True
+    for (bits, _, _), block in kinds.items():
+        want = noise(spells.read_picture(rom, block, found[block]))
+        pixels = spells._unstrip(want, found[block]['pixels'])
+        out = edit(block, lambda rows: spells._strip(pixels))
+        again = spells.read_tiles(out)
+        moved = [x for x in again.values()
+                 if x['entries'] == found[block]['entries']]
+        address = [a for a, x in again.items()
+                   if x['entries'] == found[block]['entries']]
+        good = good and len(moved) == 1 and spells.read_picture(
+            out, address[0], moved[0]) == spells._strip(pixels)
+    t.check('every one of the %d formats takes a new picture and reads it back'
+            % len(kinds), good)
+
+    d = os.path.dirname(t.work('spells', 'tiles', 'x'))
+    spells.dump(rom, d)
+    b = RomBuilder(rom)
+    t.check('an unedited tile dump changes nothing',
+            spells.apply(b, d) == 0 and b.result()[:len(rom)] == rom)
+    block = next(a for a, x in sorted(found.items()) if x['compressed'])
+    out = edit(block, one)
+    end = block + 4 + spells._stored(rom, block, found[block])[1]
+    t.check('one pixel changes that block, its pointers or free space only',
+            all(block <= B + o < end or ARENA <= B + o < ARENA_END
+                or B + o - o % 4 in found[block]['holders']
+                for o in t.diff_offsets(rom, out[:len(rom)])))
+
+
 def keys():
     """newbattle_test's buttons to the first turn, then Action, Item, Potion
     on the actor."""
@@ -114,6 +173,20 @@ def boot(rom):
     for o in t.diff_offsets(rom, colours[:len(rom)]):
         turned[o] = colours[o]
 
+    # one builder for battle and tiles: both may take free space
+    b = newbattle.build(rom, spec)[0]
+    struct.pack_into('<H', b.buf,
+                     0x0855187C - B + 0x1C * POTION_ABILITY + 0x14, FIRE)
+    entries = spells.routine_entries(rom)
+    code = spells.read_animations(rom)[FIRE - 1]['code']
+    for block, x in spells.read_tiles(rom).items():
+        if x['entries'] & entries[code]:
+            rows = spells.read_picture(rom, block, x)
+            top = (1 << x['bits']) - 1
+            spells.write_picture(b, block, x, [[top - v if v else 0
+                                                for v in r] for r in rows])
+    drawn = b.result()
+
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('spells', 'run', 'x')))
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
@@ -126,18 +199,23 @@ def boot(rom):
             f.write(image)
         return name, game.frames(name, path, sav, keys(), [before, during])
 
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(3) as pool:
         shot = dict(pool.map(play, (('fire', bytes(base)),
-                                    ('turned', bytes(turned)))))
+                                    ('turned', bytes(turned)),
+                                    ('drawn', bytes(drawn)))))
     t.check('both runs are the same before the spell',
             shot['fire'][before] == shot['turned'][before])
     t.check('the burst is drawn in the new colours',
             shot['fire'][during] != shot['turned'][during])
+    t.check('and with other tiles the burst has another shape',
+            shot['fire'][before] == shot['drawn'][before]
+            and shot['fire'][during] != shot['drawn'][during])
 
 
 if __name__ == '__main__':
     rom = t.rom()
     static(rom)
+    tiles(rom)
     if '--boot' in sys.argv:
         boot(rom)
     t.finish()

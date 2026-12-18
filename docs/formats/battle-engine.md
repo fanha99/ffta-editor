@@ -75,12 +75,52 @@ either accepts the ability (`0x080C37B4`) or goes on to the next effect
 address itself, routine 14's the next-effect address.
 
 Most bodies first roll `rand() % 101 <= n` (`cmp r0, #n`): 85 rolls, n = 10
-when the target is the actor (`cmp sl, r8`) and 49 otherwise. What follows the
-roll, typically "target does not have the status yet", is in theirs.
+when the target is the actor (`cmp sl, r8`) and 49 otherwise.
 
-`tools/ai.py` writes both: a routine's table word (judged like another routine)
-and each roll's `n`. Checked by reading the edited image back; **not seen in a
-battle**.
+A status test is one `bl` to a reader of a status bit (`0x080CD8B4..0x080CDCA4`,
+one function per bit), so a test can be pointed at another status.
+
+`tools/ai.py` writes all three: a routine's table word (judged like another
+routine), each roll's `n`, and the status each of the 67 tests reads. Checked by
+reading the edited image back; **not seen in a battle**.
+
+### What each rule wants (ours, from the code; none checked in play)
+
+"Target" is the unit the move is aimed at. A rule that rolls must also pass.
+
+| Rules | Accepts when the target |
+|---|---|
+| 1 / 2 | passes `0x0812E368` and has CT >= 500 / <= 699 |
+| 3 | lacks any of Attack up, Magic up, Defense up, Resistance up |
+| 4, 6, 21 | forecast s16 +0xC > 0 (damage, inferred) |
+| 5, 18, 26, 39, 40, 44, 68, 81 | always |
+| 7 | u16 +0xD6 > 1 (judge points, inferred) |
+| 8 | has an ability with flag 2 and MP > 0 |
+| 9 | MP <= max MP / 3 |
+| 10, 12, 17, 19, 20, 27 | lacks Astra, Frog, Advice, Stop, Speed down, Berserk |
+| 11, 53, 54, 58, 79 | would end with other status words: the effects are tried on a copy |
+| 13, 23, 25, 36, 47, 57, 62 | **has** Frog, Disable, Immobilize, Blind, Petrify, Silence, Poison |
+| 15, 50, 59 | roll only |
+| 16 | is the actor and `0x080013C8` is non-zero; no roll |
+| 22, 24, 31, 32, 33, 35 | lacks Disable, Immobilize, Regen, Reflect, Auto-Life, Blind |
+| 28 | has Haste and no Stop, or no Haste and no Slow |
+| 29 | unless it has Disable, Immobilize, Blind, Berserk and 1 HP |
+| 30 | lacks any of Disable, Immobilize, Slow, Stop |
+| 37, 42, 45, 46, 51, 52 | lacks Mow Down penalty, Doom, Sleep, Petrify, Slow, Haste |
+| 38 | forecast s16 +0xC < 0 (healing, inferred) and HP <= max HP / 3; otherwise the whole ability is refused |
+| 41, 80 | lacks Charm or Confuse |
+| 43 | lacks any of Slow, Blind, Confuse, Silence, Frog, Poison, Sleep |
+| 48 | lacks Defense down or Resistance down |
+| 49 | wears an item of type 24..26 (equipment u16 +0x2A..) |
+| 55 | lacks Expert Guard and HP <= max HP / 3 |
+| 56, 60, 61, 69, 70, 71 | lacks Silence, Conceal, Poison, Attack down, Boost, Addle |
+| 63 | is not a zombie (+0x28 & 0x800) and `0x08131030` is 0 |
+| 64 | `0x08131030` is 1 |
+| 65, 66, 67 | `0x0812F0D8` > 0 |
+| 72, 73, 76, 77, 78, 82, 83 | lacks Defense down, Defense up, Magic down, Resistance down, Resistance up, Protect, Shell |
+| 75 | HP > 1 |
+| 92 | byte `0x02003C33` is set and `0x080C832C` is 0 |
+| 14 and the rest | never |
 
 ## Spell animations (ours)
 
@@ -99,7 +139,7 @@ Related spells share a routine, which picks a variant from the id (Fire
 |---|---|
 | 0, 1 | raw; compressed (`0x08141890`) |
 | 2 | palettes: {u8 n, -, -, -, ptr n x {ptr block, u8 bank row, u8 BG/OBJ, u8 first row, u8 rows}} |
-| 3 | tiles: ptr {ptr {u8 format, u8 flags, u16, data}, ...}; flags 2 = compressed |
+| 3 | tiles: ptr {ptr block, u8, u8, u8 VRAM base}; see below |
 | 4, 5 | fill from a tile pattern |
 
 A palette block is {u8 rows, u8 columns, u16 BGR555...}, uncompressed, copied to
@@ -108,4 +148,15 @@ and writes their colours (booted: Fire's colours turned, seen in a battle). Whic
 animations use a block comes from the pointers each routine names: per routine,
 not per variant. 46 of 224 routines name none.
 
-Open: tile pixels, motion (code), new animations.
+A tile block is {u8 bits, u8 flags, u16, data}. Flags: 1 = the tiles are 8bpp
+in VRAM (else 4bpp), 2 = data is BIOS LZ77. `bits` (1, 2, 3, 4 or 8) is the
+stored depth; a shallower block is widened while copying, adding a palette
+offset to the non-zero pixels. Pixels are packed low bits first. The entry's
+size is the VRAM bytes, so the pixel count is size x 2 (4bpp) or size (8bpp).
+
+`tools/spells.py` writes the 373 blocks as PNG strips of 8x8 tiles. A picture
+keeps its size and depth; a block that compresses longer moves to free space
+(booted: Fire with other tiles). The tile dump is greys: which palette row a
+block is drawn with is decided by code.
+
+Open: motion (code), new animations, more tiles per block.
