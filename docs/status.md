@@ -27,6 +27,8 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
+| AI rules per effect | give an effect another's rule, change the 85 dice rolls (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| Spell colours | recolour the palettes of spell animations (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | Unit sprite writing | edit a set's pixels as PNG; new set in one of 3 empty slots, from 4 pictures or a clone with every pose (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
 | Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
@@ -40,7 +42,8 @@ Roughly by how much each blocks a campaign.
 | What | Note | Details |
 |---|---|---|
 | Write sprites and tiles | 3 new sets at most (set 248 not drawn); new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
-| Spell animations; AI rules per effect | status bits, turn order and AI chance are known; the 92-case evaluator is code | [battle engine](formats/battle-engine.md) |
+| Spell tiles and motion | only colours are written; motion is code, one routine per family | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| What each AI rule checks | 66 bodies of code; only their dice rolls and reuse are editable | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Title menu entry | menu routine found, not decoded; the test scene takes over New Game instead | [code map](code-map.md) |
 | New instruments | songs use the game's voices; no sample import, no MIDI export | [audio](formats/audio.md#writing-a-song) |
 

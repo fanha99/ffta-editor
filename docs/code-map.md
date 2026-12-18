@@ -157,7 +157,9 @@ Details: [battle engine](formats/battle-engine.md).
 | `0812F1DC` | AI percent roll | read |
 | `08131C58` | clears duration counters whose status bit is off | read |
 | `080CDD1C`..`080CE380` | status bit setters | read |
-| `080C32C0` | AI ability evaluator, 92 cases | partly |
+| `080C32C0` | AI ability evaluator; jump table `080C3624` by effect routine | rolls read, bodies partly |
+| `080D3508` | starts a spell animation (table `083947D8`) | read |
+| `080D791C` | loads an animation's graphics, one 12-byte entry at a time | partly |
 
 ## Laws, judges, law cards
 

@@ -41,6 +41,8 @@ SUITES = {
     'specials': ('specials_test.py', []),
     'music': ('music_test.py', []),
     'progress': ('progress_test.py', []),
+    'spells': ('spells_test.py', []),
+    'ai': ('ai_test.py', []),
 }
 
 

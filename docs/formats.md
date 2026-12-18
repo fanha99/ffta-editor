@@ -22,7 +22,7 @@ claim by decoding the real ROM. Implementations in `tools/` are our own.
 | [Script engine](formats/scripts.md) | Cutscene scripts, the 114 opcodes, dialogue |
 | [Battles](formats/battles.md) | Unit placement, map choice, battle records |
 | [Game data](formats/game-data.md) | Jobs, abilities, items, missions, units, laws, world map, flags |
-| [Battle engine](formats/battle-engine.md) | Status bits and durations, turn order, enemy AI |
+| [Battle engine](formats/battle-engine.md) | Status bits and durations, turn order, enemy AI, spell animations |
 | [Graphics](formats/graphics.md) | Portraits, unit sprites, item icons, menu and title screens |
 | [Save file](formats/save.md) | Save layout and contents |
 | [Audio](formats/audio.md) | MP2K songs, voice groups, script audio ids |

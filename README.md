@@ -58,11 +58,17 @@ python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
 python tools/tracks.py    "path/to/rom.gba"
 python tools/stats.py     "path/to/rom.gba" dump  assets/stats
 python tools/stats.py     "path/to/rom.gba" apply assets/stats build/mod.gba
+python tools/ai.py        "path/to/rom.gba" dump  assets/ai
+python tools/ai.py        "path/to/rom.gba" apply assets/ai build/mod.gba
+python tools/spells.py    dump  "path/to/rom.gba" assets/spells
+python tools/spells.py    apply "path/to/rom.gba" assets/spells build/mod.gba
 python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
 `stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
-rewards and clan skill gifts. The dialogue dump includes the lines of the
+rewards and clan skill gifts. `ai.py` changes when the computer picks an ability
+for one of its effects; `spells.py` recolours spell animations (which animation
+an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
 generic battles as `[battle entry:line]`; a new battle's entry has none until
 you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
 
@@ -112,6 +118,7 @@ python tools/campaign.py "rom.gba" campaign.json out.gba     # or .bps, .ips
 
 ```json
 {"stats": "stats", "laws": "laws", "worldmap": "world", "battles": "battles",
+ "ai": "ai", "spells": "spells",
  "dialogue": "dialogue.txt", "scripts": "cutscenes.txt",
  "portraits": "portraits", "screens": "screens",
  "maps": ["mymap"], "encounter_maps": {"30": 163},
@@ -248,6 +255,8 @@ the ROM each fact came from.
 | `tests/script_roundtrip.py` | **write side** - proves the assembler over every extent |
 | `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
 | `literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
+| `ai.py` | the AI's rule and dice rolls per effect; `dump` / `apply` |
+| `spells.py` | spell animations and their palettes; `dump` / `apply` |
 | `laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
 | `worldmap.py` | world map tables; `dump` / `apply` |
 | `battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |

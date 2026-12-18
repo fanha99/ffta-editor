@@ -9,6 +9,8 @@ and every key is optional:
     {"stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
+     "ai": "ai",                   ai.py apply
+     "spells": "spells",           spells.py apply
      "battles": "battles",         battles.py apply
      "dialogue": "dialogue.txt",   dialogue.py apply
      "scripts": "cutscenes.txt",   scriptasm.py apply
@@ -26,6 +28,7 @@ import os
 import sys
 
 import actors
+import ai
 import battles
 import dialogue
 import laws
@@ -34,6 +37,7 @@ import newbattle
 import portraits
 import screens_import
 import scriptasm
+import spells
 import stats
 import worldmap
 from build import ARENA, B, RomBuilder
@@ -78,6 +82,8 @@ STEPS = (
     ('stats', stats.apply, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
+    ('ai', ai.apply, 'path'),
+    ('spells', spells.apply, 'path'),
     ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),
     ('dialogue', _dialogue, 'path'),
     ('scripts', _scripts, 'path'),

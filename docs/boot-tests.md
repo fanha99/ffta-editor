@@ -29,6 +29,10 @@ control actually destroys, not only that it fails.
 copy of its map is identical to the original; edited tiles, palette, layers,
 clipping or terrain each differ.
 
+`tests/spells_test.py --boot`: the first item of `newbattle_test.py`'s battle,
+with the Potion given Fire's animation; turning Fire's colours changes the burst
+(frame 20,200) and nothing before it.
+
 `make_mod.py` also builds `map`, `units`, `full`, `wreck`, `moved`, `moved0`,
 `full0` and `text`, for the in-place and relocation mechanisms.
 
