@@ -109,7 +109,22 @@ tile base.
 
 Booted: encounter 30 on a new slot plays frame for frame as shipped with a
 re-encoded copy, and each of the five resources edited shows on screen
-(`tests/mapdata_test.py --boot`). Not shown: a whole battle on such a slot.
+(`tests/mapdata_test.py --boot`). A new mission's battle on a new slot is won
+(`tests/campaign_test.py --boot`).
+
+## One build of every edit
+
+`tools/campaign.py rom campaign.json out` runs every write tool on one
+`RomBuilder` (keys: README, "Building a campaign"). Order: stats, laws, world
+map, battles, dialogue, scripts, portraits, screens, maps, encounter maps, new
+battles: in-place edits come before the steps that move a table, so the moved
+table carries them.
+
+- A TSV step writes only the values that differ from the source ROM, so a full
+  unedited dump does not undo another step.
+- The build is refused when two steps change the same byte below the arena
+  (`laws` and `battles` both write an encounter's judge).
+- Each step may run once: the archives it rebuilds are read from the source.
 
 ## Running it
 

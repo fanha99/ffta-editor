@@ -137,7 +137,8 @@ def description_entry(rom, template, text):
 
 def write_descriptions(b, entries):
     """Move the description table and point the new missions' slots into it."""
-    block = bytearray(b.src[DESC - B:DESC_END - B])
+    # the built image, so that an in-place text edit travels with the table
+    block = bytearray(b.buf[DESC - B:DESC_END - B])
     for ident, data in entries.items():
         block += bytes(-len(block) % 4)
         if len(block) > 0xFFFF:
@@ -149,8 +150,13 @@ def write_descriptions(b, entries):
 
 def build(rom, spec):
     """Returns (RomBuilder, [what was made for each battle])."""
-    only(spec, ('battles',), 'the spec')
     b = RomBuilder(rom)
+    return b, add(b, spec)
+
+
+def add(b, spec):
+    """Add the battles of `spec` to a RomBuilder.  Call once per builder."""
+    only(spec, ('battles',), 'the spec')
     free_entries = spare_entries(b)
     free_missions = [i for i in FREE_MISSIONS if is_free(b, i)]
     planned, encounters = [], []
@@ -208,12 +214,12 @@ def build(rom, spec):
 
         name = tc.loads(s['name'] + '@0')
         b.set_u32(NAMES + 4 * ident, b.alloc(name))
-        descriptions[ident] = description_entry(rom, template,
+        descriptions[ident] = description_entry(b.buf, template,
                                                 s.get('description', ' '))
         made.append({'mission': ident, 'entry': slot, 'encounter': first + n,
                      'location': location, 'name': s['name']})
     write_descriptions(b, descriptions)
-    return b, made
+    return made
 
 
 def main(argv):

@@ -27,6 +27,7 @@ python tests/test.py all [--boot]
 | `slots` | spare battle entry, reached by a script and by a mission |
 | `portraits` | portrait PNG export and import, archive moved and grown |
 | `newbattle` | a new mission; with `--boot`, played from the pub to victory (3 min) |
+| `campaign` | every tool in one build, the missing-actor warning; with `--boot`, a battle won on a new map slot (3 min) |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.

@@ -227,7 +227,7 @@ def export(rom, out_dir):
                       transparent=[0])
 
 
-def apply(rom, indir):
+def apply(rom, indir, builder=None):
     """(ROM image, changed portraits) from the PNGs found in `indir`."""
     from build import RomBuilder
     arc = OffsetArchive(rom, PORTRAITS)
@@ -238,7 +238,7 @@ def apply(rom, indir):
             tiles = tiles_from_picture(rom, i, *read_indexed(path))
             if tiles != portrait_tiles(rom, arc, i)[0]:
                 edits[i] = tiles
-    b = RomBuilder(rom)
+    b = builder or RomBuilder(rom)
     if edits:
         b.rebuild_portraits(edits)
     return b.result(), sorted(edits)

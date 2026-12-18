@@ -63,13 +63,18 @@ def literals(rom, addr):
 class Writer:
     """A copy of the ROM being modified."""
 
-    def __init__(self, rom):
+    def __init__(self, rom, builder=None):
+        """With a build.RomBuilder, write into its image and free space."""
         self.src = rom
-        self.rom = bytearray(rom)
+        self.builder = builder
+        self.rom = bytearray(rom) if builder is None else builder.buf
         self.next = ARENA
         self.log = []
 
     def put(self, addr, data):
+        if self.builder is not None:
+            self.builder.write(addr, data)
+            return
         o = addr - BASE
         self.rom[o:o + len(data)] = data
 
@@ -78,6 +83,13 @@ class Writer:
         if not refs:
             raise ValueError('%s grew and nothing in the code points at it, '
                              'so it cannot be moved' % what)
+        if self.builder is not None:
+            at = self.builder.alloc(blob)
+            for r in refs:
+                self.builder.repoint(BASE + r, at, expect=old)
+            self.log.append('%s: moved 0x%08X -> 0x%08X (%d bytes, %d pointer(s))'
+                            % (what, old, at, len(blob), len(refs)))
+            return
         o = self.next - BASE
         if (self.next + len(blob) > ARENA_END
                 or self.src[o:o + len(blob)] != b'\xff' * len(blob)):

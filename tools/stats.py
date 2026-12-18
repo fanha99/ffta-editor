@@ -182,6 +182,18 @@ def dump(rom, outdir):
               % (table, spec[2], len(spec[3]), path))
 
 
+def _changed(rom, table, index, values):
+    """The values that differ from the source ROM, so that a dumped but
+    unedited cell does not undo an earlier step of the same build."""
+    base, stride, count, fields, _ = TABLES[table]
+    if not 0 <= index < count:
+        return values                       # edit() reports it
+    rec = rom[base - B + index * stride:][:stride]
+    known = {f[0]: f for f in fields}
+    return {k: v for k, v in values.items()
+            if k not in known or read_field(rec, known[k]) != v}
+
+
 def apply(builder, indir):
     """Apply every DIR/<table>.tsv present.  Returns how many fields changed."""
     total = seen = 0
@@ -197,7 +209,8 @@ def apply(builder, indir):
                     index = int(row.pop('id'))
                     row.pop('name', None)
                     values = {k: int(v, 0) for k, v in row.items()}
-                    total += edit(builder, table, index, **values)
+                    total += edit(builder, table, index,
+                                  **_changed(builder.src, table, index, values))
                 except (ValueError, KeyError, IndexError, TypeError) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
     if not seen:

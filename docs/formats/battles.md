@@ -221,8 +221,11 @@ The template's event 173 addresses no actor, so any units will do.
 Booted (`tests/newbattle_test.py --boot`): accept, deploy, win, done flag set,
 gil paid. The town scales the fee (200 costs 300 in Cyril).
 
+`map` may be a new slot: a battle on a re-encoded copy of its map looks as on
+the shipped one and is won (`tests/campaign_test.py --boot`).
+
 Limits: 30 battles (the spare entries). Tools that read mission names from a
-built ROM stop at the last new one, because they expect rising pointers. The map,
+built ROM stop at the last new one, because they expect rising pointers. The
 objective and bgm keys are not booted, nor is playing a second new mission.
 
 ### Boot tests
@@ -236,4 +239,10 @@ which for these units is byte +0x00 of the unit record. The opening (event 1,
 script 1:0) drives 15, 16, 17, 23, 24, 25, 26, 56 and 76: the nine units of
 encounter 30. Pointing entry 1 at encounter 31 hangs on a black screen; the same
 swap with encounter 30's unit list copied to 31 plays on 31's map as far as the
-player's battle menu (booted, `entry1units`). No tool checks this.
+player's battle menu (booted, `entry1units`).
+
+`tools/actors.py <rom> <built rom>` reports such entries, and `campaign.py` runs
+it on every build. It compares with the original: an actor the script names that
+the event's shipped encounters had, or that a script edit added, and that the
+entry's encounter lacks. It reads the actor operand of the actor opcodes, not
+the speaker of `message`. Only the `entry1enc` swap is known to hang.

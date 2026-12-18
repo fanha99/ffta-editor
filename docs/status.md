@@ -1,7 +1,7 @@
 # Status
 
 Last updated 2026-12-18. **You can rewrite the game, add a map, and add a battle
-mission that is accepted in a pub and won.** "Booted" = checked in the emulator. Nothing is
+mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. Nothing is
 tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 
 ## Done
@@ -14,7 +14,9 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Dialogue | read and write, any length (booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md) |
 | Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
-| New battle mission | pub to victory (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
+| New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
+| One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
+| Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
 | Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
@@ -31,10 +33,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Combine new missions with other edits | `newbattle.py` starts from the original ROM; no single build step | [battles](formats/battles.md#adding-a-battle) |
-| Battle on a new map slot | only a cutscene on one is booted | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
 | Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
-| Check a script against its encounter | a swap that loses an actor the script names hangs; nothing warns | [battles](formats/battles.md) |
 | Write sprites and tiles | unit sprites have no write path; map tiles and screens only if no larger | [graphics](formats/graphics.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
 | Edit generic battle lines | bank 61 is read, not written | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |

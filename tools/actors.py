@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Find battles whose script names an actor their encounter no longer has.
+
+    python tools/actors.py <original rom> <built rom>
+
+A scene script addresses the units of its encounter by byte +0x00 of the unit
+record.  A script that names a unit which is not there can hang the game
+(docs/formats/battles.md), and nothing in the game reports it.
+
+A battle entry is reported when its script names an actor that
+
+- the encounters shipped with that event had, and this one does not; or
+- an edit to the script added, and the encounter does not have.
+
+So the original ROM reports nothing.  It is a comparison, not a proof: an actor
+a script creates for itself can be reported after such an edit.
+"""
+import struct
+import sys
+
+import cutscenes as cs
+from build import B, DEF_REC, DEFS, ENC_REC, UNIT
+from encounters import table_base
+
+ENTRIES = 256
+GENERIC = (0, 1)        # unit byte +0x00: no unit, or one with no actor id
+# opcode -> operands holding an actor id.  0x0F (message) is left out: a
+# speaker with no live actor falls back to a default.
+ACTOR_OPERANDS = {op: (0,) for op in (
+    0x0A, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2A,
+    0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x38, 0x39, 0x3A, 0x3D,
+    0x3E, 0x40, 0x41, 0x42, 0x44, 0x46, 0x59, 0x5F)}
+ACTOR_OPERANDS[0x26] = (0, 1)           # lookat
+ACTOR_OPERANDS[0x33] = (1,)             # spawn_actor: type, unit
+
+
+def script_actors(rom):
+    """A function: event id -> the actor ids its script names."""
+    lengths = cs.opcode_lengths(rom)
+    base = cs.archive_base(rom)
+    ends = cs.extent_ends(rom, base)
+    slots = {(g, k): a for g, k, a in cs.slots(rom, base)}
+    events = cs.events_base(rom) - B
+    cache = {}
+
+    def of(event):
+        if event not in cache:
+            group, script = rom[events + 4 * event: events + 4 * event + 2]
+            found = set()
+            addr = slots.get((group, script))
+            if event and addr:
+                for ins in cs.disassemble(rom, addr, lengths, ends[addr])[0]:
+                    operands = bytes.fromhex(ins['operands'])
+                    found.update(operands[k] for k in
+                                 ACTOR_OPERANDS.get(ins['op'], ()))
+            cache[event] = found
+        return cache[event]
+    return of
+
+
+def battle_entries(rom):
+    """(entry, event, encounter whose units are loaded) for every battle."""
+    for i in range(1, ENTRIES):
+        o = DEFS - B + i * DEF_REC
+        event = rom[o + 1]
+        encounter, roster = struct.unpack_from('<HH', rom, o + 2)
+        if event and encounter:
+            yield i, event, roster or encounter
+
+
+def unit_actors(rom, encounter):
+    o = table_base(rom) - B + encounter * ENC_REC
+    count = struct.unpack_from('<H', rom, o)[0]
+    units = struct.unpack_from('<I', rom, o + 4)[0] - B
+    if not 0 <= units <= len(rom) - count * UNIT:
+        return set()
+    return {rom[units + k * UNIT] for k in range(count)} - set(GENERIC)
+
+
+def check(original, built):
+    """[(entry, event, encounter, sorted missing actor ids)]."""
+    shipped = {}                        # event -> actors its encounters had
+    for _, event, encounter in battle_entries(original):
+        shipped.setdefault(event, set()).update(
+            unit_actors(original, encounter))
+    before, after = script_actors(original), script_actors(built)
+    out = []
+    for entry, event, encounter in battle_entries(built):
+        here = unit_actors(built, encounter)
+        named = after(event)
+        missing = (named & shipped.get(event, set())) - here
+        missing |= named - before(event) - here - set(GENERIC) - {255}
+        if missing:
+            out.append((entry, event, encounter, sorted(missing)))
+    return out
+
+
+def describe(problem):
+    entry, event, encounter, missing = problem
+    return ('battle entry %d: the script of event %d names actor(s) %s, which '
+            'encounter %d does not have; the game can hang there'
+            % (entry, event, ', '.join(map(str, missing)), encounter))
+
+
+def main(argv):
+    if len(argv) != 2:
+        print(__doc__)
+        return 2
+    with open(argv[0], 'rb') as f:
+        original = f.read()
+    with open(argv[1], 'rb') as f:
+        built = f.read()
+    problems = check(original, built)
+    for p in problems:
+        print(describe(p))
+    print('%d battle entr%s with missing actors'
+          % (len(problems), 'y' if len(problems) == 1 else 'ies'))
+    return 1 if problems else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

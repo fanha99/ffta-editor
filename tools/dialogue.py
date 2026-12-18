@@ -301,7 +301,7 @@ def plan(rom, path, relocate='auto'):
     return rep
 
 
-def apply(rom, path, relocate='auto', wipe=False):
+def apply(rom, path, relocate='auto', wipe=False, builder=None):
     """Write the edited text back.  Returns (image, report).
 
     In place where every edit keeps its length, and otherwise by rebuilding
@@ -310,7 +310,7 @@ def apply(rom, path, relocate='auto', wipe=False):
     relocation is the live copy, not housekeeping.
     """
     from build import RomBuilder
-    b = RomBuilder(rom)
+    b = builder or RomBuilder(rom)
     rep = plan(rom, path, relocate)
     for e, payload in rep['inplace']:
         b.write(e['addr'] + 2, payload)

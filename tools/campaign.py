@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""Build every edit of a campaign into one image.
+
+    python tools/campaign.py <rom> <campaign.json> <out.gba | out.bps | out.ips>
+
+campaign.json names the edited files each tool reads; paths are relative to it
+and every key is optional:
+
+    {"stats": "stats",             directory for stats.py apply
+     "laws": "laws",               laws.py apply
+     "worldmap": "world",          worldmap.py apply
+     "battles": "battles",         battles.py apply
+     "dialogue": "dialogue.txt",   dialogue.py apply
+     "scripts": "cutscenes.txt",   scriptasm.py apply
+     "portraits": "portraits",     portraits.py import
+     "screens": "screens",         screens_import.py
+     "maps": ["map_a", "map_b"],   mapdata.py directories, ids 163, 164...
+     "encounter_maps": {"30": 163},
+     "new_battles": "battles.json"}    a newbattle.py spec, or the object itself
+
+The build is refused if two steps change the same byte.  Battles whose script
+names a unit their encounter lacks are listed (tools/actors.py).
+"""
+import json
+import os
+import sys
+
+import actors
+import battles
+import dialogue
+import laws
+import mapdata
+import newbattle
+import portraits
+import screens_import
+import scriptasm
+import stats
+import worldmap
+from build import ARENA, B, RomBuilder
+
+
+def _read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+def _dialogue(b, path):
+    _, rep = dialogue.apply(b.src, path, builder=b)
+    if rep['refused']:
+        raise ValueError('dialogue: %d edit(s) refused, first %r'
+                         % (len(rep['refused']), rep['refused'][0]))
+
+
+def _scripts(b, path):
+    scriptasm.apply(b.src, _read(path), builder=b)
+
+
+def _screens(b, path):
+    screens_import.apply(b.src, path, builder=b)
+
+
+def _maps(b, paths):
+    mapdata.add_maps(b, [mapdata.read_dir(p) for p in paths])
+
+
+def _encounter_maps(b, table):
+    for encounter, map_id in table.items():
+        b.set_map(int(encounter), map_id)
+
+
+def _new_battles(b, spec):
+    newbattle.add(b, spec)
+
+
+# In build order: edits in place first, then what moves a table, so that a
+# moved table carries the earlier edits with it.  (key, step, kind of value)
+STEPS = (
+    ('stats', stats.apply, 'path'),
+    ('laws', laws.apply, 'path'),
+    ('worldmap', worldmap.apply_tables, 'path'),
+    ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),
+    ('dialogue', _dialogue, 'path'),
+    ('scripts', _scripts, 'path'),
+    ('portraits', lambda b, p: portraits.apply(b.src, p, builder=b), 'path'),
+    ('screens', _screens, 'path'),
+    ('maps', _maps, 'paths'),
+    ('encounter_maps', _encounter_maps, 'value'),
+    ('new_battles', _new_battles, 'spec'),
+)
+
+
+def _changed(a, b):
+    """Offsets below the arena at which two images differ."""
+    end, out = ARENA - B, []
+    for base in range(0, end, 0x1000):
+        x = a[base:min(base + 0x1000, end)]
+        y = b[base:min(base + 0x1000, end)]
+        if x != y:
+            out += [base + i for i in range(len(x)) if x[i] != y[i]]
+    return out
+
+
+def build(rom, project, root='.'):
+    """(RomBuilder, [(step, bytes changed)]) for a campaign description."""
+    keys = [k for k, _, _ in STEPS]
+    unknown = sorted(set(project) - set(keys))
+    if unknown:
+        raise ValueError('unknown keys: %s (known: %s)'
+                         % (', '.join(unknown), ', '.join(keys)))
+
+    def path(p):
+        p = os.path.join(root, p)
+        if not os.path.exists(p):
+            raise ValueError('%s does not exist' % p)
+        return p
+
+    b = RomBuilder(rom)
+    owner, done = {}, []
+    for key, step, kind in STEPS:
+        if key not in project:
+            continue
+        value = project[key]
+        if kind == 'path':
+            value = path(value)
+        elif kind == 'paths':
+            value = [path(p) for p in value]
+        elif kind == 'spec' and isinstance(value, str):
+            value = json.loads(_read(path(value)))
+        before = bytes(b.buf)
+        step(b, value)
+        changed = _changed(before, b.buf)
+        for o in changed:
+            if o in owner:
+                raise ValueError('%s and %s both change 0x%08X'
+                                 % (owner[o], key, B + o))
+        owner.update(dict.fromkeys(changed, key))
+        done.append((key, len(changed)))
+    return b, done
+
+
+def main(argv):
+    if len(argv) != 3:
+        print(__doc__)
+        return 2
+    rom_path, project_path, out = argv
+    ext = out.lower().rsplit('.', 1)[-1]
+    if ext not in ('gba', 'bps', 'ips'):
+        raise SystemExit('the output must be .gba, .bps or .ips')
+    if os.path.exists(out) and os.path.samefile(out, rom_path):
+        raise SystemExit('refusing to write over the ROM')
+    with open(rom_path, 'rb') as f:
+        rom = f.read()
+    try:
+        b, done = build(rom, json.loads(_read(project_path)),
+                        os.path.dirname(os.path.abspath(project_path)))
+    except ValueError as e:
+        raise SystemExit(str(e))
+    data = b.result() if ext == 'gba' else b.patch(ext)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with open(out, 'wb') as f:
+        f.write(data)
+    for key, n in done:
+        print('%-14s %6d byte(s) changed in place or repointed' % (key, n))
+    for problem in actors.check(rom, b.result()):
+        print('warning: ' + actors.describe(problem))
+    print(b.summary())
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

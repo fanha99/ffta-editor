@@ -158,8 +158,9 @@ def boot(rom):
             not done(ram['original']))
 
 
-rom = t.rom()
-static(rom)
-if '--boot' in sys.argv:
-    boot(rom)
-t.finish()
+if __name__ == '__main__':
+    rom = t.rom()
+    static(rom)
+    if '--boot' in sys.argv:
+        boot(rom)
+    t.finish()

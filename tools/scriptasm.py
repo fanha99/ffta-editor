@@ -547,7 +547,8 @@ def strip_padding(body, lens):
     return body[:len(body) - n]
 
 
-def apply(rom, text, relocate='auto', wipe=False, force=False):
+def apply(rom, text, relocate='auto', wipe=False, force=False,
+          builder=None):
     """A ROM with the document's scripts written back.  (image, report).
 
     `relocate` is 'auto' (relocate only if some extent changed size),
@@ -604,6 +605,11 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
               'pass force if you have checked the jumps yourself.')
 
     if not rep['resized'] and relocate != 'always':
+        if builder is not None:
+            for addr, body in want.items():
+                if body != orig[addr]:
+                    builder.write(addr, body)
+            return builder.result(), rep
         out = bytearray(rom)
         for addr, body in want.items():
             out[addr - B:addr - B + len(body)] = body
@@ -611,7 +617,7 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
 
     from build import RELOCATABLE, RomBuilder
     base, _ = RELOCATABLE['cutscenes']
-    b = RomBuilder(rom)
+    b = builder or RomBuilder(rom)
     resized = {r['group'] for r in raw
                if len(want.get(r['addr'], r['bytes'])) != len(r['bytes'])}
     groups = [[] for _ in range(max(r['group'] for r in raw))]

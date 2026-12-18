@@ -96,8 +96,28 @@ Only `name` is required. `template` (default 41) is the battle mission to copy;
 `mission` takes the columns of `missions.tsv`; `encounter` takes `template`,
 `map`, `objective` 0..3, `bgm`, `deploy`, `deploy_limit` and `units`
 (`copy` [encounter, index], `job`, `level`, `x`, `y`, `facing`). `location` is
-1..30. The tool starts from the original ROM, so it cannot yet be stacked on
-other edits ([battles](docs/formats/battles.md#adding-a-battle)).
+1..30. To combine with other edits, name the spec as `new_battles` in a
+campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
+
+### Building a campaign
+
+```sh
+python tools/campaign.py "rom.gba" campaign.json out.gba     # or .bps, .ips
+```
+
+```json
+{"stats": "stats", "laws": "laws", "worldmap": "world", "battles": "battles",
+ "dialogue": "dialogue.txt", "scripts": "cutscenes.txt",
+ "portraits": "portraits", "screens": "screens",
+ "maps": ["mymap"], "encounter_maps": {"30": 163},
+ "new_battles": "battles.json"}
+```
+
+Each value is what that tool's `apply` or `import` reads, relative to the JSON
+file; every key is optional. `maps` are `mapdata.py` directories and become ids
+163 onwards. The build stops if two steps change the same byte, and lists
+battles whose script names a unit their encounter lacks
+(`python tools/actors.py rom.gba out.gba` does that for any built ROM).
 
 ### Writing content that is longer than the original
 
@@ -172,6 +192,8 @@ the ROM each fact came from.
 | `find_text.py` | scans the whole ROM for string tables |
 | `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
 | `build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
+| `campaign.py` | **write side** - every tool's edits in one build |
+| `actors.py` | battles whose script names a unit the encounter lacks |
 | `patch.py` | **write side** - IPS and BPS writers, each with an applier |
 | `tests/selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
 | `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |

@@ -34,6 +34,7 @@ SUITES = {
     'slots': ('slots_test.py', []),
     'portraits': ('portraits_test.py', []),
     'newbattle': ('newbattle_test.py', []),
+    'campaign': ('campaign_test.py', []),
 }
 
 

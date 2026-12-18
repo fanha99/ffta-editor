@@ -509,7 +509,8 @@ def apply_law(builder, ident, diff, command_sets):
 
 def apply(builder, indir):
     """Apply every DIR/law_*.tsv present.  Returns how many cells changed."""
-    rom = bytes(builder.buf)
+    # against the source: an unedited cell must not undo an earlier build step
+    rom = builder.src
     current = sheets(rom)
     command_sets = max(rom[JOB - B + JOB_STRIDE * j + 0x10]
                        for j in range(JOB_COUNT))

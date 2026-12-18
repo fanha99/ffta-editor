@@ -64,7 +64,7 @@ def cells(store, item):
                bool(e & 0x800))
 
 
-def apply(rom, indir, force=False):
+def apply(rom, indir, force=False, builder=None):
     """Returns (writer, names of the PNGs that had changes)."""
     store = E.Store(rom)
     edits = {}                      # (resource, offset) -> (rows, where)
@@ -108,7 +108,7 @@ def apply(rom, indir, force=False):
     for (r, off, bpp), (rows, _) in edits.items():
         put_tile(r.data, off // (8 * bpp), bpp, rows)
     refuse_shared_bytes(rom, store)
-    w = Writer(rom)
+    w = Writer(rom, builder)
     for r in list(store.cache.values()):
         r.store(w, force)
     return w, changed

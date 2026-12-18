@@ -262,9 +262,13 @@ def read_tsv(path):
 
 # ----------------------------------------------------------------- apply
 
-def apply(rom, src):
-    """A new image with the TSVs in `src` written over a copy of `rom`."""
-    out = bytearray(rom)
+def apply(rom, src, builder=None):
+    """A new image with the TSVs in `src` written over a copy of `rom`.
+
+    Only values that differ from `rom` are written, so with a `builder` the
+    records keep what an earlier build step put in them.
+    """
+    out = bytearray(rom) if builder is None else builder.buf
 
     def numbers(row, fields, name):
         vals = {}
@@ -279,7 +283,10 @@ def apply(rom, src):
         return vals
 
     def put(addr, raw):
-        out[addr - B:addr - B + len(raw)] = raw
+        if builder is None:
+            out[addr - B:addr - B + len(raw)] = raw
+        else:
+            builder.write(addr, raw)
 
     for name, fields, base, size, lo, hi in (
             ('entries.tsv', ENTRY_FIELDS, ENTRY, ENTRY_SIZE, 0, ENTRY_COUNT),
@@ -294,6 +301,9 @@ def apply(rom, src):
                 raise ValueError('%s: no record %d' % (name, i))
             old = bytes(rom[base - B + i * size:][:size])
             vals = numbers(row, fields, name)
+            was = unpack(old, fields)
+            vals = {k: v for k, v in vals.items() if was[k] != v}
+            now = bytes(out[base - B + i * size:][:size])
             for key in READ_ONLY:
                 if key in vals and vals[key] != unpack(old, fields)[key]:
                     raise ValueError('%s index %d: %s is read-only'
@@ -318,9 +328,9 @@ def apply(rom, src):
                     vals['_n%d' % k] = len(tiles)
                 wanted = [f for f in fields
                           if not f[0].startswith('_') or f[0][:2] == '_n']
-                put(base + i * size, pack(old, vals, wanted))
+                put(base + i * size, pack(now, vals, wanted))
             else:
-                put(base + i * size, pack(old, vals, fields))
+                put(base + i * size, pack(now, vals, fields))
     return bytes(out)
 
 

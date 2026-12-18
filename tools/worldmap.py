@@ -787,7 +787,7 @@ def check_edit(rom, new):
 
 def apply_tables(builder, indir):
     """Apply every DIR/<table>.tsv present.  Returns the cells that changed."""
-    source = bytes(builder.buf)
+    source, source_rom = bytes(builder.buf), builder.src
     changed, seen = [], 0
     for name, (keys, rows) in tables(source).items():
         path = os.path.join(indir, name + '.tsv')
@@ -808,7 +808,9 @@ def apply_tables(builder, indir):
                             continue
                         field = fields[col]
                         value = field.parse(text or '')
-                        if field.read(builder.buf) != value:
+                        # against the source: an unedited cell must not
+                        # undo an earlier step of the same build
+                        if field.read(source_rom) != value:
                             field.write(builder, value)
                             changed.append((name, key, col, text))
                 except (ValueError, KeyError, TypeError, struct.error) as e:
