@@ -33,8 +33,7 @@ Gameplay data:
 
 - encounter records: nothing reads +0x23 (turns) outside one sample; the menu
   option that entry +7 disables; offer +0x14 and +0x1A
-- mission record +0x02 bits 6..11, +0x0E bits 11..18, and the unit of the
-  reward at +0x34
+- mission record +0x02 bits 6..11, and the unit of the reward at +0x34
 - the `LayerData` block `MapRecord+0x50` would point at. `func_080200C8` and
   `func_08020274` read it as three offsets, a `variable_counts` flag, an
   index array and an array of signed `(x, y)` scroll positions - but the word
@@ -71,13 +70,8 @@ Audio:
 
 ## Other projects in this space
 
-`docs/related-work.md` is the survey: gba-recomp (which we test with),
-fftadecomp (which we read for facts and never copy), ffta-recomp (a PC port
-that already exists, via static recompilation), FFTAUtils (an abandoned 2014
-map editor) and the Data Crystal wiki. It records what each one covers, the
-licence position on each, and the two facts the wiki gave back to us - the
-terrain permission values, and why its "163 maps" and our 162 are the same
-number counted differently.
+[related-work.md](related-work.md) indexes the other projects by topic, with
+their licences and what each is good for.
 
 ## Caveat on provenance
 

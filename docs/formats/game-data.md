@@ -233,6 +233,7 @@ next one starts. Field boundaries come from the getter `func_080CE4DC`
 | +0x05, +0x08, +0x0B | three conditions `{u16 flag, u8 value}`: flag < 0x600 is a story bit that must equal value; else variable `flag - 0x600` must be >= value | `080CFCD0` |
 | +0x0E bits 0..2 | month restriction, compared with save byte 0x2FBA. **inferred** | `080CFCD0` |
 | +0x0E bits 3..10 | days it stays listed, 0 = for ever | `080CFCD0` |
+| +0x0E bits 11..18 | days to finish once accepted, 0 = no limit (getter selector 16, printed at `0x0801922E`). **inferred**: matches the listings quoted by charlie-troy ([related work](../related-work/decompilations.md)); not seen in game | `0x080CE690` |
 | +0x0E bits 19..21, 22..29 | how a dispatch completes (1, 2, 3) and the amount | `080D1C94` |
 | +0x12 4 x 4 | effects, two on success then two on failure: `{u16 target, u8 op, s8 amount}`; op 1 add, 2 subtract, 3 set | `080D1E70`, `080D0F74` |
 | +0x22, +0x24 | reward items; 0xFFF1.. pick at random from `0x08529494[n][20]`, 0xFFFF from row 7 | `080CFCD0` |
@@ -260,9 +261,7 @@ Flag `0x2FF + id` marks mission `id` as done.
 Only the first experience byte has been traced to the save; the other eight
 are read from their position.
 
-Not established: +0x02 bits 6..11 (1..30 on 53 missions, no reader found) and
-+0x0E bits 11..18 (10..40 in steps of 5; getter selector 16, printed into
-mission text at `0x0801922E`, meaning unknown).
+Not established: +0x02 bits 6..11 (1..30 on 53 missions, no reader found).
 
 The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
 successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first

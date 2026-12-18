@@ -48,7 +48,7 @@ FIELDS = (
     + [f for n, off in ((1, 0x05), (2, 0x08), (3, 0x0B))
        for f in (_u16('cond%d_flag' % n, off), _u8('cond%d_value' % n, off + 2))]
     + [_bits('month', 0x0E, 0, 3), _bits('days_listed', 0x0E, 3, 8),
-       _bits('unk_0F', 0x0E, 11, 8), _bits('done_mode', 0x0E, 19, 3),
+       _bits('days_limit', 0x0E, 11, 8), _bits('done_mode', 0x0E, 19, 3),
        _bits('done_amount', 0x0E, 22, 8)]
     + [f for k, n in enumerate(['win1', 'win2', 'lose1', 'lose2'])
        for f in (_u16(n + '_target', 0x12 + 4 * k),
