@@ -408,7 +408,7 @@ class RomBuilder:
         self.log.append(('table', which, addr, rep['records']))
         return addr, rep
 
-    def rebuild_dialogue(self, edits=None, wipe=False):
+    def rebuild_dialogue(self, edits=None, wipe=False, new_banks=None):
         """Relocate the story dialogue archive, with messages of any length.
 
         This is the one that lifts the length ceiling on dialogue.  Writing a
@@ -437,7 +437,8 @@ class RomBuilder:
             raise AssertionError(
                 "the dialogue literal at 0x%08X holds 0x%08X, not 0x%08X"
                 % (literal, self.u32(literal), base))
-        block, rep = dlgarc.rebuild(self.src, base, dlgarc.END, edits)
+        block, rep = dlgarc.rebuild(self.src, base, dlgarc.END, edits,
+                                    new_banks)
         addr = self.alloc(block, align=4)
         self.repoint(literal, addr, expect=base)
         if wipe:

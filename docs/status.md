@@ -16,6 +16,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
+| Test quest | two new pub missions: scene and battle, then hand in the item for a knife with a new spell; every write tool in one patch (both booted, spell cast by hand; other edits read back) | `demo/quest.py`, `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
 | Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
@@ -44,7 +45,6 @@ Roughly by how much each blocks a campaign.
 | Write sprites and tiles | 3 new sets at most (set 248 not drawn); new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
 | Spell tiles and motion | only colours are written; motion is code, one routine per family | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | What each AI rule checks | 66 bodies of code; only their dice rolls and reuse are editable | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Title menu entry | menu routine found, not decoded; the test scene takes over New Game instead | [code map](code-map.md) |
 | New instruments | songs use the game's voices; no sample import, no MIDI export | [audio](formats/audio.md#writing-a-song) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter

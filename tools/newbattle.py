@@ -7,6 +7,7 @@ The pub offers the mission, accepting it lists it in the location's menu, and
 choosing it there starts the battle.  Each battle takes a free mission record,
 a spare battle entry and a new encounter; nothing shipped is replaced.  The
 spec is documented in README.md, the chain in docs/formats/battles.md.
+`dispatches` adds pub jobs that are not fought, e.g. handing in an item.
 """
 import json
 import os
@@ -26,6 +27,8 @@ DESC, DESC_END, DESC_LITERAL = 0x084AADFC, 0x084B83A0, 0x08013CC0
 DESC_FIRST = 201
 TEMPLATE = 41                           # "Fire! Fire!": rank 1, at Cyril
 BATTLE = 2                              # mission type: fought from the menu
+DISPATCH = 0                            # mission type: a unit is sent away
+DISPATCH_TEMPLATE = 123                 # "Human Wanted"
 CONDITIONS = {'cond%d_%s' % (n, k): 0
               for n in (1, 2, 3) for k in ('flag', 'value')}
 FIELD = {f[0]: f for f in FIELDS}
@@ -154,15 +157,36 @@ def build(rom, spec):
     return b, add(b, spec)
 
 
+def add_dispatch(b, s, ident, n):
+    """One dispatch mission from a shipped one; returns its description."""
+    template = check_range(s.get('template', DISPATCH_TEMPLATE), 1, COUNT - 1,
+                           'template')
+    rec = bytearray(mission(b, template))
+    if read_field(rec, FIELD['type']) != DISPATCH:
+        raise ValueError('mission %d is not a type %d (dispatch) mission'
+                         % (template, DISPATCH))
+    if not s.get('name'):
+        raise ValueError('dispatch %d needs a name' % n)
+    rec[0:2] = struct.pack('<H', ident)
+    b.write(MISSION + ident * STRIDE, bytes(rec))
+    values = dict(CONDITIONS, pub=0)
+    values.update(s.get('mission', {}))
+    if 'type' in s.get('mission', {}):
+        raise ValueError('mission.type is set by this tool')
+    stats.edit(b, 'missions', ident, **values)
+    b.set_u32(NAMES + 4 * ident, b.alloc(tc.loads(s['name'] + '@0')))
+    return description_entry(b.buf, template, s.get('description', ' '))
+
+
 def add(b, spec):
-    """Add the battles of `spec` to a RomBuilder.  Call once per builder."""
-    only(spec, ('battles',), 'the spec')
+    """Add the missions of `spec` to a RomBuilder.  Call once per builder."""
+    only(spec, ('battles', 'dispatches'), 'the spec')
     free_entries = spare_entries(b)
     free_missions = [i for i in FREE_MISSIONS if is_free(b, i)]
     planned, encounters = [], []
-    for n, s in enumerate(spec['battles']):
+    for n, s in enumerate(spec.get('battles', [])):
         only(s, ('name', 'description', 'template', 'location', 'id', 'entry',
-                 'mission', 'encounter'), 'battle %d' % n)
+                 'event', 'mission', 'encounter'), 'battle %d' % n)
         template = check_range(s.get('template', TEMPLATE), 1, COUNT - 1,
                                'template')
         rec = mission(b, template)
@@ -209,6 +233,8 @@ def add(b, spec):
 
         new = bytearray(old)
         new[0] = location
+        if 'event' in s:
+            new[1] = check_range(s['event'], 1, 255, 'event')
         struct.pack_into('<HH', new, 2, first + n, 0)    # no second roster
         b.write(DEFS + slot * DEF_REC, bytes(new))
 
@@ -218,6 +244,15 @@ def add(b, spec):
                                                 s.get('description', ' '))
         made.append({'mission': ident, 'entry': slot, 'encounter': first + n,
                      'location': location, 'name': s['name']})
+    for n, s in enumerate(spec.get('dispatches', [])):
+        only(s, ('name', 'description', 'template', 'id', 'mission'),
+             'dispatch %d' % n)
+        free = [i for i in FREE_MISSIONS if is_free(b, i)]
+        ident = s.get('id', free[0] if free else None)
+        if ident not in free:
+            raise ValueError('mission record %r is not free' % ident)
+        descriptions[ident] = add_dispatch(b, s, ident, n)
+        made.append({'mission': ident, 'name': s['name']})
     write_descriptions(b, descriptions)
     return made
 
@@ -240,8 +275,9 @@ def main(argv):
     with open(out, 'wb') as f:
         f.write(data)
     for m in made:
-        print('mission %(mission)d "%(name)s": entry %(entry)d, encounter '
-              '%(encounter)d, location %(location)d' % m)
+        where = ('entry %(entry)d, encounter %(encounter)d, location '
+                 '%(location)d' % m) if 'entry' in m else 'dispatch'
+        print('mission %d "%s": %s' % (m['mission'], m['name'], where))
     print(b.summary())
 
 

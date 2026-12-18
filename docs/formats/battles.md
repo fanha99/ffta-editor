@@ -216,7 +216,13 @@ plus the name and description. No code is changed.
 
 A mission of type 2 with a rank and no conditions is listed by the pub, then
 appears in the menu of its entry's location; choosing it there starts the battle.
-The template's event 173 addresses no actor, so any units will do.
+The template's event 173 addresses no actor, so any units will do. A battle's
+`event` key plays another event instead, such as a new
+[scene](scripts.md#adding-a-scene).
+
+The spec's `dispatches` list adds missions with no battle: a mission record, name
+and description only. `cond1_flag` of a done flag lists one after another
+mission, and `need_item1` makes it take an item.
 
 Booted (`tests/newbattle_test.py --boot`): accept, deploy, win, done flag set,
 gil paid. The town scales the fee (200 costs 300 in Cyril).

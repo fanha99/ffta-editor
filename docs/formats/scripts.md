@@ -101,6 +101,22 @@ disables that. An unedited document rebuilds the ROM byte for byte.
 007D: wait 28
 ```
 
+### Adding a scene
+
+`tools/newscene.py` appends an event (199) to the event directory, its script to
+the cutscene archive and its lines to dialogue bank slot 40, which no event uses.
+No shipped scene changes. One scene per build.
+
+For a scene that starts a battle (booted):
+
+- The script goes in group 61, the generic battles'. From a new group the battle
+  hangs at the first attack, even with the shipped bytes.
+- It ends with `newscene.BATTLE`, script 61:0 without its two lines. A shorter
+  ending hangs at the same place.
+- Actors still on the map at `event 3` count as units sent in: `remove_actor`
+  them first.
+- No opcode gives an item. A mission's reward does.
+
 ### Jumps and labels
 
 `0x19` (jump), `0x00`/`0x01` (spawn) and `0x64`..`0x6A`, `0x6C`..`0x71`

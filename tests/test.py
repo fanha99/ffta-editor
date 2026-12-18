@@ -43,6 +43,7 @@ SUITES = {
     'progress': ('progress_test.py', []),
     'spells': ('spells_test.py', []),
     'ai': ('ai_test.py', []),
+    'quest': ('quest_test.py', []),
 }
 
 

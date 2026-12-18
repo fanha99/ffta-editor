@@ -86,6 +86,10 @@ Unit record (from 0x0080 + i*0x108): +0 name ref, +4 occupied, +5 portrait,
 resistance, +0x2A..+0x33 five item ids. The status screen's W.Atk is +0x20
 plus the weapon's attack from the ROM item table (96 + 19 = 115).
 
++0x35 is the command set of the current job. A job changed by poking +7 and
++0x35 left an equipment-taught command greyed; change job and equipment through
+the party menu instead.
+
 The emulator never writes a save back, so `savefile.py newgame` patches a hook
 (`tools/savehook.s`) into a temporary ROM: the game's own save routine runs and
 the flash is drawn on screen, then decoded. The result is the state at boot

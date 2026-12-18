@@ -60,7 +60,8 @@ Rules every reader must follow (`messages.entry_slots()`):
 - Slot `0xFFFF` is unused, not a message.
 - Bank 61 is a directory, not a bank: see below. `dlgarc.rebuild()` copies
   unchanged banks verbatim.
-- Bank offsets are not monotonic, and nine are only 2-byte aligned.
+- Bank offsets are not monotonic, and nine are only 2-byte aligned. Bank 61
+  must stay 4-byte aligned: it opens with u32 offsets.
 - The bank count comes from the smallest top-level offset, not slot 0.
 - Every `0x0F` operand names a slot, so slot count, order and sharing must survive
   a rebuild.

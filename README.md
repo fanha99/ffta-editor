@@ -151,6 +151,7 @@ python tools/savefile.py set new.sav story.sav --story 4 --place 12=21 --rom "ro
 
 ```sh
 python demo/make.py "rom.gba" build/demo/demo.gba     # or .bps
+python demo/quest.py "rom.gba" build/quest/quest.ips  # a two-part quest, see its docstring
 ```
 
 New Game goes straight to a new garden map, where two new characters (Bip and

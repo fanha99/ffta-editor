@@ -148,7 +148,7 @@ def _pack_directory(blob, old, new, want):
     return struct.pack('<%dI' % GENERIC_BANKS, *offs) + b''.join(parts)
 
 
-def rebuild(rom, base=None, end=END, edits=None):
+def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
     """The whole archive as one block, with per-entry edits applied.
 
     `edits` is {(bank_slot, entry_slot): bytes} - an entry's stored bytes,
@@ -156,6 +156,9 @@ def rebuild(rom, base=None, end=END, edits=None):
     named (61, sub_bank, entry_slot).  Only the banks named are taken apart;
     the rest are copied verbatim, except that bank 61's offsets follow the
     block.  Returns (block, report).
+
+    `new_banks` is {bank_slot: [entry bytes]}: a bank of its own, appended, for
+    a slot that shared another's.
 
     Bank slots that share a bank share the edit: naming slot 40 edits the one
     bank that slots 36, 40, 41, 43, 54, 56, 57, 58 and 59 all reach, because
@@ -226,7 +229,9 @@ def rebuild(rom, base=None, end=END, edits=None):
     tbl = 4 * len(top)
     pos, body, moved = tbl, bytearray(), {}
     for off in order:
-        if pos % 2:
+        # bank 61 opens with u32 offsets, which the game cannot load from a
+        # halfword boundary
+        while pos % (4 if off == directory else 2):
             body += b'\x00'
             pos += 1
         moved[off] = pos
@@ -237,7 +242,19 @@ def rebuild(rom, base=None, end=END, edits=None):
                 report['grew'] += len(out[off]) - len(blocks[off])
         body += out[off]
         pos += len(out[off])
-    block = (b''.join(struct.pack('<I', moved[o]) for o in top) + bytes(body))
+    offsets = [moved[o] for o in top]
+    for bslot, lines in sorted((new_banks or {}).items()):
+        if not 0 <= bslot < len(top) or bslot == GENERIC or top.count(
+                top[bslot]) < 2:
+            raise ValueError('bank slot %d does not share a bank' % bslot)
+        if pos % 2:
+            body += b'\x00'
+            pos += 1
+        blob = _new_bank(lines)
+        offsets[bslot] = pos
+        body += blob
+        pos += len(blob)
+    block = b''.join(struct.pack('<I', o) for o in offsets) + bytes(body)
     report['size'] = len(block)
     report['moved'] = moved
     return block, report
@@ -263,6 +280,12 @@ def _pack_bank(sl, old, new):
         # not relocatable offsets: they are kept as they were.
         out += struct.pack('<H', moved.get(s, s))
     return bytes(out) + bytes(body)
+
+
+def _new_bank(lines):
+    """A bank of `lines`, slot n holding line n."""
+    keys = [2 * len(lines) + k for k in range(len(lines))]
+    return _pack_bank(keys, {}.fromkeys(keys), dict(zip(keys, lines)))
 
 
 def verbatim(rom, base=None, end=END):
