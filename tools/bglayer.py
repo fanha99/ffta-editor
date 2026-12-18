@@ -89,6 +89,42 @@ def _apply(rom, index, field, buf, depth):
     buf[:n] = rom[o+4:o+4+n]
 
 
+def clip_buffer(rom, index, depth=0):
+    """The 0x2000 clipping buffer (data_0200D1A0) for a map.
+
+    Two 0x1000 planes, 32 columns of u16; format: docs/formats/maps.md
+    ("Clipping data").
+    """
+    if depth > 8:
+        raise ValueError("indirection loop")
+    rel = struct.unpack_from('<I', rom, TOFF + index * REC + 0x08)[0]
+    o = TOFF + rel
+    t = rom[o]
+    buf = bytearray(0x2000)
+    if t == 0x10:
+        data = lz77(rom, o)[0][:0x2000]
+        buf[:len(data)] = data
+        return buf
+    if t not in (0x01, 0x11):
+        buf[:] = rom[o+4:o+4+0x2000]
+        return buf
+    ident = rom[o+1] | rom[o+2] << 8 | rom[o+3] << 16
+    if ident != 0xFFFFFF:
+        buf = clip_buffer(rom, ident, depth + 1)
+    res = rom[o+4:o+4+0x8000] if t == 0x01 else lz77(rom, o + 4)[0]
+    p = 0
+    while True:
+        offset = res[p] | res[p+1] << 8
+        size = (res[p+2] | res[p+3] << 8) & ~1
+        p += 4
+        if offset + size > len(buf):
+            raise ValueError("clipping record past the buffer")
+        buf[offset:offset+size] = res[p:p+size]
+        p += size
+        if p + 2 > len(res) or (res[p] | res[p+1]) == 0:
+            return buf
+
+
 if __name__ == '__main__':
     from collections import Counter
     from ffta_lzss import decompress

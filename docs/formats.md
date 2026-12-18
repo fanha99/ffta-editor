@@ -31,17 +31,10 @@ claim by decoding the real ROM. Implementations in `tools/` are our own.
 
 Gameplay data:
 
-- the terrain cell flags byte - it takes exactly 7 values (0, 1, 2, 3, 4, 8, 9)
-  across all 162 maps, so it is a small enum, but which one is unknown
 - encounter records: nothing reads +0x23 (turns) outside one sample; the menu
   option that entry +7 disables; offer +0x14 and +0x1A
 - mission record +0x02 bits 6..11, +0x0E bits 11..18, and the unit of the
   reward at +0x34
-- what `MapRecord+0x54` `normal` and `+0x55` `alternate` are indices *into*.
-  Their class is settled - small scalars, never addresses, `alternate ==
-  normal + 16` on 157 of 162 maps - and `func_0801DB98` picks between them on
-  the same day/night flag as the palette, but what the chosen number then
-  selects has not been traced past that function's callers
 - the `LayerData` block `MapRecord+0x50` would point at. `func_080200C8` and
   `func_08020274` read it as three offsets, a `variable_counts` flag, an
   index array and an array of signed `(x, y)` scroll positions - but the word
@@ -50,16 +43,10 @@ Gameplay data:
 
 Graphics:
 
-- the clipping data at `MapRecord+0x08` and the buffer it feeds,
-  `data_0200D1A0` (via `func_0801EFB0`). Not a second BG layer - compositing
-  it into the BG map produces noise - and `func_0801ED24`'s clipped path,
-  which would use it, has not been traced
 - 520 of 237,940 BG entries (0.219%) do not resolve to a tile in the map's own
   tileset; 95 of 162 maps are completely clean
-- the last three words of a unit sprite's 20-byte frame record. The two that
-  matter are read; the third is `0x0101`..`0x0110` and the fourth reads as two
-  signed 16-bit numbers in -4..10, so a duration and a nudge is the guess
-- what the 127 sprite sets no job and no special unit names are for
+- frame record bytes +0x10 and +0x13 of a unit sprite; the weapon palette
+  (item +0x0D); what sprite sets 185 and 187 are for
 
 Text and script:
 
@@ -73,10 +60,6 @@ Audio:
 - the track event streams. 454 songs name 2,935 tracks between them and not
   one byte of a track is decoded here, so there is no MIDI and no way to
   rebuild a song. The inventory below is what exists
-- the lookup table between the voice groups and the song table, 964 bytes at
-  `0x0814B768`, which begins `0x57 x28, 0x56 x10, 0x55 ...` - a descending
-  run, so it is a table and not filler. One keysplit voice points into it at
-  `0x0814B834`
 - which of the 186 dead song slots were ever songs. The live ones fall in
   bands by player, and the dead ones fall in nine runs (`50..99`, `169..199`,
   `512..599` and six shorter), so a dead slot is not random - but nothing

@@ -17,6 +17,7 @@ python tests/test.py all [--boot]
 | suite | covers |
 |---|---|
 | `laws`, `worldmap`, `battles`, `flags`, `icons`, `screens` | the tool of that name |
+| `smalls` | terrain flags, clipping, movement, sprite sets, key tables |
 | `core` | `selftest.py`: the write side (build, dialogue, scripts, encounters) |
 | `text`, `scripts` | text codec and script assembler round trips |
 | `labels` | a mid-script insertion, booted with `--boot` |

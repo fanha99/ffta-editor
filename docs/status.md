@@ -41,6 +41,6 @@ Roughly by how much each blocks a campaign.
 | New music | no track events decoded | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |
 
-Small unknowns: [still undecoded](formats.md#still-undecoded); also terrain flag
-values, clipping data, 127 unnamed sprite sets, job movement nibbles (+0x2B), the
-964-byte table at `0x0814B768`.
+Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter
++0x23, mission bit fields, and the unit of the second mission reward
+([battles](formats/battles.md), [game data](formats/game-data.md)).

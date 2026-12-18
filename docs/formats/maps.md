@@ -15,7 +15,7 @@ moves, adjust `offset` fields; leave `absolute` and `scalar` alone.
 |---|---|---|---|---|---|
 | 0x00 | `tiles_offset` | offset | tile graphics, 4bpp 8x8 | 0x8000 | 162 |
 | 0x04 | `arrangement_offset` | offset | BG tilemap | 0x2000 | 162 |
-| 0x08 | `clipping_offset` | offset | clipping, *not* a second BG layer (name from the editor in `other/`, not confirmed end to end) | 0x2000 | 162 |
+| 0x08 | `clipping_offset` | offset | clipping: which terrain tile each BG cell belongs to | 0x2000 | 162 |
 | 0x0C | `palette_offset` | offset | BGR555 palettes | 0x800 | 162 |
 | 0x10 | `terrain_offset` | offset | 16x16 gameplay terrain grid | 0x400 | 162 |
 | 0x14 | `anim0_data` | offset | animation 0: descriptor | | 83 |
@@ -25,8 +25,8 @@ moves, adjust `offset` fields; leave `absolute` and `scalar` alone.
 | 0x30 | `anim_graphics[0..3]` | offset | | | 6, 5, 3, 0 |
 | 0x40 | `anim_dest[0..3]` | **absolute** (VRAM) | `0x06000020`..`0x060003A0` | | 6, 5, 3, 0 |
 | 0x50 | `layer_data_offset` | offset, always 0 | `LayerData` block, dead in retail | | 0 |
-| 0x54 | `normal` (u8) | scalar | `func_0801DB98` picks this or `alternate`; under 32 | | 162 |
-| 0x55 | `alternate` (u8) | scalar | `normal + 16` on 157 maps, 0 on the other 5 | | 157 |
+| 0x54 | `normal` (u8) | scalar | sky gradient by day, 0..24 | | 162 |
+| 0x55 | `alternate` (u8) | scalar | sky gradient by night: `normal + 16` on 157 maps, 0 on the other 5 | | 157 |
 | 0x56 | `palette_index` (u8) | scalar | index into the 158-entry u16 offset tables at `0x08427A04` and `0x0842CC80`; `0xFF` on maps 29, 31, 144..146 | | 157 |
 | 0x57 | pad (u8) | | always zero | | 0 |
 
@@ -38,6 +38,13 @@ with u16 `0x013C` (offset of the second entry).
 
 Maps can share tiles and differ only in palette (maps 6..9 use `0x08582270`);
 this is how terrain varies by time of day.
+
+### Sky gradient
+
+`normal` / `alternate` index the u16 offset table at `0x08425104` (32 entries;
+`func_0801D980`, picked by `func_0801DB98` on the day/night flag). An entry is
+`{ u16 160; u16 160; u16 0; u16 colour[160] }`: one BGR555 colour per screen
+line, fed to palette colour 0 (`0x0801DB3C`). Read from code, not booted.
 
 ### Animation descriptor
 
@@ -70,8 +77,17 @@ The scratch buffer is scattered into the grid (`func_0801F098`):
 The grid is at `0x02007CB0`: **16 x 16 cells** of `{ u8 height; u8 flags }`.
 Heights are 1..31.
 
-Flags take the values `0, 1, 2, 3, 4, 8, 9`. Per the Data Crystal wiki (not
-checked by us): 0 walkable, 1 impassable, 2 water. The rest are unknown.
+Flags are bits (shipped values `0, 1, 2, 3, 4, 8, 9`):
+
+| Bit | Cells | Meaning | Read by |
+|---|---|---|---|
+| 1 | 1,633 | no standing; movement types 2 and 3 may cross | `08097504`, `08097814`, `0812E3E8` |
+| 2 | 910 | water: terrain modes 2..4 only, mode 2 sinks one level | `08097814`, `0801CC38`, `0809801C` |
+| 4 | 216, maps 130 and 151..154 | only terrain mode 4 may stand | `08097814` |
+| 8 | 1,045 | out of play: no unit, no cursor | `08097814`, `08024B40` area |
+
+Movement types and modes: [game data](game-data.md#movement). `0812E3E8` tests
+movement *type* 4 for bit 4, which no job or item gives.
 
 ## BG tilemap
 
@@ -79,8 +95,7 @@ Buffer `0x020091A0`, 0x4000 bytes: two 64x64 layers of u16 entries at `0x0000`
 and `0x2000`. Entry: bits 0-9 tile, 10 hflip, 11 vflip, 12-15 palette.
 
 Only field +0x04 feeds this buffer (`func_0801F1A8` -> `func_0801ED24`).
-Field +0x08 goes to `0x0200D1A0` (`func_0801EFB0`) in its own scatter format;
-do not composite it into the BG map.
+Field +0x08 is [clipping data](#clipping-data); do not composite it.
 
 The stream's first byte dispatches as for terrain. The LZ77 output is:
 
@@ -100,6 +115,21 @@ With bit31 clear there is no table:
 **Tile base:** type `0x22` tile resources (80 maps) load at a non-zero VRAM
 offset. Subtract `dest / 32` from each tile index, where `dest` is the low 16
 bits of the outer size. Type `0x20` maps (82) have base 0.
+
+## Clipping data
+
+Field +0x08, loaded to `0x0200D1A0` (`func_0801F2EC`, `bglayer.clip_buffer`).
+The first byte dispatches as for terrain; the stream has no header:
+
+```
+{ u16 offset; u16 byte_count; u16 value[byte_count / 2] } until the next offset is 0
+```
+
+Two planes of 0x1000 bytes, 32 u16 a row: one u16 per pair of BG tiles.
+Value 0 is nothing; otherwise bits 0-4 terrain x, 5-9 height, 10-14 terrain y
+of the tile that picture belongs to. The sprite code reads plane 0 to decide
+what hides a unit (`0x0801D7A8`, `0x0801E742`). 112,734 of 119,842 values name
+a tile at its own terrain height.
 
 ## Drawing order
 

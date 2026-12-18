@@ -93,7 +93,7 @@ targeting rule needs code.
 | 0x20..26 | growth in tenths: HP, MP, speed, attack, defence, power, resistance | sel 41..47 |
 | 0x27 u8 | equals +0x26 on all live records | no reader found |
 | 0x28..2A | move, jump, evade | sel 30..32 |
-| 0x2B u8 | movement, two nibbles (values not decoded) | sel 34, 35 |
+| 0x2B u8 | [movement](#movement): low nibble type, high terrain mode | sel 34, 35 |
 | 0x2C u8 | learn-list index a new unit has mastered (monsters) | sel 33 |
 | 0x2D u8 | equipment set: u32 item-type mask at `0x0851D0F4` (bit = type - 1) | sel 36 |
 | 0x2E..2F | first, last learn-list index of the job | sel 37, 38 |
@@ -122,6 +122,30 @@ Job behaviour hardcoded in code (not from the table):
 - character kind 12 sets the unlock flag of job 35 (Sniper); kinds 9, 10, 94
   get no job list (`0x080C8A24`).
 Not an exhaustive list.
+
+### Movement
+
+`func_080CA2E8` copies job +0x2B to unit +0xFC (type) and +0xFD (terrain mode).
+[Terrain flags](maps.md#terrain-grid) are tested against them.
+
+| Type | Jobs | Behaviour |
+|---|---|---|
+| 0 | objects, Judgemaster | none |
+| 1 | most | walks |
+| 2 | Floateye, Ahriman | crosses flag-1 tiles and units; flies a straight route |
+| 3 | Vampire | crosses flag-1 tiles, units and missing cells |
+
+| Mode | Jobs | Water (flag 2) and other effects |
+|---|---|---|
+| 1 | totema, judges, props | cannot enter |
+| 2 | most | wades: one level lower, in-water sprite |
+| 3 | flans, Malboros | stays on the surface |
+| 4 | Vampire, bombs, sprites | surface, and flag-4 tiles |
+| 5 | Tonberries, field judges | cannot enter; `0x081302F8` returns 0 (probably no fall damage) |
+
+Unit +0x3D: 1 move +1, 2 jump +1, 3 jump +2 (no item gives these), 4 mode
+becomes 5, 5 mode 1 or 2 becomes 3, 6 type becomes 3. Bit 0 of unit +0xE9
+forces type 1.
 
 ### Items - `0x0851D180`, 376 records of 0x20 (record 0 empty)
 
@@ -152,8 +176,9 @@ poison/slow/immobilize/disable/doom. 59 petrify/frog/confuse/poison/blind/
 silence. 60 better steal, 61 drain HP, 62 removes doom, 63 heals target,
 64 auto-raise, 65 auto-reflect.
 
-A grant entry with job 0xFF sets the unit's movement type to its second byte
-(`func_080CCF44`): Feather Boots 5, Galmia Shoes 4, Fairy Shoes 6.
+A grant entry with job 0xFF sets unit +0x3D to its second byte
+(`func_080CCF44`), a [movement](#movement) change: Feather Boots 5, Galmia
+Shoes 4, Fairy Shoes 6.
 
 Descriptions: 376-message bank at `0x084D276C` (literal `0x0836D6CC`), message
 = item id - 1. Ids are split into (bank, index) by `func_08019A50` through the
@@ -235,7 +260,9 @@ Flag `0x2FF + id` marks mission `id` as done.
 Only the first experience byte has been traced to the save; the other eight
 are read from their position.
 
-Not established: +0x02 bits 6..11, +0x0E bits 11..18.
+Not established: +0x02 bits 6..11 (1..30 on 53 missions, no reader found) and
++0x0E bits 11..18 (10..40 in steps of 5; getter selector 16, printed into
+mission text at `0x0801922E`, meaning unknown).
 
 The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
 successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first

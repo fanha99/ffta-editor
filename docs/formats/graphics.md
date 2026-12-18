@@ -64,20 +64,34 @@ For set `s`, action `a`, frame `f`:
     oam     = 0x08852E7C + u32[rec + 4]
 
 A set's action table runs to where the next set's begins. `oam` is the portrait
-frame format, but 4bpp. The other three words of a frame record are unread
-(likely duration and nudge).
+frame format, but 4bpp.
 
-401 frames, all in 60 sets that nothing names, are junk.
+### Frame record
+
+| Off | Field |
+|---|---|
+| +0x00, +0x04 | tile offset, OAM list offset |
+| +0x08 u8 | duration |
+| +0x09 u8 | command: 1 show, 2 offsets only, 3 / 4 toggle flip x / y, 6 blank, 8 event |
+| +0x0A, +0x0B u8 | event value, setting |
+| +0x0C, +0x0E u16 | two offsets copied to the animation (nudge) |
+| +0x11, +0x12 u8 | flip x, flip y |
+
+Read in `func_080210E4`. +0x10 and +0x13 are not. Blank and event frames (401
+of them) have no tiles or OAM list.
 
 ### Who uses which set
 
-| table | records | sprite | palette |
-|---|---|---|---|
-| jobs | `0x08521A14`, 116 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
-| special units | `0x085273D8`, indices 2..0x5E x `0x0E` | u16 at +0x04 | +0x08 |
+| source | sprite | palette |
+|---|---|---|
+| jobs `0x08521A14`, 116 x `0x34` | u16 at +0x07; in water +0x09 | +0x0B, low nibble player, high enemy |
+| special units `0x085273D8`, 2..0x5E x `0x0E` | u16 at +0x04; in water +0x06 | +0x08 |
+| items `0x0851D180` (weapons) | u16 at +0x0E, sets 124..184 | +0x0D, not traced |
+| frog status (`func_0809801C`) | 42; in water 230 | |
 
-121 sets are named. A palette nibble of 0..2 indexes the palette table; higher
-means the unit's own palette from `0x0841A560` (`0x080CBBC0`).
+Sets 112, 117 and 186 are empty; 185 and 187 are weapon-like and nothing read
+names them. A palette nibble of 0..2 indexes the palette table; higher means
+the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 
 ## Item icons
 

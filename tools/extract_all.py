@@ -592,20 +592,20 @@ def main(rom_path):
                     sp.frame_sprites(rom, oam)
                 except (ValueError, IndexError):
                     bad += 1
+
     check("actions that have an animation", nact, 5917)
     check("frames in total", nframe, 34714)
-    # Every frame's tile offset is a whole number of 4bpp tiles. That is the
-    # property that said the first word was an offset at all, before the base
-    # was known, and the 401 that break it are exactly the 401 whose OAM list
-    # the hardware would refuse - the same records, junk on both counts, in
-    # sets nothing names.
+    # Every frame that shows a picture has a tile offset that is a whole number
+    # of 4bpp tiles. The 401 that break it are exactly the 401 with no readable
+    # OAM list: frame command 6 (blank) and 8 (event), not junk.
     check("frames whose tile offset is a whole 4bpp tile", aligned, 34313)
     check("frames whose OAM list the hardware would refuse", bad, 401)
     check("and those two are the same frames", aligned + bad, 34714)
     who = sp.users(rom)
-    check("sprite ids named by a job or a special unit", len(who), 122)
+    check("sprite sets named by jobs, units, items and the frog status",
+          len(who), 243)
     check("of those, ids that are a real sprite set",
-          sum(1 for k in who if k < len(sets)), 121)
+          sum(1 for k in who if k < len(sets)), 243)
     print("    248 sprite sets, %d frames -> assets/sprites/"
           " (run tools/sprites.py for the PNGs)" % nframe)
     results['sprites'] = (len(sets), nframe)

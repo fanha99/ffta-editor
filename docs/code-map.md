@@ -74,6 +74,18 @@ changing one of these; a change in content usually does not.
 | `080142DC` | prints a number |
 | `08015110` | draws a string into a window |
 
+## Movement, terrain, map drawing
+
+| Routine | Does | Data | |
+|---|---|---|---|
+| `080CA2E8` | movement type, terrain mode, jump of a unit | job +0x2B, unit +0x3D | read |
+| `08097504`, `08097814`, `0812E3E8` | may a unit cross or stand on a cell | terrain flags | read |
+| `0801CC18` / `0801CD08` | height / flags of a cell | `02007CB0` | read |
+| `0801F2EC` | loads clipping data | `0200D1A0` | read |
+| `0801D7A8`, `0801E742` areas | hide sprites behind map pieces | clipping plane 0 | partly |
+| `0801D980` / `0801DB3C` | load / show the sky gradient | `08425104` | read |
+| `080210E4` | step a sprite animation frame | frame record | partly |
+
 ## Special units and recruitment
 
 Decoded with `tools/specials.py`.

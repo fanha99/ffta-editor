@@ -48,6 +48,13 @@ aligned to 4. The song table address came from the VG Music Studio config in
 Cut each group at the next group, at 128 voices, or at the first unknown type
 byte: 69 + 48, 128, 127, 127.
 
+### Key tables
+
+The eight keysplit voices share the group at `0x0814A004`. Their key tables
+(byte per key = voice in the group) lie end to end at `0x0814B768..0x0814BA73`;
+the pointer is biased by the table's lowest key (12 or 36), so it can point
+before the data. GB wave patterns, 16 bytes each, follow to the player table.
+
 ### Script audio ids are song-table indices
 
 **Opcodes `0x4B` (BGM) and `0x4C` (sound) take the song-table slot directly**

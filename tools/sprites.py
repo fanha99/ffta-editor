@@ -35,6 +35,10 @@ UNIT_FIRST = 2            # 0 is no unit, 1 a generic one: not records
 UNIT_LAST = 0x5E          # Cid as Judgemaster
 FRAME_REC = 0x14
 ACTION_REC = 0x0C
+ITEMS, ITEM_REC, ITEM_COUNT = 0x0851D180, 0x20, 376
+FROG_SETS = (0x2A, 0xE6)  # dry, in water: literals in func_0809801C
+BLANK = 6                 # frame command that shows no picture
+EVENT = 8                 # frame command that signals the caller
 OUT = 'assets/sprites'
 
 # GBA object dimensions, [shape][size], in pixels.
@@ -158,18 +162,40 @@ def render(rom, tiles, sprites, pal, bg=(248, 248, 248)):
 
 
 def users(rom):
-    """{sprite set: {'jobs': [...], 'units': [...], 'palette': n}}."""
+    """{sprite set: who uses it and the palette to draw it with}.
+
+    'jobs' and 'units' name the dry sprite, 'water' the in-water one, 'items'
+    a weapon swung in battle, 'frog' the status sprite.
+    """
     out = {}
+
+    def add(s, kind, who, palette):
+        if s == 0xFFFF:
+            return
+        e = out.setdefault(s, {'jobs': [], 'units': [], 'water': [],
+                               'items': [], 'frog': False, 'palette': palette})
+        if kind == 'frog':
+            e['frog'] = True
+        else:
+            e[kind].append(who)
+
     for i in range(JOB_COUNT):
         o = JOBS + i * JOB_REC
-        s, p = u16(rom, o + 7), rom[(o + 0x0B) - BASE]
-        e = out.setdefault(s, {'jobs': [], 'units': [], 'palette': p & 0xF})
-        e['jobs'].append(i)
+        p = rom[(o + 0x0B) - BASE] & 0xF
+        add(u16(rom, o + 7), 'jobs', i, p)
+        add(u16(rom, o + 9), 'water', 'job %d' % i, p)
     for i in range(UNIT_FIRST, UNIT_LAST + 1):
         o = UNITS + i * UNIT_REC
-        s, p = u16(rom, o + 4), rom[(o + 8) - BASE]
-        e = out.setdefault(s, {'jobs': [], 'units': [], 'palette': p & 0xF})
-        e['units'].append(i)
+        p = rom[(o + 8) - BASE] & 0xF
+        add(u16(rom, o + 4), 'units', i, p)
+        add(u16(rom, o + 6), 'water', 'unit %d' % i, p)
+    # Weapon palettes (item +0x0D) are not traced; palette 0 is a stand-in.
+    for i in range(1, ITEM_COUNT):
+        s = u16(rom, ITEMS + i * ITEM_REC + 0x0E)
+        if s:
+            add(s, 'items', i, 0)
+    for s in FROG_SETS:
+        add(s, 'frog', None, 0)
     return out
 
 
@@ -183,14 +209,15 @@ def main():
         print('%-9s 0x%08X' % (k, b[k]))
     sets = sprite_sets(rom, b)
     who = users(rom)
-    print('%d sprite sets, %d of them used by a job or a special unit'
+    print('%d sprite sets, %d of them used'
           % (len(sets), sum(1 for s in who if s < len(sets))))
 
     index = []
     nact = nframe = drawn = 0
     failed = []
     for i, s in enumerate(sets):
-        use = who.get(i, {'jobs': [], 'units': [], 'palette': 0})
+        use = who.get(i, {'jobs': [], 'units': [], 'water': [],
+                          'items': [], 'frog': False, 'palette': 0})
         pi = use['palette']
         own = pi > 2                  # its palette is picked at run time
         pal = palette(rom, b['palettes'], 0 if own else pi)
@@ -204,22 +231,24 @@ def main():
             fr = frames_of(rom, b, anim)
             nframe += len(fr)
             recs = []
-            for tiles, oam in fr:
+            first = None
+            for f, (tiles, oam) in enumerate(fr):
+                command = rom[anim - BASE + 4 + FRAME_REC * f + 9]
+                if command in (BLANK, EVENT):
+                    recs.append({'command': command})
+                    continue
                 try:
                     sp = frame_sprites(rom, oam)
                 except (ValueError, IndexError):
                     failed.append((i, a))
                     recs.append(None)
                     continue
-                recs.append({'tiles': '0x%08X' % tiles, 'oam': '0x%08X' % oam,
-                             'sprites': len(sp)})
+                recs.append({'command': command, 'tiles': '0x%08X' % tiles,
+                             'oam': '0x%08X' % oam, 'sprites': len(sp)})
+                first = first or (tiles, sp)
             actions.append({'addr': '0x%08X' % anim, 'frames': recs})
-            if fr:
-                try:
-                    sp = frame_sprites(rom, fr[0][1])
-                    cells.append(render(rom, fr[0][0], sp, pal))
-                except (ValueError, IndexError):
-                    pass
+            if first:
+                cells.append(render(rom, first[0], first[1], pal))
         name = None
         if cells:
             name = 'sprite%03d.png' % i
@@ -227,6 +256,8 @@ def main():
             drawn += 1
         index.append({'set': i, 'addr': '0x%08X' % s['addr'], 'file': name,
                       'jobs': use['jobs'], 'units': use['units'],
+                      'water': use['water'], 'items': use['items'],
+                      'frog': use['frog'],
                       'palette': pi, 'own_palette': own,
                       'actions': actions})
 

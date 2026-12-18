@@ -22,6 +22,7 @@ SUITES = {
     'battles': ('battles_test.py', []),
     'flags': ('flags_test.py', []),
     'icons': ('icons_test.py', []),
+    'smalls': ('smalls_test.py', []),
     'screens': ('screens_test.py', []),
     'core': ('selftest.py', [t.ROM]),
     'text': ('text_roundtrip.py', [t.ROM]),
