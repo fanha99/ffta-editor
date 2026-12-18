@@ -115,6 +115,19 @@ def main(rom_path):
         json.dump({'map': i, 'palettes': len(colors) // 16,
                    'colors': [list(c) for c in colors]},
                   open(f'assets/palettes/map{i:03d}.json', 'w'))
+        # the tileset as a picture: 32 tiles across, in the first 16 colours
+        nt, cols = len(tiles) // 32, 32
+        W, H = cols * 8, ((nt + cols - 1) // cols) * 8
+        canvas = [[0] * (W * 3) for _ in range(H)]
+        for t in range(nt):
+            tx, ty = (t % cols) * 8, (t // cols) * 8
+            for py in range(8):
+                for px in range(0, 8, 2):
+                    b = tiles[t*32 + py*4 + px//2]
+                    for k, idx in enumerate((b & 0xF, b >> 4)):
+                        c = colors[idx] if idx < len(colors) else (255, 0, 255)
+                        canvas[ty+py][(tx+px+k)*3:(tx+px+k)*3+3] = c
+        write_png(f'assets/tiles/map{i:03d}_tiles.png', W, H, canvas)
         manifest.append({'map': i, 'tiles': len(tiles) // 32,
                          'tile_type': f'0x{typ:02X}', 'tile_base': tile_base,
                          'palettes': len(colors) // 16,
