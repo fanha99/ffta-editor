@@ -1,0 +1,244 @@
+# Script engine
+
+[All formats](../formats.md)
+
+Code: `tools/cutscenes.py` (dump), `tools/scriptasm.py` (assemble),
+`tools/dialogue.py`; check: `tests/script_roundtrip.py`.
+
+## The script engine
+
+Two engines, both with `{u16 length, u32 handler}` opcode tables. Lengths include
+the opcode byte; handlers get `(r0 = context, r1 = instruction)`.
+
+| | small VM | cutscene engine |
+|---|---|---|
+| opcode table | `0x0836D5A4`, 17 entries | `0x083A7EE4`, 114 entries |
+| interpreter | `func_0800A154` | `func_08122ABC` |
+| loader | `func_0800A10C` | `func_0812237C` |
+| archive | `0x08A1A908`, ~3.6 KB | `0x089A5D54`, 62 groups |
+| terminator | opcode `0x00` | opcodes `0x02`, `0x17` |
+
+The small archive is only half decoded: the bank header works (first offset 16,
+8 banks), the layout inside a bank is unknown.
+
+The interpreter advances by the table length, with **no bounds check** on the
+opcode byte, and loops while the handler returns `0x110`.
+
+### The cutscene archive
+
+u32 offsets at both levels, **group numbers 1-based**:
+
+```c
+group  = base + u32[base + (group_no - 1) * 4];
+script = group + u32[group + script_no * 4];
+```
+
+A group's script count is its first offset / 4. 62 groups, 233 slots (213
+distinct addresses), ending at the dialogue archive `0x089C1484`.
+
+The **event directory** at `0x08A19970` holds `{u8 group; u8 script; u8 bank;
+u8 zero}` per entry (index 0 is a dummy) and lists every slot in archive order.
+
+### Where a script ends
+
+A script's **extent runs to the next pointer** (next script or group table), not
+to a terminator. `0x02` (returns `0x11E`) and `0x17` (`0x11D`) end one execution
+path; code after them is usually a sub-script started by `0x00`/`0x01`. Up to
+three `0xFF` bytes at the end are padding. Six addresses are empty slots.
+
+Walked by extent, all 207 non-empty extents decode: 34,395 instructions.
+
+### Dialogue
+
+`[0x0F, message, speaker, offsets]`. The opcode spawns a task
+(`func_0812638C` -> `func_08125A5C`), which calls the text system.
+
+| Operand | Meaning |
+|---|---|
+| `message` | message id, see the bank rule |
+| `speaker` | actor id; ids 2..0x80 with no live actor use `g_table_085273D8[speaker]` |
+| `offsets` | bubble position: `x = -(offsets & 7)`, `y = -((offsets >> 3) & 7)` |
+
+Bank rule (`func_08009A24`, `func_08009A90`):
+
+```c
+if (id < 0xF0) { bank = field_02 of this group's event; index = id; }
+else           { bank = field_02 of event 0xAA;         index = id - 0xF0; }
+```
+
+So the event directory's third byte is the dialogue bank; bank 60 holds shared
+generic lines. All 2,432 uses resolve in range. For a live speaker the engine
+also adds `func_08125994(object)` to the id; `cutscenes.py` reports the static
+mapping.
+
+### Authoring scripts: tools/scriptasm.py
+
+`assemble(disassemble(x)) == x` for all 213 extents. Operand widths are checked
+against the ROM's dispatch table at startup. `apply` rebuilds and relocates the
+archive when an extent changes size (repointing `0x081223C0`); `--relocate never`
+disables that. An unedited document rebuilds the ROM byte for byte.
+
+```
+000B: setmap scene          operand 0: the encounter record's own map
+000D: maptype 1
+0010: place5 15 3/5 0 1
+005B: wait 60
+005D: spawn @L006E
+@L006E:
+006E: camera 152 102 1 130
+007C: end
+@L007D:                     code continues after end
+007D: wait 28
+```
+
+### Jumps and labels
+
+`0x19` (jump), `0x00`/`0x01` (spawn) and `0x64`..`0x6A`, `0x6C`..`0x71`
+(branches) end in an i16 distance from the end of the instruction. `scriptasm`
+writes it as `@name` and recomputes it. A line added before `@name:` is skipped
+by jumps to it; one added after it runs.
+
+**Group bases must be 4-byte aligned** (the offset table is read with a 32-bit
+load) or the game freezes. The rebuild pads with `0xFF`.
+
+### The 114 opcodes
+
+The names `scriptasm` writes. Evidence: **screen** (9) seen in the emulator;
+**handler** (76) read from the handler; **unclear** (29) handler read, purpose
+unknown. Operand types: `nib` is two 4-bit values written `x/y`; `keep` is a byte
+where 0xFF means unchanged; label operands are `i16`.
+
+| op | name | operands | what it does | evidence |
+|---|---|---|---|---|
+| `00` | `spawn_as` | `u8 i16` | start a child script of this kind at the label | handler |
+| `01` | `spawn` | `i16` | start a child script (kind 128) at the label | handler |
+| `02` | `end` |  | end this script | handler |
+| `03` | `wait_kind` | `u8` | wait for child scripts of one kind (255 any) | handler |
+| `04` | `wait_all` |  | wait for every child script | handler |
+| `05` | `stop_children` |  | release all 16 child script slots | handler |
+| `06` | `brightness` | `u8 u8 u8` | brightness task: mode, frames, level; waits | handler |
+| `07` | `brightness_default` |  | the same task with no operands | unclear |
+| `08` | `blend_on` |  | write 0, 3, 16, 0 to the blend registers | handler |
+| `09` | `blend_off` |  | clear the blend registers | handler |
+| `0A` | `actor_sprite_value` | `u8 u8` | pass a value to the actor's two sprite objects | unclear |
+| `0B` | `fade_alpha` | `u8 u8 u8` | interpolate the two BLDALPHA weights over frames; waits | handler |
+| `0C` | `setmap` | `map` | load a map | screen |
+| `0D` | `scene_state_12` |  | set scene state 12 and wait for 14 | unclear |
+| `0E` | `show_bg01` | `u8` | set or clear display bits for BG0 and BG1 | handler |
+| `0F` | `message` | `u8 u8 u8` | dialogue: text, speaker, flags | screen |
+| `10` | `set_state_a4` | `u16` | store a halfword in mission state +0xA4 | unclear |
+| `11` | `message_centered` | `u8` | centred message | handler |
+| `12` | `notice` | `u8` | notice box | handler |
+| `13` | `message_advance` |  | task that closes or advances the bubble | unclear |
+| `14` | `await_signal` | `u8` | wait for a completion nothing here starts; unused | handler |
+| `15` | `wait` | `u8` | wait frames | screen |
+| `16` | `wait_long` | `u16` | wait frames, 16-bit | handler |
+| `17` | `finish` | `u8` | set the scene control mode and end the script | handler |
+| `18` | `event` | `u8` | named event or transition | handler |
+| `19` | `goto` | `i16` | jump to the label | screen |
+| `1A` | `set_flag` | `u16 u8` | set or clear a story flag | handler |
+| `1B` | `set_var` | `u16 u8` | write a story variable; unused | handler |
+| `1C` | `queue_scene` | `u16` | append a scene to the queue (4 entries, unchecked) | handler |
+| `1D` | `set_byte_2190` | `u8` | write the same byte to 0x02002190 and 0x02002191 | unclear |
+| `1E` | `set_location` | `u8` | make a world map location the current one | handler |
+| `1F` | `place` | `u8 nib u8 nib u8` | create an actor on the map | screen |
+| `20` | `place5` | `u8 nib u8 u8` | create an actor, shorter form | screen |
+| `21` | `actor_to_spot` | `u8 u8` | put an actor on encounter position n | handler |
+| `22` | `remove_actor` | `u8` | destroy an actor (0: all), then wait the countdown | unclear |
+| `23` | `show` | `u8` | clear the actor's hidden bit | screen |
+| `24` | `hide` | `u8` | set the actor's hidden bit | screen |
+| `25` | `facing` | `u8 u8 u8` | turn with animation; waits | handler |
+| `26` | `lookat` | `u8 u8` | turn the first actor towards the second; waits | handler |
+| `27` | `animate` | `u8 u16 u8` | actor, animation, mode; waits | handler |
+| `28` | `refresh` | `u8` | redraw the actor from its unit's facing | handler |
+| `29` | `set_facing` | `u8 u8` | write the facing byte, no redraw | handler |
+| `2A` | `restore` | `u8` | current HP and MP back to maximum | handler |
+| `2B` | `actor_palette` | `u8 u8 u8 u8` | timed palette override task | unclear |
+| `2C` | `actor_task_2c` | `u8 u8 u8` | small actor task, callback 0x08126910 | unclear |
+| `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP | handler |
+| `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | handler |
+| `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | handler |
+| `30` | `actor_flags` | `u8 u8 u8` | actor, group, value: bits of actor +0x30 | unclear |
+| `31` | `set_animation` | `u8 u16 u8` | change animation without waiting | handler |
+| `32` | `reset_palette` | `u8` | restore the actor's own palette | handler |
+| `33` | `spawn_actor` | `u8 u8 u8 u8 u8 u8 u8 u8` | type, unit, three tiles: first free one | handler |
+| `34` | `select_unit` | `u8 u8` | save a unit into selection slot 0..2 | unclear |
+| `35` | `bind_selected` | `u8 u8` | bind saved selection n to an actor binding | handler |
+| `36` | `unit_result` | `u8` | enter the reward or unit result sequence | unclear |
+| `37` | `mark_unit` | `u8` | set bit 0x100 of unit +0x28 | handler |
+| `38` | `change_height` | `u8 u16 u8 u16` | raise or lower an actor over time; waits | handler |
+| `39` | `slide_by` | `u8 i16 i16 u8 u16` | actor, dx, dy, mode, speed; waits | handler |
+| `3A` | `slide_to` | `u8 i8 i8 u8 u16` | the same towards a tile; waits | handler |
+| `3B` | `nop8` | `u8 u8 u8 u8 u8 u8 u8` | does nothing; unused | handler |
+| `3C` | `nop6` | `u8 u8 u8 u8 u8` | does nothing; unused | handler |
+| `3D` | `walk_by` | `u8 i16 i16 u8 u8 u16` | actor, dx, dy, facing, route, speed; waits | handler |
+| `3E` | `walk_to` | `u8 u8 u8 u8 u8 u16` | actor, x, y, facing, route, speed; waits | handler |
+| `3F` | `path_line` | `nib nib u8` | straight path x/y to x/y into a path slot | handler |
+| `40` | `path_line_from` | `u8 nib u8` | the same from the actor's tile | handler |
+| `41` | `path_walk` | `u8 u8 u8` | actor walks a cached path; waits | handler |
+| `42` | `path_walk_range` | `u8 u8 u8` | the same, repetitions from a nibble range; waits | handler |
+| `43` | `path_join` | `nib u8` | join two cached paths into a third | handler |
+| `44` | `path_move` | `u8 u8 u8 nib` | move an actor along a path; waits | handler |
+| `45` | `path_load` | `u16 u8` | load a path from the ROM into a slot | handler |
+| `46` | `camera_on` | `u8 u8 u8` | camera to an actor: mode, amount | handler |
+| `47` | `camera` | `u16 u16 u8 u8` | camera to x, y: mode, amount | handler |
+| `48` | `maptype` | `u8` | map scene type | handler |
+| `49` | `decompress` | `u8` | nonzero: rebuild scene graphics | unclear |
+| `4A` | `spawn_encounter_units` |  | build the encounter's units and put them on the map | handler |
+| `4B` | `bgm` | `ff` | music | screen |
+| `4C` | `sfx` | `u16 u8` | sound effect | handler |
+| `4D` | `volume` | `u8 u16 u8` | fade volume: level, frames, channels; waits | handler |
+| `4E` | `load_units` |  | build the units of the scene | handler |
+| `4F` | `units_refresh` | `u8 u8` | walk the scene units, by selector | unclear |
+| `50` | `task_50` | `u8` | task, callback 0x0812803C; waits | unclear |
+| `51` | `call_51` |  | calls 0x0809A260 and 0x080A9548 | unclear |
+| `52` | `clear_law_marks` |  | clear per-battle law flags on units | handler |
+| `53` | `set_battle` | `u16` | select a battle entry by id | handler |
+| `54` | `weather` | `u8` | weather | handler |
+| `55` | `layer_effect` | `u8 u8 u8 u8` | start a background effect: which, three values | unclear |
+| `56` | `layer_effect_off` |  | stop both | unclear |
+| `57` | `clip_open` |  | load the clip system; waits | unclear |
+| `58` | `clip_close` |  | unload it; waits | unclear |
+| `59` | `clip_actor` | `u8` | actor the next clip is about | unclear |
+| `5A` | `clip` | `u8` | play clip n (1-based) | handler |
+| `5B` | `clip_wait` |  | wait for the clip, then free it | unclear |
+| `5C` | `ui_5c` | `u16` | screen task, callback 0x0812B5F8 | unclear |
+| `5D` | `set_state_a6` | `u8 u8` | store two bytes in mission state +0xA6, +0xA7 | unclear |
+| `5E` | `ui_5e` |  | screen task, callback 0x0812BA08; waits | unclear |
+| `5F` | `ui_5f` | `u8` | screen task about an actor, callback 0x0812B7F0; waits | unclear |
+| `60` | `ui_60` |  | screen task that waits for a key; waits | unclear |
+| `61` | `var13_done` |  | if variable 13 is 1: clear it and signal the deploy screen | unclear |
+| `62` | `ui_62` | `u8 u8 u8 u8 u8 u8 u8 u8` | screen task; the last byte makes it wait | unclear |
+| `63` | `reset_view` |  | clear the scene's video buffers, wait the countdown | handler |
+| `64` | `if_unit_ok` | `u8 i16` | branch if the unit passes two state checks | handler |
+| `65` | `if_flag` | `u16 i16` | branch if the story flag is set | handler |
+| `66` | `if_unit_bit` | `u8 u8 i16` | branch if bit n of unit +0x28 is set | handler |
+| `67` | `if_above_21b4` | `u8 i16` | branch if the byte at 0x020021B4 is greater | handler |
+| `68` | `if_location` | `u8 i16` | branch on the location in the current slot (0: any of 1..6) | handler |
+| `69` | `if_battle_bit0` | `i16` | branch if bit 0 of the battle entry's +8 is set | handler |
+| `6A` | `unless_battle_bit1` | `i16` | branch if bit 1 of it is clear | handler |
+| `6B` | `nop` |  | does nothing; unused | handler |
+| `6C` | `if_unit_free` | `u8 i16` | branch if the unit passes five state checks | handler |
+| `6D` | `if_no_enc22` | `i16` | branch if the encounter's byte +0x22 is 0 | handler |
+| `6E` | `if_var13` | `i16` | branch if story variable 13 is 1 | handler |
+| `6F` | `if_hp_above` | `u8 u8 i16` | branch if HP is above n (10 and up: percent) | handler |
+| `70` | `if_none_left` | `i16` | branch if no eligible unit remains | handler |
+| `71` | `if_first_choice` | `i16` | branch if the first menu choice was taken | handler |
+
+Operand notes:
+
+| Opcode | Note |
+|---|---|
+| `0x06` | no-op when the scene mode is 3 |
+| `0x12` | bit 7 of the operand picks the category; index is then operand - `0x80` |
+| `0x18` | `0x0A` set Marche's name, `0x0B` clan name, `0x0E` save; 3, 6, 7, 9 also exist |
+| `0x2F` | 1 tile = 32 subunits |
+| `0x48` | the handler switches on 0..6; scripts also use 7 and 8, effect unknown |
+| `0x4B` | song-table index (see "Script audio ids are song-table indices" in [audio](audio.md#script-audio-ids-are-song-table-indices)); `0xFF` = scene default, encounter record `+0x26` |
+| `0x4C` | u16 song-table index; third byte picks the player (`0xFF` -> 1, `2` -> 1, `4` -> 2) |
+| `0x54` | only 0, 1, 2 are used |
+
+The unit of `0x15` is read as frames (60 = 1 s); not proven.
+
+Data Crystal's `:Scripting` page is a second source for operand meanings. Treat
+it as unverified: 5 of its 72 lengths are wrong.

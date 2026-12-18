@@ -65,7 +65,7 @@ while our own reader reported it as one bank out of 63.  The reader was wrong
 (see _implied_count), but it could as easily have been the other way round.
 So the structures here are additionally boot-tested headlessly, each against a
 control that wipes what it relocated - `tests/boot_test.py`, and "Growth: both
-archives, boot-tested" in docs/formats.md.  **Not tested on hardware.**
+archives, boot-tested" in docs/formats/writing.md.  **Not tested on hardware.**
 """
 import hashlib
 import struct

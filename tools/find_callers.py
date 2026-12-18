@@ -38,7 +38,7 @@ undecompiled function:
       08122D3E  <- movs   r0, #7
       08122D4C  <- movs   r0, #7
 
-Reading that function gave the whole chain.  See docs/formats.md, "How a battle
+Reading that function gave the whole chain.  See docs/formats/battles.md, "How a battle
 picks its map".
 """
 import re

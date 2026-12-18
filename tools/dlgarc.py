@@ -47,7 +47,7 @@ than normalised away:
    instructions resolve into it - but read as a u16 slot table it yields 240
    decode errors in its first 400 slots, and its "offsets" are plainly u32
    values with a high half that counts 3, 3, 3, 4, 4 as you walk it.  Its
-   1,744-slot reading is also where `docs/formats.md` got "one bank has 288
+   1,744-slot reading is also where `docs/formats/text.md` got "one bank has 288
    bytes of headroom" from.  **That obstacle was an artifact.**  The largest
    offset in any bank that decodes cleanly is bank 1's `0x4104`, so a real
    message bank has roughly 48 KB of room, not 288 bytes.

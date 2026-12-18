@@ -8,7 +8,7 @@ ships its C# source, and its sprite loader names the four pointers this needs.
 Those are facts about the cartridge, not code, and nothing here is ported from
 it - the chain below was re-derived against the ROM and every figure in
 extract_all is measured here. Two of the four were already in hand from the
-blind search recorded in docs/formats.md ("Looking for the unit sprites"); the
+blind search recorded in docs/formats/graphics.md ("Looking for the unit sprites"); the
 tile base, which was the one thing that search could not pin down, was not.
 
 The chain

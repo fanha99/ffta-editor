@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Character portraits: the archive at 0x083E105C, rendered to PNG.
 
-How this was found, in the order it happened, is in docs/formats.md under
+How this was found, in the order it happened, is in docs/formats/graphics.md under
 "Character portraits". In short: func_080CB8B4(dest, index) is
 
     func_080071A8(0x083E105C, index)   ->  entry pointer

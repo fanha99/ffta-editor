@@ -6,7 +6,7 @@ a Japanese publisher uses, so none of this format is FFTA's own. What is
 FFTA's own is where the table sits, and that came from the community editor
 in other/ - its VG Music Studio config names the song table for this ROM by
 game code (AFXE_00: SongTableOffsets 0x14BB48, SongTableSizes 640). Verified
-here against the cartridge; see docs/formats.md.
+here against the cartridge; see docs/formats/audio.md.
 
 Song table, at 0x0814BB48, 640 entries of 8 bytes:
 

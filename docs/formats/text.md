@@ -1,0 +1,125 @@
+# Text and font
+
+[All formats](../formats.md)
+
+Code: `tools/textcodec.py`, `tools/dialogue.py`, `tools/messages.py`,
+`tools/text.py`, `tools/dlgarc.py`, `tools/font.py`.
+
+## Text
+
+```
+0x8N <code>      one glyph, index (N << 8) | code, N = 0..F (0x80 0x08 bank 0, 0x81 bank 1)
+0x40 ...         control ('@'): 0x40 0x73 space, 0x40 0x3C <n> kerning, 0x40 0x3E <n> wide space
+0x01             switch to single-byte mode (each later byte is <code>+1)
+0x00             end of string
+```
+
+Controls in dumps: `@s` space, `@n` newline, `@p` page break, `@a@c` end of
+message, `@<` `@>` kerning, `@r` substitute a name, `@%` counted insert. Widths:
+2 bytes for `@a @b @c @k @n @p @s @u @w @x @y`, 3 for
+`@! @% @< @> @g @l @r @t`, 4 for `@f`. `@S` (two NUL-terminated strings) exists
+in the renderer but no message uses it.
+
+String-pointer tables (3,220 strings, dumped to `assets/text/`):
+
+| Table | Count | Contents |
+|---|---|---|
+| `0x085567F0` | 767 | UI strings |
+| `0x08526680` | 753 | unit / monster names |
+| `0x085680DC` | 725 | character names |
+| `0x0855A64C` | 512 | mission names |
+| `0x08565F14` | 128 | clan names |
+| `0x085516D0` | 107 | internal ids (`CRN_NONE`, `CRN_DEF`) |
+| `0x08557E98` | 92 | misc |
+| `0x085668B0` | 84 | status / symbol text |
+| `0x08569034` | 52 | misc |
+
+### Dialogue
+
+| Archive | Shape |
+|---|---|
+| `0x084E8FD4` | single bank, 11 config messages |
+| `0x089C1484` | u32 bank offsets, then 63 banks of u16 message tables |
+
+Offsets are relative to the archive base. An offset table's length is implied by
+its smallest offset.
+
+Per message (`func_08013E9C`):
+
+```
+u16 flags    bit0 = format, bit1 = compressed, bits 4-7 = mode
+payload      FFTA LZSS when bit1 is set
+```
+
+Format 0 (`func_0801407C`) is the encoding above. Format 1 (`func_08013F20`) is
+compact: bytes under 0x80 are characters, the rest expand through
+`func_0801439C`'s map (in `tools/messages.py`).
+
+Rules every reader must follow (`messages.entry_slots()`):
+
+- Slot `0xFFFF` is unused, not a message.
+- Bank 61 is not a real message bank; `dlgarc.rebuild()` copies unchanged banks
+  verbatim.
+- Bank offsets are not monotonic, and nine are only 2-byte aligned.
+- The bank count comes from the smallest top-level offset, not slot 0.
+- Every `0x0F` operand names a slot, so slot count, order and sharing must survive
+  a rebuild.
+- A relocated archive needs its size passed in (`cutscenes.raw_scripts()`,
+  `dlgarc.banks()`).
+
+The dump holds 2,881 editable messages.
+
+### Sixteen glyph banks, not two
+
+All of `0x80..0x8F` lead a glyph; 378 distinct glyphs are in use, banks 0..12.
+The renderer does not validate the lead byte, but our tokeniser is strict on
+purpose, to reject slots that point into the middle of a message.
+
+### Writing text back
+
+```
+[story 1:10 flags=32 comp=1]
+You should speak@nup. Tell them your@nname, at least.@p@cYou can't be the@n"new kid" forever!@a@c@0
+```
+
+Spaces are literal; unnamed glyphs appear as `{bank:code}`. Round trip
+`loads(dumps(x))` is exact for all format-0 entries. Bytes after a message's
+terminator are compressor padding.
+
+A same-length edit can be made in place. A longer one needs the archive rebuilt
+and relocated (`tools/dlgarc.py`, see [writing](writing.md)). Both have been
+seen on screen. A real bank has about 48 KB of room before its u16 offsets
+overflow.
+
+### Format 1 is refused, not guessed
+
+`compact()` does not write format 1 (226 entries): our reader of
+`func_08013F20` cannot express letters, so either it is wrong or format 1
+carries no prose. Unsettled. Write new dialogue as format 0; untouched format-1
+entries keep their bytes.
+
+### The font
+
+At `0x08433330`, 3,175 uncompressed glyphs of 128 bytes; widths (3..12) at
+`0x084966B0`; drawn by `func_0801344C`. Each glyph is two 8x16 halves (bytes
+0..63 left, 64..127 right), 4bpp, four levels used.
+
+### What the font says
+
+| Bank 0 range | Contents |
+|---|---|
+| `0x00`-`0x50` | hiragana |
+| `0x51`-`0xA1` | katakana |
+| `0xA2`-`0xA5` | vu, comma, stop, long-vowel mark |
+| `0xA6`-`0xAF` | digits 0-9 |
+| `0xB0`-`0xE3` | `A`-`Z`, `a`-`z` |
+| `0xE4`-`0xFE` | punctuation |
+| `0x123`+ | kanji |
+
+A second digit set is at `0x118`-`0x121`.
+
+### Naming the glyphs
+
+All bank-0 glyphs are named. 155 indices (kanji) are still unnamed; they occur
+only in leftover Japanese. `{0:F6}` `"`, `{0:F1}` `/`, `{1:09}` `*` and `{0:EE}`
+(colon) are identified from context and the font.

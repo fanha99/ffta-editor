@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """What writes a given RAM address?  usage: whowrites.py <rom> 02002170
 
-The question this answers is the one that blocked row 13c of
-docs/progress.md: a 443rd encounter record can exist and be read, but nothing
+The question this answers: a 443rd encounter record can exist and be read, but nothing
 was known to *name* it, because nothing was known to write the encounter id.
 
 Every store in Thumb is `ST{,H,B} Rs, [Rn, #imm]`, and the immediate is tiny -

@@ -15,7 +15,7 @@ for verb in ('check', 'roundtrip'):
 
 if '--boot' in sys.argv:
     # Frame 7000 of a new game is in the opening scene.  Encounter 30 there is
-    # the only boot-visible field known; see docs/formats.md, "Battle records".
+    # the only boot-visible field known; see docs/formats/battles.md, "Battle records".
     sav = t.work('battles', 'blank.sav')
     with open(sav, 'wb') as f:
         f.write(b'\xff' * 0x10000)

@@ -3,7 +3,7 @@
 
     python tests/worldmap_data_check.py <rom> [workdir]   # default build/test/worldmap_check
 
-Part 1 asserts that the instructions each rule in docs/formats.md ("World map") was read
+Part 1 asserts that the instructions each rule in docs/formats/game-data.md ("World map") was read
 from are where the note says, with the value the note says.  That shows the
 note quotes the ROM correctly, not that the reading of the code is right;
 worldmap_data_boot.py is the test of that.

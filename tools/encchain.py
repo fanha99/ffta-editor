@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How the game names an encounter.  usage: encchain.py <rom>
 
-docs/progress.md row 13c was blocked on this: a 443rd encounter record can
+The question this answers: a 443rd encounter record can
 exist and be read, but nothing was known to *name* one.  The chain, start to
 finish, all five steps checked against the cartridge:
 
@@ -33,7 +33,7 @@ reach the encounter table and none reaches anything else.
 
 The table: 0x08563A70, 257 records of 12 bytes
 ----------------------------------------------
-docs/formats.md called this `g_table_08563A70` (ScriptEntry, 12 B) and "not
+docs/formats/battles.md called this `g_table_08563A70` (ScriptEntry, 12 B) and "not
 yet looked at".
 
     +0  u8   a world-map location, 1..30, 0 = none (tools/worldmap.py)

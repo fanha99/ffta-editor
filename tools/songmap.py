@@ -111,7 +111,7 @@ Two things that do not fit the tidy story
   must also fix the mode byte.
 * An earlier version counted 22 ids of each kind.  Its walk stopped at the
   first 0x02, or ran past a 0x17 into the next bytes, so it saw only part of
-  each script (docs/formats.md, "Where a script ends").
+  each script (docs/formats/scripts.md, "Where a script ends").
 
 A wrong turn worth recording
 -----------------------------

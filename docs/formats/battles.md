@@ -1,0 +1,185 @@
+# Battles
+
+[All formats](../formats.md)
+
+Code: `tools/encounters.py`, `tools/battles.py` (`check`, `dump`, `apply`,
+`roundtrip`), `tools/battles_consumers.py` (who reads and writes the tables).
+
+## Encounters and unit placement
+
+**442 records of 0x28 bytes at `0x0854CD54`**, indices **1-based** (first real
+record at `0x0854CD7C`; current index from `func_0800A018()`). The record layout
+is under "Encounter record" below. Coordinate lists are `(u8 x, u8 y)` pairs in
+`0x0854BBxx`; their exact lengths are at +0x0C..+0x0F.
+
+### Unit record, 0x30 bytes
+
+Unit lists are packed back to back (gap = `count * 0x30`).
+
+| Offset | Field |
+|---|---|
+| +0x01 | job, index into the job table `0x08521A14` (name = that record's u16 at +0) |
+| +0x03 | level, 0..99 |
+| +0x05, +0x06 | x, y |
+| +0x07 | facing, 0..3 |
+| +0x08 | u16[5] equipped item ids, 0 empty |
+| +0x14..+0x27 | mastered abilities: bit b = entry b+1 of the race learn list |
+| +0x28, +0x29 | equipped reaction and support, learn-list indices |
+
+### What is not established
+
+Mission names (512) do not map one-to-one to encounters; the link is mission
+record byte +0x45 (see ["Missions"](game-data.md#missions---0x0855ae4c-512-records-of-0x46)).
+
+## How a battle picks its map
+
+The script opcode handler at `0x08122D20` does:
+
+```c
+if (instruction[1] == 0)
+    state[7] = g_table_0854CD54[func_0800A018()][0x02];  /* record default */
+else
+    state[7] = instruction[1];                           /* script override */
+battle_mode = 0x0A;
+```
+
+Battle setup (`src/080241B4.c`, mode 0xA) then calls
+`func_0801A100(state[7])`; `state[7]` is the byte at `0x02002037`.
+**Map ids in data are 1-based and 0 means no map.**
+
+## Battle records: entries, offers, encounters
+
+**checked** = a script run over the ROM backs it. **read** = taken from the
+consuming routine, not run. **guess / unknown** as stated. Only "Boot tests" has
+been seen in the game.
+
+### The chain
+
+    world map -> u16 at window+0xA4 -> 12-byte entry (0x08563A70)
+      entry+1  event id  -> event directory 0x08A19970 -> cutscene script
+      entry+2  encounter -> map, deployment tiles
+      entry+4  encounter -> enemy units, if nonzero
+      entry+6  offer     -> 27-byte record (0x08564670): the "do you want to" menu
+
+### 12-byte entry, 0x08563A70, 257 records
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0 | location | 1..30, 0 none. Place name is units string 717+n. Missions are listed and matched by it | read (08019758, 080CFCD0, 080D0590, 080D1218, 080D17C4) |
+| +1 | event | **the event id**: row of the event directory, so it picks the cutscene script that runs the battle. Script op 0x53 also searches it, from record 255 down to 1, so the highest duplicate wins | read (08009C18 -> 08009AFC; 08123898); checked: 210 of 220 entries with a battle name a script containing a unit load (op 0x4A/0x4E), against 85 with event+1 |
+| +2 | encounter | u16; map and positions come from this record | read (stored at 0x02002170, getter 0800A018) |
+| +4 | roster | u16, nonzero in 49 records; replaces the units only (see below) | read (08009C18, 081237D0, 08124BB4) |
+| +6 | offer | row of the 27-byte table. Rows used: 0..50, 115..122 | read |
+| +7 | no_escape | 0/1. Battle menu option index 4 is disabled when set; 08122160 also reads it | read (08027B2C, 08028FF4). The NAME is a guess: the menu label was not identified |
+| +8 | flags | u8, only bits 0..3 (values 0,1,3,4,8,12) | checked |
+| +9 | | 0 in all records | checked |
+| +10 | unk_0A | u16, 0 in all records | checked |
+
+Flags:
+
+- bit0: script op 0x69 (08123BC8) takes its branch if set. read
+- bit1: script op 0x6A (08123C0C) jumps if NOT set. read
+- bit2: at scene end 081253CC enables the special unit with index 2
+  (080C83CC(2), 080CE380(unit,1)). Set on records 1..26, 51, 116, 216..220. read
+- bit3: 08023AF4 builds its request from the entry's own index instead of the
+  pending mission. Set on 216..255. read
+
+**+4, the two-record battle.** When +4 is nonzero, 08009C18 replaces the id in
++2 by the one in entry `225 + L` (L = location in the current map slot) and
+keeps +4 as an override (0x02002172; getter 0800A024 returns the override when
+there is one). Script op 0x4E then takes the units from the +4 encounter and
+the positions from the +2 encounter (enemy spawn spots +0x14, facing target =
+first tile of +0x10). So one layout per location serves many enemy parties.
+The BGM op 0x4B, the objective banner, op 0x6D, the objective text and the win
+check ask 0800A024; the map and deployment lists ask 0800A018.
+
+Special records: **211** (index 0xD3) is the "no battle" entry used when a
+mission arrives with no entry of its own. 174 and 211..215 are all zero.
+**226..255** are wandering clans: location = offer = index-225, event 168
+(checked).
+
+### Which entry a world-map mission plays (the +0xA4 question)
+
+`(*0x03002810)->+4 ->+0xA4` is a u16 entry index. It is set:
+
+1. from the pub / pending-mission menu: `mission[id].+0x45` (`func_0803AE80`);
+2. on arriving at a location (`func_080D17C4`), first match wins: a world-map
+   marker's `resource` byte; a held type 4/5 mission's +0x45; if that is 0,
+   entry `0xD3` with the mission id kept in window+0x20;
+3. by the world-map state machine `0803197C`.
+
+Path 3 treats a mission id as an entry index, so **modding rule: on type 4/5
+missions keep +0x45 == mission id**. The entry is then run by
+`func_08009C18(entry, location)`. Wandering clans get entry `225 + location`.
+
+### Encounter record, 0x0854CD54, 442 records of 0x28
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0x00 | unit_count | u16 | known before |
+| +0x02 | map | | known before |
+| +0x04 | units | pointer, 0x30 each | known before |
+| +0x08..+0x0B | facing0..3 | 0..3, facing of units placed from lists 0..3 | 0 and 2 read (080B9826: unit+0xF8 = rec[8+k]); 1 and 3 by symmetry. Range checked |
+| +0x0C..+0x0F | counts | lengths of the four lists | checked: 691 lists tile 0x0854BB30..0x0854CD7C with no gap |
+| +0x10 | deploy | (x,y) tiles where the player may place units | read (080B8414) |
+| +0x14 | enemy_spots | enemy spawn tiles, one picked at random per unit; 10 each in 34 records | read (08124BB4) |
+| +0x18 | deploy_p2 | second deployment zone, used when story var 13 != 0 and bit 3 of 0x030028A0 is clear; 12 records | read; "link battle player 2" is a guess |
+| +0x1C | judge_spot | one (x,y): where the judge stands, unless story flag 0x253 is set | read (080C84F4, 080C8530) |
+| +0x20 | deploy_limit | most units the player may deploy | read (080B91DC, 0802BA40, 08075574) |
+| +0x21 | judge | 0 none, else 1-based unit of encounter 29 | read (080BC7AC, 080BAB90, 0812BA08); range checked |
+| +0x22 | objective | 0 "Defeat @!", 1 "Defeat all enemies!", 2 "Survive a few turns!", 3 "Destroy all targets!", other = as 1. Also picks the banner picture and the win test (08009E9C) | read |
+| +0x23 | turns | nonzero only on record 54 (10), the one survive battle | **guess**, no reader found |
+| +0x24 | defeat_check_off | the defeat test 0809A7B8 runs only when 0; always 0 | read |
+| +0x26 | bgm | | known before |
+| +0x03, +0x25, +0x27 | | always 0 | checked |
+
+Objective counts: 1 -> 196 records, 0 -> 239, 3 -> 5 (39, 47, 305, 318, 323),
+2 -> 1 (54), 5 -> 1 (30, the opening).
+
+### 27-byte offer record, 0x08564670, 128 records (ends 0x085653F0)
+
+The world-map marker: its title, its menu and what it costs and pays.
+
+| off | field | meaning | confidence |
+| --- | --- | --- | --- |
+| +0 | name_index | title, pointer table 0x08565F14 | checked readable |
+| +1 bit0 | talk_first | there is a dialogue / choice menu | read (080338E4) |
+| +1 bit1 | no_gil | if clear, the battle adds [0x0201F510] to money | read (08046A4C) |
+| +1 bits2..4 | marker_type | 2 and 4 move along a route | read (080445DC) |
+| bits 13..20 | marker_dest | destination location; bit 7 = it is a slot | read (08045424, 080CF7F4, 080D0B48) |
+| bits 29..35 | choices | message in archive 0x084B64A4: two labels split at "@c" | checked (16 non-dummy talking offers) |
+| +4.4 / +5.4 | speaker1 / line1 | bits 36..43 / 44..51. Speaker <= 0x7F = job id, above = special unit; line = message in bank `[12]` of table 0x0836D678 (0x084B5374) | read; line ids checked in range |
+| +0x0E / +0x0F | speaker2 / line2 | bank `[13]` (0x084B5A10), shown on accept | read |
+| +0x10 / +0x11 | speaker3 / line3 | bank `[14]` (0x084B6128) | read |
+| +7 / +9 | cost_item / cost_count | see codes | read (0803E3B4) |
+| +0x0A / +0x0C | reward / reward_qty | qty is signed | read |
+| +0x0D | result_a..d | four 2-bit codes: a no reader seen; b == 2 applies the mission's lose effects (080330DE); c selects window mode 6 (2) or 4 (3), or takes the item (1); d selects mode 7 (2) or 5 (3) | read; meaning only partly known |
+| +0x12 / +0x15 | set_flag / set_flag_value | story flag written when the marker ends with result 6 (0804834E) | read |
+| +0x14 | unk_b14 | 3 where a flag is set; same place as an opcode in mission effects, not read here | unknown |
+| +0x16..+0x19 | unk_b16 | 0 in all 128 rows | counted |
+| +0x1A | unk_b1A | nonzero in 53 rows, equal to the row number in most of them; no reader found | unknown |
+
+Item codes: 0 none; 0x8000 gil in units of 200; 0x4000|n law card n; >= 376
+mission item, name = units string 0x1F2 + (code-375); otherwise item id. The
+decompilation notes a game bug: paying with a mission item removes every copy
+(rows 44, 46). Not verified here.
+
+### Write path
+
+`dump` to TSV, edit, `apply` to a copy of the ROM. No pointer moves: a tile list
+can shrink but not grow, `unit_count` is read-only, and records cannot be added.
+Columns starting with `_` are labels.
+
+### Not known
+
+- +0x23 (turns): no reader; record 54 is the only sample.
+- The menu option that entry +7 disables.
+- Which `result_*` code is which button; offer +0x14 and +0x1A.
+- Offer name rows 121..124 and offers no entry names.
+
+### Boot tests
+
+`tests/battles_boot.py`. Seen in game: entry +2 is read (changing it changes
+behaviour). Swapping the opening's encounter (to 31, 2 or 23) hangs the game, so
+a swap is **not** shown to work. Edits to the encounter objective and judge_spot
+produced no visible change. Nothing else here has been seen in the game.

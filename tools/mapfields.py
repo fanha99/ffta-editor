@@ -55,9 +55,7 @@ Bytes 0x54..0x57 are four u8 fields, not an address:
        two u16 offset tables at `0x08427A04` and `0x0842CC80`.  Both tables
        hold 158 entries (their first u16 is 0x013C), and the field runs 0..156
        in order with `0xFF` on maps 29, 31, 144, 145 and 146 - the same five
-       maps whose `alternate` is 0.  `docs/formats.md` used to say only that
-       it "equals the map index on only 29 of 162 maps", which is true and
-       much weaker than what it is: a dense index into a parallel table.
+       maps whose `alternate` is 0.
   0x57 - zero on all 162 records.
 
 The animation descriptor, decoded here because the check needed it

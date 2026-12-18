@@ -1,0 +1,104 @@
+# Graphics
+
+[All formats](../formats.md)
+
+## Character portraits
+
+`tools/portraits.py` writes `assets/portraits/`. 103 portraits, 8bpp.
+
+### Layout
+
+| What | Where |
+|---|---|
+| portrait archive | `0x083E105C`, offset archive, 103 entries |
+| entry | bare `func_0800543C` stream, 8bpp tiles |
+| frame archive | `0x08417F88`, offset archive, 103 entries (`func_080CB968`) |
+| frame | `u16 count`, then `count` x 6 bytes of OAM attributes |
+| palette archives | `0x083D5A1C`, `0x083D965C`, `0x083DD360`, 165 'A7' entries each |
+
+### A portrait is a group of sprites
+
+It is not one rectangle: the frame places each sprite (48x56 to 64x104 overall).
+
+| field | bits | meaning |
+|---|---|---|
+| attr0 | 0-7 | Y, wrapping |
+| attr0 | 13 | 1 = 8bpp (always set here) |
+| attr0 | 14-15 | shape: 0 square, 1 wide, 2 tall |
+| attr1 | 0-8 | X, wrapping |
+| attr1 | 14-15 | size |
+| attr2 | 0-9 | first tile, in 32-byte units |
+
+Tiles are in 1D order, so an 8bpp tile advances attr2 by two. Portraits use
+palette indices `0x61`..`0x90` (48 colours); index 0 is transparent.
+
+### Colour
+
+A palette is an 'A7' entry and must be decoded with its codebook
+(["Two archive containers"](compression.md#two-archive-containers)); 96 bytes
+out. Which portrait and palettes: special units `+0x0B..+0x0D`
+([game data](game-data.md)), jobs `+0x0D..+0x0F`.
+
+## Unit battle sprites
+
+248 sprite sets, 5,917 animated actions, 34,714 frames. The layout follows the
+C# loader in `other/FFTA_AIO_2020`, checked against the ROM by `extract_all`.
+Unit tiles are not compressed.
+
+### The chain
+
+| literal | points to | holds |
+|---|---|---|
+| `0x0802102C` | `0x08390E44` | 248 pointers, one per sprite set |
+| `0x08021048` | `0x0869B89C` | 4bpp tile data |
+| `0x08021050` | `0x08852E7C` | OAM frame lists |
+| `0x080CBA80` | `0x08419D60` | unit palettes, 16 colours each |
+
+For set `s`, action `a`, frame `f`:
+
+    actions = u32[0x08390E44 + 4*s]      a table of 12-byte records
+    anim    = u32[actions + 12*a]        0 where the action is unused
+    count   = u16[anim]
+    rec     = anim + 4 + 0x14*f          20 bytes a frame
+    tiles   = 0x0869B89C + u32[rec + 0]
+    oam     = 0x08852E7C + u32[rec + 4]
+
+A set's action table runs to where the next set's begins. `oam` is the portrait
+frame format, but 4bpp. The other three words of a frame record are unread
+(likely duration and nudge).
+
+401 frames, all in 60 sets that nothing names, are junk.
+
+### Who uses which set
+
+| table | records | sprite | palette |
+|---|---|---|---|
+| jobs | `0x08521A14`, 116 x `0x34` | u16 at +0x07 | +0x0B, low nibble player, high enemy |
+| special units | `0x085273D8`, indices 2..0x5E x `0x0E` | u16 at +0x04 | +0x08 |
+
+121 sets are named. A palette nibble of 0..2 indexes the palette table; higher
+means the unit's own palette from `0x0841A560` (`0x080CBBC0`).
+
+## Item icons
+
+`tools/icons.py <rom>` writes `assets/icons/`. 'A7' archive at `0x083C83FC`,
+entry = item id, 16x16 4bpp as four 8x8 tiles (`func_080CB980`). Palette: high
+nibble of `0x083C7FE8 + 2*id` picks one of three banks at `0x0841A100` (BG
+palettes 13..15). 38 UI icons are at `0x083D3D64`, palette numbers at
+`0x083D3D18`. Export only. **Boot-tested** (icons 288, 303, 304, 323). Ids past
+501 have no name.
+
+## World map, title, opening, menu and ending graphics
+
+Addresses in `tools/screens_assets.py`, codecs in `tools/screens_codec.py`.
+`screens_export.py <rom>` writes `assets/screens/`;
+`screens_import.py <rom> DIR OUT.gba` writes tile pixels back (not palettes or
+tilemaps). `tools/screens_probe/` (Rust, needs gba-recomp) traces loaders.
+
+**Boot-tested:** boot logo, title, world map, party screen; recolouring
+`worldmap/island` and `title/picture`. Not seen: ending, menu sheets one by one,
+opening pictures, book pages. Whether any picture is missing is unknown.
+
+Limits: `title/obj_logo_letters` is 0x2C00 bytes and cannot grow into the next
+block. Raw blocks overlap at `0x089569F8`, `0x08960EC0`, `0x08964838`; import
+refuses to edit a shared byte.

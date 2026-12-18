@@ -2,7 +2,7 @@
 """Where the world-map, title, opening, menu and ending pictures are.
 
 Every address is for the pinned US ROM and comes from the loading code (see
-docs/formats.md).  Two kinds of picture:
+docs/formats/graphics.md).  Two kinds of picture:
 
   Picture  a tile block plus the tilemap(s) that arrange it
   Sheet    a tile block with no stored tilemap, drawn in rows of blocks

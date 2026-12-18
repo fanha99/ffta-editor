@@ -11,7 +11,7 @@
     encounters.tsv  442 records of 0x28 bytes at 0x0854CD54, with their four
                     tile lists
 
-Every column is a field of the record; docs/formats.md ("Battle records") says for each one which
+Every column is a field of the record; docs/formats/battles.md ("Battle records") says for each one which
 routine reads it and how sure we are.  Columns called unk_* have no known
 reader.  Lines beginning with # and columns beginning with _ are information
 only and are ignored by `apply`.

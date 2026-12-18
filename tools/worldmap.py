@@ -25,7 +25,7 @@ func_0803D290 (names), func_0803CDAC (town menu), func_080CFAD4 (turf
 attacks), func_080CF7F4 (wandering clans), func_080CEC78 (mission fee),
 func_080D1E70 (mission effects), func_080CF690 (clan ageing), func_080445DC
 and 0x08044E44 (clan movement), 0x080360F8 (calendar), func_080CBF34 (card
-stock).  Rules read from those are in docs/formats.md ("World map");
+stock).  Rules read from those are in docs/formats/game-data.md ("World map");
 tests/worldmap_data_check.py checks the instructions they rest on.
 """
 import csv

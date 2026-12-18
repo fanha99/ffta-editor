@@ -408,11 +408,11 @@ Its `docs/scene-vm.md` describes all 114 scene opcodes. What we took, each
 re-checked against the ROM:
 
 - a script is read by extent, trailing `0xFF` is padding, and `0x17` ends a
-  script (`formats.md`, "Where a script ends"; our figures match its 207
+  script (`formats/scripts.md`, "Where a script ends"; our figures match its 207
   programs and 34,395 instructions);
 - the list of opcodes with relative targets (`0x19`, `0x64`..`0x71`).
 
-Our opcode names (`formats.md`, "The 114 opcodes") were written from our own
+Our opcode names (`formats/scripts.md`, "The 114 opcodes") were written from our own
 disassembly of the handlers, after reading their table, which served as a
 second opinion on what the handlers do. Their names and wording are not copied.
 

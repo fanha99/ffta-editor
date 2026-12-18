@@ -1,0 +1,31 @@
+# Boot tests
+
+Images run headlessly through gba-recomp and compared frame by frame with the
+unmodified ROM (`tests/boot_test.py`). Every relocation image needs a wipe
+control next to it: a relocation that is ignored plays perfectly. Check what the
+control actually destroys, not only that it fails.
+
+| Image | What it does | Result |
+|---|---|---|
+| `null`, `textnull`, `scriptnull` | rebuild with no edits | byte-identical to the source |
+| `dlgwreck` | **control**: wipe the dialogue archive | freezes: portrait, no bubble |
+| `dlgmoved` | relocate it, wipe the original | identical to the original |
+| `dlggrow` | and the opening line 63 -> 117 bytes | three-line bubble on screen |
+| `dlgpack` | the same line compressed | identical to `dlggrow` |
+| `scriptgrow0` | all 233 script slots 16 bytes longer, original wiped | identical |
+| `scriptgrow` | plus 8 `wait 255` in the opening | the scene lags |
+| `enctabwreck` | **control**: wipe encounter records | dead from frame 3,720 |
+| `enctab` | table moved, 31 pointers repointed | identical |
+| `enctabgrow` | plus 8 records | identical |
+| `maptabwreck` | **control**: wipe all 162 map records | dead by 3,720 |
+| `maptab` | records moved, 29 pointers repointed | identical |
+| `maptabgrow` | plus 4 records | identical |
+| `slotref` | encounter 30 (opening) sent to map id 6 | snowball fight in a bedroom |
+| `slotnew` | same content as encounter 443 on map id 163 | identical to `slotref` |
+| `slotnoenc`, `slotnomap` | **controls**: wipe the new record | dead by 3,720 |
+
+`make_mod.py` also builds `map`, `units`, `full`, `wreck`, `moved`, `moved0`,
+`full0` and `text`, for the in-place and relocation mechanisms.
+
+`selftest.py` section [7] checks that the dump-and-apply tools produce the exact
+bytes of `dlggrow` and `scriptgrow0`.

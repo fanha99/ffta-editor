@@ -19,7 +19,7 @@ Where each reading comes from (fftadecomp is unlicensed: facts only)
     0x08047890      gil reward, +0x33 in units of 200 with a percentage bonus
 
 Field names ending in a hex offset are read by the game but not understood.
-Names said to be "inferred" in docs/formats.md have one reader and no proof.
+Names said to be "inferred" in docs/formats/game-data.md have one reader and no proof.
 """
 import json
 import os

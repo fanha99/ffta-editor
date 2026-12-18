@@ -31,7 +31,7 @@ archive have not been found.  Its extent is recovered by walking entries while
 (opcodes 0x00, 0x01) compute `entry.length + i16(instruction[2..3])`, so an
 offset is measured from the end of its own instruction.
 
-**Opcode 0x0C, length 2, is the map selector** - see docs/formats.md.
+**Opcode 0x0C, length 2, is the map selector** - see docs/formats/scripts.md.
 `[0x0C, 0x00]` uses the current encounter record's map (field +0x02);
 `[0x0C, n]` forces map n.  Its handler at 0x08122D20 holds the only two writes
 to state slot 7 in the ROM, which is the link from an encounter to its map.

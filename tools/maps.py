@@ -15,7 +15,7 @@ TABLE = 0x08569104
 TOFF = TABLE - BASE
 REC = 0x58          # 8*u32 + 12*u32 + 8 bytes
 # Field names for 0x04, 0x08 and the three arrays at 0x20/0x30/0x40 come from
-# the community editor's source in other/; see docs/formats.md. The animation
+# the community editor's source in other/; see docs/formats/maps.md. The animation
 # reading is checked here - map 4 carries three animations whose destinations
 # are 0x06000020, 0x060001A0 and 0x060002A0, which only parses as a (data,
 # graphics, VRAM destination) triple. "clipping" is their name and is not

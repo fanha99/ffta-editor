@@ -9,7 +9,7 @@ Four rules keep it honest.
 
 **Lengths come from the ROM, never from here.**  cutscenes.opcode_lengths()
 reads the dispatch table at 0x083A7EE4, whose entries are a packed
-{u16 length, handler} - see docs/formats.md.  OPERANDS below only *names* the
+{u16 length, handler} - see docs/formats/scripts.md.  OPERANDS below only *names* the
 fields; check_spec() refuses to load if any named layout disagrees with the
 width the ROM gives, so a wrong guess here is a startup error rather than a
 silent corruption.
@@ -21,7 +21,7 @@ through `end` to whatever follows - usually another sub-script that a 0x01 or
 0x00 jumps into.
 
 **Every opcode has a name.**  Some say only what the handler calls, where
-what it is for is not known (docs/formats.md marks them).  `op_XX` with hex
+what it is for is not known (docs/formats/scripts.md marks them).  `op_XX` with hex
 operands is still accepted, and a byte that cannot begin any instruction
 becomes `.byte`.  Every byte is therefore accounted for,
 and the round trip is exact over the whole archive, padding and the table
@@ -66,7 +66,7 @@ class AsmError(Exception):
 
 # opcode -> (mnemonic, field types).  Field widths must add up to length - 1;
 # check_spec() enforces that against the ROM.  What each one does, and how well
-# that is known, is the table in docs/formats.md, "The 114 opcodes".
+# that is known, is the table in docs/formats/scripts.md, "The 114 opcodes".
 OPERANDS = {
     0x00: ('spawn_as', ('u8', 'i16')),
     0x01: ('spawn', ('i16',)),

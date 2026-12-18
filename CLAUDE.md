@@ -1,0 +1,28 @@
+# FFTA-MOD
+
+Goal: ship a new campaign for Final Fantasy Tactics Advance (GBA), using the
+game's own maps, sprites, text and music, by building tools rather than
+hand-patching bytes.
+
+State of the project: @docs/status.md
+
+## Read only what the task needs
+
+| Topic | File |
+|---|---|
+| ROM formats, by topic | `docs/formats.md` (index), then `docs/formats/<topic>.md` |
+| Which game routine does what | `docs/code-map.md` |
+| Boot-tested images and controls | `docs/boot-tests.md` |
+| Other projects, licences | `docs/related-work.md` |
+| How to use the tools | `README.md` |
+
+## Rules
+
+- ROM: USA only, SHA-1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`. Tests take its
+  path from `FFTA_ROM` (default in `tests/testlib.py`). Tools never write to it.
+- `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
+- After changing `tools/` or `tests/`, run the suite (`ffta-test` skill).
+- Keep docs short: reference facts and open unknowns. No account of failed
+  attempts for things that are solved.
+- When a task is finished or a new gap is found, update `docs/status.md`: one
+  line per item, details go in the topic file.

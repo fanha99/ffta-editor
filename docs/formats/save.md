@@ -1,0 +1,88 @@
+# Save file
+
+[All formats](../formats.md)
+
+## Save file
+
+`tools/savefile.py` checks, shows, edits and (with the emulator) creates them.
+
+64 KiB flash, 16 sectors of 0x1000. One save = 4 sectors in any order.
+Header, at the start of its first sector:
+
+| off | size | meaning |
+|---|---|---|
+| 0x00 | 10 | "FFTEX0000\0" (8 bytes are compared) |
+| 0x08 | u32 | save counter; highest per slot wins |
+| 0x0C | u32 | CRC-32 (= zlib.crc32) |
+| 0x10 | u8 | slot 0, 1, 2 (2 = battle save) |
+| 0x12 | u8x4 | sector of each quarter, in order |
+| 0x17 | u8 | 1 for slot 2, else 0 |
+| 0x18, 0x19 | u8 | 1, 1 |
+| 0x1A | 20 | hero name (load menu copy) |
+| 0x2E | u8 | hero level |
+| 0x30..0x31 | bits | play time shown in the menu |
+| 0x52 | 20 | clan name |
+| 0x74 | u16 | clan level |
+| 0x76 | u16 | missions cleared |
+
+The quarters concatenated are a copy of EWRAM from 0x02000000. CRC covers
+0x2FC4 bytes (slots 0, 1) or 0x3CA8 (slot 2) with 0x0C..0x0F and 0x12..0x16
+zeroed. A bad newest copy is not replaced by an older one: the loader retries
+the same sectors three times.
+
+Unit names are stored as table indices, not pointers: the game converts on the
+way out (080CA0F8) and back (080CA1BC). Byte +0x106 of a unit says which table
+(0: 085680DC, 1: 085516D0, other: the hero's name buffer at 0x1F1C).
+
+### Contents (offsets in the concatenated data)
+
+"Checked" = seen in a file the game wrote and consistent with what the game
+then showed, or read from a routine. "Note" = third-party EWRAM note in other/
+only.
+
+| off | contents | status |
+|---|---|---|
+| 0x0080 | 24 units x 0x108 | checked (6 occupied; level, HP, job, items) |
+| 0x1940 | inventory, 361 x {u16 id, u8 owned, u8 equipped} | checked |
+| 0x1EE4 | consumables, 4 bytes each | note |
+| 0x1F1C | hero name | checked |
+| 0x1F3C | law cards, 20 x u16 | note (tools/laws.py agrees) |
+| 0x1F64 | u32 gil | checked in game (edited value displayed) |
+| 0x1F70 | story flags, LSB first (080C9540) | read |
+| 0x1FD0 | mission-done = flags 0x2FF + id | read (0813B9F8 counts them) |
+| 0x2030 | story variables, bytes (080C95A8/C0) | read |
+| 0x2182 | u8, which kind of place the save is from | partly |
+| 0x21A0 | clan name | checked |
+| 0x21B4 | clan level, +1 points | checked (level) |
+| 0x21C8 | mission data used when building the list | partly |
+| 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
+| 0x2CC0 | 30 locations x 12 bytes (tools/worldmap.py) | not checked here |
+| 0x2E78 | 20 x 16-byte compact unit records (name ref converted like units) | read, contents unknown |
+| 0x2FBA | u8 read by the mission list builder (month?) | guessed |
+| 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
+| 0x2FC4 | slot 2 only: 12 more unit records, then battle state | read, contents unknown |
+
+Unit record (from 0x0080 + i*0x108): +0 name ref, +4 occupied, +5 portrait,
++6 race, +7 job, +8 second job, +9 level, +0xA exp, +0x18/+0x1A HP/max,
++0x1C/+0x1E MP/max, +0x20 attack, +0x22 defence, +0x24 power, +0x26
+resistance, +0x2A..+0x33 five item ids. The status screen's W.Atk is +0x20
+plus the weapon's attack from the ROM item table (96 + 19 = 115).
+
+The emulator never writes a save back, so `savefile.py newgame` patches a hook
+(`tools/savehook.s`) into a temporary ROM: the game's own save routine runs and
+the flash is drawn on screen, then decoded. The result is the state at boot
+(Marche + 5 members, 5000 gil, day 0), not a playthrough. Only slot 0 has been
+written and loaded.
+
+### Seeing a `stats.py` edit in the game
+
+Seen on the unit status screen (frame 8600): edited job move and item attack
+show up. Keys: Start at title, Load, slot 1, dismiss the world-map notices,
+Start, Party, pick the unit.
+
+```
+python tools/savefile.py newgame <rom> build/new.sav --recomp <recomp.exe>
+cp build/new.sav build/run.sav
+<recomp.exe> frames <rom or mod> --frames 8600 --input status.keys \
+             --sav build/run.sav --out build/status.ppm
+```

@@ -14,12 +14,14 @@ Encounter record:
     +0x00  u16   unit count
     +0x02  u8    map id, 1..162 (0 would mean "no map"; never 0 here)
     +0x04  u32   pointer to `count` unit records
-    +0x10  u32   pointer to a coordinate list, or 0
-    +0x1C  u32   pointer to a second coordinate list, or 0
+    +0x0C  u8[4] lengths of the four tile lists below
+    +0x10  u32   deploy: tiles where the player may place units, or 0
+    +0x14  u32   enemy_spots: enemy spawn tiles, or 0
+    +0x18  u32   deploy_p2: second deployment zone, or 0
+    +0x1C  u32   judge_spot: where the judge stands, or 0
 
-Coordinate lists are packed back to back in 0x0854BBxx, so a list's length is
-implied by the next pointer in address order - the same trick the map and text
-archives use.
+Tile lists are (u8 x, u8 y) pairs packed back to back in 0x0854BBxx.  Their
+lengths come from +0x0C..+0x0F, not from the next pointer.
 
 Unit record, 0x30 bytes:
     +0x01  u8    job, an index into the job table at 0x08521A14 - *not* a
@@ -44,8 +46,7 @@ field nor the 0xFF default.
 
 How the map id is proven
 ------------------------
-Statistics could not settle this field - see "What we got wrong" in the
-README.  The answer came from code.  Script opcode 0x0C (table 0x083A7EE4,
+The answer comes from code.  Script opcode 0x0C (table 0x083A7EE4,
 handler 0x08122D20, 2 bytes: [0x0C, map]) does:
 
     if instruction[1] == 0:
@@ -125,15 +126,15 @@ def read_unit(buf):
     }
 
 
-def coord_list(rom, addr, end):
-    """Coordinates from addr up to end (exclusive), as [x, y] pairs."""
-    out = []
-    for a in range(addr, end, 2):
-        x, y = rom[a - B], rom[a - B + 1]
-        if x > 15 or y > 15:
-            break
-        out.append([x, y])
-    return out
+# (pointer offset, key); list k has its length at +0x0C + k.
+LISTS = ((0x10, 'deploy'), (0x14, 'enemy_spots'),
+         (0x18, 'deploy_p2'), (0x1C, 'judge_spot'))
+
+
+def coord_list(rom, addr, count):
+    """`count` coordinates from addr, as [x, y] pairs."""
+    return [[rom[a - B], rom[a - B + 1]]
+            for a in range(addr, addr + 2 * count, 2)]
 
 
 def check_layout(rom, base=None, count=COUNT):
@@ -149,19 +150,7 @@ def check_layout(rom, base=None, count=COUNT):
 
 
 def read_encounters(rom, names=None, base=None, count=COUNT):
-    # Coordinate-list lengths are implied by the next pointer in address order.
     base = table_base(rom) if base is None else base
-    marks = set()
-    for i in range(FIRST, count + 1):
-        o = base + i * REC
-        for f in (0x10, 0x1C):
-            p = _ptr(rom, o + f)
-            if p:
-                marks.add(p)
-    marks = sorted(marks)
-    nxt = {p: marks[k + 1] for k, p in enumerate(marks[:-1])}
-    nxt[marks[-1]] = marks[-1] + 2
-
     out = []
     for i in range(FIRST, count + 1):
         o = base + i * REC
@@ -173,10 +162,10 @@ def read_encounters(rom, names=None, base=None, count=COUNT):
             'map': rom[o - B + 0x02],
             'units_addr': '0x%08X' % pU if pU else None,
         }
-        for f, key in ((0x10, 'coords_a'), (0x1C, 'coords_b')):
+        for k, (f, key) in enumerate(LISTS):
             p = _ptr(rom, o + f)
             if p:
-                rec[key] = coord_list(rom, p, nxt[p])
+                rec[key] = coord_list(rom, p, rom[o - B + 0x0C + k])
         if pU and 0 < cnt <= 64:
             units = []
             for k in range(cnt):
