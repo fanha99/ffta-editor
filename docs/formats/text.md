@@ -73,7 +73,7 @@ banks; 4,894 entry slots over 2,258 distinct offsets (1,469 repeat one); 56
 event directory `0x08A19970`, and offsets are 2-aligned (one entry offset is
 odd). The largest offset in a bank that decodes cleanly is `0x4104`.
 
-The dump holds 2,881 editable messages.
+The dump holds the story and config messages and the generic-battle lines.
 
 ### Sixteen glyph banks, not two
 
@@ -144,4 +144,16 @@ text = bank61[sub] message (id + 24 * ((e - 1) % 10));
 ```
 
 So each entry owns 24 lines. 92 of the 94 entries that use such an event have
-text. `messages.py` and `dlgarc.py` do not edit inside the directory.
+text. The 6,120 lines are 1,182 of format 0 and 4,938 empty format-1 ones
+(`@a@c`).
+
+The 26 offsets count from the story archive's base (`0x08009A24` indexes them
+from the literal that finds the archive), so `dlgarc.rebuild()` rewrites them
+when the block moves. `dialogue.py` dumps the lines with words as
+`[battle E:L]` (entry, line 0..23); a header added for an empty line gives it
+words, written as format 0 with flags 0x30.
+
+For a speaker on the map the game also adds `func_08125994` to the id
+([dialogue](scripts.md#dialogue)), so `message 1` reads one of lines 1..6: in
+the shipped text six wordings of one remark (moogle "kupo", bangaa "ss"). A new
+battle should give all six words.

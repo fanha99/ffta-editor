@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Jobs, abilities, items and missions out to a spreadsheet, and back into the ROM.
+"""Jobs, abilities, items, missions, recruits and clan tables, to a spreadsheet and back.
 
     python tools/stats.py <rom> dump  DIR
     python tools/stats.py <rom> apply DIR OUT.gba
 
-`dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv and missions.tsv, one row
-per record.  Edit any cell and `apply`.  Only the bits of fields that differ from the ROM are
+`dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv, missions.tsv,
+recruits.tsv, clan_levels.tsv and clan_gifts.tsv, one row per record.  Edit any
+cell and `apply`.  Only the bits of fields that differ from the ROM are
 written, so an unedited dump applies to a byte-identical image, and the parts
 of a record nobody has decoded are never touched.  The `name` column is there
 to read by; it is not written.
@@ -15,7 +16,13 @@ it must fit the field, and an index must point inside its table.  Whether the
 game *likes* a value is what a boot test is for.
 
 The layouts are the ones tools/jobs.py, abilities.py, items.py and missions.py
-verify.
+verify; the last three tables are in docs/formats/game-data.md.
+
+recruits.tsv: a pool is the run of rows up to one of type 0 (read only), and a
+mission's `recruit_pool` is the id of its first row.  `weight` is a chance in
+100; the rest of the 100 is that nobody joins, so a pool's weights may not
+exceed 100, and the running totals are recomputed.  A joiner's level is the
+clan average + `level_plus_3` - 3.
 """
 import csv
 import os
@@ -93,7 +100,25 @@ ITEM_FIELDS = [_item_field(*f) for f in ITEM_LAYOUT
                and not f[0].startswith('byte_')]
 
 
-# table -> (base, stride, count, fields, string table of the u16 name at +0)
+# recruit records, clan level rewards and the one-time clan skill gifts
+RECRUIT, RECRUIT_STRIDE, RECRUIT_COUNT = 0x08529764, 12, 160
+CLAN_LEVEL, CLAN_LEVEL_STRIDE, CLAN_LEVELS = 0x08527E62, 10, 100
+CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS = 0x08528256, 12, 64
+SKILLS = ['combat', 'magic', 'smithing', 'craft', 'appraise', 'gather',
+          'negotiate', 'track']
+RECRUIT_FIELDS = [u8('weight', 0, 0, 100), u8('level_plus_3', 1),
+                  u8('job', 3, 0, JOB_COUNT - 1), u16('ability1', 4),
+                  u16('ability2', 6)]
+CLAN_LEVEL_FIELDS = ([u8(n, i, 0, 99) for i, n in enumerate(SKILLS)]
+                     + [u8('discount', 8, 0, 100)])
+# item: an item id, or 375 + a mission item
+CLAN_GIFT_FIELDS = ([u16('item', 1, 375 + 255), u8('count', 3, 0, 99)]
+                    + [u8('need_' + n, 4 + i, 0, 99)
+                       for i, n in enumerate(SKILLS)])
+
+
+# table -> (base, stride, count, fields, string table of the u16 name at +0,
+# or None where a record has no name)
 TABLES = {
     'jobs': (JOB, JOB_STRIDE, JOB_COUNT, JOB_FIELDS, UNIT_NAMES),
     'abilities': (ABILITY, ABILITY_STRIDE, ABILITY_COUNT, ABILITY_FIELDS,
@@ -101,6 +126,11 @@ TABLES = {
     'items': (ITEM, ITEM_STRIDE, ITEM_COUNT, ITEM_FIELDS, UNIT_NAMES),
     'missions': (MISSION, MISSION_STRIDE, MISSION_COUNT, MISSION_FIELDS,
                  MISSION_NAMES),
+    'recruits': (RECRUIT, RECRUIT_STRIDE, RECRUIT_COUNT, RECRUIT_FIELDS, None),
+    'clan_levels': (CLAN_LEVEL, CLAN_LEVEL_STRIDE, CLAN_LEVELS,
+                    CLAN_LEVEL_FIELDS, None),
+    'clan_gifts': (CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS, CLAN_GIFT_FIELDS,
+                   None),
 }
 
 
@@ -134,12 +164,15 @@ def write_field(buf, start, field, value):
 def rows(rom, table):
     """[{id, name, field: value}] for every record of a table."""
     base, stride, count, fields, strings = TABLES[table]
-    names = [decode(rom, p) for p in pointer_table(rom, strings)]
+    names = ([] if strings is None
+             else [decode(rom, p) for p in pointer_table(rom, strings)])
     out = []
     for i in range(count):
         rec = rom[base - B + i * stride:][:stride]
         n = struct.unpack_from('<H', rec, 0)[0]
         row = {'id': i, 'name': names[n] if n < len(names) else ''}
+        if table == 'recruits':
+            row['type'] = rec[2]
         row.update((f[0], read_field(rec, f)) for f in fields)
         out.append(row)
     return out
@@ -172,7 +205,8 @@ def dump(rom, outdir):
     os.makedirs(outdir, exist_ok=True)
     for table, spec in TABLES.items():
         path = os.path.join(outdir, table + '.tsv')
-        cols = ['id', 'name'] + [f[0] for f in spec[3]]
+        cols = (['id', 'name'] + ['type'] * (table == 'recruits')
+                + [f[0] for f in spec[3]])
         with open(path, 'w', encoding='utf-8', newline='') as f:
             w = csv.DictWriter(f, cols, delimiter='\t',
                                lineterminator='\n')
@@ -194,9 +228,41 @@ def _changed(rom, table, index, values):
             if k not in known or read_field(rec, known[k]) != v}
 
 
+def _pools(rom):
+    """(first record, terminator) of every recruit pool.  Record 0 is itself a
+    terminator, of an empty one."""
+    first = 0
+    for i in range(RECRUIT_COUNT):
+        if not rom[RECRUIT - B + i * RECRUIT_STRIDE + 2]:
+            yield first, i
+            first = i + 1
+
+
+def _balance_pools(builder, edited):
+    """Recompute the running totals of the pools whose weights changed."""
+    for first, end in _pools(builder.src):
+        if end in edited:
+            raise SystemExit('recruits: row %d ends a pool and is not edited'
+                             % end)
+        if not edited & set(range(first, end)):
+            continue
+        left = 100
+        for i in range(first, end + 1):
+            a = RECRUIT + i * RECRUIT_STRIDE
+            builder.set_u8(a + 8, left)
+            if i == end:
+                builder.set_u8(a, left)
+                break
+            left -= builder.u8(a)
+            if left < 0:
+                raise SystemExit('recruits: the weights of the pool starting '
+                                 'at row %d add up to more than 100' % first)
+
+
 def apply(builder, indir):
     """Apply every DIR/<table>.tsv present.  Returns how many fields changed."""
     total = seen = 0
+    recruits = set()
     for table in TABLES:
         path = os.path.join(indir, table + '.tsv')
         if not os.path.exists(path):
@@ -208,11 +274,19 @@ def apply(builder, indir):
                 try:
                     index = int(row.pop('id'))
                     row.pop('name', None)
+                    if table == 'recruits' and 'type' in row:
+                        kind = builder.src[RECRUIT - B + index
+                                           * RECRUIT_STRIDE + 2]
+                        if int(row.pop('type'), 0) != kind:
+                            raise ValueError('type is read only')
                     values = {k: int(v, 0) for k, v in row.items()}
-                    total += edit(builder, table, index,
-                                  **_changed(builder.src, table, index, values))
+                    changed = _changed(builder.src, table, index, values)
+                    total += edit(builder, table, index, **changed)
+                    if table == 'recruits' and changed:
+                        recruits.add(index)
                 except (ValueError, KeyError, IndexError, TypeError) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
+    _balance_pools(builder, recruits)
     if not seen:
         raise SystemExit('no %s in %s'
                          % (' or '.join(t + '.tsv' for t in TABLES), indir))

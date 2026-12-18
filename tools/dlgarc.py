@@ -24,6 +24,10 @@ BASE = 0x089C1484
 BASE_LITERAL = 0x08009A88
 END = 0x08A19970            # the event directory; the next structure up
 SENTINEL = 0xFFFF
+# bank slot 61 is not a bank but a directory: 26 u32 offsets, from the start of
+# the archive, to u16 banks that lie behind it in the same block
+GENERIC = 61
+GENERIC_BANKS = 26
 
 
 def archive_base(rom):
@@ -104,12 +108,54 @@ def entries(blob):
     return sl, {o: blob[o:s] for o, s in zip(real, stops)}
 
 
+def generic_banks(rom, base=None):
+    """The 26 banks of the generic battles' lines, as ROM addresses."""
+    base = archive_base(rom) if base is None else base
+    at = base + bank_offsets(rom, base)[GENERIC]
+    return [base + _u32(rom, at + 4 * k) for k in range(GENERIC_BANKS)]
+
+
+def _pack_directory(blob, old, new, want):
+    """Bank 61's block, moved from offset `old` to `new`.
+
+    `want` is {(sub_bank, entry_slot): bytes}.  Every one of the 26 offsets
+    counts from the start of the archive, so all of them change when the block
+    moves, edited or not.
+    """
+    table = 4 * GENERIC_BANKS
+    starts = [v - old for v in struct.unpack_from('<%dI' % GENERIC_BANKS, blob)]
+    if starts[0] != table or starts != sorted(starts) or starts[-1] >= len(blob):
+        raise ValueError('the generic-battle directory is not as expected')
+    parts = [blob[a:b] for a, b in zip(starts, starts[1:] + [len(blob)])]
+    for k in sorted({sub for sub, _ in want}):
+        if not 0 <= k < GENERIC_BANKS:
+            raise ValueError('generic bank %d out of range' % k)
+        sl, ent = entries(parts[k])
+        changed = dict(ent)
+        for (sub, eslot), data in want.items():
+            if sub != k:
+                continue
+            if not (0 <= eslot < len(sl) and sl[eslot] in ent):
+                raise ValueError('generic bank %d has no entry slot %d'
+                                 % (k, eslot))
+            changed[sl[eslot]] = bytes(data)
+        parts[k] = _pack_bank(sl, ent, changed)
+        parts[k] += b'\x00' * (len(parts[k]) % 2)
+    offs, pos = [], new + table
+    for part in parts:
+        offs.append(pos)
+        pos += len(part)
+    return struct.pack('<%dI' % GENERIC_BANKS, *offs) + b''.join(parts)
+
+
 def rebuild(rom, base=None, end=END, edits=None):
     """The whole archive as one block, with per-entry edits applied.
 
     `edits` is {(bank_slot, entry_slot): bytes} - an entry's stored bytes,
-    flags word included, of any length.  Only the banks named are taken
-    apart; the rest are copied verbatim.  Returns (block, report).
+    flags word included, of any length.  A line of the generic battles is
+    named (61, sub_bank, entry_slot).  Only the banks named are taken apart;
+    the rest are copied verbatim, except that bank 61's offsets follow the
+    block.  Returns (block, report).
 
     Bank slots that share a bank share the edit: naming slot 40 edits the one
     bank that slots 36, 40, 41, 43, 54, 56, 57, 58 and 59 all reach, because
@@ -122,7 +168,15 @@ def rebuild(rom, base=None, end=END, edits=None):
 
     # which distinct bank each edit lands in, keyed by the bank's old offset
     by_bank, by_who = {}, {}
-    for (bslot, eslot), data in sorted(edits.items()):
+    generic = {k[1:]: v for k, v in edits.items() if len(k) == 3}
+    if any(k[0] != GENERIC for k in edits if len(k) == 3):
+        raise ValueError('only bank %d holds banks of its own' % GENERIC)
+    directory = top[GENERIC] if len(top) > GENERIC else None
+    for (bslot, eslot), data in sorted(
+            (k, v) for k, v in edits.items() if len(k) == 2):
+        if bslot == GENERIC:
+            raise ValueError('bank 61 is a directory; name its lines '
+                             '(61, sub_bank, entry_slot)')
         if not 0 <= bslot < len(top):
             raise ValueError('bank slot %d out of range 0..%d'
                              % (bslot, len(top) - 1))
@@ -176,6 +230,11 @@ def rebuild(rom, base=None, end=END, edits=None):
             body += b'\x00'
             pos += 1
         moved[off] = pos
+        if off == directory:
+            out[off] = _pack_directory(blocks[off], off, pos, generic)
+            if generic:
+                report['rebuilt'].append(off)
+                report['grew'] += len(out[off]) - len(blocks[off])
         body += out[off]
         pos += len(out[off])
     block = (b''.join(struct.pack('<I', moved[o]) for o in top) + bytes(body))

@@ -11,6 +11,10 @@ The file is one record per message:
     [story 12:34 flags=30 comp=1]
     Marche, we can't go back. @nNot now.@a@c@0
 
+`[battle E:L ...]` is line L (0..23) of the generic battle at battle entry E
+(docs/formats/text.md, "Bank 61").  Empty lines are not dumped; add a header
+and a text line to give one words.
+
 Only format-0 entries are exported, because only those re-encode byte for
 byte (see textcodec.compact).  Every other entry - format 1, the table slots
 that point into the middle of a message, the 0xFF padding entries - is left
@@ -70,6 +74,9 @@ import dlgarc                                      # noqa: E402
 import textcodec as tc                              # noqa: E402
 
 B = 0x08000000
+LINES = 24                  # generic-battle lines per battle entry
+EMPTY_TEXT = '@a@c@0'
+TEXT_FLAGS = 0x30           # format 0, uncompressed, mode 3
 CONFIG = 0x084E8FD4
 SENTINEL = 0xFFFF
 
@@ -98,6 +105,8 @@ def entries(rom):
         else:
             banks = [(0, base)]
         for bi, bb in banks:
+            if two and bi == dlgarc.GENERIC:
+                continue            # a directory; its lines are below
             seen = set()
             # entry_slots() drops the 0xFFFF sentinels and the offsets that
             # point inside a bank's own slot table.  Decoding those put 11
@@ -128,6 +137,28 @@ def entries(rom):
                                 'stored': used})
                 except Exception:
                     continue
+    return out + generic_entries(rom)
+
+
+def generic_entries(rom):
+    """The generic battles' lines: bank is the battle entry, index the line."""
+    out = []
+    for sub, base in enumerate(dlgarc.generic_banks(rom)):
+        for slot, off in entry_slots(rom, base):
+            e = base - B + off
+            flags = struct.unpack_from('<H', rom, e)[0]
+            fmt, comp = flags & 1, (flags >> 1) & 1
+            if comp:
+                payload, used = decompress(rom, e + 2)
+            else:
+                term = rom.find(b'\xff' if fmt else b'\x00', e + 2)
+                payload = rom[e + 2:term + 1]
+                used = len(payload)
+            out.append({'archive': 'battle', 'bank': sub * 10 + slot // LINES + 1,
+                        'index': slot % LINES, 'slot': (dlgarc.GENERIC, sub, slot),
+                        'addr': base + off, 'flags': flags, 'fmt': fmt,
+                        'compressed': comp, 'payload': bytes(payload),
+                        'stored': used})
     return out
 
 
@@ -136,6 +167,12 @@ def editable(rom):
     out = []
     for e in entries(rom):
         if e['fmt']:
+            # format 1 is not re-encoded, but an empty battle line may be
+            # replaced by a format-0 one
+            if (e['archive'] == 'battle'
+                    and e['payload'] == b'\x8d\x8a\xff'):
+                out.append(dict(e, empty=True, flags=TEXT_FLAGS, fmt=0,
+                                used=0, text=EMPTY_TEXT))
             continue
         try:
             toks, used = tc.scan(e['payload'])
@@ -149,7 +186,7 @@ def editable(rom):
 
 
 def dump(rom, path):
-    recs = editable(rom)
+    recs = [e for e in editable(rom) if not e.get('empty')]
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write('# FFTA dialogue, %d editable messages.\n'
                 '# Edit the text lines only; keep every header line as it is.\n'
@@ -238,6 +275,21 @@ def story_extents(rom):
     return out
 
 
+def generic_extents(rom):
+    """{(61, sub, slot): bytes the line occupies now}."""
+    base = archive_base(rom)
+    top = bank_offsets(rom, base)
+    block = dict(dlgarc.banks(rom, base))[top[dlgarc.GENERIC]]
+    starts = [a - base - top[dlgarc.GENERIC] for a in dlgarc.generic_banks(rom)]
+    out = {}
+    for sub, (lo, hi) in enumerate(zip(starts, starts[1:] + [len(block)])):
+        sl, ent = dlgarc.entries(block[lo:hi])
+        for k, sv in enumerate(sl):
+            if sv in ent:
+                out[(dlgarc.GENERIC, sub, k)] = len(ent[sv])
+    return out
+
+
 def plan(rom, path, relocate='auto'):
     """What `apply` would do, without doing it.
 
@@ -253,6 +305,7 @@ def plan(rom, path, relocate='auto'):
            'edited': 0, 'payload_grew': 0, 'relocate': False,
            'compressed': 0}
     extent = story_extents(rom)
+    generic = generic_extents(rom)
     base = archive_base(rom)
     alias = bank_offsets(rom, base)
     story, delta = [], {}           # (entry, entry bytes, fits in place)
@@ -266,9 +319,10 @@ def plan(rom, path, relocate='auto'):
         rep['edited'] += 1
         new, stored = entry_bytes(e, want[key])
         fits = not e['compressed'] and stored == e['used']
+        relocatable = e['archive'] in ('story', 'battle')
         if e['compressed']:
             rep['compressed'] += 1
-        if e['archive'] != 'story':
+        if not relocatable:
             # single-level archive, no relocation path that has been run
             if not fits:
                 rep['refused'].append(
@@ -281,13 +335,16 @@ def plan(rom, path, relocate='auto'):
         story.append((e, new, fits))
         # keyed by the *distinct* bank, so two slots aliasing one block and
         # carrying the same edit are one change, not two
-        delta[(alias[e['bank']], e['index'])] = (
-            len(new) - extent[(e['bank'], e['index'])])
+        if e['archive'] == 'battle':
+            delta[e['slot']] = len(new) - generic[e['slot']]
+        else:
+            delta[(alias[e['bank']], e['index'])] = (
+                len(new) - extent[(e['bank'], e['index'])])
     move = relocate == 'always' or (relocate == 'auto'
                                     and any(not f for _, _, f in story))
     for e, new, fits in story:
         if move:
-            rep['arc'][(e['bank'], e['index'])] = new
+            rep['arc'][e.get('slot', (e['bank'], e['index']))] = new
         elif fits:
             rep['inplace'].append((e, new[2:]))
         else:
@@ -295,6 +352,9 @@ def plan(rom, path, relocate='auto'):
                 ((e['archive'], e['bank'], e['index']),
                  'needs %d stored byte(s) where the entry holds %d, and '
                  'relocation is off' % (len(new) - 2, e['used'])))
+    known = {(e['archive'], e['bank'], e['index']) for e in editable(rom)}
+    rep['refused'] += [(key, 'there is no such editable message')
+                       for key in sorted(set(want) - known)]
     rep['relocate'] = bool(rep['arc'])
     if move:
         rep['payload_grew'] = sum(delta.values())

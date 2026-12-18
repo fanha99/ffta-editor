@@ -300,6 +300,11 @@ mask in the save.
 
 No other literal reference to the skill levels exists in the code.
 
+`stats.py` writes the recruit records, the clan level table and the gift rows
+(`recruits.tsv`, `clan_levels.tsv`, `clan_gifts.tsv`). Booted: the discount of
+clan levels changes the shop screen. Recruit pools, skill gains and gifts have
+not been seen in the game.
+
 ## Special units (named characters)
 
 `0x085273D8`, 14-byte records. The index is unit field +0x04 and byte +0x00 of an
@@ -373,8 +378,9 @@ fixed mission ids, from `0x08122328`.
   the 16-byte table at `0x08521214`; `func_080D2300` adds row +0x0D as a bonus).
   A field of 1 with no better item pool gives pool 0x5E (94, a generic pool).
 * Records at `0x08529764`, 12 bytes, 160 of them: +0 weight, +1 level offset + 3,
-  +2 type (0 ends a pool), +3 job, +4/+6 u16 learned-ability numbers, +8 looks like
-  the cumulative weight left (no reader seen).
+  +2 type (0 ends a pool), +3 job, +4/+6 u16 learned-ability numbers, +8 the
+  weight left before this record (no reader seen). The record that ends a pool
+  holds in +0 and +8 what is left of 100: nobody joins (all 22 pools).
 * Selection walks from the pool's first record: roll mod the remaining total (starts
   at 100) against weight + bonus. Weight is doubled for missions 0x7B..0x7F and
   0x168..0x16D.

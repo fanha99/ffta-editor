@@ -61,6 +61,11 @@ python tools/stats.py     "path/to/rom.gba" apply assets/stats build/mod.gba
 python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
+`stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
+rewards and clan skill gifts. The dialogue dump includes the lines of the
+generic battles as `[battle entry:line]`; a new battle's entry has none until
+you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
+
 `tests/text_roundtrip.py` and `tests/script_roundtrip.py` prove the text and
 script codecs rebuild the ROM byte for byte. `docs/code-map.md` lists which game
 routine handles what.

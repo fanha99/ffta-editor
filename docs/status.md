@@ -19,6 +19,8 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
+| Recruit pools, clan levels and gifts | write from a spreadsheet; shop discount booted, pools and gifts not | `stats.py` | [game data](formats/game-data.md) |
+| Generic battle lines | read and write (a new battle's line booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
 | World map | read and write (facilities, clans booted) | `worldmap.py` | [game data](formats/game-data.md) |
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
@@ -36,8 +38,6 @@ Roughly by how much each blocks a campaign.
 | Draw a new map | layers and clipping are hex grids; no picture-to-map converter, animation tiles not editable | [maps](formats/maps.md) |
 | Write sprites and tiles | unit sprites have no write path; map tiles and screens only if no larger | [graphics](formats/graphics.md) |
 | Write path for special units | read only, no boot test | [game data](formats/game-data.md) |
-| Edit generic battle lines | bank 61 is read, not written | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
-| Write path for recruit and clan tables | recruit pools, clan level and skill gifts are documented only | [game data](formats/game-data.md) |
 | Spell animations; AI rules per effect | status bits, turn order and AI chance are known; the 92-case evaluator is code | [battle engine](formats/battle-engine.md) |
 | New music | tracks decode; no encoder or MIDI import | [audio](formats/audio.md) |
 | Saves further into the story | only a new-game save can be made | [save](formats/save.md) |
