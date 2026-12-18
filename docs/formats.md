@@ -959,7 +959,8 @@ address per opcode, and **110 of the 114** handlers exist in fftadecomp's
 their code.
 
 **Route two - test the operand values.** Each description predicts something
-falsifiable about the operands, checked across all 213 scripts.
+falsifiable about the operands, checked across all 213 scripts. (The next
+paragraph is as it stood while our walk was wrong; see the note after it.)
 
 That second route came with a trap worth recording. Walking **all** 213
 scripts, opcode `0x48` showed values up to 8 and **28 violations** of the
@@ -971,7 +972,12 @@ false conclusion in this area - and the contamination is itself evidence that
 those 31 walks really are garbage rather than legitimately different. Every
 figure below is from clean scripts only.
 
-**Confirmed.** Facing in `0x1F`/`0x20` is exactly `0..3` across 689 uses with
+**Correction.** The 31 walks were not garbage: they had run past a `0x17`
+("Where a script ends", below). With every script walked by extent, `0x48`
+takes `{0: 136, 1: 55}` and then 2..8 once each, so the wiki's "0..3" *is*
+violated. The handler switches on 0..6; what 7 and 8 do is not established.
+
+**Confirmed.** Facing in `0x1F`/`0x20` is exactly `0..3` across 910 uses with
 zero exceptions. `0x5A` has **zero** zero-operands in 375 uses, which is what
 makes the handler's `-1` meaningful. `0x54` uses exactly `{0, 1, 2}`. `0x0C`
 never exceeds 162. `0x4C`'s id really is a little-endian u16. `0x18`'s three
@@ -1041,56 +1047,52 @@ value, with no range test against the 114 entries. A stray `0xFF` would read
 255 entries in and call whatever that garbage decodes to as a function
 pointer.
 
-**There is no terminator opcode.** A script stops when a handler returns
-something other than `0x110`. `END = 0x02` in `cutscenes.py` is a convenient
-approximation of that - opcode `0x02`'s handler is one that returns otherwise -
-not the mechanism. So "ended on `0x02`" is a heuristic, and `disassemble()`'s
-`ok` means only that.
+**Two opcodes end a script.** The dispatcher has no terminator of its own: it
+loops while a handler returns `0x110` and hands any other status to the task
+callback at `0x08121FB8`. That callback answers 3, "task finished", for
+`0x11D` and `0x11E`. `0x02` (`0x08122B8C`) returns `0x11E` and `0x17`
+(`0x08122E50`) returns `0x11D`. No other handler builds either constant
+(`tools/probe_script_end.py`).
 
 This confirms from the code what the write side had already found by running
 the game: `selftest.py` records that rebuilding the archive from disassembled
 instructions "silently drops everything past each script's first `0x02` - 41%
 of this archive - because a script does not end there", a bug that booted fine
-and then froze the opening cutscene. The dispatcher is why.
+and then froze the opening cutscene.
 
-### The 15% of scripts we still mis-walk
+### Where a script ends
 
-`disassemble()` walks **181 of 213** distinct scripts to `0x02` - **85.0%**.
-Of the 32 that do not, **31 stop on `0xFF`** and one on `0x89`, neither of
-which is in the 114-entry table.
+A script's extent runs to the next pointer, and everything in it is code:
+what follows a `0x02` or `0x17` is usually a sub-script that `0x00`/`0x01`
+starts. Up to three `0xFF` bytes at the end are alignment padding. Six of the
+213 distinct addresses are empty slots: four point at the next group's offset
+table and two hold only padding.
 
-`0xFF` is **not** a second terminator, and the path to being sure is worth
-recording because two separate tests said it was.
+Walked that way, **all 207 non-empty extents decode, 34,395 instructions, with
+no failure**. Checks on it (`tests/script_roundtrip.py` part 13):
 
-Adding `0xFF` as an accepted end lifted "clean walks" from 62.2% to 99.1%, and
-a permutation test looked emphatic: the real lengths landed on `0xFF` 84 times
-where 300 random length tables averaged 8.6 and never exceeded 27. Both
-numbers were artifacts.
+| check | result |
+|---|---|
+| lengths shuffled among the opcodes (control) | at least 195 of 213 fail |
+| `0x00`/`0x01` targets landing on an instruction in the same extent | 2,245 of 2,245 |
+| `0x19`, `0x64`..`0x6A`, `0x6C`..`0x71` targets, the same | 2,681 of 2,681 |
+| `0x0F` ids outside their resolved bank | 0 of 2,432 |
 
-- The 99.1% came from a walk that did not stop at `0x02`. Freed to run past
-  each script's real end, it eventually hit some `0xFF` downstream.
-- `0x00` is **18.5%** of bytes in that region, so with `0x00` as the only stop,
-  **random length tables beat the real one, 72.4% to 60.1%**. The metric had
-  negative discriminating power - it rewarded tripping over a common byte.
-- The extent check could not rescue it. Even the known `0x02` is followed
-  immediately by another script start only **8 times in 154**, because slots
-  are shared between groups and are not laid out in address order. Against a
-  0.165% chance baseline that is still signal, but far too weak to adjudicate.
-- The dispatcher then made it moot: with no bounds check, `0xFF` cannot be a
-  graceful end.
+The instruction count matches ffta-composer's census (`related-work.md`).
 
-So the 31 are **desynchronised walks**, and the real figure is 85.0%. Candidate
-causes, none tested: a variable-length opcode whose table length is only its
-minimum, an opcode whose handler advances `position` itself, or data embedded
-between scripts. Note that our `0x00` is a 4-byte *jump*, not an end - an
-earlier version of this test treated it as a terminator and mis-attributed 27
-scripts.
+**The wrong turn.** `disassemble()` used to stop at the first `0x02`, and 32 of
+213 walks never met one before an unknown byte, 31 of them `0xFF`. We called
+them desynchronised and gave 85.0% as the real figure. They had ended on
+`0x17`, run through the padding or into the next bytes, and stopped there.
+`0xFF` is indeed not a terminator - adding it as one was tried, and with `0x00`
+also accepted, random length tables beat the real one - but the question was
+wrong: it assumed `0x02` was the only end.
 
 ### Authoring scripts: tools/scriptasm.py
 
 The assembler is the counterpart of `dialogue.py`, and it is held to the same
 standard: `assemble(disassemble(x))` must return `x` for **all 213 extents**,
-and it does. 34,505 instructions decode, **46.6% carry a verified name**, the
+and it does. 34,505 items decode (table bytes of the empty slots included), **46.6% carry a verified name**, the
 rest come back as `op_XX` with hex operands, and 90 loose bytes become
 `.byte` - so every byte is accounted for and nothing is guessed.
 
@@ -1103,15 +1105,14 @@ startup error, not a corrupted build. The proof script breaks this on purpose
 and confirms the refusal.
 
 **An extent is not a script.** The unit of work is the pointer-sliced extent,
-so the 41% of the archive past each first `0x02` survives, and the 31 extents
-whose walk desynchronises come back verbatim rather than being "fixed".
+so the 41% of the archive past each first `0x02` survives, and padding comes
+back verbatim as `.byte`.
 
 **`scriptasm apply` relocates a length change** rather than refusing it.
 Extents are sized by distance to the next pointer, so a longer one cannot be
 written where it sits; `apply` notices and rebuilds the whole archive in free
-space, repointing `0x081223C0`. What it still refuses is the *shape* of
-change that would break a jump - see "Where it is safe to make a script
-longer" and "Authoring: the dump-and-apply cycle". `--relocate never` brings
+space, repointing `0x081223C0`. It refuses only a change that would break a
+jump written as a number - see "Where it is safe to make a script longer". `--relocate never` brings
 back the old behaviour.
 
 What it looks like - the opening snowball fight, group 1 script 0:
@@ -1124,8 +1125,12 @@ What it looks like - the opening snowball fight, group 1 script 0:
 003D: bgm 24
 0057: op_06 13 3c 64
 005B: wait 60
-005D: spawn 14
+005D: spawn @L006E
+@L006E:
+006E: op_47 98 00 66 00 01 82
+...
 007C: end
+@L007D:
 007D: wait 28
 ```
 
@@ -1154,6 +1159,32 @@ survives to be drawn. A `wait` cannot be overridden that way - every
 instruction after it happens at a different time. **An edit that changes bytes
 and boots proves nothing about the engine; only an edit the engine cannot
 overwrite does.**
+
+### Jumps and labels
+
+Sixteen opcodes take as their last two bytes a signed distance from the end of
+the instruction: `0x19` jumps, `0x00`/`0x01` start a child script, and
+`0x64`..`0x6A`, `0x6C`..`0x71` branch on a condition. `scriptasm` dumps the
+distance as `@name`, with `@name:` in front of the instruction it lands on, and
+computes it again on the way back. A line added before a `@name:` is skipped by
+jumps to it; one added after it runs.
+
+**Group bases must stay 4-byte aligned.** The game reads a group's offset
+table with a 32-bit load, and all 62 bases in the shipped archive are aligned.
+The rebuild packed them end to end, which every earlier boot test survived by
+growing each extent by 16 bytes. It now pads each group with `0xFF`, and
+`apply` takes the old padding off the extents of a resized group first.
+
+Booted (`python tests/test.py labels --boot`), a two-byte insertion at
+`+0x007D` of the opening script, archive relocated and the original wiped,
+compared with the original at frames 3,600 and 9,000:
+
+| image | result |
+|---|---|
+| `wait 0`, labels | same at both |
+| `wait 255`, labels | differs at 3,600: the inserted line runs |
+| `wait 0`, the same jumps as numbers (control) | differs at both |
+| groups 2 bytes off alignment (control) | one frame at both: frozen |
 
 ### Data Crystal's opcode page as a reference
 
@@ -1209,7 +1240,7 @@ dialogue bank**, not merely correlated with the group number.
 
 Bank 60 is a shared bank of generic lines - the clan-member departure
 messages, for instance - which is why ids in the `0xF0` range appear all over
-the archive. 322 of the 1,201 dialogue instructions resolve there.
+the archive. 358 of the 2,432 dialogue instructions resolve there.
 
 A caveat worth keeping: `func_08125A5C` adjusts the id with
 `message += func_08125994(object)` when the speaker is a live actor. Every id
@@ -1218,11 +1249,11 @@ we resolved came out coherent, so that term is 0 in the common case, but what
 
 ### How the dialogue mapping was validated
 
-The code trace was not taken on trust. The rule above predicts, for all 1,201
+The code trace was not taken on trust. The rule above predicts, for all 2,432
 uses of opcode `0x0F`, which bank the id resolves in and whether that index
-exists. **It is out of range exactly once - 1 in 1,201, 0.08%** - and that one
-is off by one in a bank whose message count our own reader derives
-heuristically.
+exists. **It is never out of range.** While the walk stopped at the first
+`0x02` there were 1,201 uses and one exception, which had been put down to our
+message count; it came from the walk.
 
 The baseline is what makes this worth stating. Permuting the group-to-bank
 assignment gives 11.4% violations on average, and the best of 500 permutations
@@ -1378,27 +1409,24 @@ second reading is out.
 
 #### Where it is safe to make a script longer
 
-Appending and prepending are both safe; inserting in the middle is not, and
-the reason is the same in all three cases. Opcode `0x00`'s target is
-`length + i16(operand)` measured **from the instruction itself**:
+Instructions can go anywhere, because jumps are written as labels ("Jumps and
+labels", below). The rest of this subsection is about a jump written as a
+number, as dumps made before labels have them. Then appending and prepending
+are safe and inserting in the middle is not:
 
 - *Appending* moves nothing, so no operand changes meaning. `scriptgrow0`
   appends `0x02` - the opcode whose handler ends a script - rather than `0xFF`
-  filler, because 31 of 213 scripts walk off their own end under our reading,
-  and landing on an end is the benign version of that.
+  filler, so that anything running on lands on an end.
 - *Prepending* moves the whole body by a constant, so every distance inside it
-  is unchanged. This is where new content goes until there is an operand
-  relocation pass.
+  is unchanged.
 - *Inserting in the middle* breaks every jump that spans the insertion point.
   `scriptasm.growth_risk()` recognises the two safe shapes and refuses this
-  one unless `force` is passed; there is no label pass.
+  one, for an extent with a numeric jump, unless `force` is passed.
 
-The measurement that makes per-extent growth meaningful at all: **2,251 of
-the 2,258 jump and spawn targets in the shipped archive land inside their own
-extent.** The 7 that do not live in extents of 8, 8, 12 and 48 bytes - the
-sizes where our instruction walk is known to desynchronise - so they are
-almost certainly misparses. Corroboration rather than proof, and
-`scriptgrow0` growing all 233 extents and still playing frame-identically for
+The measurement that makes per-extent growth meaningful at all: **all 2,245
+jump and spawn targets in the shipped archive land inside their own extent**,
+and `scriptgrow0` growing all 233 extents and still playing frame-identically
+for
 9,000 frames is the stronger evidence.
 
 ### Authoring: the dump-and-apply cycle
@@ -1409,7 +1437,7 @@ length. Both now decide for themselves:
 | | in place | relocated |
 |---|---|---|
 | **dialogue** | every edit keeps its length and is uncompressed | anything else; *all* story edits then go through the rebuild, because once the literal is repointed the original bytes are dead |
-| **scripts** | no extent changed size | any extent did, subject to `growth_risk()` |
+| **scripts** | no extent changed size | any extent did (`growth_risk()` checks numeric jumps) |
 
 `--no-relocate` forces the old behaviour. Compressed entries are no longer
 refused: re-compressing all 1,094 gives a stream of exactly the shipped size
@@ -2498,8 +2526,7 @@ cutscene ops 0x1A / 0x1B / 0x65, the trigger VM at `0x08A1A908`, missions and
 ROM tables; `--show flag 0x265` prints one. 716 flags and 53 variables are used;
 of 589 accessor call sites none is unresolved without a hand rule
 (`flags_rules.py`). `free.txt` lists numbers with no reference. It is **not**
-proof they are free: 46 of 213 cutscene extents desynchronise, and numbers
-found only in those bytes are listed apart (flag 0x101, variables 0x00B, 0x048).
+proof they are free: a number can be built at run time.
 
 **Seen in the emulator:** setting flag 0x5A8 in a save by the formula above,
 with a card keeper in the town, makes Card Keeper appear in the menu; either
@@ -2667,8 +2694,6 @@ Text and script:
   the archive base, each to a u16 message bank (6,120 messages, 0 decode
   errors; `battles.py check`). `messages.py` does not read it that way yet and
   copies it verbatim
-- 31 of 213 script extents desynchronise under our instruction walk; they
-  round-trip verbatim but cannot be edited instruction by instruction
 - the per-bank script table length in the small archive at `0x08A1A908`
 
 Audio:
@@ -2834,13 +2859,13 @@ into clean bands by player - 45 on player 0 (slots `0..49`), 327 on player 1,
 
 | id source | ids | where they land |
 |---|---|---|
-| opcode `0x4B`, 102 uses | 22 distinct, `11..40` | **22/22 live, 22/22 player 0** |
-| opcode `0x4C`, 99 uses | 22 distinct, `136`, `145`, `149`, `600..634` | **22/22 live, 0/22 player 0** |
+| opcode `0x4B`, 166 uses | 29 distinct, `11..48` | **29/29 live, 29/29 player 0** |
+| opcode `0x4C`, 258 uses | 44 distinct, `122..639` | **44/44 live, 0/44 player 0** |
 | encounter `+0x26` default | 10 distinct, `0..41` | **10/10 live, 10/10 player 0** |
 | immediates compiled into `func_081416DC` calls | 7 distinct (`2, 6, 10, 12, 15, 42, 49`), 21 of 29 call sites | **7/7 live, 7/7 player 0** |
 
-Only 45 of 640 slots are a live player-0 slot, so `0x4B` hitting one 22 times
-out of 22 is `0.0703^22` by chance - about `4e-26`. A one-off bias is excluded
+Only 45 of 640 slots are a live player-0 slot, so `0x4B` hitting one 29 times
+out of 29 is `0.0703^29` by chance - about `4e-34`. A one-off bias is excluded
 too: `0x4C` id 600 sits on the bottom edge of the `600..639` sound band and
 **slot 599 is dead**, so `slot = id - 1` would start a song that is not there.
 
@@ -2861,14 +2886,13 @@ not copied into this repo or into `songmap.json`; it is their research, and
 
 #### Two things that do not fit the tidy story
 
-- `0x4C` ids **136, 145 and 149** sit in the player-2 band, yet their mode
-  byte is `0xFF`, which routes them to player 1. Not a contradiction -
+- `0x4C` ids **122..167** sit in the player-2 band, yet their mode
+  byte is mostly `0xFF`, which routes them to player 1. Not a contradiction -
   `func_08141570` never reads the slot's `player` field - but it means the
   field is advisory for sound effects. A campaign that moves a sound between
   bands has to fix the mode byte too.
-- BGM id **19** appears four times, and **only inside the 31 scripts whose
-  instruction walk desynchronises**. It is a live player-0 slot, so it may
-  well be real, but it is not counted among the 22 above and is not trusted.
+- The counts here were 22 and 22 while the walk was wrong ("Where a script
+  ends"). The ids it now adds all pass the same test.
 
 #### What was not established
 
@@ -2884,7 +2908,7 @@ at all. Neither gap affects the mapping.
 #### A wrong turn worth recording
 
 The search began looking for an indirection table, on the theory that a 2-byte
-`0x4C` id spanning `136..634` beside `0x4B`'s single byte in `11..40` meant two
+`0x4C` id spanning `122..639` beside `0x4B`'s single byte in `11..48` meant two
 id spaces behind one translation layer. There is none: the operands differ in
 width because they index different parts of the same flat table, and one byte
 cannot reach slot 600. Time also went into disassembling `func_08141570`

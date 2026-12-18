@@ -10,13 +10,16 @@ right - docs/formats.md records how those were verified separately.
 """
 import collections
 import os
+import random
 import re
+import struct
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
 
 import cutscenes as cs                                       # noqa: E402
 import scriptasm as sa                                       # noqa: E402
+import probe_script_end as pe                                # noqa: E402
 
 FAIL = []
 
@@ -110,7 +113,7 @@ def main(path):
 
     print('\n8. offsets are informative only')
     one = next(iter(uniq.values()))
-    stripped = '\n'.join(line.split(': ', 1)[1]
+    stripped = '\n'.join(line.split(': ', 1)[-1]      # labels have no offset
                          for line in sa.dumps(one, lens).splitlines())
     check('text without offsets assembles the same bytes',
           sa.loads(stripped, lens) == sa.loads(sa.dumps(one, lens), lens), True)
@@ -193,28 +196,80 @@ def main(path):
     check('distinct addresses: sharing is not preserved',
           (len({r['addr'] for r in before}), len({r['addr'] for r in after})),
           (213, 233))
-    check('slots whose length is not what it was (+16 for the grown one)',
+    # padding of a resized group is taken off and put back, so compare without
+    bare = lambda b: len(sa.strip_padding(b, lens))
+    check('slots whose unpadded length changed (+16 for the grown one)',
           sum(1 for x, y in zip(before, after)
-              if len(y['bytes']) != len(x['bytes'])
+              if bare(y['bytes']) != bare(x['bytes'])
               + (16 if x['addr'] == OPENING else 0)), 0)
     check('and the grown slots are the ones that shared that address',
           sum(1 for x in before if x['addr'] == OPENING),
           sum(1 for a, b in zip(before, after)
               if len(b['bytes']) == len(a['bytes']) + 16))
 
-    # the dangerous shape: bytes inserted where instructions move apart
+    # the middle: with labels every jump follows; with numbers it is refused
     def middle(blk):
         lines = blk.splitlines()
         h = len(lines) // 2
         return '\n'.join(lines[:h] + ['FFFF: wait 10'] + lines[h:]) + '\n'
 
     check('relative jumps in the opening extent',
-          len(sa.relative_jumps(orig[OPENING], lens)), 23)
-    must_raise('an insertion in the middle of an extent with jumps',
+          len(sa.relative_jumps(orig[OPENING], lens)), 32)
+
+    def landing(body):
+        """For each jump, the bytes of the instruction it lands on."""
+        t = sa.jump_targets(body, lens)
+        return [(body[a], body[b:b + (lens[body[b]] if body[b] < len(lens)
+                                      else 1)][:1]) for a, b in sorted(t.items())]
+
+    img, rep = sa.apply(rom, edit(OPENING, middle))
+    grown = next(r['bytes'] for r in cs.raw_scripts(img,
+                 end=rep['base'] + rep['size']) if r['group'] == 1
+                 and r['script'] == 0)
+    check('labels: a middle insertion is accepted', rep['risky'], [])
+    check('labels: every jump lands on the same kind of instruction',
+          landing(grown) == landing(orig[OPENING]), True)
+    moved = sum(a != b for a, b in zip(
+        sorted(y - x for x, y in sa.jump_targets(orig[OPENING], lens).items()),
+        sorted(y - x for x, y in sa.jump_targets(grown, lens).items())))
+    check('labels: jumps spanning the insertion were recomputed', moved > 0, True)
+    check('group bases stay 4-byte aligned after a 2-byte insertion',
+          {g % 4 for g in cs.groups(img, rep['base'])}, {0})
+    ends = cs.extent_ends(img, rep['base'])
+    was = cs.extent_ends(rom)
+    empty = {(g, k) for g, k, a in cs.slots(rom, cs.ARCHIVE) if was[a] == a}
+    # an empty slot gets a copy of table bytes in a rebuild, which is not code
+    check('every script of the rebuilt archive still walks cleanly',
+          [(g, k) for g, k, a in cs.slots(img, rep['base'])
+           if (g, k) not in empty and ends[a] is not None
+           and not cs.disassemble(img, a, lens, ends[a])[1]], [])
+
+    numbers = edit(OPENING, lambda blk: blk.splitlines()[0] + '\n'
+                   + sa.dumps(orig[OPENING], lens, labels=False) + '\n\n')
+    check('a document with numeric jumps reproduces the ROM',
+          sa.apply(rom, numbers)[0] == rom, True)
+    old, doc_labels = doc, doc
+    doc = numbers
+    must_raise('numbers: an insertion in the middle',
                lambda: sa.apply(rom, edit(OPENING, middle)))
     img, rep = sa.apply(rom, edit(OPENING, middle), force=True)
     check('force accepts it, and says which extent was risky',
           ['0x%08X' % a for a, _ in rep['risky']], ['0x%08X' % OPENING])
+    doc = doc_labels
+
+    # 0x65 jumps too; only 0x00/0x01 used to be recognised
+    branch = sa.loads('op_65 01 00 @x\nwait 1\n@x:\nend', lens)
+    check('growth_risk refuses a middle insertion across a 0x65',
+          sa.growth_risk(branch, branch[:5] + b'\x15\x09' + branch[5:], lens)
+          is not None, True)
+    check('a backward label assembles',
+          sa.loads('@top:\nwait 1\nop_19 @top', lens),
+          b'\x15\x01\x19\xfb\xff')
+    must_raise('an undefined label', lambda: sa.loads('op_19 @nowhere', lens))
+    must_raise('a label defined twice',
+               lambda: sa.loads('@a:\n@a:\nend', lens))
+    must_raise('a label on an instruction that is not a jump',
+               lambda: sa.loads('@a:\nwait @a', lens))
     check('growth_risk passes an append', sa.growth_risk(
         orig[OPENING], orig[OPENING] + b'\x02' * 4, lens), None)
     check('growth_risk passes a prepend', sa.growth_risk(
@@ -229,6 +284,31 @@ def main(path):
     a1, a2 = sa.loads(orig, lens), sa.loads(edited, lens)
     check('assembled length is unchanged', len(a1), len(a2))
     check('bytes that differ', sum(x != y for x, y in zip(a1, a2)), 1)
+
+    print('\n13. walking by extent: every script decodes to its end')
+    check('handlers that return a task-finished status',
+          [op for op in range(len(lens))
+           if pe.statuses(rom, struct.unpack_from(
+               '<I', rom, cs.OPCODES - cs.B + op * 6 + 2)[0] & ~1)],
+          list(cs.TERMINATORS))
+    ends = cs.extent_ends(rom)
+
+    def walk(table):
+        return {a: cs.disassemble(rom, a, table, e) for a, e in ends.items()}
+
+    got = walk(lens)
+    check('distinct addresses', len(got), 213)
+    check('of which empty slots', sum(not i for i, _ in got.values()), 6)
+    check('walks that fail', sum(not ok for _, ok in got.values()), 0)
+    check('instructions', sum(len(i) for i, _ in got.values()), 34395)
+    # Control: the same walk must be able to fail.
+    rnd, worst = random.Random(1), []
+    for _ in range(20):
+        table = lens[:]
+        rnd.shuffle(table)
+        worst.append(sum(not ok for _, ok in walk(table).values()))
+    report('control: fewest failures with shuffled lengths', min(worst))
+    check('control: shuffled lengths fail on over half', min(worst) > 106, True)
 
     print()
     if FAIL:

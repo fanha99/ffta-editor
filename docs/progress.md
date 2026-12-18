@@ -29,7 +29,7 @@ Last updated 2026-12-18.
 | 9 | Dialogue **longer** than it shipped | **done, boot-tested** | `dlgarc.py`, `build.rebuild_dialogue` |
 | 10 | Cutscenes **longer** than they shipped | **done, boot-tested** | `build.rebuild_two_level` |
 | 11 | Author 9 and 10 from the text dumps | **done, boot-tested** | `dialogue.py apply`, `scriptasm.py apply` |
-| 12 | Insert instructions in the *middle* of a script | **refused** - a way round is known (jump out to the tail and back), not built | `scriptasm.growth_risk` |
+| 12 | Insert instructions in the *middle* of a script | **done, boot-tested** - jumps are written as labels | `scriptasm.py` |
 | 13a | Add a new **encounter** slot | **done, boot-tested** - 31 pointers repointed, table grows | `build.relocate_table`, `literals.py` |
 | 13b | Add a new **map** slot | **done, boot-tested** - 29 pointers repointed, table grows; only the opening's map was exercised at run time | `mapfields.py`, `make_mod.py` |
 | 13c | Make the game *reach* a new slot | **done, boot-tested** - the opening plays encounter 443 on map id 163 | `build.select_encounter`, `make_mod.py` |
@@ -97,7 +97,7 @@ python tools/dialogue.py  dump  <rom> assets/text/dialogue.txt
 python tools/dialogue.py  apply <rom> assets/text/dialogue.txt build/mod.gba
 
 python tools/scriptasm.py <rom> dump  -o assets/scripts/cutscenes.txt
-# edit the scripts, add instructions at the head or the tail
+# edit the scripts, add instructions anywhere (jumps are @labels)
 python tools/scriptasm.py <rom> apply -i assets/scripts/cutscenes.txt \
                                       --rom-out build/mod.gba
 
@@ -160,15 +160,12 @@ In rough order of how much they block a campaign:
    arrangement, palette and terrain and points it at them, and something has
    to name its id.
 
-3. **Insertion in the middle of a script is refused** (row 12). Jump operands
-   are distances from their own instruction, and there is no label pass, so
-   an insertion silently retargets every jump spanning it. Appending and
-   prepending are free; this is the honest gap, not a bug.
+3. **Insertion in the middle of a script works** (row 12). What is missing is
+   readable names: 89 opcodes still dump as `op_XX` (row 19).
 4. **Bank 61** turned out to be a directory of 26 message banks
    (`battles.py check`). `messages.py` does not read or rebuild it that way yet.
-5. **31 of 213 script extents desynchronise** under our instruction walk.
-   They round-trip verbatim, so nothing is lost, but they cannot be edited
-   instruction by instruction.
+5. **Every script now decodes** (207 non-empty extents, 34,395 instructions;
+   `docs/formats.md`, "Where a script ends"). Nothing left here.
 6. **Audio can be read but not rebuilt** (row 15). The song table, its voice
    groups and all 285 samples are decoded, and a cutscene's BGM and sound
    ids are plain indices into the 640 slots, so a scene can be pointed at a
@@ -207,7 +204,7 @@ Each is meant to be taken one at a time.
 | D9 | Enemy AI | two percentages (job +0x32, ability +0x1A); the decision code is unread |
 | D10 | Spell and attack animations | the u16 animation id in an ability; what it indexes is unread |
 | D11 | World map, menu, title and ending graphics - **done**: `screens_export.py`, `screens_import.py` | `docs/formats.md`, "World map, title, ... graphics"; palettes and tilemaps not written |
-| D12 | Event scripts we mis-walk (31 of 213), bank 61, names for 89 opcodes | see items 4 and 5 above and row 19 |
+| D12 | Bank 61, names for 89 opcodes | see items 4 and 5 above and row 19 |
 
 **C. Small or cosmetic.** Terrain flag values (7 of them); map record +0x54 and
 +0x55; clipping data at +0x08; 0.2% of BG entries; three words of a sprite frame

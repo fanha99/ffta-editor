@@ -104,10 +104,9 @@ Opcodes identified so far
 Validating the dialogue mapping
 ------------------------------
 The code trace was not taken on trust. The exact rule above predicts, for
-every one of the 1,201 uses of opcode 0x0F, which bank the id resolves in and
-whether its index exists there. **It is out of range once: 1 in 1,201, 0.08%**,
-and that one is off by exactly one in a bank whose message count our own
-reader derives heuristically.
+every one of the 2,432 uses of opcode 0x0F, which bank the id resolves in and
+whether its index exists there. **It is never out of range.**  (While the walk
+stopped at the first 0x02 there were 1,201 uses and one exception.)
 
 The baseline matters, because an earlier version of this test had no power.
 Permuting the group-to-bank assignment gives 11.4% violations on average, and
@@ -126,6 +125,10 @@ ARCHIVE = 0x089A5D54
 EVENTS = 0x08A19970
 OPCODES = 0x083A7EE4
 END = 0x02
+# The opcodes whose handlers end the task: 0x02 returns 0x11E and 0x17 returns
+# 0x11D, and the task callback at 0x08121FB8 treats both as finished.  No other
+# handler returns either (tools/probe_script_end.py).
+TERMINATORS = (END, 0x17)
 
 # The one literal each base is reached through. Following these instead of the
 # constants means a ROM whose archives have been relocated still reads
@@ -190,33 +193,38 @@ def events(rom, base=None, n_groups=None, counts=None):
     return out
 
 
-def disassemble(rom, addr, lengths, limit=20000):
+def disassemble(rom, addr, lengths, end=None):
     """Walk one script. Returns (instructions, ok).
 
-    ok means the walk reached opcode 0x02, which is a heuristic rather than the
-    engine's rule.  func_08122ABC has no terminator opcode at all: it loops
-    while a handler returns 0x110 and stops when one returns anything else, so
-    0x02 is simply an opcode whose handler returns otherwise.  The dispatcher
-    also has no bounds check - it indexes a 114-entry table with any byte - so
-    reaching 0xFF means this walk has desynchronised, not that the script
-    ended.  That happens for 31 of 213 distinct scripts; see docs/formats.md,
-    "The 15% of scripts we still mis-walk".
+    `end` is the end of the script's extent (extent_ends()).  The walk covers
+    the whole extent, not just the part before the first terminator: what
+    follows is usually sub-scripts that 0x00/0x01 jump into.  Up to three
+    0xFF bytes at the end are alignment padding and are left out.  ok means
+    every other byte decoded and at least one instruction ends a task, or that
+    there was nothing to decode (an empty slot).
+
+    With `end` None - the last extent of a relocated archive, whose size
+    nothing records - the walk stops at the first terminator instead.
     """
     out = []
     p = addr - B
-    for _ in range(limit):
-        if p >= len(rom):
-            return out, False
+    stop = len(rom) if end is None else end - B
+    ended = False
+    while p < stop:
+        if end is not None and stop - p <= 3 and rom[p:stop] == b'\xFF' * (stop - p):
+            break
         op = rom[p]
-        if op >= len(lengths):
+        if op >= len(lengths) or p + lengths[op] > stop:
             return out, False
         n = lengths[op]
         out.append({'addr': '0x%08X' % (B + p), 'op': op,
                     'operands': rom[p + 1:p + n].hex()})
-        if op == END:
-            return out, True
         p += n
-    return out, False
+        if op in TERMINATORS:
+            ended = True
+            if end is None:
+                break
+    return out, ended or not out
 
 
 # The archive block ends where the story dialogue archive begins.
@@ -226,8 +234,7 @@ ARCHIVE_END = 0x089C1484
 def raw_scripts(rom, base=None, end=ARCHIVE_END):
     """Every slot with its script bytes taken verbatim, by extent.
 
-    A script does **not** end at its first 0x02.  Walking one with
-    `disassemble()` stops there, and for 229 of the 232 consecutive pairs in
+    A script does **not** end at its first 0x02: for 229 of the 232 consecutive pairs in
     the original that address is well short of where the next script starts -
     45,868 bytes, 41% of the archive, lie past those terminators.  Anything
     that rebuilds the archive from disassembled instructions therefore drops
@@ -264,6 +271,25 @@ def raw_scripts(rom, base=None, end=ARCHIVE_END):
     return out
 
 
+def extent_ends(rom, base=None):
+    """{script address: end of its extent}.
+
+    Pointers give every end but the last one.  That one is ARCHIVE_END in the
+    shipped archive and None in a relocated one, where nothing records it.
+
+    A slot that points at a group's table is empty: its offset is the end of
+    its own group.  Its end is its own address.  (raw_scripts() still hands
+    such a slot the table's bytes, so that a rebuild stays as boot-tested.)
+    """
+    base = base if base is not None else archive_base(rom)
+    addrs = {a for _, _, a in slots(rom, base)}
+    tables = set(groups(rom, base))
+    stops = sorted(addrs | tables)
+    nxt = dict(zip(stops, stops[1:]))
+    last = ARCHIVE_END if base == ARCHIVE else None
+    return {a: a if a in tables else nxt.get(a, last) for a in addrs}
+
+
 SHARED_EVENT = 0xAA
 DIALOGUE = 0x0F
 
@@ -290,8 +316,9 @@ def read_archive(rom, base=None):
     gs = groups(rom, base)
     counts = [_u32(rom, gb) // 4 for gb in gs]
     out = []
+    ends = extent_ends(rom, base)
     for gi, k, addr in slots(rom, base):
-        ins, ok = disassemble(rom, addr, lengths)
+        ins, ok = disassemble(rom, addr, lengths, ends[addr])
         out.append({'group': gi, 'script': k, 'addr': '0x%08X' % addr,
                     'ok': ok, 'instructions': ins})
     evts = events(rom, n_groups=len(gs), counts=counts)
@@ -314,7 +341,7 @@ if __name__ == '__main__':
     arc = read_archive(rom)
     good = [s for s in arc['scripts'] if s['ok']]
     print('opcode table 0x%08X: %d opcodes' % (OPCODES, arc['opcodes']))
-    print('archive 0x%08X: %d groups, %d slots, %d real scripts'
+    print('archive 0x%08X: %d groups, %d slots, %d walk cleanly'
           % (archive_base(rom), arc['groups'], len(arc['scripts']), len(good)))
     print('event directory 0x%08X: %d entries'
           % (events_base(rom), len(arc['events'])))

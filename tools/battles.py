@@ -405,12 +405,14 @@ def checks(rom):
     lengths = cutscenes.opcode_lengths(rom)
     scripts = {(g, s): a for g, s, a in cutscenes.slots(rom)}
 
+    ends = cutscenes.extent_ends(rom)
+
     def loads_units(event):
         a = EVENTS - B + 4 * event
         addr = scripts.get((rom[a], rom[a + 1]))
         if addr is None:
             return False
-        ins = cutscenes.disassemble(rom, addr, lengths)[0]
+        ins = cutscenes.disassemble(rom, addr, lengths, ends[addr])[0]
         return any(x['op'] in (0x4A, 0x4E) for x in ins)
 
     fought = [e for e in entries if e['event'] and e['encounter']]

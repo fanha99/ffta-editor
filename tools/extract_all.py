@@ -300,7 +300,7 @@ def main(rom_path):
     bad = sum(1 for m in dlg
               if m['index'] >= (banks_story[m['bank']].get('count', 0)
                                 if m['bank'] < len(banks_story) else 0))
-    check("dialogue ids outside their resolved bank", bad, 1)
+    check("dialogue ids outside their resolved bank", bad, 0)
     print(f"    opcode 0x0F used {len(dlg)} times,"
           f" {sum(1 for m in dlg if m['bank'] == arc['shared_bank'])} in the"
           f" shared bank {arc['shared_bank']}; {bad} id out of range"
@@ -668,25 +668,25 @@ def main(rom_path):
     nb = sum(len(v) for v in bgm.values())
     ndef = sum(1 for u in d['uses'] if u['clean'] and u['op'] == SM.BGM_OP
                and u['id'] == SM.BGM_DEFAULT)
-    check("opcode 0x4B uses with an explicit id", nb, 102)
+    check("opcode 0x4B uses with an explicit id", nb, 166)
     check("opcode 0x4B uses of 0xFF (take the encounter's default)", ndef, 16)
-    check("distinct BGM ids", len(bgm), 22)
-    check("lowest and highest BGM id", [min(bgm), max(bgm)], [11, 40])
+    check("distinct BGM ids", len(bgm), 29)
+    check("lowest and highest BGM id", [min(bgm), max(bgm)], [11, 48])
     # Taking id as the slot index, every BGM id must land on a live slot that
-    # the music player owns. Only 45 of 640 slots are that, so 22 for 22 is
-    # 0.0703**22 by chance - about 4e-26.
+    # the music player owns. Only 45 of 640 slots are that, so 29 for 29 is
+    # 0.0703**29 by chance - about 4e-34.
     check("BGM ids that land on a live slot",
-          sum(1 for i in bgm if i in live), 22)
+          sum(1 for i in bgm if i in live), 29)
     check("BGM ids that land on a player-0 slot",
-          sum(1 for i in bgm if i in live and live[i]['player'] == 0), 22)
+          sum(1 for i in bgm if i in live and live[i]['player'] == 0), 29)
     ns = sum(len(v) for v in sound.values())
-    check("opcode 0x4C uses", ns, 99)
-    check("distinct sound ids", len(sound), 22)
-    check("lowest and highest sound id", [min(sound), max(sound)], [136, 634])
+    check("opcode 0x4C uses", ns, 258)
+    check("distinct sound ids", len(sound), 44)
+    check("lowest and highest sound id", [min(sound), max(sound)], [122, 639])
     check("sound ids that land on a live slot",
-          sum(1 for i in sound if i in live), 22)
+          sum(1 for i in sound if i in live), 44)
     check("sound ids that land on a slot the music player does not own",
-          sum(1 for i in sound if i in live and live[i]['player'] != 0), 22)
+          sum(1 for i in sound if i in live and live[i]['player'] != 0), 44)
     # id 600 sits on the bottom edge of the 600..639 sound band and slot 599 is
     # dead, so a -1 bias is excluded by the data as well as by the code.
     check("slot 599, one below the lowest sound id, is dead", 599 in live, False)

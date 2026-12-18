@@ -71,8 +71,8 @@ The 454 live slots fall into clean per-player bands:
     player 1         327 slots, mostly 293..511 and 600..639
     player 2         82 slots, mostly 100..156 and 275..292
 
-Every one of the 22 distinct `0x4B` ids lands on a **live, player-0** slot, and
-only 45 of 640 slots are that. Every one of the 22 distinct `0x4C` ids lands on
+Every one of the 29 distinct `0x4B` ids lands on a **live, player-0** slot, and
+only 45 of 640 slots are that. Every one of the 44 distinct `0x4C` ids lands on
 a live slot, and none of them is player 0. A one-off bias in either direction
 would break this: `0x4C` id 600 sits exactly on the bottom edge of the 600..639
 sound band, and slot 599 is dead.
@@ -94,8 +94,8 @@ The id space is not the whole table
 -----------------------------------
 A campaign gets the full 640 slots, but the shipped scripts use a small part:
 
-    0x4B   22 distinct ids in 11..40, plus 0xFF meaning "use the scene default"
-    0x4C   22 distinct ids: 136, 145, 149, and 600..634
+    0x4B   29 distinct ids in 11..48, plus 0xFF meaning "use the scene default"
+    0x4C   44 distinct ids in 122..639, most of them 600..639
 
 Fanfares (the short player-0 songs) never appear in a `0x4B` operand. They are
 started from compiled code instead: of the 29 Thumb BL sites that call
@@ -104,19 +104,19 @@ func_081416DC, 21 pass an immediate, and those are 7 distinct ids - 2, 6, 10,
 
 Two things that do not fit the tidy story
 -----------------------------------------
-* `0x4C` ids 136, 145 and 149 sit in the player-2 band, yet their mode byte is
+* `0x4C` ids 122..167 sit in the player-2 band, yet their mode byte is
   0xFF, which routes them to player 1. That is not a contradiction - func_
   08141570 never reads the slot's `player` field - but it means the field is
   advisory for sound effects, so a campaign that moves a sound between bands
   must also fix the mode byte.
-* BGM id 19 appears four times, and only inside the 31 scripts whose
-  instruction walk desynchronises. It is a live player-0 slot, so it may well
-  be real, but it is not counted among the 22 and should not be trusted.
+* An earlier version counted 22 ids of each kind.  Its walk stopped at the
+  first 0x02, or ran past a 0x17 into the next bytes, so it saw only part of
+  each script (docs/formats.md, "Where a script ends").
 
 A wrong turn worth recording
 -----------------------------
 The first attempt went looking for an indirection table, on the theory that a
-2-byte `0x4C` id spanning 136..634 while `0x4B`'s is a single byte in 11..40
+2-byte `0x4C` id spanning 122..639 while `0x4B`'s is a single byte in 11..48
 meant two different id spaces behind one translation layer. There is no such
 table: the two opcodes have different operand widths because they index
 different parts of the same flat table, and a single byte cannot reach slot
@@ -220,10 +220,11 @@ def script_audio(rom):
 
     Slots that share an address share their bytes (11 of the 233 do), so
     walking by slot double-counts. Walking by distinct address gives the 213
-    real scripts, 181 of which terminate cleanly; `clean` says which.
+    real scripts, all of which walk cleanly; `clean` says which.
     """
     lengths = CS.opcode_lengths(rom)
     base = CS.archive_base(rom)
+    ends = CS.extent_ends(rom, base)
     seen = set()
     uses = []
     scripts = 0
@@ -232,7 +233,7 @@ def script_audio(rom):
         if addr in seen:
             continue
         seen.add(addr)
-        ins, ok = CS.disassemble(rom, addr, lengths)
+        ins, ok = CS.disassemble(rom, addr, lengths, ends[addr])
         scripts += 1
         clean += bool(ok)
         for i in ins:

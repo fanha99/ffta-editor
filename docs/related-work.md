@@ -398,6 +398,25 @@ verbatim. Its byte coverage is stuck at 81.06% while its function coverage is
   check rejects one outright. Untested; we have no reason to need it, since
   `recomp frames` takes any image.
 
+## ffta-composer (hitsmaxft) - a browser scene and dialogue editor
+
+`github.com/ffta-decomp/ffta-composer`, vendored at `vendor/ffta-composer`,
+read 2026-12-18. **GPL-3.0-only** with an attribution notice. No code of it is
+in this repository; copying any would bring its licence and notice with it.
+
+Its `docs/scene-vm.md` describes all 114 scene opcodes. What we took, each
+re-checked against the ROM:
+
+- a script is read by extent, trailing `0xFF` is padding, and `0x17` ends a
+  script (`formats.md`, "Where a script ends"; our figures match its 207
+  programs and 34,395 instructions);
+- the list of opcodes with relative targets (`0x19`, `0x64`..`0x71`).
+
+It inserts dialogue by jumping to the tail and back (`src/insertion.mjs`); we
+recompute jumps from labels instead. Not yet checked, worth reading next:
+native two-way choices (`0x71`), and spare
+scene ids 234..239.
+
 ## ffta2-editor (FFTA2, Nintendo DS)
 
 Vendored at `vendor/ffta2-editor`; MIT, (c) 2025 Rurusachi. It uses devkitPro's

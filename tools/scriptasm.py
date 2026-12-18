@@ -24,32 +24,28 @@ through `end` to whatever follows - usually another sub-script that a 0x01 or
 is in the ROM table and docs/formats.md records what its operands mean.
 Otherwise it becomes `op_XX` with its operands as hex, and a byte that cannot
 begin any instruction becomes `.byte`.  Every byte is therefore accounted for,
-and the round trip is exact over the whole archive - including the 31 extents
-whose instruction walk desynchronises, which come back verbatim.
+and the round trip is exact over the whole archive, padding and the table
+bytes of the empty slots included.
 
-**A length change relocates, but only where that cannot break a jump.**
-`apply` used to refuse any change in size.  It now rebuilds the whole archive
-somewhere else and repoints 0x081223C0, the one literal that finds it - the
-same mechanism `make_mod.py scriptgrow0` boot-tests, and `selftest.py` section
-[7] checks that going through this module produces that exact image.
+**Jumps are written as labels.**  Sixteen opcodes take, as their last two
+bytes, a signed distance from the end of the instruction (RELATIVE below).
+dumps() writes that operand as `@name` and puts a line `@name:` in front of the
+instruction it lands on; loads() computes the distance again.  So instructions
+can be added or removed anywhere and every jump follows.  A line added
+*before* a `@name:` line is skipped by jumps to it; one added *after* it runs.
 
-What it still refuses is the dangerous shape of a length change.  Opcodes 0x00
-(jump) and 0x01 (spawn) take their target as a distance from their own
-instruction, so **adding bytes at the start or the end of an extent is free** -
-nothing inside it moves relative to anything else - while inserting in the
-middle silently retargets every jump that spans the insertion point.  There is
-no label pass here, so `growth_risk()` recognises the two safe shapes, lets an
-extent with no relative jumps through regardless, and otherwise refuses unless
-you pass `force`.
+**A length change relocates.**  `apply` rebuilds the whole archive somewhere
+else and repoints 0x081223C0, the one literal that finds it - the mechanism
+`make_mod.py scriptgrow0` boot-tests, and `selftest.py` section [7] checks that
+going through this module produces that exact image.  Group bases are kept on
+4-byte boundaries, because the game reads their tables with a 32-bit load.
 
-Two measurements behind that:  2,251 of the 2,258 jump and spawn targets in
-the shipped archive land inside their own extent, which is what makes
-per-extent growth meaningful at all.  The 7 that do not live in extents of 8,
-8, 12 and 48 bytes - the sizes where our instruction walk is known to
-desynchronise - so they are very likely misparses rather than real
-cross-extent jumps.  Corroboration, not proof: `scriptgrow0` grew all 233
-extents by 16 bytes each and played frame-identically to the original for
-9,000 frames, which it could not do if a live jump crossed an extent boundary.
+A jump may still be written as a number (documents dumped before labels are).
+Nothing follows a number when bytes move, so for an extent that has one,
+`growth_risk()` allows only appending and prepending, unless `force`.
+
+Measured: all 4,926 targets in the shipped archive land on an instruction in
+their own extent.
 """
 import argparse
 import os
@@ -190,10 +186,40 @@ def items(buf, lens):
     return out
 
 
-def dumps(buf, lens):
-    """One extent -> text.  Offsets are informative; loads() ignores them."""
-    lines, off = [], 0
+# The opcodes whose last two operand bytes are a signed distance from the end
+# of the instruction.  0x19 jumps, 0x00/0x01 start a child script, the rest are
+# conditional.  (0x6B is a one-byte no-op.)
+RELATIVE = frozenset((0x00, 0x01, 0x19, *range(0x64, 0x6B), *range(0x6C, 0x72)))
+
+
+def jump_targets(buf, lens):
+    """{offset of a relative instruction: offset it lands on}."""
+    out, off = {}, 0
     for it in items(buf, lens):
+        size = 1 if it[0] == 'raw' else 1 + len(it[2])
+        if it[0] == 'op' and it[1] in RELATIVE:
+            out[off] = off + size + struct.unpack('<h', it[2][-2:])[0]
+        off += size
+    return out
+
+
+def dumps(buf, lens, labels=True):
+    """One extent -> text.  Offsets are informative; loads() ignores them.
+
+    A jump that lands on the start of an item (or on the end of the extent) is
+    written as a label; anything else stays a number.
+    """
+    lines, off = [], 0
+    starts, at = set(), 0
+    for it in items(buf, lens):
+        starts.add(at)
+        at += 1 if it[0] == 'raw' else 1 + len(it[2])
+    starts.add(at)
+    targets = jump_targets(buf, lens) if labels else {}
+    marked = {t for t in targets.values() if t in starts}
+    for it in items(buf, lens):
+        if off in marked:
+            lines.append('@L%04X:' % off)
         if it[0] == 'raw':
             lines.append('%04X: .byte 0x%02X' % (off, it[1]))
             off += 1
@@ -201,28 +227,50 @@ def dumps(buf, lens):
         _, op, ops = it
         if op in OPERANDS:
             name, fields = OPERANDS[op]
-            text = ' '.join([name] + _render(fields, ops))
+            words = [name] + _render(fields, ops)
         else:
-            text = 'op_%02X' % op + (' ' + ops.hex(' ') if ops else '')
+            words = ['op_%02X' % op] + ['%02x' % x for x in ops]
+        if targets.get(off) in marked:
+            # the distance is one field of a named layout, two hex bytes else
+            del words[-1 if op in OPERANDS else -2:]
+            words.append('@L%04X' % targets[off])
+        text = ' '.join(words)
         lines.append('%04X: %s' % (off, text))
         off += 1 + len(ops)
+    if off in marked:
+        lines.append('@L%04X:' % off)
     return '\n'.join(lines)
 
 
 OFFSET = re.compile(r'^\s*[0-9A-Fa-f]{1,8}:\s*')
 HEXBYTE = re.compile(r'^(?:0x)?[0-9A-Fa-f]{2}$')
+DEFINE = re.compile(r'^@(\w+):$')
+REFER = re.compile(r'^@(\w+)$')
 
 
-def loads(text, lens):
-    """Text -> bytes.  The inverse of dumps()."""
+def loads(text, lens, numeric=None):
+    """Text -> bytes.  The inverse of dumps().
+
+    The offset of every jump written as a number is added to `numeric`.
+    """
     out = bytearray()
+    labels, refs = {}, []       # name -> offset; (end of instruction, name)
     for raw in text.splitlines():
         line = OFFSET.sub('', raw).strip()
         if not line or line.startswith('#'):
             continue
         words = line.split()
         head, rest = words[0], words[1:]
+        m = DEFINE.match(line)
+        if m:
+            if m.group(1) in labels:
+                raise AsmError('label @%s is defined twice' % m.group(1))
+            labels[m.group(1)] = len(out)
+            continue
+        label = REFER.match(rest[-1]) if rest else None
         if head == '.byte':
+            if label:
+                raise AsmError('.byte cannot take a label')
             for w in rest:
                 if not HEXBYTE.match(w):
                     raise AsmError('.byte takes hex bytes, got %r' % w)
@@ -235,6 +283,10 @@ def loads(text, lens):
                 raise AsmError('bad opcode in %r' % head)
             if op >= len(lens) or lens[op] < 1:
                 raise AsmError('%s is not in the ROM opcode table' % head)
+            if label:
+                if op not in RELATIVE:
+                    raise AsmError('%s is not a jump' % head)
+                rest = rest[:-1] + ['00', '00']
             ops = bytearray()
             for w in rest:
                 if not HEXBYTE.match(w):
@@ -245,13 +297,33 @@ def loads(text, lens):
                                % (head, lens[op] - 1, len(ops)))
             out.append(op)
             out += ops
+            if label:
+                refs.append((len(out), label.group(1)))
+            elif op in RELATIVE and numeric is not None:
+                numeric.append(len(out) - lens[op])
             continue
         if head not in BY_NAME:
             raise AsmError('unknown mnemonic %r' % head)
         op = BY_NAME[head]
         name, fields = OPERANDS[op]
+        if label:
+            if op not in RELATIVE:
+                raise AsmError('%s is not a jump' % head)
+            rest = rest[:-1] + ['0']
         out.append(op)
         out += _parse(fields, rest)
+        if label:
+            refs.append((len(out), label.group(1)))
+        elif op in RELATIVE and numeric is not None:
+            numeric.append(len(out) - lens[op])
+    for end, name in refs:
+        if name not in labels:
+            raise AsmError('label @%s is not defined in this script' % name)
+        delta = labels[name] - end
+        if not -0x8000 <= delta <= 0x7FFF:
+            raise AsmError('@%s is %d bytes away, too far for a jump'
+                           % (name, delta))
+        out[end - 2:end] = struct.pack('<h', delta)
     return bytes(out)
 
 
@@ -274,7 +346,7 @@ def dump_archive(rom):
     return '\n\n'.join(parts) + '\n'
 
 
-def load_archive(text, lens, allow_growth=True):
+def load_archive(text, lens, allow_growth=True, numeric=None):
     """The document -> {addr: bytes}.
 
     With `allow_growth` false an extent that no longer matches the length its
@@ -282,13 +354,19 @@ def load_archive(text, lens, allow_growth=True):
     wants.  With it true the length is still read and cross-checked against
     the ROM by `apply`, which is the stricter of the two tests - the header is
     only what the dump wrote down.
+
+    The addresses of extents with a jump written as a number go into
+    `numeric`.
     """
     out, addr, want, body = {}, None, None, []
 
     def flush():
         if addr is None:
             return
-        got = loads('\n'.join(body), lens)
+        nums = []
+        got = loads('\n'.join(body), lens, nums)
+        if nums and numeric is not None:
+            numeric.add(addr)
         if len(got) != want and not allow_growth:
             raise AsmError('0x%08X: extent is %d bytes, assembled %d. '
                            'Scripts are sliced by pointer, so a length change '
@@ -307,40 +385,22 @@ def load_archive(text, lens, allow_growth=True):
     return out
 
 
-RELATIVE = (0x00, 0x01)     # target = own length + i16 operand, from itself
-
-
 def relative_jumps(buf, lens):
     """Byte offsets of the instructions whose operand is a relative target."""
-    out, i, n = [], 0, len(buf)
-    while i < n:
-        op = buf[i]
-        ln = lens[op] if op < len(lens) else 0
-        if ln < 1 or i + ln > n:
-            i += 1
-            continue
-        if op in RELATIVE:
-            out.append(i)
-        i += ln
-    return out
+    return sorted(jump_targets(buf, lens))
 
 
 def growth_risk(old, new, lens):
-    """None if resizing this extent cannot change what a jump means.
+    """None if resizing this extent cannot change what a numeric jump means.
 
-    Safe shapes, and the reason each is safe:
+    apply() asks only about extents with a jump written as a number; labels
+    are recomputed and need no check.  Safe shapes:
 
     * **the same length** - nothing moves;
     * **bytes added or removed at the end** - no instruction moves;
     * **bytes added or removed at the start** - every instruction moves by the
-      same amount, and a relative target is a distance, so every distance
-      inside the extent is unchanged;
+      same amount, so every distance inside the extent is unchanged;
     * **no relative jumps in it at all** - there is nothing to get wrong.
-
-    Anything else is a change in the middle, which moves some instructions
-    and not others.  That is exactly the case a label pass would handle and
-    this module does not, so it returns a reason instead of a silent
-    corruption.
     """
     if len(old) == len(new):
         return None
@@ -353,6 +413,17 @@ def growth_risk(old, new, lens):
     return ('%d byte(s) changed somewhere other than the head or the tail, '
             'and this extent has %d relative jump(s) whose targets would move '
             'with it' % (abs(len(new) - len(old)), n))
+
+
+def strip_padding(body, lens):
+    """`body` without trailing 0xFF items.  The rebuild pads again, and two
+    runs of padding would exceed the three bytes a walk accepts."""
+    n = 0
+    for it in reversed(items(body, lens)):
+        if it != ('raw', 0xFF):
+            break
+        n += 1
+    return body[:len(body) - n]
 
 
 def apply(rom, text, relocate='auto', wipe=False, force=False):
@@ -376,7 +447,9 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
         raise ValueError("relocate must be 'auto', 'always' or 'never'")
     lens = lengths(rom)
     check_spec(lens)
-    want = load_archive(text, lens, allow_growth=relocate != 'never')
+    numeric = set()
+    want = load_archive(text, lens, allow_growth=relocate != 'never',
+                        numeric=numeric)
     raw = cs.raw_scripts(rom)
     orig = {}
     for r in raw:
@@ -389,11 +462,14 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
             raise AsmError('0x%08X is not a script extent in this ROM' % addr)
         if body != orig[addr]:
             rep['changed'] += 1
+        if len(body) > 0x7FFF:
+            raise AsmError('0x%08X: %d bytes; the script position is a signed '
+                           '16-bit number' % (addr, len(body)))
         d = len(body) - len(orig[addr])
         if d:
             rep['resized'] += 1
             rep['grew'] += d
-            why = growth_risk(orig[addr], body, lens)
+            why = addr in numeric and growth_risk(orig[addr], body, lens)
             if why:
                 rep['risky'].append((addr, why))
     if rep['risky'] and not force:
@@ -402,9 +478,9 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
             'instructions relative to each other:\n  '
             % len(rep['risky'])
             + '\n  '.join('0x%08X: %s' % r for r in rep['risky'][:10])
-            + '\nThere is no label pass here, so the jump operands inside '
-              'them would now point elsewhere.  Append or prepend instead, '
-              'or pass force if you have checked the jumps yourself.')
+            + '\nThey have jumps written as numbers, which would now point '
+              'elsewhere.  Use @labels (dump again), append or prepend, or '
+              'pass force if you have checked the jumps yourself.')
 
     if not rep['resized'] and relocate != 'always':
         out = bytearray(rom)
@@ -415,9 +491,14 @@ def apply(rom, text, relocate='auto', wipe=False, force=False):
     from build import RELOCATABLE, RomBuilder
     base, _ = RELOCATABLE['cutscenes']
     b = RomBuilder(rom)
+    resized = {r['group'] for r in raw
+               if len(want.get(r['addr'], r['bytes'])) != len(r['bytes'])}
     groups = [[] for _ in range(max(r['group'] for r in raw))]
     for r in raw:
-        groups[r['group'] - 1].append(want.get(r['addr'], r['bytes']))
+        body = want.get(r['addr'], r['bytes'])
+        if r['group'] in resized:
+            body = strip_padding(body, lens)
+        groups[r['group'] - 1].append(body)
     rep['base'] = b.rebuild_two_level('cutscenes', groups, width=4)
     rep['relocated'] = True
     # the size, because nothing in a relocated archive records where it ends
@@ -443,7 +524,7 @@ def main(argv=None):
     ap.add_argument('--wipe', action='store_true',
                     help='fill the original archive with 0xFF (a control)')
     ap.add_argument('--force', action='store_true',
-                    help='accept a resize that is not an append or a prepend')
+                    help='accept a mid-script resize where jumps are numbers')
     a = ap.parse_args(argv)
     rom = open(a.rom, 'rb').read()
     lens = lengths(rom)

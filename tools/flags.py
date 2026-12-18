@@ -197,16 +197,13 @@ def scenes(rom):
     for s in raw:
         seen.setdefault(s['addr'], s)
     refs, desync = [], []
+    ends = cs.extent_ends(rom)
     for addr, s in sorted(seen.items()):
-        buf, i, bad = s['bytes'], 0, False
         where = 'scene %d:%d' % (s['group'], s['script'])
-        while i < len(buf):
-            op = buf[i]
-            n = lengths[op] if op < len(lengths) else 0
-            if not n or i + n > len(buf):
-                bad = True
-                break
-            a = buf[i + 1:i + n]
+        ins, ok = cs.disassemble(rom, addr, lengths, ends[addr])
+        for x in ins:
+            op, a = x['op'], bytes.fromhex(x['operands'])
+            i = int(x['addr'], 16) - addr
             if op in (0x1A, 0x1B, 0x65):
                 num = a[0] | a[1] << 8
                 if op == 0x1A:
@@ -218,9 +215,9 @@ def scenes(rom):
                 else:
                     refs.append(Ref('flag', num, 'read', 'scene', where,
                                     'branch if set @%04X' % i))
-            i += n
-        if bad:
-            desync.append((addr, where, i, len(buf)))
+        if not ok:
+            end = int(ins[-1]['addr'], 16) + lengths[ins[-1]['op']] - addr if ins else 0
+            desync.append((addr, where, end, len(s['bytes'])))
     return refs, desync, len(seen)
 
 

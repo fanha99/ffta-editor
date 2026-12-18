@@ -334,11 +334,11 @@ class RomBuilder:
         `groups` is a list of lists of bytes objects. Group numbering stays
         1-based for 'cutscenes', matching func_0812237C.
 
-        Payloads are packed back to back with no alignment padding, because
-        the original archive does not align them either - plenty of its
-        scripts start at odd addresses (0x089A636F among them). Every offset
-        is explicit, so alignment buys nothing and only makes a rebuilt
-        archive harder to compare against the original byte for byte.
+        Scripts are packed back to back, because the original does not align
+        them either (0x089A636F starts at an odd address).  Each group is
+        padded with 0xFF to a multiple of `width`: the game reads its offset
+        table with a `width`-byte load, and every group base in the shipped
+        archive is aligned.
         """
         base, literal = RELOCATABLE[which]
         pack = {2: '<H', 4: '<I'}[width]
@@ -349,6 +349,7 @@ class RomBuilder:
             for s in scripts:
                 offs.append(tbl + len(blob))
                 blob += s
+            blob += b'\xFF' * (-len(blob) % width)
             bodies.append(b''.join(struct.pack(pack, o) for o in offs) + bytes(blob))
         top = width * len(bodies)
         offs, blob = [], bytearray()

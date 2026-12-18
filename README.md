@@ -122,15 +122,15 @@ python tools/dialogue.py  apply "path/to/rom.gba" assets/text/dialogue.txt \
        build/mod.gba
 
 python tools/scriptasm.py "path/to/rom.gba" dump  -o assets/scripts/cutscenes.txt
-#   add instructions at the head or the tail of an extent
+#   add instructions anywhere; jumps are written as @labels
 python tools/scriptasm.py "path/to/rom.gba" apply -i assets/scripts/cutscenes.txt \
        --rom-out build/mod.gba
 ```
 
 Each decides for itself whether the edit fits where it sits or needs the
-archive moved, and `scriptasm` refuses an insertion in the *middle* of an
-extent that has relative jumps, because there is no label pass to fix their
-operands. `selftest.py` section [7] checks that this cycle produces bytes
+archive moved. Jumps in a script dump are labels, so they follow an inserted
+instruction; a jump typed as a number makes `scriptasm` refuse an insertion in
+the *middle* of that extent. `selftest.py` section [7] checks that this cycle produces bytes
 **identical** to `dlggrow` and `scriptgrow0` - the two images that were run in
 an emulator - so the authoring path inherits their boot test rather than
 needing one of its own.
@@ -490,9 +490,25 @@ asked whether each message id fits in its group's own bank: 24.6% violations
 against a 36.1% permuted baseline. Better than chance, 0 of 200 permutations
 matched it - and still wrong. The recurring value 248 in the operands was the
 clue; `func_08009A90` routes ids at or above `0xF0` to a different, shared
-bank. With that rule the violation rate is 1 in 1,201. The lesson is not to
+bank. With that rule the violation rate was 1 in 1,201. The lesson is not to
 stop at "significantly better than chance" when the hypothesis is an exact
 invariant: **either it holds or you do not understand the format yet.**
+
+**The exception we explained away.** That 1 in 1,201 was put down to our
+message count, and 32 scripts that "did not walk" were written up as a
+desynchronised 15%. Both were one mistake: `disassemble()` knew only `0x02` as
+an end. `0x17` ends a script too, so those walks ran on into padding, and
+everything after a first `0x02` was never read at all. Walking each script by
+its extent gives 0 failures and 0 ids out of range. **When an invariant misses
+by one, or a parser fails on a tidy minority, suspect the parser's assumption
+before the data.** The pointer to this came from reading ffta-composer.
+
+**Alignment that 16-byte tests could not see.** The script rebuild packed the
+groups end to end, "because alignment buys nothing". The game reads each
+group's table with a 32-bit load. Every boot-tested image had grown every
+extent by 16 bytes, so the bases stayed aligned by luck; a 2-byte insertion
+would have frozen the game, as the control in `tests/labels_test.py` does.
+**A test that always grows by a round number does not test growth.**
 
 Two smaller ones, for completeness: a module named `dis.py` shadows the standard
 library's `dis` and breaks `capstone`'s import; and a probe script that runs at

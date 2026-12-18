@@ -26,6 +26,7 @@ SUITES = {
     'core': ('selftest.py', [t.ROM]),
     'text': ('text_roundtrip.py', [t.ROM]),
     'scripts': ('script_roundtrip.py', [t.ROM]),
+    'labels': ('labels_test.py', []),
 }
 
 
