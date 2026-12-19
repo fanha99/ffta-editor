@@ -1,0 +1,334 @@
+"""The pages that are not spreadsheets: dialogue and portraits.
+
+Each answers what the window asks of a data.Table (ids, get, check, set,
+changed, modified, columns, original, rows), so undo, "back to the original"
+and the list work the same way, and draws its own form."""
+import os
+import re
+import shutil
+import tempfile
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
+                               QPlainTextEdit, QPushButton, QVBoxLayout,
+                               QWidget)
+
+from ffta.gfx import portraits
+from ffta.strings import dialogue
+from ffta.strings import textcodec as tc
+from ffta.ui.art import zoomed
+
+# the codes that close a message; the window keeps them out of the editor
+TAIL = re.compile(r'(?:@a|@c|@0|@p)*$')
+
+
+def split(text):
+    """A stored line -> (what is edited, the closing codes)."""
+    at = TAIL.search(text).start()
+    return text[:at].replace('@n', '\n'), text[at:]
+
+
+def join(body, tail):
+    return body.replace('\n', '@n') + tail
+
+
+def _heading(text):
+    label = QLabel(text)
+    label.setStyleSheet('font-size: 18px; font-weight: bold')
+    return label
+
+
+def _note(text):
+    label = QLabel(text)
+    label.setWordWrap(True)
+    return label
+
+
+class Editor(QPlainTextEdit):
+    """A text box that hands over its text when the focus leaves it."""
+
+    def __init__(self, text, done):
+        super().__init__(text)
+        self.done = done
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        if event.reason() != Qt.PopupFocusReason:
+            self.done()
+
+
+class Dialogue:
+    name = 'dialogue'
+    columns = ['text']
+
+    def __init__(self, workspace):
+        self.path = workspace.at('dialogue.txt')
+        original = os.path.join(workspace.original, 'dialogue.txt')
+        self.original = {k: {'text': v}
+                         for k, v in self._read(original)[1].items()}
+        self.load()
+
+    @staticmethod
+    def _read(path):
+        """(the file's lines, {'story 0:1': text}, {key: line index})."""
+        with open(path, encoding='utf-8-sig', newline='') as f:
+            lines = f.read().split('\n')
+        texts, where, key = {}, {}, None
+        for n, line in enumerate(lines):
+            m = dialogue.HEAD.match(line.rstrip('\r'))
+            if m:
+                key = '%s %s:%s' % m.group(1, 2, 3)
+            elif key and line.rstrip('\r') and not line.startswith('#'):
+                texts[key], where[key] = line.rstrip('\r'), n
+                key = None
+        return lines, texts, where
+
+    def _stamp(self):
+        try:
+            s = os.stat(self.path)
+        except FileNotFoundError:
+            return None
+        return s.st_mtime_ns, s.st_size
+
+    def load(self):
+        self.stamp = self._stamp()
+        if self.stamp is None:              # a deleted file means "no change"
+            self.lines, self.texts, self.where = [], {}, {}
+        else:
+            self.lines, self.texts, self.where = self._read(self.path)
+        self.rows = {k for k, v in self.texts.items()
+                     if v != self.original.get(k, {}).get('text')}
+
+    def reload_if_changed(self):
+        if self._stamp() == self.stamp:
+            return False
+        self.load()
+        return True
+
+    def ids(self):
+        return list(self.original)
+
+    def get(self, i, column='text'):
+        if i in self.texts:
+            return self.texts[i]
+        return self.original.get(i, {}).get('text', '')
+
+    def changed(self, i, column='text'):
+        return self.get(i) != self.original.get(i, {}).get('text')
+
+    def modified(self, i):
+        return self.changed(i)
+
+    def check(self, column, text):
+        try:
+            tc.loads(text)
+        except tc.TextError as e:
+            raise ValueError(e)
+        return text
+
+    def set(self, i, column, text):
+        self.reload_if_changed()
+        if text == self.get(i):
+            return
+        if text != self.original[i]['text']:
+            self.check(column, text)
+        if i not in self.where:
+            raise ValueError('%s is not in dialogue.txt' % i)
+        n = self.where[i]
+        self.lines[n] = text + ('\r' if self.lines[n].endswith('\r') else '')
+        temp = self.path + '.tmp'
+        with open(temp, 'w', encoding='utf-8', newline='') as f:
+            f.write('\n'.join(self.lines))
+        os.replace(temp, self.path)
+        self.texts[i] = text
+        self.rows.discard(i)
+        if self.changed(i):
+            self.rows.add(i)
+        self.stamp = self._stamp()
+
+    # ---- the list and the form ----------------------------------------------
+    def label(self, i):
+        line = split(self.get(i))[0].replace('\n', ' ')
+        return '%s  %s' % (i, line[:60])
+
+    def searched(self, i):
+        return '%s %s' % (i, split(self.get(i))[0].replace('\n', ' '))
+
+    def icon(self, i):
+        return QIcon()
+
+    def form(self, window, i):
+        tr = window.tr_
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.addWidget(_heading(i + (
+            '   ● ' + tr('modified') if self.changed(i) else '')))
+        body, tail = split(self.get(i))
+        box = Editor(body, None)
+        box.done = lambda: window.commit('text', join(box.toPlainText(), tail))
+        box.pending = box.done
+        if self.changed(i):
+            box.setStyleSheet('background: #ffe9c7; color: black')
+        window.editors['text'] = box
+        column.addWidget(box, 2)
+        column.addWidget(_note(tr('text_help')))
+        if i.startswith('config '):
+            column.addWidget(_note(tr('text_fixed')))
+        column.addWidget(QLabel(tr('original')))
+        shown = QPlainTextEdit(split(self.original[i]['text'])[0])
+        shown.setReadOnly(True)
+        column.addWidget(shown, 1)
+        return page
+
+
+class Portraits:
+    name = 'portraits'
+    columns = ['png']
+    COUNT = 103
+
+    def __init__(self, workspace):
+        self.rom = workspace.rom
+        self.folder = workspace.at('portraits')
+        self.source = os.path.join(workspace.original, 'portraits')
+        self.original = {i: {'png': self._bytes(self.source, i)}
+                         for i in range(self.COUNT)}
+        self.load()
+
+    @staticmethod
+    def file(i):
+        return 'portrait%03d.png' % i
+
+    def path(self, i):
+        p = os.path.join(self.folder, self.file(i))
+        if os.path.isfile(p):
+            return p
+        return os.path.join(self.source, self.file(i))
+
+    def _bytes(self, folder, i):
+        with open(os.path.join(folder, self.file(i)), 'rb') as f:
+            return f.read()
+
+    def _stamps(self):
+        out = []
+        for i in range(self.COUNT):
+            try:
+                out.append(os.stat(os.path.join(
+                    self.folder, self.file(i))).st_mtime_ns)
+            except FileNotFoundError:
+                out.append(None)
+        return out
+
+    def load(self):
+        self.stamps = self._stamps()
+        self.rows = {i for i in range(self.COUNT) if self.changed(i)}
+
+    def reload_if_changed(self):
+        if self._stamps() == self.stamps:
+            return False
+        self.load()
+        return True
+
+    def ids(self):
+        return list(range(self.COUNT))
+
+    def get(self, i, column='png'):
+        with open(self.path(i), 'rb') as f:
+            return f.read()
+
+    def changed(self, i, column='png'):
+        return self.get(i) != self.original[i]['png']
+
+    def modified(self, i):
+        return self.changed(i)
+
+    def check(self, column, data):
+        """`data` if the build would take it as this portrait."""
+        return data
+
+    def refusal(self, i, path):
+        """Why the build would refuse `path` as portrait i, or ''."""
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                shutil.copyfile(path, os.path.join(folder, self.file(i)))
+                portraits.apply(self.rom, folder)
+            except (Exception, SystemExit) as e:
+                return str(e) or type(e).__name__
+        return ''
+
+    def set(self, i, column, data):
+        os.makedirs(self.folder, exist_ok=True)
+        target = os.path.join(self.folder, self.file(i))
+        temp = target + '.tmp'
+        with open(temp, 'wb') as f:
+            f.write(data)
+        os.replace(temp, target)
+        self.rows.discard(i)
+        if self.changed(i):
+            self.rows.add(i)
+        self.stamps = self._stamps()
+
+    # ---- the list and the form ----------------------------------------------
+    def label(self, i):
+        return '%3d' % i
+
+    def searched(self, i):
+        return str(i)
+
+    def icon(self, i):
+        return QIcon(zoomed(QPixmap(self.path(i))))
+
+    def choose(self, window, i):
+        path = QFileDialog.getOpenFileName(window, window.tr_('replace'), '',
+                                           'PNG (*.png)')[0]
+        if not path:
+            return
+        why = self.refusal(i, path)
+        if why:
+            window.fail(why)
+            return
+        with open(path, 'rb') as f:
+            window.commit('png', f.read())
+
+    def copy_out(self, window, i):
+        path = QFileDialog.getSaveFileName(window, window.tr_('export_png'),
+                                           self.file(i), 'PNG (*.png)')[0]
+        if path:
+            shutil.copyfile(self.path(i), path)
+
+    def form(self, window, i):
+        tr = window.tr_
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.addWidget(_heading('%s %d%s' % (tr('portrait'), i, (
+            '   ● ' + tr('modified')) if self.changed(i) else '')))
+        pictures = QHBoxLayout()
+        shown = [(tr('now'), self.path(i))]
+        if self.changed(i):
+            shown.append((tr('original'),
+                          os.path.join(self.source, self.file(i))))
+        for title, path in shown:
+            side = QVBoxLayout()
+            side.addWidget(QLabel(title))
+            picture = QLabel()
+            picture.setPixmap(zoomed(QPixmap(path)))
+            side.addWidget(picture)
+            side.addStretch()
+            pictures.addLayout(side)
+        pictures.addStretch()
+        column.addLayout(pictures)
+        size = QPixmap(os.path.join(self.source, self.file(i))).size()
+        column.addWidget(_note(tr('portrait_help', size.width(),
+                                  size.height())))
+        buttons = QHBoxLayout()
+        for key, call in (('replace', self.choose),
+                          ('export_png', self.copy_out)):
+            button = QPushButton(tr(key))
+            button.clicked.connect(
+                lambda *_, call=call: call(window, i))
+            buttons.addWidget(button)
+            window.editors[key] = button
+        buttons.addStretch()
+        column.addLayout(buttons)
+        column.addStretch()
+        return page

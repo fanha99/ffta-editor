@@ -150,10 +150,11 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 ## 6b. Bản UI đầu tiên
 
 `ffta/ui/`: khung chính, tạo/mở workspace và `.fftamod`, năm bảng
-`stats/*.tsv` (job, kỹ năng, vật phẩm, unit riêng, nhiệm vụ), Kiểm tra, Chơi
+`stats/*.tsv` (job, kỹ năng, vật phẩm, unit riêng, nhiệm vụ), thoại (`dialogue.txt`), chân dung, Kiểm tra, Chơi
 thử, Xuất patch, VI/EN. UI chỉ gọi `ffta.workspace`; không đổi cách đọc, ghi ROM.
 
-Chưa có: thêm/nhân bản bản ghi, thoại, cảnh, trận, luật, AI, bản đồ, hình.
+Chưa có: thêm/nhân bản bản ghi, cảnh, trận, luật, AI, bản đồ,
+sprite, screens, xem trước thoại bằng font game.
 
 ## 7. Đã chốt
 

@@ -79,6 +79,21 @@ WORDS = {
                       'Mảnh hình (%d file trong spells/tiles/; màu xám, game '
                       'tô màu khi chạy):'),
 
+    'portraits': ('Portraits', 'Chân dung'),
+    'text': ('Text', 'Lời thoại'),
+    'original': ('Original', 'Bản gốc'),
+    'now': ('Now', 'Hiện tại'),
+    'text_help': ('Enter = new line in the game. Keep codes such as @r(..). '
+                  'Only letters the game’s font has can be used.',
+                  'Enter = xuống dòng trong game. Giữ nguyên các mã như '
+                  '@r(..). Chỉ dùng được chữ có trong font game (không có dấu '
+                  'tiếng Việt).'),
+    'text_fixed': ('A "config" message must keep its stored length.',
+                   'Câu nhóm "config" phải giữ nguyên độ dài khi lưu.'),
+    'replace': ('Replace with a PNG…', 'Thay bằng PNG…'),
+    'export_png': ('Save a copy…', 'Lưu một bản…'),
+    'portrait_help': ('A PNG of %d×%d pixels.', 'File PNG cỡ %d×%d pixel.'),
+
     # fields
     'race': ('Race', 'Tộc'), 'job': ('Job', 'Job'),
     'start_job': ('Starting job', 'Job ban đầu'),

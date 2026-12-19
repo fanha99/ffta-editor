@@ -23,14 +23,15 @@ from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.data import FILES, Table
 from ffta.ui.i18n import words
+from ffta.ui.pages import Dialogue, Portraits
 
-# the left menu: group -> entries; one without a table is not built yet
+# the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
     ('story', ('dialogue', 'scenes', 'missions')),
     ('battles', ('encounters', 'laws', 'ai')),
     ('characters', ('jobs', 'abilities', 'items', 'specials')),
     ('world', ('maps', 'worldmap')),
-    ('media', ('sprites',)),
+    ('media', ('portraits', 'sprites')),
 )
 
 _STATS = ['hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance']
@@ -55,12 +56,13 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
+PAGES = tuple(FILES) + ('dialogue', 'portraits')
 MODIFIED = QColor('#b35c00')
 
 
 class Edit(QUndoCommand):
     def __init__(self, window, table, i, column, value):
-        super().__init__('%s %d %s' % (table.name, i, column))
+        super().__init__('%s %s %s' % (table.name, i, column))
         self.window, self.table, self.i = window, table, i
         self.column, self.new = column, value
         self.old = table.get(i, column)
@@ -164,7 +166,7 @@ class Window(QMainWindow):
             top.setFlags(Qt.ItemIsEnabled)
             for key in entries:
                 item = QTreeWidgetItem(top, [tr(key)])
-                if key in FILES:
+                if key in PAGES:
                     item.setData(0, Qt.UserRole, key)
                 else:
                     item.setDisabled(True)
@@ -178,7 +180,6 @@ class Window(QMainWindow):
         self.search = QLineEdit(placeholderText=tr('search'))
         self.search.textChanged.connect(self.filter)
         self.list = QListWidget()
-        self.list.setIconSize(QSize(16, 16) * ZOOM)
         self.list.currentItemChanged.connect(self.row_picked)
         column.addWidget(self.search)
         column.addWidget(self.list)
@@ -230,6 +231,7 @@ class Window(QMainWindow):
             ws = workspace.Workspace(path)
             ws.need_original()
             tables = {name: Table(ws, name) for name in FILES}
+            tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws))
             icons = item_icons(ws.rom)
             animations = Animations(ws)
         except (Exception, SystemExit) as e:
@@ -280,6 +282,7 @@ class Window(QMainWindow):
                      lambda _: self.load(out), 'extracting')
 
     def save_mod(self):
+        self.flush()
         start = self.ws.at('build/%s.fftamod' % os.path.basename(self.ws.path))
         os.makedirs(os.path.dirname(start), exist_ok=True)
         out = QFileDialog.getSaveFileName(self, self.tr_('save_mod'), start,
@@ -290,6 +293,7 @@ class Window(QMainWindow):
 
     # ---- check, export, play ------------------------------------------------
     def run(self, call, then, message='working'):
+        self.flush()
         wait = QProgressDialog(self.tr_(message), None, 0, 0, self)
         wait.setWindowModality(Qt.ApplicationModal)
         wait.setWindowTitle('FFTA Editor')
@@ -327,6 +331,13 @@ class Window(QMainWindow):
             [x.strip() for x in text.splitlines() if x.strip()])
 
     def go_to(self, item):
+        text = re.search(r"'(\w+)', (\d+), (\d+)", item.text())
+        if text and 'dialogue' in self.tables:
+            key = '%s %s:%s' % text.groups()
+            if key in self.tables['dialogue'].original:
+                self.search.clear()
+                self.show_table('dialogue', key)
+                return
         found = re.search(r'(\w+)\.tsv line (\d+)', item.text())
         if found and found.group(1) in self.tables:
             i = self.tables[found.group(1)].id_at_line(int(found.group(2)))
@@ -374,6 +385,11 @@ class Window(QMainWindow):
         ids = self.table.ids()
         self.list.blockSignals(True)
         self.list.clear()
+        size = QSize(16, 16) * ZOOM        # an item icon
+        if name == 'portraits':
+            for i in ids:
+                size = size.expandedTo(QPixmap(self.table.path(i)).size() * ZOOM)
+        self.list.setIconSize(size)
         for i in ids:
             item = QListWidgetItem()
             item.setData(Qt.UserRole, i)
@@ -383,8 +399,8 @@ class Window(QMainWindow):
             self.list.addItem(item)
         self.list.blockSignals(False)
         if row not in ids:      # the first records of most tables are blanks
-            start = 2 if name == 'jobs' else 1
-            row = next((i for i in ids if i >= start), ids[0])
+            start = {'jobs': 2, 'dialogue': 0, 'portraits': 0}.get(name, 1)
+            row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(ids.index(row))
         self.filter()
         self.count()
@@ -406,9 +422,16 @@ class Window(QMainWindow):
         return text
 
     def label_row(self, item, i):
-        modified = self.table.modified(i)
-        item.setText('%3d  %s%s' % (i, self.name_of(self.table.name, i),
-                                    '  ●' if modified else ''))
+        table = self.table
+        modified = table.modified(i)
+        if table.name in FILES:
+            text = '%3d  %s' % (i, self.name_of(table.name, i))
+            searched = text
+        else:
+            text, searched = table.label(i), table.searched(i)
+            item.setIcon(table.icon(i))
+        item.setData(Qt.UserRole + 1, searched.lower())
+        item.setText(text + ('  ●' if modified else ''))
         item.setForeground(MODIFIED if modified else
                            self.palette().text().color())
 
@@ -416,7 +439,7 @@ class Window(QMainWindow):
         wanted = self.search.text().lower()
         for row in range(self.list.count()):
             item = self.list.item(row)
-            item.setHidden(wanted not in item.text().lower())
+            item.setHidden(wanted not in item.data(Qt.UserRole + 1))
 
     def row_picked(self, item, _=None):
         if item:
@@ -425,9 +448,24 @@ class Window(QMainWindow):
 
     def show_form(self):
         table, i, tr = self.table, self.current, self.tr_
-        old = self.form.widget()
+        # not setWidget alone: the old form may be inside its own signal
+        old = self.form.takeWidget()
         tab = old.findChild(QTabWidget) if old else None
         tab = tab.currentIndex() if tab else 0
+        if old:
+            old.hide()
+            old.deleteLater()
+        self.editors = {}
+        if table.name not in FILES:
+            page = table.form(self, i)
+            button = QPushButton(tr('restore'))
+            button.clicked.connect(lambda *_: self.restore_row())
+            row = QHBoxLayout()
+            row.addStretch()
+            row.addWidget(button)
+            page.layout().addLayout(row)
+            self.form.setWidget(page)
+            return
         page = QWidget()
         column = QVBoxLayout(page)
         heading = self.name_of(table.name, i)
@@ -444,7 +482,6 @@ class Window(QMainWindow):
         top.addStretch()
         column.addLayout(top)
         tabs = QTabWidget()
-        self.editors = {}
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
                 if c not in ('id', 'name') and c not in listed]
@@ -581,7 +618,8 @@ class Window(QMainWindow):
 
     def commit(self, field, text):
         table, i = self.table, self.current
-        if i is None or text == table.get(i, field):
+        if i is None or field not in table.columns \
+                or text == table.get(i, field):
             return
         try:
             value = table.check(field, text)
@@ -592,6 +630,21 @@ class Window(QMainWindow):
                 self.tr_('bad_value', self.tr_(field), e))
             self.editors[field].setStyleSheet(
                 'background: #ffd0d0; color: black')
+
+    def flush(self):
+        """Store what is typed in a box that still has the focus: the toolbar
+        does not take it."""
+        for field, box in list(getattr(self, 'editors', {}).items()):
+            if self.editors.get(field) is not box:
+                return          # the form was drawn again
+            if isinstance(box, QLineEdit) and box.isModified():
+                self.commit(field, box.text())
+            elif hasattr(box, 'pending') and box.document().isModified():
+                box.pending()
+
+    def closeEvent(self, event):
+        self.flush()
+        super().closeEvent(event)
 
     def restore_row(self):
         table, i = self.table, self.current

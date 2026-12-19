@@ -26,6 +26,24 @@ the hash first and refuses to continue.
 `capstone` is needed only for `research/disasm.py`, which is for further
 reverse-engineering, not for extraction.
 
+## Open FFTA Editor (the window)
+
+In a terminal in the repository folder (here `E:\FFTA-MOD`):
+
+```sh
+pip install -r requirements-ui.txt     # once
+python -m ffta.ui                      # opens the last workspace used
+```
+
+The first time, press **New workspace** (*Tạo workspace*) and choose an empty
+folder; the ROM is read from `rom/`. `python -m ffta.ui projects/MyMod` opens a
+folder directly.
+
+It edits jobs, abilities, items, special units, missions, dialogue and portraits,
+in English or Vietnamese: edit, check, play test, export a patch, save a
+`.fftamod`. It writes to the workspace's files; everything else is still edited
+there by hand.
+
 ## Layout
 
 Run everything from the repository root; a module runs as
@@ -111,17 +129,6 @@ python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
 ```
 
 Layout and rules: [docs/workspace.md](docs/workspace.md).
-
-### FFTA Editor, the window
-
-```sh
-pip install -r requirements-ui.txt
-python -m ffta.ui [projects/MyMod]
-```
-
-Jobs, abilities, items, special units and missions of a workspace, in English or
-Vietnamese, with item icons and what a spell animation loads: edit, check, play test, export a patch, save a `.fftamod`. It writes
-to the workspace's files; everything else is still edited there by hand.
 
 ### Editing portraits
 

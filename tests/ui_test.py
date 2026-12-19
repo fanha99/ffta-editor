@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Checks for FFTA Editor (ffta/ui/), with the window off screen.
 
-    python tests/ui_test.py
+    python tests/ui_test.py [--keep]
+
+--keep opens the workspace of the last run instead of making one (which takes
+most of the two minutes), so the check of "new workspace" is left out.
 """
 import os
 import shutil
@@ -20,7 +23,7 @@ except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
-from ffta.ui import app, data, i18n
+from ffta.ui import app, data, i18n, pages
 
 
 def finish(qt, window):
@@ -31,20 +34,31 @@ def finish(qt, window):
 
 def main():
     w = t.work('ui', 'w')
-    if os.path.exists(w):
-        shutil.rmtree(w)
-    os.makedirs(w)
+    keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
+    if not keep:
+        if os.path.exists(w):
+            shutil.rmtree(w)
+        os.makedirs(w)
     qt = QApplication.instance() or QApplication([])
     window = app.Window(settings=False)
     errors = []
     window.fail = errors.append
     window.rom_path = lambda: t.ROM
     window._new_folder = lambda: w
-    window.new_workspace()
-    finish(qt, window)
+    if keep:            # undo what the last run left edited
+        t.check('the workspace opens', window.load(w), errors)
+        ws = window.ws
+        for rel in ws.status()['modified']:
+            shutil.copyfile(os.path.join(ws.original, *rel.split('/')),
+                            ws.at(rel))
+        window.load(w)
+    else:
+        window.new_workspace()
+        finish(qt, window)
+        ws = window.ws
+        t.check('a new workspace is made and opens', ws is not None
+                and not errors, errors or window.problems.count())
     ws = window.ws
-    t.check('a new workspace is made and opens', ws is not None and not errors,
-            errors or window.problems.count())
 
     for name in data.FILES:
         window.show_table(name)
@@ -133,6 +147,63 @@ def main():
         window.go_to(row)
     t.check('a build error leads to its record', row
             and window.table.name == 'jobs' and window.current == 4, error)
+
+    # dialogue
+    shutil.copyfile(window.tables['jobs'].original_path, path)
+    for name in data.FILES:
+        window.tables[name].load()
+    with open(ws.at('dialogue.txt'), 'rb') as f:
+        dumped = f.read()
+    window.show_table('dialogue')
+    lines = window.tables['dialogue']
+    t.check('every line survives the editor\'s form of it', len(lines.ids()) > 6000
+            and all(pages.join(*pages.split(lines.get(i))) == lines.get(i)
+                    for i in lines.ids()))
+    key = next(i for i in lines.ids() if i.startswith('story'))
+    window.show_table('dialogue', key)
+    tail = pages.split(lines.get(key))[1]
+    window.editors['text'].selectAll()
+    window.editors['text'].insertPlainText('Hello\nthere.')
+    window.editors['text'].document().setModified(True)
+    window.flush()              # as a toolbar button does
+    t.check('a typed line reaches dialogue.txt',
+            pages.Dialogue(ws).get(key) == 'Hello@nthere.' + tail
+            and ws.status()['modified'].count('dialogue.txt') == 1)
+    window.commit('text', 'Xin chào' + tail)
+    t.check('a letter the font lacks is not written',
+            pages.Dialogue(ws).get(key) == 'Hello@nthere.' + tail)
+    b = ws.build()[0]
+    t.check('the edited line builds', b.result() != ws.rom)
+    window.restore_row()
+    with open(ws.at('dialogue.txt'), 'rb') as f:
+        t.check('back to the original gives the extracted file', f.read() == dumped)
+
+    # portraits
+    window.show_table('portraits', 8)
+    art = window.tables['portraits']
+    t.check('portraits in the list are twice their size',
+            window.list.iconSize().height() >= 2 * 88, window.list.iconSize())
+    mine = t.work('ui', 'mine.png')
+    same = next(i for i in art.ids() if i != 8
+                and art.get(i) != art.get(8) and not art.refusal(8, art.path(i)))
+    shutil.copyfile(art.path(same), mine)
+    bad = t.work('ui', 'bad.png')
+    with open(bad, 'wb') as f:
+        f.write(b'not a picture')
+    app.QFileDialog.getOpenFileName = lambda *a: (bad, '')
+    errors.clear()
+    window.editors['replace'].click()
+    t.check('a file the build would refuse is not taken',
+            errors and not art.changed(8), errors)
+    app.QFileDialog.getOpenFileName = lambda *a: (mine, '')
+    errors.clear()
+    window.editors['replace'].click()
+    t.check('a portrait is replaced', not errors and art.changed(8)
+            and 'portraits/portrait008.png' in ws.status()['modified'], errors)
+    t.check('and builds', ws.build()[0].result() != ws.rom)
+    window.restore_row()
+    t.check('and comes back', not art.changed(8)
+            and not any(x.startswith('portraits') for x in ws.status()['modified']))
 
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
     t.check('every word is in both languages', not missing, missing)
