@@ -39,6 +39,16 @@ FEE = 300                               # 200 as written; Cyril charges half mor
 ATTACK = 999
 
 
+# as FFTA Editor writes one: a copy of mission 41 stating its whole field, the
+# unit a copy of one of encounter 298 with another job
+WINDOW = {'name': 'From the window', 'description': 'A lone Goblin.',
+          'template': 41, 'location': 2, 'mission': {'gil': 2000, 'fee': 200},
+          'encounter': {'template': 298, 'map': 42, 'deploy': [[11, 6]],
+                        'deploy_limit': 1, 'units': [
+                            {'copy': [298, 0], 'job': 44, 'level': 1,
+                             'x': 10, 'y': 6, 'facing': 3}]}}
+
+
 def text_of(rom, ident):
     """Mission `ident`'s description, through the literal the game uses."""
     table = struct.unpack_from('<I', rom, newbattle.DESC_LITERAL - B)[0]
@@ -267,6 +277,8 @@ def boot(rom):
         ram = dict(pool.map(play, (
             ('original', rom, sav, keys(), 24000),
             ('new', new, sav, keys(), 24000),
+            ('window', newbattle.build(rom, {'battles': [WINDOW]})[0].result(),
+             sav, keys(), 24000),
             ('survive', timed, tough, survive_keys(), 26300),
             ('marche', marche, tough, alone, 31000),
             ('pair', ending(), tough, keys(), 24000),
@@ -283,6 +295,8 @@ def boot(rom):
     money = struct.unpack_from('<I', ram['new'], savefile.MONEY)[0]
     t.check('the new mission is marked done after the battle', done(ram['new']))
     t.check('fee paid and reward received', money == 5000 - FEE + 2000, money)
+    t.check('a battle as the editor writes it is won too',
+            done(ram['window']))
     t.check('a survive battle is won by waiting', done(ram['survive']))
     t.check('Marche is placed and two of those turns win', done(ram['marche']))
     t.check('defeating the named unit wins, the other still standing',

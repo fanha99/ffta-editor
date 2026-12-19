@@ -12,20 +12,22 @@ FILES = {t: 'stats/%s.tsv' % t
          for t in ('jobs', 'abilities', 'items', 'specials', 'missions')}
 
 
-def _read(path):
+def _read(path, key='id'):
     with open(path, encoding='utf-8-sig', newline='') as f:
         r = csv.DictReader(f, delimiter='\t')
-        return list(r.fieldnames or []), {int(row['id']): row for row in r}
+        return list(r.fieldnames or []), {int(row[key]): row for row in r}
 
 
 class Table:
+    key = 'id'          # the column that numbers the rows
+
     def __init__(self, workspace, name):
         self.name = name
         self.path = workspace.at(FILES[name])
         self.original_path = os.path.join(workspace.original,
                                           *FILES[name].split('/'))
         self.fields = {f[0]: f for f in stats.TABLES[name][3]}
-        self.original_columns, self.original = _read(self.original_path)
+        self.original_columns, self.original = _read(self.original_path, self.key)
         self.load()
 
     def _stamp(self):
@@ -40,7 +42,7 @@ class Table:
         if self.stamp is None:              # a deleted file means "no change"
             self.columns, self.rows = list(self.original_columns), {}
         else:
-            self.columns, self.rows = _read(self.path)
+            self.columns, self.rows = _read(self.path, self.key)
 
     def reload_if_changed(self):
         """True if another program wrote the file since it was read."""

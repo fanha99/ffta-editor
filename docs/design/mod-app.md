@@ -157,9 +157,16 @@ Trang **Nhiệm vụ mới** (`quests.py`, `questpage.py`, `mapview.py`) ghi
 `new_battles.json`: thêm, nhân đôi, xoá trận đấu và việc cử người; tên, mô tả,
 nơi nhận, thưởng; bản đồ, ô ra trận, quân địch đặt bằng cách bấm lên hình bản
 đồ; bốn kiểu kết thúc. Cảnh và script của trận là của nhiệm vụ được chép.
-Hình bản đồ là map gốc (chưa vẽ phần sửa trong `maps/`).
+Hình bản đồ là map gốc (chưa vẽ phần sửa trong `maps/`). Một trận viết như
+cửa sổ viết đã boot và thắng được (`newbattle_test.py --boot`).
 
-Chưa có: thêm bản ghi cho các bảng khác, cảnh, luật, AI, vẽ bản đồ, sprite,
+Trang **Luật** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
+`law_sets.tsv`, `law_fines.tsv`: điều cấm và đối tượng (đổi điều cấm thì đối
+tượng về 0), phạt, hạng, thẻ; lịch 7 bộ x 20 ngày; bốn bậc án phạt. Kho thẻ,
+hạng antilaw card, danh sách trạng thái và judge vẫn sửa trong file. Chưa boot
+thử bản sửa từ cửa sổ.
+
+Chưa có: thêm bản ghi cho các bảng khác, cảnh, AI, vẽ bản đồ, sprite,
 screens, xem trước thoại bằng font game.
 
 ## 7. Đã chốt

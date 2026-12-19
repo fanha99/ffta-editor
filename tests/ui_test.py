@@ -176,6 +176,105 @@ def quests(qt, window, ws, errors):
             not os.path.exists(page.path) and not any(ws.status().values()))
 
 
+def law_page(qt, window, ws, errors):
+    """The Laws page, which writes three files under laws/."""
+    window.load(ws.path)
+    window.show_table('laws')
+    page = window.tables['laws']
+    t.check('the calendar, the penalties and the laws are listed',
+            window.list.count() == 7 + 4 + 85 and window.current == 'set 0')
+    t.check('nothing is edited by looking', not any(ws.status().values()))
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    def read(name):
+        with open(ws.at('laws/%s.tsv' % name), 'rb') as f:
+            return f.read()
+    dumped = {n: read(n) for n in ('law_sets', 'law_table', 'law_fines')}
+    pick('day1', 5)
+    t.check('a day of the calendar gets another law',
+            page.get('set 0', 'day1') == '5'
+            and ws.status()['modified'] == ['laws/law_sets.tsv']
+            and '\u25cf' in window.list.currentItem().text())
+    window.undo.undo()
+    t.check('undo gives the extracted file again',
+            read('law_sets') == dumped['law_sets'])
+    window.undo.redo()
+
+    window.show_table('laws', 'law 5')
+    pick('type', 2)
+    t.check('another test starts with no targets',
+            page.get('law 5', 'type') == '2'
+            and all(page.get('law 5', 'p%d' % k) == '0' for k in range(1, 8)))
+    pick('p1', 1)
+    found = window.checked()
+    t.check('a law forbidding fire builds', not found
+            and page.get('law 5', 'p1') == '1', found)
+    pick('type', int(page.original['law 5']['type']))
+    t.check('its own test again brings its own targets',
+            read('law_table') == dumped['law_table'])
+    window.commit('rank', '99')
+    t.check('a rank out of range is not written',
+            page.get('law 5', 'rank') == page.original['law 5']['rank'])
+    sold = next(i for i in page.ids() if i.startswith('law')
+                and page.in_stock(int(i.split()[1])))
+    window.show_table('laws', sold)
+    for name in ('law_card', 'antilaw_card'):
+        if window.editors[name].isChecked():
+            window.editors[name].click()
+    t.check('a law the card keeper sells keeps a card',
+            page.get(sold, 'law_card') == '1'
+            or page.get(sold, 'antilaw_card') == '1')
+    window.restore_row()
+
+    window.show_table('laws', 'fine 2')
+    before = page.get('fine 2', 'items').split()
+    pick('item0', 364)
+    t.check('a penalty item is swapped', page.get('fine 2', 'items').split()
+            == ['364'] + before[1:], page.get('fine 2', 'items'))
+    window.commit('cards_taken', '12')
+    found = window.checked()
+    t.check('penalties and calendar build', not found
+            and sum(x.startswith('laws/')
+            for x in ws.status()['modified']) == 2, ws.status())
+    image = ws.build()[0].result()
+    t.check('and the build differs from the ROM', image != ws.rom)
+    window.restore_row()
+    t.check('a tier comes back', read('law_fines') == dumped['law_fines'])
+
+    # a value typed into the file: the build's complaint leads to the law
+    page.sheets['law'].set(5, 'rank', '3')
+    with open(ws.at('laws/law_table.tsv'), 'rb') as f:
+        text = f.read().split(b'\n')
+    cells = text[5].split(b'\t')
+    cells[2] = b'99'
+    text[5] = b'\t'.join(cells)
+    with open(ws.at('laws/law_table.tsv'), 'wb') as f:
+        f.write(b'\n'.join(text))
+    page.reload_if_changed()
+    try:
+        window.checked()
+        error = ''
+    except SystemExit as e:
+        error = str(e)
+    window.show_problems(error)
+    window.show_table('items')
+    row = next((x for x in (window.problems.item(k) for k in
+                            range(window.problems.count()))
+                if 'line 6' in x.text()), None)
+    if row:
+        window.go_to(row)
+    t.check('a build error leads to its law', window.table is page
+            and window.current == 'law 5', error)
+    for name in ('law_sets', 'law_table', 'law_fines'):
+        shutil.copyfile(os.path.join(ws.original, 'laws', name + '.tsv'),
+                        ws.at('laws/%s.tsv' % name))
+    window.load(ws.path)
+
+
 def main():
     w = t.work('ui', 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -349,6 +448,7 @@ def main():
     t.check('and comes back', not art.changed(8)
             and not any(x.startswith('portraits') for x in ws.status()['modified']))
 
+    law_page(qt, window, ws, errors)
     quests(qt, window, ws, errors)
 
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]

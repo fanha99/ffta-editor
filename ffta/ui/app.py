@@ -24,6 +24,7 @@ from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.data import FILES, Table
 from ffta.ui.i18n import words
+from ffta.ui.lawspage import LawsPage
 from ffta.ui.pages import Dialogue, Portraits
 from ffta.ui.questpage import QuestPage
 
@@ -58,7 +59,7 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
-PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests')
+PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests', 'laws')
 MODIFIED = QColor('#b35c00')
 
 
@@ -266,7 +267,7 @@ class Window(QMainWindow):
             ws.need_original()
             tables = {name: Table(ws, name) for name in FILES}
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
-                          quests=QuestPage(ws))
+                          quests=QuestPage(ws), laws=LawsPage(ws))
             icons = item_icons(ws.rom)
             animations = Animations(ws)
         except (Exception, SystemExit) as e:
@@ -374,7 +375,12 @@ class Window(QMainWindow):
                 self.show_table('dialogue', key)
                 return
         found = re.search(r'(\w+)\.tsv line (\d+)', item.text())
-        if found and found.group(1) in self.tables:
+        if found and found.group(1).startswith('law_'):
+            i = self.tables['laws'].id_at(found.group(1), int(found.group(2)))
+            if i is not None:
+                self.search.clear()
+                self.show_table('laws', i)
+        elif found and found.group(1) in self.tables:
             i = self.tables[found.group(1)].id_at_line(int(found.group(2)))
             if i is not None:
                 self.search.clear()
@@ -417,6 +423,7 @@ class Window(QMainWindow):
                 if top.child(k).data(0, Qt.UserRole) == name:
                     self.menu.setCurrentItem(top.child(k))
         self.menu.blockSignals(False)
+        self.table.tr_ = self.tr_           # the Laws list has words in it
         ids = self.table.ids()
         self.list.blockSignals(True)
         self.list.clear()
@@ -443,7 +450,7 @@ class Window(QMainWindow):
             return
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
-                     'quests': 0}.get(name, 1)
+                     'quests': 0, 'laws': 0}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(ids.index(row))
         self.filter()
