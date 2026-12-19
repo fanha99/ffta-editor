@@ -50,7 +50,7 @@ Roughly by how much each blocks a campaign.
 |---|---|---|
 | New records, further | new jobs for the player's clan (job menu, unlock flags), longer learn lists, more than 12 items, shops selling new items (not examined); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
-| Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
+| Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |

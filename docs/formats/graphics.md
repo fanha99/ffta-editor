@@ -193,6 +193,35 @@ with `--remap` also the tilemaps, so a picture can be drawn anew within its
 block's tile count (title 512 8bpp, world map 640, shared by its four
 pictures). Sheets have no tilemap. `research/screens_probe/` (Rust, needs gba-recomp) traces loaders.
 
+The menu sheets are laid out as the game places their tiles: pieces in tile
+order, each with its own palette bank (banks 7 and 9..15 of `0x0894EBDC`; objects
+0 and 12 of `0x0894EDDC`), read from tilemaps and OAM of the load and party menus.
+Judged by eye because those screens do not show them: all of `menu/obj_a`, the
+words after "Speed" in `menu/panel_b`, `menu/panel_c` from tile 10 and a few
+single pieces. A menu PNG exported before this layout does not import.
+`menu/obj_b` redrawn from captured OAM matches the screen; its oval is half of
+the shadow under a unit (the game mirrors it and draws it translucent).
+
+No table describes a sheet as a whole. Objects have piece lists in the ROM: u16
+count, then count × OAM attributes 0, 1, 2 (size, offset, flip, tile, palette);
+those at `0x08393E9E`..`0x08393EFE` cover `menu/obj_b` from tile `0x1C4` and
+match its layout. Their palette field is 0. Backgrounds have palette and place
+in each tilemap entry (e.g. `0x083C4510`); rectangle sizes are constants in code.
+
+Piece lists are drawn by `080014C8` (size table `0x08149510`), which callers give
+a position, flips and a palette offset. A compressed block carries its unpacked
+size, but the loaders copy a constant number of halfwords (e.g. `08087300`).
+
+Animated interface objects (read, not tested by an edit):
+
+| what | layout |
+|---|---|
+| cell bank | u32 offsets (count = first / 4), each to a piece list |
+| animation bank | u32 offsets, each to u16 count, then count × {u16 cell, u16 frames} |
+| definitions `0x083A9058`, 0x1C bytes (`0813D518`) | +0 cell bank, +4 animation bank, +8 s16 x, y, +0x10 u16 lifetime (-1: until the animation ends), +0x12 u8 palette, draw mode, priority, flags, mode, s8 scroll layer, +0x18 u16 x, y |
+
+Banks sit around `0x089A0000`. Where their tiles are loaded from is not traced.
+
 **Boot-tested:** boot logo, title, world map, party screen; recolouring
 `worldmap/island` and `title/picture`, both also redrawn with `--remap`. Not seen: ending, menu sheets one by one,
 opening pictures, book pages. Whether any picture is missing is unknown.

@@ -63,13 +63,75 @@ S('worldmap/obj_parts', T(0x083AA184, 'a7'), 4, 15, (1, 2), WM_OBJ, 0,
 # ------------------------------------------------------------- menus
 MENU_BG = [(0x0894EBDC, 0, 256)]
 MENU_OBJ = [(0x0894EDDC, 0, 256)]
-S('menu/panel_a', T(0x083A9CA4, 'a7'), 4, 11, (1, 1), MENU_BG, 13, 'BG 0x06008A40')
-S('menu/panel_b', T(0x083B4214, 'ffta'), 4, 16, (1, 1), MENU_BG, 7, 'BG 0x06009280')
-S('menu/panel_c', T(0x083BBA38, 'ffta'), 4, 13, (1, 1), MENU_BG, 12, 'load screen')
-S('menu/panel_c_party', T(0x083BB7F0, 'ffta'), 4, 14, (1, 1), MENU_BG, 12,
-  'party screen')
-S('menu/obj_a', T(0x083BBC7C, 'ffta'), 4, 16, (1, 1), MENU_OBJ, 0, 'OBJ 0x06012500')
-S('menu/obj_b', T(0x083B53A4, 'ffta'), 4, 4, (1, 1), MENU_OBJ, 12, 'OBJ 0x06013600')
+# The game places these tiles itself, so each sheet lists its pieces in tile
+# order as (width, height, palette bank).  Shapes and banks are those seen in
+# the tilemaps and OAM of the load, party, unit, equip, ability and job menus.
+# Pieces those screens do not show are judged by eye: all of obj_a, the icons at
+# 82 and 98 and the words after 'Speed' in panel_b, and panel_c from tile 10.
+
+
+def cells(*runs):
+    """(width, height, bank, how many) -> one (width, height, bank) each."""
+    return [(w, h, bank) for w, h, bank, n in runs for _ in range(n)]
+
+
+S('menu/panel_a', T(0x083A9CA4, 'a7'), 4, 16, cells(
+    (2, 1, 13, 1),                      # HP
+    (2, 1, 14, 1),                      # MP
+    (2, 1, 13, 1),                      # JP
+    (1, 1, 14, 1), (1, 1, 13, 5),       # gauge
+    (2, 1, 15, 3),                      # Lv: Exp: WT
+    (1, 2, 13, 20),                     # two sets of digits, 8x16
+    (3, 1, 13, 1),                      # Battle
+    (1, 1, 13, 5)), MENU_BG, None, 'BG 0x06008A40')
+S('menu/panel_b', T(0x083B4214, 'ffta'), 4, 10, cells(
+    (1, 1, 13, 1), (3, 1, 13, 1), (1, 1, 13, 2),        # R button
+    (3, 1, 13, 1), (1, 1, 13, 1),                       # Info
+    (2, 2, 14, 1),                                      # card
+    (1, 1, 12, 5), (1, 1, 13, 1), (1, 1, 12, 18),       # frame pieces
+    (2, 1, 13, 2), (1, 1, 13, 1), (2, 1, 13, 1),        # Lv: Exp: No.
+    (5, 2, 13, 1),                                      # MASTER!
+    (2, 2, 13, 2), (2, 2, 14, 1), (2, 2, 14, 1),        # icons
+    (1, 1, 13, 2), (3, 1, 13, 1), (6, 1, 13, 1),        # L button, Remove
+    (2, 2, 9, 1), (2, 2, 15, 1), (2, 2, 9, 3), (2, 2, 9, 1),    # tabs
+    (1, 1, 9, 1),
+    (4, 2, 15, 2), (4, 1, 15, 1),                       # Move, Jump, Evade
+    (9, 2, 13, 1),                                      # Weapon Atk
+    # 'Def', 'Magic Pow', 'Res', 'Speed': one picture 10 tiles wide, the
+    # colour changing along each row
+    (5, 1, 14, 1), (5, 1, 13, 1),
+    (4, 1, 14, 1), (6, 1, 13, 1),
+    (3, 1, 13, 1), (3, 1, 14, 1), (4, 1, 15, 1),
+    (1, 1, 15, 1), (2, 1, 14, 1), (6, 1, 15, 1),
+    (2, 1, 15, 1), (2, 2, 15, 1),                       # AP, icon
+    (2, 1, 15, 1), (1, 1, 15, 8),
+    (4, 1, 15, 1), (2, 1, 15, 1),                       # Action
+    (5, 1, 15, 1), (4, 1, 15, 1),                       # Reaction
+    (5, 1, 15, 1), (3, 1, 15, 1),                       # Support
+    (4, 1, 15, 1)), MENU_BG, None, 'BG 0x06009280')                   # Combo
+S('menu/panel_c', T(0x083BBA38, 'ffta'), 4, 18, cells(
+    (5, 1, 13, 2),                      # MISSION CLEARED
+    (8, 2, 13, 1), (10, 2, 13, 1),      # ENGAGE WITH:, MISSION:
+    (1, 1, 13, 6)), MENU_BG, None, 'load screen')
+S('menu/panel_c_party', T(0x083BB7F0, 'ffta'), 4, 11, cells(
+    (1, 1, 7, 1), (4, 1, 7, 1), (6, 1, 7, 1),   # START : Item List
+    (10, 1, 7, 1),                              # L CHANGE
+    (7, 1, 7, 1)), MENU_BG, None, 'party screen')                     # R SORT
+S('menu/obj_a', T(0x083BBC7C, 'ffta'), 4, 16, cells(
+    (1, 1, 0, 3), (4, 1, 0, 2),         # arrows, feathers, A: CARD
+    (1, 1, 0, 10), (4, 1, 0, 1), (1, 1, 0, 6),
+    (2, 2, 0, 22),                      # card icons
+    (2, 2, 0, 2), (1, 1, 0, 4), (2, 2, 0, 1), (1, 1, 0, 1)),
+    MENU_OBJ, None, 'OBJ 0x06012500')
+S('menu/obj_b', T(0x083B53A4, 'ffta'), 4, 16, cells(
+    (4, 3, 12, 1),                      # half of the oval under a unit
+    (4, 1, 0, 2), (2, 2, 0, 1),         # gauge first
+    (4, 1, 0, 2),                       # Initial Mission
+    (2, 2, 0, 1), (1, 2, 0, 1),         # R button
+    (4, 2, 0, 1), (1, 2, 0, 1),         # L button, Remove
+    (2, 2, 0, 1),                       # arrows
+    (10, 1, 0, 1),                      # START: Sort Items
+    (2, 1, 0, 3)), MENU_OBJ, None, 'OBJ 0x06013600')
 
 # ------------------------------------------------------------- title
 TI_BG = [(0x089581D8, 0, 256)]
