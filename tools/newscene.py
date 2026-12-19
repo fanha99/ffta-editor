@@ -22,9 +22,8 @@ import cutscenes as cs
 import dialogue
 import scriptasm
 import textcodec as tc
-from build import B, RELOCATABLE
+from build import B, EVENT_COUNT, RELOCATABLE
 
-EVENTS = 199                    # entries the shipped directory holds, 0..198
 BANK = 40                       # an alias of another bank, used by no event
 # A battle run from a group of its own hangs at the first attack, so the script
 # joins the group of the generic battles.
@@ -68,7 +67,8 @@ def add(builder, script_lines, texts, edits=None):
     builder.rebuild_dialogue(edits, new_banks={BANK: lines})
 
     base, literal = RELOCATABLE['events']
-    table = rom[base - B:base - B + 4 * EVENTS]
+    table = rom[base - B:base - B + 4 * EVENT_COUNT]
     table += bytes([GROUP, index, BANK, 0])
     builder.repoint(literal, builder.alloc(table, align=4), expect=base)
-    return EVENTS
+    builder.event_count = EVENT_COUNT + 1
+    return EVENT_COUNT

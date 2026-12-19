@@ -44,7 +44,7 @@ import spells
 import spritewrite
 import stats
 import worldmap
-from build import ARENA, B, RomBuilder
+from build import ARENA, B, RELOCATABLE, RomBuilder
 
 
 def _read(path):
@@ -119,6 +119,11 @@ def _changed(a, b):
     return out
 
 
+# pointers that survive.py moves again after reading what they point at
+_SHARED = {RELOCATABLE[k][1] - B + i
+           for k in ('cutscenes', 'events') for i in range(4)}
+
+
 def build(rom, project, root='.'):
     """(RomBuilder, [(step, bytes changed)]) for a campaign description."""
     keys = [k for k, _, _ in STEPS]
@@ -152,7 +157,7 @@ def build(rom, project, root='.'):
             step(b, value)
         changed = _changed(before, b.buf)
         for o in changed:
-            if o in owner:
+            if o in owner and not (key == 'new_battles' and o in _SHARED):
                 raise ValueError('%s and %s both change 0x%08X'
                                  % (owner[o], key, B + o))
         owner.update(dict.fromkeys(changed, key))

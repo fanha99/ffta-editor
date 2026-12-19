@@ -11,6 +11,7 @@ State of the project: @docs/status.md
 | Topic | File |
 |---|---|
 | ROM formats, by topic | `docs/formats.md` (index), then `docs/formats/<topic>.md` |
+| How to make a map and a mission; traps | `docs/guide.md` |
 | Which game routine does what | `docs/code-map.md` |
 | Boot-tested images and controls | `docs/boot-tests.md` |
 | Other projects, licences | `docs/related-work.md` |

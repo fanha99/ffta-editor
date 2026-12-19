@@ -28,6 +28,7 @@ ENCOUNTERS, ENC_REC, ENC_COUNT, UNIT = 0x0854CD54, 0x28, 442, 0x30
 MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
 # what a script's op_53 searches; see RomBuilder.select_encounter
 DEFS, DEF_REC = 0x08563A70, 12
+EVENT_COUNT = 234       # entries of the event directory; index 0 is a dummy
 
 # The two fixed-stride tables, as blocks that can be moved.
 #
@@ -280,7 +281,7 @@ class RomBuilder:
 
     # -------------------------------------------------------------- archives
 
-    def rebuild_two_level(self, which, groups, width=4):
+    def rebuild_two_level(self, which, groups, width=4, expect=None):
         """Rebuild a self-relative two-level archive and repoint its literal.
 
         `groups` is a list of lists of bytes objects. Group numbering stays
@@ -310,7 +311,8 @@ class RomBuilder:
             blob += b
         archive = b''.join(struct.pack(pack, o) for o in offs) + bytes(blob)
         addr = self.alloc(archive, align=4)
-        self.repoint(literal, addr, expect=base)
+        self.repoint(literal, addr,
+                     expect=base if expect is None else expect)
         self.log.append(('archive', which, addr, len(archive)))
         return addr
 

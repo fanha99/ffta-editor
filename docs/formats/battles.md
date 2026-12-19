@@ -137,7 +137,7 @@ missions keep +0x45 == mission id**. The entry is then run by
 | +0x20 | deploy_limit | most units the player may deploy | read (080B91DC, 0802BA40, 08075574) |
 | +0x21 | judge | 0 none, else 1-based unit of encounter 29 | read (080BC7AC, 080BAB90, 0812BA08); range checked |
 | +0x22 | objective | 0 "Defeat @!", 1 "Defeat all enemies!", 2 "Survive a few turns!", 3 "Destroy all targets!", other = as 1. Also picks the banner picture and the win test (08009E9C) | read |
-| +0x23 | turns | nonzero only on record 54 (10), the one survive battle | **guess**, no reader found |
+| +0x23 | turns | nonzero only on record 54 (10), the one survive-objective record. Setting it does not limit a battle | name is a **guess**; no effect in a boot test |
 | +0x24 | defeat_check_off | the defeat test 0809A7B8 runs only when 0; always 0 | read |
 | +0x26 | bgm | | known before |
 | +0x03, +0x25, +0x27 | | always 0 | checked |
@@ -181,7 +181,11 @@ Columns starting with `_` are labels.
 
 ### Not known
 
-- +0x23 (turns): no reader; record 54 is the only sample.
+- +0x23: what it is for. On a new battle with objective 2, values 0, 1 and 255
+  gave identical frames over 12 player turns, and the battle did not end. The win
+  test (08009E9C) takes objective 2 as won only when no enemy is left, so a
+  "survive N turns" battle cannot be made with this byte. Record 54's own battle
+  ends by a turn count in the [trigger VM](scripts.md#the-small-vm-triggers).
 - The menu option that entry +7 disables.
 - Which `result_*` code is which button; offer +0x14 and +0x1A.
 - Offer name rows 121..124 and offers no entry names.
@@ -233,6 +237,31 @@ the shipped one and is won (`tests/campaign_test.py --boot`).
 Limits: 30 battles (the spare entries). Tools that read mission names from a
 built ROM stop at the last new one, because they expect rising pointers. The
 objective and bgm keys are not booted, nor is playing a second new mission.
+
+### Survive battles
+
+A `survive` key on a battle (`tools/survive.py`) ends it as won by turn count:
+
+| `survive` | won when |
+|---|---|
+| `{"turns": 9}` | 9 turns have been taken, both sides counted |
+| `{"turns": 5, "unit": 2}` | unit 2 (Marche) has had 5 turns |
+
+There is no round in the game: turns come by speed. The unit form is the closest
+to "N rounds" for one unit. In the first form the turns of a fallen unit are no longer counted (from the handler),
+which delays the end. Defeating every enemy still wins.
+
+A rule for unit 2 also places Marche on the first deployment tile in the intro
+and sets unit bit 47, which the deploy screen's B button tests (`080CDD04`,
+unit +0xED bit 7): Marche counts against `deploy_limit` and cannot be taken off.
+The bit is not in the save afterwards. Another unit is not placed, so its rule
+never fires if it is left out.
+
+Each distinct rule takes a cutscene group no battle uses (15 first), with copies
+of scripts 61:0..61:4 and of group 61's end triggers, and a bank 3 trigger that
+plays the generic victory scene. The encounter's objective defaults to 2. At
+most 5 distinct rules a build. Booted: both forms won by pressing Wait with the
+enemy alive (`newbattle_test.py --boot`).
 
 ### Boot tests
 

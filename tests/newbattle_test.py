@@ -15,7 +15,10 @@ from concurrent.futures import ThreadPoolExecutor
 import testlib as t
 
 import newbattle
+import newscene
 import savefile
+import scriptasm
+import survive
 import textcodec as tc
 import worldmap_data_boot as wm
 from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
@@ -108,6 +111,64 @@ def static(rom):
     refused('setting the mission type', mission={'type': 1})
 
 
+def survive_static(rom):
+    one = SPEC['battles'][1]
+    spec = {'battles': [dict(one, name='A', survive={'turns': 3}),
+                        dict(one, name='B', location=4,
+                             survive={'turns': 2, 'unit': 2}),
+                        dict(one, name='C', location=5,
+                             survive={'turns': 3})]}
+    b = RomBuilder(rom)
+    newscene.add(b, ['end'], ['x'])
+    made = newbattle.add(b, spec)
+    out = b.result()
+    events = [out[DEFS - B + m['entry'] * DEF_REC + 1] for m in made]
+    t.check('equal survive rules share an event, different ones do not',
+            events[0] == events[2] != events[1], events)
+    table = struct.unpack_from('<I', out, 0x08009A20 - B)[0] - B
+    shipped = 0x08A19970 - B
+    t.check('every shipped event is kept, after a new scene too',
+            out[table:table + 4 * 234] == rom[shipped:shipped + 4 * 234])
+    moved = struct.unpack_from('<I', out, survive.ARCHIVE_LITERAL - B)[0]
+    new, old = survive.read_triggers(out, moved), survive.read_triggers(rom)
+    changed = [(bank, i) for bank in range(8) for i in range(len(old[bank]))
+               if new[bank][i] != old[bank][i]]
+    t.check('only the two groups taken have new triggers',
+            sorted({i for _, i in changed}) == list(survive.GROUPS[:2]),
+            changed)
+    victory = events[0] + survive.WON
+    t.check('3 turns in all: the victory scene as the 4th starts',
+            new[3][survive.GROUPS[0]]
+            == bytes([0x0B, 4, 1, 0, 0, 5, victory, 0, 0]))
+    intro = [survive._cutscenes(b)[1][g - 1][-survive.SCRIPTS]
+             for g in survive.GROUPS[:2]]
+    dumps = ['\n'.join(scriptasm.dumps(s, scriptasm.lengths(rom)))
+             if isinstance(scriptasm.dumps(s, scriptasm.lengths(rom)), list)
+             else scriptasm.dumps(s, scriptasm.lengths(rom)) for s in intro]
+    t.check('only a rule for Marche puts Marche on the map, for good',
+            'place 2 11/6' not in dumps[0]
+            and 'set_unit_bit 2 47 1' not in dumps[0]
+            and 'place 2 11/6' in dumps[1]
+            and 'set_unit_bit 2 47 1' in dumps[1])
+    for label, rule in (('no turn count', {}), ('0 turns', {'turns': 0}),
+                        ('an unknown survive key', {'turns': 1, 'x': 1})):
+        try:
+            newbattle.build(rom, {'battles': [dict(one, survive=rule)]})
+            t.check('refused: ' + label, False)
+        except ValueError:
+            t.check('refused: ' + label, True)
+
+
+def survive_keys():
+    """To the battle, then Wait for every turn."""
+    out = [k for k in keys() if k[0] <= 18000]
+    for turn in range(5):
+        f = 18800 + 1500 * turn
+        out += [(f, wm.DOWN), (f + 60, wm.DOWN), (f + 140, wm.A),
+                (f + 300, wm.A)]
+    return out
+
+
 def keys():
     """Frame and button for the whole play-through."""
     a, down, start, left = wm.A, wm.DOWN, wm.START, wm.LEFT
@@ -134,15 +195,37 @@ def boot(rom):
         sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + 0x20,
                       ATTACK.to_bytes(2, 'little'))
 
+    timed = newbattle.build(rom, {'battles': [
+        dict(SPEC['battles'][0], survive={'turns': 3})]})[0].result()
+    tough = sav
+    for i in range(6):
+        for off in (0x18, 0x1A, 0x22, 0x26):    # HP, its maximum, defences
+            tough = wm.poke(tough, savefile.UNIT + i * savefile.UNIT_STRIDE
+                            + off, (999).to_bytes(2, 'little'))
+
     def play(item):
-        name, image = item
+        name, image, save, presses, at = item
         path = game.path(name + '.gba')
         with open(path, 'wb') as f:
             f.write(image)
-        return name, game.peek(name, path, sav, keys(), 24000)
+        return name, game.peek(name, path, save, presses, at)
 
-    with ThreadPoolExecutor(2) as pool:
-        ram = dict(pool.map(play, (('original', rom), ('new', new))))
+    marche = newbattle.build(rom, {'battles': [
+        dict(SPEC['battles'][0], survive={'turns': 2, 'unit': 2})]})[0].result()
+    # Marche is already placed: close the notice, START, then Wait every turn
+    alone = [k for k in keys() if k[0] <= 13800]
+    alone += [(19550, wm.A), (20000, wm.START), (20400, wm.A)]
+    for turn in range(5):
+        f = 21500 + 1500 * turn
+        alone += [(f, wm.DOWN), (f + 60, wm.DOWN), (f + 140, wm.A),
+                  (f + 300, wm.A)]
+
+    with ThreadPoolExecutor(4) as pool:
+        ram = dict(pool.map(play, (
+            ('original', rom, sav, keys(), 24000),
+            ('new', new, sav, keys(), 24000),
+            ('survive', timed, tough, survive_keys(), 26300),
+            ('marche', marche, tough, alone, 31000))))
     if not t.check('both runs end where the game can save',
                    all(d is not None for d in ram.values())):
         return
@@ -154,6 +237,8 @@ def boot(rom):
     money = struct.unpack_from('<I', ram['new'], savefile.MONEY)[0]
     t.check('the new mission is marked done after the battle', done(ram['new']))
     t.check('fee paid and reward received', money == 5000 - FEE + 2000, money)
+    t.check('a survive battle is won by waiting', done(ram['survive']))
+    t.check('Marche is placed and two of those turns win', done(ram['marche']))
     t.check('control: the original ROM has no such mission to finish',
             not done(ram['original']))
 
@@ -161,6 +246,7 @@ def boot(rom):
 if __name__ == '__main__':
     rom = t.rom()
     static(rom)
+    survive_static(rom)
     if '--boot' in sys.argv:
         boot(rom)
     t.finish()

@@ -8,6 +8,7 @@ choosing it there starts the battle.  Each battle takes a free mission record,
 a spare battle entry and a new encounter; nothing shipped is replaced.  The
 spec is documented in README.md, the chain in docs/formats/battles.md.
 `dispatches` adds pub jobs that are not fought, e.g. handing in an item.
+A battle with `survive` is also won after a number of turns (survive.py).
 """
 import json
 import os
@@ -15,6 +16,7 @@ import struct
 import sys
 
 import stats
+import survive
 import textcodec as tc
 from build import B, DEF_REC, DEFS, ENC_COUNT, ENC_REC, RomBuilder
 from ffta_lzss import compress, decompress
@@ -186,7 +188,11 @@ def add(b, spec):
     planned, encounters = [], []
     for n, s in enumerate(spec.get('battles', [])):
         only(s, ('name', 'description', 'template', 'location', 'id', 'entry',
-                 'event', 'mission', 'encounter'), 'battle %d' % n)
+                 'event', 'mission', 'encounter', 'survive'), 'battle %d' % n)
+        if 'survive' in s:
+            if 'event' in s:
+                raise ValueError('battle %d: survive sets the event itself' % n)
+            survive.check_rule(s['survive'])
         template = check_range(s.get('template', TEMPLATE), 1, COUNT - 1,
                                'template')
         rec = mission(b, template)
@@ -209,6 +215,8 @@ def add(b, spec):
         location = check_range(s.get('location', old[0]), 1, 30, 'location')
         enc = dict(s.get('encounter', {}))
         enc.setdefault('template', struct.unpack_from('<H', old, 2)[0])
+        if 'survive' in s:
+            enc.setdefault('objective', 2)      # "Survive a few turns!"
         encounters.append(plan_encounter(b, enc))
         planned.append((s, template, ident, slot, location, old))
 
@@ -217,6 +225,14 @@ def add(b, spec):
     for n, (_, units) in enumerate(encounters):
         b.set_units(first + n, units)
     b.commit_units()
+
+    timed = [n for n, p in enumerate(planned) if 'survive' in p[0]]
+    stands = []                     # each one's first deployment tile
+    for n in timed:
+        at = struct.unpack_from('<I', encounters[n][0], 0x10)[0] - B
+        stands.append((b.buf[at], b.buf[at + 1]))
+    events = dict(zip(timed, survive.add(
+        b, [planned[n][0]['survive'] for n in timed], stands)))
 
     made, descriptions = [], {}
     for n, (s, template, ident, slot, location, old) in enumerate(planned):
@@ -235,6 +251,8 @@ def add(b, spec):
         new[0] = location
         if 'event' in s:
             new[1] = check_range(s['event'], 1, 255, 'event')
+        if n in events:
+            new[1] = events[n]
         struct.pack_into('<HH', new, 2, first + n, 0)    # no second roster
         b.write(DEFS + slot * DEF_REC, bytes(new))
 

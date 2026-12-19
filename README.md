@@ -110,7 +110,9 @@ Only `name` is required. `template` (default 41) is the battle mission to copy;
 `mission` takes the columns of `missions.tsv`; `encounter` takes `template`,
 `map`, `objective` 0..3, `bgm`, `deploy`, `deploy_limit` and `units`
 (`copy` [encounter, index], `job`, `level`, `x`, `y`, `facing`). `location` is
-1..30. To combine with other edits, name the spec as `new_battles` in a
+1..30. `"survive": {"turns": 9}` also wins the battle after 9 turns, both sides
+counted; with `"unit": 2` it counts Marche's turns only, and Marche is then always in the battle.
+[docs/guide.md](docs/guide.md) has the recipes and traps. To combine with other edits, name the spec as `new_battles` in a
 campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
 
 ### Building a campaign

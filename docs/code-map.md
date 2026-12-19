@@ -279,6 +279,7 @@ Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
 | `08123898`, `08123BC8`, `08123C0C` | script ops 0x53, 0x69, 0x6A: search entries, test flag bits | `08563A70` | read |
 | `081253CC`, `08023AF4` | entry flag bits 2 and 3 | | read |
 | `080B8414` | deployment tiles | encounter +0x10/+0x18 | read |
+| `080B9B74`, `080CDD04` | B on the deploy screen takes a unit off unless unit +0xED bit 7 | unit +0xED | booted |
 | `08124BB4` | place enemy units on spawn spots | encounter +0x14 | read |
 | `080C84F4`, `080C8530` | where the judge stands | encounter +0x1C | read |
 | `080B91DC`, `0802BA40`, `08075574` | deploy limit | encounter +0x20 | read |

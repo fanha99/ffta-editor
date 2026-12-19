@@ -32,9 +32,9 @@ claim by decoding the real ROM. Implementations in `tools/` are our own.
 
 Gameplay data:
 
-- encounter records: nothing reads +0x23 (turns) outside one sample; the menu
+- encounter records: the use of +0x23 (no effect as a turn limit); the menu
   option that entry +7 disables; offer +0x14 and +0x1A
-- mission record +0x02 bits 6..11, and the unit of the reward at +0x34
+- mission record +0x02 bits 6..11
 - the `LayerData` block `MapRecord+0x50` would point at. `func_080200C8` and
   `func_08020274` read it as three offsets, a `variable_counts` flag, an
   index array and an array of signed `(x, y)` scroll positions - but the word

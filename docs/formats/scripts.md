@@ -32,6 +32,28 @@ a flag, `0x03` a variable, `0x04` branches on a flag; `0x05` names an event
 The interpreter advances by the table length, with **no bounds check** on the
 opcode byte, and loops while the handler returns `0x110`.
 
+Bank 2..4 scripts of a battle run during it; index = the cutscene group of the
+battle's event. Read from the handlers:
+
+| op | branches when |
+|---|---|
+| `06` unit | the unit passes a set of state checks |
+| `07` unit n | the unit is the acting one and its byte +0x101 is n |
+| `0B` n | +0x101 summed over the units is n |
+| `0F` | unit 13 exists and a u16 of battle state is 0x140 (purpose unknown) |
+
++0x101 behaves as the unit's turn count (inferred).
+
+**Example, the Llednar battle** (entry 218, event 77, group 26, encounter 54).
+Index 26 of bank 3 plays event 78 on unit 2's first turn (the opening lines)
+and event 80 when the turn counts sum to 10: the judgemaster arrives and the
+script ends the battle (`finish 5`). Booted on a new mission given a copy of
+entry 218: with the shipped 10 it ends this way, and with 4 it ends after fewer
+turns. Bank 4 plays event 79 (not seen).
+
+`tools/survive.py` writes such triggers for new battles and moves the archive
+(one literal, `0x0800A148`); see [survive battles](battles.md#survive-battles).
+
 ### The cutscene archive
 
 u32 offsets at both levels, **group numbers 1-based**:
@@ -103,7 +125,7 @@ disables that. An unedited document rebuilds the ROM byte for byte.
 
 ### Adding a scene
 
-`tools/newscene.py` appends an event (199) to the event directory, its script to
+`tools/newscene.py` appends an event (234) to the event directory, its script to
 the cutscene archive and its lines to dialogue bank slot 40, which no event uses.
 No shipped scene changes. One scene per build.
 
@@ -182,7 +204,7 @@ label operands are `i16`.
 | `2A` | `restore` | `u8` | current HP and MP back to maximum | handler |
 | `2B` | `actor_palette` | `u8 u8 u8 u8` | tint an actor for a number of frames | screen |
 | `2C` | `actor_palette_set` | `u8 u8 u8` | the same without an end: actor, keep, delay | screen |
-| `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP | handler |
+| `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP; n 47 keeps it on the deploy screen | handler |
 | `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | handler |
 | `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | handler |
 | `30` | `actor_flags` | `u8 u8 u8` | actor, group, value: bits of actor +0x30; nothing visible on a standing actor | unclear |
