@@ -23,6 +23,7 @@ python tests/test.py all [--boot]
 | `labels` | a mid-script insertion, booted with `--boot` |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
+| `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |
 | `story` | recruitment, clan skills, bank 61, `auto_advance` |
 | `slots` | spare battle entry, reached by a script and by a mission |
 | `portraits` | portrait PNG export and import, archive moved and grown |

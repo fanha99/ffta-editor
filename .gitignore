@@ -18,6 +18,11 @@ build/
 *.ppm
 
 __pycache__/
+
+# mod workspaces (game data) and downloaded programs
+projects/
+thirdparty/*
+!thirdparty/README.md
 *.pyc
 
 # third-party source, read for facts, never redistributed - as vendor/

@@ -234,6 +234,36 @@ def add_maps(builder, maps):
     return list(range(first, first + len(maps)))
 
 
+def replace_map(builder, map_id, data):
+    """Give shipped map `map_id` the contents of `data`, in its own record.
+    Only the resources that differ are stored again.  Returns their number."""
+    was = read_map(builder.src, map_id)
+    new = {}
+    for field, keys, encode in (
+            (TILES, ('tiles', 'tile_base'),
+             lambda: encode_tiles(data['tiles'], data['tile_base'])),
+            (ARRANGEMENT, ('layers',),
+             lambda: encode_arrangement(data['layers'])),
+            (CLIPPING, ('clip',), lambda: encode_clipping(data['clip'])),
+            (PALETTE, ('palette',), lambda: encode_palette(data['palette'])),
+            (TERRAIN, ('terrain',), lambda: encode_terrain(data['terrain']))):
+        if any(data[k] != was[k] for k in keys):
+            new[field] = encode()
+    for k, anim in data['anims'].items():
+        if anim == was['anims'].get(k):
+            continue
+        at, graphics, dest = SLOTS[k]
+        new[at] = encode_animation(anim)
+        new[graphics] = anim['tiles']
+        builder.write(TABLE + (map_id - 1) * REC + dest,
+                      struct.pack('<I', anim['dest']))
+    for field, blob in new.items():
+        builder.write(TABLE + (map_id - 1) * REC + field,
+                      struct.pack('<I', builder.alloc(blob) - TABLE
+                                  & 0xFFFFFFFF))
+    return len(new)
+
+
 # -------------------------------------------------------------------- files
 
 def _tsv(path, rows):

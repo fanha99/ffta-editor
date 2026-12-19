@@ -98,6 +98,17 @@ Shop, pub, law, item and ability text is under `[table N:M]` and `[fixed N:M]`.
 script codecs rebuild the ROM byte for byte. `docs/code-map.md` lists which game
 routine handles what.
 
+### A mod as one folder
+
+```sh
+python -m ffta.workspace create <rom> projects/MyMod
+# edit any file with any program
+python -m ffta.workspace status projects/MyMod
+python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
+```
+
+Layout and rules: [docs/workspace.md](docs/workspace.md).
+
 ### Editing portraits
 
 ```sh

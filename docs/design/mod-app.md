@@ -1,0 +1,159 @@
+# Phần mềm mod: cấu trúc và cách chạy
+
+Bản thảo để trao đổi, 2026-12-19. **Đã có:** workspace, extract, theo dõi thay
+đổi, build ([workspace.md](../workspace.md)). **Chưa có:** `.fftamod`, UI.
+
+## 1. Ba loại file
+
+| | Là gì | Ai dùng | Chứa gì |
+|---|---|---|---|
+| **Workspace** (thư mục) | nơi làm việc | người mod | toàn bộ asset đã extract, sửa thoải mái |
+| **`.fftamod`** (zip) | file save, gửi cho người mod khác | người mod | chỉ phần đã sửa |
+| **`.bps` / `.ips`** | file phát hành | người chơi | kết quả build |
+
+ROM gốc (USA, đúng SHA-1) luôn do người dùng tự cung cấp và không bao giờ bị ghi.
+
+```
+ROM gốc ──extract──> Workspace ──sửa (UI hoặc editor ngoài)──┐
+                        ▲                                    │
+                        │ mở                        save     ▼
+                     .fftamod <──── so với ROM gốc ──── Workspace
+                                                             │ build
+                                                             ▼
+                                                        .bps / .ips
+```
+
+## 2. Workspace
+
+```
+MyMod/
+  mod.json            tên, tác giả, phiên bản, SHA-1 ROM, phiên bản định dạng
+  stats/*.tsv         job, ability, item, mission, unit đặc biệt, tuyển quân
+  laws/*.tsv
+  world/*.tsv         bản đồ thế giới
+  battles/*.tsv       trận nào diễn ra khi nào
+  ai/*.tsv
+  spells/             palettes.tsv, tiles/*.png
+  dialogue.txt
+  scripts.txt         script cutscene
+  portraits/*.png
+  screens/*.png       menu, title, world map
+  maps/<tên>/         mỗi map mới một thư mục (đã có: mapdata.py)
+  sprites/<tên>/      mỗi bộ sprite một thư mục (đã có: spritewrite.py)
+  new_battles.json    mission mới
+  music/              *.mid, *.wav
+```
+
+Đây đúng là các định dạng mà tool hiện tại **đã đọc và ghi**. `assets/` do
+`extract_all` sinh ra thì khác: chủ yếu là ảnh và JSON để xem, không đóng gói
+ngược lại được.
+
+## 3. Sửa trực tiếp file, không qua UI, có đóng gói được không?
+
+**Được.** File trên đĩa là dữ liệu thật, UI chỉ là một cách sửa chúng. Lúc save
+hoặc build, phần mềm đọc lại thư mục và so với ROM gốc, không cần biết ai đã sửa.
+
+Đã thử trên tool hiện tại:
+
+| Đầu vào | Số byte ROM thay đổi |
+|---|---|
+| dump toàn bộ, không sửa gì, rồi build | 0 |
+| file `jobs.tsv` chỉ có 1 dòng, 1 cột, giá trị mới | 1 |
+| file script chỉ có 1 khối không sửa | 0 |
+| file thoại chỉ có 1 câu cốt truyện, viết dài thêm | build được |
+
+Vậy file chỉ chứa phần đã sửa vẫn build được, và đó chính là nội dung `.fftamod`.
+
+Quy tắc khi sửa tay:
+
+- TSV: giữ dòng tiêu đề và cột `id`. **Xoá một dòng không xoá dữ liệu**, chỉ có
+  nghĩa là "không đổi". Muốn hoàn tác thì ghi lại giá trị cũ hoặc xoá dòng đó.
+- `dialogue.txt`: giữ nguyên dòng `[...]`. Một số câu (ví dụ nhóm `config`)
+  không được đổi độ dài, build sẽ từ chối.
+- PNG: giữ dạng indexed, giữ palette, giữ kích thước (trừ portrait và sprite).
+- Giá trị sai bị từ chối lúc build, kèm tên file và số dòng (TSV).
+
+## 3b. Quản lý phần đã sửa; xoá và thay asset
+
+Workspace là bản lưu chính. Phần mềm không theo dõi thao tác, mà so từng file với
+bản extract sạch từ ROM, nên sửa bằng gì cũng nhận ra. Mỗi file có một trạng thái:
+
+| Trạng thái | Nghĩa | Khi build / save |
+|---|---|---|
+| không đổi | giống ROM | bỏ qua |
+| đã sửa | khác ROM | ghi phần khác |
+| mới | map, sprite, mission, nhạc thêm vào | ghi nguyên file |
+| thiếu | có trong ROM, không còn trong workspace | coi như không đổi; UI cho khôi phục |
+| lạ | tên phần mềm không nhận ra | **cảnh báo**, vì sẽ bị bỏ qua |
+
+Hiện tại tool bỏ qua im lặng phần lớn file lạ (ví dụ portrait bị đổi tên), nên
+cảnh báo này phải viết thêm.
+
+**Xoá hoặc thay asset gốc.** Game gọi asset theo số thứ tự trong bảng, nên xoá
+file không xoá được gì trong game, và xoá hẳn một ô trong bảng sẽ làm hỏng chỗ
+đang gọi nó. Có ba cách làm đúng:
+
+- **Thay:** sửa đè file (cùng id). Mọi chỗ đang dùng id đó đổi theo.
+- **Thêm rồi trỏ sang:** tạo asset mới, cho job, encounter hoặc script dùng nó,
+  bản cũ vẫn nằm đó.
+- **Bỏ khỏi game:** gỡ chỗ gọi (ví dụ không cho mission xuất hiện nữa). Đây là
+  một thao tác trên UI, ghi vào dữ liệu, không phải xoá file.
+
+Asset gốc không dùng nữa vẫn chiếm chỗ trong ROM. Thu hồi chỗ đó chưa được hỗ
+trợ; vùng trống cho nội dung mới còn khoảng 5,6 MB.
+
+## 4. Bên trong `.fftamod`
+
+Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần khác ROM gốc:
+
+| Loại | Lưu gì |
+|---|---|
+| TSV | chỉ dòng đã đổi, chỉ cột `id` và cột đã đổi |
+| `dialogue.txt` | chỉ câu đã đổi |
+| `scripts.txt` | cả khối script nào có đổi |
+| PNG | cả ảnh nào có đổi |
+| map, sprite, mission, nhạc | nguyên thư mục hoặc file (là nội dung thêm mới) |
+
+`mod.json`:
+
+```json
+{"format": 1, "name": "My Campaign", "version": "0.1", "author": "",
+ "rom_sha1": "4ac05441f4de70a4ec3dd932116346c61b8783d9",
+ "encounter_maps": {"30": 163}}
+```
+
+- **Mở** `.fftamod`: extract mới từ ROM, chép đè phần trong file lên, rồi xoá
+  các file ghi trong `removed`.
+- **File bị xoá:** lúc save, so danh sách file của bản gốc với workspace; file
+  thiếu được ghi vào `removed` trong `mod.json`. Build vẫn dùng bản trong ROM.
+- **Save**: extract một bản sạch vào thư mục tạm, so với workspace, ghi phần khác.
+- Khối script và ảnh đã sửa vẫn mang một phần dữ liệu gốc của game. Ít hơn nhiều
+  so với full dump, nhưng không phải bằng không.
+
+## 5. Phần mềm chạy thế nào
+
+1. Lần đầu: chọn ROM, kiểm tra SHA-1.
+2. Tạo workspace mới, hoặc mở workspace hay `.fftamod` có sẵn.
+3. Sửa trên UI (web chạy local) hoặc bằng editor ngoài. UI đọc lại file khi file
+   đổi trên đĩa, để hai bên không ghi đè lẫn nhau.
+4. **Check**: build trong bộ nhớ, liệt kê lỗi và cảnh báo (**đã có**: từ chối hai
+   bước cùng ghi một byte, cảnh báo script gọi unit không tồn tại).
+5. **Export** `.bps` (mặc định) hoặc `.ips`. **Test** bằng emulator.
+
+## 6. Còn thiếu
+
+| Việc | Ghi chú |
+|---|---|
+| Save và load `.fftamod` | so từng loại file theo bảng ở mục 4 |
+| UI | |
+| BPS writer dùng lệnh copy từ ROM gốc | để patch mang ít dữ liệu gốc |
+| Đóng gói thành một file chạy | người dùng không phải cài Python |
+
+## 7. Cần chốt
+
+1. Workspace có đặt dưới git được không là do người dùng, hay phần mềm tự quản lý
+   lịch sử (undo)? Đề xuất: chỉ undo trong UI, lịch sử để người dùng tự lo.
+2. Gộp hai `.fftamod`: làm ngay, hay để sau? Đề xuất: để sau. Định dạng ở mục 4
+   đã cho phép gộp theo từng dòng.
+3. Tên đuôi `.fftamod` và tên phần mềm.
+4. Ngôn ngữ UI: tiếng Anh, tiếng Việt, hay cả hai.

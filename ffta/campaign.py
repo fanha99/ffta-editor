@@ -10,6 +10,10 @@ and every key is optional:
                   "donor": 0,      a copy of this one,
                   "dir": "hero"}], redrawn from its edited export (with
                                    "build": true, from its frames.tsv)
+     "sprite_edits": {"0": "s0"},  spritewrite.py import of an existing set
+     "units": "units.tsv",         units of shipped encounters (unitsheet.py)
+     "edited_maps": {"5": "m5"},   a mapdata.py directory over shipped map 5
+     "music": {"3": "title.mid"},  midisong.py import into slot 3
      "stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
@@ -39,9 +43,11 @@ from ffta.strings import dialogue
 from ffta.battle import laws
 from ffta.field import mapdata
 from ffta.battle import newbattle
+from ffta.battle import unitsheet
 from ffta.gfx import portraits
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
+from ffta.sound import midisong
 from ffta.gfx import spells
 from ffta.gfx import spritewrite
 from ffta.gamedata import stats
@@ -95,21 +101,40 @@ def _sprites(b, table, root):
         make(b, int(row['set']), int(row['donor']), folder)
 
 
+def _sprite_edits(b, table):
+    for number, folder in table.items():
+        spritewrite.apply(b, int(number), folder)
+
+
+def _edited_maps(b, table):
+    for map_id, folder in table.items():
+        mapdata.replace_map(b, int(map_id), mapdata.read_dir(folder))
+
+
+def _music(b, table):
+    for slot, path in table.items():
+        midisong.add_song(b, path, int(slot))
+
+
 # In build order: edits in place first, then what moves a table, so that a
 # moved table carries the earlier edits with it.  (key, step, kind of value)
 STEPS = (
     ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
+    ('sprite_edits', _sprite_edits, 'files'),
+    ('music', _music, 'files'),
     ('stats', stats.apply, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
     ('ai', ai.apply, 'path'),
     ('spells', spells.apply, 'path'),
     ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),
+    ('units', unitsheet.apply, 'path'),
     ('dialogue', _dialogue, 'path'),
     ('scripts', _scripts, 'path'),
     ('portraits', lambda b, p: portraits.apply(b.src, p, builder=b), 'path'),
     ('screens', _screens, 'path'),
     ('redrawn_screens', _redrawn_screens, 'path'),
+    ('edited_maps', _edited_maps, 'files'),
     ('maps', _maps, 'paths'),
     ('encounter_maps', _encounter_maps, 'value'),
     ('new_battles', _new_battles, 'spec'),
@@ -154,6 +179,8 @@ def build(rom, project, root='.'):
         value = project[key]
         if kind == 'path':
             value = path(value)
+        elif kind == 'files':
+            value = {k: path(p) for k, p in value.items()}
         elif kind == 'paths':
             value = [path(p) for p in value]
         elif kind == 'spec' and isinstance(value, str):

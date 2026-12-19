@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""A mod workspace: every editable asset in one folder, built back into a ROM.
+
+    python -m ffta.workspace create <rom> DIR   extract everything into DIR
+    python -m ffta.workspace status DIR         what was edited, added, removed
+    python -m ffta.workspace diff DIR [FILE]    the edited cells and lines
+    python -m ffta.workspace restore DIR FILE   bring back the ROM's version
+    python -m ffta.workspace check DIR          build in memory, report errors
+    python -m ffta.workspace build DIR          DIR/build/mod.gba, .bps, .ips
+    python -m ffta.workspace play DIR           build, then run in the emulator
+
+Edit the files with any program: what changed is found by comparing each file
+with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file that
+is missing means "no change".  `--rom PATH` names the ROM if DIR was made on
+another machine.  Folder layout: docs/workspace.md.
+"""
+import contextlib
+import csv
+import difflib
+import glob
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from ffta import campaign
+from ffta.battle import actors, ai, battles, laws, unitsheet
+from ffta.core.build import RomBuilder
+from ffta.field import mapdata
+from ffta.gamedata import stats, worldmap
+from ffta.gfx import portraits, screens_export, spells, sprites, spritewrite
+from ffta.scene import scriptasm
+from ffta.sound import midisong
+from ffta.strings import dialogue
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FORMAT = 1
+
+# campaign key -> the folder or file of the workspace that feeds it
+WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
+         'spells': 'spells', 'battles': 'battles', 'units': 'units/units.tsv',
+         'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
+         'portraits': 'portraits', 'screens': 'screens'}
+# extracted for reference: nothing reads them back
+READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json')
+# keys of mod.json "campaign", passed to the build as they are
+EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens')
+
+
+def _pinned(rom):
+    try:
+        RomBuilder(rom)                     # refuses anything but the pinned ROM
+    except ValueError as e:
+        raise SystemExit(str(e))
+
+
+def _extract(rom, out):
+    """Write every editable asset of `rom` under `out`."""
+    def sub(*parts):
+        path = os.path.join(out, *parts)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
+
+    def folder(*parts):
+        path = sub(*parts)
+        os.makedirs(path, exist_ok=True)
+        return path
+
+    def scripts():
+        with open(sub('scripts.txt'), 'w', encoding='utf-8',
+                  newline='\n') as f:
+            f.write(scriptasm.dump_archive(rom))
+
+    def maps():
+        for i in range(1, mapdata.COUNT + 1):
+            mapdata.write_dir(mapdata.read_map(rom, i),
+                              folder('maps', '%03d' % i))
+
+    def unit_sprites():
+        count = len(sprites.sprite_sets(rom, sprites.bases(rom)))
+        for i in range(count):
+            if spritewrite.pictures(rom, i):
+                spritewrite.export(rom, i, folder('sprites', '%03d' % i))
+
+    def music():
+        folder('music')
+        for slot in range(50):
+            try:
+                midisong.export_song(rom, slot, sub('music', '%02d.mid' % slot))
+            except ValueError:
+                pass                        # an unused slot
+
+    for label, step in (
+            ('data tables', lambda: stats.dump(rom, folder('stats'))),
+            ('laws', lambda: laws.dump(rom, folder('laws'))),
+            ('world map', lambda: worldmap.dump_tables(rom, folder('world'))),
+            ('battle tables', lambda: battles.dump(rom, folder('battles'))),
+            ('units', lambda: unitsheet.dump(rom, sub('units', 'units.tsv'))),
+            ('AI rules', lambda: ai.dump(rom, folder('ai'))),
+            ('spell colours', lambda: spells.dump(rom, folder('spells'))),
+            ('dialogue', lambda: dialogue.dump(rom, sub('dialogue.txt'))),
+            ('scripts', scripts),
+            ('portraits', lambda: portraits.export(rom, folder('portraits'))),
+            ('screens', lambda: screens_export.export(rom, folder('screens'))),
+            ('maps', maps), ('unit sprites', unit_sprites), ('music', music)):
+        print('extracting %s' % label, flush=True)
+        with contextlib.redirect_stdout(io.StringIO()):
+            step()
+
+
+def _files(root):
+    """Every file under root, '/'-separated, but hidden ones and build/."""
+    out = set()
+    for base, dirs, names in os.walk(root):
+        top = os.path.abspath(base) == os.path.abspath(root)
+        dirs[:] = [d for d in dirs
+                   if not d.startswith('.') and not (top and d == 'build')]
+        for name in names:
+            rel = os.path.relpath(os.path.join(base, name), root)
+            if not name.startswith('.'):
+                out.add(rel.replace(os.sep, '/'))
+    return out
+
+
+class Workspace:
+    def __init__(self, path, rom_path=None):
+        self.path = os.path.abspath(path)
+        self.original = os.path.join(self.path, '.ffta', 'original')
+        try:
+            with open(self.at('mod.json'), encoding='utf-8-sig') as f:
+                self.mod = json.load(f)
+        except FileNotFoundError:
+            raise SystemExit('%s is not a workspace: no mod.json' % path)
+        except ValueError as e:
+            raise SystemExit('mod.json: %s' % e)
+        if self.mod.get('format') != FORMAT:
+            raise SystemExit('mod.json: format %r, this program reads %d'
+                             % (self.mod.get('format'), FORMAT))
+        self._rom_path, self._rom = rom_path, None
+
+    def at(self, rel):
+        return os.path.join(self.path, *rel.split('/'))
+
+    @property
+    def rom(self):
+        if self._rom is None:
+            note = self.at('.ffta/rom.txt')
+            path = self._rom_path or os.environ.get('FFTA_ROM')
+            if not path and os.path.exists(note):
+                with open(note, encoding='utf-8') as f:
+                    path = f.read().strip()
+            if not path or not os.path.isfile(path):
+                raise SystemExit('ROM not found: give --rom PATH')
+            with open(path, 'rb') as f:
+                self._rom = f.read()
+            _pinned(self._rom)
+        return self._rom
+
+    def need_original(self):
+        """Extract the comparison copy again if it was deleted."""
+        if not os.path.exists(self.at('.ffta/original.done')):
+            _extract(self.rom, self.original)
+            with open(self.at('.ffta/original.done'), 'w'):
+                pass
+
+    def status(self):
+        """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
+        self.need_original()
+        was, now = _files(self.original), _files(self.path) - {'mod.json'}
+        out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
+                               'readonly')}
+        for rel in sorted(was | now):
+            if rel not in now:
+                out['missing'].append(rel)
+            elif rel not in was:
+                out['added' if self._may_add(rel) else 'unknown'].append(rel)
+            elif not _same(self.at(rel), os.path.join(self.original, rel)):
+                out['readonly' if rel.startswith(READ_ONLY)
+                    else 'modified'].append(rel)
+        return out
+
+    def _may_add(self, rel):
+        parts = rel.split('/')
+        own = [row.get('dir') for row in
+               self.mod.get('campaign', {}).get('sprites', [])]
+        return (rel == 'new_battles.json' or rel.endswith('.md')
+                or len(parts) == 3 and parts[0] == 'maps'
+                and parts[1].startswith('new')
+                or any(d and rel.startswith(d.rstrip('/') + '/') for d in own)
+                or len(parts) == 2 and parts[0] == 'music'
+                and parts[1].endswith('.mid') and parts[1][:-4].isdigit())
+
+    def project(self, temp):
+        """The campaign description of what was edited.  A map folder with a
+        file removed is completed from the original, under `temp`."""
+        status = self.status()
+        changed = status['modified'] + status['added']
+        project = {}
+        for key, where in WHOLE.items():
+            if any(r == where or r.startswith(where + '/') for r in changed):
+                project[key] = self.at(where)
+
+        def unit_of(top):
+            return sorted({r.split('/')[1] for r in changed
+                           if r.startswith(top + '/') and r.count('/') == 2})
+
+        def merged(rel):
+            out = os.path.join(temp, *rel.split('/'))
+            if os.path.isdir(os.path.join(self.original, rel)):
+                shutil.copytree(os.path.join(self.original, rel), out)
+            shutil.copytree(self.at(rel), out, dirs_exist_ok=True)
+            return out
+
+        maps = unit_of('maps')
+        edited = {str(int(n)): merged('maps/' + n)
+                  for n in maps if n.isdigit()}
+        if edited:
+            project['edited_maps'] = edited
+        new = [self.at('maps/' + n) for n in maps if n.startswith('new')]
+        if new:
+            project['maps'] = new
+        sets = {str(int(n)): self.at('sprites/' + n)
+                for n in unit_of('sprites') if n.isdigit()}
+        if sets:
+            project['sprite_edits'] = sets
+        songs = {str(int(r[6:-4])): self.at(r) for r in changed
+                 if r.startswith('music/') and r.endswith('.mid')}
+        if songs:
+            project['music'] = songs
+        if 'new_battles.json' in changed:
+            project['new_battles'] = self.at('new_battles.json')
+        extra = self.mod.get('campaign', {})
+        unknown = sorted(set(extra) - set(EXTRA))
+        if unknown:
+            raise SystemExit('mod.json: "campaign" takes %s, not %s'
+                             % (', '.join(EXTRA), ', '.join(unknown)))
+        project.update(extra)
+        return project, status
+
+    def build(self):
+        """(RomBuilder, steps, status); exits with every error found."""
+        with tempfile.TemporaryDirectory() as temp:
+            project, status = self.project(temp)
+            try:
+                b, done = campaign.build(self.rom, project, self.path)
+            except (Exception, SystemExit) as first:
+                errors = []
+                for key, value in project.items():
+                    try:
+                        campaign.build(self.rom, {key: value}, self.path)
+                    except (Exception, SystemExit) as e:
+                        errors.append('%s: %s' % (key, _why(e)))
+                errors = errors or [_why(first)]
+                raise SystemExit('not built:\n  ' + '\n  '.join(errors)
+                                 .replace(temp + os.sep, '')
+                                 .replace(self.path + os.sep, ''))
+        return b, done, status
+
+
+def _why(e):
+    text = str(e) or type(e).__name__
+    return text if isinstance(e, (ValueError, SystemExit, OSError)) \
+        else '%s: %s' % (type(e).__name__, text)
+
+
+def _same(a, b):
+    with open(a, 'rb') as x, open(b, 'rb') as y:
+        return x.read() == y.read()
+
+
+def create(rom_path, out):
+    with open(rom_path, 'rb') as f:
+        rom = f.read()
+    _pinned(rom)
+    if os.path.exists(out) and os.listdir(out):
+        raise SystemExit('%s is not empty' % out)
+    original = os.path.join(out, '.ffta', 'original')
+    _extract(rom, original)
+    shutil.copytree(original, out, dirs_exist_ok=True)
+    with open(os.path.join(out, '.ffta', 'rom.txt'), 'w',
+              encoding='utf-8') as f:
+        f.write(os.path.abspath(rom_path))
+    with open(os.path.join(out, '.ffta', 'original.done'), 'w'):
+        pass
+    mod = {'format': FORMAT, 'name': os.path.basename(os.path.abspath(out)),
+           'version': '0.1', 'author': '', 'campaign': {}}
+    with open(os.path.join(out, 'mod.json'), 'w', encoding='utf-8') as f:
+        json.dump(mod, f, indent=2)
+    print('%d files -> %s' % (len(_files(out)), out))
+
+
+def report(status):
+    notes = {'readonly': 'read only, the build ignores the change',
+             'unknown': 'not a name the build knows: ignored',
+             'missing': 'the ROM\'s version is used; `restore` brings it back'}
+    if not any(status.values()):
+        print('no changes')
+    for kind, names in status.items():
+        if names:
+            print('%s (%d)%s' % (kind, len(names), ': ' + notes[kind]
+                                 if kind in notes else ''))
+            for name in names[:40]:
+                print('    ' + name)
+            if len(names) > 40:
+                print('    ... and %d more' % (len(names) - 40))
+
+
+def diff(ws, only=None):
+    for rel in ws.status()['modified']:
+        if only and rel != only:
+            continue
+        if not rel.endswith(('.tsv', '.txt', '.json')):
+            print('%s: binary file changed' % rel)
+            continue
+        sides = []
+        for path in (os.path.join(ws.original, rel), ws.at(rel)):
+            with open(path, encoding='utf-8-sig', errors='replace') as f:
+                sides.append(f.read().splitlines())
+        for line in difflib.unified_diff(*sides, 'rom/' + rel, rel, n=1,
+                                         lineterm=''):
+            print(line)
+
+
+def restore(ws, rel):
+    ws.need_original()
+    rel = rel.replace('\\', '/').rstrip('/')
+    source = os.path.join(ws.original, *rel.split('/'))
+    if rel.startswith(('.', '/')) or '..' in rel.split('/') \
+            or not os.path.exists(source):
+        raise SystemExit('%s was not extracted from the ROM' % rel)
+    if os.path.isdir(source):
+        shutil.copytree(source, ws.at(rel), dirs_exist_ok=True)
+    else:
+        os.makedirs(os.path.dirname(ws.at(rel)), exist_ok=True)
+        shutil.copyfile(source, ws.at(rel))
+    print('restored %s' % rel)
+
+
+def write_build(ws):
+    b, done, status = ws.build()
+    out = ws.at('build')
+    os.makedirs(out, exist_ok=True)
+    for ext, data in (('gba', b.result()), ('bps', b.patch('bps')),
+                      ('ips', b.patch('ips'))):
+        with open(os.path.join(out, 'mod.' + ext), 'wb') as f:
+            f.write(data)
+    for key, n in done:
+        print('%-16s %7d byte(s) changed in place or repointed' % (key, n))
+    warn(ws, b, status)
+    print('%s\n-> %s' % (b.summary(), os.path.join(out, 'mod.gba')))
+    return os.path.join(out, 'mod.gba')
+
+
+def warn(ws, b, status):
+    for kind in ('unknown', 'readonly'):
+        for name in status[kind]:
+            print('warning: %s is ignored (%s)' % (name, kind))
+    for problem in actors.check(ws.rom, b.result()):
+        print('warning: ' + actors.describe(problem))
+
+
+def emulator():
+    exe = os.environ.get('RECOMP')
+    if exe:
+        return exe
+    found = glob.glob(os.path.join(ROOT, 'thirdparty', '**', 'recomp.exe'
+                                   if os.name == 'nt' else 'recomp'),
+                      recursive=True)
+    exe = found[0] if found else shutil.which('recomp')
+    if not exe:
+        raise SystemExit('no emulator: put gba-recomp in thirdparty/ '
+                         '(see thirdparty/README.md)')
+    return exe
+
+
+def main(argv):
+    argv = list(argv)
+    rom_path = None
+    if '--rom' in argv:
+        i = argv.index('--rom')
+        rom_path = argv[i + 1]
+        del argv[i:i + 2]
+    takes = {'create': (3,), 'status': (2,), 'diff': (2, 3), 'restore': (3,),
+             'check': (2,), 'build': (2,), 'play': (2,)}
+    if not argv or len(argv) not in takes.get(argv[0], ()):
+        print(__doc__)
+        return 2
+    command = argv[0]
+    if command == 'create':
+        create(argv[1], argv[2])
+        return 0
+    ws = Workspace(argv[1], rom_path)
+    if command == 'status':
+        report(ws.status())
+    elif command == 'diff':
+        diff(ws, argv[2].replace('\\', '/') if len(argv) == 3 else None)
+    elif command == 'restore':
+        restore(ws, argv[2])
+    elif command == 'check':
+        b, done, status = ws.build()
+        warn(ws, b, status)
+        print('ok: %s' % (', '.join(k for k, _ in done) or 'no changes'))
+    elif command == 'build':
+        write_build(ws)
+    else:
+        exe = emulator()
+        return subprocess.call([exe, 'play', write_build(ws)])
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
