@@ -13,8 +13,9 @@ A battle entry is reported when its script names an actor that
 - an edit to the script added, and the encounter does not have.
 
 Not reported: ids of 128 and up, which are no unit (the generic battles' own
-scripts use 128), and a clan unit the script itself puts on the map and keeps
-there (`endings.py` does that).
+scripts use 128), a clan unit the script itself puts on the map and keeps
+there (`endings.py` does that), and in a new event (no shipped battle has it)
+whoever the script creates with `place` (a scene's cast).
 
 So the original ROM reports nothing.  It is a comparison, not a proof: an actor
 a script creates for itself can be reported after such an edit.
@@ -40,9 +41,9 @@ ACTOR_OPERANDS[0x26] = (0, 1)           # lookat
 ACTOR_OPERANDS[0x33] = (1,)             # spawn_actor: type, unit
 
 
-def script_actors(rom, placed=False):
-    """A function: event id -> the actor ids its script names, or with
-    `placed` those it puts on the map itself and keeps there."""
+def script_actors(rom, what='named'):
+    """A function: event id -> the actor ids its script names ('named'),
+    creates itself ('placed'), or creates and keeps there ('kept')."""
     lengths = cs.opcode_lengths(rom)
     base = cs.archive_base(rom)
     ends = cs.extent_ends(rom, base)
@@ -64,7 +65,8 @@ def script_actors(rom, placed=False):
                         put.add(operands[0])
                     elif ins['op'] == SET_UNIT_BIT and operands[1] == KEPT:
                         kept.add(operands[0])
-            cache[event] = put & kept if placed else found
+            cache[event] = {'named': found, 'placed': put,
+                            'kept': put & kept}[what]
         return cache[event]
     return of
 
@@ -95,14 +97,16 @@ def check(original, built):
         shipped.setdefault(event, set()).update(
             unit_actors(original, encounter))
     before, after = script_actors(original), script_actors(built)
-    placed = script_actors(built, placed=True)
+    placed = script_actors(built, 'placed')
+    kept = script_actors(built, 'kept')
     out = []
     for entry, event, encounter in battle_entries(built):
         here = unit_actors(built, encounter)
         named = after(event)
         missing = (named & shipped.get(event, set())) - here
         missing |= named - before(event) - here - set(GENERIC)
-        missing = {u for u in missing - placed(event) if u < SELECTORS}
+        missing -= kept(event) if event in shipped else placed(event)
+        missing = {u for u in missing if u < SELECTORS}
         if missing:
             out.append((entry, event, encounter, sorted(missing)))
     return out

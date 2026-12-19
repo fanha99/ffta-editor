@@ -3,6 +3,7 @@
 The picture is the shipped map's two tile layers; tile (x, y) at height h is a
 32x16 diamond centred on (256 + 16*(x-y), 244 + 8*(x+y) - 8*(h-2)) on it
 (docs/guide.md)."""
+import os
 import struct
 
 from PySide6.QtCore import QPoint, QPointF, QRect, Qt, Signal
@@ -10,6 +11,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from ffta.field import mapdata, terrain
+from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 
 SIZE = 512
@@ -24,13 +26,39 @@ def _tile(data, at):
     return out
 
 
-def map_picture(rom, map_id):
-    """The map as a 512x512 image, or None for one the ROM does not hold."""
-    if not 1 <= map_id <= terrain.COUNT:
+def map_picture(workspace, map_id):
+    """The map as a 512x512 image, or None for one there is none of: the ROM's
+    own, or the workspace's when it was added or its art edited."""
+    folder = mapsdata.folder_of(workspace, map_id)
+    if folder is None:
         return None
-    if (id(rom), map_id) not in _cache:
-        _cache[id(rom), map_id] = _draw(mapdata.read_map(rom, map_id))
-    return _cache[id(rom), map_id]
+    art = ()
+    if os.path.isdir(folder):
+        art = tuple(x for x in mapsdata.stamp(folder)
+                    if x[0] not in ('terrain.tsv', 'map.json'))
+    key = folder, art
+    if key not in _cache:
+        if map_id <= terrain.COUNT and _shipped(workspace, folder):
+            data = mapdata.read_map(workspace.rom, map_id)
+        else:
+            data = mapdata.read_dir(folder)
+        _cache[key] = _draw(data)
+    return _cache[key]
+
+
+def _shipped(workspace, folder):
+    """Whether the art of a shipped map's folder is as it was extracted."""
+    was = os.path.join(workspace.original, 'maps', os.path.basename(folder))
+    for name in os.listdir(was):
+        if name in ('terrain.tsv', 'map.json'):
+            continue
+        path = os.path.join(folder, name)
+        if not os.path.isfile(path):
+            return True             # the build completes it from the original
+        with open(path, 'rb') as a, open(os.path.join(was, name), 'rb') as b:
+            if a.read() != b.read():
+                return False
+    return True
 
 
 def _draw(data):
@@ -157,4 +185,4 @@ class MapView(QWidget):
             p.setBrush(QColor('#e8a000' if n == self.selected else '#c02020'))
             p.drawEllipse(c, 11, 11)
             p.drawText(QRect(int(c.x()) - 12, int(c.y()) - 12, 24, 24),
-                       Qt.AlignCenter, str(n + 1))
+                       Qt.AlignCenter, u.get('label', str(n + 1)))

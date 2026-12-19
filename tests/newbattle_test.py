@@ -9,6 +9,7 @@ done flag and the money from the game's RAM.  The same buttons on the original
 ROM are the control.  The save gives the clan attack 999 so that one blow wins.
 """
 import struct
+import os
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -19,6 +20,8 @@ from ffta.scene import newscene
 from ffta import savefile
 from ffta.scene import scriptasm
 from ffta.battle import endings
+from ffta import campaign
+from ffta.ui import scenedata
 from ffta.strings import textcodec as tc
 import worldmap_data_boot as wm
 from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
@@ -47,6 +50,42 @@ WINDOW = {'name': 'From the window', 'description': 'A lone Goblin.',
                         'deploy_limit': 1, 'units': [
                             {'copy': [298, 0], 'job': 44, 'level': 1,
                              'x': 10, 'y': 6, 'facing': 3}]}}
+
+
+# the scene FFTA Editor writes: two characters placed, one walking, two lines
+SCENE_KEYS = [(14600, wm.A), (15100, wm.A)]     # one for each line
+SCENE_LENGTH = 1100         # what it delays the battle by
+
+
+def with_scene(rom):
+    """The window's battle behind a scene made as the Scenes page makes one."""
+    folder = t.work('newbattle', 'scene')
+    ws = type('WS', (), {'rom': rom, 'at': lambda self, rel:
+                         os.path.join(folder, rel)})()
+    scenes = scenedata.Scenes(ws)
+    key, text = scenes.new_file('Opening', 2, 'Hello!')
+    scenes.write(key, text)
+    new = scenedata.new_step
+    steps = scenes.steps(key)[:-1] + [
+        dict(new('place', 2), x=8, y=9),
+        dict(new('place', 8), x=12, y=4, facing=2),
+        new('camera', 2), new('say', 2, 'Marche here.'),
+        dict(new('walk', 8), x=10, y=8, facing=1),
+        dict(new('look', 2), other=8),
+        new('say', 8, 'And Montblanc, kupo!')]
+    scenes.write(key, scenes.with_steps(key, steps))
+    return campaign.build(rom, {
+        'scenes': [os.path.join(scenes.folder, key)],
+        'new_battles': {'battles': [dict(WINDOW, event='Opening')]}},
+        folder)[0].result()
+
+
+def scene_keys():
+    # the press at 18000, spent before the first turn's menu without a scene,
+    # would open the move grid here
+    return ([k for k in keys() if k[0] <= 13800] + SCENE_KEYS
+            + [(f + SCENE_LENGTH, k) for f, k in keys()
+               if 13800 < f <= 22600 and f != 18000])
 
 
 def text_of(rom, ident):
@@ -279,6 +318,8 @@ def boot(rom):
             ('new', new, sav, keys(), 24000),
             ('window', newbattle.build(rom, {'battles': [WINDOW]})[0].result(),
              sav, keys(), 24000),
+            ('scene', with_scene(rom), sav, scene_keys(),
+             24000 + SCENE_LENGTH),
             ('survive', timed, tough, survive_keys(), 26300),
             ('marche', marche, tough, alone, 31000),
             ('pair', ending(), tough, keys(), 24000),
@@ -297,6 +338,7 @@ def boot(rom):
     t.check('fee paid and reward received', money == 5000 - FEE + 2000, money)
     t.check('a battle as the editor writes it is won too',
             done(ram['window']))
+    t.check('and so is one that opens with a scene', done(ram['scene']))
     t.check('a survive battle is won by waiting', done(ram['survive']))
     t.check('Marche is placed and two of those turns win', done(ram['marche']))
     t.check('defeating the named unit wins, the other still standing',

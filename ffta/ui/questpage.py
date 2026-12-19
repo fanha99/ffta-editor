@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
                                QSizePolicy, QSpinBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
+from ffta.ui import mapsdata
 from ffta.ui.mapview import MapView, map_picture
 from ffta.ui.pages import Editor, _heading, _note
 from ffta.ui.quests import MARCHE, Quests
@@ -217,6 +218,22 @@ class QuestPage(Quests):
             self.unit = 0
             self.edit(window, key, change)
 
+        if battle:
+            names = window.tables['scenes'].names()
+
+            def scene(value):
+                def change(r):
+                    r.pop('event', None)
+                    if value:
+                        r['event'] = value
+                        for k in ENDINGS:   # both set the battle's event
+                            r.pop(k, None)
+                self.edit(window, key, change)
+
+            form.addRow(tr('opening_scene'), self.combo(
+                window, 'scene',
+                [('', tr('scene_none'))] + [(n, n) for n in names],
+                record.get('event', ''), scene))
         form.addRow(tr('copied_from'), self.combo(
             window, 'template',
             [(i, '%d · %s' % (i, game.missions[i]['name']))
@@ -273,6 +290,8 @@ class QuestPage(Quests):
 
         maps = [(i, '%d · %s' % (i, game.map_places.get(i, '')))
                 for i in range(1, 163)]
+        maps += [(163 + k, '%d · %s' % (163 + k, n))
+                 for k, n in enumerate(mapsdata.new_maps(game.workspace))]
         top = QHBoxLayout()
         top.addWidget(QLabel(tr('map')))
         top.addWidget(self.combo(
@@ -383,7 +402,7 @@ class QuestPage(Quests):
             column.addWidget(_note(tr('no_map')))
             column.addStretch()
             return body
-        view = MapView(map_picture(game.workspace.rom, enc['map']), grid,
+        view = MapView(map_picture(game.workspace, enc['map']), grid,
                        units, enc['deploy'], self.unit)
 
         def click(x, y):
@@ -467,6 +486,8 @@ class QuestPage(Quests):
             def change(r):
                 for k in ENDINGS:
                     r.pop(k, None)
+                if value:       # an ending has its own event
+                    r.pop('event', None)
                 if value == 'survive':
                     r[value] = {'turns': 10}
                 elif value == 'defeat':

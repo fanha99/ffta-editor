@@ -163,11 +163,31 @@ cửa sổ viết đã boot và thắng được (`newbattle_test.py --boot`).
 Trang **Luật** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
 `law_sets.tsv`, `law_fines.tsv`: điều cấm và đối tượng (đổi điều cấm thì đối
 tượng về 0), phạt, hạng, thẻ; lịch 7 bộ x 20 ngày; bốn bậc án phạt. Kho thẻ,
-hạng antilaw card, danh sách trạng thái và judge vẫn sửa trong file. Chưa boot
-thử bản sửa từ cửa sổ.
+hạng antilaw card, danh sách trạng thái và judge vẫn sửa trong file. Lịch sửa từ
+cửa sổ đã boot (danh sách Luật đổi theo); án phạt chưa.
 
-Chưa có: thêm bản ghi cho các bảng khác, cảnh, AI, vẽ bản đồ, sprite,
-screens, xem trước thoại bằng font game.
+Trang **Cảnh** (`scenedata.py`, `scenepage.py`) ghi `scenes/*.json`: danh sách
+bước (thoại, đặt, đi, gỡ, quay mặt, camera, chờ, nhạc, lệnh script bất kỳ), bấm
+ô để đặt nhân vật; nhiệm vụ trận chọn cảnh mở màn. Lệnh lạ được giữ nguyên.
+Một trận có cảnh viết kiểu này đã boot và thắng được (`newbattle_test.py --boot`).
+
+Trang **AI** (`aidata.py`, `aipage.py`) ghi `ai/*.tsv`: luật của 92 hiệu ứng
+(chấm giống hiệu ứng nào, số ngẫu nhiên, trạng thái được xét). Chưa thấy bản sửa
+trong trận.
+
+Trang **Bản đồ thế giới** (`worlddata.py`, `worldpage.py`) ghi `world/*.tsv`: địa
+điểm, thị trấn, clan. Vị trí, đường đi, kho báu và thẻ sửa trong file.
+
+Trang **Bản đồ** (`mapsdata.py`, `mapspage.py`) ghi `maps/newNN/`: chép map gốc
+hoặc tạo từ ảnh PNG, tô độ cao và cờ địa hình từng ô; chỉ bỏ được map thêm cuối
+cùng. Hình nền vẽ bằng editor ngoài. Map có địa hình sửa từ cửa sổ chưa boot thử.
+
+Trang **File hình và nhạc** (`mediadata.py`, `mediapage.py`) xem screens, sprite
+unit, ô phép, bài nhạc và thay bằng file của người dùng (PNG cùng kích thước,
+MIDI); không sửa trong cửa sổ.
+
+Chưa có: thêm bản ghi cho các bảng khác, vẽ tile trong cửa sổ, cảnh không đi kèm
+trận, xem trước thoại bằng font game.
 
 ## 7. Đã chốt
 

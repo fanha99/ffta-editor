@@ -24,7 +24,8 @@ and every key is optional:
      "learn": "learn.tsv",         learn.py apply
      "scenes": ["a.json"],         new scenes: {"name", "script", "text",
                                    "battle"}; new_battles may then say
-                                   "event": "<name>"
+                                   "event": "<name>".  With "battle", actors
+                                   left on the map are removed first
      "stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
@@ -129,6 +130,22 @@ def _new_battles(b, spec):
     newbattle.add(b, spec)
 
 
+def _leave(lines):
+    """`remove_actor` for whoever the lines leave on the map: an actor still
+    there when the battle starts counts as a unit sent in."""
+    there = []
+    for line in lines:
+        words = scriptasm.OFFSET.sub('', line).split()
+        if len(words) < 2 or not words[1].isdigit():
+            continue
+        who = int(words[1])
+        if words[0] in ('place', 'place5') and who not in there:
+            there.append(who)
+        elif words[0] == 'remove_actor':
+            there = [a for a in there if who and a != who]
+    return ['remove_actor %d' % a for a in there]
+
+
 def _scenes(b, paths):
     scenes, called = [], []
     for p in paths:
@@ -142,7 +159,7 @@ def _scenes(b, paths):
         called.append(spec['name'])
         lines = list(spec['script'])
         if spec.get('battle'):
-            lines += newscene.BATTLE + ['end']
+            lines += _leave(lines) + newscene.BATTLE + ['end']
         scenes.append((lines, spec.get('text', [])))
     b.scenes = dict(zip(called, newscene.add_all(b, scenes, b.story_edits)))
 

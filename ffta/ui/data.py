@@ -12,10 +12,10 @@ FILES = {t: 'stats/%s.tsv' % t
          for t in ('jobs', 'abilities', 'items', 'specials', 'missions')}
 
 
-def _read(path, key='id'):
+def _read(path, key='id', number=int):
     with open(path, encoding='utf-8-sig', newline='') as f:
         r = csv.DictReader(f, delimiter='\t')
-        return list(r.fieldnames or []), {int(row[key]): row for row in r}
+        return list(r.fieldnames or []), {number(row[key]): row for row in r}
 
 
 class Table:

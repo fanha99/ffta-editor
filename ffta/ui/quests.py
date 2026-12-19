@@ -11,6 +11,7 @@ import os
 from ffta.battle import newbattle
 from ffta.field import terrain
 from ffta.strings import textcodec as tc
+from ffta.ui import mapsdata
 
 FILE = 'new_battles.json'
 KINDS = {'battles': 'b', 'dispatches': 'd'}
@@ -71,8 +72,9 @@ class Game:
 
     def terrain(self, map_id):
         """16 rows of 16 (height, flags), or None for a map not known."""
-        path = self.workspace.at('maps/%03d/terrain.tsv' % map_id)
-        if os.path.isfile(path):
+        folder = mapsdata.folder_of(self.workspace, map_id)
+        path = folder and os.path.join(folder, 'terrain.tsv')
+        if path and os.path.isfile(path):
             with open(path, encoding='utf-8-sig') as f:
                 rows = [line.split() for line in f if line.strip()]
             return [[tuple(int(v) for v in c.split('/')) for c in row[:16]]
@@ -198,6 +200,11 @@ class Quests:
         kind, n = self.where(key)
         spec[kind][n] = record
         return json.dumps(spec, ensure_ascii=False, indent=1)
+
+    def uses_map(self, map_id):
+        """Whether a new battle is fought on map `map_id`."""
+        return any(self.record(k).get('encounter', {}).get('map') == map_id
+                   for k in self.keys())
 
     def new_battle(self, name, template=newbattle.TEMPLATE):
         if template not in self.game.templates:

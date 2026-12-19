@@ -147,7 +147,7 @@ For a scene that starts a battle (booted):
 - It ends with `newscene.BATTLE`, script 61:0 without its two lines. A shorter
   ending hangs at the same place.
 - Actors still on the map at `event 3` count as units sent in: `remove_actor`
-  them first.
+  them first (the workspace build does this for a `scenes/*.json` scene).
 - No opcode gives an item. A mission's reward does.
 
 ### Jumps and labels

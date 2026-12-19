@@ -45,8 +45,14 @@ in English or Vietnamese: edit, check, play test, export a patch, save a
 each starts as a copy of a shipped one; place enemies and start tiles by
 clicking the map, and choose how the battle ends. **Laws** (*Luật*) edits what
 each law forbids and its penalty, the seven 20-day calendars and the four
-penalty tiers. The window writes to the workspace's files; everything else is
-still edited there by hand.
+penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
+lines of dialogue and characters placed and moved, as a list of steps; a battle
+takes one under “Opening scene”. **AI** edits the rule each effect is judged by. **World map**
+(*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map
+or makes one from a picture, and paints heights and terrain flags. **Pictures and music**
+(*File hình và nhạc*) shows screens, unit sprites, spell tiles and songs, and replaces a file
+with one of yours. The window writes to the workspace's files; drawing is done in your own
+editor, and what has no page is edited in the files.
 
 ## Layout
 

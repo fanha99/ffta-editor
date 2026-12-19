@@ -18,12 +18,14 @@ if os.name != 'nt':
 
 try:
     from PySide6.QtCore import Qt
+    from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication, QComboBox
 except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
-from ffta.ui import app, data, i18n, pages
+from ffta.scene import scriptasm
+from ffta.ui import app, data, i18n, pages, scenedata
 
 
 def finish(qt, window):
@@ -275,6 +277,322 @@ def law_page(qt, window, ws, errors):
     window.load(ws.path)
 
 
+def scene_page(qt, window, ws, errors):
+    """The page of new scenes, and the mission that plays one."""
+    shutil.rmtree(ws.at('scenes'), ignore_errors=True)
+    if os.path.exists(ws.at('new_battles.json')):
+        os.remove(ws.at('new_battles.json'))
+    window.load(ws.path)
+
+    # every shipped script line survives the form's model
+    lens = scriptasm.lengths(ws.rom)
+    with open(os.path.join(ws.original, 'scripts.txt'),
+              encoding='utf-8') as f:
+        blocks = f.read().split('[script ')[1:]
+    differ, total = [], 0
+    for block in blocks:
+        head, _, body = block.partition('\n')
+        lines = [scriptasm.OFFSET.sub('', x).strip()
+                 for x in body.splitlines()]
+        lines = [x for x in lines if x and not x.startswith('#')]
+        again = scenedata.lines_of(scenedata.parse(lines, []))[0]
+        total += 1
+        if scriptasm.loads('\n'.join(again), lens) \
+                != scriptasm.loads('\n'.join(lines), lens):
+            differ.append(head)
+    t.check('the shipped scripts keep their bytes as steps',
+            total > 200 and not differ, (total, differ[:3]))
+
+    window.show_table('scenes')
+    page = window.tables['scenes']
+    t.check('no scene yet, with a button to add one',
+            not window.list.count() and not window.add_buttons['scenes']
+            .isHidden() and window.add_buttons['battles'].isHidden())
+    window.add_buttons['scenes'].click()
+    key = window.current
+    t.check('a scene is added', key == 'scene1.json'
+            and ws.status()['added'] == ['scenes/scene1.json'])
+
+    def steps():
+        return page.steps(key)
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    def select(n):
+        window.editors['steps'].setCurrentRow(n)
+        qt.processEvents()
+
+    select(len(steps()) - 1)
+    n = len(steps())
+    pick('add_kind', 'place')
+    window.editors['add_step'].click()
+    window.editors['x'].setValue(8)
+    window.editors['y'].setValue(9)
+    pick('actor', 8)
+    t.check('a character is put on the map',
+            len(steps()) == n + 1 and steps()[-1]['op'] == 'place'
+            and (steps()[-1]['actor'], steps()[-1]['x'], steps()[-1]['y'])
+            == (8, 8, 9), steps()[-1:])
+    t.check('no map before a battle plays the scene',
+            'map_view' not in window.editors)
+    window.editors['step_up'].click()
+    t.check('a step moves up', steps()[-2]['op'] == 'place'
+            and window.editors['steps'].currentRow() == len(steps()) - 2)
+    select(len(steps()) - 1)
+    box = window.editors['text']
+    box.setPlainText('Kupo!\nKupo!')
+    box.done()
+    t.check('a line is rewritten', steps()[-1]['text'] == 'Kupo!@nKupo!',
+            steps()[-1])
+    box = window.editors['text']
+    box.setPlainText('Xin ch\u00e0o')
+    box.done()
+    t.check('a letter the font lacks is refused',
+            steps()[-1]['text'] == 'Kupo!@nKupo!')
+    pick('add_kind', 'other')
+    window.editors['add_step'].click()
+    line = window.editors['line']
+    line.setText('no_such_command 1')
+    line.editingFinished.emit()
+    t.check('a command that does not assemble is refused',
+            steps()[-1]['line'] == 'wait_all', steps()[-1])
+    window.editors['step_drop'].click()
+    window.flush()
+    t.check('and it builds', not window.checked())
+
+    # the mission that plays it
+    window.show_table('quests')
+    window.add_buttons['battles'].click()
+    quests_ = window.tables['quests']
+    pick('scene', page.files[key]['name'])
+    t.check('a battle takes the scene',
+            quests_.record('b0')['event'] == page.files[key]['name'])
+    found = window.checked()
+    t.check('and both build together', not found, found)
+    with_scene = ws.build()[0].result()
+    window.show_table('scenes', key)
+    select(next(i for i, s in enumerate(steps()) if s['op'] == 'place'))
+    view = window.editors.get('map_view')
+    if t.check('now the map is shown', view is not None):
+        grid = quests_.game.terrain(quests_.record('b0')['encounter']['map'])
+        free = next((x, y) for y in range(16) for x in range(16)
+                    if grid[y][x][0] and not grid[y][x][1]
+                    and (x, y) != (8, 9))
+        view.clicked.emit(*free)
+        place = next(s for s in steps() if s['op'] == 'place')
+        t.check('a click moves the character', (place['x'], place['y'])
+                == free, (free, place))
+    box = window.editors['name']
+    box.setText('Ambush')
+    box.editingFinished.emit()
+    t.check('renaming takes the mission along',
+            page.files[key]['name'] == 'Ambush'
+            and quests_.record('b0')['event'] == 'Ambush')
+    window.undo.undo()
+    t.check('as one step to undo',
+            quests_.record('b0')['event'] == page.files[key]['name']
+            != 'Ambush')
+    window.show_table('quests')
+    pick('ending', 'survive')
+    t.check('an ending takes the place of the scene',
+            'event' not in quests_.record('b0')
+            and 'survive' in quests_.record('b0'))
+    window.undo.undo()
+    window.show_table('scenes', key)
+    window.editors['duplicate'].click()
+    t.check('a scene is duplicated under another name',
+            len(page.files) == 2 and len(set(page.names())) == 2,
+            page.names())
+    window.editors['delete'].click()
+    window.show_table('scenes', key)
+    window.editors['delete'].click()
+    t.check('deleting a scene frees its mission', not page.files
+            and 'event' not in quests_.record('b0')
+            and not os.path.exists(ws.at('scenes/' + key)))
+    window.undo.undo()
+    t.check('and can be undone', list(page.files) == [key]
+            and ws.build()[0].result() != with_scene
+            and quests_.record('b0')['event'] == page.files[key]['name'])
+    shutil.rmtree(ws.at('scenes'))
+    os.remove(ws.at('new_battles.json'))
+    window.load(ws.path)
+
+
+def ai_page(qt, window, ws, errors):
+    """The AI page, which writes three files under ai/."""
+    window.load(ws.path)
+    window.show_table('ai', 3)
+    page = window.tables['ai']
+    t.check('every effect rule is listed',
+            window.list.count() == 92 and window.current == 3)
+    t.check('nothing is edited by looking', not any(ws.status().values()))
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    roll = page.parts(3, 'gate')[0]
+    window.commit(roll, '200')
+    t.check('a chance over 101 is refused', page.get(3, roll) == '11'
+            and not any(ws.status().values()))
+    window.commit(roll, '40')
+    test = page.parts(3, 'check')[0]
+    pick(test, 'Poison')
+    pick('judged_like', 5)
+    t.check('a roll, a tested status and the copied rule are stored',
+            sorted(ws.status()['modified']) == [
+                'ai/ai_checks.tsv', 'ai/ai_gates.tsv', 'ai/ai_rules.tsv']
+            and not page.parts(3, 'gate') and page.rows == [3])
+    t.check('and build', not window.checked())
+    window.undo.undo()
+    t.check('an edited roll marks its rule', page.get(3, roll) == '40'
+            and '\u25cf' in window.list.item(2).text())
+    for _ in range(2):
+        window.undo.undo()
+    t.check('undo gives the extracted files again',
+            not any(ws.status().values()))
+
+    window.show_table('ai', 50)
+    shared = page.parts(50, 'gate')[0]
+    window.commit(shared, '30')
+    t.check('a shared roll marks every rule that copies its routine',
+            page.rows == [15, 50] and '\u25cf' in window.list.item(14).text())
+    window.restore_row()
+    t.check('"back to the original" takes it back',
+            not any(ws.status().values()))
+
+
+def world_page(qt, window, ws, errors):
+    """The World map page, which writes files under world/."""
+    window.load(ws.path)
+    window.show_table('worldmap', 'place 2')
+    page = window.tables['worldmap']
+    t.check('the places and the clan rules are listed',
+            window.list.count() == 31 and window.current == 'place 2')
+    t.check('nothing is edited by looking', not any(ws.status().values()))
+    window.commit('pub', '9')
+    t.check('a pub the game has no list for is refused',
+            page.get('place 2', 'pub') == '1'
+            and not any(ws.status().values()))
+    types = page.get('place 2', 'discount_item_types')
+    window.editors['discount 6'].click()        # broadsword
+    window.editors['prison'].click()
+    window.commit('goal', 's4')
+    t.check('a town and a clan are stored',
+            '6' in page.get('place 2', 'discount_item_types').split()
+            and page.get('place 2', 'goal') == 's4'
+            and sorted(ws.status()['modified']) == [
+                'world/clans.tsv', 'world/facilities.tsv', 'world/towns.tsv']
+            and '\u25cf' in window.list.currentItem().text())
+    window.show_table('worldmap', 'clans 0')
+    window.commit('clan_lifetime_days', '10')
+    window.commit('chance 0', '101')
+    t.check('a clan rule is stored, a chance over 100 is not',
+            page.get('clans 0', 'clan_lifetime_days') == '10'
+            and page.get('clans 0', 'chance 0') == '40')
+    t.check('and they build', not window.checked())
+    while window.undo.canUndo():
+        window.undo.undo()
+    t.check('undo gives the extracted files again',
+            not any(ws.status().values())
+            and page.get('place 2', 'discount_item_types') == types)
+
+
+def maps_page(qt, window, ws, errors):
+    """The Maps page, which writes folders under maps/."""
+    window.load(ws.path)
+    window.show_table('maps', 1)
+    page = window.tables['maps']
+    t.check('every map is listed and nothing is edited by looking',
+            window.list.count() == 162 and not any(ws.status().values())
+            and 'map_view' in window.editors)
+    was = page.get(1, 'cell 5 5')
+    window.editors['brush_height'].setValue(9)
+    window.editors['brush_flag_2'].setChecked(True)
+    page.paint_cell(window, 5, 5, False)
+    t.check('a painted tile is stored and marked',
+            page.get(1, 'cell 5 5') == '9/2'
+            and ws.status()['modified'] == ['maps/001/terrain.tsv']
+            and '\u25cf' in window.list.currentItem().text())
+    page.paint_cell(window, 5, 5, True)
+    page.paint_cell(window, 6, 5, False)
+    t.check('a picked tile paints another', page.get(1, 'cell 6 5') == '9/2')
+    window.commit('cell 7 5', '32/0')
+    t.check('a height the game cannot hold is refused',
+            page.check('cell 7 5', '31/0') == '31/0'
+            and page.get(1, 'cell 7 5') == page.original[1]['cell 7 5'])
+    while window.undo.canUndo():
+        window.undo.undo()
+    t.check('undo gives the extracted files again',
+            not any(ws.status().values()) and page.get(1, 'cell 5 5') == was)
+
+    window.editors['map_copy'].click()
+    t.check('a copy is the next map id',
+            window.current == 163 and window.list.count() == 163
+            and 'maps/new01/terrain.tsv' in ws.status()['added'])
+    picture = os.path.join(ws.path, '.ffta', 'ground.png')
+    ground = QImage(512, 512, QImage.Format_RGB32)
+    ground.fill(0xFF208040)
+    ground.save(picture)
+    window.show_table('maps', page.from_picture(picture, (3, 3, 9, 9)))
+    grid = page.grid(164)
+    t.check('a picture becomes a map with tiles to stand on',
+            window.current == 164 and grid[3][3] == (2, 0)
+            and grid[10][10] == (0, 0) and 'map_view' in window.editors)
+    t.check('and both build', not window.checked())
+    quests = window.tables['quests']
+    t.check('the added maps have terrain for new missions',
+            quests.game.terrain(164)[9][9] == (2, 0))
+    window.editors['map_remove'].click()
+    window.editors['map_remove'].click()
+    t.check('removed maps are set aside, not deleted',
+            window.list.count() == 162 and not any(ws.status().values())
+            and os.path.isfile(ws.at('build/removed/new01/map.json')))
+
+
+def media_page(qt, window, ws, errors):
+    """The Art and music page, which replaces files."""
+    window.load(ws.path)
+    window.show_table('sprites')
+    page = window.tables['sprites']
+    screen = next(i for i in page.ids() if i.startswith('screens/title/'))
+    window.show_table('sprites', screen)
+    t.check('pictures and songs are listed and nothing is edited by looking',
+            window.current == screen and 'music/00.mid' in page.files
+            and 'sprites/000' in page.files and not any(ws.status().values()))
+
+    def other(name, change):
+        picture = QImage(ws.at(screen))
+        change(picture)
+        path = os.path.join(ws.path, '.ffta', name)
+        picture.save(path, 'PNG')
+        return path
+    small = other('small.png', lambda p: p.swap(p.copy(0, 0, 8, 8)))
+    page.replace(window, screen, small)
+    t.check('a picture of another size is refused',
+            not any(ws.status().values()))
+    page.replace(window, screen, other(
+        'edited.png', lambda p: p.setPixel(0, 0, p.pixelIndex(100, 60))))
+    t.check('a picture is put in its place and marked',
+            ws.status()['modified'] == [screen]
+            and '\u25cf' in window.list.currentItem().text())
+    window.show_table('sprites', 'music/00.mid')
+    page.replace(window, 'music/00.mid', ws.at('music/02.mid'))
+    t.check('so is a song', 'music/00.mid' in ws.status()['modified'])
+    t.check('and they build', not window.checked())
+    window.restore_row()
+    t.check('the song goes back to the original',
+            ws.status()['modified'] == [screen])
+    while window.undo.canUndo():
+        window.undo.undo()
+    t.check('undo gives the extracted files again',
+            not any(ws.status().values()))
+
+
 def main():
     w = t.work('ui', 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -450,6 +768,11 @@ def main():
 
     law_page(qt, window, ws, errors)
     quests(qt, window, ws, errors)
+    scene_page(qt, window, ws, errors)
+    ai_page(qt, window, ws, errors)
+    world_page(qt, window, ws, errors)
+    maps_page(qt, window, ws, errors)
+    media_page(qt, window, ws, errors)
 
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
     t.check('every word is in both languages', not missing, missing)

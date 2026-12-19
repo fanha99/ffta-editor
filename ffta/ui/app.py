@@ -22,11 +22,17 @@ from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
+from ffta.ui.aipage import AiPage
 from ffta.ui.data import FILES, Table
 from ffta.ui.i18n import words
 from ffta.ui.lawspage import LawsPage
+from ffta.ui.mapspage import MapsPage
+from ffta.ui.mediapage import MediaPage
 from ffta.ui.pages import Dialogue, Portraits
 from ffta.ui.questpage import QuestPage
+from ffta.ui.scenepage import ScenePage
+from ffta.ui.worlddata import FILES as WORLD_FILES
+from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
@@ -59,7 +65,8 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
-PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests', 'laws')
+PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests', 'laws',
+                        'scenes', 'ai', 'worldmap', 'maps', 'sprites')
 MODIFIED = QColor('#b35c00')
 
 
@@ -95,6 +102,32 @@ class StoreQuests(QUndoCommand):
     def undo(self):
         self.table.store(self.old)
         self.window.show_table(self.table.name, self.was)
+
+
+class StoreScene(QUndoCommand):
+    """One scene's file (None: none), and new_battles.json when its missions
+    change with it, before and after."""
+
+    def __init__(self, window, key, text, quests, was, becomes):
+        super().__init__('scenes')
+        self.window, self.key = window, key
+        self.table = window.tables['scenes']
+        missions = window.tables['quests']
+        self.old, self.new = self.table.text_of(key), text
+        self.quests = None if quests is None else (missions.text(), quests)
+        self.was, self.becomes = was, becomes
+
+    def put(self, which, shown):
+        self.table.write(self.key, (self.old, self.new)[which])
+        if self.quests:
+            self.window.tables['quests'].store(self.quests[which])
+        self.window.show_table('scenes', shown)
+
+    def redo(self):
+        self.put(1, self.becomes)
+
+    def undo(self):
+        self.put(0, self.was)
 
 
 class Job(QThread):
@@ -214,6 +247,10 @@ class Window(QMainWindow):
             button.clicked.connect(lambda *_, kind=kind: self.add_quest(kind))
             adding.addWidget(button)
             self.add_buttons[kind] = button
+        button = QPushButton(tr('add_scene'))
+        button.clicked.connect(lambda *_: self.add_scene())
+        adding.addWidget(button)
+        self.add_buttons['scenes'] = button
         self.adders.hide()
         column.addWidget(self.adders)
         column.addWidget(self.search)
@@ -267,7 +304,10 @@ class Window(QMainWindow):
             ws.need_original()
             tables = {name: Table(ws, name) for name in FILES}
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
-                          quests=QuestPage(ws), laws=LawsPage(ws))
+                          quests=QuestPage(ws), laws=LawsPage(ws),
+                          ai=AiPage(ws), worldmap=WorldPage(ws),
+                          maps=MapsPage(ws), sprites=MediaPage(ws))
+            tables['scenes'] = ScenePage(ws, tables['quests'])
             icons = item_icons(ws.rom)
             animations = Animations(ws)
         except (Exception, SystemExit) as e:
@@ -380,6 +420,17 @@ class Window(QMainWindow):
             if i is not None:
                 self.search.clear()
                 self.show_table('laws', i)
+        elif found and found.group(1).startswith('ai_'):
+            i = self.tables['ai'].id_at(found.group(1), int(found.group(2)))
+            if i is not None:
+                self.search.clear()
+                self.show_table('ai', i)
+        elif found and found.group(1) in WORLD_FILES:
+            i = self.tables['worldmap'].id_at(found.group(1),
+                                              int(found.group(2)))
+            if i is not None:
+                self.search.clear()
+                self.show_table('worldmap', i)
         elif found and found.group(1) in self.tables:
             i = self.tables[found.group(1)].id_at_line(int(found.group(2)))
             if i is not None:
@@ -440,25 +491,31 @@ class Window(QMainWindow):
                 item.setIcon(self.item_icon(i))
             self.list.addItem(item)
         self.list.blockSignals(False)
-        self.adders.setVisible(name == 'quests')
-        if not ids:             # only the missions page can be empty
+        self.adders.setVisible(name in ('quests', 'scenes'))
+        for kind, button in self.add_buttons.items():
+            button.setVisible((kind == 'scenes') == (name == 'scenes'))
+        if not ids:             # only these two pages can be empty
             self.current, self.editors = None, {}
-            text = self.table.error or self.tr_('no_quests')
+            text = self.table.error or self.tr_('no_' + name)
             self.form.setWidget(QLabel(text, alignment=Qt.AlignCenter,
                                        wordWrap=True))
             self.count()
             return
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
-                     'quests': 0, 'laws': 0}.get(name, 1)
+                     'quests': 0, 'laws': 0, 'scenes': 0,
+                     'worldmap': 0,
+                     'sprites': ''}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(ids.index(row))
         self.filter()
         self.count()
 
     def count(self):
-        if self.table.name == 'quests':
-            text = self.tr_('quest_count', len(self.table.ids()))
+        if self.table.name in ('quests', 'scenes'):
+            key = 'quest_count' if self.table.name == 'quests' \
+                else 'scene_count'
+            text = self.tr_(key, len(self.table.ids()))
         else:
             n = sum(map(self.table.modified, self.table.rows))
             text = self.tr_('changed', n)
@@ -467,6 +524,16 @@ class Window(QMainWindow):
     def add_quest(self, kind):
         self.flush()
         self.table.add(self, kind)
+
+    def add_scene(self):
+        self.flush()
+        self.table.add(self)
+
+    def store_scene(self, key, text, quests, was, becomes):
+        try:
+            self.undo.push(StoreScene(self, key, text, quests, was, becomes))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
 
     def store_quests(self, text, was, becomes):
         table = self.tables['quests']
@@ -702,8 +769,9 @@ class Window(QMainWindow):
         except (ValueError, OSError) as e:
             self.statusBar().showMessage(
                 self.tr_('bad_value', self.tr_(field), e))
-            self.editors[field].setStyleSheet(
-                'background: #ffd0d0; color: black')
+            box = self.editors.get(field)   # a map's cell has no box
+            if box:
+                box.setStyleSheet('background: #ffd0d0; color: black')
 
     def flush(self):
         """Store what is typed in a box that still has the focus: the toolbar
@@ -741,6 +809,10 @@ class Window(QMainWindow):
         if table is not self.table:
             self.show_table(table.name, i)
             return
+        if getattr(table, 'shared', False):
+            for row in range(self.list.count()):
+                item = self.list.item(row)
+                self.label_row(item, item.data(Qt.UserRole))
         for row in range(self.list.count()):
             item = self.list.item(row)
             if item.data(Qt.UserRole) == i:
