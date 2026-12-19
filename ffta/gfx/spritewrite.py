@@ -23,9 +23,11 @@ left corner goes, from the unit's position.
 import os
 import struct
 import sys
+import tempfile
 
 
 from ffta.gfx import sprites as sp
+from ffta.gfx import ownpal
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 INDEX_TABLE = 0x08390E44
@@ -157,7 +159,15 @@ def _nibble(byte, high, v):
 
 def apply(builder, number, folder):
     """Write the PNGs of `folder` back.  Returns how many pictures changed."""
-    edits, changed = _edits(builder.src, pictures(builder.src, number), folder)
+    found = pictures(builder.src, number)
+    with tempfile.TemporaryDirectory() as temp:
+        names = [_name(*key) for key in found]
+        ready = ownpal.prepare(builder, number, folder, names, temp, number)
+        if ready != folder and number in ownpal.SHARED_TILES:
+            raise ValueError('set %d shares its tiles with set %d: keep the '
+                             'exported palette'
+                             % (number, ownpal.SHARED_TILES[number]))
+        edits, changed = _edits(builder.src, found, ready)
     for (addr, high), v in sorted(edits.items()):
         builder.set_u8(addr, _nibble(builder.u8(addr), high, v))
     return changed
@@ -327,6 +337,13 @@ def _sheet(folder):
 
 
 def build(builder, number, donor, folder):
+    with tempfile.TemporaryDirectory() as temp:
+        names = sorted(n for n in os.listdir(folder) if n.endswith('.png'))
+        return _build(builder, number, donor,
+                      ownpal.prepare(builder, number, folder, names, temp))
+
+
+def _build(builder, number, donor, folder):
     """Make empty set `number` draw the frames of `folder`/frames.tsv.  It needs
     a frame for every action DONOR has.  Returns (frames, most tiles of one)."""
     rom = builder.src
@@ -416,6 +433,18 @@ def new_set(builder, number, donor, four):
     _install(builder, number, donor, place)
 
 
+def four_folder(builder, number, donor, folder):
+    """new_set() from `folder`/0.png .. 3.png."""
+    names = ['%d.png' % i for i in range(4)]
+    for n in names:
+        if not os.path.isfile(os.path.join(folder, n)):
+            raise ValueError('%s: %s is missing' % (folder, n))
+    with tempfile.TemporaryDirectory() as temp:
+        ready = ownpal.prepare(builder, number, folder, names, temp)
+        new_set(builder, number, donor,
+                [read_indexed(os.path.join(ready, n))[0] for n in names])
+
+
 def clone(builder, number, donor, folder=None):
     """Make empty set `number` a copy of `donor` with tiles of its own, drawn
     from the PNGs that export() of `donor` wrote into `folder` and you edited.
@@ -428,7 +457,12 @@ def clone(builder, number, donor, folder=None):
         end = max(t + w * h // 64 for _, _, w, h, t in sprites) * 32
         size[tiles] = max(end, size.get(tiles, 0))
     data = {a: bytearray(rom[a - B:a - B + n]) for a, n in size.items()}
-    edits, changed = _edits(rom, found, folder) if folder else ({}, 0)
+    edits, changed = {}, 0
+    if folder:
+        with tempfile.TemporaryDirectory() as temp:
+            names = [_name(*key) for key in found]
+            ready = ownpal.prepare(builder, number, folder, names, temp, donor)
+            edits, changed = _edits(rom, found, ready)
     for (addr, high), v in edits.items():
         for tiles, block in data.items():
             if 0 <= addr - tiles < len(block):
@@ -467,6 +501,10 @@ def main(argv):
             n = apply(builder, int(argv[2]), argv[3])
         else:
             n = clone(builder, int(argv[2]), int(argv[3]), argv[4])
+    except ValueError as e:
+        raise SystemExit(str(e))
+    try:
+        ownpal.write(builder)
     except ValueError as e:
         raise SystemExit(str(e))
     with open(out, 'wb') as f:

@@ -265,7 +265,9 @@ class Workspace:
                 errors = []
                 # each step alone, with what it cannot do without
                 needs = {'music': ('music_voices',),
-                         'new_battles': ('maps', 'scenes')}
+                         'new_battles': ('maps', 'scenes'),
+                         'sprites': ('stats',), 'sprite_edits': ('stats',),
+                         'portraits': ('stats',)}
                 for key, value in project.items():
                     if key == 'music_voices':
                         continue

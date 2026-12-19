@@ -119,8 +119,9 @@ python -m ffta.gfx.portraits export "rom.gba" mypics      # indexed PNGs
 python -m ffta.gfx.portraits import "rom.gba" mypics out.gba
 ```
 
-Edit pixels only and keep the palette
-([graphics](docs/formats/graphics.md#writing-portraits)).
+Keep the exported palette to edit colour numbers, or use any colours and get a
+new palette ([graphics](docs/formats/graphics.md#own-palettes)). The same goes
+for unit sprite PNGs.
 
 ### New unit sprites
 

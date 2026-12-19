@@ -87,6 +87,8 @@ RELOCATABLE = {
 
 class RomBuilder:
     def __init__(self, rom, check_sha1=True):
+        # palettes ffta/gfx/ownpal.py still has to write
+        self.own_sets, self.own_portraits = {}, {}
         if check_sha1:
             got = hashlib.sha1(rom).hexdigest()
             if got != ROM_SHA1:
@@ -104,6 +106,8 @@ class RomBuilder:
         self.arena_clear()
 
     # ------------------------------------------------------------ primitives
+
+    special_end = 0x5F      # one past the last special unit record
 
     def arena_clear(self):
         """Every byte of the arena must be 0xFF in the source ROM."""

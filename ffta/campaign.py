@@ -58,8 +58,8 @@ from ffta.battle import newbattle
 from ffta.battle import unitsheet
 from ffta.gamedata import learn
 from ffta.gamedata import names
+from ffta.gfx import ownpal
 from ffta.gfx import portraits
-from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import newscene
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
@@ -153,9 +153,8 @@ def _sprites(b, table, root):
         if not os.path.isdir(folder):
             raise ValueError('%s does not exist' % folder)
         if row.get('four'):
-            four = [read_indexed(os.path.join(folder, '%d.png' % i))[0]
-                    for i in range(4)]
-            spritewrite.new_set(b, int(row['set']), int(row['donor']), four)
+            spritewrite.four_folder(b, int(row['set']), int(row['donor']),
+                                    folder)
         else:
             make = spritewrite.build if row.get('build') else spritewrite.clone
             make(b, int(row['set']), int(row['donor']), folder)
@@ -201,6 +200,8 @@ STEPS = (
     ('maps', _maps, 'paths'),
     ('encounter_maps', _encounter_maps, 'value'),
     ('new_battles', _new_battles, 'spec'),
+    # after stats and every step that hands over a picture
+    ('own_colours', ownpal.write, 'always'),
     # last: a changed name leaves its table out of address order, which the
     # steps that read tables from the image would take for its end
     ('names', names.apply, 'path'),
@@ -225,7 +226,7 @@ _SHARED = {RELOCATABLE[k][1] - B + i
 
 def build(rom, project, root='.'):
     """(RomBuilder, [(step, bytes changed)]) for a campaign description."""
-    keys = [k for k, _, _ in STEPS] + ['music_voices']
+    keys = [k for k, _, kind in STEPS if kind != 'always'] + ['music_voices']
     unknown = sorted(set(project) - set(keys))
     if unknown:
         raise ValueError('unknown keys: %s (known: %s)'
@@ -243,9 +244,9 @@ def build(rom, project, root='.'):
     b.story_edits, b.scenes = None, {}
     owner, done = {}, []
     for key, step, kind in STEPS:
-        if key not in project:
+        if key not in project and kind != 'always':
             continue
-        value = project[key]
+        value = project.get(key)
         if kind == 'path':
             value = path(value)
         elif kind == 'files':
@@ -266,7 +267,8 @@ def build(rom, project, root='.'):
                 raise ValueError('%s and %s both change 0x%08X'
                                  % (owner[o], key, B + o))
         owner.update(dict.fromkeys(changed, key))
-        done.append((key, len(changed)))
+        if key in project or changed:
+            done.append((key, len(changed)))
     return b, done
 
 

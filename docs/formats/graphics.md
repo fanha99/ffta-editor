@@ -48,9 +48,9 @@ with the original wiped: dialogue box and battle status box
 (`tests/portraits_test.py --boot`).
 
 `ffta/gfx/portraits.py export ROM DIR` writes indexed PNGs and `import ROM DIR OUT`
-puts edited ones back. Pixels only: the pixel value is the colour number (0
-transparent, 1..48), the palette must stay as exported, and nothing may be drawn
-outside the sprites of the frame.
+puts edited ones back. With the exported palette the pixel value is the colour
+number (0 transparent, 1..48) and nothing may be drawn outside the sprites of
+the frame. Any other PNG of the same size gets [a palette of its own](#own-palettes).
 
 ## Unit battle sprites
 
@@ -105,6 +105,23 @@ of them) have no tiles or OAM list.
 Sets 112, 117 and 186 are empty; 185 and 187 are weapon-like and nothing read
 names them. A palette nibble of 0..2 indexes the palette table; higher means
 the unit's own palette from `0x0841A560` (`0x080CBBC0`).
+
+### Own palettes
+
+`ffta/gfx/ownpal.py`. A sprite or portrait PNG that does not use the exported
+palette is reduced to 15 (all pictures of a set together) or 48 colours (median
+cut; transparency from alpha or index 0, else the top-left colour), and a new
+palette is written to all three COLOR MODE tables, so every mode shows the same
+colours. Outside a portrait's sprites, pixels are dropped with a warning.
+
+| | where | limit |
+|---|---|---|
+| unit | 16-colour entry in `0x0841A560`, `0x0841BB40`, `0x0841B060`; special unit `+0x08` (number, OBJ bank), `+0x0A` | special units only: a set a job draws is refused, so is a set no special unit draws; entries 9..86; sets sharing tiles (122/123, 45/84, 86/106, 126/187) refused |
+| portrait | the three 'A7' archives, rebuilt with entries past 165 (booted); special units `+0x0C/+0x0D`, jobs `+0x0E/+0x0F` | |
+
+Own unit palettes load into OBJ bank 3 or 4, as shipped, so at most two
+different new ones show correctly on one screen (the build warns past two).
+Booted in a scene: two sprites, two portraits (`tests/ownpal_test.py --boot`).
 
 ### Writing unit sprites
 

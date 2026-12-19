@@ -31,6 +31,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels; redraw a tilemapped picture anew (`--remap`) (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
+| Own colours | any PNG as a special unit's sprite or as a portrait; a new palette is made (booted in a scene) | `ownpal.py` | [graphics](formats/graphics.md#own-palettes) |
 | AI rules per effect | give an effect another's rule, change the 85 dice rolls and the status 67 tests read (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures, a clone with every pose, or a frame sheet with any picture size up to 24 tiles (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |

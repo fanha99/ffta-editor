@@ -321,6 +321,7 @@ def add_specials(builder, records):
     address = builder.alloc(bytes(table))
     for literal in LITERALS:
         builder.repoint(literal, address, expect=SPECIAL)
+    builder.special_end = SPECIAL_END + len(records)
     return list(range(SPECIAL_END, SPECIAL_END + len(records)))
 
 

@@ -27,6 +27,7 @@ python tests/test.py all [--boot]
 | `story` | recruitment, clan skills, bank 61, `auto_advance` |
 | `slots` | spare battle entry, reached by a script and by a mission |
 | `portraits` | portrait PNG export and import, archive moved and grown |
+| `ownpal` | sprites and portraits in colours of their own, refusals; with `--boot`, seen in a scene |
 | `newbattle` | a new mission; with `--boot`, played from the pub to victory (3 min) |
 | `campaign` | every tool in one build, the missing-actor warning; with `--boot`, a battle won on a new map slot (3 min) |
 | `generic` | bank 61 lines written, kept across a rebuild; with `--boot`, a new battle speaks its line (3 min) |

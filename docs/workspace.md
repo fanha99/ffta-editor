@@ -67,5 +67,7 @@ python -m ffta.workspace open mine.fftamod projects/Theirs    # a new workspace
 A zip of the changes only: `mod.json` (with the ROM's SHA-1 and a `removed`
 list), the changed and added rows of each TSV (matched by its leading columns),
 the changed blocks of `dialogue.txt` and `scripts.txt`, and every other changed
-or added file whole. `unknown` and `readonly` files are not saved. A portrait
-PNG keeps the shipped palette even when a unit is given another one.
+or added file whole. `unknown` and `readonly` files are not saved. A sprite or
+portrait PNG may use any colours: the build gives it
+[a palette of its own](formats/graphics.md#own-palettes). With the exported
+palette, a portrait keeps the shipped one even when a unit is given another.

@@ -15,8 +15,8 @@ To edit them:
     python -m ffta.gfx.portraits import ROM DIR OUT  a modded copy of the ROM
 
 An exported PNG's pixel value is the colour number: 0 transparent, 1..48 the
-portrait's own palette.  Edit the pixels, keep the palette: import writes no
-colours.
+portrait's own palette.  Keep the palette to edit pixels only; a PNG with other
+colours gets a palette of its own (ffta/gfx/ownpal.py).
 """
 import json
 import os
@@ -25,6 +25,7 @@ import sys
 from ffta.core.arcfmt import BASE, A7Archive, OffsetArchive
 from ffta.core.ffta_lzss import decompress
 from ffta.core.png import write_png
+from ffta.gfx import ownpal
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 PORTRAITS = 0x083E105C
@@ -230,16 +231,29 @@ def apply(rom, indir, builder=None):
     """(ROM image, changed portraits) from the PNGs found in `indir`."""
     from ffta.core.build import RomBuilder
     arc = OffsetArchive(rom, PORTRAITS)
-    edits = {}
+    edits, named = {}, palettes(rom)
+    b = builder or RomBuilder(rom)
     for i in range(arc.count):
         path = os.path.join(indir, 'portrait%03d.png' % i)
-        if os.path.exists(path):
-            tiles = tiles_from_picture(rom, i, *read_indexed(path))
+        if not os.path.exists(path):
+            continue
+        rows = ownpal.exported(path, [None] + named[i])
+        if rows is None:                    # colours of its own
+            where, canvas = pixels(rom, i)
+            covered = {(x, y) for x, y, _ in where}
+            rows = ownpal.portrait(b, i, path, canvas, covered)
+            tiles = bytearray(portrait_tiles(rom, arc, i)[0])
+            for x, y, o in where:
+                tiles[o] = rows[y][x] + PAL_BASE - 1 if rows[y][x] else 0
+            edits[i] = bytes(tiles)
+        else:
+            tiles = tiles_from_picture(rom, i, rows, read_indexed(path)[1])
             if tiles != portrait_tiles(rom, arc, i)[0]:
                 edits[i] = tiles
-    b = builder or RomBuilder(rom)
     if edits:
         b.rebuild_portraits(edits)
+    if builder is None:
+        ownpal.write(b)
     return b.result(), sorted(edits)
 
 
