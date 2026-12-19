@@ -43,6 +43,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from research.make_mod import ORDER
+from ffta.core.mgba import command
 from ffta.core.ppm2png import convert
 
 DEFAULT_FRAMES = [120, 600, 1200, 2400]
@@ -67,7 +68,7 @@ def find_recomp(explicit=None):
 
 
 def run(recomp, rom, frames, ppm=None, demo=False, sav=None):
-    cmd = [recomp, 'frames', rom, '--frames', str(frames)]
+    cmd = [*command(recomp), 'frames', rom, '--frames', str(frames)]
     if ppm:
         cmd += ['--out', ppm]
     if demo:

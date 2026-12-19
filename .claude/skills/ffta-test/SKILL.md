@@ -46,8 +46,9 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 - Run after an edit: the suite for that tool, without `--boot`.
 - `--boot` (about 1 to 3 minutes per suite): when the write path or the offsets
   changed. Frames are compared by hash; PNGs are under `build/test/`.
-- The ROM is the copy in `rom/`; `FFTA_ROM` overrides it. `RECOMP` overrides
-  the emulator path in `tests/testlib.py`.
+- The ROM is the copy in `rom/`; `FFTA_ROM` overrides it.
+- Boot tests run on the mGBA libretro core (`ffta/core/mgba.py`, the DLL in
+  `thirdparty/mGBA/libretro/`), else gba-recomp. `RECOMP` overrides the choice.
 - `tests/boot_test.py` compares `make_mod.py` images against the original; it is
   not a suite (see README).
 
@@ -56,6 +57,10 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 1. `tests/<x>_test.py`: import `testlib as t`; use `t.check(label, ok)`,
    `t.screens(...)` under `'--boot' in sys.argv`, end with `t.finish()`.
 2. Add it to `SUITES` in `tests/test.py`.
+
+A key script that fights depends on the game's dice, which fall differently on
+each emulator and with each timing change: use `newbattle_test.won` for a run
+that should win.
 
 For several frames of one image use `worldmap_data_boot.Game.frames` (one run,
 `--dump-at`), not one run per frame.

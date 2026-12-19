@@ -417,18 +417,21 @@ def open_mod(mod_path, out, rom_path):
     print('%d file(s) from %s put over it' % (count, mod_path))
 
 
-def emulator():
-    exe = os.environ.get('RECOMP')
-    if exe:
-        return exe
-    found = glob.glob(os.path.join(ROOT, 'thirdparty', '**', 'recomp.exe'
-                                   if os.name == 'nt' else 'recomp'),
-                      recursive=True)
-    exe = found[0] if found else shutil.which('recomp')
-    if not exe:
-        raise SystemExit('no emulator: put gba-recomp in thirdparty/ '
-                         '(see thirdparty/README.md)')
-    return exe
+def emulator(rom):
+    """The command that plays `rom` in a window: $RECOMP, else mGBA from
+    thirdparty/ or PATH, else gba-recomp."""
+    recomp = os.environ.get('RECOMP')
+    if recomp:
+        return [recomp, 'play', rom]
+    for name, verb in (('mGBA', []), ('recomp', ['play'])):
+        found = glob.glob(os.path.join(ROOT, 'thirdparty', '**', name + (
+            '.exe' if os.name == 'nt' else '')), recursive=True)
+        exe = next((p for p in found if os.path.isfile(p)), None) \
+            or shutil.which(name)
+        if exe:
+            return [exe, *verb, rom]
+    raise SystemExit('no emulator: put mGBA in thirdparty/ '
+                     '(see thirdparty/README.md)')
 
 
 def main(argv):
@@ -470,8 +473,7 @@ def main(argv):
     elif command == 'save':
         save(ws, argv[2] if len(argv) == 3 else None)
     else:
-        exe = emulator()
-        return subprocess.call([exe, 'play', write_build(ws)])
+        return subprocess.call(emulator(write_build(ws)))
     return 0
 
 

@@ -14,8 +14,8 @@ To edit them:
     python -m ffta.gfx.portraits export ROM DIR      indexed PNGs
     python -m ffta.gfx.portraits import ROM DIR OUT  a modded copy of the ROM
 
-An exported PNG's pixel value is the colour number: 0 transparent, 1..48 the
-portrait's own palette.  Keep the palette to edit pixels only; a PNG with other
+An exported PNG's pixel value is the colour number: 0 transparent, 1..47 the
+portrait's own palette, 48 a colour outside it (portrait 91 only).  Keep the palette to edit pixels only; a PNG with other
 colours gets a palette of its own (ffta/gfx/ownpal.py).
 """
 import json
@@ -36,8 +36,10 @@ CHAR_FIRST, CHAR_LAST = 2, 0x5E
 JOBS = 0x08521A14
 JOB_REC = 0x34
 JOB_COUNT = 0x74
-PAL_ARCHIVES = {1: 0x083D965C, 2: 0x083DD360, 0: 0x083D5A1C}
-PAL_BASE = 0x61          # palette index of colour 0
+# by the COLOR MODE option (func_080CB8D4); 0 is the default
+PAL_ARCHIVES = {0: 0x083D5A1C, 1: 0x083D965C, 2: 0x083DD360}
+PAL_BASE = 0x60          # where the game loads entry 0 of the 48, never drawn
+STRAY = (255, 0, 255)    # pixel 0x90, past the 48 entries
 OUT = 'assets/portraits'
 
 # GBA object dimensions, [shape][size], in pixels. Shape 3 does not exist.
@@ -116,7 +118,7 @@ def render(tiles, sprites, palette, bg=(248, 248, 248)):
                         continue                  # index 0 is transparent
                     if palette:
                         c = palette[v - PAL_BASE] \
-                            if 0 <= v - PAL_BASE < len(palette) else (255, 0, 255)
+                            if 0 <= v - PAL_BASE < len(palette) else STRAY
                     else:
                         g = max(0, min(255, (v - PAL_BASE) * 5))
                         c = (g, g, g)
@@ -154,13 +156,40 @@ def job_records(rom):
     return out
 
 
-def palettes(rom):
-    """{portrait: its 48 colours}, as named by a special unit, else a job."""
+def palettes(rom, mode=0):
+    """{portrait: its 48 entries}, as named by a special unit, else a job."""
     by = {}
     for rec in character_records(rom) + job_records(rom):
         by.setdefault(rec['portrait'], rec['palette_a'])
-    arc = A7Archive(rom, PAL_ARCHIVES[1])
+    arc = A7Archive(rom, PAL_ARCHIVES[mode])
     return {i: arc.colors(entry) for i, entry in by.items()}
+
+
+def png_palette(entries):
+    """The palette of an exported PNG: a pixel's number is its entry."""
+    return [(255, 0, 255)] + list(entries[1:]) + [STRAY]
+
+
+def _old_palettes(rom):
+    """{portrait: palette} as exported before: mode 1, one entry too low."""
+    return {i: [(255, 0, 255)] + list(c)
+            for i, c in palettes(rom, 1).items()}
+
+
+def upgrade(rom, folder):
+    """Give PNGs exported with the old, wrong palette the right one.  Their
+    pixel numbers meant the same tiles, so edits stay."""
+    old, new = _old_palettes(rom), palettes(rom)
+    for i in new:
+        path = os.path.join(folder, 'portrait%03d.png' % i)
+        if not os.path.exists(path):
+            continue
+        right = png_palette(new[i])
+        rows = ownpal.exported(path, right)
+        if rows is None:
+            rows = ownpal.exported(path, old[i])
+            if rows is not None:
+                write_indexed(path, rows, right, transparent=[0])
 
 
 def pixels(rom, i):
@@ -191,8 +220,8 @@ def picture(rom, i):
     rows = [[0] * w for _ in range(h)]
     for x, y, o in where:
         if tiles[o]:
-            rows[y][x] = tiles[o] - PAL_BASE + 1
-    return rows, [(255, 0, 255)] + palettes(rom)[i]
+            rows[y][x] = tiles[o] - PAL_BASE
+    return rows, png_palette(palettes(rom)[i])
 
 
 def tiles_from_picture(rom, i, rows, pal):
@@ -201,17 +230,17 @@ def tiles_from_picture(rom, i, rows, pal):
     where, (w, h) = pixels(rom, i)
     if len(rows) != h or any(len(r) != w for r in rows):
         raise ValueError('portrait %d is %dx%d' % (i, w, h))
-    colours = palettes(rom)[i]
+    colours = png_palette(palettes(rom)[i])
     covered = set()
     for x, y, o in where:
         v = rows[y][x]
-        if v > len(colours):
+        if v >= len(colours):
             raise ValueError('portrait %d: colour number %d, the palette ends '
-                             'at %d' % (i, v, len(colours)))
-        if v and (v >= len(pal) or tuple(pal[v]) != tuple(colours[v - 1])):
+                             'at %d' % (i, v, len(colours) - 1))
+        if v and (v >= len(pal) or tuple(pal[v]) != tuple(colours[v])):
             raise ValueError('portrait %d: the palette was changed or reordered '
                              '(colour %d); only pixels can be written' % (i, v))
-        tiles[o] = v + PAL_BASE - 1 if v else 0
+        tiles[o] = v + PAL_BASE if v else 0
         covered.add((x, y))
     if any(rows[y][x] for y in range(h) for x in range(w)
            if (x, y) not in covered):
@@ -231,23 +260,28 @@ def apply(rom, indir, builder=None):
     """(ROM image, changed portraits) from the PNGs found in `indir`."""
     from ffta.core.build import RomBuilder
     arc = OffsetArchive(rom, PORTRAITS)
-    edits, named = {}, palettes(rom)
+    edits, named, old = {}, palettes(rom), _old_palettes(rom)
     b = builder or RomBuilder(rom)
     for i in range(arc.count):
         path = os.path.join(indir, 'portrait%03d.png' % i)
         if not os.path.exists(path):
             continue
-        rows = ownpal.exported(path, [None] + named[i])
+        right = png_palette(named[i])
+        rows = ownpal.exported(path, right)
+        if rows is not None:
+            pal = read_indexed(path)[1]
+        else:                               # an export from before?
+            rows, pal = ownpal.exported(path, old[i]), right
         if rows is None:                    # colours of its own
             where, canvas = pixels(rom, i)
             covered = {(x, y) for x, y, _ in where}
             rows = ownpal.portrait(b, i, path, canvas, covered)
             tiles = bytearray(portrait_tiles(rom, arc, i)[0])
             for x, y, o in where:
-                tiles[o] = rows[y][x] + PAL_BASE - 1 if rows[y][x] else 0
+                tiles[o] = rows[y][x] + PAL_BASE if rows[y][x] else 0
             edits[i] = bytes(tiles)
         else:
-            tiles = tiles_from_picture(rom, i, rows, read_indexed(path)[1])
+            tiles = tiles_from_picture(rom, i, rows, pal)
             if tiles != portrait_tiles(rom, arc, i)[0]:
                 edits[i] = tiles
     if edits:

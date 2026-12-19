@@ -2,7 +2,7 @@
 
 A unit sprite or portrait PNG that keeps the exported palette is written by
 its colour numbers, as before.  Any other PNG (RGB, RGBA or another palette)
-is reduced to 15 colours (a sprite set, all its pictures together) or 48 (a
+is reduced to 15 colours (a sprite set, all its pictures together) or 47 (a
 portrait), and the palette goes into the game:
 
     sprite    an unused own palette of the three COLOR MODE tables; every
@@ -164,7 +164,7 @@ def prepare(builder, number, folder, names, temp, source=None):
 
 
 def portrait(builder, i, path, canvas, covered):
-    """Rows of numbers 0..48 for portrait i from any picture; notes its
+    """Rows of numbers 0..47 for portrait i from any picture; notes its
     palette.  `canvas` is (w, h), `covered` the pixels its sprites draw."""
     rows = load(path)
     w, h = canvas
@@ -179,7 +179,7 @@ def portrait(builder, i, path, canvas, covered):
     for y in range(h):
         rows[y] = [c if (x, y) in covered else None
                    for x, c in enumerate(rows[y])]
-    colours, numbered = quantize([rows], 48)
+    colours, numbered = quantize([rows], 47)
     builder.own_portraits[i] = colours
     return numbered[0]
 
@@ -260,7 +260,7 @@ def _write_portraits(builder):
         for i in order:
             colours = builder.own_portraits[i]
             entries.append(_literal_entry(struct.pack(
-                '<48H', *(colours + [0] * (48 - len(colours))))))
+                '<48H', 0, *(colours + [0] * (47 - len(colours))))))
         at = 8 + 4 * len(entries)
         head = []
         for e in entries:

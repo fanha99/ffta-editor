@@ -82,9 +82,9 @@ def static(rom):
             and numbered[0][0][1] == 0
             and numbered[0][0][0] == numbered[0][1][1])
     many = [[[(r * 8, g * 8, 0) for r in range(32)] for g in range(32)]]
-    colours, numbered = ownpal.quantize(many, 48)
-    t.check('1024 colours come down to 48',
-            len(colours) == 48 == max(max(row) for row in numbered[0]))
+    colours, numbered = ownpal.quantize(many, 47)
+    t.check('1024 colours come down to 47',
+            len(colours) == 47 == max(max(row) for row in numbered[0]))
 
     # a new sprite set in its own colours, drawn by a new special unit
     b = RomBuilder(rom)

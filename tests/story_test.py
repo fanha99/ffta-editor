@@ -71,6 +71,7 @@ t.check('each block of bank 61 belongs to a battle entry that uses the bank',
 
 if '--boot' in sys.argv:
     import subprocess
+    from ffta.core.mgba import command
 
     def image(ops):
         doc = scriptasm.dump_archive(rom)
@@ -97,7 +98,7 @@ if '--boot' in sys.argv:
         with open(save, 'wb') as f:
             f.write(b'\xFF' * 0x10000)
         p = subprocess.run(
-            [t.RECOMP, 'frames', t.work('story', name + '.gba'),
+            [*command(t.RECOMP), 'frames', t.work('story', name + '.gba'),
              '--frames', '4200', '--dump-at', '3400', '--input', keys,
              '--sav', save, '--out', t.work('story', name + '.ppm')],
             capture_output=True, text=True, timeout=900)

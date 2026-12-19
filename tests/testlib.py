@@ -5,7 +5,8 @@ A test prints one "[ok] ..." or "[FAIL] ..." line per claim and exits nonzero
 if any failed.  Paths come from the environment, with this machine's defaults:
 
     FFTA_ROM   the pinned USA ROM (else the copy in rom/)
-    RECOMP     gba-recomp's recomp.exe (boot tests only)
+    RECOMP     the emulator of the boot tests: ffta/core/mgba.py (the default
+               when the mGBA core is in thirdparty/) or gba-recomp's recomp.exe
 """
 import hashlib
 import os
@@ -18,14 +19,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, 'tests')
 WORK = os.path.join(ROOT, 'build', 'test')
 SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
-RECOMP = os.environ.get('RECOMP') or shutil.which('recomp') or \
-    'E:/BGA/out/windows/recomp.exe'
 
 sys.path.insert(0, ROOT)
 
+from ffta.core import mgba
+from ffta.core.mgba import command
 from ffta.core.rompath import MISSING, default_rom
 
 ROM = default_rom()
+RECOMP = os.environ.get('RECOMP') or (
+    mgba.RUNNER if os.path.isfile(mgba.CORE) else
+    shutil.which('recomp') or 'E:/BGA/out/windows/recomp.exe')
 
 failed = []
 
@@ -116,7 +120,7 @@ def screens(images, keys, frames, save):
                 f.write('%d %03x\n%d %03x\n' % (at, mask, at + 6, KEY_NONE))
         shutil.copy(save, stem + '.sav')     # the game may write to it
         p = subprocess.run(
-            [RECOMP, 'frames', image, '--frames', str(frames), '--input',
+            [*command(RECOMP), 'frames', image, '--frames', str(frames), '--input',
              stem + '.keys', '--sav', stem + '.sav', '--out', stem + '.ppm'],
             capture_output=True, text=True, timeout=900)
         if 'hash:' not in p.stdout:

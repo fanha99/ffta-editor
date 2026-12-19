@@ -58,14 +58,15 @@ END = '@a@c@0'
 
 
 def character_palette(rom, portrait_index):
-    """The 48-colour palette, of the game's own, nearest the face colours."""
+    """(entry, its 47 drawn colours): the game's palette nearest the face."""
     from ffta.core.arcfmt import A7Archive
-    arc = A7Archive(rom, P.PAL_ARCHIVES[1])
+    arc = A7Archive(rom, P.PAL_ARCHIVES[0])
     best = None
     for n in range(arc.count):
         colours = arc.colors(n)
         if colours is None:
             continue
+        colours = colours[1:]               # entry 0 is not drawn
         cost = sum(min(sum((a - b) ** 2 for a, b in zip(want, have))
                        for have in colours)
                    for want in art.FACE.values())

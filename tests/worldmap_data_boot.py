@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ffta import savefile
+from ffta.core.mgba import command
 from ffta.core.ppm2png import convert
 
 OUT = 'build/test/worldmap_boot'
@@ -84,7 +85,7 @@ class Game:
         if os.path.exists(ppm):
             os.remove(ppm)
         run = subprocess.run(
-            [self.recomp, 'frames', rom, '--frames', str(frames), '--input',
+            [*command(self.recomp), 'frames', rom, '--frames', str(frames), '--input',
              self.path(name + '.keys'), '--sav', self.path(name + '.run.sav'),
              '--out', ppm, *extra], capture_output=True, text=True,
             timeout=900)

@@ -6,6 +6,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
+from ffta.core.mgba import command
 from ffta.core.ppm2png import convert
 
 
@@ -26,7 +27,7 @@ def run(folder, images, jobs):
         stem = t.work(folder, tag)
         shutil.copy(save, stem + '.sav')        # the game may write to it
         p = subprocess.run(
-            [t.RECOMP, 'frames', roms[name], '--frames', str(frames),
+            [*command(t.RECOMP), 'frames', roms[name], '--frames', str(frames),
              '--input', keys, '--sav', stem + '.sav', '--out', stem + '.ppm'],
             capture_output=True, text=True, timeout=1800)
         if 'hash:' not in p.stdout:

@@ -86,7 +86,7 @@ Tests live in `tests/`; `ffta/` never imports from them. One line per suite:
 
 ```sh
 python tests/test.py all           # round trips and checks
-python tests/test.py all --boot    # also boots images in gba-recomp
+python tests/test.py all --boot    # also boots images in mGBA
 ```
 
 For the write side:
@@ -261,12 +261,12 @@ Each tool decides whether the edit fits in place or the archive must move. A
 jump typed as a number makes `scriptasm` refuse an insertion in the middle of
 that extent.
 
-To boot test, you need gba-recomp's CLI (`recomp frames`). The test suites also
-need its `--dump-at`, which release 0.4 does not have:
+To boot test, you need the mGBA libretro core in `thirdparty/mGBA/libretro/`
+(`thirdparty/README.md`); set `RECOMP` to use gba-recomp instead:
 
 ```sh
 python -m research.make_mod  "path/to/rom.gba" OUTDIR
-python tests/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav"
+python tests/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav" --recomp ffta/core/mgba.py
 ```
 
 `make_mod.py` writes one `.gba` per mechanism, including deliberately broken

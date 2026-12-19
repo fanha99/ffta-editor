@@ -21,6 +21,7 @@ sys.path.insert(0, t.ROOT)
 from ffta.scene import cutscenes as cs                                       # noqa: E402
 from ffta.scene import scriptasm as sa                                       # noqa: E402
 from ffta.core.build import RomBuilder                                 # noqa: E402
+from ffta.core.mgba import command
 
 OPENING = 0x089A5E6C
 FRAMES = (3600, 9000)
@@ -56,7 +57,7 @@ def misaligned(rom, raw, body):
 
 
 def boot(path, frames):
-    p = subprocess.run([t.RECOMP, 'frames', path, '--frames', str(frames),
+    p = subprocess.run([*command(t.RECOMP), 'frames', path, '--frames', str(frames),
                         '--demo'], capture_output=True, text=True, timeout=900)
     if 'hash:' not in p.stdout:
         return 'no frame'

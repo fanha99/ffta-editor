@@ -29,6 +29,8 @@ import sys
 import tempfile
 import zlib
 
+from ffta.core.mgba import command
+
 MAGIC = b'FFTEX000'
 SECTOR = 0x1000
 SECTORS = 16
@@ -452,7 +454,7 @@ def newgame(rom, recomp, frame):
             f.write('gba-input v1\n%d %03x\n%d 3ff\n'
                     % (frame, TRIGGER, frame + 10))
         run = subprocess.run(
-            [recomp, 'frames', gba, '--frames', str(frame + 400), '--input',
+            [*command(recomp), 'frames', gba, '--frames', str(frame + 400), '--input',
              keys, '--sav', blank, '--out', ppm],
             capture_output=True, text=True, timeout=900)
         if run.returncode or not os.path.exists(ppm):

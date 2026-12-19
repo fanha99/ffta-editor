@@ -73,8 +73,10 @@ def boot(out, folder='quest'):
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
     for i in range(6):
-        sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + 0x20,
-                      nb.ATTACK.to_bytes(2, 'little'))
+        unit = savefile.UNIT + i * savefile.UNIT_STRIDE
+        sav = wm.poke(sav, unit + 0x20, nb.ATTACK.to_bytes(2, 'little'))
+        # speed: who moves first is otherwise a matter of the dice
+        sav = wm.poke(sav, unit + 0x28, (999).to_bytes(2, 'little'))
 
     def done(d, mission):
         flag = savefile.MISSION_DONE_FLAG + mission
@@ -88,17 +90,18 @@ def boot(out, folder='quest'):
                    == item and d[savefile.ITEMS + 4 * i + 2]
                    for i in range(361))
 
-    # the new-battle run, with a longer scene, a unit picked and another way
-    # to face the enemy
+    # the new-battle run, with a longer scene and a unit picked
     base = nb.keys()
     keys = [k for k in base if k[0] < 14300]
     keys += [(f, A) for f in range(14300, 15801, 300)]
     keys += [(16450, wm.LEFT)] + [(f, A) for f in (16200, 16700, 17200, 17700)]
-    keys += [(f + 1400, k) for f, k in base if 16900 <= f < 18700]
-    keys += [(f + 2400, wm.UP if f == 19600 else k)
-             for f, k in base if f >= 18700]
+    # without the press at 18000: the first turn's menu is open by then
+    keys += [(f + 1400, k) for f, k in base
+             if 16900 <= f < nb.FIGHT and f != 18000]
+    keys += [(f + 2400, k) for f, k in base if f >= nb.FIGHT]
     keys += [(f, A) for f in range(26200, 30201, 400)]
-    first = game.peek('first', path, sav, keys, 30800)
+    first = nb.won(game, 'first', path, sav, keys, 30800, nb.FIGHT + 2400,
+                   lambda d: done(d, quest.A))
     if not t.check('the first half ends where the game can save', first):
         return
     t.check('"Bip va Na" is won from the pub', done(first, quest.A))

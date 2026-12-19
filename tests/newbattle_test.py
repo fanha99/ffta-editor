@@ -234,6 +234,21 @@ def keys():
     return out
 
 
+FIGHT = 18700                   # the first press of the one attack in keys()
+
+
+def won(game, name, path, sav, presses, at, fight, done):
+    """peek() a play-through that should win.  The attack hits half the time,
+    and the roll differs between emulators: after a miss, press everything from
+    `fight` on a little later and play again."""
+    for delay in (0, 40, 1, 13, 22, 7, 61, 80):
+        late = [(f + delay if f >= fight else f, k) for f, k in presses]
+        data = game.peek(name, path, sav, late, at)
+        if data is None or done(data):
+            break
+    return data
+
+
 # two goblins; the first, which the play-through attacks, has an id of its own
 NAMED = 40
 TWO = [dict(GOBLIN, id=NAMED), dict(GOBLIN, x=3, y=3)]
@@ -292,11 +307,19 @@ def boot(rom):
             tough = wm.poke(tough, savefile.UNIT + i * savefile.UNIT_STRIDE
                             + off, (999).to_bytes(2, 'little'))
 
+    flag = savefile.MISSION_DONE_FLAG + FIRST
+
+    def done(d):
+        return d[savefile.FLAGS + flag // 8] >> (flag % 8) & 1
+
     def play(item):
-        name, image, save, presses, at = item
+        name, image, save, presses, at, *fight = item
         path = game.path(name + '.gba')
         with open(path, 'wb') as f:
             f.write(image)
+        if fight:               # this one should win
+            return name, won(game, name, path, save, presses, at, fight[0],
+                             done)
         return name, game.peek(name, path, save, presses, at)
 
     marche = newbattle.build(rom, {'battles': [
@@ -315,24 +338,19 @@ def boot(rom):
     with ThreadPoolExecutor(4) as pool:
         ram = dict(pool.map(play, (
             ('original', rom, sav, keys(), 24000),
-            ('new', new, sav, keys(), 24000),
+            ('new', new, sav, keys(), 24000, FIGHT),
             ('window', newbattle.build(rom, {'battles': [WINDOW]})[0].result(),
-             sav, keys(), 24000),
+             sav, keys(), 24000, FIGHT),
             ('scene', with_scene(rom), sav, scene_keys(),
-             24000 + SCENE_LENGTH),
+             24000 + SCENE_LENGTH, FIGHT + SCENE_LENGTH),
             ('survive', timed, tough, survive_keys(), 26300),
             ('marche', marche, tough, alone, 31000),
             ('pair', ending(), tough, keys(), 24000),
-            ('defeat', ending(defeat=NAMED), tough, keys(), 24000),
+            ('defeat', ending(defeat=NAMED), tough, keys(), 24000, FIGHT),
             ('protect', ending(protect=NAMED), tough, keys(), 24000))))
     if not t.check('both runs end where the game can save',
                    all(d is not None for d in ram.values())):
         return
-    flag = savefile.MISSION_DONE_FLAG + FIRST
-
-    def done(d):
-        return d[savefile.FLAGS + flag // 8] >> (flag % 8) & 1
-
     money = struct.unpack_from('<I', ram['new'], savefile.MONEY)[0]
     t.check('the new mission is marked done after the battle', done(ram['new']))
     t.check('fee paid and reward received', money == 5000 - FEE + 2000, money)

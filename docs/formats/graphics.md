@@ -30,13 +30,17 @@ It is not one rectangle: the frame places each sprite (48x56 to 64x104 overall).
 | attr2 | 0-9 | first tile, in 32-byte units |
 
 Tiles are in 1D order, so an 8bpp tile advances attr2 by two. Portraits use
-palette indices `0x61`..`0x90` (48 colours); index 0 is transparent.
+palette indices `0x61`..`0x8F`; index 0 is transparent. Portrait 91 also has 13
+pixels of `0x90`, past its palette.
 
 ### Colour
 
 A palette is an 'A7' entry and must be decoded with its codebook
 (["Two archive containers"](compression.md#two-archive-containers)); 96 bytes
-out. Which portrait and palettes: special units `+0x0B..+0x0D`
+out, 48 entries loaded at palette index `0x60` (`movs r2, #0x60` at
+`0x0812B324`), so pixel `v` is entry `v - 0x60` and entry 0 is never drawn.
+The COLOR MODE option picks the archive (`func_080CB8D4`): 0, the default,
+`0x083D5A1C`; 1 `0x083D965C`; 2 `0x083DD360`. Which portrait and palettes: special units `+0x0B..+0x0D`
 ([game data](game-data.md)), jobs `+0x0D..+0x0F`.
 
 ### Writing portraits
@@ -49,7 +53,7 @@ with the original wiped: dialogue box and battle status box
 
 `ffta/gfx/portraits.py export ROM DIR` writes indexed PNGs and `import ROM DIR OUT`
 puts edited ones back. With the exported palette the pixel value is the colour
-number (0 transparent, 1..48) and nothing may be drawn outside the sprites of
+number (0 transparent, 1..47; 48 is the `0x90` pixel) and nothing may be drawn outside the sprites of
 the frame. Any other PNG of the same size gets [a palette of its own](#own-palettes).
 
 ## Unit battle sprites
@@ -109,7 +113,7 @@ the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 ### Own palettes
 
 `ffta/gfx/ownpal.py`. A sprite or portrait PNG that does not use the exported
-palette is reduced to 15 (all pictures of a set together) or 48 colours (median
+palette is reduced to 15 (all pictures of a set together) or 47 colours (median
 cut; transparency from alpha or index 0, else the top-left colour), and a new
 palette is written to all three COLOR MODE tables, so every mode shows the same
 colours. Outside a portrait's sprites, pixels are dropped with a warning.

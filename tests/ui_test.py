@@ -694,6 +694,41 @@ def more_records(qt, window, ws, errors):
     errors.clear()
 
 
+def job_pictures(qt, window, ws, errors):
+    """The pictures above a job's fields, and the list by race."""
+    window.load(ws.path)
+    window.show_table('jobs', 6)
+    table, faces = window.tables['jobs'], window.tables['portraits']
+    found = window.looks.pictures(table, 6, faces.path)
+    kinds = [(group, side) for group, side, _, _ in found]
+    t.check('a job shows its portrait, sprites and menu picture',
+            kinds == [('portrait', 'player'), ('portrait', 'enemy'),
+                      ('battle_sprite', 'player'), ('battle_sprite', 'enemy'),
+                      ('menu_sprite', 'player')], kinds)
+    t.check('the enemy has its own colours',
+            found[0][2] != found[1][2] and found[2][2] != found[3][2])
+    window.editors['edit_portrait'].click()
+    t.check('its button opens the portrait',
+            window.table.name == 'portraits'
+            and window.current == int(table.get(6, 'portrait'), 0))
+    window.show_table('jobs', 45)
+    window.grouping.setChecked(True)
+    rows = [window.list.item(r) for r in range(window.list.count())]
+    races = [window.race_of(x.data(Qt.UserRole)) for x in rows
+             if x.data(Qt.UserRole) is not None]
+    t.check('jobs group by race and the shown one stays',
+            races == sorted(races) and len(rows) > len(races)
+            and window.current == 45
+            and window.list.currentItem().data(Qt.UserRole) == 45)
+    window.search.setText('nu mou')
+    seen = [x.text() for x in rows if not x.isHidden()]
+    t.check('a heading with nothing under it is hidden',
+            seen and seen[0] == 'Nu Mou'
+            and all('(Nu Mou)' in x for x in seen[1:]), seen[:3])
+    window.search.clear()
+    window.grouping.setChecked(False)
+
+
 def main():
     w = t.work('ui', 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -843,8 +878,9 @@ def main():
     # portraits
     window.show_table('portraits', 8)
     art = window.tables['portraits']
-    t.check('portraits in the list are twice their size',
-            window.list.iconSize().height() >= 2 * 88, window.list.iconSize())
+    t.check('portraits in the list are shown at their own size',
+            88 <= window.list.iconSize().height() < 2 * 88,
+            window.list.iconSize())
     mine = t.work('ui', 'mine.png')
     same = next(i for i in art.ids() if i != 8
                 and art.get(i) != art.get(8) and not art.refusal(8, art.path(i)))
@@ -876,6 +912,7 @@ def main():
     world_page(qt, window, ws, errors)
     maps_page(qt, window, ws, errors)
     media_page(qt, window, ws, errors)
+    job_pictures(qt, window, ws, errors)
 
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
     t.check('every word is in both languages', not missing, missing)

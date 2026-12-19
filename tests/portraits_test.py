@@ -84,7 +84,7 @@ def static(rom):
     rows, pal = P.picture(rom, 0)
     y, x = next((y, x) for y, r in enumerate(rows)
                 for x, v in enumerate(r) if v)
-    rows[y][x] = rows[y][x] % 48 + 1
+    rows[y][x] = rows[y][x] % 47 + 1
     write_indexed(os.path.join(folder, 'portrait000.png'), rows, pal,
                   transparent=[0])
     image, changed = P.apply(rom, folder)
@@ -93,6 +93,17 @@ def static(rom):
     t.check('one edited pixel changes one pixel of one portrait',
             changed == [0] and got[1:] == want[1:]
             and sum(a != b for a, b in zip(got[0], want[0])) == 1)
+
+    old = os.path.dirname(t.work('portraits', 'old', 'x'))
+    path = os.path.join(old, 'portrait000.png')
+    rows, right = P.picture(rom, 0)
+    write_indexed(path, rows, [(255, 0, 255)] + P.palettes(rom, 1)[0],
+                  transparent=[0])
+    image, changed = P.apply(rom, old)
+    t.check('a PNG with the old palette imports unchanged',
+            image == rom and not changed, changed)
+    P.upgrade(rom, old)
+    t.check('and is given the right one', read_indexed(path) == (rows, right))
 
     rows, pal = P.picture(rom, 0)
     t.check('a colour number past the palette is refused',

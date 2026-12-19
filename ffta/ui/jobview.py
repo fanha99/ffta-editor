@@ -1,0 +1,161 @@
+"""The pictures of a job, above its fields: the portrait and battle sprite as
+player and as enemy, and the small picture of the menus.  Display only."""
+import csv
+import os
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
+                               QPushButton, QWidget)
+
+from ffta.core.arcfmt import BASE, A7Archive
+from ffta.gfx import portraits, spritewrite
+from ffta.gfx import sprites as sp
+from ffta.gfx.screens_gba import read_indexed
+from ffta.ui.art import zoomed
+
+SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
+SMALL_SIZE = 4, 5
+SIGNS = 52                  # from here on they are signs, not people
+
+
+def image(rows, colours):
+    """A QImage of colour numbers; 0, or one past the colours, is clear."""
+    out = QImage(len(rows[0]), len(rows), QImage.Format_ARGB32)
+    out.fill(0)
+    for y, row in enumerate(rows):
+        for x, v in enumerate(row):
+            if 0 < v < len(colours):
+                r, g, b = colours[v][:3]
+                out.setPixel(x, y, 0xFF000000 | r << 16 | g << 8 | b)
+    return out
+
+
+class Looks:
+    def __init__(self, workspace):
+        self.ws = workspace
+        rom = self.rom = workspace.rom
+        self.jobs = portraits.job_records(rom)
+        self.default = portraits.palettes(rom)      # what the PNGs carry
+        self.faces = A7Archive(rom, portraits.PAL_ARCHIVES[0])
+        self.units = sp.bases(rom)['palettes']
+        self.icons = sp.u32(rom, spritewrite.ICON_PTRS[0])
+        self.small = A7Archive(rom, SMALL)
+        self.sets = len(sp.sprite_sets(rom, sp.bases(rom)))
+
+    def portrait(self, path, number, entry):
+        """The portrait PNG at `path` in the job's palette `entry`.  A picture
+        with colours of its own is shown as it is."""
+        rows, colours = read_indexed(path)
+        usual = self.default.get(number)
+        if usual is not None and [tuple(c) for c in colours] \
+                == portraits.png_palette(usual) and entry < self.faces.count:
+            colours = portraits.png_palette(self.faces.colors(entry))
+        return image(rows, colours)
+
+    def standing(self, number, palette):
+        """The first picture of sprite set `number`, from the workspace."""
+        folder = self.ws.at('sprites/%03d' % number)
+        sheet = os.path.join(folder, spritewrite.SHEET)
+        if not os.path.isfile(sheet):
+            return None
+        with open(sheet, encoding='utf-8-sig', newline='') as f:
+            name = next((r['picture'] for r in csv.DictReader(f, delimiter='\t')
+                         if r.get('picture', '-') != '-'), None)
+        if not name or not os.path.isfile(os.path.join(folder, name)):
+            return None
+        rows = read_indexed(os.path.join(folder, name))[0]
+        return image(rows, sp.palette(self.rom, self.units, palette))
+
+    def menu(self, number, palette):
+        """The small picture of the menus; None for a set the game lacks."""
+        if number >= self.sets:
+            return None
+        entry = self.rom[self.icons - BASE + 2 * number]
+        # entry 0 is the soldier's, and what a set without a picture names
+        if entry >= min(SIGNS, self.small.count) \
+                or entry == 0 and number != self.jobs[2]['sprite']:
+            return None
+        data = self.small.decode(entry)
+        wide, high = SMALL_SIZE
+        if len(data) != wide * high * 32:
+            return None
+        rows = [[0] * (wide * 8) for _ in range(high * 8)]
+        for k in range(wide * high):
+            for p in range(64):
+                byte = data[k * 32 + p // 2]
+                rows[k // wide * 8 + p // 8][k % wide * 8 + p % 8] = \
+                    byte >> 4 if p & 1 else byte & 15
+        return image(rows, sp.palette(self.rom, self.units, palette))
+
+    def pictures(self, table, i, portrait_path):
+        """[(group, side, QImage, zoom)] of job i as the table has it now."""
+        source = table.source_of(i) if hasattr(table, 'source_of') else i
+        if source is None or source >= len(self.jobs):
+            return []
+        record = self.jobs[source]
+        try:
+            sprite = int(table.get(i, 'sprite'), 0)
+            face = int(table.get(i, 'portrait'), 0)
+        except ValueError:
+            return []
+        if sprite == 0xFFFF:            # a blank job
+            return []
+        player = record['sprite_palette'] & 15
+        enemy = record['sprite_palette'] >> 4
+        found = []
+        path = portrait_path(face) if 0 <= face < 103 else None
+        if path and os.path.isfile(path):
+            for side, key in (('player', 'palette_a'), ('enemy', 'palette_b')):
+                found.append(('portrait', side, self.portrait(
+                    path, face, record[key]), 1))
+        for side, palette in (('player', player), ('enemy', enemy)):
+            if palette <= 2:
+                picture = self.standing(sprite, palette)
+                if picture:
+                    found.append(('battle_sprite', side, picture, 2))
+        if player <= 2:
+            picture = self.menu(sprite, player)
+            if picture:
+                found.append(('menu_sprite', 'player', picture, 2))
+        return found
+
+    def widget(self, window, table, i):
+        """The row of pictures for the job form."""
+        tr = window.tr_
+        faces = window.tables['portraits']
+        box = QWidget()
+        line = QHBoxLayout(box)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(24)
+        groups = {}
+        found = self.pictures(table, i, faces.path)
+        tallest = max((p.height() * zoom for _, _, p, zoom in found),
+                      default=0)
+        for group, side, picture, zoom in found:
+            if group not in groups:
+                grid = groups[group] = QGridLayout()
+                grid.addWidget(QLabel('<b>%s</b>' % tr(group)), 0, 0, 1, 2)
+                grid.setRowStretch(4, 1)
+                line.addLayout(grid)
+            grid = groups[group]
+            column = 1 if side == 'enemy' else 0
+            shown = QLabel()
+            if zoom > 1:
+                picture = zoomed(picture)
+            shown.setPixmap(QPixmap.fromImage(picture))
+            shown.setToolTip(tr('click_copies'))
+            shown.mousePressEvent = lambda _, p=picture: \
+                QApplication.clipboard().setImage(p)
+            grid.setRowMinimumHeight(1, tallest)
+            grid.addWidget(shown, 1, column, Qt.AlignBottom)
+            grid.addWidget(QLabel(tr(side)), 2, column)
+        if 'portrait' in groups:
+            face = int(table.get(i, 'portrait'), 0)
+            button = QPushButton(tr('edit_portrait'))
+            button.clicked.connect(
+                lambda *_: window.show_table('portraits', face))
+            groups['portrait'].addWidget(button, 3, 0, 1, 2)
+            window.editors['edit_portrait'] = button
+        line.addStretch()
+        return box

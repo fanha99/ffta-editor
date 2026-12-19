@@ -10,7 +10,8 @@ from PySide6.QtCore import QSettings, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
                            QKeySequence, QPixmap, QUndoCommand, QUndoStack)
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
+    QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit,
     QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
@@ -26,6 +27,7 @@ from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
 from ffta.ui.data import FILES, GROWS, Table, users
 from ffta.ui.i18n import words
+from ffta.ui.jobview import Looks
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
 from ffta.ui.mediapage import MediaPage
@@ -282,6 +284,10 @@ class Window(QMainWindow):
         column.addWidget(self.adders)
         column.addWidget(self.search)
         column.addWidget(self.list)
+        self.grouping = QCheckBox(tr('group_race'))
+        self.grouping.setChecked(self.setting('group_race') == 'yes')
+        self.grouping.toggled.connect(self.group_jobs)
+        column.addWidget(self.grouping)
 
         self.form = QScrollArea(widgetResizable=True)
 
@@ -342,11 +348,13 @@ class Window(QMainWindow):
             tables['specials'].upto = lambda: max(tables['jobs'].ids())
             icons = item_icons(ws.rom)
             animations = Animations(ws)
+            looks = Looks(ws)
         except (Exception, SystemExit) as e:
             self.fail(str(e))
             return False
         self.ws, self.tables, self.table, self.current = ws, tables, None, None
         self.item_icons, self.animations = icons, animations
+        self.looks = looks
         self.undo.clear()
         self.remember('workspace', ws.path)
         self.build()
@@ -478,11 +486,10 @@ class Window(QMainWindow):
 
     def play(self):
         def build():
-            return workspace.emulator(), workspace.write_build(self.ws)
+            return workspace.emulator(workspace.write_build(self.ws))
 
-        def then(result):
-            subprocess.Popen([result[0], 'play', result[1]],
-                             cwd=os.path.dirname(result[1]))
+        def then(command):
+            subprocess.Popen(command, cwd=os.path.dirname(command[-1]))
         self.run(build, then)
 
     def tell(self, text):
@@ -513,10 +520,22 @@ class Window(QMainWindow):
         size = QSize(16, 16) * ZOOM        # an item icon
         if name == 'portraits':
             for i in ids:
-                size = size.expandedTo(QPixmap(self.table.path(i)).size() * ZOOM)
+                size = size.expandedTo(QPixmap(self.table.path(i)).size())
         self.list.setIconSize(size)
-        for i in ids:
+        self.grouping.setVisible(name == 'jobs')
+        self.shown = self.arranged(name)
+        for i in self.shown:
             item = QListWidgetItem()
+            if isinstance(i, tuple):        # a heading, not to be picked
+                first = self.tables['jobs'].get(
+                    next(k for k in ids if self.race_of(k) == i[0]), 'name')
+                item.setText(RACES[i[0]].title() if i[0] in RACES
+                             else '%s %d · %s' % (self.tr_('race'), i[0],
+                                                  first))
+                item.setFlags(Qt.NoItemFlags)
+                item.setBackground(self.palette().alternateBase())
+                self.list.addItem(item)
+                continue
             item.setData(Qt.UserRole, i)
             self.label_row(item, i)
             if name == 'items':
@@ -540,9 +559,31 @@ class Window(QMainWindow):
                      'worldmap': 0,
                      'sprites': ''}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
-        self.list.setCurrentRow(ids.index(row))
+        self.list.setCurrentRow(self.shown.index(row))
         self.filter()
         self.count()
+
+    def group_jobs(self, on):
+        self.remember('group_race', 'yes' if on else 'no')
+        if self.table and self.table.name == 'jobs':
+            self.flush()
+            self.show_table('jobs', self.current)
+
+    def race_of(self, i):
+        return self.number(self.tables['jobs'].get(i, 'race')) or 0
+
+    def arranged(self, name):
+        """The list as shown: record ids, and (race,) where a heading goes."""
+        ids = self.tables[name].ids()
+        if name != 'jobs' or not self.grouping.isChecked():
+            return ids
+        out, race = [], None
+        for i in sorted(ids, key=lambda i: (self.race_of(i), i)):
+            if self.race_of(i) != race:
+                race = self.race_of(i)
+                out.append((race,))
+            out.append(i)
+        return out
 
     def count(self):
         if self.table.name in ('quests', 'scenes'):
@@ -634,9 +675,18 @@ class Window(QMainWindow):
 
     def filter(self):
         wanted = self.search.text().lower()
+        heading, found = None, False
         for row in range(self.list.count()):
             item = self.list.item(row)
+            if item.data(Qt.UserRole) is None:
+                if heading:
+                    heading.setHidden(not found)
+                heading, found = item, False
+                continue
             item.setHidden(wanted not in item.data(Qt.UserRole + 1))
+            found = found or not item.isHidden()
+        if heading:
+            heading.setHidden(not found)
 
     def row_picked(self, item, _=None):
         if item:
@@ -679,6 +729,8 @@ class Window(QMainWindow):
         top.addWidget(heading)
         top.addStretch()
         column.addLayout(top)
+        if table.name == 'jobs':
+            column.addWidget(self.looks.widget(self, table, i))
         tabs = QTabWidget()
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
@@ -792,8 +844,8 @@ class Window(QMainWindow):
                     picture = QPixmap(icon)
                     icon = None
                     if not picture.isNull():
-                        icon = QIcon(zoomed(picture))
-                        size = size.expandedTo(picture.size() * ZOOM)
+                        icon = QIcon(picture)
+                        size = size.expandedTo(picture.size())
                 elif icon is not None:
                     size = size.expandedTo(QSize(16, 16) * ZOOM)
                 if not size.isEmpty():
@@ -883,6 +935,9 @@ class Window(QMainWindow):
     def after_edit(self, table, i):
         """Show one changed record again, wherever the window is now."""
         if table is not self.table:
+            self.show_table(table.name, i)
+            return
+        if self.arranged(table.name) != self.shown:     # another race now
             self.show_table(table.name, i)
             return
         if getattr(table, 'shared', False):

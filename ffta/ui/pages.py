@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
 from ffta.gfx import portraits
 from ffta.strings import dialogue
 from ffta.strings import textcodec as tc
-from ffta.ui.art import zoomed
 
 # the codes that close a message; the window keeps them out of the editor
 TAIL = re.compile(r'(?:@a|@c|@0|@p)*$')
@@ -191,6 +190,8 @@ class Portraits:
         self.rom = workspace.rom
         self.folder = workspace.at('portraits')
         self.source = os.path.join(workspace.original, 'portraits')
+        for folder in (self.folder, self.source):
+            portraits.upgrade(self.rom, folder)
         self.original = {i: {'png': self._bytes(self.source, i)}
                          for i in range(self.COUNT)}
         self.load()
@@ -276,7 +277,7 @@ class Portraits:
         return str(i)
 
     def icon(self, i):
-        return QIcon(zoomed(QPixmap(self.path(i))))
+        return QIcon(QPixmap(self.path(i)))
 
     def choose(self, window, i):
         path = QFileDialog.getOpenFileName(window, window.tr_('replace'), '',
@@ -311,7 +312,7 @@ class Portraits:
             side = QVBoxLayout()
             side.addWidget(QLabel(title))
             picture = QLabel()
-            picture.setPixmap(zoomed(QPixmap(path)))
+            picture.setPixmap(QPixmap(path))
             side.addWidget(picture)
             side.addStretch()
             pictures.addLayout(side)

@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ffta.battle import battles as R
+from ffta.core.mgba import command
 from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
 from ffta.core.ppm2png import convert
 
@@ -123,7 +124,7 @@ def main():
         extra = (['--dump-at', ','.join(map(str, marks[:-1]))]
                  if marks[:-1] else [])
         run = subprocess.run(
-            [a.recomp, 'frames', roms[name], '--frames', str(marks[-1]),
+            [*command(a.recomp), 'frames', roms[name], '--frames', str(marks[-1]),
              '--input', script, '--sav', sav, '--out', out, *extra],
             capture_output=True, text=True, timeout=1800)
         if run.returncode or not os.path.exists(out):
