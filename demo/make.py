@@ -2,7 +2,7 @@
 """A test image where New Game goes straight to a new map and a short talk
 between two new characters, after which the two stay in the garden.
 
-    python demo/make.py <rom> <out.gba | out.bps> [art folder]
+    python demo/make.py <out.gba | out.bps> [art folder]
 
 The art folder (default build/demo/art) is filled with the PNGs that are not
 there yet; edit or replace them and run again:
@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 import art
+from ffta.core.rompath import take_rom
 from ffta.strings import dialogue
 from ffta.field import mapdata
 from ffta.field import picmap
@@ -180,11 +181,12 @@ def build(rom, folder):
 
 
 def main(argv):
-    if len(argv) not in (2, 3):
+    rom_path, argv = take_rom(argv)
+    if len(argv) not in (1, 2):
         print(__doc__)
         return 2
-    rom_path, out = argv[:2]
-    folder = argv[2] if len(argv) > 2 else os.path.join('build', 'demo', 'art')
+    out = argv[0]
+    folder = argv[1] if len(argv) > 1 else os.path.join('build', 'demo', 'art')
     if os.path.exists(out) and os.path.samefile(out, rom_path):
         raise SystemExit('refusing to write over the ROM')
     with open(rom_path, 'rb') as f:

@@ -45,30 +45,48 @@ BATTLE = [
 
 
 def add(builder, script_lines, texts, edits=None):
-    rom = builder.src
-    lines = [struct.pack('<H', dialogue.TEXT_FLAGS)
-             + dialogue.encode(t if t.endswith(END) else t + END, False)
-             for t in texts]
-    if len(lines) >= 0xF0:
-        raise ValueError('a scene holds at most 239 lines')
-    source = '\n'.join(script_lines).format(*range(len(lines)))
-    script = scriptasm.loads(source, scriptasm.lengths(rom))
+    return add_all(builder, [(script_lines, texts)], edits)[0]
 
+
+def add_all(builder, scenes, edits=None):
+    """[(script_lines, texts)] -> their event ids.  All scenes go in one
+    call: they share one bank of at most 239 lines."""
+    rom = builder.src
+    lines, scripts = [], []
+    for script_lines, texts in scenes:
+        first = len(lines)
+        lines += [struct.pack('<H', dialogue.TEXT_FLAGS)
+                  + dialogue.encode(t if t.endswith(END) else t + END, False)
+                  for t in texts]
+        source = '\n'.join(script_lines).format(*range(first, len(lines)))
+        scripts.append(scriptasm.loads(source, scriptasm.lengths(rom)))
+    if len(lines) >= 0xF0:
+        raise ValueError('the new scenes hold at most 239 lines')
+
+    # the archive as it is now: an earlier step may have edited or moved it
+    now = bytes(builder.buf)
+    shipped, literal = RELOCATABLE['cutscenes']
+    base = builder.u32(literal)
+    end = cs.ARCHIVE_END
+    if base != shipped:
+        end = base + next(e[3] for e in reversed(builder.log)
+                          if e[:2] == ('archive', 'cutscenes'))
     groups = []
-    seen = {(g, s): a for g, s, a in cs.slots(rom)}
-    raw = {r['addr']: r['bytes'] for r in cs.raw_scripts(rom)}
-    for group in range(1, len(cs.groups(rom)) + 1):
+    seen = {(g, s): a for g, s, a in cs.slots(now, base)}
+    raw = {r['addr']: r['bytes'] for r in cs.raw_scripts(now, base, end)}
+    for group in range(1, len(cs.groups(now, base)) + 1):
         groups.append([raw[a] for (g, _), a in sorted(seen.items())
                        if g == group])
     index = len(groups[GROUP - 1])
-    groups[GROUP - 1].append(script)
-    builder.rebuild_two_level('cutscenes', groups, width=4)
+    groups[GROUP - 1] += scripts
+    builder.rebuild_two_level('cutscenes', groups, width=4, expect=base)
 
     builder.rebuild_dialogue(edits, new_banks={BANK: lines})
 
-    base, literal = RELOCATABLE['events']
-    table = rom[base - B:base - B + 4 * EVENT_COUNT]
-    table += bytes([GROUP, index, BANK, 0])
-    builder.repoint(literal, builder.alloc(table, align=4), expect=base)
-    builder.event_count = EVENT_COUNT + 1
-    return EVENT_COUNT
+    at, literal = RELOCATABLE['events']
+    table = bytearray(rom[at - B:at - B + 4 * EVENT_COUNT])
+    for n in range(len(scripts)):
+        table += bytes([GROUP, index + n, BANK, 0])
+    builder.repoint(literal, builder.alloc(bytes(table), align=4), expect=at)
+    builder.event_count = EVENT_COUNT + len(scripts)
+    return [EVENT_COUNT + n for n in range(len(scripts))]

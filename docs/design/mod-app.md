@@ -1,7 +1,7 @@
 # Phần mềm mod: cấu trúc và cách chạy
 
 Bản thảo để trao đổi, 2026-12-19. **Đã có:** workspace, extract, theo dõi thay
-đổi, build ([workspace.md](../workspace.md)). **Chưa có:** `.fftamod`, UI.
+đổi, build, `.fftamod` ([workspace.md](../workspace.md#fftamod)). **Chưa có:** UI.
 
 ## 1. Ba loại file
 
@@ -108,9 +108,8 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 
 | Loại | Lưu gì |
 |---|---|
-| TSV | chỉ dòng đã đổi, chỉ cột `id` và cột đã đổi |
-| `dialogue.txt` | chỉ câu đã đổi |
-| `scripts.txt` | cả khối script nào có đổi |
+| TSV | chỉ dòng đã đổi hoặc thêm (đủ cột) |
+| `dialogue.txt`, `scripts.txt` | cả khối nào có đổi |
 | PNG | cả ảnh nào có đổi |
 | map, sprite, mission, nhạc | nguyên thư mục hoặc file (là nội dung thêm mới) |
 
@@ -119,14 +118,14 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 ```json
 {"format": 1, "name": "My Campaign", "version": "0.1", "author": "",
  "rom_sha1": "4ac05441f4de70a4ec3dd932116346c61b8783d9",
- "encounter_maps": {"30": 163}}
+ "campaign": {"encounter_maps": {"30": 163}}, "removed": []}
 ```
 
 - **Mở** `.fftamod`: extract mới từ ROM, chép đè phần trong file lên, rồi xoá
   các file ghi trong `removed`.
 - **File bị xoá:** lúc save, so danh sách file của bản gốc với workspace; file
   thiếu được ghi vào `removed` trong `mod.json`. Build vẫn dùng bản trong ROM.
-- **Save**: extract một bản sạch vào thư mục tạm, so với workspace, ghi phần khác.
+- **Save**: so với bản gốc giữ trong `.ffta/original`, ghi phần khác.
 - Khối script và ảnh đã sửa vẫn mang một phần dữ liệu gốc của game. Ít hơn nhiều
   so với full dump, nhưng không phải bằng không.
 
@@ -144,7 +143,6 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 
 | Việc | Ghi chú |
 |---|---|
-| Save và load `.fftamod` | so từng loại file theo bảng ở mục 4 |
 | UI | |
 | BPS writer dùng lệnh copy từ ROM gốc | để patch mang ít dữ liệu gốc |
 | Đóng gói thành một file chạy | người dùng không phải cài Python |

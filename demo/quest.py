@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A test quest that writes back everything the tools can write.
 
-    python demo/quest.py <rom> <out.ips | out.bps | out.gba> [work folder]
+    python demo/quest.py <out.ips | out.bps | out.gba> [work folder]
 
 The quest, both halves from the pub in any town:
 
@@ -27,6 +27,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 
+from ffta.core.rompath import take_rom
 from ffta.battle import ai
 import art
 from ffta.sound import audio
@@ -120,6 +121,17 @@ def add_ui_names(b, texts):
     return list(range(count, count + len(texts)))
 
 
+def face_picture(rom, folder, who, face, draw):
+    """(palette of the game, colour numbers) of a character's new portrait."""
+    _, (w, h) = P.pixels(rom, face)
+    palette_index, colours = make.character_palette(rom, face)
+    rows = [[0 if v is None else 1 + make.nearest(colours, art.FACE[v])
+             for v in line] for line in draw(w, h)]
+    shown = read_indexed(make.picture(folder, who.lower() + '_face', rows,
+                                      [(0, 0, 0)] + colours))[0]
+    return palette_index, shown
+
+
 def characters(b, rom, folder):
     """Two new special units with their own sprites and portraits."""
     unit_pal = sp.palette(rom, sp.bases(rom)['palettes'], 0)
@@ -133,12 +145,8 @@ def characters(b, rom, folder):
                 for k, rows in enumerate(art.sprites(design))]
         spritewrite.new_set(b, sprite_set, make.DONOR, four)
 
-        where, (w, h) = P.pixels(rom, face)
-        palette_index, colours = make.character_palette(rom, face)
-        rows = [[0 if v is None else 1 + make.nearest(colours, art.FACE[v])
-                 for v in line] for line in draw(w, h)]
-        shown = read_indexed(make.picture(folder, who.lower() + '_face', rows,
-                                          [(0, 0, 0)] + colours))[0]
+        where = P.pixels(rom, face)[0]
+        palette_index, shown = face_picture(rom, folder, who, face, draw)
         tiles = bytearray(len(P.portrait_tiles(rom, frames, face)[0]))
         for x, y, off in where:
             if shown[y][x]:
@@ -285,11 +293,12 @@ def extras(b, rom, folder):
     return plan['arc']
 
 
-def missions(b, map_id, event):
+def battles(map_id, event):
+    """The newbattle.py spec of the two missions."""
     offer = dict(rank=1, month=0, days_listed=0, days_limit=0, fee=200,
                  recruit_pool=0, reward_item2=0, reward_card1=255,
                  reward_card2=255, wait_after_win=0, wait_after_loss=0)
-    return newbattle.add(b, {
+    return {
         'battles': [{
             'name': 'Bip va Na', 'id': A, 'event': event,
             'description': 'Hai nguoi la dang doi@no khu vuon sau pho.',
@@ -307,7 +316,11 @@ def missions(b, map_id, event):
                             need_skill=0, need_job=0, fail_job=0, fail_item=0,
                             done_mode=1, done_amount=1, dispatch_score=1,
                             flags=0x10),
-        }]})
+        }]}
+
+
+def missions(b, map_id, event):
+    return newbattle.add(b, battles(map_id, event))
 
 
 def build(rom, folder):
@@ -338,11 +351,12 @@ def build(rom, folder):
 
 
 def main(argv):
-    if len(argv) not in (2, 3):
+    rom_path, argv = take_rom(argv)
+    if len(argv) not in (1, 2):
         print(__doc__)
         return 2
-    rom_path, out = argv[:2]
-    folder = argv[2] if len(argv) > 2 else os.path.join('build', 'quest')
+    out = argv[0]
+    folder = argv[1] if len(argv) > 1 else os.path.join('build', 'quest')
     ext = out.lower().rsplit('.', 1)[-1]
     if ext not in ('ips', 'bps', 'gba'):
         raise SystemExit('the output must be .ips, .bps or .gba')

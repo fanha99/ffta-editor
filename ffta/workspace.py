@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """A mod workspace: every editable asset in one folder, built back into a ROM.
 
-    python -m ffta.workspace create <rom> DIR   extract everything into DIR
+    python -m ffta.workspace create DIR   extract everything into DIR
     python -m ffta.workspace status DIR         what was edited, added, removed
     python -m ffta.workspace diff DIR [FILE]    the edited cells and lines
     python -m ffta.workspace restore DIR FILE   bring back the ROM's version
     python -m ffta.workspace check DIR          build in memory, report errors
     python -m ffta.workspace build DIR          DIR/build/mod.gba, .bps, .ips
     python -m ffta.workspace play DIR           build, then run in the emulator
+    python -m ffta.workspace save DIR [FILE]    the edits only, as a .fftamod
+    python -m ffta.workspace open FILE DIR      a new workspace from a .fftamod
 
 Edit the files with any program: what changed is found by comparing each file
 with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file that
-is missing means "no change".  `--rom PATH` names the ROM if DIR was made on
-another machine.  Folder layout: docs/workspace.md.
+is missing means "no change".  `--rom PATH` names a ROM other than
+rom/Final Fantasy Tactics Advance (USA).gba (FFTA_ROM does the same).  Folder layout: docs/workspace.md.
 """
 import contextlib
 import csv
@@ -25,12 +27,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 
-from ffta import campaign
+from ffta import campaign, modfile
+from ffta.core.rompath import MISSING, default_rom
 from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta.core.build import RomBuilder
 from ffta.field import mapdata
-from ffta.gamedata import stats, worldmap
+from ffta.gamedata import learn, names, stats, worldmap
 from ffta.gfx import portraits, screens_export, spells, sprites, spritewrite
 from ffta.scene import scriptasm
 from ffta.sound import midisong
@@ -43,11 +47,12 @@ FORMAT = 1
 WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'spells': 'spells', 'battles': 'battles', 'units': 'units/units.tsv',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
+         'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens'}
 # extracted for reference: nothing reads them back
 READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json')
 # keys of mod.json "campaign", passed to the build as they are
-EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens')
+EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
 
 def _pinned(rom):
@@ -95,6 +100,8 @@ def _extract(rom, out):
 
     for label, step in (
             ('data tables', lambda: stats.dump(rom, folder('stats'))),
+            ('names', lambda: names.dump(rom, folder('names'))),
+            ('learn lists', lambda: learn.dump(rom, sub('learn.tsv'))),
             ('laws', lambda: laws.dump(rom, folder('laws'))),
             ('world map', lambda: worldmap.dump_tables(rom, folder('world'))),
             ('battle tables', lambda: battles.dump(rom, folder('battles'))),
@@ -151,9 +158,11 @@ class Workspace:
             path = self._rom_path or os.environ.get('FFTA_ROM')
             if not path and os.path.exists(note):
                 with open(note, encoding='utf-8') as f:
-                    path = f.read().strip()
-            if not path or not os.path.isfile(path):
-                raise SystemExit('ROM not found: give --rom PATH')
+                    noted = f.read().strip()
+                path = noted if os.path.isfile(noted) else None
+            path = path or default_rom()
+            if not os.path.isfile(path):
+                raise SystemExit('ROM not found at %s: %s' % (path, MISSING))
             with open(path, 'rb') as f:
                 self._rom = f.read()
             _pinned(self._rom)
@@ -187,6 +196,8 @@ class Workspace:
         own = [row.get('dir') for row in
                self.mod.get('campaign', {}).get('sprites', [])]
         return (rel == 'new_battles.json' or rel.endswith('.md')
+                or len(parts) == 2 and parts[0] == 'scenes'
+                and parts[1].endswith('.json')
                 or len(parts) == 3 and parts[0] == 'maps'
                 and parts[1].startswith('new')
                 or any(d and rel.startswith(d.rstrip('/') + '/') for d in own)
@@ -230,6 +241,10 @@ class Workspace:
                  if r.startswith('music/') and r.endswith('.mid')}
         if songs:
             project['music'] = songs
+        scenes = [self.at(r) for r in changed
+                  if r.startswith('scenes/') and r.endswith('.json')]
+        if scenes:
+            project['scenes'] = scenes
         if 'new_battles.json' in changed:
             project['new_battles'] = self.at('new_battles.json')
         extra = self.mod.get('campaign', {})
@@ -248,9 +263,17 @@ class Workspace:
                 b, done = campaign.build(self.rom, project, self.path)
             except (Exception, SystemExit) as first:
                 errors = []
+                # each step alone, with what it cannot do without
+                needs = {'music': ('music_voices',),
+                         'new_battles': ('maps', 'scenes')}
                 for key, value in project.items():
+                    if key == 'music_voices':
+                        continue
+                    alone = {key: value}
+                    alone.update({k: project[k] for k in needs.get(key, ())
+                                  if k in project})
                     try:
-                        campaign.build(self.rom, {key: value}, self.path)
+                        campaign.build(self.rom, alone, self.path)
                     except (Exception, SystemExit) as e:
                         errors.append('%s: %s' % (key, _why(e)))
                 errors = errors or [_why(first)]
@@ -362,6 +385,30 @@ def warn(ws, b, status):
         print('warning: ' + actors.describe(problem))
 
 
+def save(ws, out=None):
+    out = out or ws.at('build/%s.fftamod' % os.path.basename(ws.path))
+    files, status = modfile.save(ws, out)
+    for kind in ('unknown', 'readonly'):
+        for name in status[kind]:
+            print('warning: %s is not saved (%s)' % (name, kind))
+    print('%d file(s) -> %s (%d bytes)'
+          % (len(files), out, os.path.getsize(out)))
+
+
+def open_mod(mod_path, out, rom_path):
+    rom_path = rom_path or default_rom()
+    if not os.path.isfile(rom_path):
+        raise SystemExit('ROM not found at %s: %s' % (rom_path, MISSING))
+    try:
+        with zipfile.ZipFile(mod_path) as z:
+            modfile.read_mod(z)             # refuse before extracting
+            create(rom_path, out)
+            count = len(modfile.overlay(z, out))
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError) as e:
+        raise SystemExit('%s: %s' % (mod_path, e))
+    print('%d file(s) from %s put over it' % (count, mod_path))
+
+
 def emulator():
     exe = os.environ.get('RECOMP')
     if exe:
@@ -383,14 +430,21 @@ def main(argv):
         i = argv.index('--rom')
         rom_path = argv[i + 1]
         del argv[i:i + 2]
-    takes = {'create': (3,), 'status': (2,), 'diff': (2, 3), 'restore': (3,),
-             'check': (2,), 'build': (2,), 'play': (2,)}
+    takes = {'create': (2, 3), 'status': (2,), 'diff': (2, 3), 'restore': (3,),
+             'check': (2,), 'build': (2,), 'play': (2,), 'save': (2, 3),
+             'open': (3,)}
     if not argv or len(argv) not in takes.get(argv[0], ()):
         print(__doc__)
         return 2
     command = argv[0]
     if command == 'create':
-        create(argv[1], argv[2])
+        source = argv[1] if len(argv) == 3 else rom_path or default_rom()
+        if not os.path.isfile(source):
+            raise SystemExit('ROM not found at %s: %s' % (source, MISSING))
+        create(source, argv[-1])
+        return 0
+    if command == 'open':
+        open_mod(argv[1], argv[2], rom_path)
         return 0
     ws = Workspace(argv[1], rom_path)
     if command == 'status':
@@ -405,6 +459,8 @@ def main(argv):
         print('ok: %s' % (', '.join(k for k, _ in done) or 'no changes'))
     elif command == 'build':
         write_build(ws)
+    elif command == 'save':
+        save(ws, argv[2] if len(argv) == 3 else None)
     else:
         exe = emulator()
         return subprocess.call([exe, 'play', write_build(ws)])

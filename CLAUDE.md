@@ -19,8 +19,10 @@ State of the project: @docs/status.md
 
 ## Rules
 
-- ROM: USA only, SHA-1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`. Tests take its
-  path from `FFTA_ROM` (default in `tests/testlib.py`). Tools never write to it.
+- ROM: USA only, SHA-1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`, copied to
+  `rom/Final Fantasy Tactics Advance (USA).gba` (never committed). Build tools
+  and tests read it there unless `FFTA_ROM` or `--rom` says otherwise
+  (`ffta/core/rompath.py`). Tools never write to it.
 - `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
 - After changing `ffta/`, `research/` or `tests/`, run the suite (`ffta-test` skill).
 - Keep docs short: reference facts and open unknowns. No account of failed

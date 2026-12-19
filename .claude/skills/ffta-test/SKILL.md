@@ -34,6 +34,7 @@ python tests/test.py all [--boot]
 | `picture` | sprite writing, picture to map, the demo image; with `--boot`, its scene on screen and a battle on a picture map (5 min) |
 | `specials` | the special-unit sheet, a unit past the last record; with `--boot`, it is drawn (1 min) |
 | `music` | MIDI into a song slot; with `--boot`, the game's player is at it (1 min) |
+| `fftamod` | the test quest saved as a `.fftamod`, opened and built; with `--boot`, both missions played (5 min) |
 | `progress` | places, flags and finished missions written into a save; with `--boot`, loaded (1 min) |
 
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
@@ -42,8 +43,8 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 - Run after an edit: the suite for that tool, without `--boot`.
 - `--boot` (about 1 to 3 minutes per suite): when the write path or the offsets
   changed. Frames are compared by hash; PNGs are under `build/test/`.
-- ROM and emulator paths: `FFTA_ROM` and `RECOMP` override the defaults in
-  `tests/testlib.py`.
+- The ROM is the copy in `rom/`; `FFTA_ROM` overrides it. `RECOMP` overrides
+  the emulator path in `tests/testlib.py`.
 - `tests/boot_test.py` compares `make_mod.py` images against the original; it is
   not a suite (see README).
 

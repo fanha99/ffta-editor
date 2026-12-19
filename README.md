@@ -14,7 +14,10 @@ reads a ROM you supply; no game data is included.
 - Python 3.8+ - **standard library only** for extraction (the PNG writer is
   ours; Pillow is not needed)
 - A Final Fantasy Tactics Advance (USA) ROM you dumped yourself, SHA-1
-  `4ac05441f4de70a4ec3dd932116346c61b8783d9` (16 MiB, `AFXE`, version 0)
+  `4ac05441f4de70a4ec3dd932116346c61b8783d9` (16 MiB, `AFXE`, version 0),
+  copied to `rom/Final Fantasy Tactics Advance (USA).gba`. The workspace, the
+  campaign builder, the demos and the tests read it there (`FFTA_ROM` or
+  `--rom PATH` name another); the other tools take its path as an argument
 
 Every address in this repo was derived against that exact image. Against any
 other revision the offsets point at the wrong bytes, so `extract_all.py` checks
@@ -101,7 +104,7 @@ routine handles what.
 ### A mod as one folder
 
 ```sh
-python -m ffta.workspace create <rom> projects/MyMod
+python -m ffta.workspace create projects/MyMod
 # edit any file with any program
 python -m ffta.workspace status projects/MyMod
 python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
@@ -164,7 +167,7 @@ campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
 ### Building a campaign
 
 ```sh
-python -m ffta.campaign "rom.gba" campaign.json out.gba     # or .bps, .ips
+python -m ffta.campaign campaign.json out.gba               # or .bps, .ips
 ```
 
 ```json
@@ -201,8 +204,9 @@ python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom
 ### A test scene of your own
 
 ```sh
-python demo/make.py "rom.gba" build/demo/demo.gba     # or .bps
-python demo/quest.py "rom.gba" build/quest/quest.ips  # a two-part quest, see its docstring
+python demo/make.py build/demo/demo.gba               # or .bps
+python demo/quest.py build/quest/quest.ips            # a two-part quest, see its docstring
+python demo/quest_mod.py                              # the same quest as a .fftamod
 ```
 
 New Game goes straight to a new garden map, where two new characters (Bip and

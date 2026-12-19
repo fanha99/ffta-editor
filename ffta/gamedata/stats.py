@@ -6,7 +6,8 @@ to a spreadsheet and back.
     python -m ffta.gamedata.stats <rom> apply DIR OUT.gba
 
 `dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv, missions.tsv,
-specials.tsv, recruits.tsv, clan_levels.tsv and clan_gifts.tsv, one row per
+specials.tsv, recruits.tsv, clan_levels.tsv, clan_gifts.tsv and grants.tsv
+(which jobs learn which learn-list entry from an item's `grant`), one row per
 record.  Edit any
 cell and `apply`.  Only the bits of fields that differ from the ROM are
 written, so an unedited dump applies to a byte-identical image, and the parts
@@ -25,6 +26,9 @@ mission's `recruit_pool` is the id of its first row.  `weight` is a chance in
 100; the rest of the 100 is that nobody joins, so a pool's weights may not
 exceed 100, and the running totals are recomputed.  A joiner's level is the
 clan average + `level_plus_3` - 3.
+
+abilities.tsv: an added column `copy` takes another ability's whole record
+first; cells you changed in the row are written over it.
 
 specials.tsv: the named characters, ids 2..94.  Rows with ids 95..127 (no gap)
 add characters: the table then moves to free space.  A new row starts from
@@ -85,7 +89,7 @@ JOB_FIELDS = (
        u8('unarmed_attack', 0x33)])
 
 ABILITY_FIELDS = [
-    u8('element', 0x02, 0, 8), u8('ap', 0x03, 0, 2550, scale=10),
+    u16('name_id', 0x00), u8('element', 0x02, 0, 8), u8('ap', 0x03, 0, 2550, scale=10),
     u8('mp', 0x04), u8('weapon_use', 0x05, 0, 3), u8('range', 0x06),
     u8('range_vertical', 0x07), u8('range_shape', 0x08, 0, 7),
     u8('area', 0x09), u8('area_vertical', 0x0A), u8('power', 0x0B),
@@ -139,6 +143,13 @@ SPECIAL_FIELDS = [
     u8('portrait_palette_enemy', 0x0D, 0, PORTRAIT_PALETTES - 1)]
 
 
+# equipment grant records: who learns what from an item
+GRANT, GRANT_STRIDE, GRANTS = 0x08520080, 0x14, 225
+GRANT_FIELDS = [u8('count', 0, 0, 9)] + [
+    u8('%s%d' % (n, i), 2 + 2 * i + k)
+    for i in range(9) for k, n in enumerate(['job', 'entry'])]
+
+
 # table -> (base, stride, count, fields, string table of the u16 name at +0,
 # or None where a record has no name)
 TABLES = {
@@ -154,6 +165,7 @@ TABLES = {
                     CLAN_LEVEL_FIELDS, None),
     'clan_gifts': (CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS, CLAN_GIFT_FIELDS,
                    None),
+    'grants': (GRANT, GRANT_STRIDE, GRANTS, GRANT_FIELDS, None),
 }
 
 
@@ -332,6 +344,19 @@ def apply(builder, indir):
                                            * RECRUIT_STRIDE + 2]
                         if int(row.pop('type'), 0) != kind:
                             raise ValueError('type is read only')
+                    # abilities: start from another ability's record; the
+                    # cells edited in this row then go on top
+                    copy = ((row.pop('copy', None) or '').strip()
+                            if table == 'abilities' else '')
+                    if copy:
+                        source = int(copy, 0)
+                        if not (0 <= source < ABILITY_COUNT
+                                and 0 <= index < ABILITY_COUNT):
+                            raise ValueError('copy: no ability %s' % copy)
+                        at = ABILITY - B + source * ABILITY_STRIDE
+                        builder.write(ABILITY + index * ABILITY_STRIDE,
+                                      builder.src[at:at + ABILITY_STRIDE])
+                        total += 1
                     values = {k: int(v, 0) for k, v in row.items()}
                     if table == 'specials' and index >= SPECIAL_END:
                         wanted = {f[0] for f in SPECIAL_FIELDS}

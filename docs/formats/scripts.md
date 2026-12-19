@@ -138,7 +138,7 @@ disables that. An unedited document rebuilds the ROM byte for byte.
 
 `ffta/scene/newscene.py` appends an event (234) to the event directory, its script to
 the cutscene archive and its lines to dialogue bank slot 40, which no event uses.
-No shipped scene changes. One scene per build.
+No shipped scene changes. All new scenes go in one call (`add_all`), 239 lines at most.
 
 For a scene that starts a battle (booted):
 

@@ -1,0 +1,180 @@
+"""`.fftamod`: a zip of what a workspace changes, and nothing else.
+
+A spreadsheet keeps its changed and added rows, dialogue.txt and scripts.txt
+their changed blocks, any other file is kept whole.  mod.json lists under
+"removed" the files the workspace no longer has.  Layout: docs/workspace.md.
+"""
+import json
+import os
+import re
+import zipfile
+
+from ffta.core.build import ROM_SHA1
+
+BLOCKS = ('dialogue.txt', 'scripts.txt')
+HEAD = re.compile(r'\[([^\]]*?\d+:\d+)')
+
+
+def _read(path):
+    with open(path, encoding='utf-8-sig') as f:
+        return f.read()
+
+
+# ------------------------------------------------------------- spreadsheets
+
+def _table(text):
+    lines = [line.split('\t') for line in text.split('\n') if line]
+    return lines[0], [dict(zip(lines[0], line)) for line in lines[1:]]
+
+
+def _key(row, columns):
+    return tuple(row.get(c, '') for c in columns)
+
+
+def _key_columns(header, rows):
+    """The shortest run of leading columns that names one row."""
+    for n in range(1, len(header) + 1):
+        if len({_key(r, header[:n]) for r in rows}) == len(rows):
+            return header[:n]
+    return header
+
+
+def _text(header, rows):
+    return ''.join('\t'.join(line) + '\n' for line in
+                   [header] + [[r.get(c, '') for c in header] for r in rows])
+
+
+def _rows_diff(was, now):
+    header, old = _table(was)
+    new_header, new = _table(now)
+    key = _key_columns(header, old)
+    by_key = {_key(r, key): r for r in old}
+    every = set(header) | set(new_header)
+    out = []
+    for r in new:
+        base = by_key.get(_key(r, key))
+        if base is None or any(r.get(c, '') != base.get(c, '') for c in every):
+            out.append(r)
+    return _text(new_header, out) if out else None
+
+
+def _rows_merge(was, part):
+    header, rows = _table(was)
+    key = _key_columns(header, rows)
+    part_header, changed = _table(part)
+    header = header + [c for c in part_header if c not in header]
+    at = {_key(r, key): i for i, r in enumerate(rows)}
+    for r in changed:
+        k = _key(r, key)
+        if k in at:
+            rows[at[k]] = dict(rows[at[k]], **r)
+        else:
+            rows.append(r)
+    return _text(header, rows)
+
+
+# -------------------------------------------------------------- text blocks
+
+def _blocks(text):
+    """(preamble, {key: block}) of a file whose blocks start with [..n:m ..]."""
+    preamble, out, key, lines = [], {}, None, []
+    for line in text.split('\n') + [None]:
+        m = line is not None and HEAD.match(line)
+        if m or line is None:
+            if key is None:
+                preamble = lines
+            else:
+                out[key] = '\n'.join(lines).rstrip('\n')
+            key, lines = m and m.group(1), []
+        lines.append(line)
+    return '\n'.join(preamble).rstrip('\n'), out
+
+
+def _blocks_diff(was, now):
+    old = _blocks(was)[1]
+    out = [b for k, b in _blocks(now)[1].items() if old.get(k) != b]
+    return '\n\n'.join(out) + '\n' if out else None
+
+
+def _blocks_merge(was, part):
+    preamble, blocks = _blocks(was)
+    blocks.update(_blocks(part)[1])
+    return '\n\n'.join(([preamble] if preamble else [])
+                       + list(blocks.values())) + '\n'
+
+
+def _kind(rel):
+    if rel.endswith('.tsv'):
+        return _rows_diff, _rows_merge
+    if rel in BLOCKS:
+        return _blocks_diff, _blocks_merge
+    return None
+
+
+# -------------------------------------------------------------- the archive
+
+def save(ws, out):
+    """Write the workspace's changes to `out`.  Returns (files, status)."""
+    status = ws.status()
+    files = {}
+    for rel in status['modified'] + status['added']:
+        kind = _kind(rel) if rel in status['modified'] else None
+        if kind:
+            part = kind[0](_read(os.path.join(ws.original, rel)),
+                           _read(ws.at(rel)))
+            if part is None:
+                continue
+            files[rel] = part.encode('utf-8')
+        else:
+            with open(ws.at(rel), 'rb') as f:
+                files[rel] = f.read()
+    mod = dict(ws.mod, rom_sha1=ROM_SHA1, removed=status['missing'])
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.writestr('mod.json', json.dumps(mod, indent=2))
+        for rel, data in sorted(files.items()):
+            z.writestr(rel, data)
+    return sorted(files), status
+
+
+def _safe(rel):
+    """A name that stays inside the workspace and out of its own folders."""
+    parts = rel.split('/')
+    if '\\' in rel or ':' in rel or parts[0] == 'build' or any(
+            not p or p.startswith('.') for p in parts):
+        raise ValueError('refusing the file name %r' % rel)
+    return rel
+
+
+def read_mod(z):
+    mod = json.loads(z.read('mod.json'))
+    if mod.pop('rom_sha1', None) != ROM_SHA1:
+        raise ValueError('this mod was made for another ROM')
+    for name in z.namelist() + mod.get('removed', []):
+        _safe(name.rstrip('/'))
+    return mod
+
+
+def overlay(z, folder):
+    """Put the files of an open .fftamod over a fresh workspace."""
+    mod = read_mod(z)
+    removed = mod.pop('removed', [])
+    names = [n for n in z.namelist()
+             if n != 'mod.json' and not n.endswith('/')]
+    for rel in names:
+        path = os.path.join(folder, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = z.read(rel)
+        kind = _kind(rel)
+        if kind and os.path.exists(path):
+            data = kind[1](_read(path),
+                           data.decode('utf-8-sig')).encode('utf-8')
+        with open(path, 'wb') as f:
+            f.write(data)
+    for rel in removed:
+        path = os.path.join(folder, *rel.split('/'))
+        if os.path.isfile(path):
+            os.remove(path)
+    with open(os.path.join(folder, 'mod.json'), 'w', encoding='utf-8') as f:
+        json.dump(mod, f, indent=2)
+    return names

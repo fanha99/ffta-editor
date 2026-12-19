@@ -4,7 +4,7 @@
 A test prints one "[ok] ..." or "[FAIL] ..." line per claim and exits nonzero
 if any failed.  Paths come from the environment, with this machine's defaults:
 
-    FFTA_ROM   the pinned USA ROM
+    FFTA_ROM   the pinned USA ROM (else the copy in rom/)
     RECOMP     gba-recomp's recomp.exe (boot tests only)
 """
 import hashlib
@@ -18,12 +18,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, 'tests')
 WORK = os.path.join(ROOT, 'build', 'test')
 SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
-ROM = os.environ.get(
-    'FFTA_ROM', 'E:/nds/GBA/Final Fantasy Tactics Advance (USA).gba')
 RECOMP = os.environ.get('RECOMP') or shutil.which('recomp') or \
     'E:/BGA/out/windows/recomp.exe'
 
 sys.path.insert(0, ROOT)
+
+from ffta.core.rompath import MISSING, default_rom
+
+ROM = default_rom()
 
 failed = []
 
@@ -41,6 +43,8 @@ def finish():
 
 
 def rom():
+    if not os.path.isfile(ROM):
+        raise SystemExit('ROM not found at %s: %s' % (ROM, MISSING))
     with open(ROM, 'rb') as f:
         data = f.read()
     if hashlib.sha1(data).hexdigest() != SHA1:

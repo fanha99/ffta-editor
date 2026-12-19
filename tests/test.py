@@ -45,6 +45,7 @@ SUITES = {
     'spells': ('spells_test.py', []),
     'ai': ('ai_test.py', []),
     'quest': ('quest_test.py', []),
+    'fftamod': ('fftamod_test.py', []),
     'banks': ('banks_test.py', []),
 }
 

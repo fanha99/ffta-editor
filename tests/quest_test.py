@@ -32,6 +32,15 @@ A = wm.A
 def static(rom):
     b = quest.build(rom, t.work('quest', 'x')[:-2])
     out = b.result()
+    check(rom, out)
+    ips = b.patch('ips')
+    t.check('the IPS patch gives the same image', apply_ips(rom, ips) == out,
+            len(ips))
+    return out
+
+
+def check(rom, out):
+    """What a quest image holds, however it was built."""
 
     def row(image, table, i):
         return stats.rows(image, table)[i]
@@ -54,17 +63,13 @@ def static(rom):
     at = struct.unpack_from('<I', out, dlgarc.BASE_LITERAL - B)[0]
     t.check('the moved generic-battle directory is still 4-aligned',
             dlgarc.bank_offsets(out, at)[dlgarc.GENERIC] % 4 == 0)
-    ips = b.patch('ips')
-    t.check('the IPS patch gives the same image', apply_ips(rom, ips) == out,
-            len(ips))
-    return out
 
 
-def boot(out):
-    path = t.work('quest', 'quest.gba')
+def boot(out, folder='quest'):
+    path = t.work(folder, 'quest.gba')
     with open(path, 'wb') as f:
         f.write(out)
-    game = wm.Game(t.RECOMP, t.work('quest', 'x')[:-2])
+    game = wm.Game(t.RECOMP, t.work(folder, 'x')[:-2])
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
     for i in range(6):

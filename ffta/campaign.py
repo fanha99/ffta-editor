@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build every edit of a campaign into one image.
 
-    python -m ffta.campaign <rom> <campaign.json> <out.gba | out.bps | out.ips>
+    python -m ffta.campaign <campaign.json> <out.gba | out.bps | out.ips>
+
+The ROM is the one in rom/; `--rom PATH` names another.
 
 campaign.json names the edited files each tool reads; paths are relative to it
 and every key is optional:
@@ -10,10 +12,19 @@ and every key is optional:
                   "donor": 0,      a copy of this one,
                   "dir": "hero"}], redrawn from its edited export (with
                                    "build": true, from its frames.tsv)
+                                   with "four": true, from 0.png..3.png:
+                                   front, back, front 2, back 2)
      "sprite_edits": {"0": "s0"},  spritewrite.py import of an existing set
      "units": "units.tsv",         units of shipped encounters (unitsheet.py)
      "edited_maps": {"5": "m5"},   a mapdata.py directory over shipped map 5
      "music": {"3": "title.mid"},  midisong.py import into slot 3
+     "music_voices": {"3": 24},    the voice group of another song, for a slot
+                                   that is empty
+     "names": "names",             names.py apply (ui, units, characters)
+     "learn": "learn.tsv",         learn.py apply
+     "scenes": ["a.json"],         new scenes: {"name", "script", "text",
+                                   "battle"}; new_battles may then say
+                                   "event": "<name>"
      "stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
@@ -40,11 +51,16 @@ from ffta.battle import actors
 from ffta.battle import ai
 from ffta.battle import battles
 from ffta.strings import dialogue
+from ffta.strings import textbanks
 from ffta.battle import laws
 from ffta.field import mapdata
 from ffta.battle import newbattle
 from ffta.battle import unitsheet
+from ffta.gamedata import learn
+from ffta.gamedata import names
 from ffta.gfx import portraits
+from ffta.gfx.screens_gba import read_indexed
+from ffta.scene import newscene
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
 from ffta.sound import midisong
@@ -52,6 +68,7 @@ from ffta.gfx import spells
 from ffta.gfx import spritewrite
 from ffta.gamedata import stats
 from ffta.gamedata import worldmap
+from ffta.core.rompath import take_rom
 from ffta.core.build import ARENA, B, RELOCATABLE, RomBuilder
 
 
@@ -61,7 +78,17 @@ def _read(path):
 
 
 def _dialogue(b, path):
-    _, rep = dialogue.apply(b.src, path, builder=b)
+    if not b.has_scenes:
+        _, rep = dialogue.apply(b.src, path, builder=b)
+    else:
+        # new scenes move the story archive, so its edits travel with them
+        rep = dialogue.plan(b.src, path)
+        b.story_edits = dialogue.plan(b.src, path, 'always')['arc']
+        for e, payload in rep['inplace']:
+            if e['archive'] not in ('story', 'battle'):
+                b.write(e['addr'] + 2, payload)
+        for (archive, number), edits in sorted(rep['banks'].items()):
+            textbanks.relocate(b, archive, number, edits)
     if rep['refused']:
         raise ValueError('dialogue: %d edit(s) refused, first %r'
                          % (len(rep['refused']), rep['refused'][0]))
@@ -89,7 +116,35 @@ def _encounter_maps(b, table):
 
 
 def _new_battles(b, spec):
+    if 'battles' in spec:
+        rows = []
+        for row in spec['battles']:
+            if isinstance(row.get('event'), str):
+                if row['event'] not in b.scenes:
+                    raise ValueError('new_battles: there is no scene %r'
+                                     % row['event'])
+                row = dict(row, event=b.scenes[row['event']])
+            rows.append(row)
+        spec = dict(spec, battles=rows)
     newbattle.add(b, spec)
+
+
+def _scenes(b, paths):
+    scenes, called = [], []
+    for p in paths:
+        spec = json.loads(_read(p))
+        if set(spec) - {'name', 'script', 'text', 'battle'} \
+                or 'script' not in spec or 'name' not in spec:
+            raise ValueError('%s: a scene has "name", "script", "text" and '
+                             '"battle"' % p)
+        if spec['name'] in called:
+            raise ValueError('two scenes are called %r' % spec['name'])
+        called.append(spec['name'])
+        lines = list(spec['script'])
+        if spec.get('battle'):
+            lines += newscene.BATTLE + ['end']
+        scenes.append((lines, spec.get('text', [])))
+    b.scenes = dict(zip(called, newscene.add_all(b, scenes, b.story_edits)))
 
 
 def _sprites(b, table, root):
@@ -97,8 +152,13 @@ def _sprites(b, table, root):
         folder = os.path.join(root, row['dir'])
         if not os.path.isdir(folder):
             raise ValueError('%s does not exist' % folder)
-        make = spritewrite.build if row.get('build') else spritewrite.clone
-        make(b, int(row['set']), int(row['donor']), folder)
+        if row.get('four'):
+            four = [read_indexed(os.path.join(folder, '%d.png' % i))[0]
+                    for i in range(4)]
+            spritewrite.new_set(b, int(row['set']), int(row['donor']), four)
+        else:
+            make = spritewrite.build if row.get('build') else spritewrite.clone
+            make(b, int(row['set']), int(row['donor']), folder)
 
 
 def _sprite_edits(b, table):
@@ -113,7 +173,8 @@ def _edited_maps(b, table):
 
 def _music(b, table):
     for slot, path in table.items():
-        midisong.add_song(b, path, int(slot))
+        midisong.add_song(b, path, int(slot),
+                          voices=b.music_voices.get(str(int(slot))))
 
 
 # In build order: edits in place first, then what moves a table, so that a
@@ -122,6 +183,7 @@ STEPS = (
     ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
     ('sprite_edits', _sprite_edits, 'files'),
     ('music', _music, 'files'),
+    ('learn', learn.apply, 'path'),
     ('stats', stats.apply, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
@@ -131,6 +193,7 @@ STEPS = (
     ('units', unitsheet.apply, 'path'),
     ('dialogue', _dialogue, 'path'),
     ('scripts', _scripts, 'path'),
+    ('scenes', _scenes, 'paths'),
     ('portraits', lambda b, p: portraits.apply(b.src, p, builder=b), 'path'),
     ('screens', _screens, 'path'),
     ('redrawn_screens', _redrawn_screens, 'path'),
@@ -138,6 +201,9 @@ STEPS = (
     ('maps', _maps, 'paths'),
     ('encounter_maps', _encounter_maps, 'value'),
     ('new_battles', _new_battles, 'spec'),
+    # last: a changed name leaves its table out of address order, which the
+    # steps that read tables from the image would take for its end
+    ('names', names.apply, 'path'),
 )
 
 
@@ -152,14 +218,14 @@ def _changed(a, b):
     return out
 
 
-# pointers that endings.py moves again after reading what they point at
+# pointers that newscene.py and endings.py move again after reading what they point at
 _SHARED = {RELOCATABLE[k][1] - B + i
            for k in ('cutscenes', 'events') for i in range(4)}
 
 
 def build(rom, project, root='.'):
     """(RomBuilder, [(step, bytes changed)]) for a campaign description."""
-    keys = [k for k, _, _ in STEPS]
+    keys = [k for k, _, _ in STEPS] + ['music_voices']
     unknown = sorted(set(project) - set(keys))
     if unknown:
         raise ValueError('unknown keys: %s (known: %s)'
@@ -172,6 +238,9 @@ def build(rom, project, root='.'):
         return p
 
     b = RomBuilder(rom)
+    b.music_voices = project.get('music_voices', {})
+    b.has_scenes = 'scenes' in project
+    b.story_edits, b.scenes = None, {}
     owner, done = {}, []
     for key, step, kind in STEPS:
         if key not in project:
@@ -192,7 +261,8 @@ def build(rom, project, root='.'):
             step(b, value)
         changed = _changed(before, b.buf)
         for o in changed:
-            if o in owner and not (key == 'new_battles' and o in _SHARED):
+            if o in owner and not (key in ('scenes', 'new_battles')
+                                   and o in _SHARED):
                 raise ValueError('%s and %s both change 0x%08X'
                                  % (owner[o], key, B + o))
         owner.update(dict.fromkeys(changed, key))
@@ -201,10 +271,11 @@ def build(rom, project, root='.'):
 
 
 def main(argv):
-    if len(argv) != 3:
+    rom_path, argv = take_rom(argv)
+    if len(argv) != 2:
         print(__doc__)
         return 2
-    rom_path, project_path, out = argv
+    project_path, out = argv
     ext = out.lower().rsplit('.', 1)[-1]
     if ext not in ('gba', 'bps', 'ips'):
         raise SystemExit('the output must be .gba, .bps or .ips')

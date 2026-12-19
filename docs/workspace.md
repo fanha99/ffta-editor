@@ -1,20 +1,27 @@
 # Workspace: one folder per mod
 
 ```sh
-python -m ffta.workspace create <rom> projects/MyMod   # about a minute, 73 MB
+python -m ffta.workspace create projects/MyMod         # about a minute, 73 MB
 python -m ffta.workspace status projects/MyMod
 python -m ffta.workspace build  projects/MyMod         # build/mod.gba .bps .ips
 ```
 
+The ROM is `rom/Final Fantasy Tactics Advance (USA).gba`; `--rom PATH` or
+`FFTA_ROM` name another.
+
 Also `diff`, `restore`, `check`, `play`; `python -m ffta.workspace` lists them.
-The folder holds game data: do not commit or share it (share `build/mod.bps`).
+The folder holds game data: do not commit or share it (share `build/mod.bps`,
+or the `.fftamod`).
 
 ## Layout
 
 | Path | Edit | Format |
 |---|---|---|
-| `mod.json` | name, author; `"campaign"` takes `sprites`, `encounter_maps`, `redrawn_screens` as in `ffta/campaign.py` | |
+| `mod.json` | name, author; `"campaign"` takes `sprites`, `encounter_maps`, `redrawn_screens`, `music_voices` as in `ffta/campaign.py` | |
 | `stats/`, `laws/`, `world/`, `battles/`, `ai/` | cells | [game data](formats/game-data.md), [battles](formats/battles.md) |
+| `names/` | `ui.tsv` (abilities, menus; rows past the end add names), `units.tsv` (jobs, items), `characters.tsv` | `ffta/gamedata/names.py` |
+| `learn.tsv` | entries of the race learn lists | [game data](formats/game-data.md) |
+| `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |
 | `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one | `ffta/battle/unitsheet.py` |
 | `spells/` | `palettes.tsv`, `tiles/*.png` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
@@ -36,7 +43,7 @@ Each file is compared with `.ffta/original/` (extracted again if deleted).
 | State | Meaning | Build |
 |---|---|---|
 | modified | differs | only values that differ from the ROM are written |
-| added | `maps/newX/`, a new `music/NN.mid`, `new_battles.json` | included |
+| added | `maps/newX/`, a new `music/NN.mid`, `scenes/X.json`, `new_battles.json`, files of a `"sprites"` folder | included |
 | missing | deleted or renamed | the ROM's version is used |
 | unknown | a name the program does not know | ignored, with a warning |
 | readonly | a reference file was changed | ignored, with a warning |
@@ -46,7 +53,19 @@ file that fails, and writes nothing if any does.
 
 ## Not covered
 
-- Removing a unit, adding dialogue or table rows by hand, removing an asset
-  from the game.
+- Removing a unit, adding dialogue lines by hand, removing an asset from the
+  game.
 - Item icons (read only).
-- `.fftamod` save and load ([design](design/mod-app.md)).
+
+## `.fftamod`
+
+```sh
+python -m ffta.workspace save projects/MyMod [mine.fftamod]   # default: build/MyMod.fftamod
+python -m ffta.workspace open mine.fftamod projects/Theirs    # a new workspace
+```
+
+A zip of the changes only: `mod.json` (with the ROM's SHA-1 and a `removed`
+list), the changed and added rows of each TSV (matched by its leading columns),
+the changed blocks of `dialogue.txt` and `scripts.txt`, and every other changed
+or added file whole. `unknown` and `readonly` files are not saved. A portrait
+PNG keeps the shipped palette even when a unit is given another one.

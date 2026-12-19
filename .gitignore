@@ -6,6 +6,10 @@ assets/
 # (all rights reserved), so it must not be redistributed here.
 vendor/
 
+# the user's ROM; only the note is ours
+rom/*
+!rom/README.md
+
 # ROMs, saves, and anything else that is the user's own copy of the game
 *.gba
 *.sav
