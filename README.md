@@ -122,9 +122,12 @@ python tools/newbattle.py "rom.gba" battles.json out.gba     # or .bps, .ips
 Only `name` is required. `template` (default 41) is the battle mission to copy;
 `mission` takes the columns of `missions.tsv`; `encounter` takes `template`,
 `map`, `objective` 0..3, `bgm`, `deploy`, `deploy_limit` and `units`
-(`copy` [encounter, index], `job`, `level`, `x`, `y`, `facing`). `location` is
-1..30. `"survive": {"turns": 9}` also wins the battle after 9 turns, both sides
-counted; with `"unit": 2` it counts Marche's turns only, and Marche is then always in the battle.
+(`copy` [encounter, index], `job`, `level`, `x`, `y`, `facing`, `id`). `location` is
+1..30. Other endings: `"survive": {"turns": 9}` wins after 9 turns (with `"unit": 2`,
+Marche's turns only); `"defeat": 40` wins when unit 40 falls, or with
+`{"unit": 40, "hp": 50}` drops below half HP; `"protect": 8` loses the mission
+when unit 8 falls. A unit becomes special unit n with the `id` key of its entry
+in `units` ([other endings](docs/formats/battles.md#other-endings)).
 [docs/guide.md](docs/guide.md) has the recipes and traps. To combine with other edits, name the spec as `new_battles` in a
 campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
 

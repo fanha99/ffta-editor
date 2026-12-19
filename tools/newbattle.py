@@ -8,15 +8,15 @@ choosing it there starts the battle.  Each battle takes a free mission record,
 a spare battle entry and a new encounter; nothing shipped is replaced.  The
 spec is documented in README.md, the chain in docs/formats/battles.md.
 `dispatches` adds pub jobs that are not fought, e.g. handing in an item.
-A battle with `survive` is also won after a number of turns (survive.py).
+A battle with `survive`, `defeat` or `protect` ends in other ways (endings.py).
 """
 import json
 import os
 import struct
 import sys
 
+import endings
 import stats
-import survive
 import textcodec as tc
 from build import B, DEF_REC, DEFS, ENC_COUNT, ENC_REC, RomBuilder
 from ffta_lzss import compress, decompress
@@ -78,7 +78,8 @@ def plan_units(b, spec, template_enc):
     check_range(len(spec['units']), 1, most, 'the number of units')
     out = []
     for n, u in enumerate(spec['units']):
-        only(u, ('copy', 'job', 'level', 'x', 'y', 'facing'), 'unit %d' % n)
+        only(u, ('copy', 'id', 'job', 'level', 'x', 'y', 'facing'),
+             'unit %d' % n)
         if 'copy' in u:
             enc, k = u['copy']
             check_range(enc, 1, ENC_COUNT, 'copy encounter')
@@ -87,6 +88,8 @@ def plan_units(b, spec, template_enc):
         else:
             rec = base[n % len(base)]
         rec = bytearray(rec)
+        if 'id' in u:                   # special unit it is; 1 generic
+            rec[0] = check_range(u['id'], 1, 127, 'id')
         for key, off, hi in (('job', 1, 0xFF), ('level', 3, 99),
                              ('x', 5, 0xFF), ('y', 6, 0xFF), ('facing', 7, 3)):
             if key in u:
@@ -188,11 +191,13 @@ def add(b, spec):
     planned, encounters = [], []
     for n, s in enumerate(spec.get('battles', [])):
         only(s, ('name', 'description', 'template', 'location', 'id', 'entry',
-                 'event', 'mission', 'encounter', 'survive'), 'battle %d' % n)
-        if 'survive' in s:
+                 'event', 'mission', 'encounter') + endings.KEYS, 'battle %d' % n)
+        rule = {k: s[k] for k in endings.KEYS if k in s}
+        if rule:
             if 'event' in s:
-                raise ValueError('battle %d: survive sets the event itself' % n)
-            survive.check_rule(s['survive'])
+                raise ValueError('battle %d: %s sets the event itself'
+                                 % (n, ', '.join(rule)))
+            endings.check_rule(rule)
         template = check_range(s.get('template', TEMPLATE), 1, COUNT - 1,
                                'template')
         rec = mission(b, template)
@@ -226,13 +231,18 @@ def add(b, spec):
         b.set_units(first + n, units)
     b.commit_units()
 
-    timed = [n for n, p in enumerate(planned) if 'survive' in p[0]]
-    stands = []                     # each one's first deployment tile
-    for n in timed:
-        at = struct.unpack_from('<I', encounters[n][0], 0x10)[0] - B
-        stands.append((b.buf[at], b.buf[at + 1]))
-    events = dict(zip(timed, survive.add(
-        b, [planned[n][0]['survive'] for n in timed], stands)))
+    ended, rules, battles = [], [], []
+    for n, p in enumerate(planned):
+        rule = {k: p[0][k] for k in endings.KEYS if k in p[0]}
+        if rule:
+            rec, units = encounters[n]
+            at = struct.unpack_from('<I', rec, 0x10)[0] - B
+            tiles = [(b.buf[at + 2 * k], b.buf[at + 2 * k + 1])
+                     for k in range(rec[0x20])]     # no more than the limit
+            ended.append(n)
+            rules.append(rule)
+            battles.append((tiles, {u[0] for u in units}))
+    events = dict(zip(ended, endings.add(b, rules, battles)))
 
     made, descriptions = [], {}
     for n, (s, template, ident, slot, location, old) in enumerate(planned):

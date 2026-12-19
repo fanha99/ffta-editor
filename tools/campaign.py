@@ -121,7 +121,7 @@ def _changed(a, b):
     return out
 
 
-# pointers that survive.py moves again after reading what they point at
+# pointers that endings.py moves again after reading what they point at
 _SHARED = {RELOCATABLE[k][1] - B + i
            for k in ('cutscenes', 'events') for i in range(4)}
 

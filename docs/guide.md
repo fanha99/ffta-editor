@@ -43,10 +43,13 @@ Details: [new map slot](formats/writing.md#a-new-map-slot-with-its-own-data).
 
 - A script names its actors by id. Give an entry an encounter without one of
   them and the game can hang; `actors.py` warns (`campaign.py` runs it).
+- A unit's `id` makes it that special unit, look included. Some ids draw
+  nothing, and 20 won the battle at its start; 13 and 40 work.
 - A scene's special unit must be built before it is placed: use `place`;
   `place5` hung for one that `load_units` had not built.
-- Ending conditions other than "defeat all": the mission's `survive`
-  ([survive battles](formats/battles.md#survive-battles)). The encounter's
+- Ending conditions other than "defeat all": the mission's `survive`,
+  `defeat` and `protect` ([other endings](formats/battles.md#other-endings)).
+  Winning by reaching a tile would need new code. The encounter's
   objective byte only changes the text, banner and built-in win test.
 
 ## Boot testing a battle

@@ -238,30 +238,41 @@ Limits: 30 battles (the spare entries). Tools that read mission names from a
 built ROM stop at the last new one, because they expect rising pointers. The
 objective and bgm keys are not booted, nor is playing a second new mission.
 
-### Survive battles
+### Other endings
 
-A `survive` key on a battle (`tools/survive.py`) ends it as won by turn count:
+Three keys on a battle (`tools/endings.py`):
 
-| `survive` | won when |
+| Key | Effect |
 |---|---|
-| `{"turns": 9}` | 9 turns have been taken, both sides counted |
-| `{"turns": 5, "unit": 2}` | unit 2 (Marche) has had 5 turns |
+| `"survive": {"turns": 9}` | won once 9 turns have been taken, both sides counted |
+| `"survive": {"turns": 5, "unit": 2}` | won once unit 2 (Marche) has had 5 turns |
+| `"defeat": 40` | won when unit 40 falls, other enemies standing or not |
+| `"defeat": {"unit": 40, "hp": 50}` | won when unit 40's HP is below 50% (10..100) |
+| `"protect": 8` or a list | mission lost (event 0xAA) when one of them falls |
 
-There is no round in the game: turns come by speed. The unit form is the closest
-to "N rounds" for one unit. In the first form the turns of a fallen unit are no longer counted (from the handler),
-which delays the end. Defeating every enemy still wins.
+A unit is named by its id, byte +0x00 of the encounter record; a unit of the
+spec takes `"id"`. 1 is generic; any other is a special unit
+([game data](game-data.md)), and the unit takes its look. Booted on one record:
+13 and 40 are drawn; 30, 60 and 100 (not added) are invisible; 20 ends the
+battle as won at its start (cause unknown). Boot any new id.
 
-A rule for unit 2 also places Marche on the first deployment tile in the intro
-and sets unit bit 47, which the deploy screen's B button tests (`080CDD04`,
-unit +0xED bit 7): Marche counts against `deploy_limit` and cannot be taken off.
-The bit is not in the save afterwards. Another unit is not placed, so its rule
-never fires if it is left out.
+- Defeating every enemy still wins, and Marche's fall still loses.
+- Tests run when a turn starts (bank 3) and after what banks 5..7 cover; a fall
+  to protect is tested before a win.
+- The encounter's objective byte and text are not changed by `defeat` or
+  `protect`; `survive` defaults it to 2.
+- There is no round in the game: turns come by speed. The turns of a fallen unit
+  are no longer counted in the total (from the handler), which delays the end.
+- Survive by Marche, and `protect` of a unit the encounter lacks, place that
+  unit on a deployment tile in the intro and set unit bit 47, which the deploy
+  screen's B button tests (`080CDD04`, unit +0xED bit 7): it counts against
+  `deploy_limit` and cannot be taken off. The bit is not saved.
 
 Each distinct rule takes a cutscene group no battle uses (15 first), with copies
-of scripts 61:0..61:4 and of group 61's end triggers, and a bank 3 trigger that
-plays the generic victory scene. The encounter's objective defaults to 2. At
-most 5 distinct rules a build. Booted: both forms won by pressing Wait with the
-enemy alive (`newbattle_test.py --boot`).
+of scripts 61:0..61:4 and of group 61's end triggers. At most 8 distinct rules a
+build. Booted (`newbattle_test.py --boot`): survive both forms, defeat, defeat
+by HP at 100, protect of an enemy-side unit. A placed clan unit's fall has not
+been seen.
 
 ### Boot tests
 

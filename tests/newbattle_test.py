@@ -18,7 +18,7 @@ import newbattle
 import newscene
 import savefile
 import scriptasm
-import survive
+import endings
 import textcodec as tc
 import worldmap_data_boot as wm
 from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
@@ -129,19 +129,19 @@ def survive_static(rom):
     shipped = 0x08A19970 - B
     t.check('every shipped event is kept, after a new scene too',
             out[table:table + 4 * 234] == rom[shipped:shipped + 4 * 234])
-    moved = struct.unpack_from('<I', out, survive.ARCHIVE_LITERAL - B)[0]
-    new, old = survive.read_triggers(out, moved), survive.read_triggers(rom)
+    moved = struct.unpack_from('<I', out, endings.ARCHIVE_LITERAL - B)[0]
+    new, old = endings.read_triggers(out, moved), endings.read_triggers(rom)
     changed = [(bank, i) for bank in range(8) for i in range(len(old[bank]))
                if new[bank][i] != old[bank][i]]
     t.check('only the two groups taken have new triggers',
-            sorted({i for _, i in changed}) == list(survive.GROUPS[:2]),
+            sorted({i for _, i in changed}) == list(endings.GROUPS[:2]),
             changed)
-    victory = events[0] + survive.WON
+    victory = events[0] + endings.WON
     t.check('3 turns in all: the victory scene as the 4th starts',
-            new[3][survive.GROUPS[0]]
+            new[3][endings.GROUPS[0]]
             == bytes([0x0B, 4, 1, 0, 0, 5, victory, 0, 0]))
-    intro = [survive._cutscenes(b)[1][g - 1][-survive.SCRIPTS]
-             for g in survive.GROUPS[:2]]
+    intro = [endings._cutscenes(b)[1][g - 1][-endings.SCRIPTS]
+             for g in endings.GROUPS[:2]]
     dumps = ['\n'.join(scriptasm.dumps(s, scriptasm.lengths(rom)))
              if isinstance(scriptasm.dumps(s, scriptasm.lengths(rom)), list)
              else scriptasm.dumps(s, scriptasm.lengths(rom)) for s in intro]
@@ -185,6 +185,46 @@ def keys():
     return out
 
 
+# two goblins; the first, which the play-through attacks, has an id of its own
+NAMED = 40
+TWO = [dict(GOBLIN, id=NAMED), dict(GOBLIN, x=3, y=3)]
+
+
+def pair(**ending):
+    one = dict(SPEC['battles'][0], **ending)
+    one['encounter'] = dict(one['encounter'], units=TWO)
+    return one
+
+
+def ending_static(rom):
+    spec = {'battles': [pair(defeat=NAMED, protect=8)]}
+    out = newbattle.build(rom, spec)[0].result()
+    moved = struct.unpack_from('<I', out, endings.ARCHIVE_LITERAL - B)[0]
+    new = endings.read_triggers(out, moved)
+    group = endings.GROUPS[0]
+    lost = endings.guard(bytes([endings.STANDING, 8]), endings.LOST)
+    # the event number follows the test: compare up to it
+    won = endings.guard(bytes([endings.STANDING, NAMED]), 0)[:-3]
+    t.check('after an action: the loss is tested first, then the win',
+            new[5][group].startswith(lost + won))
+    low = newbattle.build(rom, {'battles': [
+        pair(defeat={'unit': NAMED, 'hp': 50})]})[0].result()
+    moved = struct.unpack_from('<I', low, endings.ARCHIVE_LITERAL - B)[0]
+    t.check('defeat by HP tests the threshold',
+            endings.read_triggers(low, moved)[5][group].startswith(
+                bytes([endings.HP_AT_LEAST, NAMED, 50])))
+    for label, ending in (
+            ('a unit to defeat that is not there', {'defeat': 41}),
+            ('protecting Marche', {'protect': 2}),
+            ('one unit both ways', {'defeat': NAMED, 'protect': NAMED}),
+            ('an HP threshold under 10', {'defeat': {'unit': NAMED, 'hp': 9}})):
+        try:
+            newbattle.build(rom, {'battles': [pair(**ending)]})
+            t.check('refused: ' + label, False)
+        except ValueError:
+            t.check('refused: ' + label, True)
+
+
 def boot(rom):
     # one battle only, so the pub offers one mission and the buttons find it
     new = newbattle.build(rom, {'battles': SPEC['battles'][:1]})[0].result()
@@ -220,12 +260,18 @@ def boot(rom):
         alone += [(f, wm.DOWN), (f + 60, wm.DOWN), (f + 140, wm.A),
                   (f + 300, wm.A)]
 
+    def ending(**rule):
+        return newbattle.build(rom, {'battles': [pair(**rule)]})[0].result()
+
     with ThreadPoolExecutor(4) as pool:
         ram = dict(pool.map(play, (
             ('original', rom, sav, keys(), 24000),
             ('new', new, sav, keys(), 24000),
             ('survive', timed, tough, survive_keys(), 26300),
-            ('marche', marche, tough, alone, 31000))))
+            ('marche', marche, tough, alone, 31000),
+            ('pair', ending(), tough, keys(), 24000),
+            ('defeat', ending(defeat=NAMED), tough, keys(), 24000),
+            ('protect', ending(protect=NAMED), tough, keys(), 24000))))
     if not t.check('both runs end where the game can save',
                    all(d is not None for d in ram.values())):
         return
@@ -239,6 +285,10 @@ def boot(rom):
     t.check('fee paid and reward received', money == 5000 - FEE + 2000, money)
     t.check('a survive battle is won by waiting', done(ram['survive']))
     t.check('Marche is placed and two of those turns win', done(ram['marche']))
+    t.check('defeating the named unit wins, the other still standing',
+            done(ram['defeat']) and not done(ram['pair']))
+    t.check('a fallen unit to protect does not win',
+            not done(ram['protect']))
     t.check('control: the original ROM has no such mission to finish',
             not done(ram['original']))
 
@@ -247,6 +297,7 @@ if __name__ == '__main__':
     rom = t.rom()
     static(rom)
     survive_static(rom)
+    ending_static(rom)
     if '--boot' in sys.argv:
         boot(rom)
     t.finish()

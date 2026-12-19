@@ -39,8 +39,19 @@ battle's event. Read from the handlers:
 |---|---|
 | `06` unit | the unit passes a set of state checks |
 | `07` unit n | the unit is the acting one and its byte +0x101 is n |
+| `08` u16 | the u16 at `0x02000000` equals it (a bank 2 script uses it) |
+| `09` unit n | the unit's HP is at least n: up to 9 absolute, from 10 percent of the maximum (booted at 100) |
+| `0A` unit | the unit passes two state checks |
 | `0B` n | +0x101 summed over the units is n |
+| `0E` | the selected unit is fallen or absent |
 | `0F` | unit 13 exists and a u16 of battle state is 0x140 (purpose unknown) |
+| `10` | no enemy is left |
+
+`06` falls through when the unit has fallen, and stops the script when there is
+no such unit. A unit operand below 0x80 is a special-unit id, 0xFF the marked
+unit. Lengths are in the table at `0x0836D5A4`. Banks 5 and 6 (and 3) run the
+engine's own win test afterwards; bank 7 runs when it says won. No opcode tests
+where a unit stands.
 
 +0x101 behaves as the unit's turn count (inferred).
 
@@ -51,8 +62,8 @@ script ends the battle (`finish 5`). Booted on a new mission given a copy of
 entry 218: with the shipped 10 it ends this way, and with 4 it ends after fewer
 turns. Bank 4 plays event 79 (not seen).
 
-`tools/survive.py` writes such triggers for new battles and moves the archive
-(one literal, `0x0800A148`); see [survive battles](battles.md#survive-battles).
+`tools/endings.py` writes such triggers for new battles and moves the archive
+(one literal, `0x0800A148`); see [other endings](battles.md#other-endings).
 
 ### The cutscene archive
 

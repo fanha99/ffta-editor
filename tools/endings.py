@@ -1,20 +1,25 @@
-"""Battles that are won by lasting long enough.
+"""Other ways for a battle to end.
 
-    survive.add(builder, rules, stands) -> [event id of each rule]
+    endings.add(builder, rules, battles) -> [event id of each rule]
 
-A rule is {'turns': n} - won once n turns have been taken, both sides counted -
-or {'turns': n, 'unit': u} - won once unit u has had n turns (2 is Marche).
-A rule for Marche also puts Marche on the map before the deploy screen, on
-the tile given in `stands`, as the game's story battles do; the rule could
-otherwise never fire in a party that left Marche out.
+A rule is a dict with any of
+
+    survive  {'turns': n}: won once n turns have been taken, both sides
+             counted; {'turns': n, 'unit': u}: once unit u has had n turns
+    defeat   u: won when unit u falls; {'unit': u, 'hp': p}: won when u's HP
+             is below p percent
+    protect  u, or a list: the mission is lost when one of them falls
+
+`battles` gives for each rule (deployment tiles, unit ids of the encounter).
+A unit id is byte +0x00 of an encounter unit record; 2 is Marche, whose fall
+the game already counts as a defeat.  A rule that needs a clan unit on the map
+(survive by Marche's turns, protect of a unit the encounter lacks) puts it on a
+deployment tile before the deploy screen, and it cannot be taken off.
 
 Give the battle entry the returned event as its +1 byte.  `newbattle.py` does
-both for a battle with a `survive` key.
-
-Each distinct rule takes one of the eight cutscene groups that no battle uses:
-it gets copies of the generic battles' scripts (group 61), so that its own
-trigger scripts touch no other battle.  When the turn test passes, the trigger
-runs the generic victory scene.  Call once per builder.
+both.  Each distinct rule takes one of the eight cutscene groups that no battle
+uses: it gets copies of the generic battles' scripts (group 61), so that its own
+trigger scripts touch no other battle.  Call once per builder.
 
 Format: docs/formats/scripts.md, "The small VM (triggers)".
 """
@@ -37,6 +42,9 @@ ARCHIVE, ARCHIVE_LITERAL = 0x08A1A908, 0x0800A148
 LENGTHS = 0x0836D5A4                        # {u16 length, u32 handler} x 17
 BANKS, INDICES = 8, 63
 STOP, JUMP, EVENT, UNIT_TURN, TURN_SUM = 0x00, 0x01, 0x05, 0x07, 0x0B
+STANDING, HP_AT_LEAST = 0x06, 0x09         # branch while the unit is so
+LOST = 0xAA                            # event of a lost mission, as when Marche falls
+KEYS = ('survive', 'defeat', 'protect')
 
 
 def _length(rom, op):
@@ -99,6 +107,12 @@ def turn_script(turns, unit, event):
             + struct.pack('<H', event) + bytes([STOP]))
 
 
+def guard(test, event):
+    """Name `event` and stop unless `test` branches; else run what follows."""
+    return (test + struct.pack('<H', 4) + bytes([EVENT])
+            + struct.pack('<H', event) + bytes([STOP]))
+
+
 def renamed(buf, script, events):
     """`script` with the event numbers in `events` replaced."""
     out = bytearray(script)
@@ -111,19 +125,60 @@ def renamed(buf, script, events):
     return bytes(out)
 
 
-def check_rule(rule):
-    extra = set(rule) - {'turns', 'unit'}
+def _number(value, lo, hi, what):
+    if not isinstance(value, int) or not lo <= value <= hi:
+        raise ValueError('%s must be %d..%d, not %r' % (what, lo, hi, value))
+    return value
+
+
+def _known(value, keys, what):
+    extra = set(value) - set(keys)
     if extra:
-        raise ValueError('survive has unknown keys: %s'
-                         % ', '.join(sorted(extra)))
-    for key, lo, hi in (('turns', 1, 254), ('unit', 1, 255)):
-        if key == 'unit' and key not in rule:
-            continue
-        value = rule.get(key)
-        if not isinstance(value, int) or not lo <= value <= hi:
-            raise ValueError('survive.%s must be %d..%d, not %r'
-                             % (key, lo, hi, value))
-    return rule['turns'], rule.get('unit')
+        raise ValueError('%s has unknown keys: %s'
+                         % (what, ', '.join(sorted(extra))))
+
+
+def check_rule(rule):
+    """(survive (turns, unit), defeat (unit, hp), protected units)."""
+    _known(rule, KEYS, 'an ending')
+    survive = defeat = None
+    if 'survive' in rule:
+        v = rule['survive']
+        _known(v, ('turns', 'unit'), 'survive')
+        survive = (_number(v.get('turns'), 1, 254, 'survive.turns'),
+                   _number(v['unit'], 1, 255, 'survive.unit')
+                   if 'unit' in v else None)
+    if 'defeat' in rule:
+        v = rule['defeat']
+        v = v if isinstance(v, dict) else {'unit': v}
+        _known(v, ('unit', 'hp'), 'defeat')
+        defeat = (_number(v.get('unit'), MARCHE + 1, 127, 'defeat.unit'),
+                  _number(v['hp'], 10, 100, 'defeat.hp')
+                  if 'hp' in v else None)
+    protect = rule.get('protect', [])
+    protect = protect if isinstance(protect, list) else [protect]
+    if MARCHE in protect:
+        raise ValueError('a fallen Marche already loses the battle')
+    for u in protect:
+        _number(u, MARCHE + 1, 127, 'protect')
+    if defeat and defeat[0] in protect:
+        raise ValueError('unit %d is both to defeat and to protect'
+                         % defeat[0])
+    return survive, defeat, tuple(protect)
+
+
+def plan(rule, tiles, units):
+    """One rule with what it has to put on the map: ((unit, tile), ...)."""
+    survive, defeat, protect = check_rule(rule)
+    if defeat and defeat[0] not in units:
+        raise ValueError('defeat: the encounter has no unit %d' % defeat[0])
+    placed = [MARCHE] if survive and survive[1] == MARCHE else []
+    placed += [u for u in protect if u not in units]
+    if len(placed) > len(tiles):
+        raise ValueError('%d units to place and %d deployment tiles'
+                         % (len(placed), len(tiles)))
+    return (survive, defeat, protect,
+            tuple((u, tuple(t)) for u, t in zip(placed, tiles)))
 
 
 def placing(rom, script, unit, tile):
@@ -162,19 +217,16 @@ def _cutscenes(builder):
     return addr, groups
 
 
-def add(builder, rules, stands):
+def add(builder, rules, battles):
     if not rules:
         return []
-    wanted = []
-    for rule, tile in zip(rules, stands):
-        turns, unit = check_rule(rule)
-        wanted.append((turns, unit, tile if unit == MARCHE else None))
+    wanted = [plan(rule, *battle) for rule, battle in zip(rules, battles)]
     kinds = list(dict.fromkeys(wanted))
     count = getattr(builder, 'event_count', EVENT_COUNT)
     # an entry holds its event in one byte
     most = min(len(GROUPS), len(range(count, 256, SCRIPTS)))
     if len(kinds) > most:
-        raise ValueError('at most %d different survive rules' % most)
+        raise ValueError('at most %d different endings' % most)
     current, groups = _cutscenes(builder)
     ev_base, ev_literal = RELOCATABLE['events']
     at = builder.u32(ev_literal) - B
@@ -188,18 +240,29 @@ def add(builder, rules, stands):
     for group, kind in zip(GROUPS, kinds):
         index = len(groups[group - 1])
         scripts = groups[GENERIC - 1][:SCRIPTS]
-        if kind[2] is not None:
-            scripts[0] = placing(builder.src, scripts[0], kind[1], kind[2])
+        survive, defeat, protect, placed = kind
+        for unit, tile in reversed(placed):
+            scripts[0] = placing(builder.src, scripts[0], unit, tile)
         groups[group - 1] += scripts
         new = {}
         for k in range(SCRIPTS):
             new[FIRST_EVENT + k] = len(events) // 4
             old = events[4 * (FIRST_EVENT + k):4 * (FIRST_EVENT + k) + 4]
             events += bytes([group, index + k, old[2], old[3]])
+        won = new[FIRST_EVENT + WON]
+        # defeats first: losing and winning at once is a loss
+        guards = b''.join(guard(bytes([STANDING, u]), LOST)
+                          for u in protect)
+        if defeat:
+            unit, hp = defeat
+            test = (bytes([STANDING, unit]) if hp is None
+                    else bytes([HP_AT_LEAST, unit, hp]))
+            guards += guard(test, won)
         for bank in BANK_ENDS:
-            banks[bank][group] = renamed(builder.buf, banks[bank][GENERIC], new)
-        banks[TURNS_BANK][group] = turn_script(kind[0], kind[1],
-                                               new[FIRST_EVENT + WON])
+            banks[bank][group] = guards + renamed(builder.buf,
+                                                  banks[bank][GENERIC], new)
+        banks[TURNS_BANK][group] = guards + (
+            turn_script(*survive, won) if survive else bytes([STOP]))
         made[kind] = new[FIRST_EVENT]
     builder.rebuild_two_level('cutscenes', groups, width=4, expect=current)
     builder.repoint(ev_literal, builder.alloc(bytes(events), align=4),

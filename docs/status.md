@@ -15,7 +15,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
-| Survive battles | won after N turns in all, or N turns of one unit; Marche is then placed and cannot be taken off (booted) | `survive.py`, `newbattle.py` | [battles](formats/battles.md#survive-battles) |
+| Other battle endings | survive N turns, defeat one unit (or bring its HP down), protect a unit (booted) | `endings.py`, `newbattle.py` | [battles](formats/battles.md#other-endings) |
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
 | Test quest | two new pub missions: scene and battle, then hand in the item for a knife with a new spell; every write tool in one patch (both booted, spell cast by hand; other edits read back) | `demo/quest.py`, `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
 | Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
@@ -46,7 +46,7 @@ Roughly by how much each blocks a campaign.
 | Screens and tiles | screens only if no larger; a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Other battle triggers | only the turn tests of `survive` are written | [scripts](formats/scripts.md#the-small-vm-triggers) |
+| Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
 | Hearing the audio | nothing written has been listened to | [audio](formats/audio.md#writing-a-song) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter
