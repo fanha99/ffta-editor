@@ -1,0 +1,640 @@
+"""The window.  It edits a workspace's spreadsheets (ffta/ui/data.py) and uses
+ffta.workspace for everything else."""
+import contextlib
+import io
+import os
+import re
+import subprocess
+
+from PySide6.QtCore import QSettings, QSize, Qt, QThread, QUrl, Signal
+from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
+                           QKeySequence, QPixmap, QUndoCommand, QUndoStack)
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
+    QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+    QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
+    QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
+
+from ffta import workspace
+from ffta.battle import actors
+from ffta.core.rompath import default_rom
+from ffta.gamedata import items as items_module
+from ffta.gamedata.jobs import ITEM_TYPES, RACES
+from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
+from ffta.ui.data import FILES, Table
+from ffta.ui.i18n import words
+
+# the left menu: group -> entries; one without a table is not built yet
+MENU = (
+    ('story', ('dialogue', 'scenes', 'missions')),
+    ('battles', ('encounters', 'laws', 'ai')),
+    ('characters', ('jobs', 'abilities', 'items', 'specials')),
+    ('world', ('maps', 'worldmap')),
+    ('media', ('sprites',)),
+)
+
+_STATS = ['hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance']
+_RESIST = ['resist_' + e for e in items_module.ELEMENTS[1:]]
+# table -> ((tab, fields), ...); every other column goes under "advanced"
+TABS = {
+    'jobs': (('stats', ['race'] + _STATS + ['grow_' + s for s in _STATS]
+              + ['move', 'jump', 'evade', 'innate_element', 'status_resist']
+              + _RESIST),
+             ('abilities_tab', ['first_ability', 'last_ability']),
+             ('looks', ['sprite', 'portrait'])),
+    'abilities': (('combat', ['element', 'power', 'mp', 'ap', 'range',
+                              'range_vertical', 'area', 'area_vertical',
+                              'effect1', 'effect2', 'effect3', 'animation']),),
+    'items': (('general', ['type', 'slot', 'buy_price', 'sell_price',
+                           'element', 'range']),
+              ('stats', ['attack', 'defence', 'magic', 'resistance', 'speed',
+                         'evade', 'move', 'jump'])),
+    'specials': (('general', ['job', 'start_job', 'second_job']),
+                 ('looks', ['sprite', 'water_sprite', 'portrait'])),
+    'missions': (('general', ['type', 'rank', 'pub', 'month', 'days_listed',
+                              'days_limit']),
+                 ('rewards', ['reward_item1', 'reward_item2'])),
+}
+MODIFIED = QColor('#b35c00')
+
+
+class Edit(QUndoCommand):
+    def __init__(self, window, table, i, column, value):
+        super().__init__('%s %d %s' % (table.name, i, column))
+        self.window, self.table, self.i = window, table, i
+        self.column, self.new = column, value
+        self.old = table.get(i, column)
+
+    def redo(self):
+        self.table.set(self.i, self.column, self.new)
+        self.window.after_edit(self.table, self.i)
+
+    def undo(self):
+        self.table.set(self.i, self.column, self.old)
+        self.window.after_edit(self.table, self.i)
+
+
+class Job(QThread):
+    """A slow call off the window's thread: done(result, error text)."""
+    done = Signal(object, str)
+
+    def __init__(self, call, parent):
+        super().__init__(parent)
+        self.call = call
+
+    def run(self):
+        output = io.StringIO()      # the tools print; a window has no console
+        try:
+            with contextlib.redirect_stdout(output):
+                result = self.call()
+        except (Exception, SystemExit) as e:
+            self.done.emit(None, str(e) or type(e).__name__)
+        else:
+            self.done.emit(result, '')
+
+
+class Window(QMainWindow):
+    def __init__(self, settings=True):
+        super().__init__()
+        self.settings = QSettings('FFTA Editor', 'FFTA Editor') \
+            if settings else None
+        self.language = self.setting('language', 'vi')
+        self.ws, self.tables, self.table, self.current = None, {}, None, None
+        self.job = self.bar = None
+        self.undo = QUndoStack(self)
+        self.resize(1100, 720)
+        self.build()
+
+    def setting(self, key, default=''):
+        return self.settings.value(key, default) if self.settings else default
+
+    def remember(self, key, value):
+        if self.settings:
+            self.settings.setValue(key, value)
+
+    # ---- the frame ----------------------------------------------------------
+    def build(self):
+        """(Re)build every widget, so that a change of language is complete."""
+        self.tr_ = tr = words(self.language)
+        keep = (self.table.name if self.table else 'jobs'), self.current
+        if self.bar:
+            self.removeToolBar(self.bar)
+            for a in self.actions_.values():
+                a.setShortcut(QKeySequence())
+            self.bar.deleteLater()
+
+        self.bar = bar = QToolBar()
+        self.addToolBar(bar)
+        bar.setMovable(False)
+        self.actions_ = {}
+
+        def action(key, call, needs=True, shortcut=None):
+            a = QAction(tr(key), bar)
+            a.triggered.connect(lambda *_: call())
+            a.setEnabled(not needs or self.ws is not None)
+            if shortcut:
+                a.setShortcut(shortcut)
+            bar.addAction(a)
+            self.actions_[key] = a
+
+        action('new', self.new_workspace, needs=False)
+        action('open', self.choose_workspace, needs=False, shortcut='Ctrl+O')
+        action('open_mod', self.open_mod, needs=False)
+        action('save_mod', self.save_mod, shortcut='Ctrl+S')
+        bar.addSeparator()
+        action('check', self.check)
+        action('play', self.play)
+        action('export', self.export)
+        bar.addSeparator()
+        action('undo', self.undo.undo, shortcut=QKeySequence.Undo)
+        action('redo', self.undo.redo, shortcut=QKeySequence.Redo)
+        bar.addSeparator()
+        language = QComboBox()
+        language.addItem('Tiếng Việt', 'vi')
+        language.addItem('English', 'en')
+        language.setCurrentIndex(language.findData(self.language))
+        language.activated.connect(
+            lambda *_: self.set_language(language.currentData()))
+        bar.addWidget(language)
+
+        self.menu = QTreeWidget()
+        self.menu.setHeaderHidden(True)
+        for group, entries in MENU:
+            top = QTreeWidgetItem(self.menu, [tr(group)])
+            top.setFlags(Qt.ItemIsEnabled)
+            for key in entries:
+                item = QTreeWidgetItem(top, [tr(key)])
+                if key in FILES:
+                    item.setData(0, Qt.UserRole, key)
+                else:
+                    item.setDisabled(True)
+                    item.setToolTip(0, tr('later'))
+        self.menu.expandAll()
+        self.menu.currentItemChanged.connect(self.menu_picked)
+
+        middle = QWidget()
+        column = QVBoxLayout(middle)
+        column.setContentsMargins(0, 0, 0, 0)
+        self.search = QLineEdit(placeholderText=tr('search'))
+        self.search.textChanged.connect(self.filter)
+        self.list = QListWidget()
+        self.list.setIconSize(QSize(16, 16) * ZOOM)
+        self.list.currentItemChanged.connect(self.row_picked)
+        column.addWidget(self.search)
+        column.addWidget(self.list)
+
+        self.form = QScrollArea(widgetResizable=True)
+
+        across = QSplitter()
+        for widget in (self.menu, middle, self.form):
+            across.addWidget(widget)
+        across.setStretchFactor(2, 1)
+        across.setSizes([190, 270, 640])
+
+        self.problems = QListWidget()
+        self.problems.setWordWrap(True)
+        self.problems.itemDoubleClicked.connect(self.go_to)
+        self.problems.setToolTip(tr('goto'))
+        below = QWidget()
+        column = QVBoxLayout(below)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(QLabel(tr('problems')))
+        column.addWidget(self.problems)
+
+        down = QSplitter(Qt.Vertical)
+        down.addWidget(across)
+        down.addWidget(below)
+        down.setStretchFactor(0, 1)
+        down.setSizes([560, 110])
+        self.setCentralWidget(down)
+        self.title()
+        if self.ws:
+            self.show_table(*keep)
+        else:
+            self.form.setWidget(QLabel(tr('no_workspace'),
+                                       alignment=Qt.AlignCenter))
+
+    def set_language(self, language):
+        self.language = language
+        self.remember('language', language)
+        self.build()
+
+    def title(self):
+        name = ' — %s' % self.ws.mod.get('name', '') if self.ws else ''
+        self.setWindowTitle('FFTA Editor' + name)
+
+    # ---- the workspace ------------------------------------------------------
+    def load(self, path):
+        """Show the workspace at `path`; False (and why) if it is not one."""
+        try:
+            ws = workspace.Workspace(path)
+            ws.need_original()
+            tables = {name: Table(ws, name) for name in FILES}
+            icons = item_icons(ws.rom)
+            animations = Animations(ws)
+        except (Exception, SystemExit) as e:
+            self.fail(str(e))
+            return False
+        self.ws, self.tables, self.table, self.current = ws, tables, None, None
+        self.item_icons, self.animations = icons, animations
+        self.undo.clear()
+        self.remember('workspace', ws.path)
+        self.build()
+        return True
+
+    def choose_workspace(self):
+        path = QFileDialog.getExistingDirectory(self, self.tr_('choose_folder'))
+        if path:
+            self.load(path)
+
+    def rom_path(self):
+        path = self.setting('rom') or default_rom()
+        if not os.path.isfile(path):
+            path = QFileDialog.getOpenFileName(
+                self, self.tr_('choose_rom'), '', 'GBA (*.gba)')[0]
+        if path:
+            self.remember('rom', path)
+        return path
+
+    def _new_folder(self):
+        path = QFileDialog.getExistingDirectory(self, self.tr_('choose_folder'))
+        if path and os.listdir(path):
+            self.fail(self.tr_('not_empty'))
+            return ''
+        return path
+
+    def new_workspace(self):
+        rom = self.rom_path()
+        out = rom and self._new_folder()
+        if out:
+            self.run(lambda: workspace.create(rom, out),
+                     lambda _: self.load(out), 'extracting')
+
+    def open_mod(self):
+        mod = QFileDialog.getOpenFileName(self, self.tr_('open_mod'), '',
+                                          '*.fftamod')[0]
+        rom = mod and self.rom_path()
+        out = rom and self._new_folder()
+        if out:
+            self.run(lambda: workspace.open_mod(mod, out, rom),
+                     lambda _: self.load(out), 'extracting')
+
+    def save_mod(self):
+        start = self.ws.at('build/%s.fftamod' % os.path.basename(self.ws.path))
+        os.makedirs(os.path.dirname(start), exist_ok=True)
+        out = QFileDialog.getSaveFileName(self, self.tr_('save_mod'), start,
+                                          '*.fftamod')[0]
+        if out:
+            self.run(lambda: workspace.save(self.ws, out),
+                     lambda _: self.tell(self.tr_('saved', out)))
+
+    # ---- check, export, play ------------------------------------------------
+    def run(self, call, then, message='working'):
+        wait = QProgressDialog(self.tr_(message), None, 0, 0, self)
+        wait.setWindowModality(Qt.ApplicationModal)
+        wait.setWindowTitle('FFTA Editor')
+        wait.setMinimumDuration(0)
+        wait.show()
+
+        def done(result, error):
+            wait.close()
+            if error:
+                self.show_problems(error)
+            else:
+                then(result)
+
+        self.job = Job(call, self)
+        self.job.done.connect(done)
+        self.job.start()
+
+    def checked(self):
+        """Build in memory: [problem text], empty when all is well."""
+        b, _, status = self.ws.build()
+        found = ['%s: %s' % (name, kind) for kind in ('unknown', 'readonly')
+                 for name in status[kind]]
+        return found + [actors.describe(p)
+                        for p in actors.check(self.ws.rom, b.result())]
+
+    def check(self):
+        def then(found):
+            self.problems.clear()
+            self.problems.addItems(found or [self.tr_('no_problems')])
+        self.run(self.checked, then)
+
+    def show_problems(self, text):
+        self.problems.clear()
+        self.problems.addItems(
+            [x.strip() for x in text.splitlines() if x.strip()])
+
+    def go_to(self, item):
+        found = re.search(r'(\w+)\.tsv line (\d+)', item.text())
+        if found and found.group(1) in self.tables:
+            i = self.tables[found.group(1)].id_at_line(int(found.group(2)))
+            if i is not None:
+                self.search.clear()
+                self.show_table(found.group(1), i)
+
+    def export(self):
+        def then(path):
+            folder = os.path.dirname(path)
+            self.tell(self.tr_('exported', folder))
+            QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
+        self.run(lambda: workspace.write_build(self.ws), then)
+
+    def play(self):
+        def build():
+            return workspace.emulator(), workspace.write_build(self.ws)
+
+        def then(result):
+            subprocess.Popen([result[0], 'play', result[1]],
+                             cwd=os.path.dirname(result[1]))
+        self.run(build, then)
+
+    def tell(self, text):
+        QMessageBox.information(self, 'FFTA Editor', text)
+
+    def fail(self, text):
+        QMessageBox.warning(self, 'FFTA Editor', text)
+
+    # ---- the list and the form ----------------------------------------------
+    def menu_picked(self, item, _=None):
+        key = item and item.data(0, Qt.UserRole)
+        if key and self.ws:
+            self.show_table(key)
+
+    def show_table(self, name, row=None):
+        self.table = self.tables[name]
+        self.menu.blockSignals(True)
+        for g in range(self.menu.topLevelItemCount()):
+            top = self.menu.topLevelItem(g)
+            for k in range(top.childCount()):
+                if top.child(k).data(0, Qt.UserRole) == name:
+                    self.menu.setCurrentItem(top.child(k))
+        self.menu.blockSignals(False)
+        ids = self.table.ids()
+        self.list.blockSignals(True)
+        self.list.clear()
+        for i in ids:
+            item = QListWidgetItem()
+            item.setData(Qt.UserRole, i)
+            self.label_row(item, i)
+            if name == 'items':
+                item.setIcon(self.item_icon(i))
+            self.list.addItem(item)
+        self.list.blockSignals(False)
+        if row not in ids:      # the first records of most tables are blanks
+            start = 2 if name == 'jobs' else 1
+            row = next((i for i in ids if i >= start), ids[0])
+        self.list.setCurrentRow(ids.index(row))
+        self.filter()
+        self.count()
+
+    def count(self):
+        n = sum(map(self.table.modified, self.table.rows))
+        self.statusBar().showMessage(self.tr_('changed', n))
+
+    def item_icon(self, i):
+        return self.item_icons[i] if 0 < i < len(self.item_icons) else QIcon()
+
+    def name_of(self, name, i):
+        """What to call record `i` of a table in lists and drop-downs."""
+        text = self.tables[name].get(i, 'name')
+        if name == 'jobs':
+            race = self.number(self.tables[name].get(i, 'race'))
+            if race in RACES:
+                text = '%s (%s)' % (text, RACES[race].title())
+        return text
+
+    def label_row(self, item, i):
+        modified = self.table.modified(i)
+        item.setText('%3d  %s%s' % (i, self.name_of(self.table.name, i),
+                                    '  ●' if modified else ''))
+        item.setForeground(MODIFIED if modified else
+                           self.palette().text().color())
+
+    def filter(self):
+        wanted = self.search.text().lower()
+        for row in range(self.list.count()):
+            item = self.list.item(row)
+            item.setHidden(wanted not in item.text().lower())
+
+    def row_picked(self, item, _=None):
+        if item:
+            self.current = item.data(Qt.UserRole)
+            self.show_form()
+
+    def show_form(self):
+        table, i, tr = self.table, self.current, self.tr_
+        old = self.form.widget()
+        tab = old.findChild(QTabWidget) if old else None
+        tab = tab.currentIndex() if tab else 0
+        page = QWidget()
+        column = QVBoxLayout(page)
+        heading = self.name_of(table.name, i)
+        if table.modified(i):
+            heading += '   ● ' + tr('modified')
+        heading = QLabel(heading)
+        heading.setStyleSheet('font-size: 18px; font-weight: bold')
+        top = QHBoxLayout()
+        if table.name == 'items' and not self.item_icon(i).isNull():
+            picture = QLabel()
+            picture.setPixmap(self.item_icon(i).pixmap(QSize(16, 16) * ZOOM))
+            top.addWidget(picture)
+        top.addWidget(heading)
+        top.addStretch()
+        column.addLayout(top)
+        tabs = QTabWidget()
+        self.editors = {}
+        listed = {f for _, fields in TABS[table.name] for f in fields}
+        rest = [c for c in table.columns
+                if c not in ('id', 'name') and c not in listed]
+        for key, fields in TABS[table.name] + (('advanced', rest),):
+            body = QWidget()
+            form = QFormLayout(body)
+            for field in fields:
+                if field in table.columns:
+                    label = field if key == 'advanced' else tr(field)
+                    form.addRow(label, self.editor(table, i, field,
+                                                   key == 'advanced'))
+                    if field == 'animation' and key != 'advanced':
+                        value = self.number(table.get(i, field)) or 0
+                        form.addRow(self.animations.preview(value, tr))
+            scroll = QScrollArea(widgetResizable=True)
+            scroll.setWidget(body)
+            tabs.addTab(scroll, tr(key))
+        tabs.setCurrentIndex(tab)
+        column.addWidget(tabs)
+        button = QPushButton(tr('restore'))
+        button.clicked.connect(lambda *_: self.restore_row())
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(button)
+        column.addLayout(row)
+        self.form.setWidget(page)
+
+    @staticmethod
+    def number(text):
+        try:
+            return int(text, 0)
+        except ValueError:
+            return None
+
+    def choices(self, field):
+        """[(value, label, icon path)] for a field picked by name, or None."""
+        tr, table = self.tr_, self.table.name
+        if field in ('element', 'innate_element'):
+            return [(k, tr('resist_' + e) if e else tr('none'), None)
+                    for k, e in enumerate(items_module.ELEMENTS)]
+        if field.startswith('resist_'):
+            return [(0, tr('weak'), None), (1, tr('normal'), None),
+                    (2, tr('strong', 2), None), (3, tr('strong', 3), None)]
+        if field == 'race':
+            jobs = self.tables['jobs']
+            first = {}
+            for i in jobs.ids():
+                first.setdefault(self.number(jobs.get(i, 'race')),
+                                 jobs.get(i, 'name'))
+            return [(k, RACES[k].title() if k in RACES
+                     else '%d · %s' % (k, first.get(k, '')), None)
+                    for k in range(24)]
+        if field in ('job', 'start_job', 'second_job') and table == 'specials':
+            return [(i, self.name_of('jobs', i), None)
+                    for i in self.tables['jobs'].ids()]
+        if field.startswith('reward_item'):
+            return [(i, self.name_of('items', i), self.item_icon(i))
+                    for i in self.tables['items'].ids()]
+        if field == 'animation':
+            return [(0, tr('none'), None)] + [
+                (i, self.animations.label(i), None)
+                for i in sorted(self.animations.abilities)]
+        if field == 'slot':
+            return [(k, v, None) for k, v in items_module.SLOTS.items()]
+        if field == 'type' and table == 'items':
+            return [(k, v or tr('none'), None)
+                    for k, v in enumerate(ITEM_TYPES)]
+        if field == 'portrait':
+            return [(i, str(i), self.ws.at('portraits/portrait%03d.png' % i))
+                    for i in range(103)]
+        return None
+
+    def sprite_picture(self, value):
+        folder = self.ws.at('sprites/%03d' % value)
+        if not os.path.isdir(folder):
+            return QPixmap()
+        names = sorted(n for n in os.listdir(folder) if n.endswith('.png'))
+        return QPixmap(os.path.join(folder, names[0])) if names else QPixmap()
+
+    def editor(self, table, i, field, plain):
+        value = table.get(i, field)
+        number = self.number(value)
+        holder = QWidget()
+        line = QHBoxLayout(holder)
+        line.setContentsMargins(0, 0, 0, 0)
+        choices = None if plain else self.choices(field)
+        if choices:
+            box = QComboBox()
+            box.setMinimumWidth(220)
+            box.setMaxVisibleItems(16)
+            size = QSize()      # the largest picture in the list
+            for k, label, icon in choices:
+                if isinstance(icon, str):       # a PNG: QIcon never enlarges
+                    picture = QPixmap(icon)
+                    icon = None
+                    if not picture.isNull():
+                        icon = QIcon(zoomed(picture))
+                        size = size.expandedTo(picture.size() * ZOOM)
+                elif icon is not None:
+                    size = size.expandedTo(QSize(16, 16) * ZOOM)
+                if not size.isEmpty():
+                    box.setIconSize(size)
+                if icon and not icon.isNull():
+                    box.addItem(icon, label, k)
+                else:
+                    box.addItem(label, k)
+            if box.findData(number) < 0:
+                box.addItem(value, number)
+            box.setCurrentIndex(box.findData(number))
+            box.activated.connect(
+                lambda _, b=box: self.commit(field, str(b.currentData())))
+        else:
+            box = QLineEdit(value)
+            box.setMaximumWidth(140)
+            box.editingFinished.connect(
+                lambda b=box: self.commit(field, b.text()))
+        rule = table.fields.get(field)
+        tip = self.tr_('restore_tip', table.original.get(i, {}).get(field, ''))
+        if rule:
+            tip = '%d..%d · %s' % (rule[4], rule[5], tip)
+        box.setToolTip(tip)
+        if table.changed(i, field):
+            box.setStyleSheet('background: #ffe9c7; color: black')
+        line.addWidget(box)
+        if field in ('sprite', 'water_sprite') and not plain:
+            picture = self.sprite_picture(number or 0)
+            if not picture.isNull():
+                shown = QLabel()
+                shown.setPixmap(zoomed(picture))
+                line.addWidget(shown)
+        line.addStretch()
+        self.editors[field] = box
+        return holder
+
+    def commit(self, field, text):
+        table, i = self.table, self.current
+        if i is None or text == table.get(i, field):
+            return
+        try:
+            value = table.check(field, text)
+            if value != table.get(i, field):
+                self.undo.push(Edit(self, table, i, field, value))
+        except (ValueError, OSError) as e:
+            self.statusBar().showMessage(
+                self.tr_('bad_value', self.tr_(field), e))
+            self.editors[field].setStyleSheet(
+                'background: #ffd0d0; color: black')
+
+    def restore_row(self):
+        table, i = self.table, self.current
+        fields = [c for c in table.columns
+                  if c not in ('id', 'name') and table.changed(i, c)
+                  and c in table.original.get(i, {})]
+        if fields:
+            self.undo.beginMacro(self.tr_('restore'))
+            for c in fields:
+                self.undo.push(Edit(self, table, i, c, table.original[i][c]))
+            self.undo.endMacro()
+
+    def after_edit(self, table, i):
+        """Show one changed record again, wherever the window is now."""
+        if table is not self.table:
+            self.show_table(table.name, i)
+            return
+        for row in range(self.list.count()):
+            item = self.list.item(row)
+            if item.data(Qt.UserRole) == i:
+                self.label_row(item, i)
+                if i == self.current:
+                    self.show_form()
+                else:
+                    self.list.setCurrentItem(item)
+                break
+        self.count()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if (event.type() == event.Type.ActivationChange
+                and self.isActiveWindow() and self.table):
+            if any([t.reload_if_changed() for t in self.tables.values()]):
+                self.undo.clear()
+                self.show_table(self.table.name, self.current)
+                self.statusBar().showMessage(self.tr_('reloaded'))
+
+
+def main(argv):
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    path = argv[0] if argv else window.setting('workspace')
+    if path and os.path.exists(os.path.join(path, 'mod.json')):
+        window.load(path)
+    return app.exec()

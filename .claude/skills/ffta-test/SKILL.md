@@ -24,6 +24,7 @@ python tests/test.py all [--boot]
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
 | `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |
+| `ui` | FFTA Editor off screen: edit, undo, check, export, problem to record (2 min; skipped without PySide6) |
 | `story` | recruitment, clan skills, bank 61, `auto_advance` |
 | `slots` | spare battle entry, reached by a script and by a mission |
 | `portraits` | portrait PNG export and import, archive moved and grown |

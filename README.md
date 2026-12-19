@@ -112,6 +112,17 @@ python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
 
 Layout and rules: [docs/workspace.md](docs/workspace.md).
 
+### FFTA Editor, the window
+
+```sh
+pip install -r requirements-ui.txt
+python -m ffta.ui [projects/MyMod]
+```
+
+Jobs, abilities, items, special units and missions of a workspace, in English or
+Vietnamese, with item icons and what a spell animation loads: edit, check, play test, export a patch, save a `.fftamod`. It writes
+to the workspace's files; everything else is still edited there by hand.
+
 ### Editing portraits
 
 ```sh

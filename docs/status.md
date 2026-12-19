@@ -19,6 +19,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
 | Workspace | extract every editable asset to one folder, edit with any program, build it back; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
 | `.fftamod` | a workspace's edits only, saved and opened elsewhere; the test quest made this way matches `quest.py` record by record | `modfile.py`, `demo/quest_mod.py` | [workspace](workspace.md#fftamod) |
+| FFTA Editor | Qt window on a workspace, English and Vietnamese: jobs, abilities, items, special units, missions; check, export, `.fftamod` (tested off screen; play test not tried with the real emulator) | `ui/` | [design](design/mod-app.md) |
 | Test quest | two new pub missions: scene and battle, then hand in the item for a knife with a new spell; every write tool in one patch (both booted, spell cast by hand; other edits read back) | `demo/quest.py`, `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
 | Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
@@ -46,7 +47,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Modding app | UI, bilingual English and Vietnamese; merging two `.fftamod` later | [design](design/mod-app.md) |
+| Modding app | dialogue, scenes, battles, laws, AI, maps, pictures and adding records in the window; merging two `.fftamod` later | [design](design/mod-app.md) |
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |

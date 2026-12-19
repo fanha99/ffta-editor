@@ -147,6 +147,14 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 | BPS writer dùng lệnh copy từ ROM gốc | để patch mang ít dữ liệu gốc |
 | Đóng gói thành một file chạy | người dùng không phải cài Python |
 
+## 6b. Bản UI đầu tiên
+
+`ffta/ui/`: khung chính, tạo/mở workspace và `.fftamod`, năm bảng
+`stats/*.tsv` (job, kỹ năng, vật phẩm, unit riêng, nhiệm vụ), Kiểm tra, Chơi
+thử, Xuất patch, VI/EN. UI chỉ gọi `ffta.workspace`; không đổi cách đọc, ghi ROM.
+
+Chưa có: thêm/nhân bản bản ghi, thoại, cảnh, trận, luật, AI, bản đồ, hình.
+
 ## 7. Đã chốt
 
 1. Workspace được đặt dưới git ([workspace.md](../workspace.md#git)).

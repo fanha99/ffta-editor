@@ -1,0 +1,180 @@
+#!/usr/bin/env python3
+"""Checks for FFTA Editor (ffta/ui/), with the window off screen.
+
+    python tests/ui_test.py
+"""
+import os
+import shutil
+import sys
+
+import testlib as t
+
+# Windows: the real platform, for its fonts; the window is never put on screen
+if os.name != 'nt':
+    os.environ['QT_QPA_PLATFORM'] = 'offscreen'
+
+try:
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QApplication, QComboBox
+except ModuleNotFoundError:
+    print('[ok] skipped: PySide6 is not installed')
+    sys.exit(0)
+
+from ffta.ui import app, data, i18n
+
+
+def finish(qt, window):
+    """Wait for the window's slow call and let its answer arrive."""
+    window.job.wait()
+    qt.processEvents()
+
+
+def main():
+    w = t.work('ui', 'w')
+    if os.path.exists(w):
+        shutil.rmtree(w)
+    os.makedirs(w)
+    qt = QApplication.instance() or QApplication([])
+    window = app.Window(settings=False)
+    errors = []
+    window.fail = errors.append
+    window.rom_path = lambda: t.ROM
+    window._new_folder = lambda: w
+    window.new_workspace()
+    finish(qt, window)
+    ws = window.ws
+    t.check('a new workspace is made and opens', ws is not None and not errors,
+            errors or window.problems.count())
+
+    for name in data.FILES:
+        window.show_table(name)
+        t.check('%s: list and form' % name,
+                window.list.count() > 50 and window.editors)
+    window.show_table('items', 1)
+    t.check('items have their pictures',
+            not window.list.currentItem().icon().isNull())
+    window.show_table('abilities')
+    fire = next(i for i in window.tables['abilities'].ids()
+                if window.tables['abilities'].get(i, 'name') == 'Fire')
+    window.show_table('abilities', fire)
+    number = window.number(window.tables['abilities'].get(fire, 'animation'))
+    box = window.editors['animation']
+    t.check('an animation is picked by ability name',
+            isinstance(box, QComboBox) and 'Fire' in box.currentText(),
+            box.currentText())
+    t.check('its colours and pictures are found',
+            window.animations.colours(number)
+            and window.animations.pictures(number))
+    window.show_table('jobs', 2)
+    t.check('nothing is edited by looking', not any(ws.status().values()))
+
+    path = ws.at(data.FILES['jobs'])
+    with open(path, 'rb') as f:
+        dumped = f.read()
+    hp = window.table.get(2, 'hp')
+    window.commit('hp', '77')
+    t.check('a typed value reaches the file',
+            data.Table(ws, 'jobs').get(2, 'hp') == '77' and hp != '77'
+            and ws.status()['modified'] == ['stats/jobs.tsv'])
+    t.check('the list marks the record', '●' in window.list.currentItem().text())
+    window.commit('hp', '999')
+    window.commit('hp', 'abc')
+    t.check('a value the build would refuse is not written',
+            data.Table(ws, 'jobs').get(2, 'hp') == '77')
+    window.undo.undo()
+    with open(path, 'rb') as f:
+        t.check('undo gives the extracted file again', f.read() == dumped
+                and not any(ws.status().values()))
+    window.undo.redo()
+
+    element = window.editors['innate_element']
+    t.check('an element is picked by name', isinstance(element, QComboBox)
+            and element.count() == 9)
+    element.setCurrentIndex(1)
+    element.activated.emit(1)
+    found = window.checked()
+    t.check('the edited workspace passes the check', not found, found)
+    image = ws.build()[0].result()
+    changed = [image[i] for i in
+               t.diff_offsets(ws.rom, image[:len(ws.rom)])]
+    t.check('the build holds both edits and no more',
+            sorted(changed) == [1, 77], changed)
+    window.restore_row()
+    t.check('back to the original undoes both', not any(ws.status().values()),
+            ws.status())
+
+    # another program writes the file while the window is open
+    data.Table(ws, 'jobs').set(3, 'move', '6')
+    window.commit('jump', '5')
+    again = data.Table(ws, 'jobs')
+    t.check('an outside edit is kept', again.get(3, 'move') == '6'
+            and again.get(2, 'jump') == '5')
+
+    # a hand-written value the build refuses: the problem leads to the row
+    with open(path, encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    head = lines[0].split('\t')
+    cells = lines[5].split('\t')
+    cells[head.index('hp')] = '999'
+    lines[5] = '\t'.join(cells)
+    with open(path, 'w', encoding='utf-8', newline='') as f:
+        f.write('\n'.join(lines))
+    window.tables['jobs'].load()
+    try:
+        window.checked()
+        error = ''
+    except SystemExit as e:
+        error = str(e)
+    window.show_problems(error)
+    rows = [window.problems.item(k) for k in range(window.problems.count())]
+    row = next((x for x in rows if 'line 6' in x.text()), None)
+    window.show_table('items')
+    if row:
+        window.go_to(row)
+    t.check('a build error leads to its record', row
+            and window.table.name == 'jobs' and window.current == 4, error)
+
+    missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
+    t.check('every word is in both languages', not missing, missing)
+    window.set_language('en')
+    t.check('the window switches language',
+            window.actions_['check'].text() == 'Check')
+    window.set_language('vi')
+    t.check('and back', window.actions_['check'].text() == 'Kiểm tra')
+
+    # the toolbar's slow actions, with the dialogs answered here
+    window.load(w)
+    window.show_table('jobs', 4)
+    window.restore_row()        # the refused value above
+    window.show_table('jobs', 2)
+    window.commit('hp', '77')
+    told, opened, started = [], [], []
+    window.tell = told.append
+    app.QDesktopServices.openUrl = opened.append
+    window.export()
+    finish(qt, window)
+    t.check('export writes the patches', told and opened and all(
+        os.path.isfile(ws.at('build/mod.' + x)) for x in ('gba', 'bps', 'ips')))
+    mod = t.work('ui', 'mod.fftamod')
+    app.QFileDialog.getSaveFileName = lambda *a: (mod, '')
+    window.save_mod()
+    finish(qt, window)
+    t.check('save .fftamod', os.path.isfile(mod))
+    os.environ['RECOMP'] = 'emulator'
+    app.subprocess.Popen = lambda args, **k: started.append(args)
+    window.play()
+    finish(qt, window)
+    t.check('play starts the emulator on the build', started == [
+        ['emulator', 'play', ws.at('build/mod.gba')]], started)
+
+    window.setAttribute(Qt.WA_DontShowOnScreen)
+    window.show()
+    qt.processEvents()
+    shot = t.work('ui', 'jobs.png')
+    window.grab().save(shot)
+    t.check('a picture of the window', os.path.getsize(shot) > 5000, shot)
+    return t.finish()
+
+
+if __name__ == '__main__':
+    sys.exit(main())
