@@ -8,9 +8,9 @@ import collections
 import struct
 
 import testlib as t
-import bglayer
-import sprites
-from terrain import grid_of
+from ffta.field import bglayer
+from ffta.gfx import sprites
+from ffta.field.terrain import grid_of
 
 rom = t.rom()
 B = 0x08000000

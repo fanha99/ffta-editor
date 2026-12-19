@@ -23,7 +23,7 @@ Back-references copy byte by byte and may overlap their own output.
 Resource types: `0x20` (stream at header+4) and `0x22` (stream at header+8,
 destination offset in the low half of the outer 24-bit size).
 
-Other headers in front of a resource (`tools/maps.py`): `0x12` wrapped BIOS LZ77
+Other headers in front of a resource (`ffta/field/maps.py`): `0x12` wrapped BIOS LZ77
 (low half of the size = destination offset), `0x10` bare BIOS LZ77, `0x02`
 wrapped and stored.
 
@@ -34,7 +34,7 @@ are type `0x00`: 24-bit length, then raw.
 
 ## Two archive containers
 
-Both are in `tools/arcfmt.py`. In both, the first entry's offset equals the
+Both are in `ffta/core/arcfmt.py`. In both, the first entry's offset equals the
 directory's length.
 
 Offset archive, per `func_080071A8` with its count from `func_080071E4`:

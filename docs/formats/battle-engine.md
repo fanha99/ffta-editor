@@ -80,7 +80,7 @@ when the target is the actor (`cmp sl, r8`) and 49 otherwise.
 A status test is one `bl` to a reader of a status bit (`0x080CD8B4..0x080CDCA4`,
 one function per bit), so a test can be pointed at another status.
 
-`tools/ai.py` writes all three: a routine's table word (judged like another
+`ffta/battle/ai.py` writes all three: a routine's table word (judged like another
 routine), each roll's `n`, and the status each of the 67 tests reads. Checked by
 reading the edited image back; **not seen in a battle**.
 
@@ -143,7 +143,7 @@ Related spells share a routine, which picks a variant from the id (Fire
 | 4, 5 | fill from a tile pattern |
 
 A palette block is {u8 rows, u8 columns, u16 BGR555...}, uncompressed, copied to
-colours 1.. of a row. `tools/spells.py` finds 294 kind-2 entries with 205 blocks
+colours 1.. of a row. `ffta/gfx/spells.py` finds 294 kind-2 entries with 205 blocks
 and writes their colours (booted: Fire's colours turned, seen in a battle). Which
 animations use a block comes from the pointers each routine names: per routine,
 not per variant. 46 of 224 routines name none.
@@ -154,7 +154,7 @@ stored depth; a shallower block is widened while copying, adding a palette
 offset to the non-zero pixels. Pixels are packed low bits first. The entry's
 size is the VRAM bytes, so the pixel count is size x 2 (4bpp) or size (8bpp).
 
-`tools/spells.py` writes the 373 blocks as PNG strips of 8x8 tiles. A picture
+`ffta/gfx/spells.py` writes the 373 blocks as PNG strips of 8x8 tiles. A picture
 keeps its size and depth; a block that compresses longer moves to free space
 (booted: Fire with other tiles). The tile dump is greys: which palette row a
 block is drawn with is decided by code.

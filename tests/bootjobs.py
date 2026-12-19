@@ -6,7 +6,7 @@ import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
-from ppm2png import convert
+from ffta.core.ppm2png import convert
 
 
 def run(folder, images, jobs):

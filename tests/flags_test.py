@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import testlib as t
 
 OUT = t.work('flags', 'x')[:-2]
-code, out = t.tool('flags.py', t.ROM, OUT)
+code, out = t.tool('ffta.scene.flags', t.ROM, OUT)
 t.check('flags.py runs', code == 0, out[-600:])
 t.check('every accessor call site is resolved or has a rule',
         ' 0 unresolved without a rule' in out, out[-600:])

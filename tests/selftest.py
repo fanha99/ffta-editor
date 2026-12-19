@@ -24,16 +24,16 @@ import re
 import struct
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from build import RomBuilder, B
-from cutscenes import (read_archive, archive_base, opcode_lengths,
+from ffta.core.build import RomBuilder, B
+from ffta.scene.cutscenes import (read_archive, archive_base, opcode_lengths,
                        raw_scripts)
-from dialogue import editable
-from dlgarc import archive_base as dlg_base
-from encounters import read_encounters, check_layout
-from patch import apply_bps, apply_ips
-import textcodec as tc
+from ffta.strings.dialogue import editable
+from ffta.strings.dlgarc import archive_base as dlg_base
+from ffta.battle.encounters import read_encounters, check_layout
+from ffta.core.patch import apply_bps, apply_ips
+from ffta.strings import textcodec as tc
 
 ENC = 20            # the encounter we retarget
 NEW_MAP = 51        # it ships as map 7, so 7 would assert nothing
@@ -215,9 +215,9 @@ def main(path):
     # test instead of needing one of its own.
     import hashlib
     import tempfile
-    import make_mod as mm
-    import scriptasm as sa
-    import dialogue as dlg
+    from research import make_mod as mm
+    from ffta.scene import scriptasm as sa
+    from ffta.strings import dialogue as dlg
 
     def sha1(x):
         return hashlib.sha1(x).hexdigest()
@@ -271,7 +271,7 @@ def main(path):
         # 60 are one block, as are 36, 40, 41, 43, 54, 56, 57, 58 and 59.  So
         # the set that changed is not {the slot named}; it is {every slot that
         # reaches the same bytes}, and anything outside that set is a bug.
-        import dlgarc as _da
+        from ffta.strings import dlgarc as _da
         _top = _da.bank_offsets(rom)
         _aliases = {('story', bi, ck[2]) for bi, o in enumerate(_top)
                     if o == _top[ck[1]]}
@@ -287,7 +287,7 @@ def main(path):
     # Nine bank slots are aliases for one block, so two edits can name
     # different "banks" and mean the same bytes.  Taking the last one quietly
     # is how an edit to bank 40 stops being an edit to bank 41.
-    import dlgarc
+    from ffta.strings import dlgarc
     try:
         dlgarc.rebuild(rom, edits={(36, 2): b'\x20\x00\x00',
                                    (41, 2): b'\x20\x00\x01'})
@@ -300,9 +300,9 @@ def main(path):
     print('\n[8] move the encounter table, and make it longer')
     # The archives each hang off one literal.  This table does not: 31
     # pointers reach it, and the scan that finds them is the whole mechanism.
-    import literals
-    import encounters as en
-    from build import TABLES, ENC_REC
+    from ffta.core import literals
+    from ffta.battle import encounters as en
+    from ffta.core.build import TABLES, ENC_REC
 
     spec = TABLES['encounters']
     at_base, inside, rejected = literals.table_pointers(
@@ -358,7 +358,7 @@ def main(path):
               'refused')
 
     print('\n[9] the data tables through the spreadsheet')
-    import stats
+    from ffta.gamedata import stats
     with tempfile.TemporaryDirectory() as d:
         stats.dump(rom, d)
         b10 = RomBuilder(rom)

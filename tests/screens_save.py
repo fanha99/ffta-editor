@@ -5,8 +5,8 @@ for looking at the world-map marker art.  Test use only.
   python tests/screens_save.py IN.sav OUT.sav
 """
 import os, sys
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
-import savefile
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from ffta import savefile
 
 src, dst = sys.argv[1], sys.argv[2]
 sav = open(src, 'rb').read()

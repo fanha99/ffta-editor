@@ -23,17 +23,17 @@ sys.path.insert(0, os.path.join(t.ROOT, 'demo'))
 import art
 import bootjobs
 import make
-import mapdata
-import newbattle
+from ffta.field import mapdata
+from ffta.battle import newbattle
 import newbattle_test as nb
-import picmap
-import savefile
-import spritewrite
-import sprites as sp
-import stats
+from ffta.field import picmap
+from ffta import savefile
+from ffta.gfx import spritewrite
+from ffta.gfx import sprites as sp
+from ffta.gamedata import stats
 import worldmap_data_boot as wm
-from build import B, RomBuilder
-from screens_gba import read_indexed, write_indexed
+from ffta.core.build import B, RomBuilder
+from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 SET = 38                                    # a moogle
 GOBLIN_JOB, GOBLIN_SET = 44, 88

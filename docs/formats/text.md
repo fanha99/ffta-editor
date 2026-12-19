@@ -2,8 +2,8 @@
 
 [All formats](../formats.md)
 
-Code: `tools/textcodec.py`, `tools/dialogue.py`, `tools/messages.py`,
-`tools/textbanks.py`, `tools/text.py`, `tools/dlgarc.py`, `tools/font.py`.
+Code: `ffta/strings/textcodec.py`, `ffta/strings/dialogue.py`, `ffta/strings/messages.py`,
+`ffta/strings/textbanks.py`, `ffta/strings/text.py`, `ffta/strings/dlgarc.py`, `ffta/strings/font.py`.
 
 ## Text
 
@@ -56,7 +56,7 @@ payload      FFTA LZSS when bit1 is set
 
 Format 0 (`func_0801407C`) is the encoding above. Format 1 (`func_08013F20`) is
 compact: bytes under 0x80 are characters, the rest expand through
-`func_0801439C`'s map (in `tools/messages.py`).
+`func_0801439C`'s map (in `ffta/strings/messages.py`).
 
 Rules every reader must follow (`messages.entry_slots()`):
 
@@ -118,7 +118,7 @@ Spaces are literal; unnamed glyphs appear as `{bank:code}`. Round trip
 terminator are compressor padding.
 
 A same-length edit can be made in place. A longer one needs the archive rebuilt
-and relocated (`tools/dlgarc.py`, see [writing](writing.md)). Both have been
+and relocated (`ffta/strings/dlgarc.py`, see [writing](writing.md)). Both have been
 seen on screen. A real bank has about 48 KB of room before its u16 offsets
 overflow.
 

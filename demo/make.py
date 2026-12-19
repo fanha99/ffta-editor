@@ -7,7 +7,7 @@ between two new characters, after which the two stay in the garden.
 The art folder (default build/demo/art) is filled with the PNGs that are not
 there yet; edit or replace them and run again:
 
-    map.png                 512x512, the ground (tools/picmap.py's grid)
+    map.png                 512x512, the ground (ffta/field/picmap.py's grid)
     bip0..3.png, na0..3.png 16x32 sprites: front, back, front 2, back 2
     bip_face.png, na_face.png   portraits, the size the first run writes
 
@@ -18,21 +18,20 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                '..', 'tools'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 
 import art
-import dialogue
-import mapdata
-import picmap
-import portraits as P
-import scriptasm
-import spritewrite
-import sprites as sp
-import textcodec as tc
-from arcfmt import OffsetArchive
-from build import B, RomBuilder
-from screens_gba import read_indexed, write_indexed
+from ffta.strings import dialogue
+from ffta.field import mapdata
+from ffta.field import picmap
+from ffta.gfx import portraits as P
+from ffta.scene import scriptasm
+from ffta.gfx import spritewrite
+from ffta.gfx import sprites as sp
+from ffta.strings import textcodec as tc
+from ffta.core.arcfmt import OffsetArchive
+from ffta.core.build import B, RomBuilder
+from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 SPECIAL, SPECIAL_REC = 0x085273D8, 14
 NAME_TABLE, NAMES = 0x085516D0, 107
@@ -59,7 +58,7 @@ END = '@a@c@0'
 
 def character_palette(rom, portrait_index):
     """The 48-colour palette, of the game's own, nearest the face colours."""
-    from arcfmt import A7Archive
+    from ffta.core.arcfmt import A7Archive
     arc = A7Archive(rom, P.PAL_ARCHIVES[1])
     best = None
     for n in range(arc.count):

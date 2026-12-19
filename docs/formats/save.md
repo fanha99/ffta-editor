@@ -4,7 +4,7 @@
 
 ## Save file
 
-`tools/savefile.py` checks, shows, edits and (with the emulator) creates them.
+`ffta/savefile.py` checks, shows, edits and (with the emulator) creates them.
 
 64 KiB flash, 16 sectors of 0x1000. One save = 4 sectors in any order.
 Header, at the start of its first sector:
@@ -46,7 +46,7 @@ only.
 | 0x1940 | inventory, 361 x {u16 id, u8 owned, u8 equipped} | checked |
 | 0x1EE4 | consumables, 4 bytes each | note |
 | 0x1F1C | hero name | checked |
-| 0x1F3C | law cards, 20 x u16 | note (tools/laws.py agrees) |
+| 0x1F3C | law cards, 20 x u16 | note (ffta/battle/laws.py agrees) |
 | 0x1F64 | u32 gil | checked in game (edited value displayed) |
 | 0x1F70 | story flags, LSB first (080C9540) | read |
 | 0x1FD0 | mission-done = flags 0x2FF + id | read (0813B9F8 counts them) |
@@ -56,7 +56,7 @@ only.
 | 0x21B4 | clan level, +1 points | checked (level) |
 | 0x21C8 | mission data used when building the list | partly |
 | 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
-| 0x2CC0 | 30 locations x 12 bytes (tools/worldmap.py) | not checked here |
+| 0x2CC0 | 30 locations x 12 bytes (ffta/gamedata/worldmap.py) | not checked here |
 | 0x2E78 | 20 x 16-byte compact unit records (name ref converted like units) | read, contents unknown |
 | 0x2FBA | u8 read by the mission list builder (month?) | guessed |
 | 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
@@ -91,7 +91,7 @@ plus the weapon's attack from the ROM item table (96 + 19 = 115).
 the party menu instead.
 
 The emulator never writes a save back, so `savefile.py newgame` patches a hook
-(`tools/savehook.s`) into a temporary ROM: the game's own save routine runs and
+(`ffta/savehook.s`) into a temporary ROM: the game's own save routine runs and
 the flash is drawn on screen, then decoded. The result is the state at boot
 (Marche + 5 members, 5000 gil, day 0), not a playthrough. Only slot 0 has been
 written and loaded.
@@ -103,7 +103,7 @@ show up. Keys: Start at title, Load, slot 1, dismiss the world-map notices,
 Start, Party, pick the unit.
 
 ```
-python tools/savefile.py newgame <rom> build/new.sav --recomp <recomp.exe>
+python -m ffta.savefile newgame <rom> build/new.sav --recomp <recomp.exe>
 cp build/new.sav build/run.sav
 <recomp.exe> frames <rom or mod> --frames 8600 --input status.keys \
              --sav build/run.sav --out build/status.ppm

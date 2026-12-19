@@ -2,9 +2,9 @@
 
 [All formats](../formats.md)
 
-Code: `tools/audio.py` (samples and `assets/audio/index.json`),
-`tools/songmap.py` (`songmap.json`), `tools/tracks.py` (track events),
-`tools/midisong.py` (writing).
+Code: `ffta/sound/audio.py` (samples and `assets/audio/index.json`),
+`ffta/sound/songmap.py` (`songmap.json`), `ffta/sound/tracks.py` (track events),
+`ffta/sound/midisong.py` (writing).
 
 ## MP2K audio
 
@@ -96,7 +96,7 @@ Unknown: what else the mode byte means; what `func_08121D80` (also called by
 
 ## Track events
 
-`tools/tracks.py <rom> [song]` decodes them; all 454 songs (1,610 distinct
+`ffta/sound/tracks.py <rom> [song]` decodes them; all 454 songs (1,610 distinct
 tracks) decode. Standard MP2K:
 
 | Byte | Command | Operands |
@@ -122,7 +122,7 @@ a track no header points at.
 
 ## Writing a song
 
-`tools/midisong.py <rom> import SONG.mid SLOT OUT.gba` converts a MIDI file to
+`ffta/sound/midisong.py <rom> import SONG.mid SLOT OUT.gba` converts a MIDI file to
 tracks and a header in free space and repoints the slot's song-table entry. A
 MIDI program is a voice number in the donor song's voice group (`voices SONG`
 lists what a song selects); a voice number indexes on from the group's address,

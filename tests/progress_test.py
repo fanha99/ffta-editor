@@ -14,7 +14,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import savefile
+from ffta import savefile
 import worldmap_data_boot as wm
 
 MISSION = 3
@@ -29,7 +29,7 @@ def newest(sav):
 
 def edited(path, *args, expect=0):
     out = t.work('progress', 'out.sav')
-    code, text = t.tool('savefile.py', 'set', path, out, *args)
+    code, text = t.tool('ffta.savefile', 'set', path, out, *args)
     if code != expect and not (expect and code):
         raise SystemExit(text)
     if code:

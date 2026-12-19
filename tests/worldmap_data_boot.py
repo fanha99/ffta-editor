@@ -18,13 +18,12 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import savefile
-from ppm2png import convert
+from ffta import savefile
+from ffta.core.ppm2png import convert
 
 OUT = 'build/test/worldmap_boot'
-TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools')
 
 A, B_, SELECT, START = 0x001, 0x002, 0x004, 0x008
 RIGHT, LEFT, UP, DOWN, R, L = 0x010, 0x020, 0x040, 0x080, 0x100, 0x200
@@ -113,7 +112,7 @@ class Game:
         path = self.path('newgame.sav')
         if not os.path.exists(path):
             subprocess.run(
-                [sys.executable, os.path.join(TOOLS, 'savefile.py'),
+                [sys.executable, '-m', 'ffta.savefile',
                  'newgame', rom, path, '--recomp', self.recomp], check=True,
                 capture_output=True)
         with open(path, 'rb') as f:
@@ -166,7 +165,7 @@ def apply_edit(rom, outdir, name, edits):
         with open(os.path.join(d, table + '.tsv'), 'w', newline='\n') as f:
             f.write(text)
     out = os.path.join(outdir, name + '.gba')
-    subprocess.run([sys.executable, os.path.join(TOOLS, 'worldmap.py'), rom,
+    subprocess.run([sys.executable, '-m', 'ffta.gamedata.worldmap', rom,
                     'apply', d, out], check=True)
     return out
 

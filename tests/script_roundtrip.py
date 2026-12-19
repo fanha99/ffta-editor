@@ -15,11 +15,11 @@ import re
 import struct
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import cutscenes as cs                                       # noqa: E402
-import scriptasm as sa                                       # noqa: E402
-import probe_script_end as pe                                # noqa: E402
+from ffta.scene import cutscenes as cs                                       # noqa: E402
+from ffta.scene import scriptasm as sa                                       # noqa: E402
+from research import probe_script_end as pe                                # noqa: E402
 
 FAIL = []
 

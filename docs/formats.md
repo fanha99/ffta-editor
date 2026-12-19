@@ -10,7 +10,7 @@ Baseline ROM (every offset below is meaningless against any other revision):
 | SHA-256 | `43fc8204c6dceee58828aebc7af0c72eb807e99f35ad641c8bb0a4fa8b6edc19` |
 
 Derived by reading `vendor/fftadecomp`'s matched C for facts and verifying every
-claim by decoding the real ROM. Implementations in `tools/` are our own.
+claim by decoding the real ROM. Implementations in `ffta/` are our own.
 
 ## Topics
 

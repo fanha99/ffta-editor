@@ -18,11 +18,11 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import battles as R
-from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
-from ppm2png import convert
+from ffta.battle import battles as R
+from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
+from ffta.core.ppm2png import convert
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'build', 'test', 'battles_boot')

@@ -2,8 +2,8 @@
 
 [All formats](../formats.md)
 
-Code: `tools/cutscenes.py` (dump), `tools/scriptasm.py` (assemble),
-`tools/dialogue.py`; check: `tests/script_roundtrip.py`.
+Code: `ffta/scene/cutscenes.py` (dump), `ffta/scene/scriptasm.py` (assemble),
+`ffta/strings/dialogue.py`; check: `tests/script_roundtrip.py`.
 
 ## The script engine
 
@@ -62,7 +62,7 @@ script ends the battle (`finish 5`). Booted on a new mission given a copy of
 entry 218: with the shipped 10 it ends this way, and with 4 it ends after fewer
 turns. Bank 4 plays event 79 (not seen).
 
-`tools/endings.py` writes such triggers for new battles and moves the archive
+`ffta/battle/endings.py` writes such triggers for new battles and moves the archive
 (one literal, `0x0800A148`); see [other endings](battles.md#other-endings).
 
 ### The cutscene archive
@@ -114,7 +114,7 @@ generic lines. All 2,432 uses resolve in range. For a live speaker the engine
 also adds `func_08125994(object)` to the id; `cutscenes.py` reports the static
 mapping.
 
-### Authoring scripts: tools/scriptasm.py
+### Authoring scripts: ffta/scene/scriptasm.py
 
 `assemble(disassemble(x)) == x` for all 213 extents. Operand widths are checked
 against the ROM's dispatch table at startup. `apply` rebuilds and relocates the
@@ -136,7 +136,7 @@ disables that. An unedited document rebuilds the ROM byte for byte.
 
 ### Adding a scene
 
-`tools/newscene.py` appends an event (234) to the event directory, its script to
+`ffta/scene/newscene.py` appends an event (234) to the event directory, its script to
 the cutscene archive and its lines to dialogue bank slot 40, which no event uses.
 No shipped scene changes. One scene per build.
 

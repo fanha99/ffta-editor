@@ -14,11 +14,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import newbattle
+from ffta.battle import newbattle
 import newbattle_test as nb
-import spells
+from ffta.gfx import spells
 import worldmap_data_boot as wm
-from build import ARENA, ARENA_END, B, RomBuilder
+from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
 FIRE, POTION_ABILITY = 24, 251
 FIRE_PALETTES = [0x088E9C0C, 0x088E9C14]

@@ -6,7 +6,7 @@
 
 ### Abilities
 
-`tools/abilities.py` extracts all of this and re-runs the checks.
+`ffta/gamedata/abilities.py` extracts all of this and re-runs the checks.
 
 | table | ROM | records | stride |
 |---|---|---|---|
@@ -72,7 +72,7 @@ targeting rule needs code.
 ### Jobs
 
 `0x08521A14`, **116** records of 0x34 (0..115), ending at the unlock table
-`0x085231A4`. `python tools/jobs.py <rom>`. The field getter is
+`0x085231A4`. `python -m ffta.gamedata.jobs <rom>`. The field getter is
 `func_080C8570(job, other_job, selector)`.
 
 | Off | Field | Read by |
@@ -221,7 +221,7 @@ Sword, 15 Shieldbearer.
 
 ### Missions - `0x0855AE4C`, 512 records of 0x46
 
-`python tools/missions.py <rom>` reads them; `stats.py` writes them
+`python -m ffta.gamedata.missions <rom>` reads them; `stats.py` writes them
 (`missions.tsv`). Record n holds n in its first u16 and is named by string n of
 the mission-name table `0x0855A64C`. The table ends at `0x08563A4C`, where the
 next one starts. Field boundaries come from the getter `func_080CE4DC`
@@ -309,7 +309,7 @@ not been seen in the game.
 
 `0x085273D8`, 14-byte records. The index is unit field +0x04 and byte +0x00 of an
 encounter unit record. 0 = no unit, 1 = generic unit, **2..0x5E = 93 records**.
-`python tools/specials.py <rom>`.
+`python -m ffta.gamedata.specials <rom>`.
 
 | Off | Field | Read by |
 |---|---|---|
@@ -359,7 +359,7 @@ setup clears unit +0xF8). `func_080C8194(unit, index)` has 66 callers, 47 of the
 with a constant (2, 4, 6, 8, 9, 0xA, 0xC, 0x5E) and 19 not read.
 
 **Growing the table.** Fourteen code literals hold `0x085273D8` (listed in
-`tools/specials.py`), all the base, none interior. The table is followed directly by
+`ffta/gamedata/specials.py`), all the base, none interior. The table is followed directly by
 a zero record, 2 bytes of padding and other data, so it has to move. Copy from
 index 0: records 0 and 1 are the tail of the preceding data, and their byte 0 must
 stay zero because unit creation and `func_080CEA80` read it for empty and generic
@@ -430,7 +430,7 @@ not special units.
 Not established about special units: that "enemy" is what flag 0x8000 means (an
 analogy with the job palette nibbles); what unit +0xFD is; whether a save keeps the whole index byte. `+6` being
 the in-water sprite is inferred from how sets 231..238 look. Checked by
-`python tools/specials.py <rom>`.
+`python -m ffta.gamedata.specials <rom>`.
 
 ## Laws
 
@@ -475,13 +475,13 @@ record +0x21 says which judge the battle gets (1..4, a unit of encounter 29);
 menu first asks for the judge (08099544). All jagd encounters have 0 (**checked**,
 30/30). The day's law list is still built there; nothing enforces it.
 
-`python tools/laws.py <rom>` checks the tables; `dump DIR` / `apply DIR OUT`
+`python -m ffta.battle.laws <rom>` checks the tables; `dump DIR` / `apply DIR OUT`
 edit them as spreadsheets. **Boot-tested:** setting every day of every calendar
 set to law 1 turns the world-map Law list into that law on every row.
 
 ## World map
 
-Decoded by `tools/worldmap.py`, which carries the checks; `dump DIR` /
+Decoded by `ffta/gamedata/worldmap.py`, which carries the checks; `dump DIR` /
 `apply DIR OUT` edit ten spreadsheets, writing only changed values.
 
 A **slot** (1..30) is a fixed place on the picture; a **location** (1..30,
@@ -546,7 +546,7 @@ byte `0x02001F70 + n//8` (n < 0x600); variable n is byte `0x02002030 + n`. In
 mission records and other condition tables a u16 >= 0x600 means variable
 (u16 - 0x600).
 
-`python tools/flags.py <rom>` (about 45 s, default `build/D5/`) collects every
+`python -m ffta.scene.flags <rom>` (about 45 s, default `build/D5/`) collects every
 reference from code (all calls of the six accessors, with r0 propagated),
 cutscene ops 0x1A / 0x1B / 0x65, the trigger VM at `0x08A1A908`, missions and
 ROM tables; `--show flag 0x265` prints one. 716 flags and 53 variables are used;

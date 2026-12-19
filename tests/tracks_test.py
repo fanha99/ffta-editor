@@ -4,7 +4,7 @@
     python tests/tracks_test.py
 """
 import testlib as t
-import tracks
+from ffta.sound import tracks
 
 rom = t.rom()
 rows = tracks.layout(rom)

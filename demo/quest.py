@@ -25,33 +25,33 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+sys.path.insert(0, os.path.join(HERE, '..'))
 
-import ai
+from ffta.battle import ai
 import art
-import audio
-import dialogue
-import laws
+from ffta.sound import audio
+from ffta.strings import dialogue
+from ffta.battle import laws
 import make
-import mapdata
-import newbattle
-import newscene
-import picmap
-import portraits as P
-import screens_export
-import screens_import
-import spritewrite
-import spells
-import sprites as sp
-import stats
-import textcodec as tc
-import worldmap
-from arcfmt import OffsetArchive
-from build import B, RomBuilder
-from literals import pointers_to
-from midisong import add_song
-from screens_gba import read_indexed, write_indexed
-from text import pointer_table
+from ffta.field import mapdata
+from ffta.battle import newbattle
+from ffta.scene import newscene
+from ffta.field import picmap
+from ffta.gfx import portraits as P
+from ffta.gfx import screens_export
+from ffta.gfx import screens_import
+from ffta.gfx import spritewrite
+from ffta.gfx import spells
+from ffta.gfx import sprites as sp
+from ffta.gamedata import stats
+from ffta.strings import textcodec as tc
+from ffta.gamedata import worldmap
+from ffta.core.arcfmt import OffsetArchive
+from ffta.core.build import B, RomBuilder
+from ffta.core.literals import pointers_to
+from ffta.sound.midisong import add_song
+from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.strings.text import pointer_table
 
 UI_NAMES, UNIT_NAMES = 0x085567F0, 0x08526680
 NAME_TABLE = 0x085516D0

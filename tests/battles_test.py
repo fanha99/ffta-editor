@@ -9,7 +9,7 @@ import sys
 import testlib as t
 
 for verb in ('check', 'roundtrip'):
-    code, out = t.tool('battles.py', t.ROM, verb)
+    code, out = t.tool('ffta.battle.battles', t.ROM, verb)
     print(out)
     t.check('battles %s exits cleanly' % verb, code == 0, 'exit %d' % code)
 

@@ -11,7 +11,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
-from screens_gba import read_indexed, write_indexed
+from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 R = t.ROM
 
@@ -37,7 +37,7 @@ def imported(indir, name, *flags):
     out = t.work('screens', name + '.gba')
     if os.path.exists(out):
         os.remove(out)
-    code, log = t.tool('screens_import.py', R, indir, out, *flags)
+    code, log = t.tool('ffta.gfx.screens_import', R, indir, out, *flags)
     return (out if os.path.exists(out) else None), log
 
 
@@ -59,7 +59,7 @@ def recolour(rows):
 
 rom = t.rom()
 BASE = folder('base')
-code, log = t.tool('screens_export.py', R, BASE)
+code, log = t.tool('ffta.gfx.screens_export', R, BASE)
 t.check('56 pictures and sheets export', code == 0 and '56 PNGs' in log,
         log[-400:])
 
@@ -70,7 +70,7 @@ t.check('unedited export imports byte-identically',
 force, log = imported(BASE, 'force', '--force')
 again = folder('force')
 if force:
-    t.tool('screens_export.py', force, again)
+    t.tool('ffta.gfx.screens_export', force, again)
 t.check('every compressed block stored again (some moved) looks the same',
         force and 'moved' in log and not differing(BASE, again), log[-600:])
 
@@ -82,7 +82,7 @@ for name in ('worldmap/island', 'title/picture'):
     out = folder('back_' + name.replace('/', '_'))
     got = None
     if image:
-        t.tool('screens_export.py', image, out)
+        t.tool('ffta.gfx.screens_export', image, out)
         got = [list(r) for r in read_indexed(os.path.join(out,
                                                           name + '.png'))[0]]
     t.check('edited %s reads back as drawn' % name, got == want, log[-400:])
@@ -124,7 +124,7 @@ for name, change in (('title/picture', redraw), ('worldmap/island', blocky)):
     out = folder('back_remap_' + name.replace('/', '_'))
     diff = None
     if image:
-        t.tool('screens_export.py', image, out)
+        t.tool('ffta.gfx.screens_export', image, out)
         diff = differing(BASE, out)
     got = diff and [list(r) for r in read_indexed(os.path.join(
         out, name + '.png'))[0]]

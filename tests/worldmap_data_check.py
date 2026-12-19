@@ -16,11 +16,11 @@ import os
 import shutil
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import worldmap as w
-from build import RomBuilder
-from find_callers import thumb_bl_graph
+from ffta.gamedata import worldmap as w
+from ffta.core.build import RomBuilder
+from ffta.core.find_callers import thumb_bl_graph
 
 # (claim, [(address, halfword)])
 INSTRUCTIONS = [

@@ -15,10 +15,10 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
-import bglayer
-import mapdata
-import terrain
-from build import B, RomBuilder
+from ffta.field import bglayer
+from ffta.field import mapdata
+from ffta.field import terrain
+from ffta.core.build import B, RomBuilder
 
 rom = t.rom()
 SHIPPED = mapdata.COUNT
@@ -39,7 +39,7 @@ def read_back(image, map_id):
 
 
 # one of the 29 words that hold the table's address
-import literals
+from ffta.core import literals
 table_literal = literals.table_pointers(rom, mapdata.TABLE, mapdata.REC,
                                         SHIPPED)[0][0][0]
 
@@ -99,7 +99,7 @@ t.check('an empty map is accepted',
 
 if '--boot' in sys.argv:
     from boot_test import run
-    from ppm2png import convert
+    from ffta.core.ppm2png import convert
 
     def image(data):
         builder = RomBuilder(rom)

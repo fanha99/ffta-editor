@@ -14,10 +14,10 @@ import sys
 import testlib as t
 
 import bootjobs
-import scriptasm
-import specials
-import stats
-from build import B, RomBuilder
+from ffta.scene import scriptasm
+from ffta.gamedata import specials
+from ffta.gamedata import stats
+from ffta.core.build import B, RomBuilder
 
 NEW = specials.END
 MOOGLE, KID = 38, 44

@@ -7,8 +7,8 @@ import os
 import sys
 
 import testlib as t
-import icons
-from screens_gba import read_indexed
+from ffta.gfx import icons
+from ffta.gfx.screens_gba import read_indexed
 
 OUT = t.work('icons', 'x')[:-2]
 rom = t.rom()

@@ -4,7 +4,7 @@
 
 ## Character portraits
 
-`tools/portraits.py` writes `assets/portraits/`. 103 portraits, 8bpp.
+`ffta/gfx/portraits.py` writes `assets/portraits/`. 103 portraits, 8bpp.
 
 ### Layout
 
@@ -47,7 +47,7 @@ may compress larger than the original. Tile length and frame list stay. Booted
 with the original wiped: dialogue box and battle status box
 (`tests/portraits_test.py --boot`).
 
-`tools/portraits.py export ROM DIR` writes indexed PNGs and `import ROM DIR OUT`
+`ffta/gfx/portraits.py export ROM DIR` writes indexed PNGs and `import ROM DIR OUT`
 puts edited ones back. Pixels only: the pixel value is the colour number (0
 transparent, 1..48), the palette must stay as exported, and nothing may be drawn
 outside the sprites of the frame.
@@ -108,7 +108,7 @@ the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 
 ### Writing unit sprites
 
-`tools/spritewrite.py <rom> export|import SET DIR`: one indexed PNG per picture,
+`ffta/gfx/spritewrite.py <rom> export|import SET DIR`: one indexed PNG per picture,
 pixels only; a tile shared with other frames changes for them too.
 
 `clone SET DONOR DIR` fills an empty set with a copy of the donor's tiles, drawn
@@ -150,7 +150,7 @@ its donor. The small picture has not been seen on screen.
 
 ## Item icons
 
-`tools/icons.py <rom>` writes `assets/icons/`. 'A7' archive at `0x083C83FC`,
+`ffta/gfx/icons.py <rom>` writes `assets/icons/`. 'A7' archive at `0x083C83FC`,
 entry = item id, 16x16 4bpp as four 8x8 tiles (`func_080CB980`). Palette: high
 nibble of `0x083C7FE8 + 2*id` picks one of three banks at `0x0841A100` (BG
 palettes 13..15). 38 UI icons are at `0x083D3D64`, palette numbers at
@@ -169,12 +169,12 @@ palettes 13..15). 38 UI icons are at `0x083D3D64`, palette numbers at
 | book | `func_08140310` |
 | ending | `func_0812BD4C`: table `0x083A832C` of {offset, size, tilemap}, graphics archive `0x08A1BEDC` at tile 0x52, BG palette bank 8 = palette 25 of `func_080CBABC` |
 
-Addresses in `tools/screens_assets.py`, codecs in `tools/screens_codec.py`.
+Addresses in `ffta/gfx/screens_assets.py`, codecs in `ffta/gfx/screens_codec.py`.
 `screens_export.py <rom>` writes `assets/screens/`;
 `screens_import.py <rom> DIR OUT.gba` writes tile pixels back (not palettes);
 with `--remap` also the tilemaps, so a picture can be drawn anew within its
 block's tile count (title 512 8bpp, world map 640, shared by its four
-pictures). Sheets have no tilemap. `tools/screens_probe/` (Rust, needs gba-recomp) traces loaders.
+pictures). Sheets have no tilemap. `research/screens_probe/` (Rust, needs gba-recomp) traces loaders.
 
 **Boot-tested:** boot logo, title, world map, party screen; recolouring
 `worldmap/island` and `title/picture`, both also redrawn with `--remap`. Not seen: ending, menu sheets one by one,

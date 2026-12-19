@@ -40,10 +40,10 @@ import shutil
 import subprocess
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from make_mod import ORDER
-from ppm2png import convert
+from research.make_mod import ORDER
+from ffta.core.ppm2png import convert
 
 DEFAULT_FRAMES = [120, 600, 1200, 2400]
 LINE = re.compile(

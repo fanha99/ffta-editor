@@ -118,7 +118,7 @@ def na_face(w, h):
     return c
 
 
-# ---- the map picture: 512x512, on the grid of tools/picmap.py
+# ---- the map picture: 512x512, on the grid of ffta/field/picmap.py
 
 GARDEN = [None,                                                  # 0 empty
           (88, 160, 72), (104, 176, 80), (64, 128, 56),          # 1-3 grass

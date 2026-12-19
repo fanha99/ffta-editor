@@ -2,9 +2,9 @@
 
 [All formats](../formats.md)
 
-Code: `tools/maps.py`, `tools/terrain.py`, `tools/bglayer.py`; writing:
-[`tools/mapdata.py`](writing.md#a-new-map-slot-with-its-own-data);
-`tools/mapfields.py <rom>` checks the record layout.
+Code: `ffta/field/maps.py`, `ffta/field/terrain.py`, `ffta/field/bglayer.py`; writing:
+[`ffta/field/mapdata.py`](writing.md#a-new-map-slot-with-its-own-data);
+`ffta/field/mapfields.py <rom>` checks the record layout.
 
 ## Map archive
 

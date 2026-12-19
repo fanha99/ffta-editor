@@ -17,17 +17,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import actors
+from ffta.battle import actors
 import battles_boot as bb
-import campaign
-import mapdata
-import newbattle
+from ffta import campaign
+from ffta.field import mapdata
+from ffta.battle import newbattle
 import newbattle_test as nb
-import savefile
+from ffta import savefile
 import worldmap_data_boot as wm
-from build import ARENA, B, DEF_REC, DEFS, ENC_REC, ENCOUNTERS, RomBuilder
-from missions import MISSION, STRIDE
-from screens_gba import read_indexed, write_indexed
+from ffta.core.build import ARENA, B, DEF_REC, DEFS, ENC_REC, ENCOUNTERS, RomBuilder
+from ffta.gamedata.missions import MISSION, STRIDE
+from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 JUDGE = 0x21                            # encounter field both tools can write
 
@@ -60,14 +60,14 @@ def dumps(rom, root):
     """What each tool exports, unedited: the campaign project naming it all."""
     join = lambda n: os.path.join(root, n)
     for script, *args in (
-            ('stats.py', t.ROM, 'dump', join('stats')),
-            ('laws.py', t.ROM, 'dump', join('laws')),
-            ('worldmap.py', t.ROM, 'dump', join('world')),
-            ('battles.py', t.ROM, 'dump', join('battles')),
-            ('dialogue.py', 'dump', t.ROM, join('dialogue.txt')),
-            ('scriptasm.py', t.ROM, 'dump', '-o', join('scripts.txt')),
-            ('portraits.py', 'export', t.ROM, join('portraits')),
-            ('screens_export.py', t.ROM, join('screens'))):
+            ('ffta.gamedata.stats', t.ROM, 'dump', join('stats')),
+            ('ffta.battle.laws', t.ROM, 'dump', join('laws')),
+            ('ffta.gamedata.worldmap', t.ROM, 'dump', join('world')),
+            ('ffta.battle.battles', t.ROM, 'dump', join('battles')),
+            ('ffta.strings.dialogue', 'dump', t.ROM, join('dialogue.txt')),
+            ('ffta.scene.scriptasm', t.ROM, 'dump', '-o', join('scripts.txt')),
+            ('ffta.gfx.portraits', 'export', t.ROM, join('portraits')),
+            ('ffta.gfx.screens_export', t.ROM, join('screens'))):
         code, out = t.tool(script, *args)
         if code:
             raise SystemExit('%s failed:\n%s' % (script, out[-800:]))

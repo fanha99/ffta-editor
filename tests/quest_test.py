@@ -16,15 +16,15 @@ import testlib as t
 
 sys.path.insert(0, os.path.join(t.ROOT, 'demo'))
 
-import audio
-import dlgarc
+from ffta.sound import audio
+from ffta.strings import dlgarc
 import newbattle_test as nb
 import quest
-import savefile
-import stats
+from ffta import savefile
+from ffta.gamedata import stats
 import worldmap_data_boot as wm
-from build import B
-from patch import apply_ips
+from ffta.core.build import B
+from ffta.core.patch import apply_ips
 
 A = wm.A
 

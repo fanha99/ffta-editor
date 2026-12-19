@@ -14,9 +14,9 @@ import testlib as t
 
 import battles_boot as bb
 import bootjobs
-import savefile
+from ffta import savefile
 import worldmap_data_boot as wm
-from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
+from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
 
 MISSIONS, MISSION_REC = 0x0855AE4C, 0x46
 SPARE, LAST_SPARE = 171, 200

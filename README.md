@@ -20,19 +20,38 @@ Every address in this repo was derived against that exact image. Against any
 other revision the offsets point at the wrong bytes, so `extract_all.py` checks
 the hash first and refuses to continue.
 
-`capstone` is needed only for `tools/disasm.py`, which is for further
+`capstone` is needed only for `research/disasm.py`, which is for further
 reverse-engineering, not for extraction.
+
+## Layout
+
+Run everything from the repository root; a module runs as
+`python -m ffta.<folder>.<name>`.
+
+| Folder | Holds |
+|---|---|
+| `ffta/core/` | ROM building, patches, containers, compression |
+| `ffta/strings/` | game text, dialogue, font |
+| `ffta/field/` | maps and terrain |
+| `ffta/battle/` | encounters, new missions, laws, AI |
+| `ffta/scene/` | cutscene scripts, story flags |
+| `ffta/gamedata/` | jobs, abilities, items, missions, world map tables |
+| `ffta/gfx/` | pictures, portraits, sprites, spell graphics |
+| `ffta/sound/` | music and samples |
+| `ffta/` | `campaign.py`, `savefile.py`, `extract_all.py` |
+| `research/` | probes and reverse-engineering scripts |
+| `demo/`, `tests/`, `docs/` | test content, test suites, notes |
 
 ## Run it
 
 ```sh
-python tools/extract_all.py "path/to/Final Fantasy Tactics Advance (USA).gba"
+python -m ffta.extract_all "path/to/Final Fantasy Tactics Advance (USA).gba"
 ```
 
 Each stage prints what it produced and compares against the figures from our
 known-good run, so you can tell immediately whether you got the same thing.
 
-Tests live in `tests/`; the tools never import from them. One line per suite:
+Tests live in `tests/`; `ffta/` never imports from them. One line per suite:
 
 ```sh
 python tests/test.py all           # round trips and checks
@@ -52,19 +71,19 @@ game.
 To edit dialogue, scripts and data, dump, change, apply:
 
 ```sh
-python tools/dialogue.py  dump "path/to/rom.gba" assets/text/dialogue.txt
-python tools/scriptasm.py "path/to/rom.gba" dump
-python tools/scriptasm.py "path/to/rom.gba" apply --rom-out build/script.gba
-python tools/tracks.py    "path/to/rom.gba"
-python tools/stats.py     "path/to/rom.gba" dump  assets/stats
-python tools/stats.py     "path/to/rom.gba" apply assets/stats build/mod.gba
-python tools/ai.py        "path/to/rom.gba" dump  assets/ai
-python tools/ai.py        "path/to/rom.gba" apply assets/ai build/mod.gba
-python tools/spells.py    dump  "path/to/rom.gba" assets/spells
-python tools/spells.py    apply "path/to/rom.gba" assets/spells build/mod.gba
-python tools/midisong.py  "path/to/rom.gba" export 24 build/song.mid
-python tools/midisong.py  "path/to/rom.gba" import build/song.mid 24 build/mod.gba --sample 0=voice.wav
-python tools/savefile.py  info "path/to/rom.sav" --rom "path/to/rom.gba"
+python -m ffta.strings.dialogue  dump "path/to/rom.gba" assets/text/dialogue.txt
+python -m ffta.scene.scriptasm "path/to/rom.gba" dump
+python -m ffta.scene.scriptasm "path/to/rom.gba" apply --rom-out build/script.gba
+python -m ffta.sound.tracks    "path/to/rom.gba"
+python -m ffta.gamedata.stats     "path/to/rom.gba" dump  assets/stats
+python -m ffta.gamedata.stats     "path/to/rom.gba" apply assets/stats build/mod.gba
+python -m ffta.battle.ai        "path/to/rom.gba" dump  assets/ai
+python -m ffta.battle.ai        "path/to/rom.gba" apply assets/ai build/mod.gba
+python -m ffta.gfx.spells    dump  "path/to/rom.gba" assets/spells
+python -m ffta.gfx.spells    apply "path/to/rom.gba" assets/spells build/mod.gba
+python -m ffta.sound.midisong  "path/to/rom.gba" export 24 build/song.mid
+python -m ffta.sound.midisong  "path/to/rom.gba" import build/song.mid 24 build/mod.gba --sample 0=voice.wav
+python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
 `stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
@@ -82,8 +101,8 @@ routine handles what.
 ### Editing portraits
 
 ```sh
-python tools/portraits.py export "rom.gba" mypics      # indexed PNGs
-python tools/portraits.py import "rom.gba" mypics out.gba
+python -m ffta.gfx.portraits export "rom.gba" mypics      # indexed PNGs
+python -m ffta.gfx.portraits import "rom.gba" mypics out.gba
 ```
 
 Edit pixels only and keep the palette
@@ -92,8 +111,8 @@ Edit pixels only and keep the palette
 ### New unit sprites
 
 ```sh
-python tools/spritewrite.py "rom.gba" export 88 goblin            # PNGs and frames.tsv
-python tools/spritewrite.py "rom.gba" build 248 88 goblin out.gba
+python -m ffta.gfx.spritewrite "rom.gba" export 88 goblin            # PNGs and frames.tsv
+python -m ffta.gfx.spritewrite "rom.gba" build 248 88 goblin out.gba
 ```
 
 Redraw the pictures at any size up to 24 tiles, move them with `x y`, add or
@@ -105,7 +124,7 @@ drop frames in `frames.tsv`; then give a job or special unit the new set
 ### Adding a battle mission
 
 ```sh
-python tools/newbattle.py "rom.gba" battles.json out.gba     # or .bps, .ips
+python -m ffta.battle.newbattle "rom.gba" battles.json out.gba     # or .bps, .ips
 ```
 
 ```json
@@ -134,7 +153,7 @@ campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
 ### Building a campaign
 
 ```sh
-python tools/campaign.py "rom.gba" campaign.json out.gba     # or .bps, .ips
+python -m ffta.campaign "rom.gba" campaign.json out.gba     # or .bps, .ips
 ```
 
 ```json
@@ -150,13 +169,13 @@ Each value is what that tool's `apply` or `import` reads, relative to the JSON
 file; every key is optional. `maps` are `mapdata.py` directories and become ids
 163 onwards. The build stops if two steps change the same byte, and lists
 battles whose script names a unit their encounter lacks
-(`python tools/actors.py rom.gba out.gba` does that for any built ROM).
+(`python -m ffta.battle.actors rom.gba out.gba` does that for any built ROM).
 
 ### Music
 
 ```sh
-python tools/midisong.py "rom.gba" voices 24               # instruments of a song
-python tools/midisong.py "rom.gba" import tune.mid 24 out.gba
+python -m ffta.sound.midisong "rom.gba" voices 24               # instruments of a song
+python -m ffta.sound.midisong "rom.gba" import tune.mid 24 out.gba
 ```
 
 Slots 0..49 are music; script `bgm` takes the slot number.
@@ -164,8 +183,8 @@ Slots 0..49 are music; script `bgm` takes the slot number.
 ### A save further into the story
 
 ```sh
-python tools/savefile.py set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
-python tools/savefile.py set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
+python -m ffta.savefile set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
+python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
 ```
 
 ### A test scene of your own
@@ -182,14 +201,14 @@ replace them (same sizes) and run again.
 ### Writing content that is longer than the original
 
 ```sh
-python tools/dialogue.py  dump  "path/to/rom.gba" assets/text/dialogue.txt
+python -m ffta.strings.dialogue  dump  "path/to/rom.gba" assets/text/dialogue.txt
 #   edit any line to any length
-python tools/dialogue.py  apply "path/to/rom.gba" assets/text/dialogue.txt \
+python -m ffta.strings.dialogue  apply "path/to/rom.gba" assets/text/dialogue.txt \
        build/mod.gba
 
-python tools/scriptasm.py "path/to/rom.gba" dump  -o assets/scripts/cutscenes.txt
+python -m ffta.scene.scriptasm "path/to/rom.gba" dump  -o assets/scripts/cutscenes.txt
 #   add instructions anywhere; jumps are written as @labels
-python tools/scriptasm.py "path/to/rom.gba" apply -i assets/scripts/cutscenes.txt \
+python -m ffta.scene.scriptasm "path/to/rom.gba" apply -i assets/scripts/cutscenes.txt \
        --rom-out build/mod.gba
 ```
 
@@ -201,7 +220,7 @@ To boot test, you need gba-recomp's CLI (`recomp frames`). The test suites also
 need its `--dump-at`, which release 0.4 does not have:
 
 ```sh
-python tools/make_mod.py  "path/to/rom.gba" OUTDIR
+python -m research.make_mod  "path/to/rom.gba" OUTDIR
 python tests/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav"
 ```
 
@@ -238,55 +257,55 @@ the ROM each fact came from.
 
 | Script | Purpose |
 |---|---|
-| `ffta_lzss.py` | FFTA's own LZSS codec (tile graphics, compressed messages) |
-| `lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
-| `terrain.py` | the 16x16 gameplay grid |
-| `mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
-| `picmap.py` | **write side** - 512x512 pictures of ground and things, with heights, to a map directory |
-| `bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
-| `render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
-| `text.py` | character encoding and the string-pointer tables |
-| `messages.py` | the dialogue archives |
-| `textbanks.py` | the message banks outside the archives: read and relocate |
-| `encounters.py` | encounter records and unit placement |
-| `script_vm.py` | both script opcode tables and a script disassembler |
-| `cutscenes.py` | the cutscene script archive, event directory and dialogue opcode |
-| `find_callers.py` | every call site of a ROM function, and the index it passes |
-| `find_text.py` | scans the whole ROM for string tables |
-| `disasm.py` | Thumb disassembly, for the parts no decompilation covers |
-| `build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
-| `campaign.py` | **write side** - every tool's edits in one build |
-| `actors.py` | battles whose script names a unit the encounter lacks |
-| `patch.py` | **write side** - IPS and BPS writers, each with an applier |
+| `ffta/core/ffta_lzss.py` | FFTA's own LZSS codec (tile graphics, compressed messages) |
+| `ffta/core/lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
+| `ffta/field/terrain.py` | the 16x16 gameplay grid |
+| `ffta/field/mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
+| `ffta/field/picmap.py` | **write side** - 512x512 pictures of ground and things, with heights, to a map directory |
+| `ffta/field/bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
+| `ffta/field/render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
+| `ffta/strings/text.py` | character encoding and the string-pointer tables |
+| `ffta/strings/messages.py` | the dialogue archives |
+| `ffta/strings/textbanks.py` | the message banks outside the archives: read and relocate |
+| `ffta/battle/encounters.py` | encounter records and unit placement |
+| `ffta/scene/script_vm.py` | both script opcode tables and a script disassembler |
+| `ffta/scene/cutscenes.py` | the cutscene script archive, event directory and dialogue opcode |
+| `ffta/core/find_callers.py` | every call site of a ROM function, and the index it passes |
+| `research/find_text.py` | scans the whole ROM for string tables |
+| `research/disasm.py` | Thumb disassembly, for the parts no decompilation covers |
+| `ffta/core/build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
+| `ffta/campaign.py` | **write side** - every tool's edits in one build |
+| `ffta/battle/actors.py` | battles whose script names a unit the encounter lacks |
+| `ffta/core/patch.py` | **write side** - IPS and BPS writers, each with an applier |
 | `tests/selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
-| `make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
+| `research/make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
 | `tests/boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
-| `ppm2png.py` | converts a `recomp frames` capture to PNG |
-| `font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
-| `arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
-| `portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
-| `sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
-| `specials.py` | the special-unit table (read; `stats.py` writes it) |
-| `midisong.py` | **write side** - a MIDI file into a song slot, with the game's instruments |
-| `spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in one of 11 empty slots (`clone` keeps every pose) |
-| `audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
-| `tracks.py` | MP2K track events of any song (read only) |
-| `textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
-| `dialogue.py` | **write side** - exports every message to one editable file |
+| `ffta/core/ppm2png.py` | converts a `recomp frames` capture to PNG |
+| `ffta/strings/font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
+| `ffta/core/arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
+| `ffta/gfx/portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
+| `ffta/gfx/sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
+| `ffta/gamedata/specials.py` | the special-unit table (read; `stats.py` writes it) |
+| `ffta/sound/midisong.py` | **write side** - a MIDI file into a song slot, with the game's instruments |
+| `ffta/gfx/spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in one of 11 empty slots (`clone` keeps every pose) |
+| `ffta/sound/audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
+| `ffta/sound/tracks.py` | MP2K track events of any song (read only) |
+| `ffta/strings/textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
+| `ffta/strings/dialogue.py` | **write side** - exports every message to one editable file |
 | `tests/text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
-| `scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
+| `ffta/scene/scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
 | `tests/script_roundtrip.py` | **write side** - proves the assembler over every extent |
-| `dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
-| `literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
-| `ai.py` | the AI's rule, dice rolls and status tests per effect; `dump` / `apply` |
-| `spells.py` | spell animations, their palettes and tiles; `dump` / `apply` |
-| `laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
-| `worldmap.py` | world map tables; `dump` / `apply` |
-| `battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
-| `flags.py` | where every story flag and variable is used |
-| `icons.py` | item and UI icons as PNG |
-| `screens_export.py`, `screens_import.py` | world map, title, menu and ending pictures as PNG, and back; `--remap` redraws a picture anew |
-| `probe_*.py`, `diag_bg.py` | diagnostic probes |
+| `ffta/strings/dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
+| `ffta/core/literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
+| `ffta/battle/ai.py` | the AI's rule, dice rolls and status tests per effect; `dump` / `apply` |
+| `ffta/gfx/spells.py` | spell animations, their palettes and tiles; `dump` / `apply` |
+| `ffta/battle/laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
+| `ffta/gamedata/worldmap.py` | world map tables; `dump` / `apply` |
+| `ffta/battle/battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
+| `ffta/scene/flags.py` | where every story flag and variable is used |
+| `ffta/gfx/icons.py` | item and UI icons as PNG |
+| `ffta/gfx/screens_export.py`, `ffta/gfx/screens_import.py` | world map, title, menu and ending pictures as PNG, and back; `--remap` redraws a picture anew |
+| `research/probe_*.py`, `research/diag_bg.py` | diagnostic probes |
 
 ## Provenance
 
@@ -295,5 +314,5 @@ and its toolkit for *facts* - addresses, struct layouts, stream grammars - and b
 disassembling the ROM directly where that project has no coverage (notably
 `func_0801F1A8`, `func_0801F2EC`, `func_0801F438`, which fall in an `.incbin`
 gap). **That repository carries no licence**, so none of its code is copied
-here; every codec and parser in `tools/` is our own implementation. If you plan
+here; every codec and parser in `ffta/` is our own implementation. If you plan
 to redistribute work derived from it, ask its author for a licence first.

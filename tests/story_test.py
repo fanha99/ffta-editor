@@ -10,8 +10,8 @@ import struct
 import sys
 
 import testlib as t
-import messages
-import scriptasm
+from ffta.strings import messages
+from ffta.scene import scriptasm
 
 rom = t.rom()
 B = 0x08000000

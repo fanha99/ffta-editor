@@ -13,11 +13,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import dialogue
-import textbanks
-import textcodec as tc
+from ffta.strings import dialogue
+from ffta.strings import textbanks
+from ffta.strings import textcodec as tc
 import worldmap_data_boot as wm
-from build import B, RomBuilder
+from ffta.core.build import B, RomBuilder
 
 GREETING = ('table', 4, 0)
 LONGER = 'Welcome back, kupo!@nWhat will it be@nthis fine day?@w@c@0'

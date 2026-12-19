@@ -1,12 +1,12 @@
 ---
 name: ffta-test
-description: Run the FFTA-MOD test suites (round trips, refusals, emulator boot tests) with one-line results. Use after changing anything under tools/ or tests/, or when asked to test or verify.
+description: Run the FFTA-MOD test suites (round trips, refusals, emulator boot tests) with one-line results. Use after changing anything under ffta/, research/ or tests/, or when asked to test or verify.
 ---
 
 # Testing FFTA-MOD
 
-All test code is in `tests/`; `tools/` holds only the tools and never imports
-from `tests/`.
+All test code is in `tests/`; `ffta/` and `research/` never import from
+`tests/`.
 
 ```sh
 python tests/test.py                    # list suites

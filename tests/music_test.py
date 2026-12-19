@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MIDI into a song slot (tools/midisong.py).
+"""MIDI into a song slot (ffta/sound/midisong.py).
 
     python tests/music_test.py [--boot]
 
@@ -14,12 +14,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import audio
-import midisong
-import savefile
-import tracks as T
+from ffta.sound import audio
+from ffta.sound import midisong
+from ffta import savefile
+from ffta.sound import tracks as T
 import worldmap_data_boot as wm
-from build import ARENA, ARENA_END, B, RomBuilder
+from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
 SLOT = 24                               # the opening's music
 PLAYER = 0x0200F2A0                     # MusicPlayerInfo of player 0

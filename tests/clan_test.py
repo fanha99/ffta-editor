@@ -13,9 +13,9 @@ import sys
 
 import testlib as t
 
-import stats
+from ffta.gamedata import stats
 import worldmap_data_boot as wm
-from build import B, RomBuilder
+from ffta.core.build import B, RomBuilder
 
 rom = t.rom()
 TABLES = ('recruits', 'clan_levels', 'clan_gifts')

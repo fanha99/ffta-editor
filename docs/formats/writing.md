@@ -4,7 +4,7 @@
 
 ## Writing it back
 
-`tools/build.py` edits a copy of the ROM in memory and returns a patch; it never
+`ffta/core/build.py` edits a copy of the ROM in memory and returns a patch; it never
 writes to your ROM file.
 
 ### Three structures, three strategies
@@ -18,7 +18,7 @@ writes to your ROM file.
 | story config `0x084E8FD4` | 1 (`0x080094B8`) | relocatable in principle, never run, so it may only shrink or keep its size |
 | event directory `0x08A19970` | 1 (`0x08009A20`) | rebuild, relocate, repoint |
 
-`tools/literals.py` counts the pointers. All relocations above except story
+`ffta/core/literals.py` counts the pointers. All relocations above except story
 config have been boot-tested.
 
 ### Making a fixed-stride table longer
@@ -70,17 +70,17 @@ original size. `set_tiles()` refuses a stream that grew.
 
 ### Patches
 
-`tools/patch.py` writes and verifies IPS and BPS. Prefer BPS: it has checksums;
+`ffta/core/patch.py` writes and verifies IPS and BPS. Prefer BPS: it has checksums;
 IPS also cannot address past 16 MiB or truncate.
 
 ## A new map slot with its own data
 
-`tools/mapdata.py` exports a shipped map to editable files and imports a
+`ffta/field/mapdata.py` exports a shipped map to editable files and imports a
 directory as map id 163 onwards.
 
 ```sh
-python tools/mapdata.py export "rom.gba" 1 mymap
-python tools/mapdata.py import "rom.gba" out.gba mymap --encounter 30
+python -m ffta.field.mapdata export "rom.gba" 1 mymap
+python -m ffta.field.mapdata import "rom.gba" out.gba mymap --encounter 30
 ```
 
 | File | Holds |
@@ -115,7 +115,7 @@ re-encoded copy, and each of the five resources edited shows on screen
 
 ### A map from pictures
 
-`tools/picmap.py <rom> GROUND.png DIR X0 Y0 X1 Y1 [--heights FILE] [--prop
+`ffta/field/picmap.py <rom> GROUND.png DIR X0 Y0 X1 Y1 [--heights FILE] [--prop
 THING.png X Y H]...` writes a map directory from 512x512 pictures. The ground
 goes on layer 1; each thing goes on layer 0, marked in clipping plane 0 as
 standing H height units tall on tile (X, Y), so it hides lower units there and
@@ -141,7 +141,7 @@ special units 86 and 87, portraits 86 and 102, sprite sets 112 and 117.
 
 ## One build of every edit
 
-`tools/campaign.py rom campaign.json out` runs every write tool on one
+`ffta/campaign.py rom campaign.json out` runs every write tool on one
 `RomBuilder` (keys: README, "Building a campaign"). Order: sprites, stats,
 laws, world map, AI, spells, battles, dialogue, scripts, portraits, screens, maps, encounter maps, new
 battles: in-place edits come before the steps that move a table, so the moved
@@ -156,13 +156,13 @@ table carries them.
 ## Running it
 
 ```sh
-python tools/make_mod.py  "rom.gba" OUTDIR            # emit the variants
+python -m research.make_mod  "rom.gba" OUTDIR            # emit the variants
 python tests/boot_test.py "rom.gba" OUTDIR --demo --sav "rom.sav"
 python tests/selftest.py                              # edit, patch, re-read
 ```
 
 Boot tests use gba-recomp's `recomp frames` (frame hash, CPU mode);
-`tools/ppm2png.py` converts the frame. A crash shows CPU mode `Und` and a
+`ffta/core/ppm2png.py` converts the frame. A crash shows CPU mode `Und` and a
 one-colour frame.
 
 - `--demo --sav` is needed: the attract loop never reads the cutscene archive.

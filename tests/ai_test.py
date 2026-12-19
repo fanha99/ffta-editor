@@ -9,8 +9,8 @@ import struct
 
 import testlib as t
 
-import ai
-from build import B, RomBuilder
+from ffta.battle import ai
+from ffta.core.build import B, RomBuilder
 
 
 def rewrite(path, key, edits):

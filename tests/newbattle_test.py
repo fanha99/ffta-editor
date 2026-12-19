@@ -14,17 +14,17 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import newbattle
-import newscene
-import savefile
-import scriptasm
-import endings
-import textcodec as tc
+from ffta.battle import newbattle
+from ffta.scene import newscene
+from ffta import savefile
+from ffta.scene import scriptasm
+from ffta.battle import endings
+from ffta.strings import textcodec as tc
 import worldmap_data_boot as wm
-from build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
-from ffta_lzss import decompress
-from missions import MISSION, NAMES, STRIDE
-from text import decode
+from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
+from ffta.core.ffta_lzss import decompress
+from ffta.gamedata.missions import MISSION, NAMES, STRIDE
+from ffta.strings.text import decode
 
 GOBLIN = {'copy': [32, 1], 'level': 1, 'x': 10, 'y': 6}
 SPEC = {'battles': [

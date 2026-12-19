@@ -16,11 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-sys.path.insert(0, t.TOOLS)
+sys.path.insert(0, t.ROOT)
 
-import cutscenes as cs                                       # noqa: E402
-import scriptasm as sa                                       # noqa: E402
-from build import RomBuilder                                 # noqa: E402
+from ffta.scene import cutscenes as cs                                       # noqa: E402
+from ffta.scene import scriptasm as sa                                       # noqa: E402
+from ffta.core.build import RomBuilder                                 # noqa: E402
 
 OPENING = 0x089A5E6C
 FRAMES = (3600, 9000)

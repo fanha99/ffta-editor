@@ -13,10 +13,10 @@ import testlib as t
 
 import battles_boot as bb
 import bootjobs
-import portraits as P
-from arcfmt import OffsetArchive
-from build import B, PORTRAITS, PORTRAITS_END, RomBuilder
-from screens_gba import read_indexed, write_indexed
+from ffta.gfx import portraits as P
+from ffta.core.arcfmt import OffsetArchive
+from ffta.core.build import B, PORTRAITS, PORTRAITS_END, RomBuilder
+from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
 def tiles_of(rom, addr=PORTRAITS):

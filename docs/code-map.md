@@ -3,7 +3,7 @@
 Routines met while decoding data, so the next person does not have to find them
 again. Addresses are for the pinned US ROM. The descriptions are ours; the
 routines were read in `vendor/fftadecomp` (unlicensed: facts only, no code
-copied) or disassembled with `tools/disasm.py`.
+copied) or disassembled with `research/disasm.py`.
 
 **Read** = what the routine does was followed in decompiled C or disassembly.
 **Partly** = one use is understood, not the whole routine.
@@ -88,7 +88,7 @@ changing one of these; a change in content usually does not.
 
 ## Special units and recruitment
 
-Decoded with `tools/specials.py`.
+Decoded with `ffta/gamedata/specials.py`.
 
 ### Table readers and getters
 
@@ -163,7 +163,7 @@ Details: [battle engine](formats/battle-engine.md).
 
 ## Laws, judges, law cards
 
-Decoded with `tools/laws.py`.
+Decoded with `ffta/battle/laws.py`.
 
 | Routine | Does | Data | |
 |---|---|---|---|
@@ -212,7 +212,7 @@ Decoded with `tools/laws.py`.
 
 ## World map
 
-Decoded with `tools/worldmap.py`.
+Decoded with `ffta/gamedata/worldmap.py`.
 
 ### World map
 
@@ -266,7 +266,7 @@ symbols: success effect on id `0x680`.
 
 ## Battle records
 
-Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
+Decoded with `ffta/battle/battles.py`; `research/battles_consumers.py` lists readers.
 
 | Routine | Does | Data | |
 |---|---|---|---|
@@ -308,12 +308,12 @@ Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
 
 | Script | Works on |
 |---|---|
-| `tools/battles.py`, `battles_consumers.py`, `disasm_range.py` | battle records; `assets/battles/` |
-| `tools/laws.py` | laws, calendar, cards, fines, judges |
-| `tools/worldmap.py` | slots, paths, locations, towns, clans, treasure |
-| `tools/flags.py`, `flags_thumb.py`, `flags_rules.py` | story flag and variable cross-reference |
-| `tools/icons.py` | item and UI icons |
-| `tools/screens_assets.py`, `screens_codec.py`, `screens_gba.py`, `screens_export.py`, `screens_import.py`, `screens_probe/` | screen graphics |
+| `ffta/battle/battles.py`, `research/battles_consumers.py`, `research/disasm_range.py` | battle records; `assets/battles/` |
+| `ffta/battle/laws.py` | laws, calendar, cards, fines, judges |
+| `ffta/gamedata/worldmap.py` | slots, paths, locations, towns, clans, treasure |
+| `ffta/scene/flags.py`, `flags_thumb.py`, `flags_rules.py` | story flag and variable cross-reference |
+| `ffta/gfx/icons.py` | item and UI icons |
+| `ffta/gfx/screens_assets.py`, `screens_codec.py`, `screens_gba.py`, `screens_export.py`, `screens_import.py`, `research/screens_probe/` | screen graphics |
 | `tests/test.py`, `testlib.py` | runner and shared helpers |
 | `tests/laws_test.py`, `worldmap_test.py`, `battles_test.py`, `flags_test.py`, `icons_test.py`, `screens_test.py` | one suite per area |
 | `tests/worldmap_data_check.py`, `worldmap_data_boot.py`, `worldmap_data_cases.py`, `battles_boot.py`, `screens_save.py` | parts of those suites |
@@ -321,7 +321,7 @@ Decoded with `tools/battles.py`; `tools/battles_consumers.py` lists readers.
 
 ## Save file
 
-Decoded with `tools/savefile.py`.
+Decoded with `ffta/savefile.py`.
 
 | Address | What it does | Data | |
 |---|---|---|---|

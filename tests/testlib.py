@@ -15,7 +15,6 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOLS = os.path.join(ROOT, 'tools')
 TESTS = os.path.join(ROOT, 'tests')
 WORK = os.path.join(ROOT, 'build', 'test')
 SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
@@ -24,7 +23,7 @@ ROM = os.environ.get(
 RECOMP = os.environ.get('RECOMP') or shutil.which('recomp') or \
     'E:/BGA/out/windows/recomp.exe'
 
-sys.path.insert(0, TOOLS)
+sys.path.insert(0, ROOT)
 
 failed = []
 
@@ -56,11 +55,12 @@ def work(*parts):
 
 
 def tool(script, *args):
-    """Run a script from tests/ or tools/; returns (exit code, output)."""
-    path = os.path.join(TESTS, script)
-    if not os.path.exists(path):
-        path = os.path.join(TOOLS, script)
-    p = subprocess.run([sys.executable, path, *args],
+    """Run tests/x.py or a module (ffta.x.y); returns (exit code, output)."""
+    if script.endswith('.py'):
+        command = [os.path.join(TESTS, script)]
+    else:
+        command = ['-m', script]
+    p = subprocess.run([sys.executable, *command, *args],
                        capture_output=True, text=True, errors='replace',
                        cwd=ROOT)
     return p.returncode, p.stdout + p.stderr
@@ -80,7 +80,7 @@ def new_game_save():
     """A fresh-game save made from the ROM (about 20 s, then cached)."""
     path = work('newgame.sav')
     if not os.path.exists(path):
-        code, out = tool('savefile.py', 'newgame', ROM, path,
+        code, out = tool('ffta.savefile', 'newgame', ROM, path,
                          '--recomp', RECOMP)
         if code or not os.path.exists(path):
             raise SystemExit('savefile.py newgame failed:\n' + out)
@@ -101,7 +101,7 @@ def screens(images, keys, frames, save):
     Returns {name: (frame hash, ppm bytes)}; a PNG of each frame is left in
     build/test/shots/ for a human to look at.
     """
-    from ppm2png import convert
+    from ffta.core.ppm2png import convert
 
     def one(item):
         name, image = item

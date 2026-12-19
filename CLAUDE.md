@@ -22,7 +22,7 @@ State of the project: @docs/status.md
 - ROM: USA only, SHA-1 `4ac05441f4de70a4ec3dd932116346c61b8783d9`. Tests take its
   path from `FFTA_ROM` (default in `tests/testlib.py`). Tools never write to it.
 - `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
-- After changing `tools/` or `tests/`, run the suite (`ffta-test` skill).
+- After changing `ffta/`, `research/` or `tests/`, run the suite (`ffta-test` skill).
 - Keep docs short: reference facts and open unknowns. No account of failed
   attempts for things that are solved.
 - When a task is finished or a new gap is found, update `docs/status.md`: one

@@ -9,7 +9,7 @@ import shutil
 import sys
 
 import testlib as t
-import laws
+from ffta.battle import laws
 
 R = t.ROM
 
@@ -35,7 +35,7 @@ def edit(name, rows_edit):
 def apply(indir, out):
     if os.path.exists(out):
         os.remove(out)
-    return t.tool('laws.py', R, 'apply', indir, out)
+    return t.tool('ffta.battle.laws', R, 'apply', indir, out)
 
 
 def setcol(index, **values):
@@ -45,11 +45,11 @@ def setcol(index, **values):
 
 
 rom = t.rom()
-code, out = t.tool('laws.py', R, t.work('laws', 'read', 'x')[:-2])
+code, out = t.tool('ffta.battle.laws', R, t.work('laws', 'read', 'x')[:-2])
 t.check('all table checks pass', code == 0 and '[FAIL' not in out, out[-600:])
 
 DUMP = t.work('laws', 'dump', 'x')[:-2]
-code, out = t.tool('laws.py', R, 'dump', DUMP)
+code, out = t.tool('ffta.battle.laws', R, 'dump', DUMP)
 t.check('dump writes %d sheets' % len(laws.FILES), code == 0 and all(
     os.path.exists(os.path.join(DUMP, n + '.tsv')) for n in laws.FILES), out)
 
@@ -94,7 +94,7 @@ refused('an empty card stock range',
 
 same = t.work('laws', 'same.gba')
 shutil.copy(R, same)
-code, out = t.tool('laws.py', same, 'apply', DUMP, same)
+code, out = t.tool('ffta.battle.laws', same, 'apply', DUMP, same)
 t.check('refuses to overwrite the source ROM', code != 0, out)
 
 if '--boot' in sys.argv:

@@ -15,13 +15,13 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-import dialogue
-import dlgarc
-import newbattle
+from ffta.strings import dialogue
+from ffta.strings import dlgarc
+from ffta.battle import newbattle
 import newbattle_test as nb
-import savefile
+from ffta import savefile
 import worldmap_data_boot as wm
-from build import B, RomBuilder
+from ffta.core.build import B, RomBuilder
 
 ENTRY = 171                     # the first battle entry newbattle.py takes
 LINE = 'You will not have@nthis town, kupo!@a@c@0'

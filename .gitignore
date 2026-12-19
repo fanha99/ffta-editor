@@ -1,5 +1,5 @@
 # Extracted game data: derived from a copyrighted ROM, and fully regenerable
-# with `python tools/extract_all.py <rom>`. Never commit it.
+# with `python -m ffta.extract_all <rom>`. Never commit it.
 assets/
 
 # Third-party source we only read for facts. fftadecomp carries no licence

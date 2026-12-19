@@ -13,11 +13,11 @@ import os
 import struct
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ffta_lzss import compress, decompress
-from messages import _implied_count, entry_slots, expand_format1
-import textcodec as tc
+from ffta.core.ffta_lzss import compress, decompress
+from ffta.strings.messages import _implied_count, entry_slots, expand_format1
+from ffta.strings import textcodec as tc
 
 B = 0x08000000
 CONFIG = 0x084E8FD4

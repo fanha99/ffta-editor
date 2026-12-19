@@ -2,8 +2,8 @@
 
 [All formats](../formats.md)
 
-Code: `tools/encounters.py`, `tools/battles.py` (`check`, `dump`, `apply`,
-`roundtrip`), `tools/battles_consumers.py` (who reads and writes the tables).
+Code: `ffta/battle/encounters.py`, `ffta/battle/battles.py` (`check`, `dump`, `apply`,
+`roundtrip`), `research/battles_consumers.py` (who reads and writes the tables).
 
 ## Encounters and unit placement
 
@@ -207,12 +207,12 @@ code changes.
 
 ### Adding a battle
 
-`tools/newbattle.py` writes a mission record, a 12-byte entry and an encounter,
+`ffta/battle/newbattle.py` writes a mission record, a 12-byte entry and an encounter,
 plus the name and description. No code is changed.
 
 | Part | Where it goes |
 |---|---|
-| mission | records 407..486, all zero but their number; their done flags 0x496.. are otherwise unused (`tools/flags.py`) |
+| mission | records 407..486, all zero but their number; their done flags 0x496.. are otherwise unused (`ffta/scene/flags.py`) |
 | entry | 171..200; +0 location, +1 the template's event, +2 the new encounter |
 | encounter | 443 up, with the encounter table moved to free space |
 | name | the mission's pointer in `0x0855A64C` |
@@ -240,7 +240,7 @@ objective and bgm keys are not booted, nor is playing a second new mission.
 
 ### Other endings
 
-Three keys on a battle (`tools/endings.py`):
+Three keys on a battle (`ffta/battle/endings.py`):
 
 | Key | Effect |
 |---|---|
@@ -287,7 +287,7 @@ encounter 30. Pointing entry 1 at encounter 31 hangs on a black screen; the same
 swap with encounter 30's unit list copied to 31 plays on 31's map as far as the
 player's battle menu (booted, `entry1units`).
 
-`tools/actors.py <rom> <built rom>` reports such entries, and `campaign.py` runs
+`ffta/battle/actors.py <rom> <built rom>` reports such entries, and `campaign.py` runs
 it on every build. It compares with the original: an actor the script names that
 the event's shipped encounters had, or that a script edit added, and that the
 entry's encounter lacks. It reads the actor operand of the actor opcodes, not
