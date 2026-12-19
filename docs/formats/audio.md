@@ -139,6 +139,9 @@ loops not). All 45 music songs export with their notes.
 
 Booted: a two-track song in slot 24, the opening's music; the player holds its
 header, both tracks run, the clock moves and a sound channel plays a sample
-added from a WAV (`tests/music_test.py --boot`, from RAM). **Not listened to**:
-the emulator run has no sound output, so levels, instruments and tempo are
-unheard.
+added from a WAV (`tests/music_test.py --boot`, from RAM).
+
+On a real NDS a new song in slot 42, the music the game starts with, plays and
+is clearly heard, and so is a bell instrument made from a WAV. The headless
+emulator has no sound output; levels and instruments are not checked by any
+test.

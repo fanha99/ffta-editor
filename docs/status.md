@@ -1,8 +1,8 @@
 # Status
 
 Last updated 2026-12-19. **You can rewrite the game, add a map, and add a battle
-mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. Nothing is
-tested on hardware or past about 30,000 frames; no campaign-length playthrough.
+mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. On hardware only a
+new title song has been run (a real NDS); nothing past about 30,000 frames; no campaign-length playthrough.
 
 ## Done
 
@@ -34,7 +34,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures, a clone with every pose, or a frame sheet with any picture size up to 24 tiles (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
 | Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
-| Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one, not heard); 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
+| Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one); a new title song and WAV instrument heard on a real NDS; 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create; set places, flags, finished missions, jump to a story mission (pub offer booted) | `savefile.py` | [save](formats/save.md) |
 
 ## To do
@@ -47,7 +47,6 @@ Roughly by how much each blocks a campaign.
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
-| Hearing the audio | nothing written has been listened to | [audio](formats/audio.md#writing-a-song) |
 
 Small unknowns: [still undecoded](formats.md#still-undecoded); also encounter
 +0x23 and mission bit fields
