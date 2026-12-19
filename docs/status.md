@@ -25,6 +25,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
 | New jobs, items, abilities | rows past the end of the sheets or buttons in the window: jobs 116.. (enemies and special units; booted, defeated in battle), abilities 347.. (booted: cast from a learn-list entry), 12 items (booted: received as a reward, equipped and attacked with) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Reading a modded ROM | the `stats.py` tables follow the image's own pointers; a BPS of our build rebuilds record for record; on FFTA Maeson 1.2.1 the values its readme states are read | `index.py`, `stats.py` | [game data](formats/game-data.md#reading-a-modded-image) |
 | Special units | write from a spreadsheet, add ids 95..127 (a new one drawn in a scene and defeated in a battle) | `stats.py` | [game data](formats/game-data.md) |
 | Recruit pools, clan levels and gifts | write from a spreadsheet; shop discount booted, pools and gifts not | `stats.py` | [game data](formats/game-data.md) |
 | Generic battle lines | read and write (a new battle's line booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
@@ -49,6 +50,7 @@ Roughly by how much each blocks a campaign.
 | What | Note | Details |
 |---|---|---|
 | New records, further | new jobs for the player's clan (job menu, unlock flags), longer learn lists, more than 12 items, shops selling new items (not examined); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; workspace refuses another ROM; no report of changes the tools cannot explain | [game data](formats/game-data.md#reading-a-modded-image) |
 | Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |

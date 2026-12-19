@@ -109,6 +109,7 @@ class RomBuilder:
 
     special_end = 0x5F      # one past the last special unit record
     job_end = 116           # one past the last job
+    ability_end = 347       # one past the last ability
     new_items = 0           # item ids past 375 (newitems.py)
 
     def arena_clear(self):

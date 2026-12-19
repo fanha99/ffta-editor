@@ -294,6 +294,23 @@ Open: whether shop, sell and drop code would handle ids 376..391 (not examined);
 literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC` hold
 375 or a near value and are unread.
 
+## Reading a modded image
+
+The game keeps no directory of its data: a table's address is written into the
+code at each place that reads it (1 to 67 places for the tables of `stats.py`).
+`ffta/gamedata/index.py` follows one of them per table, so `stats.py dump` reads
+a moved table where the game does; `check` compares all of them with the
+shipped ROM. The job count is read from the code and so is whether items were
+added; a build that adds records also writes `FFTAIDX1` and the counts (jobs,
+abilities, new items, special units) in free space, which the game never reads.
+A BPS of our build with new records, dumped and applied to the shipped ROM,
+gives the same records (`index` suite).
+
+Open: the ability and special unit counts of another tool's mod (not in the
+code that we know of); only the `stats.py` tables are read this way; the other
+readers, the workspace and the editor still take the shipped ROM; a reader the
+mod's own code adds is not seen.
+
 ## Status, turns, AI
 
 See [battle engine](battle-engine.md).

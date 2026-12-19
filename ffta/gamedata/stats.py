@@ -32,7 +32,7 @@ first; cells you changed in the row are written over it.
 
 New records: rows numbered past the last one, without a gap, with `copy` naming
 the record to start from; blank cells keep its value.  jobs.tsv from 116 (for
-enemies and special units; the job-change menu does not list them), abilities
+enemies and special units: the job-change menu does not list them), abilities
 from 347 (learned through a learn.tsv entry's `ref`), items.tsv from 1000 (at
 most 12; newitems.py says which ids they get).
 
@@ -48,7 +48,8 @@ import sys
 
 
 from ffta.gamedata.abilities import ABILITY, ABILITY_COUNT, ABILITY_STRIDE, EFFECT_COUNT
-from ffta.gamedata import newitems
+from ffta.gamedata import index, newitems
+from ffta.core.arcfmt import A7Archive
 from ffta.gamedata.abilities import UI_NAMES, UNIT_NAMES
 from ffta.core.build import B, RomBuilder
 from ffta.gamedata.items import FIELDS as ITEM_LAYOUT, ITEM, ITEM_COUNT, ITEM_STRIDE
@@ -203,14 +204,35 @@ def write_field(buf, start, field, value):
     buf[at:at + n] = (raw & ~mask | stored).to_bytes(n, 'little')
 
 
+def _file_item(ident, added):
+    """newitems.game_id backwards: a game id as the files name it."""
+    if ident in added:
+        return newitems.FIRST + newitems.IDS.index(ident)
+    if added and newitems.NEW_LAST < ident <= newitems.NEW_LAST + 255:
+        return ident - newitems.BLOCK
+    return ident
+
+
+# table -> fields that hold a reward code or item id
+REWARD_FIELDS = {'missions': ('reward_item1', 'reward_item2'),
+                 'clan_gifts': ('item',)}
+
+
 def rows(rom, table):
-    """[{id, name, field: value}] for every record of a table."""
-    base, stride, count, fields, strings = TABLES[table]
+    """[{id, name, field: value}] for every record of a table, where the game
+    reads it in this image (index.py)."""
+    _, stride, count, fields, strings = TABLES[table]
+    base = index.address(rom, table)
+    count = index.counts(rom)[0].get(table, count)
+    added = index.new_items(rom)
     names = ([] if strings is None
              else [decode(rom, p) for p in pointer_table(rom, strings)])
     out = []
     special_names = read_names(rom) if table == 'specials' else None
-    for i in range(SPECIAL_FIRST if table == 'specials' else 0, count):
+    ids = list(range(SPECIAL_FIRST if table == 'specials' else 0, count))
+    if table == 'items':
+        ids += added
+    for i in ids:
         rec = rom[base - B + i * stride:][:stride]
         n = struct.unpack_from('<H', rec, 0)[0]
         row = {'id': i, 'name': names[n] if n < len(names) else ''}
@@ -219,8 +241,32 @@ def rows(rom, table):
         if table == 'recruits':
             row['type'] = rec[2]
         row.update((f[0], read_field(rec, f)) for f in fields)
+        for name in REWARD_FIELDS.get(table, ()):
+            row[name] = _file_item(row[name], added)
+        if table == 'items' and i in added:
+            row['id'] = _file_item(i, added)
         out.append(row)
     return out
+
+
+def _copy_of(rom, table, ident):
+    """For a record past the shipped ones: the shipped record closest to it,
+    which `apply` then starts from."""
+    base = index.address(rom, table) - B
+    stride = TABLES[table][1]
+    shipped = {'jobs': JOB_COUNT, 'abilities': ABILITY_COUNT,
+               'items': ITEM_COUNT}[table]
+    candidates = range(1, shipped)
+    if table == 'items':
+        # the copy also gives the icon
+        icons = A7Archive(rom, struct.unpack_from(
+            '<I', rom, newitems.ICON_LITERAL - B)[0])
+        icon = icons.entry(ident)
+        candidates = [i for i in candidates if icons.entry(i) == icon] \
+            or candidates
+    rec = rom[base + ident * stride:][:stride]
+    return min(candidates, key=lambda i: sum(
+        a != b for a, b in zip(rec, rom[base + i * stride:][:stride])))
 
 
 def _upto(field, table, job_end):
@@ -267,13 +313,28 @@ def dump(rom, outdir):
         path = os.path.join(outdir, table + '.tsv')
         cols = (['id', 'name'] + ['type'] * (table == 'recruits')
                 + [f[0] for f in spec[3]])
+        found = rows(rom, table)
+        shipped = {'jobs': JOB_COUNT, 'abilities': ABILITY_COUNT,
+                   'items': ITEM_COUNT}.get(table)
+        new = [r for r in found if shipped and r['id'] >= shipped]
+        if new:
+            cols.append('copy')
+            if 'name_id' not in cols:
+                cols.append('name_id')
+        for row in new:
+            ident = row['id']
+            if table == 'items':
+                ident = newitems.IDS[ident - newitems.FIRST]
+            row['copy'] = _copy_of(rom, table, ident)
+            at = index.address(rom, table) - B + ident * spec[1]
+            row['name_id'] = struct.unpack_from('<H', rom, at)[0]
         with open(path, 'w', encoding='utf-8', newline='') as f:
             w = csv.DictWriter(f, cols, delimiter='\t',
                                lineterminator='\n')
             w.writeheader()
-            w.writerows(rows(rom, table))
+            w.writerows(found)
         print('%-10s %4d rows, %2d editable columns -> %s'
-              % (table, spec[2] - (SPECIAL_FIRST if table == 'specials' else 0),
+              % (table, len(found),
                  len(spec[3]), path))
 
 
@@ -323,7 +384,7 @@ def _balance_pools(builder, edited):
 # the code that reads the job table by its address
 JOB_LITERALS = [0x080C8598, 0x080C8D88, 0x080C8DE4, 0x080C953C, 0x0812FEF4,
                 0x0812FF28, 0x08130830, 0x08134158]
-JOB_LIMIT = 0x080C952A      # `cmp r6, #last job` of the job-by-ability search
+JOB_LIMIT = index.JOB_LIMIT
 MAX_JOB = 255               # a job id is one byte
 
 
@@ -356,6 +417,8 @@ def add_abilities(builder, records):
     address = builder.alloc(bytes(table))
     for literal in ABILITY_LITERALS:
         builder.repoint(literal, address, expect=ABILITY)
+    builder.ability_end = ABILITY_COUNT + len(records)
+    index.note(builder)
     return list(range(ABILITY_COUNT, ABILITY_COUNT + len(records)))
 
 
@@ -373,13 +436,14 @@ def add_items(builder, records):
             write_field(rec, 0, known[name], value)
         made.append((source, bytes(rec)))
     newitems.add(builder, made)
+    index.note(builder)
 
 
 def add_jobs(builder, records):
     """Append jobs: [(job to copy, {field: value})], the first becoming id 116.
     A field may also be 'name_id', a 'units' string.  Returns the ids.  Such a
-    job can be worn by enemies and special units; the job-change menu does not
-    list it.  Call once per builder, after any edit of the other jobs."""
+    job can be worn by enemies and special units.  Call once per builder, after
+    any edit of the other jobs."""
     if JOB_COUNT + len(records) - 1 > MAX_JOB:
         raise ValueError('a job id is at most %d' % MAX_JOB)
     known = {f[0]: f for f in JOB_FIELDS + [u16('name_id', 0x00)]}
@@ -396,6 +460,7 @@ def add_jobs(builder, records):
         builder.repoint(literal, address, expect=JOB)
     builder.job_end = JOB_COUNT + len(records)
     builder.write(JOB_LIMIT, bytes([builder.job_end - 1]))
+    index.note(builder)
     return list(range(JOB_COUNT, builder.job_end))
 
 
@@ -417,6 +482,7 @@ def add_specials(builder, records):
     for literal in LITERALS:
         builder.repoint(literal, address, expect=SPECIAL)
     builder.special_end = SPECIAL_END + len(records)
+    index.note(builder)
     return list(range(SPECIAL_END, SPECIAL_END + len(records)))
 
 

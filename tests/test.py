@@ -52,6 +52,7 @@ SUITES = {
     'quest': ('quest_test.py', []),
     'fftamod': ('fftamod_test.py', []),
     'banks': ('banks_test.py', []),
+    'index': ('index_test.py', []),
 }
 
 
