@@ -89,6 +89,19 @@ python tools/portraits.py import "rom.gba" mypics out.gba
 Edit pixels only and keep the palette
 ([graphics](docs/formats/graphics.md#writing-portraits)).
 
+### New unit sprites
+
+```sh
+python tools/spritewrite.py "rom.gba" export 88 goblin            # PNGs and frames.tsv
+python tools/spritewrite.py "rom.gba" build 248 88 goblin out.gba
+```
+
+Redraw the pictures at any size up to 24 tiles, move them with `x y`, add or
+drop frames in `frames.tsv`; then give a job or special unit the new set
+(`stats.py`). In a campaign: `"sprites": [{"set": 248, "donor": 88,
+"dir": "goblin", "build": true}]`
+([graphics](docs/formats/graphics.md#writing-unit-sprites)).
+
 ### Adding a battle mission
 
 ```sh

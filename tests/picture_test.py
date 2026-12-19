@@ -7,7 +7,8 @@
 one piece of art changed: the screen must change with it.  Then it fights the
 newbattle_test battle on a map with stairs, a wall and a hole: one run to the
 victory, and a walk up the stairs with a control whose top stair is closed.
-The Goblin is also put in a clone of its own set, unedited and repainted.
+The Goblin is also put in a clone of its own set, unedited and repainted, and in
+a set built from its frame sheet, as it is and taller.
 """
 import os
 import shutil
@@ -108,7 +109,7 @@ def clones(rom):
         shutil.rmtree(folder_, ignore_errors=True)
         spritewrite.export(image, number, folder_)
         return sorted(repr(read_indexed(os.path.join(folder_, f))[0])
-                      for f in os.listdir(folder_))
+                      for f in os.listdir(folder_) if f.endswith('.png'))
 
     original = shown(rom, SET)
     t.check('a clone shows the donor\'s %d pictures and leaves it alone' % n,
@@ -152,6 +153,107 @@ def clones(rom):
     spritewrite.clone(b, 248, SET)
     t.check('and takes one that was made',
             stats.edit(b, 'jobs', 2, sprite=248) == 1)
+
+
+def composed(rom, number):
+    """Every frame of a set as ({(dx, dy): colour}, command, duration), as the
+    hardware draws it: the first object on top."""
+    b = sp.bases(rom)
+    out = []
+    for anim in sp.sprite_sets(rom, b)[number]['actions']:
+        if anim is None:
+            out.append(None)
+            continue
+        for f, (tiles, oam) in enumerate(sp.frames_of(rom, b, anim)):
+            rec = anim - B + 4 + 0x14 * f
+            pixels = {}
+            if rom[rec + 9] == spritewrite.SHOW:
+                for x, y, w, h, tile in sp.frame_sprites(rom, oam):
+                    y -= 256 * (y >= 128)
+                    for py in range(h):
+                        for px in range(w):
+                            at = (tiles - B + 32 * (tile + py // 8 * w // 8
+                                                    + px // 8)
+                                  + py % 8 * 4 + px % 8 // 2)
+                            v = rom[at] >> 4 * (px & 1) & 15
+                            if v:
+                                pixels.setdefault((x + px, y + py), v)
+            out.append((pixels, rom[rec + 8:rec + 20]))
+    return out
+
+
+def raise_head(folder, copy, extra):
+    """A copy of an export with `extra` rows added above every picture."""
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(folder, copy)
+    for name in os.listdir(copy):
+        if name.endswith('.png'):
+            path = os.path.join(copy, name)
+            rows, pal = read_indexed(path)[:2]
+            width = len(rows[0])
+            head = [[1 if abs(2 * x - width) < 8 else 0 for x in range(width)]
+                    for _ in range(extra)]
+            write_indexed(path, head + [list(r) for r in rows], pal,
+                          transparent=[0])
+    path = os.path.join(copy, spritewrite.SHEET)
+    with open(path) as f:
+        lines = [line.rstrip('\n').split('\t') for line in f]
+    y = spritewrite.COLUMNS.index('y')
+    for line in lines[1:]:
+        if line[y - 2] != '-':
+            line[y] = str(int(line[y]) - extra)
+    with open(path, 'w', newline='\n') as f:
+        f.write(''.join('\t'.join(line) + '\n' for line in lines))
+    return copy
+
+
+def builds(rom):
+    for number, label in ((SET, 'a moogle'), (GOBLIN_SET, 'the Goblin')):
+        folder = t.work('picture', 'build%d' % number, 'x')[:-1]
+        shutil.rmtree(folder, ignore_errors=True)
+        spritewrite.export(rom, number, folder)
+        b = RomBuilder(rom)
+        frames, most = spritewrite.build(b, 117, number, folder)
+        t.check('%s built again from its %d frames draws the same'
+                % (label, frames),
+                composed(b.result(), 117) == composed(rom, number),
+                'most tiles %d' % most)
+
+    tall = raise_head(folder, folder + '_tall', 8)
+    b = RomBuilder(rom)
+    frames, most = spritewrite.build(b, 248, GOBLIN_SET, tall)
+    out = b.result()
+    size = struct.unpack_from('<I', out, spritewrite.SIZE_PTRS[0] - B)[0]
+    high = min(y for f in composed(out, 248) if f for _, y in f[0])
+    # the added rows sit above the old picture's top, transparent rows and all
+    with open(os.path.join(folder, spritewrite.SHEET)) as f:
+        was = min(int(l.split('\t')[-1]) for l in f.read().splitlines()[1:]
+                  if l.split('\t')[-3] != '-')
+    t.check('taller pictures make a taller set with room for them',
+            high == was - 8 and struct.unpack_from(
+                '<H', out, size - B + 2 * 248)[0] == (24 if most > 16 else 16),
+            'most tiles %d' % most)
+
+    sheet = os.path.join(folder, spritewrite.SHEET)
+    with open(sheet) as f:
+        lines = f.read().splitlines()
+    first = lines[1].split('\t')[0]
+    group = [n for n, l in enumerate(lines[1:], 1) if l.split('\t')[0] == first]
+    extra = lines[group[-1]].split('\t')
+    extra[1] = str(len(group))
+    lines.insert(group[-1] + 1, '\t'.join(extra))
+    with open(sheet, 'w', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    b = RomBuilder(rom)
+    t.check('a frame can be added to an action',
+            spritewrite.build(b, 117, GOBLIN_SET, folder)[0] == frames + 1)
+    with open(sheet, 'w', newline='\n') as f:
+        f.write('\n'.join(l for l in lines if l.split('\t')[0] != first) + '\n')
+    t.check('a sheet that leaves out an action is refused',
+            refused(spritewrite.build, RomBuilder(rom), 117, GOBLIN_SET,
+                    folder))
+    t.check('a picture of more than 24 tiles is refused',
+            refused(spritewrite.split, [[1] * 48 for _ in range(40)]))
 
 
 def rebuild(tiles, palette, words):
@@ -311,10 +413,10 @@ def battle(rom):
     closed = bytearray(data['terrain'])
     closed[2 * (4 * 16 + 11) + 1] = 1           # no standing on the top stair
 
-    def image(map_data, art_=None, number=112):
+    def image(map_data, art_=None, number=112, make_=spritewrite.clone):
         b = RomBuilder(rom)
         if art_:                                # the Goblin in set `number`
-            spritewrite.clone(b, number, GOBLIN_SET, art_)
+            make_(b, number, GOBLIN_SET, art_)
             for off in (7, 9):
                 a = sp.JOBS + GOBLIN_JOB * sp.JOB_REC + off
                 if sp.u16(rom, a) == GOBLIN_SET:
@@ -328,7 +430,8 @@ def battle(rom):
     donor = t.work('picture', 'goblin', 'x')[:-1]
     shutil.rmtree(donor, ignore_errors=True)
     spritewrite.export(rom, GOBLIN_SET, donor)
-    painted = repaint(donor, 'painted', os.listdir(donor),
+    painted = repaint(donor, 'painted',
+                      [n for n in os.listdir(donor) if n.endswith('.png')],
                       lambda v: 16 - v if v else 0)
 
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('picture', 'battle', 'x')))
@@ -336,7 +439,10 @@ def battle(rom):
               'closed': image(dict(data, terrain=bytes(closed))),
               'cloned': image(data, donor),
               'painted': image(data, painted),
-              'past': image(data, donor, 248)}
+              'past': image(data, donor, 248),
+              'built': image(data, donor, 112, spritewrite.build),
+              'tall': image(data, raise_head(donor, donor + '_tall', 8), 112,
+                            spritewrite.build)}
     for name, rom_ in images.items():
         with open(game.path(name + '.gba'), 'wb') as f:
             f.write(rom_)
@@ -349,7 +455,7 @@ def battle(rom):
     walk = [k for k in nb.keys() if k[0] < 18700] + [
         (18800, wm.A), (19200, wm.UP), (19300, wm.UP), (19800, wm.A)]
 
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(8) as pool:
         end = pool.submit(game.peek, 'won', game.path('stairs.gba'), sav,
                           nb.keys(), 24000)
         seen = dict(pool.map(lambda n: (n, game.frame(
@@ -362,6 +468,9 @@ def battle(rom):
     t.check('and a repainted clone does not', seen['painted'] != seen['stairs'])
     t.check('set 248, past the shipped table, is drawn the same',
             seen['past'] == seen['stairs'])
+    t.check('a set built from the frame sheet looks as its donor does',
+            seen['built'] == seen['stairs'])
+    t.check('and one built taller does not', seen['tall'] != seen['stairs'])
     flag = savefile.MISSION_DONE_FLAG + nb.FIRST
     t.check('the battle on the picture map is won',
             ram is not None
@@ -372,6 +481,7 @@ def main():
     rom = t.rom()
     sprites(rom)
     clones(rom)
+    builds(rom)
     pictures()
     folder, image = demo(rom)
     if '--boot' in sys.argv:

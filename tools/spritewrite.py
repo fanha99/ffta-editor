@@ -4,14 +4,20 @@
     python tools/spritewrite.py <rom> export SET DIR
     python tools/spritewrite.py <rom> import SET DIR OUT.gba
     python tools/spritewrite.py <rom> clone SET DONOR DIR OUT.gba
+    python tools/spritewrite.py <rom> build SET DONOR DIR OUT.gba
 
-`export` writes one indexed PNG for every different picture of a sprite set;
-`import` puts edited pixels back where the tiles are.  A picture keeps its size
+`export` writes one indexed PNG for every different picture of a sprite set,
+and frames.tsv; `import` puts edited pixels back where the tiles are.  A picture keeps its size
 and layout.  A tile that other frames or sets also use changes for them too.
 
 `clone` fills an empty set with a copy of DONOR redrawn from DIR, the edited
 `export DONOR DIR`: every pose, sizes as the donor's.  Empty sets are 112, 117,
 186 and then 248..255, the new ones taken in that order.
+`build` fills an empty set from DIR's frames.tsv: pictures of any size up to 24
+tiles, any number of frames.  Start from `export DONOR DIR`; DONOR gives the
+actions, palette users and the small picture.  `x y` is where a picture's top
+left corner goes, from the unit's position.
+
 `new_set()` (used by demo/make.py) builds a set from four pictures only.  Formats: docs/formats/graphics.md.
 """
 import os
@@ -31,6 +37,17 @@ SHIPPED, MAX_SETS = 248, 256            # one screen keeps a set in a byte
 # the other two per-set u16 tables: VRAM tiles, and the small picture
 SIZE_TABLE, SIZE_PTRS = 0x08391224, (0x08021060,)
 ICON_TABLE, ICON_PTRS = 0x08393F0C, (0x08087BD4, 0x08087C54, 0x08087D8C)
+MAX_TILES, MAX_OBJECTS = 24, 9  # the engine skips more; 9 is the most shipped
+SHOW = 1                        # the frame command that loads a picture
+SHEET = 'frames.tsv'
+COLUMNS = ('action', 'frame', 'command', 'duration', 'value', 'setting',
+           'dx', 'dy', 'flip_x', 'flip_y', 'picture', 'x', 'y')
+# (byte of the 20-byte frame record, struct code) for the columns after `frame`
+FIELDS = ((9, 'B'), (8, 'B'), (10, 'B'), (11, 'B'), (12, 'H'), (14, 'H'),
+          (17, 'B'), (18, 'B'))
+# (cells wide, cells high) -> (OAM shape, size), largest first
+OBJECTS = (((2, 2), (0, 1)), ((2, 1), (1, 0)), ((1, 2), (2, 0)),
+           ((1, 1), (0, 0)))
 PICTURE_W, PICTURE_H = 16, 32           # 8 tiles: no more than the game's own
 FRONT, BACK, FRONT2, BACK2 = range(4)
 
@@ -48,8 +65,15 @@ def pictures(rom, number):
     return out
 
 
+def _signed(sprites):
+    """The frame with y as the signed offset it is (OAM keeps 8 bits)."""
+    return [(x, y - 256 if y >= 128 else y, w, h, t)
+            for x, y, w, h, t in sprites]
+
+
 def _places(sprites):
     """(x, y, tile byte offset, high nibble) for every pixel of a frame."""
+    sprites = _signed(sprites)
     x0 = min(s[0] for s in sprites)
     y0 = min(s[1] for s in sprites)
     for sx, sy, w, h, tile in sprites:
@@ -78,7 +102,29 @@ def export(rom, number, folder):
             rows[y][x] = v >> 4 if high else v & 15
         write_indexed(os.path.join(folder, _name(tiles, oam)), rows, pal,
                       transparent=[0])
+    _export_sheet(rom, number, found, folder)
     return len(found)
+
+
+def _export_sheet(rom, number, found, folder):
+    b = sp.bases(rom)
+    lines = ['\t'.join(COLUMNS)]
+    for a, anim in enumerate(sp.sprite_sets(rom, b)[number]['actions']):
+        if anim is None:
+            continue
+        for f, (tiles, oam) in enumerate(sp.frames_of(rom, b, anim)):
+            rec = anim - B + 4 + 0x14 * f
+            row = [a, f] + [struct.unpack_from('<' + code, rom, rec + at)[0]
+                            for at, code in FIELDS]
+            if rom[rec + 9] == SHOW:
+                sprites = _signed(found[tiles, oam])
+                row += [_name(tiles, oam), min(s[0] for s in sprites),
+                        min(s[1] for s in sprites)]
+            else:
+                row += ['-', 0, 0]
+            lines.append('\t'.join(map(str, row)))
+    with open(os.path.join(folder, SHEET), 'w', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
 
 
 def _edits(rom, found, folder):
@@ -154,15 +200,8 @@ def _install(builder, number, donor, place):
     """Give empty set `number` a copy of `donor`'s actions and frame records;
     place(action, frame, count, record) returns the frame's (tiles, oam)."""
     rom = builder.src
-    count = len(sp.sprite_sets(builder.buf, sp.bases(builder.buf)))
-    free = EMPTY_SETS + ((count,) if count < MAX_SETS else ())
-    if number not in free:
-        raise ValueError('set %d is not free; free now: %s'
-                         % (number, ', '.join(map(str, free))))
-    b = sp.bases(rom)
-    donor_set = sp.sprite_sets(rom, b)[donor]
-    table = bytearray(rom[donor_set['addr'] - B:]
-                      [:12 * len(donor_set['actions'])])
+    donor_set = sp.sprite_sets(rom, sp.bases(rom))[donor]
+    blocks = {}
     for a, anim in enumerate(donor_set['actions']):
         if anim is None:
             continue
@@ -174,7 +213,23 @@ def _install(builder, number, donor, place):
                 continue
             struct.pack_into('<II', block, rec,
                              *place(a, f, count, anim + rec))
-        struct.pack_into('<I', table, 12 * a, builder.alloc(bytes(block)))
+        blocks[a] = builder.alloc(bytes(block))
+    _place_set(builder, number, donor, blocks)
+
+
+def _place_set(builder, number, donor, blocks, tiles=None):
+    """Point empty set `number` at {action: address of its frames}."""
+    rom = builder.src
+    count = len(sp.sprite_sets(builder.buf, sp.bases(builder.buf)))
+    free = EMPTY_SETS + ((count,) if count < MAX_SETS else ())
+    if number not in free:
+        raise ValueError('set %d is not free; free now: %s'
+                         % (number, ', '.join(map(str, free))))
+    donor_set = sp.sprite_sets(rom, sp.bases(rom))[donor]
+    table = bytearray(rom[donor_set['addr'] - B:]
+                      [:12 * len(donor_set['actions'])])
+    for a, address in blocks.items():
+        struct.pack_into('<I', table, 12 * a, address)
     table += b'\xFF' * 12                          # where sprites.py stops
     address = builder.alloc(bytes(table))
     _extend(builder)
@@ -182,6 +237,161 @@ def _install(builder, number, donor, place):
     for literal in SIZE_PTRS[0], ICON_PTRS[0]:     # as big as the donor
         t = builder.u32(literal)
         builder.set_u16(t + 2 * number, builder.u16(t + 2 * donor))
+    if tiles:
+        builder.set_u16(builder.u32(SIZE_PTRS[0]) + 2 * number, tiles)
+
+
+def _cover(filled, loose):
+    """[(cx, cy, cells wide, cells high)] covering the 8x8 cells `filled`.
+    `loose` also takes a 16x16 object with one empty cell."""
+    left, out = set(filled), []
+    for cx, cy in sorted(filled, key=lambda c: (c[1], c[0])):
+        if (cx, cy) not in left:
+            continue
+        for (w, h), _ in OBJECTS:
+            cells = {(cx + i, cy + j) for i in range(w) for j in range(h)}
+            spare = 1 if loose and w == h == 2 else 0
+            if len(cells - left) <= spare:
+                break
+        left -= cells
+        out.append((cx, cy, w, h))
+    return out
+
+
+def split(rows):
+    """Cut a picture into OAM objects: (tile data, [(x, y, shape, size, tile)])
+    with x, y from the picture's top left."""
+    points = [(x, y) for y, row in enumerate(rows)
+              for x, v in enumerate(row) if v]
+    if not points:
+        raise ValueError('the picture is empty')
+    if any(not 0 <= v < 16 for r in rows for v in r):
+        raise ValueError('colours are 0..15')
+    left = min(p[0] for p in points)
+    top = min(p[1] for p in points)
+    best = None
+    for gx in range(left - 7, left + 1):
+        for gy in range(top - 7, top + 1):
+            filled = {((x - gx) // 8, (y - gy) // 8) for x, y in points}
+            for loose in (False, True):
+                objects = _cover(filled, loose)
+                tiles = sum(w * h for _, _, w, h in objects)
+                cost = (len(objects) > MAX_OBJECTS, tiles, len(objects))
+                if best is None or cost < best[0]:
+                    best = cost, gx, gy, objects
+    (many, tiles, _), gx, gy, objects = best
+    if many or tiles > MAX_TILES:
+        raise ValueError('too big: %d tiles in %d objects (at most %d and %d)'
+                         % (tiles, len(objects), MAX_TILES, MAX_OBJECTS))
+
+    def pixel(x, y):
+        inside = 0 <= y < len(rows) and 0 <= x < len(rows[y])
+        return rows[y][x] if inside else 0
+
+    data, out, first = bytearray(), [], 0
+    for cx, cy, w, h in objects:
+        x0, y0 = gx + 8 * cx, gy + 8 * cy
+        for ty in range(y0, y0 + 8 * h, 8):
+            for tx in range(x0, x0 + 8 * w, 8):
+                data += bytes(pixel(tx + x, ty + y)
+                              | pixel(tx + x + 1, ty + y) << 4
+                              for y in range(8) for x in range(0, 8, 2))
+        shape, size = dict(OBJECTS)[w, h]
+        out.append((x0, y0, shape, size, first))
+        first += w * h
+    return bytes(data), out
+
+
+def _sheet(folder):
+    path = os.path.join(folder, SHEET)
+    with open(path) as f:
+        lines = [line.rstrip('\r\n').split('\t') for line in f
+                 if line.strip()]
+    if not lines or tuple(lines[0]) != COLUMNS:
+        raise ValueError('%s: the first line must be the columns %s'
+                         % (path, ' '.join(COLUMNS)))
+    out = {}
+    for n, line in enumerate(lines[1:], 2):
+        if len(line) != len(COLUMNS):
+            raise ValueError('%s line %d: %d columns' % (path, n, len(line)))
+        row = dict(zip(COLUMNS, line))
+        for key in COLUMNS:
+            if key != 'picture':
+                row[key] = int(row[key])
+        out.setdefault(row['action'], []).append(row)
+    for a, rows in out.items():
+        rows.sort(key=lambda r: r['frame'])
+        if [r['frame'] for r in rows] != list(range(len(rows))):
+            raise ValueError('%s: action %d must number its frames from 0'
+                             % (path, a))
+    return out
+
+
+def build(builder, number, donor, folder):
+    """Make empty set `number` draw the frames of `folder`/frames.tsv.  It needs
+    a frame for every action DONOR has.  Returns (frames, most tiles of one)."""
+    rom = builder.src
+    b = sp.bases(rom)
+    actions = sp.sprite_sets(rom, b)[donor]['actions']
+    sheet = _sheet(folder)
+    used = {a for a, anim in enumerate(actions) if anim is not None}
+    if set(sheet) != used:
+        raise ValueError('frames.tsv must have the donor\'s actions: missing '
+                         '%s, extra %s' % (sorted(used - set(sheet)),
+                                           sorted(set(sheet) - used)))
+    cut, placed, most = {}, {}, 0
+
+    def picture(row):
+        nonlocal most
+        key = row['picture'], row['x'], row['y']
+        if key not in placed:
+            if row['picture'] not in cut:
+                path = os.path.join(folder, row['picture'])
+                try:
+                    data, objects = split(read_indexed(path)[0])
+                except ValueError as e:
+                    raise ValueError('%s: %s' % (path, e))
+                cut[row['picture']] = builder.alloc(data), len(data), objects
+            tiles, length, objects = cut[row['picture']]
+            oam = bytearray(struct.pack('<H', len(objects)))
+            for x, y, shape, size, first in objects:
+                x, y = x + row['x'], y + row['y']
+                if not (-256 <= x < 256 and -128 <= y < 128):
+                    raise ValueError('%s: %d,%d is off the range -256..255, '
+                                     '-128..127' % (row['picture'], x, y))
+                oam += struct.pack('<HHH', (y & 0xFF) | shape << 14,
+                                   (x & 0x1FF) | size << 14, first)
+            placed[key] = (tiles - b['tiles'],
+                           builder.alloc(bytes(oam)) - b['oam'])
+            most = max(most, length // 32)
+        return placed[key]
+
+    blocks, total = {}, 0
+    for a, rows in sorted(sheet.items()):
+        anim = actions[a]
+        count = sp.u16(rom, anim)
+        block = bytearray(rom[anim - B:anim - B + 4])
+        struct.pack_into('<H', block, 0, len(rows))
+        shown = None
+        for row in rows:
+            # the two bytes no column names come from the donor's frame
+            old = anim - B + 4 + 0x14 * min(row['frame'], count - 1)
+            rec = bytearray(rom[old:old + 0x14])
+            for key, (at, code) in zip(COLUMNS[2:], FIELDS):
+                struct.pack_into('<' + code, rec, at, row[key])
+            if row['command'] == SHOW:
+                if row['picture'] == '-':
+                    raise ValueError('action %d frame %d shows no picture'
+                                     % (a, row['frame']))
+                shown = picture(row)
+            struct.pack_into('<II', rec, 0, *(shown or (0, 0)))
+            block += rec
+        blocks[a] = bytes(block)
+        total += len(rows)
+    _place_set(builder, number, donor,
+               {a: builder.alloc(d) for a, d in blocks.items()},
+               24 if most > 16 else 16)
+    return total, most
 
 
 def new_set(builder, number, donor, four):
@@ -236,7 +446,7 @@ def clone(builder, number, donor, folder=None):
 
 
 def main(argv):
-    lengths = {'export': 4, 'import': 5, 'clone': 6}
+    lengths = {'export': 4, 'import': 5, 'clone': 6, 'build': 6}
     if len(argv) < 2 or len(argv) != lengths.get(argv[1]):
         print(__doc__)
         return 2
@@ -252,7 +462,9 @@ def main(argv):
         raise SystemExit('refusing to write over the source ROM')
     builder = RomBuilder(rom)
     try:
-        if argv[1] == 'import':
+        if argv[1] == 'build':
+            frames, most = build(builder, int(argv[2]), int(argv[3]), argv[4])
+        elif argv[1] == 'import':
             n = apply(builder, int(argv[2]), argv[3])
         else:
             n = clone(builder, int(argv[2]), int(argv[3]), argv[4])
@@ -260,7 +472,10 @@ def main(argv):
         raise SystemExit(str(e))
     with open(out, 'wb') as f:
         f.write(builder.result())
-    print('%d picture(s) changed -> %s' % (n, out))
+    if argv[1] == 'build':
+        print('%d frames, at most %d tiles -> %s' % (frames, most, out))
+    else:
+        print('%d picture(s) changed -> %s' % (n, out))
     return 0
 
 

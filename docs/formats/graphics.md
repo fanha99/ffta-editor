@@ -116,6 +116,18 @@ from the edited `export DONOR DIR`: every pose (30 pictures for the Goblin, 42
 for the Archer), sizes and OAM lists as the donor's. Booted in a battle: an
 unedited clone looks as its donor, a repainted one shows, attacked and fallen.
 
+`build SET DONOR DIR` fills an empty set from `DIR/frames.tsv` (which `export`
+writes): one row a frame with its command, duration, event value and setting,
+nudge, flips, picture and the picture's top left from the unit's position. Frame
+counts and picture sizes are free; the actions are the donor's. Each picture is
+cut into OAM objects of 8x8 to 16x16, at most 24 tiles and 9 objects, and the
+set's VRAM size becomes 16 or 24. Booted in a battle: a rebuilt Goblin looks as
+the original, and one 8 pixels taller shows the added pixels. Longer actions are
+not booted.
+
+The engine's limits: a unit has `u16[0x08391224 + 2*set]` tiles of VRAM, and
+`func_080210E4` does not load a frame of more than 24.
+
 `new_set()` fills an empty set from four 16x32 pictures (front, back, and the
 two bobbing), a donor's action table and frame records, one 16x32 OAM object.
 The new action table ends in 12 bytes of `0xFF`, which is how `sprites.py` finds

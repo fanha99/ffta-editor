@@ -8,7 +8,8 @@ and every key is optional:
 
     {"sprites": [{"set": 248,      a new sprite set (spritewrite.py clone):
                   "donor": 0,      a copy of this one,
-                  "dir": "hero"}], redrawn from its edited export
+                  "dir": "hero"}], redrawn from its edited export (with
+                                   "build": true, from its frames.tsv)
      "stats": "stats",             directory for stats.py apply
      "laws": "laws",               laws.py apply
      "worldmap": "world",          worldmap.py apply
@@ -85,7 +86,8 @@ def _sprites(b, table, root):
         folder = os.path.join(root, row['dir'])
         if not os.path.isdir(folder):
             raise ValueError('%s does not exist' % folder)
-        spritewrite.clone(b, int(row['set']), int(row['donor']), folder)
+        make = spritewrite.build if row.get('build') else spritewrite.clone
+        make(b, int(row['set']), int(row['donor']), folder)
 
 
 # In build order: edits in place first, then what moves a table, so that a

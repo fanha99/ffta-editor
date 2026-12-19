@@ -31,7 +31,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
 | AI rules per effect | give an effect another's rule, change the 85 dice rolls and the status 67 tests read (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures or a clone with every pose (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
+| Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures, a clone with every pose, or a frame sheet with any picture size up to 24 tiles (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
 | Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
 | Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one, not heard); 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
@@ -43,7 +43,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Write sprites and tiles | new sizes or frames; screens only if no larger | [graphics](formats/graphics.md) |
+| Screens and tiles | screens only if no larger; a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Other battle triggers | only the turn tests of `survive` are written | [scripts](formats/scripts.md#the-small-vm-triggers) |
