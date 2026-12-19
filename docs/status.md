@@ -19,12 +19,13 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
 | Workspace | extract every editable asset to one folder, edit with any program, build it back; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
 | `.fftamod` | a workspace's edits only, saved and opened elsewhere; the test quest made this way matches `quest.py` record by record | `modfile.py`, `demo/quest_mod.py` | [workspace](workspace.md#fftamod) |
-| FFTA Editor | Qt window on a workspace, English and Vietnamese: jobs, abilities, items, special units, missions, dialogue, portraits, new battles (one booted and won) and dispatches (not booted), laws and calendar (booted), penalties (not booted), opening scenes of new battles (booted and won), AI rules, world map places, maps (copy or from a picture, paint terrain), viewing and replacing pictures and songs; check, export, `.fftamod` (tested off screen; play test not tried with the real emulator) | `ui/` | [design](design/mod-app.md) |
+| FFTA Editor | Qt window on a workspace, English and Vietnamese: jobs, abilities, items, special units (also added), missions, dialogue, portraits, new battles (one booted and won) and dispatches (not booted), laws and calendar (booted), penalties (not booted), opening scenes of new battles (booted and won), AI rules, world map places, maps (copy or from a picture, paint terrain), viewing and replacing pictures and songs; check, export, `.fftamod` (tested off screen; play test not tried with the real emulator) | `ui/` | [design](design/mod-app.md) |
 | Test quest | two new pub missions: scene and battle, then hand in the item for a knife with a new spell; every write tool in one patch (both booted, spell cast by hand; other edits read back) | `demo/quest.py`, `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
 | Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
 | Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
-| Special units | write from a spreadsheet, add ids 95..127 (a new one drawn in a scene) | `stats.py` | [game data](formats/game-data.md) |
+| New jobs, items, abilities | rows past the end of the sheets or buttons in the window: jobs 116.. (enemies and special units; booted, defeated in battle), abilities 347.. (booted: cast from a learn-list entry), 12 items (booted: received as a reward, equipped and attacked with) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Special units | write from a spreadsheet, add ids 95..127 (a new one drawn in a scene and defeated in a battle) | `stats.py` | [game data](formats/game-data.md) |
 | Recruit pools, clan levels and gifts | write from a spreadsheet; shop discount booted, pools and gifts not | `stats.py` | [game data](formats/game-data.md) |
 | Generic battle lines | read and write (a new battle's line booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
@@ -47,7 +48,8 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Modding app | adding records to other tables, drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
+| New records, further | new jobs for the player's clan (job menu, unlock flags), longer learn lists, more than 12 items, shops selling new items (not examined); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |

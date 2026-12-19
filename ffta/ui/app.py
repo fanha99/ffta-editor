@@ -20,10 +20,11 @@ from ffta import workspace
 from ffta.battle import actors
 from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
+from ffta.gamedata import names
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
-from ffta.ui.data import FILES, Table
+from ffta.ui.data import FILES, GROWS, Table, users
 from ffta.ui.i18n import words
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
@@ -59,7 +60,7 @@ TABS = {
                            'element', 'range']),
               ('stats', ['attack', 'defence', 'magic', 'resistance', 'speed',
                          'evade', 'move', 'jump'])),
-    'specials': (('general', ['job', 'start_job', 'second_job']),
+    'specials': (('general', ['name_id', 'job', 'start_job', 'second_job']),
                  ('looks', ['sprite', 'water_sprite', 'portrait'])),
     'missions': (('general', ['type', 'rank', 'pub', 'month', 'days_listed',
                               'days_limit']),
@@ -84,6 +85,26 @@ class Edit(QUndoCommand):
     def undo(self):
         self.table.set(self.i, self.column, self.old)
         self.window.after_edit(self.table, self.i)
+
+
+class StoreRecord(QUndoCommand):
+    """A record added (`row`) or removed (None)."""
+
+    def __init__(self, window, table, i, row, was):
+        super().__init__('%s %d' % (table.name, i))
+        self.window, self.table, self.i = window, table, i
+        self.old, self.new = table.rows.get(i), row
+        self.was = was
+
+    def put(self, row, shown):
+        self.table.put(self.i, row)
+        self.window.show_table(self.table.name, shown)
+
+    def redo(self):
+        self.put(self.new, self.was if self.new is None else self.i)
+
+    def undo(self):
+        self.put(self.old, self.was if self.old is None else self.i)
 
 
 class StoreQuests(QUndoCommand):
@@ -251,6 +272,12 @@ class Window(QMainWindow):
         button.clicked.connect(lambda *_: self.add_scene())
         adding.addWidget(button)
         self.add_buttons['scenes'] = button
+        for kind in GROWS:
+            button = QPushButton(tr('add_' + kind))
+            button.setToolTip(tr('add_%s_tip' % kind))
+            button.clicked.connect(lambda *_: self.add_record())
+            adding.addWidget(button)
+            self.add_buttons[kind] = button
         self.adders.hide()
         column.addWidget(self.adders)
         column.addWidget(self.search)
@@ -308,6 +335,11 @@ class Window(QMainWindow):
                           ai=AiPage(ws), worldmap=WorldPage(ws),
                           maps=MapsPage(ws), sprites=MediaPage(ws))
             tables['scenes'] = ScenePage(ws, tables['quests'])
+            for kind, strings in (('specials', 'characters'), ('jobs', 'units'),
+                                  ('items', 'units'), ('abilities', 'ui')):
+                tables[kind].text_of = {'name_id': dict(
+                    enumerate(names.read(ws.rom, strings)))}
+            tables['specials'].upto = lambda: max(tables['jobs'].ids())
             icons = item_icons(ws.rom)
             animations = Animations(ws)
         except (Exception, SystemExit) as e:
@@ -491,9 +523,10 @@ class Window(QMainWindow):
                 item.setIcon(self.item_icon(i))
             self.list.addItem(item)
         self.list.blockSignals(False)
-        self.adders.setVisible(name in ('quests', 'scenes'))
+        self.adders.setVisible(name in ('quests', 'scenes') or name in GROWS)
+        shown = ('battles', 'dispatches') if name == 'quests' else (name,)
         for kind, button in self.add_buttons.items():
-            button.setVisible((kind == 'scenes') == (name == 'scenes'))
+            button.setVisible(kind in shown)
         if not ids:             # only these two pages can be empty
             self.current, self.editors = None, {}
             text = self.table.error or self.tr_('no_' + name)
@@ -529,6 +562,29 @@ class Window(QMainWindow):
         self.flush()
         self.table.add(self)
 
+    def add_record(self):
+        """A new record, a copy of the one shown."""
+        self.flush()
+        try:
+            i, row = self.table.copy_of(self.current)
+            self.search.clear()
+            self.undo.push(StoreRecord(self, self.table, i, row, self.current))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+
+    def remove_record(self):
+        self.flush()
+        table, i = self.table, self.current
+        used = users(self.ws, table.name, i)
+        if used:
+            self.fail(self.tr_('record_used', ', '.join(used)))
+            return
+        try:
+            self.undo.push(StoreRecord(self, table, i, None, i - 1
+                                       if i - 1 in table.ids() else None))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+
     def store_scene(self, key, text, quests, was, becomes):
         try:
             self.undo.push(StoreScene(self, key, text, quests, was, becomes))
@@ -548,6 +604,9 @@ class Window(QMainWindow):
         box.setStyleSheet('background: #ffd0d0; color: black')
 
     def item_icon(self, i):
+        table = self.tables['items']
+        if table.added(i):
+            i = table.source_of(i) or 0
         return self.item_icons[i] if 0 < i < len(self.item_icons) else QIcon()
 
     def name_of(self, name, i):
@@ -624,7 +683,13 @@ class Window(QMainWindow):
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
                 if c not in ('id', 'name') and c not in listed]
-        for key, fields in TABS[table.name] + (('advanced', rest),):
+        pages = TABS[table.name]
+        if table.added(i) and table.name in GROWS \
+                and 'name_id' in table.columns and 'name_id' not in listed:
+            pages = ((pages[0][0], ['name_id'] + pages[0][1]),) + pages[1:]
+            rest = [c for c in rest if c != 'name_id']
+        rest = [c for c in rest if c != 'copy']
+        for key, fields in pages + (('advanced', rest),):
             body = QWidget()
             form = QFormLayout(body)
             for field in fields:
@@ -640,8 +705,15 @@ class Window(QMainWindow):
             tabs.addTab(scroll, tr(key))
         tabs.setCurrentIndex(tab)
         column.addWidget(tabs)
-        button = QPushButton(tr('restore'))
-        button.clicked.connect(lambda *_: self.restore_row())
+        # a record of ours has nothing to go back to: it can be taken away
+        added = table.added(i)
+        button = QPushButton(tr('remove_record' if added else 'restore'))
+        button.clicked.connect(
+            lambda *_: self.remove_record() if added else self.restore_row())
+        if added:
+            button.setEnabled(table.removable(i))
+            button.setToolTip(tr('remove_record_tip'))
+        self.editors['remove' if added else 'restore'] = button
         row = QHBoxLayout()
         row.addStretch()
         row.addWidget(button)
@@ -679,6 +751,9 @@ class Window(QMainWindow):
         if field.startswith('reward_item'):
             return [(i, self.name_of('items', i), self.item_icon(i))
                     for i in self.tables['items'].ids()]
+        if field == 'name_id':
+            return [(k, '%d · %s' % (k, v), None)
+                    for k, v in self.tables[table].text_of[field].items()]
         if field == 'animation':
             return [(0, tr('none'), None)] + [
                 (i, self.animations.label(i), None)
@@ -740,11 +815,12 @@ class Window(QMainWindow):
             box.editingFinished.connect(
                 lambda b=box: self.commit(field, b.text()))
         rule = table.fields.get(field)
-        tip = self.tr_('restore_tip', table.original.get(i, {}).get(field, ''))
-        if rule:
-            tip = '%d..%d · %s' % (rule[4], rule[5], tip)
-        box.setToolTip(tip)
-        if table.changed(i, field):
+        tips = ['%d..%d' % (rule[4], rule[5])] if rule else []
+        if not table.added(i):
+            tips.append(self.tr_('restore_tip',
+                                 table.original[i].get(field, '')))
+        box.setToolTip(' · '.join(tips))
+        if not table.added(i) and table.changed(i, field):
             box.setStyleSheet('background: #ffe9c7; color: black')
         line.addWidget(box)
         if field in ('sprite', 'water_sprite') and not plain:

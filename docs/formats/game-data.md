@@ -270,6 +270,30 @@ The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
 successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first
 the chance in 256).
 
+## New jobs, items and abilities
+
+A row numbered past the last record in `stats/jobs.tsv`, `items.tsv` or
+`abilities.tsv`, with a `copy` column (`ffta/gamedata/stats.py`).
+
+| | ids | what moves | limits |
+|---|---|---|---|
+| job | 116.. (byte) | table; 8 literals, the bound at `0x080C952A` | enemies and special units only: the job-change menu stops at 43 and the unlock flag of a job is story flag = job id |
+| item | written 1000..1011, stored as 376..379, 381..383, 385, 388..391 | table (67 literals), item icon archive, the mission-item boundary 375 -> 391 (`newitems.py`) | 12; not sold in shops |
+| ability | 347.. | table; 17 literals | learned through a `learn.tsv` entry's `ref`; lists keep their length |
+
+Item ids 376..391 are the only ones free: their icons are blank, and mission
+items (stored as 375 + value elsewhere) move up 16. Cells holding a mission
+item as an item id (rewards, gifts, offers, treasure, unit equipment) are
+rewritten by the build.
+
+Empty learn-list entries (type 0) in the playable races: Human 103 and 104,
+Nu Mou 52, Moogle 51; Bangaa and Viera have none. An entry belongs to the job
+whose +0x2E..+0x2F range holds it.
+
+Open: whether shop, sell and drop code would handle ids 376..391 (not examined);
+literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC` hold
+375 or a near value and are unread.
+
 ## Status, turns, AI
 
 See [battle engine](battle-engine.md).
@@ -370,8 +394,10 @@ pointers ending where the ability table starts, and `func_080CA0F8` scans exactl
 
 **Writing.** `stats.py`'s `specials.tsv` edits ids 2..94; rows 95..127 move the
 table. Booted: unit 95 placed by a script and drawn with its record's sprite
-(`tests/specials_test.py --boot`). Not booted: a new unit in a battle, in the
-clan or in a save.
+(`tests/specials_test.py --boot`), and unit 95, a copy of record 40, as the enemy
+whose defeat wins a new battle. A copy of record 15 (Marche) defeated that way,
+like record 15 itself, leaves a black screen (why is unknown). Not booted: a new
+unit in the clan or in a save.
 
 ## Recruitment
 

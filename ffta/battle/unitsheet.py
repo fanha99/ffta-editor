@@ -9,12 +9,12 @@ Record layout: docs/formats/battles.md.
 import csv
 import struct
 
-from ffta.battle.encounters import B, JOB_COUNT, UNIT
+from ffta.battle.encounters import B, UNIT
 
 COLUMNS = (['encounter', 'unit', 'kind', 'job', 'level', 'x', 'y', 'facing']
            + ['equip%d' % i for i in range(5)] + ['abilities'])
 BYTES = {'kind': 0, 'job': 1, 'level': 3, 'x': 5, 'y': 6, 'facing': 7}
-LIMITS = {'job': JOB_COUNT - 1, 'facing': 3}
+LIMITS = {'facing': 3}
 
 
 def fields(record):
@@ -36,7 +36,7 @@ def dump(rom, path):
                 w.writerow(dict(fields(record), encounter=e, unit=k))
 
 
-def _set(record, column, text):
+def _set(record, column, text, job_end):
     if column == 'abilities':
         value = bytes.fromhex(text)
         if len(value) != 20:
@@ -45,6 +45,8 @@ def _set(record, column, text):
         return
     value = int(text, 0)
     top = LIMITS.get(column, 0xFFFF if column.startswith('equip') else 0xFF)
+    if column == 'job':
+        top = job_end - 1
     if not 0 <= value <= top:
         raise ValueError('%s is 0..%d, not %d' % (column, top, value))
     if column.startswith('equip'):
@@ -79,7 +81,7 @@ def apply(builder, path):
                     if text is None:
                         raise ValueError('column %r is missing' % column)
                     if text.strip() != str(old[column]):
-                        _set(record, column, text.strip())
+                        _set(record, column, text.strip(), builder.job_end)
                 if new:
                     units.append(bytes(record))
                     grown.add(e)

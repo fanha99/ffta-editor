@@ -108,6 +108,8 @@ class RomBuilder:
     # ------------------------------------------------------------ primitives
 
     special_end = 0x5F      # one past the last special unit record
+    job_end = 116           # one past the last job
+    new_items = 0           # item ids past 375 (newitems.py)
 
     def arena_clear(self):
         """Every byte of the arena must be 0xFF in the source ROM."""

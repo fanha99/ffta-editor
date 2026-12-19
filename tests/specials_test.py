@@ -5,15 +5,21 @@
 
 --boot adds unit 95 to the opening scene twice, with two sprite sets: the two
 screens must differ, so the game read the new record from the moved table.
+It also makes unit 95, a copy of record 40, the target of a new battle: the
+mission is done once that unit falls.
 """
 import csv
 import os
 import shutil
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
 import bootjobs
+import newbattle_test as nb
+import worldmap_data_boot as wm
+from ffta import campaign, savefile
 from ffta.scene import scriptasm
 from ffta.gamedata import specials
 from ffta.gamedata import stats
@@ -23,9 +29,9 @@ NEW = specials.END
 MOOGLE, KID = 38, 44
 
 
-def folder(rom):
+def folder(rom, name='dump'):
     """A fresh dump holding only the specials sheet."""
-    d = os.path.dirname(t.work('specials', 'dump', 'x'))
+    d = os.path.dirname(t.work('specials', name, 'x'))
     shutil.rmtree(d, ignore_errors=True)
     stats.dump(rom, d)
     for name in os.listdir(d):
@@ -101,6 +107,40 @@ def boot(rom):
             seen['kid'] != seen['moogle'], 'build/test/specials/moogle.png')
 
 
+def boot_battle(rom):
+    """Unit 95 fights: defeating it wins; with no such goal it does not."""
+    d = folder(rom, 'battledump')
+    data = rows(d)
+    save(d, data + [dict(next(r for r in data if r['id'] == '40'), id=NEW)])
+    game = wm.Game(t.RECOMP, os.path.dirname(t.work('specials', 'battle', 'x')))
+    sav = wm.world_save(open(t.new_game_save(), 'rb').read())
+    for i in range(6):
+        for off in (0x18, 0x1A, 0x20, 0x22, 0x26):     # a party that one-shots
+            sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + off,
+                          nb.ATTACK.to_bytes(2, 'little'))
+
+    def done(case):
+        name, ending = case
+        one = dict(nb.SPEC['battles'][0], **ending)
+        one['encounter'] = dict(one['encounter'], units=[
+            dict(nb.GOBLIN, id=NEW), dict(nb.GOBLIN, x=3, y=3)])
+        built = campaign.build(
+            rom, {'stats': d, 'new_battles': {'battles': [one]}}, d)[0]
+        path = game.path(name + '.gba')
+        with open(path, 'wb') as f:
+            f.write(built.result())
+        ram = game.peek(name, path, sav, nb.keys(), 24000)
+        flag = savefile.MISSION_DONE_FLAG + nb.FIRST
+        return None if ram is None else (
+            ram[savefile.FLAGS + flag // 8] >> (flag % 8) & 1)
+
+    with ThreadPoolExecutor(2) as pool:
+        won, control = pool.map(done, (('defeat', {'defeat': NEW}),
+                                       ('control', {})))
+    t.check('a battle is won by defeating the new unit', won == 1)
+    t.check('and is not when that is not its goal', control == 0)
+
+
 def main():
     rom = t.rom()
     d = folder(rom)
@@ -140,7 +180,9 @@ def main():
             refused(rom, [dict(fresh[0], portrait='103')]))
 
     if '--boot' in sys.argv:
-        boot(rom)
+        with ThreadPoolExecutor(2) as pool:
+            for job in [pool.submit(f, rom) for f in (boot, boot_battle)]:
+                job.result()
     t.finish()
 
 

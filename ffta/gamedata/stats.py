@@ -30,6 +30,12 @@ clan average + `level_plus_3` - 3.
 abilities.tsv: an added column `copy` takes another ability's whole record
 first; cells you changed in the row are written over it.
 
+New records: rows numbered past the last one, without a gap, with `copy` naming
+the record to start from; blank cells keep its value.  jobs.tsv from 116 (for
+enemies and special units; the job-change menu does not list them), abilities
+from 347 (learned through a learn.tsv entry's `ref`), items.tsv from 1000 (at
+most 12; newitems.py says which ids they get).
+
 specials.tsv: the named characters, ids 2..94.  Rows with ids 95..127 (no gap)
 add characters: the table then moves to free space.  A new row starts from
 zero, so give it every column.  The code knows some ids by number (flags,
@@ -42,6 +48,7 @@ import sys
 
 
 from ffta.gamedata.abilities import ABILITY, ABILITY_COUNT, ABILITY_STRIDE, EFFECT_COUNT
+from ffta.gamedata import newitems
 from ffta.gamedata.abilities import UI_NAMES, UNIT_NAMES
 from ffta.core.build import B, RomBuilder
 from ffta.gamedata.items import FIELDS as ITEM_LAYOUT, ITEM, ITEM_COUNT, ITEM_STRIDE
@@ -126,7 +133,7 @@ RECRUIT_FIELDS = [u8('weight', 0, 0, 100), u8('level_plus_3', 1),
 CLAN_LEVEL_FIELDS = ([u8(n, i, 0, 99) for i, n in enumerate(SKILLS)]
                      + [u8('discount', 8, 0, 100)])
 # item: an item id, or 375 + a mission item
-CLAN_GIFT_FIELDS = ([u16('item', 1, 375 + 255), u8('count', 3, 0, 99)]
+CLAN_GIFT_FIELDS = ([u16('item', 1, newitems.FIRST + len(newitems.IDS) - 1), u8('count', 3, 0, 99)]
                     + [u8('need_' + n, 4 + i, 0, 99)
                        for i, n in enumerate(SKILLS)])
 
@@ -216,6 +223,14 @@ def rows(rom, table):
     return out
 
 
+def _upto(field, table, job_end):
+    """The field, with a job id allowed up to the jobs the build has."""
+    if (table in ('specials', 'recruits')
+            and field[0] in ('job', 'start_job', 'second_job')):
+        return field[:5] + (job_end - 1,) + field[6:]
+    return field
+
+
 def edit(builder, table, index, **values):
     """Set fields of one record on a RomBuilder.  Returns how many changed."""
     base, stride, count, fields, _ = TABLES[table]
@@ -223,7 +238,7 @@ def edit(builder, table, index, **values):
     if not first <= index < count:
         raise IndexError('%s %d out of range %d..%d'
                          % (table, index, first, count - 1))
-    known = {f[0]: f for f in fields}
+    known = {f[0]: _upto(f, table, builder.job_end) for f in fields}
     addr = base + index * stride
     rec = bytearray(builder.buf[addr - B:addr - B + stride])
     changed = 0
@@ -305,13 +320,93 @@ def _balance_pools(builder, edited):
                                  'at row %d add up to more than 100' % first)
 
 
+# the code that reads the job table by its address
+JOB_LITERALS = [0x080C8598, 0x080C8D88, 0x080C8DE4, 0x080C953C, 0x0812FEF4,
+                0x0812FF28, 0x08130830, 0x08134158]
+JOB_LIMIT = 0x080C952A      # `cmp r6, #last job` of the job-by-ability search
+MAX_JOB = 255               # a job id is one byte
+
+
+# the code that reads the ability table by its address
+ABILITY_LITERALS = [0x08023320, 0x080236AC, 0x08025998, 0x08026C9C,
+                    0x08026D3C, 0x08026E18, 0x08027048, 0x08027170,
+                    0x080279A0, 0x08027A94, 0x080A784C, 0x080B5D18,
+                    0x080C3080, 0x080C3474, 0x080CCD84, 0x08133E70,
+                    0x0813416C]
+MAX_ABILITY = 0xFFFF        # a learn-list entry names one with a u16
+
+
+def add_abilities(builder, records):
+    """Append abilities: [(ability to copy, {field: value})], the first
+    becoming id 347.  A field may also be 'name_id', a 'ui' string.  A unit
+    learns one through a learn-list entry whose `ref` is its id.  Returns the
+    ids.  Call once per builder, after any edit of the other abilities."""
+    if ABILITY_COUNT + len(records) - 1 > MAX_ABILITY:
+        raise ValueError('an ability id is at most %d' % MAX_ABILITY)
+    known = {f[0]: f for f in ABILITY_FIELDS}
+    at = ABILITY - B
+    table = bytearray(builder.buf[at:at + ABILITY_COUNT * ABILITY_STRIDE])
+    for source, values in records:
+        if not 0 < source < ABILITY_COUNT:
+            raise ValueError('copy: no ability %d' % source)
+        rec = bytearray(table[source * ABILITY_STRIDE:][:ABILITY_STRIDE])
+        for name, value in values.items():
+            write_field(rec, 0, known[name], value)
+        table += rec
+    address = builder.alloc(bytes(table))
+    for literal in ABILITY_LITERALS:
+        builder.repoint(literal, address, expect=ABILITY)
+    return list(range(ABILITY_COUNT, ABILITY_COUNT + len(records)))
+
+
+def add_items(builder, records):
+    """[(source item, {field: value})] as new items, numbered from
+    newitems.FIRST.  A field may also be 'name_id', a 'units' string."""
+    known = {f[0]: f for f in ITEM_FIELDS + [u16('name_id', 0x00)]}
+    made = []
+    for source, values in records:
+        if not 0 < source < ITEM_COUNT:
+            raise ValueError('copy: no item %d' % source)
+        rec = bytearray(builder.buf[ITEM - B + source * ITEM_STRIDE:]
+                        [:ITEM_STRIDE])
+        for name, value in values.items():
+            write_field(rec, 0, known[name], value)
+        made.append((source, bytes(rec)))
+    newitems.add(builder, made)
+
+
+def add_jobs(builder, records):
+    """Append jobs: [(job to copy, {field: value})], the first becoming id 116.
+    A field may also be 'name_id', a 'units' string.  Returns the ids.  Such a
+    job can be worn by enemies and special units; the job-change menu does not
+    list it.  Call once per builder, after any edit of the other jobs."""
+    if JOB_COUNT + len(records) - 1 > MAX_JOB:
+        raise ValueError('a job id is at most %d' % MAX_JOB)
+    known = {f[0]: f for f in JOB_FIELDS + [u16('name_id', 0x00)]}
+    table = bytearray(builder.buf[JOB - B:][:JOB_COUNT * JOB_STRIDE])
+    for source, values in records:
+        if not 0 <= source < JOB_COUNT:
+            raise ValueError('copy: no job %d' % source)
+        rec = bytearray(table[source * JOB_STRIDE:][:JOB_STRIDE])
+        for name, value in values.items():
+            write_field(rec, 0, known[name], value)
+        table += rec
+    address = builder.alloc(bytes(table))
+    for literal in JOB_LITERALS:
+        builder.repoint(literal, address, expect=JOB)
+    builder.job_end = JOB_COUNT + len(records)
+    builder.write(JOB_LIMIT, bytes([builder.job_end - 1]))
+    return list(range(JOB_COUNT, builder.job_end))
+
+
 def add_specials(builder, records):
     """Append special units: [{field: value}], the first becoming id 95.
     Returns their ids.  Call once per builder, after any edit of the others."""
     if SPECIAL_END + len(records) - 1 > MAX_INDEX:
         raise ValueError('a script can name no special unit past %d'
                          % MAX_INDEX)
-    known = {f[0]: f for f in SPECIAL_FIELDS}
+    known = {f[0]: _upto(f, 'specials', builder.job_end)
+             for f in SPECIAL_FIELDS}
     table = bytearray(builder.buf[SPECIAL - B:][:SPECIAL_END * SPECIAL_STRIDE])
     for values in records:
         rec = bytearray(SPECIAL_STRIDE)
@@ -328,7 +423,7 @@ def add_specials(builder, records):
 def apply(builder, indir):
     """Apply every DIR/<table>.tsv present.  Returns how many fields changed."""
     total = seen = 0
-    recruits, new = set(), {}
+    recruits, new, jobs, items, abilities = set(), {}, {}, {}, {}
     for table in TABLES:
         path = os.path.join(indir, table + '.tsv')
         if not os.path.exists(path):
@@ -345,6 +440,39 @@ def apply(builder, indir):
                                            * RECRUIT_STRIDE + 2]
                         if int(row.pop('type'), 0) != kind:
                             raise ValueError('type is read only')
+                    if table == 'jobs' and index >= JOB_COUNT:
+                        source = (row.pop('copy', None) or '').strip()
+                        if not source or index in jobs:
+                            raise ValueError('a new job is one row with a '
+                                             'job to copy')
+                        jobs[index] = (int(source, 0), {
+                            k: int(v, 0) for k, v in row.items()
+                            if (v or '').strip()})
+                        continue
+                    if table == 'abilities' and index >= ABILITY_COUNT:
+                        source = (row.pop('copy', None) or '').strip()
+                        if not source or index in abilities:
+                            raise ValueError('a new ability is one row with '
+                                             'an ability to copy')
+                        abilities[index] = (int(source, 0), {
+                            k: int(v, 0) for k, v in row.items()
+                            if (v or '').strip()})
+                        continue
+                    if table == 'items' and index >= newitems.FIRST:
+                        source = (row.pop('copy', None) or '').strip()
+                        if not source or index in items:
+                            raise ValueError('a new item is one row with an '
+                                             'item to copy')
+                        items[index] = (int(source, 0), {
+                            k: int(v, 0) for k, v in row.items()
+                            if (v or '').strip()})
+                        continue
+                    if table == 'items' and (row.pop('copy', None)
+                                             or '').strip():
+                        raise ValueError('copy is for new items')
+                    if table == 'jobs' and (row.pop('copy', None)
+                                            or '').strip():
+                        raise ValueError('copy is for new jobs')
                     # abilities: start from another ability's record; the
                     # cells edited in this row then go on top
                     copy = ((row.pop('copy', None) or '').strip()
@@ -358,6 +486,10 @@ def apply(builder, indir):
                         builder.write(ABILITY + index * ABILITY_STRIDE,
                                       builder.src[at:at + ABILITY_STRIDE])
                         total += 1
+                    # an added row brings the name_id column to every row
+                    if (table in ('jobs', 'items')
+                            and not (row.get('name_id') or '').strip()):
+                        row.pop('name_id', None)
                     values = {k: int(v, 0) for k, v in row.items()}
                     if table == 'specials' and index >= SPECIAL_END:
                         wanted = {f[0] for f in SPECIAL_FIELDS}
@@ -372,6 +504,36 @@ def apply(builder, indir):
                         recruits.add(index)
                 except (ValueError, KeyError, IndexError, TypeError) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
+        if table == 'jobs' and jobs:
+            if sorted(jobs) != list(range(JOB_COUNT, JOB_COUNT + len(jobs))):
+                raise SystemExit('jobs.tsv: new ids run from %d without a gap'
+                                 % JOB_COUNT)
+            try:
+                add_jobs(builder, [jobs[i] for i in sorted(jobs)])
+            except (ValueError, KeyError) as e:
+                raise SystemExit('jobs.tsv: %s' % e)
+            total += len(jobs)
+        if table == 'abilities' and abilities:
+            if sorted(abilities) != list(range(
+                    ABILITY_COUNT, ABILITY_COUNT + len(abilities))):
+                raise SystemExit('abilities.tsv: new ids run from %d without '
+                                 'a gap' % ABILITY_COUNT)
+            try:
+                add_abilities(builder, [abilities[i]
+                                        for i in sorted(abilities)])
+            except (ValueError, KeyError) as e:
+                raise SystemExit('abilities.tsv: %s' % e)
+            total += len(abilities)
+        if table == 'items' and items:
+            if sorted(items) != list(range(newitems.FIRST,
+                                           newitems.FIRST + len(items))):
+                raise SystemExit('items.tsv: new ids run from %d without a '
+                                 'gap' % newitems.FIRST)
+            try:
+                add_items(builder, [items[i] for i in sorted(items)])
+            except (ValueError, KeyError) as e:
+                raise SystemExit('items.tsv: %s' % e)
+            total += len(items)
     _balance_pools(builder, recruits)
     if new:
         if sorted(new) != list(range(SPECIAL_END, SPECIAL_END + len(new))):

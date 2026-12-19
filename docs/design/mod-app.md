@@ -186,7 +186,14 @@ Trang **File hình và nhạc** (`mediadata.py`, `mediapage.py`) xem screens, sp
 unit, ô phép, bài nhạc và thay bằng file của người dùng (PNG cùng kích thước,
 MIDI); không sửa trong cửa sổ.
 
-Chưa có: thêm bản ghi cho các bảng khác, vẽ tile trong cửa sổ, cảnh không đi kèm
+**Thêm bản ghi:** bảng unit riêng, job, kỹ năng và vật phẩm có nút thêm (chép
+dòng đang xem, chọn tên) và bỏ (chỉ dòng thêm cuối cùng, khi không file nào
+dùng). Giới hạn và phần vá code:
+[game-data](../formats/game-data.md#new-jobs-items-and-abilities). Job mới chỉ
+cho địch và unit riêng; kỹ năng mới học qua `learn.tsv` (chưa có trang trong cửa
+sổ); vật phẩm mới tối đa 12.
+
+Chưa có: vẽ tile trong cửa sổ, cảnh không đi kèm
 trận, xem trước thoại bằng font game.
 
 ## 7. Đã chốt

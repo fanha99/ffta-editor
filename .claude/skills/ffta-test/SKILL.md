@@ -34,7 +34,8 @@ python tests/test.py all [--boot]
 | `generic` | bank 61 lines written, kept across a rebuild; with `--boot`, a new battle speaks its line (3 min) |
 | `clan` | recruit, clan level and gift tables; with `--boot`, the shop discount on screen (2 min) |
 | `picture` | sprite writing, picture to map, the demo image; with `--boot`, its scene on screen and a battle on a picture map (5 min) |
-| `specials` | the special-unit sheet, a unit past the last record; with `--boot`, it is drawn (1 min) |
+| `specials` | the special-unit sheet, a unit past the last record; with `--boot`, it is drawn and fights (4 min) |
+| `newjobs`, `newitems`, `newabilities` | records past the end of the job, item and ability tables; with `--boot`, used in a battle (items also received as a reward) (4-6 min each) |
 | `music` | MIDI into a song slot; with `--boot`, the game's player is at it (1 min) |
 | `fftamod` | the test quest saved as a `.fftamod`, opened and built; with `--boot`, both missions played (5 min) |
 | `progress` | places, flags and finished missions written into a save; with `--boot`, loaded (1 min) |

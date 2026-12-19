@@ -593,6 +593,107 @@ def media_page(qt, window, ws, errors):
             not any(ws.status().values()))
 
 
+def new_units(qt, window, ws, errors):
+    """Special units past the shipped table: added, edited, built, removed."""
+    window.load(ws.path)
+    path = ws.at(data.FILES['specials'])
+    with open(path, 'rb') as f:
+        dumped = f.read()
+    window.show_table('specials', 15)
+    table = window.table
+    t.check('special units have a button to add',
+            not window.adders.isHidden()
+            and not window.add_buttons['specials'].isHidden())
+    window.add_buttons['specials'].click()
+    t.check('the new unit is a copy of the one selected', window.current == 95
+            and all(table.get(95, c) == table.get(15, c)
+                    for c in table.fields)
+            and '\u25cf' in window.list.currentItem().text())
+    box = window.editors['name_id']
+    other = next(k for k in (31, 30) if str(k) != table.get(95, 'name_id'))
+    box.setCurrentIndex(box.findData(other))
+    box.activated.emit(box.currentIndex())
+    t.check('its name follows the one picked',
+            table.get(95, 'name') == table.text_of['name_id'][other]
+            and table.get(95, 'name') in window.list.currentItem().text())
+    window.commit('portrait', '57')
+    b = ws.build()[0]
+    t.check('the build grows the table', b.special_end == 96)
+    window.add_buttons['specials'].click()
+    window.show_table('specials', 95)
+    t.check('only the last added unit can be removed',
+            not window.editors['remove'].isEnabled())
+    window.show_table('specials', 96)
+    with open(ws.at('new_battles.json'), 'w', encoding='utf-8') as f:
+        f.write('{"battles": [{"units": [{"copy": [32, 1], "id": 96}]}]}')
+    errors.clear()
+    window.editors['remove'].click()
+    t.check('a unit a battle names is not removed',
+            errors and 96 in table.ids(), errors)
+    os.remove(ws.at('new_battles.json'))
+    window.load(ws.path)
+    window.show_table('specials', 96)
+    errors.clear()
+    window.editors['remove'].click()
+    table = window.table
+    t.check('else it is', not errors and 96 not in table.ids()
+            and window.current == 95)
+    window.undo.undo()
+    t.check('and undo brings it back', 96 in table.ids())
+    window.undo.redo()
+    window.editors['remove'].click()
+    with open(path, 'rb') as f:
+        t.check('with none added the file is the extracted one',
+                f.read() == dumped and not any(ws.status().values()))
+
+
+def more_records(qt, window, ws, errors):
+    """Jobs, abilities and items past the game's: added, named, built,
+    removed."""
+    for name, shown, first, field in (('jobs', 44, 116, 'move'),
+                                      ('abilities', 23, 347, 'power'),
+                                      ('items', 5, 1000, 'attack')):
+        window.load(ws.path)
+        path = ws.at(data.FILES[name])
+        with open(path, 'rb') as f:
+            dumped = f.read()
+        window.show_table(name, shown)
+        window.add_buttons[name].click()
+        table = window.table
+        box = window.editors['name_id']
+        other = 1 if table.get(first, 'name_id') != '1' else 2
+        box.setCurrentIndex(box.findData(other))
+        box.activated.emit(box.currentIndex())
+        window.commit(field, '7')
+        t.check('%s: a new record copies the one selected' % name,
+                not errors and window.current == first
+                and table.get(first, 'copy') == str(shown)
+                and table.get(first, 'name') == table.text_of['name_id'][other],
+                errors)
+        ws.build()
+        t.check('%s: it builds' % name, ws.status()['modified']
+                == [data.FILES[name]], ws.status())
+        window.editors['remove'].click()
+        with open(path, 'rb') as f:
+            t.check('%s: removed, the file is the extracted one' % name,
+                    not errors and f.read() == dumped, errors)
+        errors.clear()
+    window.load(ws.path)
+    window.show_table('items', 5)
+    window.add_buttons['items'].click()
+    window.show_table('missions', 1)
+    window.commit('reward_item1', '1000')
+    window.show_table('items', 1000)
+    errors.clear()
+    window.editors['remove'].click()
+    t.check('an item a mission gives is not removed',
+            errors and 1000 in window.table.ids(), errors)
+    ws.build()
+    window.undo.undo()
+    window.undo.undo()
+    errors.clear()
+
+
 def main():
     w = t.work('ui', 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -766,6 +867,8 @@ def main():
     t.check('and comes back', not art.changed(8)
             and not any(x.startswith('portraits') for x in ws.status()['modified']))
 
+    new_units(qt, window, ws, errors)
+    more_records(qt, window, ws, errors)
     law_page(qt, window, ws, errors)
     quests(qt, window, ws, errors)
     scene_page(qt, window, ws, errors)

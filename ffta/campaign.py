@@ -67,7 +67,7 @@ from ffta.scene import scriptasm
 from ffta.sound import midisong
 from ffta.gfx import spells
 from ffta.gfx import spritewrite
-from ffta.gamedata import stats
+from ffta.gamedata import newitems, stats
 from ffta.gamedata import worldmap
 from ffta.core.rompath import take_rom
 from ffta.core.build import ARENA, B, RELOCATABLE, RomBuilder
@@ -219,6 +219,8 @@ STEPS = (
     ('new_battles', _new_battles, 'spec'),
     # after stats and every step that hands over a picture
     ('own_colours', ownpal.write, 'always'),
+    # after every step that writes a reward or a unit's equipment
+    ('item_ids', lambda b, _: newitems.finish(b), 'always'),
     # last: a changed name leaves its table out of address order, which the
     # steps that read tables from the image would take for its end
     ('names', names.apply, 'path'),
@@ -280,7 +282,7 @@ def build(rom, project, root='.'):
         changed = _changed(before, b.buf)
         for o in changed:
             if o in owner and not (key in ('scenes', 'new_battles')
-                                   and o in _SHARED):
+                                   and o in _SHARED) and key != 'item_ids':
                 raise ValueError('%s and %s both change 0x%08X'
                                  % (owner[o], key, B + o))
         owner.update(dict.fromkeys(changed, key))

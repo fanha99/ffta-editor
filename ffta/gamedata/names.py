@@ -2,8 +2,8 @@
 (jobs, items) and characters.tsv (special units).  Columns id, text.
 
 Only a text that differs from the ROM is written.  Rows of ui.tsv past the end
-add names: the table then moves to free space.  The other two have a fixed
-number of rows.
+or units.tsv add names: the table then moves to free space.  characters.tsv
+has a fixed number of rows.
 
     names.dump(rom, folder)      names.apply(builder, folder)
 """
@@ -17,7 +17,9 @@ from ffta.strings import textcodec as tc
 from ffta.strings.text import decode, pointer_table
 
 TABLES = {'ui': 0x085567F0, 'units': 0x08526680, 'characters': 0x085516D0}
-GROWS = 'ui'
+GROWS = ('ui', 'units')
+# pointers into the middle of a table: (literal, index it points at)
+INSIDE = {'units': [(0x08035524, 406)]}
 CHARACTERS = 107
 
 
@@ -54,6 +56,8 @@ def _grow(builder, table, texts):
     moved = builder.alloc(bytes(block))
     for literal, _, _ in pointers_to(builder.src, at, at + 4)[0]:
         builder.repoint(literal, moved, expect=at)
+    for literal, i in INSIDE.get(table, []):
+        builder.repoint(literal, moved + 4 * i, expect=at + 4 * i)
 
 
 def apply(builder, indir):
@@ -69,7 +73,7 @@ def apply(builder, indir):
             for line, row in enumerate(rows, 2):
                 try:
                     i, text = int(row['id']), row['text']
-                    if i < 0 or i >= len(old) and table != GROWS:
+                    if i < 0 or i >= len(old) and table not in GROWS:
                         raise ValueError('there is no name %d; the table ends '
                                          'at %d' % (i, len(old) - 1))
                     if i >= len(old):

@@ -118,7 +118,8 @@ python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
 `stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
-rewards and clan skill gifts. `ai.py` changes when the computer picks an ability
+rewards and clan skill gifts. A row past the last one with a `copy` column adds a job,
+ability or item. `ai.py` changes when the computer picks an ability
 for one of its effects; `spells.py` recolours spell animations and redraws their tiles (which animation
 an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
 generic battles as `[battle entry:line]`; a new battle's entry has none until

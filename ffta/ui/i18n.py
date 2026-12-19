@@ -39,6 +39,33 @@ WORDS = {
     'rewards': ('Rewards', 'Phần thưởng'),
     'advanced': ('Advanced', 'Nâng cao'),
     'restore': ('Back to the original', 'Trả về như gốc'),
+    'add_specials': ('Add a unit', 'Thêm unit'),
+    'add_specials_tip': ('A new special unit, a copy of the one selected. '
+                         'Ids 95..127.',
+                         'Unit riêng mới, chép từ unit đang chọn. Id 95..127.'),
+    'add_jobs': ('Add a job', 'Thêm job'),
+    'add_jobs_tip': ('A new job, a copy of the one selected, for enemies and '
+                     'special units. Ids 116..255.',
+                     'Job mới chép từ job đang chọn, cho địch và unit riêng. '
+                     'Id 116..255.'),
+    'add_abilities': ('Add an ability', 'Thêm kỹ năng'),
+    'add_abilities_tip': ('A new ability, a copy of the one selected. A unit '
+                          'learns it through an entry of learn.tsv.',
+                          'Kỹ năng mới chép từ kỹ năng đang chọn. Unit học nó '
+                          'qua một dòng trong learn.tsv.'),
+    'add_items': ('Add an item', 'Thêm vật phẩm'),
+    'add_items_tip': ('A new item, a copy of the one selected. At most 12; no '
+                      'shop sells it.',
+                      'Vật phẩm mới chép từ vật phẩm đang chọn. Tối đa 12; cửa '
+                      'hàng không bán.'),
+    'remove_record': ('Remove this record', 'Bỏ bản ghi này'),
+    'remove_record_tip': ('Only the last added record can be removed: ids run '
+                          'without a gap.',
+                          'Chỉ bỏ được bản ghi thêm cuối cùng: id không được '
+                          'đứt quãng.'),
+    'record_used': ('This record is used in: %s',
+                    'Bản ghi này đang được dùng trong: %s'),
+    'name_id': ('Name', 'Tên'),
     'restore_tip': ('the game has: %s', 'trong game gốc: %s'),
     'problems': ('Problems', 'Vấn đề'),
     'goto': ('Double-click a line to go there', 'Bấm đúp một dòng để đi tới'),
