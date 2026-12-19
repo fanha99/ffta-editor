@@ -105,6 +105,46 @@ def wrong_bank(rows):
 refused('a changed size', 'worldmap/island', lambda rows: rows[:-8])
 refused('a colour from another bank', 'worldmap/island', wrong_bank)
 
+# --remap: a title picture that no in-place edit could draw
+def redraw(rows):
+    """The picture mirrored: every tile lands somewhere else."""
+    return [r[::-1] for r in rows]
+
+
+def blocky(rows):
+    """Flat 16x16 squares over the whole map, also where it was empty."""
+    return [[1 + (x // 16 + y // 16) % 3 for x in range(len(r))]
+            for y, r in enumerate(rows)]
+
+
+for name, change in (('title/picture', redraw), ('worldmap/island', blocky)):
+    d, want = one_png(name, change)
+    image, log = imported(d, 'remap_' + name.replace('/', '_'), '--remap')
+    edits['remap ' + name.split('/')[0]] = image
+    out = folder('back_remap_' + name.replace('/', '_'))
+    diff = None
+    if image:
+        t.tool('screens_export.py', image, out)
+        diff = differing(BASE, out)
+    got = diff and [list(r) for r in read_indexed(os.path.join(
+        out, name + '.png'))[0]]
+    t.check('--remap: %s reads back as drawn, nothing else changes' % name,
+            diff == [name] and got == want, '%s %s' % (diff, log[-400:]))
+
+same, log = imported(BASE, 'remap_null', '--remap')
+t.check('--remap of an unedited export is byte-identical',
+        same and open(same, 'rb').read() == rom, log[-400:])
+
+
+def noise(rows):
+    return [[1 + (x * 7 + y * 13 + x * y) % 199 for x in range(len(r))]
+            for y, r in enumerate(rows)]
+
+
+image, log = imported(one_png('title/picture', noise)[0], 'refused', '--remap')
+t.check('--remap refuses a picture with too many tiles',
+        image is None and 'different tiles' in log, log[-400:])
+
 if '--boot' in sys.argv:
     import worldmap_data_boot as w
     world = t.work('screens', 'world.sav')
@@ -132,7 +172,8 @@ if '--boot' in sys.argv:
         t.check('boot: %s is unchanged after recompression and relocation'
                 % name,
                 s[name + '_force'][0] == s[name + '_orig'][0])
-    for key, name in (('worldmap', 'world'), ('title', None)):
+    for key, name in (('worldmap', 'world'), ('title', None),
+                      ('remap worldmap', 'world'), ('remap title', None)):
         seen = [p for p, s in shots.items()
                 if s['%s_%s' % (p, key)][0] != s[p + '_orig'][0]]
         t.check('boot: the %s edit shows on screen (%s)'

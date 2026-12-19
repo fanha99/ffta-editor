@@ -20,6 +20,7 @@ and every key is optional:
      "scripts": "cutscenes.txt",   scriptasm.py apply
      "portraits": "portraits",     portraits.py import
      "screens": "screens",         screens_import.py
+     "redrawn_screens": "title",   screens_import.py --remap
      "maps": ["map_a", "map_b"],   mapdata.py directories, ids 163, 164...
      "encounter_maps": {"30": 163},
      "new_battles": "battles.json"}    a newbattle.py spec, or the object itself
@@ -68,6 +69,10 @@ def _screens(b, path):
     screens_import.apply(b.src, path, builder=b)
 
 
+def _redrawn_screens(b, path):
+    screens_import.apply(b.src, path, builder=b, redraw=True)
+
+
 def _maps(b, paths):
     mapdata.add_maps(b, [mapdata.read_dir(p) for p in paths])
 
@@ -104,6 +109,7 @@ STEPS = (
     ('scripts', _scripts, 'path'),
     ('portraits', lambda b, p: portraits.apply(b.src, p, builder=b), 'path'),
     ('screens', _screens, 'path'),
+    ('redrawn_screens', _redrawn_screens, 'path'),
     ('maps', _maps, 'paths'),
     ('encounter_maps', _encounter_maps, 'value'),
     ('new_battles', _new_battles, 'spec'),

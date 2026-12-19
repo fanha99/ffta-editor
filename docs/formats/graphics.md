@@ -171,11 +171,13 @@ palettes 13..15). 38 UI icons are at `0x083D3D64`, palette numbers at
 
 Addresses in `tools/screens_assets.py`, codecs in `tools/screens_codec.py`.
 `screens_export.py <rom>` writes `assets/screens/`;
-`screens_import.py <rom> DIR OUT.gba` writes tile pixels back (not palettes or
-tilemaps). `tools/screens_probe/` (Rust, needs gba-recomp) traces loaders.
+`screens_import.py <rom> DIR OUT.gba` writes tile pixels back (not palettes);
+with `--remap` also the tilemaps, so a picture can be drawn anew within its
+block's tile count (title 512 8bpp, world map 640, shared by its four
+pictures). Sheets have no tilemap. `tools/screens_probe/` (Rust, needs gba-recomp) traces loaders.
 
 **Boot-tested:** boot logo, title, world map, party screen; recolouring
-`worldmap/island` and `title/picture`. Not seen: ending, menu sheets one by one,
+`worldmap/island` and `title/picture`, both also redrawn with `--remap`. Not seen: ending, menu sheets one by one,
 opening pictures, book pages. Whether any picture is missing is unknown.
 
 Limits: `title/obj_logo_letters` is 0x2C00 bytes and cannot grow into the next

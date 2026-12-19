@@ -27,7 +27,7 @@ tested on hardware or past about 30,000 frames; no campaign-length playthrough.
 | Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
 | World map | read and write (facilities, clans booted) | `worldmap.py` | [game data](formats/game-data.md) |
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
-| Menu, title, world map pictures | export and write back tile pixels (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
+| Menu, title, world map pictures | export and write back tile pixels; redraw a tilemapped picture anew (`--remap`) (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
 | AI rules per effect | give an effect another's rule, change the 85 dice rolls and the status 67 tests read (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
@@ -43,7 +43,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Screens and tiles | screens only if no larger; a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
+| Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |

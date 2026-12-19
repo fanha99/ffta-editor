@@ -141,7 +141,7 @@ python tools/campaign.py "rom.gba" campaign.json out.gba     # or .bps, .ips
 {"stats": "stats", "laws": "laws", "worldmap": "world", "battles": "battles",
  "ai": "ai", "spells": "spells",
  "dialogue": "dialogue.txt", "scripts": "cutscenes.txt",
- "portraits": "portraits", "screens": "screens",
+ "portraits": "portraits", "screens": "screens", "redrawn_screens": "title",
  "maps": ["mymap"], "encounter_maps": {"30": 163},
  "new_battles": "battles.json"}
 ```
@@ -285,7 +285,7 @@ the ROM each fact came from.
 | `battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
 | `flags.py` | where every story flag and variable is used |
 | `icons.py` | item and UI icons as PNG |
-| `screens_export.py`, `screens_import.py` | world map, title, menu and ending pictures as PNG, and back |
+| `screens_export.py`, `screens_import.py` | world map, title, menu and ending pictures as PNG, and back; `--remap` redraws a picture anew |
 | `probe_*.py`, `diag_bg.py` | diagnostic probes |
 
 ## Provenance
