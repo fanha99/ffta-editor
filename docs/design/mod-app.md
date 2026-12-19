@@ -153,8 +153,14 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 `stats/*.tsv` (job, kỹ năng, vật phẩm, unit riêng, nhiệm vụ), thoại (`dialogue.txt`), chân dung, Kiểm tra, Chơi
 thử, Xuất patch, VI/EN. UI chỉ gọi `ffta.workspace`; không đổi cách đọc, ghi ROM.
 
-Chưa có: thêm/nhân bản bản ghi, cảnh, trận, luật, AI, bản đồ,
-sprite, screens, xem trước thoại bằng font game.
+Trang **Nhiệm vụ mới** (`quests.py`, `questpage.py`, `mapview.py`) ghi
+`new_battles.json`: thêm, nhân đôi, xoá trận đấu và việc cử người; tên, mô tả,
+nơi nhận, thưởng; bản đồ, ô ra trận, quân địch đặt bằng cách bấm lên hình bản
+đồ; bốn kiểu kết thúc. Cảnh và script của trận là của nhiệm vụ được chép.
+Hình bản đồ là map gốc (chưa vẽ phần sửa trong `maps/`).
+
+Chưa có: thêm bản ghi cho các bảng khác, cảnh, luật, AI, vẽ bản đồ, sprite,
+screens, xem trước thoại bằng font game.
 
 ## 7. Đã chốt
 

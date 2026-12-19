@@ -32,6 +32,150 @@ def finish(qt, window):
     qt.processEvents()
 
 
+def quests(qt, window, ws, errors):
+    """The page of new missions, which writes new_battles.json."""
+    from PySide6.QtTest import QTest
+    if os.path.exists(ws.at('new_battles.json')):
+        os.remove(ws.at('new_battles.json'))
+    window.load(ws.path)
+    window.show_table('quests')
+    page = window.tables['quests']
+    t.check('an empty list, with buttons to add',
+            not window.list.count() and not window.adders.isHidden())
+
+    def record():
+        return page.record(window.current)
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    window.add_buttons['battles'].click()
+    t.check('a battle is added', os.path.isfile(page.path)
+            and window.current == 'b0' and ws.status()['added']
+            == ['new_battles.json'])
+    found = window.checked()
+    t.check('as made, it builds', not found, found)
+
+    name = window.editors['name']
+    name.selectAll()
+    name.insert('Night Raid')
+    window.flush()
+    t.check('a typed name is stored', record()['name'] == 'Night Raid'
+            and 'Night Raid' in window.list.currentItem().text())
+    def type_in(text):
+        box = window.editors['description']
+        box.setPlainText(text)
+        box.document().setModified(True)
+        window.flush()
+
+    type_in('Trận đêm')
+    t.check('a letter the font lacks is refused', not record()['description'])
+    type_in('A goblin@nis loose.\nHurry!')
+    window.editors['gil'].setValue(2000)
+    t.check('description and pay are stored',
+            record()['description'].endswith('@nHurry!')
+            and record()['mission'] == {'gil': 2000}, record())
+
+    # the map: choose the second enemy by clicking it, then move it
+    enemies = record()['encounter']['units']
+    view = window.editors['map_view']
+
+    def click(x, y):
+        at = window.editors['map_view'].spot(x, y).toPoint()
+        QTest.mouseClick(window.editors['map_view'], Qt.LeftButton, pos=at)
+
+    def open_tile():
+        view = window.editors['map_view']
+        used = {(u['x'], u['y']) for u in record()['encounter']['units']}
+        used |= {tuple(x) for x in record()['encounter']['deploy']}
+        return next((x, y) for y in range(16) for x in range(16)
+                    if view.playable(x, y) and (x, y) not in used
+                    and view.tile_at(view.spot(x, y)) == (x, y))
+
+    click(enemies[1]['x'], enemies[1]['y'])
+    t.check('clicking an enemy chooses it', page.unit == 1
+            and window.editors['unit'].currentData() == 1)
+    x, y = open_tile()
+    click(x, y)
+    moved = record()['encounter']['units'][1]
+    t.check('clicking a tile moves it', (moved['x'], moved['y']) == (x, y))
+    before = len(record()['encounter']['deploy'])
+    window.editors['edit_tiles'].setChecked(True)
+    x, y = open_tile()
+    click(x, y)
+    t.check('a start tile is added', [x, y] in record()['encounter']['deploy'])
+    click(x, y)
+    t.check('and taken back', len(record()['encounter']['deploy']) == before)
+    window.editors['edit_tiles'].setChecked(False)
+
+    window.editors['add_unit'].click()
+    qt.processEvents()
+    window.editors['level'].setValue(9)
+    units = record()['encounter']['units']
+    t.check('an enemy is added', len(units) == len(enemies) + 1
+            and units[-1]['level'] == 9
+            and len({(u['x'], u['y']) for u in units}) == len(units), units)
+    window.editors['remove_unit'].click()
+    t.check('and removed', len(record()['encounter']['units']) == len(enemies))
+
+    pick('ending', 'defeat')
+    t.check('no one to defeat until an enemy has a name',
+            'defeat' not in record())
+    pick('who', 13)
+    pick('ending', 'defeat')
+    t.check('then that one is the target', record().get('defeat') == 13)
+    found = window.checked()
+    t.check('which builds', not found, found)
+    pick('ending', 'protect')
+    pick('target', 3)
+    found = window.checked()
+    t.check('protecting a clan unit builds', not found
+            and record()['protect'] == 3, found)
+    pick('ending', 'survive')
+    window.editors['turns'].setValue(5)
+    found = window.checked()
+    t.check('surviving turns builds', not found
+            and record()['survive'] == {'turns': 5}, found)
+
+    window.add_buttons['dispatches'].click()
+    t.check('a dispatch is added', window.current == 'd0'
+            and window.list.count() == 2)
+    found = window.checked()
+    t.check('both build', not found, found)
+    window.table.duplicate(window, 'b0')
+    t.check('a battle is duplicated', window.current == 'b1'
+            and len(page.spec['battles']) == 2)
+    window.editors['delete'].click()
+    t.check('and deleted', len(page.spec['battles']) == 1)
+    window.undo.undo()
+    t.check('undo brings it back', len(page.spec['battles']) == 2)
+    window.show_table('quests', 'b0')
+    pick('template', next(i for i in page.game.templates if i != 41
+                          and page.game.templates[i][0] != 298))
+    t.check('another mission to copy brings its field and no ending',
+            record()['encounter']['template'] != 298
+            and 'survive' not in record())
+
+    with open(page.path, 'w', encoding='utf-8') as f:
+        f.write('{"battles": [')
+    page.load()
+    window.show_table('quests')
+    errors.clear()
+    window.add_buttons['battles'].click()
+    with open(page.path, encoding='utf-8') as f:
+        t.check('a broken file is reported, not overwritten',
+                errors and f.read() == '{"battles": [', errors)
+    os.remove(page.path)
+    page.load()
+    window.show_table('quests')
+    window.add_buttons['battles'].click()
+    window.editors['delete'].click()
+    t.check('deleting the last one removes the file',
+            not os.path.exists(page.path) and not any(ws.status().values()))
+
+
 def main():
     w = t.work('ui', 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -204,6 +348,8 @@ def main():
     window.restore_row()
     t.check('and comes back', not art.changed(8)
             and not any(x.startswith('portraits') for x in ws.status()['modified']))
+
+    quests(qt, window, ws, errors)
 
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
     t.check('every word is in both languages', not missing, missing)

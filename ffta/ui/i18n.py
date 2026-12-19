@@ -22,7 +22,7 @@ WORDS = {
     'missions': ('Missions', 'Nhiệm vụ'),
     'dialogue': ('Dialogue', 'Thoại'),
     'scenes': ('Scenes', 'Cảnh'),
-    'encounters': ('Battles', 'Trận'),
+    'quests': ('New missions', 'Nhiệm vụ mới'),
     'laws': ('Laws', 'Luật'),
     'ai': ('AI', 'AI'),
     'maps': ('Maps', 'Bản đồ'),
@@ -93,6 +93,78 @@ WORDS = {
     'replace': ('Replace with a PNG…', 'Thay bằng PNG…'),
     'export_png': ('Save a copy…', 'Lưu một bản…'),
     'portrait_help': ('A PNG of %d×%d pixels.', 'File PNG cỡ %d×%d pixel.'),
+
+    'add_battles': ('+ Battle', '+ Trận đấu'),
+    'add_dispatches': ('+ Dispatch', '+ Việc cử người'),
+    'new_battle_name': ('New battle', 'New battle'),    # the game's font
+    'new_job_name': ('New job', 'New job'),
+    'no_quests': ('No new missions yet. Add a battle or a dispatch: the pub '
+                  'will offer it.',
+                  'Chưa có nhiệm vụ mới. Bấm thêm trận đấu hoặc việc cử người: '
+                  'quán rượu sẽ treo nó.'),
+    'quest_count': ('%d new mission(s)', '%d nhiệm vụ mới'),
+    'reward_code': ('Special reward %d (as shipped)',
+                    'Thưởng đặc biệt %d (như game gốc)'),
+    'duplicate': ('Duplicate', 'Nhân đôi'),
+    'delete': ('Delete', 'Xóa'),
+    'field': ('Map and units', 'Bản đồ và quân'),
+    'ending': ('How it ends', 'Kết thúc'),
+    'quest_name': ('Name', 'Tên'), 'name': ('Name', 'Tên'),
+    'description': ('Description', 'Mô tả'),
+    'needs_name': ('a name is needed', 'cần có tên'),
+    'copied_from': ('Copied from', 'Chép từ'),
+    'copied_battle': ('Changing this takes that battle’s place, map, units and '
+                      'script again.',
+                      'Đổi mục này sẽ lấy lại nơi, bản đồ, quân và kịch bản '
+                      'của trận đó.'),
+    'copied_job': ('The shipped job whose other settings are used.',
+                   'Nhiệm vụ gốc dùng để lấy các thiết lập còn lại.'),
+    'place': ('Place', 'Địa điểm'),
+    'gil': ('Gil', 'Gil'), 'fee': ('Fee', 'Phí nhận'),
+    'map': ('Map', 'Bản đồ'),
+    'unit': ('Enemy', 'Quân địch'),
+    'add_unit': ('Add one', 'Thêm quân'),
+    'remove_unit': ('Remove', 'Bớt quân'),
+    'who': ('Who', 'Danh tính'),
+    'generic': ('Ordinary', 'Lính thường'),
+    'level': ('Level', 'Cấp'),
+    'facing': ('Facing (0–3)', 'Hướng (0–3)'),
+    'edit_tiles': ('Edit start tiles', 'Sửa ô ra trận'),
+    'units_help': ('Click a tile to move the chosen enemy there; click another '
+                   'enemy to choose it. Blue tiles are where the clan starts.',
+                   'Bấm một ô để chuyển quân đang chọn tới đó; bấm vào quân '
+                   'khác để chọn. Ô xanh là nơi clan xuất phát.'),
+    'tiles_help': ('Click a tile to make it a start tile (blue), or to take it '
+                   'back.',
+                   'Bấm một ô để đặt làm ô ra trận (xanh), bấm lại để bỏ.'),
+    'deploy_limit': ('Units the clan may send (of %d tiles)',
+                     'Số quân clan được đưa ra (trên %d ô)'),
+    'by_hand': ('This battle was written by hand without a map, tiles or units '
+                'of its own: edit new_battles.json.',
+                'Trận này được viết tay, không có bản đồ, ô hay quân riêng: '
+                'sửa trong new_battles.json.'),
+    'no_map': ('This map cannot be shown here.',
+               'Không hiển thị được bản đồ này.'),
+    'end_normal': ('As the copied battle', 'Như trận được chép'),
+    'end_survive': ('Survive some turns', 'Trụ qua một số lượt'),
+    'end_defeat': ('Defeat one enemy', 'Hạ một quân chỉ định'),
+    'end_protect': ('Protect a unit', 'Bảo vệ một nhân vật'),
+    'turns': ('Turns', 'Số lượt'),
+    'marche_turns': ('Count only Marche’s turns', 'Chỉ tính lượt của Marche'),
+    'target': ('Which unit', 'Nhân vật nào'),
+    'hp_below': ('Won when HP is below %', 'Thắng khi HP dưới %'),
+    'to_the_end': ('until it falls', 'phải hạ hẳn'),
+    'no_target': ('Give an enemy an identity first (Map and units › Who).',
+                  'Trước hết hãy đặt danh tính cho một quân địch (Bản đồ và '
+                  'quân › Danh tính).'),
+    'protect_help': ('Losing this unit loses the mission. One the battle does '
+                     'not have is placed with the clan.',
+                     'Mất nhân vật này là thua. Nếu trận chưa có, nhân vật được '
+                     'đặt cùng clan.'),
+    'ending_help': ('Press Check after changing this: it builds the mod and '
+                    'reports what the game would not take.',
+                    'Đổi xong hãy bấm Kiểm tra: nó build thử và báo những gì '
+                    'game không nhận.'),
 
     # fields
     'race': ('Race', 'Tộc'), 'job': ('Job', 'Job'),

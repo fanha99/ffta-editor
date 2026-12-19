@@ -7,6 +7,7 @@
 """
 import os
 import shutil
+import stat
 import subprocess
 import sys
 
@@ -20,7 +21,9 @@ from ffta.field import mapdata
 rom = t.rom()
 W = t.work('workspace', 'mod', 'x')[:-2]
 if os.path.exists(W):
-    shutil.rmtree(W)                        # this suite's own output
+    # this suite's own output; git leaves its objects read-only
+    shutil.rmtree(W, onexc=lambda call, path, e: (os.chmod(path, stat.S_IWRITE),
+                                                  call(path)))
 code, out = t.tool('ffta.workspace', 'create', t.ROM, W)
 t.check('create', code == 0, out[-600:])
 

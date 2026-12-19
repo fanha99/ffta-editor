@@ -12,6 +12,7 @@ from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
+    QPlainTextEdit,
     QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
     QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
@@ -24,11 +25,12 @@ from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.data import FILES, Table
 from ffta.ui.i18n import words
 from ffta.ui.pages import Dialogue, Portraits
+from ffta.ui.questpage import QuestPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
     ('story', ('dialogue', 'scenes', 'missions')),
-    ('battles', ('encounters', 'laws', 'ai')),
+    ('battles', ('quests', 'laws', 'ai')),
     ('characters', ('jobs', 'abilities', 'items', 'specials')),
     ('world', ('maps', 'worldmap')),
     ('media', ('portraits', 'sprites')),
@@ -56,7 +58,7 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
-PAGES = tuple(FILES) + ('dialogue', 'portraits')
+PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests')
 MODIFIED = QColor('#b35c00')
 
 
@@ -74,6 +76,24 @@ class Edit(QUndoCommand):
     def undo(self):
         self.table.set(self.i, self.column, self.old)
         self.window.after_edit(self.table, self.i)
+
+
+class StoreQuests(QUndoCommand):
+    """The whole of new_battles.json before and after, and what to show."""
+
+    def __init__(self, window, table, text, was, becomes):
+        super().__init__(table.name)
+        self.window, self.table = window, table
+        self.old, self.new = table.text(), text
+        self.was, self.becomes = was, becomes
+
+    def redo(self):
+        self.table.store(self.new)
+        self.window.show_table(self.table.name, self.becomes)
+
+    def undo(self):
+        self.table.store(self.old)
+        self.window.show_table(self.table.name, self.was)
 
 
 class Job(QThread):
@@ -103,8 +123,11 @@ class Window(QMainWindow):
         self.language = self.setting('language', 'vi')
         self.ws, self.tables, self.table, self.current = None, {}, None, None
         self.job = self.bar = None
+        self.tab, self.editors = 0, {}
         self.undo = QUndoStack(self)
-        self.resize(1100, 720)
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.resize(min(1280, screen.width() - 40),
+                    min(900, screen.height() - 60))
         self.build()
 
     def setting(self, key, default=''):
@@ -181,6 +204,17 @@ class Window(QMainWindow):
         self.search.textChanged.connect(self.filter)
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self.row_picked)
+        self.adders = QWidget()
+        adding = QHBoxLayout(self.adders)
+        adding.setContentsMargins(0, 0, 0, 0)
+        self.add_buttons = {}
+        for kind in ('battles', 'dispatches'):
+            button = QPushButton(tr('add_' + kind))
+            button.clicked.connect(lambda *_, kind=kind: self.add_quest(kind))
+            adding.addWidget(button)
+            self.add_buttons[kind] = button
+        self.adders.hide()
+        column.addWidget(self.adders)
         column.addWidget(self.search)
         column.addWidget(self.list)
 
@@ -231,7 +265,8 @@ class Window(QMainWindow):
             ws = workspace.Workspace(path)
             ws.need_original()
             tables = {name: Table(ws, name) for name in FILES}
-            tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws))
+            tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
+                          quests=QuestPage(ws))
             icons = item_icons(ws.rom)
             animations = Animations(ws)
         except (Exception, SystemExit) as e:
@@ -398,16 +433,45 @@ class Window(QMainWindow):
                 item.setIcon(self.item_icon(i))
             self.list.addItem(item)
         self.list.blockSignals(False)
+        self.adders.setVisible(name == 'quests')
+        if not ids:             # only the missions page can be empty
+            self.current, self.editors = None, {}
+            text = self.table.error or self.tr_('no_quests')
+            self.form.setWidget(QLabel(text, alignment=Qt.AlignCenter,
+                                       wordWrap=True))
+            self.count()
+            return
         if row not in ids:      # the first records of most tables are blanks
-            start = {'jobs': 2, 'dialogue': 0, 'portraits': 0}.get(name, 1)
+            start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
+                     'quests': 0}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(ids.index(row))
         self.filter()
         self.count()
 
     def count(self):
-        n = sum(map(self.table.modified, self.table.rows))
-        self.statusBar().showMessage(self.tr_('changed', n))
+        if self.table.name == 'quests':
+            text = self.tr_('quest_count', len(self.table.ids()))
+        else:
+            n = sum(map(self.table.modified, self.table.rows))
+            text = self.tr_('changed', n)
+        self.statusBar().showMessage(text)
+
+    def add_quest(self, kind):
+        self.flush()
+        self.table.add(self, kind)
+
+    def store_quests(self, text, was, becomes):
+        table = self.tables['quests']
+        try:
+            self.undo.push(StoreQuests(self, table, text, was, becomes))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+
+    def refused(self, box, field, error):
+        self.statusBar().showMessage(
+            self.tr_('bad_value', self.tr_(field), error))
+        box.setStyleSheet('background: #ffd0d0; color: black')
 
     def item_icon(self, i):
         return self.item_icons[i] if 0 < i < len(self.item_icons) else QIcon()
@@ -450,20 +514,21 @@ class Window(QMainWindow):
         table, i, tr = self.table, self.current, self.tr_
         # not setWidget alone: the old form may be inside its own signal
         old = self.form.takeWidget()
-        tab = old.findChild(QTabWidget) if old else None
-        tab = tab.currentIndex() if tab else 0
+        tabs = old.findChild(QTabWidget) if old else None
+        tab = self.tab = tabs.currentIndex() if tabs else self.tab
         if old:
             old.hide()
             old.deleteLater()
         self.editors = {}
         if table.name not in FILES:
             page = table.form(self, i)
-            button = QPushButton(tr('restore'))
-            button.clicked.connect(lambda *_: self.restore_row())
-            row = QHBoxLayout()
-            row.addStretch()
-            row.addWidget(button)
-            page.layout().addLayout(row)
+            if getattr(table, 'restorable', True):
+                button = QPushButton(tr('restore'))
+                button.clicked.connect(lambda *_: self.restore_row())
+                row = QHBoxLayout()
+                row.addStretch()
+                row.addWidget(button)
+                page.layout().addLayout(row)
             self.form.setWidget(page)
             return
         page = QWidget()
@@ -589,7 +654,9 @@ class Window(QMainWindow):
                 else:
                     box.addItem(label, k)
             if box.findData(number) < 0:
-                box.addItem(value, number)
+                box.addItem(self.tr_('reward_code', number)
+                            if field.startswith('reward_item') else value,
+                            number)
             box.setCurrentIndex(box.findData(number))
             box.activated.connect(
                 lambda _, b=box: self.commit(field, str(b.currentData())))
@@ -637,9 +704,14 @@ class Window(QMainWindow):
         for field, box in list(getattr(self, 'editors', {}).items()):
             if self.editors.get(field) is not box:
                 return          # the form was drawn again
-            if isinstance(box, QLineEdit) and box.isModified():
-                self.commit(field, box.text())
-            elif hasattr(box, 'pending') and box.document().isModified():
+            if isinstance(box, QLineEdit):
+                if box.isModified():
+                    getattr(box, 'pending',
+                            lambda: self.commit(field, box.text()))()
+            elif isinstance(box, QPlainTextEdit):
+                if box.document().isModified():
+                    box.pending()
+            elif hasattr(box, 'pending'):       # a number being typed
                 box.pending()
 
     def closeEvent(self, event):

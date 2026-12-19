@@ -41,7 +41,9 @@ folder directly.
 
 It edits jobs, abilities, items, special units, missions, dialogue and portraits,
 in English or Vietnamese: edit, check, play test, export a patch, save a
-`.fftamod`. It writes to the workspace's files; everything else is still edited
+`.fftamod`. **New missions** (*Nhiệm vụ mới*) adds pub battles and dispatches:
+each starts as a copy of a shipped one; place enemies and start tiles by
+clicking the map, and choose how the battle ends. It writes to the workspace's files; everything else is still edited
 there by hand.
 
 ## Layout

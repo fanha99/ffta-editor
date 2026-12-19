@@ -12,6 +12,10 @@ A battle entry is reported when its script names an actor that
 - the encounters shipped with that event had, and this one does not; or
 - an edit to the script added, and the encounter does not have.
 
+Not reported: ids of 128 and up, which are no unit (the generic battles' own
+scripts use 128), and a clan unit the script itself puts on the map and keeps
+there (`endings.py` does that).
+
 So the original ROM reports nothing.  It is a comparison, not a proof: an actor
 a script creates for itself can be reported after such an edit.
 """
@@ -24,6 +28,8 @@ from ffta.battle.encounters import table_base
 
 ENTRIES = 256
 GENERIC = (0, 1)        # unit byte +0x00: no unit, or one with no actor id
+SELECTORS = 128         # actor operands from here up name no unit
+PLACE, SET_UNIT_BIT, KEPT = 0x1F, 0x2D, 47
 # opcode -> operands holding an actor id.  0x0F (message) is left out: a
 # speaker with no live actor falls back to a default.
 ACTOR_OPERANDS = {op: (0,) for op in (
@@ -34,8 +40,9 @@ ACTOR_OPERANDS[0x26] = (0, 1)           # lookat
 ACTOR_OPERANDS[0x33] = (1,)             # spawn_actor: type, unit
 
 
-def script_actors(rom):
-    """A function: event id -> the actor ids its script names."""
+def script_actors(rom, placed=False):
+    """A function: event id -> the actor ids its script names, or with
+    `placed` those it puts on the map itself and keeps there."""
     lengths = cs.opcode_lengths(rom)
     base = cs.archive_base(rom)
     ends = cs.extent_ends(rom, base)
@@ -46,14 +53,18 @@ def script_actors(rom):
     def of(event):
         if event not in cache:
             group, script = rom[events + 4 * event: events + 4 * event + 2]
-            found = set()
+            found, put, kept = set(), set(), set()
             addr = slots.get((group, script))
             if event and addr:
                 for ins in cs.disassemble(rom, addr, lengths, ends[addr])[0]:
                     operands = bytes.fromhex(ins['operands'])
                     found.update(operands[k] for k in
                                  ACTOR_OPERANDS.get(ins['op'], ()))
-            cache[event] = found
+                    if ins['op'] == PLACE:
+                        put.add(operands[0])
+                    elif ins['op'] == SET_UNIT_BIT and operands[1] == KEPT:
+                        kept.add(operands[0])
+            cache[event] = put & kept if placed else found
         return cache[event]
     return of
 
@@ -84,12 +95,14 @@ def check(original, built):
         shipped.setdefault(event, set()).update(
             unit_actors(original, encounter))
     before, after = script_actors(original), script_actors(built)
+    placed = script_actors(built, placed=True)
     out = []
     for entry, event, encounter in battle_entries(built):
         here = unit_actors(built, encounter)
         named = after(event)
         missing = (named & shipped.get(event, set())) - here
-        missing |= named - before(event) - here - set(GENERIC) - {255}
+        missing |= named - before(event) - here - set(GENERIC)
+        missing = {u for u in missing - placed(event) if u < SELECTORS}
         if missing:
             out.append((entry, event, encounter, sorted(missing)))
     return out

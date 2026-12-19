@@ -292,3 +292,5 @@ it on every build. It compares with the original: an actor the script names that
 the event's shipped encounters had, or that a script edit added, and that the
 entry's encounter lacks. It reads the actor operand of the actor opcodes, not
 the speaker of `message`. Only the `entry1enc` swap is known to hang.
+It skips ids of 128 and up (no unit has one; the generic battles' scripts use
+128) and a clan unit a script places and keeps itself (other endings).
