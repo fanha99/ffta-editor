@@ -314,6 +314,12 @@ def create(rom_path, out):
            'version': '0.1', 'author': '', 'campaign': {}}
     with open(os.path.join(out, 'mod.json'), 'w', encoding='utf-8') as f:
         json.dump(mod, f, indent=2)
+    # for a user who keeps the workspace under git: leave the program's own
+    # folders out, and never let git rewrite a file's line ends
+    for name, text in (('.gitignore', '.ffta/\nbuild/\n'),
+                       ('.gitattributes', '* -text\n')):
+        with open(os.path.join(out, name), 'w', newline='\n') as f:
+            f.write(text)
     print('%d files -> %s' % (len(_files(out)), out))
 
 

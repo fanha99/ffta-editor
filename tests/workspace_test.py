@@ -7,6 +7,7 @@
 """
 import os
 import shutil
+import subprocess
 import sys
 
 import testlib as t
@@ -57,6 +58,17 @@ def built():
 
 code, out = run('status')
 t.check('a new workspace has no changes', 'no changes' in out, out[:400])
+repo = shutil.which('git')
+if repo:
+    subprocess.run([repo, 'init', '-q', W], check=True)
+    subprocess.run([repo, '-C', W, 'add', '-A'], check=True)
+    tracked = subprocess.run([repo, '-C', W, 'ls-files'], check=True,
+                             capture_output=True, text=True).stdout.split()
+    code, out = run('status')
+    t.check('under git: assets tracked, the program\'s folders not, no change',
+            'mod.json' in tracked and 'no changes' in out
+            and not any(n.startswith(('.ffta/', 'build/')) for n in tracked),
+            out[:400])
 code, out = run('build')
 t.check('an unedited workspace builds the ROM itself',
         code == 0 and built() == rom, out[-600:])

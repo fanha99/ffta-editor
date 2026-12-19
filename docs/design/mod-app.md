@@ -147,11 +147,13 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 | BPS writer dùng lệnh copy từ ROM gốc | để patch mang ít dữ liệu gốc |
 | Đóng gói thành một file chạy | người dùng không phải cài Python |
 
-## 7. Cần chốt
+## 7. Đã chốt
 
-1. Workspace có đặt dưới git được không là do người dùng, hay phần mềm tự quản lý
-   lịch sử (undo)? Đề xuất: chỉ undo trong UI, lịch sử để người dùng tự lo.
-2. Gộp hai `.fftamod`: làm ngay, hay để sau? Đề xuất: để sau. Định dạng ở mục 4
-   đã cho phép gộp theo từng dòng.
-3. Tên đuôi `.fftamod` và tên phần mềm.
-4. Ngôn ngữ UI: tiếng Anh, tiếng Việt, hay cả hai.
+1. Workspace được đặt dưới git ([workspace.md](../workspace.md#git)).
+2. Gộp hai `.fftamod`: để sau.
+3. Đuôi file save: `.fftamod`.
+4. UI song ngữ Anh và Việt.
+
+5. Tên phần mềm: **FFTA Editor**.
+
+6. UI là app desktop Python + Qt (PySide6), thay cho web ở mục 5.

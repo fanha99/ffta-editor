@@ -57,6 +57,14 @@ file that fails, and writes nothing if any does.
   game.
 - Item icons (read only).
 
+## Git
+
+A workspace can be a git repository. `create` writes `.gitignore` (`.ffta/`,
+`build/`) and `.gitattributes` (no line-end rewriting); names starting with a
+dot are not part of the mod. The assets come from the ROM: do not push them to a
+public repository, share the `.fftamod` instead. A clone extracts
+`.ffta/original` again on first use.
+
 ## `.fftamod`
 
 ```sh
