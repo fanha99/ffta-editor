@@ -11,6 +11,9 @@
     python -m ffta.workspace save DIR [FILE]    the edits only, as a .fftamod
     python -m ffta.workspace open FILE DIR      a new workspace from a .fftamod
 
+A workspace may also be made from a modded image (`create --rom`): it is then
+compared with that image and built on it.
+
 Edit the files with any program: what changed is found by comparing each file
 with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file that
 is missing means "no change".  `--rom PATH` names a ROM other than
@@ -20,6 +23,7 @@ import contextlib
 import csv
 import difflib
 import glob
+import hashlib
 import io
 import json
 import os
@@ -32,7 +36,7 @@ import zipfile
 from ffta import campaign, modfile
 from ffta.core.rompath import MISSING, default_rom
 from ffta.battle import actors, ai, battles, laws, unitsheet
-from ffta.core.build import RomBuilder
+from ffta.core.build import ROM_SHA1, allow_base
 from ffta.field import mapdata
 from ffta.gamedata import learn, names, stats, worldmap
 from ffta.gfx import portraits, screens_export, spells, sprites, spritewrite
@@ -55,9 +59,21 @@ READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json')
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
 
-def _pinned(rom):
+def _accept(rom, base=None):
+    """Refuse a ROM the workspace cannot be built on.  `base` is the SHA-1 of
+    the modded image a workspace was made from, None for the shipped ROM."""
+    digest = hashlib.sha1(rom).hexdigest()
+    if digest != (base or ROM_SHA1):
+        raise SystemExit(
+            'this is not the ROM the workspace was made from\n'
+            '  expected SHA-1 %s\n  got          %s' % (base or ROM_SHA1, digest))
+    if base:
+        _allow(rom)
+
+
+def _allow(rom):
     try:
-        RomBuilder(rom)                     # refuses anything but the pinned ROM
+        return allow_base(rom)
     except ValueError as e:
         raise SystemExit(str(e))
 
@@ -165,7 +181,11 @@ class Workspace:
                 raise SystemExit('ROM not found at %s: %s' % (path, MISSING))
             with open(path, 'rb') as f:
                 self._rom = f.read()
-            _pinned(self._rom)
+            try:
+                _accept(self._rom, self.mod.get('base_sha1'))
+            except SystemExit:
+                self._rom = None
+                raise
         return self._rom
 
     def need_original(self):
@@ -297,9 +317,14 @@ def _same(a, b):
 
 
 def create(rom_path, out):
+    """Extract a workspace from the shipped ROM, or from a modded image of it,
+    which then is what the workspace is compared with and built on."""
     with open(rom_path, 'rb') as f:
         rom = f.read()
-    _pinned(rom)
+    digest = hashlib.sha1(rom).hexdigest()
+    if digest != ROM_SHA1:
+        _allow(rom)
+        print('%s is a modded ROM: the workspace builds on it' % rom_path)
     if os.path.exists(out) and os.listdir(out):
         raise SystemExit('%s is not empty' % out)
     original = os.path.join(out, '.ffta', 'original')
@@ -312,6 +337,8 @@ def create(rom_path, out):
         pass
     mod = {'format': FORMAT, 'name': os.path.basename(os.path.abspath(out)),
            'version': '0.1', 'author': '', 'campaign': {}}
+    if digest != ROM_SHA1:
+        mod['base_sha1'] = digest
     with open(os.path.join(out, 'mod.json'), 'w', encoding='utf-8') as f:
         json.dump(mod, f, indent=2)
     # for a user who keeps the workspace under git: leave the program's own
@@ -374,8 +401,12 @@ def write_build(ws):
     b, done, status = ws.build()
     out = ws.at('build')
     os.makedirs(out, exist_ok=True)
-    for ext, data in (('gba', b.result()), ('bps', b.patch('bps')),
-                      ('ips', b.patch('ips'))):
+    patches = [('gba', b.result()), ('bps', b.patch('bps'))]
+    if len(b.result()) <= 0x1000000:     # IPS cannot address past 16 MiB
+        patches.append(('ips', b.patch('ips')))
+    elif os.path.exists(os.path.join(out, 'mod.ips')):
+        os.remove(os.path.join(out, 'mod.ips'))
+    for ext, data in patches:
         with open(os.path.join(out, 'mod.' + ext), 'wb') as f:
             f.write(data)
     for key, n in done:
@@ -409,7 +440,8 @@ def open_mod(mod_path, out, rom_path):
         raise SystemExit('ROM not found at %s: %s' % (rom_path, MISSING))
     try:
         with zipfile.ZipFile(mod_path) as z:
-            modfile.read_mod(z)             # refuse before extracting
+            with open(rom_path, 'rb') as f:
+                modfile.read_mod(z, f.read())   # refuse before extracting
             create(rom_path, out)
             count = len(modfile.overlay(z, out))
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as e:

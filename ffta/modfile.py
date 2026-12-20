@@ -4,6 +4,7 @@ A spreadsheet keeps its changed and added rows, dialogue.txt and scripts.txt
 their changed blocks, any other file is kept whole.  mod.json lists under
 "removed" the files the workspace no longer has.  Layout: docs/workspace.md.
 """
+import hashlib
 import json
 import os
 import re
@@ -128,7 +129,8 @@ def save(ws, out):
         else:
             with open(ws.at(rel), 'rb') as f:
                 files[rel] = f.read()
-    mod = dict(ws.mod, rom_sha1=ROM_SHA1, removed=status['missing'])
+    mod = dict(ws.mod, rom_sha1=hashlib.sha1(ws.rom).hexdigest(),
+               removed=status['missing'])
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
         z.writestr('mod.json', json.dumps(mod, indent=2))
@@ -146,13 +148,28 @@ def _safe(rel):
     return rel
 
 
-def read_mod(z):
+def read_mod(z, rom=None):
+    """mod.json of an open .fftamod; with `rom`, it must be the one the mod
+    was made on: the shipped ROM, or the modded image under "base_sha1"."""
     mod = json.loads(z.read('mod.json'))
-    if mod.pop('rom_sha1', None) != ROM_SHA1:
-        raise ValueError('this mod was made for another ROM')
+    made_on = mod.pop('rom_sha1', None)
+    if made_on != mod.get('base_sha1', ROM_SHA1) or (
+            rom is not None and hashlib.sha1(rom).hexdigest() != made_on):
+        raise ValueError('this mod was made for another ROM (SHA-1 %s)'
+                         % made_on)
     for name in z.namelist() + mod.get('removed', []):
         _safe(name.rstrip('/'))
     return mod
+
+
+def made_on_modded(path):
+    """Whether the .fftamod at `path` needs a modded image; False if it
+    cannot be read, which opening it then reports."""
+    try:
+        with zipfile.ZipFile(path) as z:
+            return 'base_sha1' in json.loads(z.read('mod.json'))
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError):
+        return False
 
 
 def overlay(z, folder):

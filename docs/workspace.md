@@ -7,7 +7,7 @@ python -m ffta.workspace build  projects/MyMod         # build/mod.gba .bps .ips
 ```
 
 The ROM is `rom/Final Fantasy Tactics Advance (USA).gba`; `--rom PATH` or
-`FFTA_ROM` name another.
+`FFTA_ROM` name another, such as a [mod](#on-top-of-a-mod).
 
 Also `diff`, `restore`, `check`, `play`; `python -m ffta.workspace` lists them.
 The folder holds game data: do not commit or share it (share `build/mod.bps`,
@@ -51,6 +51,26 @@ Each file is compared with `.ffta/original/` (extracted again if deleted).
 
 A deleted row in a TSV also means no change. The build reports each kind of
 file that fails, and writes nothing if any does.
+
+## On top of a mod
+
+```sh
+python -m ffta.workspace create projects/OnMod --rom path/to/mod.gba
+```
+
+In the window: **New from modded ROM** (*Tạo từ ROM đã mod*). The modded image
+is then what the workspace is compared with and built on; `mod.json` keeps its
+SHA-1 as `base_sha1`, and another image is refused.
+
+- Accepted: a USA image whose code still holds the shipped addresses of the
+  tables and archives the tools use (`FOUND_BY` in `core/build.py`), with free
+  space left before `0x08E00000`. New data goes after what the mod keeps there.
+- `build/mod.bps` applies to the modded image, not to the original ROM. No
+  `.ips` above 16 MiB. A `.fftamod` opens only on the same image.
+- Checked with FFTA GG Beta 0.993: every extracted sheet applies back without
+  changing a byte; edited and test-quest builds boot to the first scene (their
+  new content not seen in the game).
+- Maeson does not fit ([reading a modded image](formats/game-data.md#reading-a-modded-image)).
 
 ## Not covered
 

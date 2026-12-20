@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
     QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from ffta import workspace
+from ffta import modfile, workspace
 from ffta.battle import actors
 from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
@@ -220,6 +220,7 @@ class Window(QMainWindow):
             self.actions_[key] = a
 
         action('new', self.new_workspace, needs=False)
+        action('new_modded', self.new_from_modded, needs=False)
         action('open', self.choose_workspace, needs=False, shortcut='Ctrl+O')
         action('open_mod', self.open_mod, needs=False)
         action('save_mod', self.save_mod, shortcut='Ctrl+S')
@@ -381,8 +382,18 @@ class Window(QMainWindow):
             return ''
         return path
 
+    def modded_path(self):
+        """A modded image to build on; not remembered as the ROM."""
+        return QFileDialog.getOpenFileName(
+            self, self.tr_('choose_modded'), '', 'GBA (*.gba)')[0]
+
     def new_workspace(self):
-        rom = self.rom_path()
+        self._create(self.rom_path())
+
+    def new_from_modded(self):
+        self._create(self.modded_path())
+
+    def _create(self, rom):
         out = rom and self._new_folder()
         if out:
             self.run(lambda: workspace.create(rom, out),
@@ -391,7 +402,8 @@ class Window(QMainWindow):
     def open_mod(self):
         mod = QFileDialog.getOpenFileName(self, self.tr_('open_mod'), '',
                                           '*.fftamod')[0]
-        rom = mod and self.rom_path()
+        rom = mod and (self.modded_path() if modfile.made_on_modded(mod)
+                       else self.rom_path())
         out = rom and self._new_folder()
         if out:
             self.run(lambda: workspace.open_mod(mod, out, rom),

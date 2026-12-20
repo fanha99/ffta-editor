@@ -3,6 +3,8 @@
 WORDS = {
     'new': ('New workspace…', 'Tạo workspace…'),
     'open': ('Open workspace…', 'Mở workspace…'),
+    'new_modded': ('New from modded ROM…', 'Tạo từ ROM đã mod…'),
+    'choose_modded': ('Choose the modded ROM', 'Chọn ROM đã mod'),
     'open_mod': ('Open .fftamod…', 'Mở .fftamod…'),
     'save_mod': ('Save .fftamod…', 'Lưu .fftamod…'),
     'check': ('Check', 'Kiểm tra'),

@@ -70,7 +70,7 @@ from ffta.gfx import spritewrite
 from ffta.gamedata import newitems, stats
 from ffta.gamedata import worldmap
 from ffta.core.rompath import take_rom
-from ffta.core.build import ARENA, B, RELOCATABLE, RomBuilder
+from ffta.core.build import B, RELOCATABLE, RomBuilder
 
 
 def _read(path):
@@ -227,9 +227,9 @@ STEPS = (
 )
 
 
-def _changed(a, b):
-    """Offsets below the arena at which two images differ."""
-    end, out = ARENA - B, []
+def _changed(a, b, free):
+    """Offsets below the free space at which two images differ."""
+    end, out = free - B, []
     for base in range(0, end, 0x1000):
         x = a[base:min(base + 0x1000, end)]
         y = b[base:min(base + 0x1000, end)]
@@ -279,7 +279,7 @@ def build(rom, project, root='.'):
             step(b, value, root)
         else:
             step(b, value)
-        changed = _changed(before, b.buf)
+        changed = _changed(before, b.buf, b.start)
         for o in changed:
             if o in owner and not (key in ('scenes', 'new_battles')
                                    and o in _SHARED) and key != 'item_ids':

@@ -72,6 +72,22 @@ TABLES = {
 ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
 CODE_END = 0x08200000
 
+# code words that find the tables and archives the tools read and write: a
+# modded image can be worked on only where all still hold the shipped address
+FOUND_BY = {
+    # names: abilities and menus, jobs and items, characters
+    0x08009028: 0x085567F0, 0x08018DA4: 0x08526680, 0x08009A08: 0x085516D0,
+    # encounters, maps
+    0x08009F28: ENCOUNTERS, 0x0801A058: MAPS,
+    # stats: jobs, abilities, items, missions, specials, recruits, clan levels,
+    # clan gifts, grants
+    0x080C8598: 0x08521A14, 0x08023320: 0x0855187C, 0x0802B2A0: 0x0851D180,
+    0x080197AC: 0x0855AE4C, 0x08071768: 0x085273D8, 0x080D249C: 0x08529764,
+    0x080495C0: 0x08527E62, 0x080469B0: 0x08528256, 0x08049154: 0x08520080,
+}
+# gfx/screens_codec.py allocates from here
+SCREENS_ARENA = 0x08E00000
+
 # portrait pixels: an offset archive that ends where the frame archive starts,
 # and the four literals that find it (docs/formats/graphics.md)
 PORTRAITS, PORTRAITS_END = 0x083E105C, 0x08417F88
@@ -85,19 +101,56 @@ RELOCATABLE = {
 }
 
 
+# SHA-1 of an accepted modded image -> where its free space begins
+_BASES = {}
+
+
+def allow_base(rom):
+    """Accept a modded image of the ROM as what RomBuilder writes on.
+
+    Returns its SHA-1.  ValueError if the image is not FFTA (USA), has moved
+    something the tools find by a fixed address, or has no free space left.
+    What the mod keeps in the free space stays: allocation starts after it.
+    """
+    digest = hashlib.sha1(rom).hexdigest()
+    if len(rom) < 0x1000000 or rom[0xA0:0xB0] != b'FFTA_USVER.\0AFXE':
+        raise ValueError('not a Final Fantasy Tactics Advance (USA) image')
+    words = dict(FOUND_BY)
+    words.update((literal, base) for base, literal in RELOCATABLE.values())
+    words.update((literal, PORTRAITS) for literal in PORTRAIT_LITERALS)
+    moved = ['%08X holds %08X, not %08X' % (a, v, want)
+             for a, want in sorted(words.items())
+             for v in [struct.unpack_from('<I', rom, a - B)[0]] if v != want]
+    if moved:
+        raise ValueError('this mod has moved data the tools find by address:\n  '
+                         + '\n  '.join(moved))
+    used = len(rom[ARENA - B:ARENA_END - B].rstrip(b'\xFF'))
+    start = ARENA
+    if used:
+        # a page to spare: the mod's last bytes may themselves be 0xFF
+        start = (ARENA + used + 0x1FFF) & ~0xFFF
+    if start > SCREENS_ARENA:
+        raise ValueError('this mod fills the free space up to %08X' % start)
+    if digest != ROM_SHA1:
+        _BASES[digest] = start
+    return digest
+
+
 class RomBuilder:
     def __init__(self, rom, check_sha1=True):
         # palettes ffta/gfx/ownpal.py still has to write
         self.own_sets, self.own_portraits = {}, {}
+        self.start = ARENA
         if check_sha1:
             got = hashlib.sha1(rom).hexdigest()
-            if got != ROM_SHA1:
+            self.start = _BASES.get(got, ARENA)
+            if got != ROM_SHA1 and got not in _BASES:
                 raise ValueError(
                     "this is not the ROM these offsets were derived from\n"
                     "  expected SHA-1 %s\n  got          %s" % (ROM_SHA1, got))
         self.src = bytes(rom)
         self.buf = bytearray(rom)
-        self._next = ARENA
+        self._next = self.start
         self.log = []
         self._staged_units = {}
         self.enc_base = ENCOUNTERS
@@ -113,15 +166,16 @@ class RomBuilder:
     new_items = 0           # item ids past 375 (newitems.py)
 
     def arena_clear(self):
-        """Every byte of the arena must be 0xFF in the source ROM."""
-        blob = self.src[ARENA - B:ARENA_END - B]
-        if len(blob) != ARENA_END - ARENA:
+        """Every byte of the arena must be 0xFF in the source ROM; on a modded
+        base, from where its own data ends."""
+        blob = self.src[self.start - B:ARENA_END - B]
+        if len(blob) != ARENA_END - self.start:
             raise AssertionError("the arena runs past the end of the ROM")
         if blob.count(0xFF) != len(blob):
             first = next(i for i, c in enumerate(blob) if c != 0xFF)
             raise AssertionError(
                 "the arena is not empty: 0x%08X is 0x%02X, not 0xFF"
-                % (ARENA + first, blob[first]))
+                % (self.start + first, blob[first]))
         return True
 
     def arena_reference_estimate(self):
@@ -535,10 +589,10 @@ class RomBuilder:
         return _verify_patch(self.src, self.result(), fmt, metadata)
 
     def summary(self):
-        used = self._next - ARENA
+        used = self._next - self.start
+        size = ARENA_END - self.start
         return ("%d edit(s); arena used %d of %d bytes (%.2f%%)"
-                % (len(self.log), used, ARENA_END - ARENA,
-                   100.0 * used / (ARENA_END - ARENA)))
+                % (len(self.log), used, size, 100.0 * used / size))
 
 
 if __name__ == '__main__':

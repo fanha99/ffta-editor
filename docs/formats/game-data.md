@@ -341,8 +341,9 @@ gives the same records (`index` suite).
 
 Open: the ability and special unit counts of another tool's mod (not in the
 code that we know of); only the `stats.py` tables are read this way; the other
-readers, the workspace and the editor still take the shipped ROM; a reader the
-mod's own code adds is not seen.
+readers need the shipped addresses, as does a
+[workspace on a mod](../workspace.md#on-top-of-a-mod); a reader the mod's own
+code adds is not seen.
 
 ## Status, turns, AI
 
