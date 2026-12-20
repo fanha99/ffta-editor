@@ -247,6 +247,17 @@ class Workspace:
             _extract(self.rom, self.original)
             with open(self.at('.ffta/original.done'), 'w'):
                 pass
+        self._add_new_files()
+
+    def _add_new_files(self):
+        """A workspace made before a file joined the extraction gets it."""
+        rel = 'names/people.tsv'
+        source = os.path.join(self.original, *rel.split('/'))
+        if not os.path.exists(source):
+            names.dump(self.rom, os.path.dirname(source), ('people',))
+            if not os.path.exists(self.at(rel)):
+                os.makedirs(os.path.dirname(self.at(rel)), exist_ok=True)
+                shutil.copyfile(source, self.at(rel))
 
     def status(self):
         """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""

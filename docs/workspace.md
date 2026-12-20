@@ -19,7 +19,7 @@ or the `.fftamod`).
 |---|---|---|
 | `mod.json` | name, author; `"campaign"` takes `sprites`, `encounter_maps`, `redrawn_screens`, `music_voices` as in `ffta/campaign.py` | |
 | `stats/`, `laws/`, `world/`, `battles/`, `ai/` | cells | [game data](formats/game-data.md), [battles](formats/battles.md) |
-| `names/` | `ui.tsv` (abilities, menus; rows past the end add names), `units.tsv` (jobs, items), `characters.tsv` | `ffta/gamedata/names.py` |
+| `names/` | `ui.tsv` (abilities, menus; rows past the end add names), `units.tsv` (jobs, items), `characters.tsv` (story characters), `people.tsv` (the 725 random names of units who join: ids 0..309 Hume, Bangaa, Nu Mou, Moogle; 310..499 Viera; 500..724 monsters) | `ffta/gamedata/names.py` |
 | `stats/jobs.tsv`, `items.tsv`, `abilities.tsv` | a row past the end with a `copy` column adds a record | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | `learn.tsv` | entries of the race learn lists | [game data](formats/game-data.md) |
 | `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |

@@ -22,6 +22,18 @@ WORDS = {
     'abilities': ('Abilities', 'Kỹ năng'),
     'items': ('Items', 'Vật phẩm'),
     'specials': ('Special units', 'Unit riêng'),
+    'people': ('Clan member names', 'Tên thành viên clan'),
+    'people_men': ('Hume, Bangaa, Nu Mou, Moogle (0–309)',
+                   'Hume, Bangaa, Nu Mou, Moogle (0–309)'),
+    'people_viera': ('Viera (310–499)', 'Viera (310–499)'),
+    'people_monsters': ('Monsters (500–724)', 'Quái vật (500–724)'),
+    'people_help': ('When a unit joins, the game picks one of these at random '
+                    'from the group of its race. The longest shipped name has '
+                    '10 letters. A clan already in a save keeps its names '
+                    'by entry, so it shows the new text too.',
+                    'Khi có unit gia nhập, game chọn ngẫu nhiên một tên trong '
+                    'nhóm theo chủng tộc. Tên gốc dài nhất 10 ký tự. Save cũ '
+                    'nhớ tên theo mục này, nên cũng hiện chữ mới.'),
     'missions': ('Missions', 'Nhiệm vụ'),
     'mission_type_0': ('Dispatch (no battle)', 'Cử người (không đánh)'),
     'mission_type_1': ('Battle on a world map place', 'Trận, chiếm một chỗ trên world map'),
@@ -99,6 +111,7 @@ WORDS = {
     'name_id': ('Name', 'Tên'),
     'restore_tip': ('the game has: %s', 'trong game gốc: %s'),
     'problems': ('Problems', 'Vấn đề'),
+    'copy': ('Copy', 'Sao chép'),
     'goto': ('Double-click a line to go there', 'Bấm đúp một dòng để đi tới'),
     'no_problems': ('Check passed: the mod builds.',
                     'Kiểm tra xong: mod build được.'),

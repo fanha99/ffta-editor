@@ -10,7 +10,7 @@ from PySide6.QtCore import QSettings, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
                            QKeySequence, QPixmap, QUndoCommand, QUndoStack)
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
+    QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
     QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit,
@@ -33,7 +33,7 @@ from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
 from ffta.ui.mediadata import SECTIONS as MEDIA
 from ffta.ui.mediapage import MediaPage
-from ffta.ui.pages import Dialogue, Portraits
+from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
 from ffta.ui.shippedpage import ShippedPage
@@ -45,7 +45,7 @@ MENU = (
     ('mission_group', ('missions', 'quests')),
     ('story', ('dialogue', 'scenes')),
     ('battles', ('shipped',) + tuple(LAWS) + ('ai',)),
-    ('characters', ('jobs', 'abilities', 'items', 'specials')),
+    ('characters', ('jobs', 'abilities', 'items', 'specials', 'people')),
     ('world', ('maps', 'worldmap')),
     ('media', ('portraits',) + tuple(MEDIA)),
 )
@@ -72,7 +72,7 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
-PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests',
+PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
                         'scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 # a mission's `type` -> the mark it wears in the list
@@ -308,6 +308,13 @@ class Window(QMainWindow):
         self.problems.setWordWrap(True)
         self.problems.itemDoubleClicked.connect(self.go_to)
         self.problems.setToolTip(tr('goto'))
+        self.problems.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.problems.setContextMenuPolicy(Qt.ActionsContextMenu)
+        copy = QAction(tr('copy'), self.problems)
+        copy.setShortcut(QKeySequence.Copy)
+        copy.setShortcutContext(Qt.WidgetShortcut)
+        copy.triggered.connect(self.copy_problems)
+        self.problems.addAction(copy)
         below = QWidget()
         column = QVBoxLayout(below)
         column.setContentsMargins(0, 0, 0, 0)
@@ -346,7 +353,8 @@ class Window(QMainWindow):
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
                           quests=QuestPage(ws),
                           ai=AiPage(ws), worldmap=WorldPage(ws),
-                          maps=MapsPage(ws), shipped=ShippedPage(ws))
+                          maps=MapsPage(ws), shipped=ShippedPage(ws),
+                          people=People(ws))
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
             tables.update((s, LawsPage(ws, s)) for s in LAWS)
             tables['scenes'] = ScenePage(ws, tables['quests'])
@@ -461,6 +469,12 @@ class Window(QMainWindow):
             self.problems.addItems(found or [self.tr_('no_problems')])
         self.run(self.checked, then)
 
+    def copy_problems(self):
+        """The selected lines of the list, or all of them if none is."""
+        items = [self.problems.item(i) for i in range(self.problems.count())]
+        chosen = [x for x in items if x.isSelected()] or items
+        QApplication.clipboard().setText('\n'.join(x.text() for x in chosen))
+
     def show_problems(self, text):
         self.problems.clear()
         self.problems.addItems(
@@ -555,6 +569,12 @@ class Window(QMainWindow):
         for i in self.shown:
             item = QListWidgetItem()
             if isinstance(i, tuple):        # a heading, not to be picked
+                if name == 'people':
+                    item.setText(self.tr_('people_' + i[0]))
+                    item.setFlags(Qt.NoItemFlags)
+                    item.setBackground(self.palette().alternateBase())
+                    self.list.addItem(item)
+                    continue
                 first = self.tables['jobs'].get(
                     next(k for k in ids if self.race_of(k) == i[0]), 'name')
                 item.setText(RACES[i[0]].title() if i[0] in RACES
@@ -584,7 +604,7 @@ class Window(QMainWindow):
             return
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
-                     'quests': 0, 'scenes': 0,
+                     'quests': 0, 'scenes': 0, 'people': 0,
                      'worldmap': 0,
                      **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
@@ -604,6 +624,10 @@ class Window(QMainWindow):
     def arranged(self, name):
         """The list as shown: record ids, and (race,) where a heading goes."""
         ids = self.tables[name].ids()
+        if name == 'people':
+            starts = dict(names.PEOPLE_GROUPS)
+            return [x for i in ids
+                    for x in ([(starts[i],)] if i in starts else []) + [i]]
         if name != 'jobs' or not self.grouping.isChecked():
             return ids
         out, race = [], None

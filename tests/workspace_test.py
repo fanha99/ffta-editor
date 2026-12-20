@@ -17,6 +17,7 @@ from ffta.battle.encounters import read_encounters
 from ffta.core.build import RomBuilder
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.field import mapdata
+from ffta.gamedata import names
 
 rom = t.rom()
 W = t.work('workspace', 'mod', 'x')[:-2]
@@ -93,6 +94,14 @@ column = job[0].split('\t')[2]
 cell('stats/jobs.tsv', 3, column,
      (int(job[3].split('\t')[2], 0) + 1) % 5)
 
+menu = lines('names/ui.tsv')
+odd = next(i for i, s in enumerate(menu) if s.endswith('Aim{EE} Armor'))
+menu[odd] += 's'            # the {EE} of a shipped name has to go back
+save('names/ui.tsv', menu)
+people = lines('names/people.tsv')
+people[1 + 310] = '310\tHanako'        # the first of the Viera names
+save('names/people.tsv', people)
+
 story = lines('dialogue.txt')
 head = next(i for i, s in enumerate(story) if s.startswith('[story '))
 story[head + 1] = story[head + 1].replace('@0', ' Hello.@0', 1)
@@ -136,6 +145,13 @@ if code == 0:
     t.check('a unit is edited and another added',
             units30[0]['level'] == level + 7 and len(units30) == len(mine) + 1
             and now[30]['units'] == old[30]['units'])
+    i = int(menu[odd].split('\t')[0])
+    t.check('a name with a glyph written as {EE} is edited',
+            names.read(image, 'ui')[i] == names.read(rom, 'ui')[i] + 's')
+    new, old_names = names.read(image, 'people'), names.read(rom, 'people')
+    t.check('one recruit name is changed, the other 724 are not',
+            len(new) == 725 and new[310] == 'Hanako'
+            and new[:310] + new[311:] == old_names[:310] + old_names[311:])
     was = mapdata.read_map(rom, 5)
     got = mapdata.read_map(image, 5)
     t.check('map 5 is replaced in its own record',
@@ -165,6 +181,16 @@ t.check('a change of the same size is seen, and its undoing',
 code, out = run('restore', 'maps/005/clip0.tsv')
 t.check('restore brings a file back',
         code == 0 and os.path.exists(at('maps/005/clip0.tsv')), out)
+
+# a workspace made before people.tsv was extracted
+kept = lines('names/people.tsv')
+for path in (at('names/people.tsv'), at('.ffta/original/names/people.tsv')):
+    os.remove(path)
+found = seen.status()
+t.check('a workspace without people.tsv is given it, unedited',
+        os.path.isfile(at('names/people.tsv'))
+        and not any('names/people.tsv' in v for v in found.values()), found)
+save('names/people.tsv', kept)
 
 # invalid data: every bad file is named, and the last build is left alone
 before = built()

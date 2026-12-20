@@ -29,7 +29,7 @@ String-pointer tables (3,220 strings, dumped to `assets/text/`):
 |---|---|---|
 | `0x085567F0` | 767 | UI strings |
 | `0x08526680` | 753 | unit / monster names |
-| `0x085680DC` | 725 | character names |
+| `0x085680DC` | 725 | random names of units who join: 0..309 race below 4 or 5, 310..499 Viera, 500..724 race above 5 (`080C9E00`, read in the code); a save keeps the index |
 | `0x0855A64C` | 512 | mission names |
 | `0x08565F14` | 128 | clan names |
 | `0x085516D0` | 107 | internal ids (`CRN_NONE`, `CRN_DEF`) |

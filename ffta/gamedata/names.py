@@ -1,14 +1,16 @@
 """The name tables as spreadsheets: ui.tsv (abilities, menus), units.tsv
-(jobs, items) and characters.tsv (special units).  Columns id, text.
+(jobs, items), characters.tsv (special units) and people.tsv (the random
+names of units who join the clan).  Columns id, text.
 
 Only a text that differs from the ROM is written.  Rows of ui.tsv past the end
 or units.tsv add names: the table then moves to free space.  characters.tsv
-has a fixed number of rows.
+and people.tsv have a fixed number of rows.
 
     names.dump(rom, folder)      names.apply(builder, folder)
 """
 import csv
 import os
+import re
 import struct
 
 from ffta.core.build import B
@@ -16,17 +18,23 @@ from ffta.core.literals import pointers_to
 from ffta.strings import textcodec as tc
 from ffta.strings.text import decode, pointer_table
 
-TABLES = {'ui': 0x085567F0, 'units': 0x08526680, 'characters': 0x085516D0}
+TABLES = {'ui': 0x085567F0, 'units': 0x08526680, 'characters': 0x085516D0,
+          'people': 0x085680DC}
 GROWS = ('ui', 'units')
 # pointers into the middle of a table: (literal, index it points at)
 INSIDE = {'units': [(0x08035524, 406)]}
-CHARACTERS = 107
+# tables with a fixed number of rows: once a name is changed the strings are
+# out of address order, so the end cannot be found from the pointers
+COUNTS = {'characters': 107, 'people': 725}
+# the game picks a recruit's name from one of these runs of people.tsv, by race
+# (func_080C9E00): (first id, key); race 4 is the second, above 5 the third
+PEOPLE_GROUPS = ((0, 'men'), (310, 'viera'), (500, 'monsters'))
 
 
 def _pointers(rom, table):
     at = TABLES[table]
-    if table == 'characters':
-        return list(struct.unpack_from('<%dI' % CHARACTERS, rom, at - B))
+    if table in COUNTS:
+        return list(struct.unpack_from('<%dI' % COUNTS[table], rom, at - B))
     return pointer_table(rom, at)
 
 
@@ -34,9 +42,9 @@ def read(rom, table):
     return [decode(rom, p) for p in _pointers(rom, table)]
 
 
-def dump(rom, outdir):
+def dump(rom, outdir, tables=TABLES):
     os.makedirs(outdir, exist_ok=True)
-    for table in TABLES:
+    for table in tables:
         with open(os.path.join(outdir, table + '.tsv'), 'w', encoding='utf-8',
                   newline='\n') as f:
             f.write('id\ttext\n')
@@ -44,8 +52,17 @@ def dump(rom, outdir):
                 f.write('%d\t%s\n' % (i, text))
 
 
+def encode(text):
+    """The bytes of a name as dump() writes it."""
+    # dump() writes a glyph it has no character for as its bytes, {EE} or
+    # {81:03}; the codec spells the same glyphs {bank:code}
+    text = re.sub(r'\{([0-9A-Fa-f]{2})\}', r'{00:\1}', text)
+    text = re.sub(r'\{81:([0-9A-Fa-f]{2})\}', r'{01:\1}', text)
+    return tc.loads(text + '@0')
+
+
 def _string(builder, text):
-    return builder.alloc(tc.loads(text + '@0'))
+    return builder.alloc(encode(text))
 
 
 def _grow(builder, table, texts):

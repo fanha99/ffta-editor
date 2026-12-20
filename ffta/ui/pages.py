@@ -11,9 +11,10 @@ import tempfile
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
-                               QPlainTextEdit, QPushButton, QVBoxLayout,
-                               QWidget)
+                               QLineEdit, QPlainTextEdit, QPushButton,
+                               QVBoxLayout, QWidget)
 
+from ffta.gamedata import names
 from ffta.gfx import portraits
 from ffta.strings import dialogue
 from ffta.strings import textcodec as tc
@@ -178,6 +179,134 @@ class Dialogue:
         shown = QPlainTextEdit(split(self.original[i]['text'])[0])
         shown.setReadOnly(True)
         column.addWidget(shown, 1)
+        return page
+
+
+class People:
+    """names/people.tsv: the random names of units who join the clan."""
+    name = 'people'
+    columns = ['text']
+
+    def __init__(self, workspace):
+        self.path = workspace.at('names/people.tsv')
+        original = os.path.join(workspace.original, 'names', 'people.tsv')
+        self.original = {i: {'text': v}
+                         for i, v in self._read(original)[1].items()}
+        self.load()
+
+    @staticmethod
+    def _read(path):
+        """(the file's lines, {id: name}, {id: line index})."""
+        with open(path, encoding='utf-8-sig', newline='') as f:
+            lines = f.read().split('\n')
+        texts, where = {}, {}
+        for n, line in enumerate(lines[1:], 1):
+            i, tab, text = line.rstrip('\r').partition('\t')
+            if tab and i.isdigit():
+                texts[int(i)], where[int(i)] = text, n
+        return lines, texts, where
+
+    def _stamp(self):
+        try:
+            s = os.stat(self.path)
+        except FileNotFoundError:
+            return None
+        return s.st_mtime_ns, s.st_size
+
+    def load(self):
+        self.stamp = self._stamp()
+        if self.stamp is None:              # a deleted file means "no change"
+            self.lines, self.texts, self.where = [], {}, {}
+        else:
+            self.lines, self.texts, self.where = self._read(self.path)
+        self.rows = {i for i, v in self.texts.items()
+                     if v != self.original.get(i, {}).get('text')}
+
+    def reload_if_changed(self):
+        if self._stamp() == self.stamp:
+            return False
+        self.load()
+        return True
+
+    def ids(self):
+        return list(self.original)
+
+    def get(self, i, column='text'):
+        if i in self.texts:
+            return self.texts[i]
+        return self.original.get(i, {}).get('text', '')
+
+    def changed(self, i, column='text'):
+        return self.get(i) != self.original.get(i, {}).get('text')
+
+    def modified(self, i):
+        return self.changed(i)
+
+    def check(self, column, text):
+        if not text.strip() or set(text) & set('\t\r\n@'):
+            raise ValueError('a name is one line of text, without @')
+        try:
+            names.encode(text)
+        except tc.TextError as e:
+            raise ValueError(e)
+        return text
+
+    def set(self, i, column, text):
+        self.reload_if_changed()
+        if text == self.get(i):
+            return
+        if text != self.original[i]['text']:
+            self.check(column, text)
+        if i not in self.where:
+            raise ValueError('name %s is not in people.tsv' % i)
+        n = self.where[i]
+        end = '\r' if self.lines[n].endswith('\r') else ''
+        self.lines[n] = '%d\t%s%s' % (i, text, end)
+        temp = self.path + '.tmp'
+        with open(temp, 'w', encoding='utf-8', newline='') as f:
+            f.write('\n'.join(self.lines))
+        os.replace(temp, self.path)
+        self.texts[i] = text
+        self.rows.discard(i)
+        if self.changed(i):
+            self.rows.add(i)
+        self.stamp = self._stamp()
+
+    def id_at_line(self, line):
+        return next((i for i, n in self.where.items() if n == line - 1), None)
+
+    # ---- the list and the form ----------------------------------------------
+    @staticmethod
+    def group(i):
+        return [key for first, key in names.PEOPLE_GROUPS if i >= first][-1]
+
+    def label(self, i):
+        return '%3d  %s' % (i, self.get(i))
+
+    def searched(self, i):
+        return self.label(i)
+
+    def icon(self, i):
+        return QIcon()
+
+    def form(self, window, i):
+        tr = window.tr_
+        page = QWidget()
+        column = QVBoxLayout(page)
+        column.addWidget(_heading(self.get(i) + (
+            '   ● ' + tr('modified') if self.changed(i) else '')))
+        column.addWidget(_note(tr('people_' + self.group(i))))
+        box = QLineEdit(self.get(i))
+        box.setMaximumWidth(240)
+        box.editingFinished.connect(lambda: window.commit('text', box.text()))
+        if self.changed(i):
+            box.setStyleSheet('background: #ffe9c7; color: black')
+        window.editors['text'] = box
+        column.addWidget(box)
+        column.addWidget(QLabel('%s: %s' % (tr('original'),
+                                            self.original[i]['text'])))
+        column.addWidget(_note(tr('people_help')))
+        column.addStretch()
         return page
 
 

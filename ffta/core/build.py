@@ -75,8 +75,9 @@ CODE_END = 0x08200000
 # code words that find the tables and archives the tools read and write: a
 # modded image can be worked on only where all still hold the shipped address
 FOUND_BY = {
-    # names: abilities and menus, jobs and items, characters
+    # names: abilities and menus, jobs and items, characters, recruits
     0x08009028: 0x085567F0, 0x08018DA4: 0x08526680, 0x08009A08: 0x085516D0,
+    0x080C9ED0: 0x085680DC,
     # encounters, maps
     0x08009F28: ENCOUNTERS, 0x0801A058: MAPS,
     # stats: jobs, abilities, items, missions, specials, recruits, clan levels,

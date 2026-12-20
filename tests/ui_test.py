@@ -183,6 +183,39 @@ def quests(qt, window, ws, errors):
             not os.path.exists(page.path) and not any(ws.status().values()))
 
 
+def people_page(qt, window, ws, errors):
+    """The random names of units who join the clan."""
+    window.load(ws.path)
+    window.show_table('people')
+    page = window.tables['people']
+    t.check('725 names, under three headings', len(page.ids()) == 725
+            and window.list.count() == 728 and window.current == 0
+            and not any(ws.status().values()))
+
+    def type_in(text):
+        box = window.editors['text']
+        box.selectAll()
+        box.insert(text)
+        window.flush()
+
+    first = page.get(0)
+    type_in('Minh')
+    t.check('a typed name is stored', page.get(0) == 'Minh'
+            and ws.status()['modified'] == ['names/people.tsv']
+            and 'Minh' in window.list.currentItem().text())
+    type_in('a@b')
+    t.check('a name the game cannot hold is refused', page.get(0) == 'Minh')
+    window.undo.undo()
+    t.check('undo restores it, byte for byte', page.get(0) == first
+            and not any(ws.status().values()), ws.status())
+    window.search.setText(page.get(310))
+    shown = [window.list.item(k).data(Qt.UserRole)
+             for k in range(window.list.count())
+             if not window.list.item(k).isHidden()]
+    t.check('a name can be searched for', 310 in shown and 0 not in shown)
+    window.search.clear()
+
+
 def law_page(qt, window, ws, errors):
     """The three law pages, which write three files under laws/."""
     window.load(ws.path)
@@ -984,6 +1017,10 @@ def basics(qt, window, ws, errors):
     window.show_problems(error)
     rows = [window.problems.item(k) for k in range(window.problems.count())]
     row = next((x for x in rows if 'line 6' in x.text()), None)
+    window.copy_problems()
+    t.check('the problems can be copied',
+            QApplication.clipboard().text().split('\n')
+            == [x.text() for x in rows], QApplication.clipboard().text())
     window.show_table('items')
     if row:
         window.go_to(row)
@@ -1095,7 +1132,7 @@ def toolbar(qt, window, ws, errors):
 # the parts, each able to run by itself
 PARTS = {
     'main': (basics, toolbar),
-    'records': (new_units, more_records, law_page, ai_page, world_page),
+    'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
     'quests': (quests, scene_page),
     'maps': (shipped_page, maps_page, media_page, job_pictures),
 }
