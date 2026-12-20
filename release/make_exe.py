@@ -35,10 +35,9 @@ def main():
         raise SystemExit('%s is missing: pip install -r requirements-ui.txt '
                          'pyinstaller' % e.name)
     subprocess.run(
-        [sys.executable, '-m', 'PyInstaller', '--onefile', '--windowed',
-         '--noconfirm', '--clean', '--log-level', 'WARN', '--name', NAME,
-         '--paths', ROOT, '--distpath', OUT, '--workpath', WORK,
-         '--specpath', WORK, os.path.join(HERE, 'entry.py')],
+        [sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean',
+         '--log-level', 'WARN', '--distpath', OUT, '--workpath', WORK,
+         os.path.join(HERE, 'editor.spec')],
         cwd=ROOT, check=True)
     exe = os.path.join(OUT, NAME + '.exe')
 
