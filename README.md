@@ -1,381 +1,109 @@
-# FFTA-MOD
-
-Tooling to extract and (eventually) rebuild the data of **Final Fantasy Tactics
-Advance** (GBA), aimed at authoring a new campaign on the game's own maps and
-art.
-
-Everything here is written from documented facts about the ROM's formats. It
-reads a ROM you supply; no game data is included.
-
-[`docs/status.md`](docs/status.md) lists what is done and what is not.
-
-## Requirements
-
-- Python 3.8+ - **standard library only** for extraction (the PNG writer is
-  ours; Pillow is not needed)
-- A Final Fantasy Tactics Advance (USA) ROM you dumped yourself, SHA-1
-  `4ac05441f4de70a4ec3dd932116346c61b8783d9` (16 MiB, `AFXE`, version 0),
-  copied to `rom/Final Fantasy Tactics Advance (USA).gba`. The workspace, the
-  campaign builder, the demos and the tests read it there (`FFTA_ROM` or
-  `--rom PATH` name another); the other tools take its path as an argument
-
-Every address in this repo was derived against that exact image. Against any
-other revision the offsets point at the wrong bytes, so `extract_all.py` checks
-the hash first and refuses to continue.
-
-`capstone` is needed only for `research/disasm.py`, which is for further
-reverse-engineering, not for extraction.
-
-## Open FFTA Editor (the window)
-
-In a terminal in the repository folder (here `E:\FFTA-MOD`):
-
-```sh
-pip install -r requirements-ui.txt     # once
-python -m ffta.ui                      # opens the last workspace used
-```
-
-The first time, press **New workspace** (*Tạo workspace*) and choose an empty
-folder; the ROM is read from `rom/`. `python -m ffta.ui projects/MyMod` opens a
-folder directly. To edit on top of someone's mod, press **New from modded ROM**
-([limits](docs/workspace.md#on-top-of-a-mod)). A ROM built by a workspace
-[opens again](docs/workspace.md#opening-a-built-rom).
-
-It edits jobs, abilities, items, special units, missions, dialogue and portraits,
-in English or Vietnamese: edit, check, play test, export a patch, save a
-`.fftamod`. **New missions** (*Nhiệm vụ mới*) adds pub battles and dispatches:
-each starts as a copy of a shipped one; place enemies and start tiles by
-clicking the map, and choose how the battle ends. **Laws**, **Law calendar** and **Penalties** (*Luật*, *Lịch luật*, *Án phạt*) edit what
-each law forbids and its penalty, the seven 20-day calendars and the four
-penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
-lines of dialogue and characters placed and moved, as a list of steps; a battle
-takes one under “Opening scene”. **AI** edits the rule each effect is judged by. **World map**
-(*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map
-or makes one from a picture, and paints heights and terrain flags. **Screens**, **World map pictures**,
-**Unit sprites**, **Spell tiles** and **Songs** each show their files and replace one with a file
-of yours. The window writes to the workspace's files; drawing is done in your own
-editor, and what has no page is edited in the files.
-
-## Build the editor as an .exe
-
-```sh
-pip install -r requirements-ui.txt pyinstaller
-python release/make_exe.py             # build/exe/FFTA Editor.exe and FFTA-Editor.zip
-```
-
-One Windows program that needs no Python; the zip adds
-[a note for its user](release/README.txt). It holds no game data: the user picks
-their own ROM, and puts mGBA in `thirdparty/mGBA/` beside the exe for play test.
-With a ROM in `rom/`, the build runs the new exe once: workspace, every page,
-export.
-
-## Layout
-
-Run everything from the repository root; a module runs as
-`python -m ffta.<folder>.<name>`.
-
-| Folder | Holds |
-|---|---|
-| `ffta/core/` | ROM building, patches, containers, compression |
-| `ffta/strings/` | game text, dialogue, font |
-| `ffta/field/` | maps and terrain |
-| `ffta/battle/` | encounters, new missions, laws, AI |
-| `ffta/scene/` | cutscene scripts, story flags |
-| `ffta/gamedata/` | jobs, abilities, items, missions, world map tables |
-| `ffta/gfx/` | pictures, portraits, sprites, spell graphics |
-| `ffta/sound/` | music and samples |
-| `ffta/` | `campaign.py`, `savefile.py`, `extract_all.py` |
-| `research/` | probes and reverse-engineering scripts |
-| `release/` | the build of the editor's `.exe` |
-| `demo/`, `tests/`, `docs/` | test content, test suites, notes |
-
-## Run it
-
-```sh
-python -m ffta.extract_all "path/to/Final Fantasy Tactics Advance (USA).gba"
-```
-
-Each stage prints what it produced and compares against the figures from our
-known-good run, so you can tell immediately whether you got the same thing.
-
-Tests live in `tests/`; `ffta/` never imports from them. One line per suite:
-
-```sh
-python tests/test.py all           # round trips and checks
-python tests/test.py all --boot    # also boots images in mGBA
-```
-
-For the write side:
-
-```sh
-python tests/selftest.py "path/to/Final Fantasy Tactics Advance (USA).gba"
-```
-
-That makes real edits, emits both patch formats, and re-reads the modified ROM
-with the same readers. It never writes to your ROM, and it does not run the
-game.
-
-To edit dialogue, scripts and data, dump, change, apply:
-
-```sh
-python -m ffta.strings.dialogue  dump "path/to/rom.gba" assets/text/dialogue.txt
-python -m ffta.scene.scriptasm "path/to/rom.gba" dump
-python -m ffta.scene.scriptasm "path/to/rom.gba" apply --rom-out build/script.gba
-python -m ffta.sound.tracks    "path/to/rom.gba"
-python -m ffta.gamedata.stats     "path/to/rom.gba" dump  assets/stats
-python -m ffta.gamedata.stats     "path/to/rom.gba" apply assets/stats build/mod.gba
-python -m ffta.battle.ai        "path/to/rom.gba" dump  assets/ai
-python -m ffta.battle.ai        "path/to/rom.gba" apply assets/ai build/mod.gba
-python -m ffta.gfx.spells    dump  "path/to/rom.gba" assets/spells
-python -m ffta.gfx.spells    apply "path/to/rom.gba" assets/spells build/mod.gba
-python -m ffta.sound.midisong  "path/to/rom.gba" export 24 build/song.mid
-python -m ffta.sound.midisong  "path/to/rom.gba" import build/song.mid 24 build/mod.gba --sample 0=voice.wav
-python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
-```
-
-`stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
-rewards and clan skill gifts. A row past the last one with a `copy` column adds a job,
-ability or item. `ai.py` changes when the computer picks an ability
-for one of its effects; `spells.py` recolours spell animations and redraws their tiles (which animation
-an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
-generic battles as `[battle entry:line]`; a new battle's entry has none until
-you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
-Shop, pub, law, item and ability text is under `[table N:M]` and `[fixed N:M]`.
-
-`tests/text_roundtrip.py` and `tests/script_roundtrip.py` prove the text and
-script codecs rebuild the ROM byte for byte. `docs/code-map.md` lists which game
-routine handles what.
-
-### A mod as one folder
-
-```sh
-python -m ffta.workspace create projects/MyMod
-# edit any file with any program
-python -m ffta.workspace status projects/MyMod
-python -m ffta.modreport their.gba -o report.txt      # what a mod changes (--full, --asm)
-python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
-```
-
-Layout and rules: [docs/workspace.md](docs/workspace.md).
-
-### Editing portraits
-
-```sh
-python -m ffta.gfx.portraits export "rom.gba" mypics      # indexed PNGs
-python -m ffta.gfx.portraits import "rom.gba" mypics out.gba
-```
-
-Keep the exported palette to edit colour numbers, or use any colours and get a
-new palette ([graphics](docs/formats/graphics.md#own-palettes)). The same goes
-for unit sprite PNGs.
-
-### New unit sprites
-
-```sh
-python -m ffta.gfx.spritewrite "rom.gba" export 88 goblin            # PNGs and frames.tsv
-python -m ffta.gfx.spritewrite "rom.gba" build 248 88 goblin out.gba
-```
-
-Redraw the pictures at any size up to 24 tiles, move them with `x y`, add or
-drop frames in `frames.tsv`; then give a job or special unit the new set
-(`stats.py`). In a campaign: `"sprites": [{"set": 248, "donor": 88,
-"dir": "goblin", "build": true}]`
-([graphics](docs/formats/graphics.md#writing-unit-sprites)).
-
-### Adding a battle mission
-
-```sh
-python -m ffta.battle.newbattle "rom.gba" battles.json out.gba     # or .bps, .ips
-```
-
-```json
-{"battles": [{
-  "name": "Night Raid",
-  "description": "A lone Goblin is loose@nin the streets of Cyril.",
-  "location": 2,
-  "mission": {"gil": 2000, "fee": 200},
-  "encounter": {"template": 298, "deploy": [[11, 6]],
-                "units": [{"copy": [32, 1], "level": 1, "x": 10, "y": 6}]}
-}]}
-```
-
-Only `name` is required. `template` (default 41) is the battle mission to copy;
-`mission` takes the columns of `missions.tsv`; `encounter` takes `template`,
-`map`, `objective` 0..3, `bgm`, `deploy`, `deploy_limit` and `units`
-(`copy` [encounter, index], `job`, `level`, `x`, `y`, `facing`, `id`). `location` is
-1..30. Other endings: `"survive": {"turns": 9}` wins after 9 turns (with `"unit": 2`,
-Marche's turns only); `"defeat": 40` wins when unit 40 falls, or with
-`{"unit": 40, "hp": 50}` drops below half HP; `"protect": 8` loses the mission
-when unit 8 falls. A unit becomes special unit n with the `id` key of its entry
-in `units` ([other endings](docs/formats/battles.md#other-endings)).
-[docs/guide.md](docs/guide.md) has the recipes and traps. To combine with other edits, name the spec as `new_battles` in a
-campaign (below) ([battles](docs/formats/battles.md#adding-a-battle)).
-
-### Building a campaign
-
-```sh
-python -m ffta.campaign campaign.json out.gba               # or .bps, .ips
-```
-
-```json
-{"stats": "stats", "laws": "laws", "worldmap": "world", "battles": "battles",
- "ai": "ai", "spells": "spells",
- "dialogue": "dialogue.txt", "scripts": "cutscenes.txt",
- "portraits": "portraits", "screens": "screens", "redrawn_screens": "title",
- "maps": ["mymap"], "encounter_maps": {"30": 163},
- "new_battles": "battles.json"}
-```
-
-Each value is what that tool's `apply` or `import` reads, relative to the JSON
-file; every key is optional. `maps` are `mapdata.py` directories and become ids
-163 onwards. The build stops if two steps change the same byte, and lists
-battles whose script names a unit their encounter lacks
-(`python -m ffta.battle.actors rom.gba out.gba` does that for any built ROM).
-
-### Music
-
-```sh
-python -m ffta.sound.midisong "rom.gba" voices 24               # instruments of a song
-python -m ffta.sound.midisong "rom.gba" import tune.mid 24 out.gba
-```
-
-Slots 0..49 are music; script `bgm` takes the slot number.
-
-### A save further into the story
-
-```sh
-python -m ffta.savefile set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
-python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
-```
-
-### A test scene of your own
-
-```sh
-python demo/make.py build/demo/demo.gba               # or .bps
-python demo/quest.py build/quest/quest.ips            # a two-part quest, see its docstring
-python demo/quest_mod.py                              # the same quest as a .fftamod
-```
-
-New Game goes straight to a new garden map, where two new characters (Bip and
-Na) talk. The pictures are written to `build/demo/art` on the first run; edit or
-replace them (same sizes) and run again.
-
-### Writing content that is longer than the original
-
-```sh
-python -m ffta.strings.dialogue  dump  "path/to/rom.gba" assets/text/dialogue.txt
-#   edit any line to any length
-python -m ffta.strings.dialogue  apply "path/to/rom.gba" assets/text/dialogue.txt \
-       build/mod.gba
-
-python -m ffta.scene.scriptasm "path/to/rom.gba" dump  -o assets/scripts/cutscenes.txt
-#   add instructions anywhere; jumps are written as @labels
-python -m ffta.scene.scriptasm "path/to/rom.gba" apply -i assets/scripts/cutscenes.txt \
-       --rom-out build/mod.gba
-```
-
-Each tool decides whether the edit fits in place or the archive must move. A
-jump typed as a number makes `scriptasm` refuse an insertion in the middle of
-that extent.
-
-To boot test, you need the mGBA libretro core in `thirdparty/mGBA/libretro/`
-(`thirdparty/README.md`); set `RECOMP` to use gba-recomp instead:
-
-```sh
-python -m research.make_mod  "path/to/rom.gba" OUTDIR
-python tests/boot_test.py "path/to/rom.gba" OUTDIR --demo --sav "path/to/rom.sav" --recomp ffta/core/mgba.py
-```
-
-`make_mod.py` writes one `.gba` per mechanism, including deliberately broken
-controls. Read the note in `boot_test.py` on what a matching hash means.
-
-## What you get
-
-| Path | Contents |
-|---|---|
-| `assets/maps/` | 162 battle maps rendered to PNG, correct palettes |
-| `assets/terrain/` | 162 gameplay grids as JSON - 16x16 cells of height + flags |
-| `assets/tiles/` | 162 tilesets |
-| `assets/palettes/` | 162 palette sets, BGR555 converted to RGB |
-| `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
-| `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
-| `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
-| `assets/scripts/` | the cutscene scripts disassembled, dialogue resolved to bank and index |
-| `assets/portraits/` | 103 character portraits, 8bpp, 48x56 to 64x104, all in colour |
-| `assets/sprites/` | 248 unit battle sprite sets, 34,714 frames, as contact sheets |
-| `assets/audio/` | 285 MP2K samples as WAV, and an index of all 454 songs |
-| `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
-
-`docs/related-work.md` covers the other projects in this space - the matching
-decompilation we read for facts, the recompiler we test with, the PC port that
-already exists, and the public wiki - with what each one does and does not
-cover, and the licence position on each, in topic files under
-`docs/related-work/`.
-
-`docs/formats.md` indexes the notes in `docs/formats/`, which document every format, with the address and the function in
-the ROM each fact came from.
-
-## The individual tools
-
-| Script | Purpose |
-|---|---|
-| `ffta/core/ffta_lzss.py` | FFTA's own LZSS codec (tile graphics, compressed messages) |
-| `ffta/core/lz77.py` | BIOS LZ77 (palettes, map streams, 783 blobs) |
-| `ffta/field/terrain.py` | the 16x16 gameplay grid |
-| `ffta/field/mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
-| `ffta/field/picmap.py` | **write side** - 512x512 pictures of ground and things, with heights, to a map directory |
-| `ffta/field/tmx.py` | **write side** - a map directory's layers to a Tiled map and back; `export MAPDIR OUT`, `import OUT/map.tmx MAPDIR`; [how to edit](docs/tiled.md) |
-| `ffta/field/bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
-| `ffta/field/render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
-| `ffta/strings/text.py` | character encoding and the string-pointer tables |
-| `ffta/strings/messages.py` | the dialogue archives |
-| `ffta/strings/textbanks.py` | the message banks outside the archives: read and relocate |
-| `ffta/battle/encounters.py` | encounter records and unit placement |
-| `ffta/scene/script_vm.py` | both script opcode tables and a script disassembler |
-| `ffta/scene/cutscenes.py` | the cutscene script archive, event directory and dialogue opcode |
-| `ffta/core/find_callers.py` | every call site of a ROM function, and the index it passes |
-| `research/find_text.py` | scans the whole ROM for string tables |
-| `research/disasm.py` | Thumb disassembly, for the parts no decompilation covers |
-| `ffta/core/build.py` | **write side** - edit the data, relocate, repoint, emit a patch |
-| `ffta/campaign.py` | **write side** - every tool's edits in one build |
-| `ffta/battle/actors.py` | battles whose script names a unit the encounter lacks |
-| `ffta/core/patch.py` | **write side** - IPS and BPS writers, each with an applier |
-| `tests/selftest.py` | **write side** - edits a ROM, patches it, reads the result back |
-| `research/make_mod.py` | **write side** - emits `.gba` variants, one per mechanism, plus controls |
-| `tests/boot_test.py` | **write side** - boots them all headlessly and diffs against the original |
-| `ffta/core/ppm2png.py` | converts a `recomp frames` capture to PNG |
-| `ffta/strings/font.py` | renders the 3,175 glyph bitmaps, which is how the glyphs got names |
-| `ffta/core/arcfmt.py` | the two archive containers, their self-checks, and the 'A7' codec |
-| `ffta/gfx/portraits.py` | the 103 character portraits: tiles at `0x083E105C`, OAM frames at `0x08417F88` |
-| `ffta/gfx/sprites.py` | the 248 unit battle sprite sets: tiles at `0x0869B89C`, OAM at `0x08852E7C` |
-| `ffta/gamedata/specials.py` | the special-unit table (read; `stats.py` writes it) |
-| `ffta/sound/midisong.py` | **write side** - a MIDI file into a song slot, with the game's instruments |
-| `ffta/gfx/spritewrite.py` | **write side** - unit sprite pixels as PNG; a new set in one of 11 empty slots (`clone` keeps every pose) |
-| `ffta/sound/audio.py` | MP2K: the song table at `0x0814BB48`, its voice groups, and the PCM samples |
-| `ffta/sound/tracks.py` | MP2K track events of any song (read only) |
-| `ffta/strings/textcodec.py` | **write side** - text to bytes and back, the inverse of the reader |
-| `ffta/strings/dialogue.py` | **write side** - exports every message to one editable file |
-| `tests/text_roundtrip.py` | **write side** - proves the codec over the whole corpus |
-| `ffta/scene/scriptasm.py` | **write side** - cutscene scripts to text and back; `dump`, `check`, `apply` |
-| `tests/script_roundtrip.py` | **write side** - proves the assembler over every extent |
-| `ffta/strings/dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
-| `ffta/core/literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
-| `ffta/battle/ai.py` | the AI's rule, dice rolls and status tests per effect; `dump` / `apply` |
-| `ffta/gfx/spells.py` | spell animations, their palettes and tiles; `dump` / `apply` |
-| `ffta/battle/laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
-| `ffta/gamedata/worldmap.py` | world map tables; `dump` / `apply` |
-| `ffta/battle/battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
-| `ffta/scene/flags.py` | where every story flag and variable is used |
-| `ffta/gfx/icons.py` | item and UI icons as PNG |
-| `ffta/gfx/screens_export.py`, `ffta/gfx/screens_import.py` | world map, title, menu and ending pictures as PNG, and back; `--remap` redraws a picture anew |
-| `research/probe_*.py`, `research/diag_bg.py` | diagnostic probes |
-
-## Provenance
-
-Formats were established by reading [`shubshub/fftadecomp`](https://github.com/shubshub/fftadecomp)
-and its toolkit for *facts* - addresses, struct layouts, stream grammars - and by
-disassembling the ROM directly where that project has no coverage (notably
-`func_0801F1A8`, `func_0801F2EC`, `func_0801F438`, which fall in an `.incbin`
-gap). **That repository carries no licence**, so none of its code is copied
-here; every codec and parser in `ffta/` is our own implementation. If you plan
-to redistribute work derived from it, ask its author for a licence first.
+# FFTA Editor
+
+[Tiếng Việt](#tiếng-việt) · [English](#english)
+
+## Tiếng Việt
+
+Công cụ sửa game **Final Fantasy Tactics Advance** (GBA) trên Windows: làm
+nhiệm vụ mới, sửa lời thoại, nhân vật, bản đồ, rồi xuất thành bản vá để chơi.
+Không kèm ROM hay dữ liệu game.
+
+### Cần có
+
+- Windows.
+- ROM **bản USA** do bạn tự dump, SHA-1
+  `4ac05441f4de70a4ec3dd932116346c61b8783d9`.
+- Muốn bấm "Chơi thử" thì cần [mGBA](https://mgba.io/downloads.html) bản
+  portable, giải nén vào `thirdparty\mGBA\` đặt cạnh file exe.
+
+### Bắt đầu
+
+1. Tải `FFTA-Editor.zip` ở trang
+   [Releases](https://github.com/fanha99/ffta-editor/releases) và giải nén.
+2. Chạy `FFTA Editor.exe` (mở hơi chậm vài giây). Windows có thể cảnh báo
+   "unrecognized app" vì file không được ký số.
+3. Bấm **Tạo workspace**, chọn file ROM, rồi chọn một thư mục trống.
+4. Sửa, bấm **Kiểm tra**, **Chơi thử**, rồi **Xuất patch**.
+
+ROM gốc không bao giờ bị ghi đè.
+
+### Sửa được gì
+
+- Nhiệm vụ: thêm trận đánh và nhiệm vụ phái quân mới, cảnh mở màn, cách thắng.
+- Trận đánh có sẵn, luật, lịch luật, án phạt, AI.
+- Job, kỹ năng, vật phẩm, unit đặc biệt, tên thành viên clan.
+- Lời thoại, chân dung, hình màn hình, sprite, hiệu ứng phép, nhạc.
+- Bản đồ: chép hoặc tạo từ ảnh, tô địa hình, mở bằng Tiled. Địa điểm trên bản
+  đồ thế giới.
+
+Vẽ hình và soạn nhạc làm bằng phần mềm của bạn, rồi thay file trong cửa sổ.
+
+### Chia sẻ mod
+
+Gửi file patch (`.bps` hoặc `.ips`) hoặc file `.fftamod` (chỉ chứa phần bạn đã
+sửa). Đừng chia sẻ ROM hay thư mục workspace vì chúng chứa dữ liệu game.
+
+### Lưu ý
+
+Đây là bản 0.1.0. Hầu hết chỉ mới được thử trên giả lập, chưa chơi trọn một
+campaign, và không phải trang nào cũng đã được thử trong game. Hãy giữ bản sao
+file save.
+
+## English
+
+A Windows editor for **Final Fantasy Tactics Advance** (GBA): make new
+missions, change dialogue, characters and maps, and export a patch to play.
+No ROM or game data is included.
+
+### You need
+
+- Windows.
+- The **USA** ROM you dumped yourself, SHA-1
+  `4ac05441f4de70a4ec3dd932116346c61b8783d9`.
+- For **Play test**, the portable build of
+  [mGBA](https://mgba.io/downloads.html), unpacked into `thirdparty\mGBA\` next
+  to the exe.
+
+### Start
+
+1. Download `FFTA-Editor.zip` from
+   [Releases](https://github.com/fanha99/ffta-editor/releases) and unpack it.
+2. Run `FFTA Editor.exe` (it takes a few seconds to open). Windows may warn
+   about an unrecognized app: the file is not signed.
+3. Press **New workspace**, pick the ROM, then an empty folder.
+4. Edit, **Check**, **Play test**, then **Export patch**.
+
+Your ROM is never written to.
+
+### What you can edit
+
+- Missions: new battles and dispatches, opening scenes, how a battle is won.
+- Shipped battles, laws, the law calendar, penalties, AI rules.
+- Jobs, abilities, items, special units, names of clan members.
+- Dialogue, portraits, screens, unit sprites, spell graphics, songs.
+- Maps: copy one or make one from a picture, paint terrain, open it in Tiled.
+  Places on the world map.
+
+Drawing and composing are done in your own programs; the window replaces files.
+
+### Sharing a mod
+
+Share the patch (`.bps` or `.ips`) or the `.fftamod` (only what you changed).
+Do not share a ROM or a workspace folder: they hold game data.
+
+### Note
+
+This is version 0.1.0. Most of it has only been tried in an emulator, no
+campaign-length playthrough has been made, and not every page has been checked
+in game. Keep a copy of your save.
+
+## For developers
+
+Running from source, command-line tools and ROM format notes are in
+[`docs/`](docs/tools.md).
+
+## Licence
+
+[MIT](LICENSE). The program includes Qt for Python
+([PySide6](https://pyside.org), LGPL-3.0). Final Fantasy Tactics Advance belongs
+to Square Enix; this project is not affiliated with them.

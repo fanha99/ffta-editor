@@ -15,7 +15,7 @@ State of the project: @docs/status.md
 | Which game routine does what | `docs/code-map.md` |
 | Boot-tested images and controls | `docs/boot-tests.md` |
 | Other projects, licences | `docs/related-work.md` |
-| How to use the tools | `README.md` |
+| How to use the tools, layout, building the `.exe` | `docs/tools.md` |
 
 ## Rules
 

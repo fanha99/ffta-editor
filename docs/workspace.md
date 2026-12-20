@@ -31,7 +31,7 @@ or the `.fftamod`).
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
 | `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`) | [graphics](formats/graphics.md#writing-unit-sprites) |
 | `music/NN.mid` | song slot NN; an imported song loops from its start | [audio](formats/audio.md) |
-| `new_battles.json` | new missions | `README.md` |
+| `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |
 
 `spells/animations.tsv`, `screens/preview/` and `screens/index.json` are for

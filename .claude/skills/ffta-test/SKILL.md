@@ -53,7 +53,7 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 - Boot tests run on the mGBA libretro core (`ffta/core/mgba.py`, the DLL in
   `thirdparty/mGBA/libretro/`), else gba-recomp. `RECOMP` overrides the choice.
 - `tests/boot_test.py` compares `make_mod.py` images against the original; it is
-  not a suite (see README).
+  not a suite (see docs/tools.md).
 
 ## Adding a suite
 

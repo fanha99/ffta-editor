@@ -1,4 +1,4 @@
-FFTA Editor
+FFTA Editor 0.1.0
 ===========
 
 Tiếng Việt

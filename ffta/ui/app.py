@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
     QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from ffta import modfile, workspace
+from ffta import __version__, modfile, workspace
 from ffta.battle import actors
 from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
@@ -341,7 +341,7 @@ class Window(QMainWindow):
 
     def title(self):
         name = ' — %s' % self.ws.mod.get('name', '') if self.ws else ''
-        self.setWindowTitle('FFTA Editor' + name)
+        self.setWindowTitle('FFTA Editor ' + __version__ + name)
 
     # ---- the workspace ------------------------------------------------------
     def load(self, path):

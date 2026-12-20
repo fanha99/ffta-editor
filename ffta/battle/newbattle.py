@@ -6,7 +6,7 @@
 The pub offers the mission, accepting it lists it in the location's menu, and
 choosing it there starts the battle.  Each battle takes a free mission record,
 a spare battle entry and a new encounter; nothing shipped is replaced.  The
-spec is documented in README.md, the chain in docs/formats/battles.md.
+spec is documented in docs/tools.md, the chain in docs/formats/battles.md.
 `dispatches` adds pub jobs that are not fought, e.g. handing in an item.
 A battle with `survive`, `defeat` or `protect` ends in other ways (endings.py).
 """

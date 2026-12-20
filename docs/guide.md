@@ -1,7 +1,7 @@
 # Making a map and a mission
 
 Recipes and traps. Formats are in [formats](formats.md), command options in the
-[README](../README.md).
+[tools](tools.md).
 
 ## The usual order
 
