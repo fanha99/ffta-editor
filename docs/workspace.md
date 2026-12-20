@@ -72,6 +72,15 @@ SHA-1 as `base_sha1`, and another image is refused.
   new content not seen in the game).
 - Maeson does not fit ([reading a modded image](formats/game-data.md#reading-a-modded-image)).
 
+## What a mod changes
+
+`python -m ffta.modreport MOD.gba [-o FILE] [--full] [--asm]` compares an image
+with the shipped ROM (about a minute): records by sheet, pictures, maps and music
+that differ, addresses in the code that changed, changed code by routine (named
+from [code-map](code-map.md)), blocks written over free space, and shipped data
+by block. It warns when the code reads a table the tools still look for at its
+old place. It says where code changed, not what the change does.
+
 ## Not covered
 
 - Removing a unit, adding dialogue lines by hand, removing an asset from the

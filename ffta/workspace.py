@@ -78,8 +78,17 @@ def _allow(rom):
         raise SystemExit(str(e))
 
 
-def _extract(rom, out):
-    """Write every editable asset of `rom` under `out`."""
+# the steps of _extract; each can run by itself
+STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
+         'battle tables', 'units', 'AI rules', 'spell colours', 'dialogue',
+         'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music')
+
+
+def _extract(rom, out, failed=None, only=None):
+    """Write every editable asset of `rom` under `out`.  With a list as
+    `failed`, a step that cannot read the image is noted there as
+    (label, why) instead of stopping the rest.  `only` names one step of
+    STEPS."""
     def sub(*parts):
         path = os.path.join(out, *parts)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -129,9 +138,16 @@ def _extract(rom, out):
             ('portraits', lambda: portraits.export(rom, folder('portraits'))),
             ('screens', lambda: screens_export.export(rom, folder('screens'))),
             ('maps', maps), ('unit sprites', unit_sprites), ('music', music)):
+        if only not in (None, label):
+            continue
         print('extracting %s' % label, flush=True)
-        with contextlib.redirect_stdout(io.StringIO()):
-            step()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                step()
+        except (Exception, SystemExit) as e:    # the tools exit on bad input
+            if failed is None:
+                raise
+            failed.append((label, str(e) or type(e).__name__))
 
 
 def _files(root):

@@ -137,6 +137,7 @@ routine handles what.
 python -m ffta.workspace create projects/MyMod
 # edit any file with any program
 python -m ffta.workspace status projects/MyMod
+python -m ffta.modreport their.gba -o report.txt      # what a mod changes (--full, --asm)
 python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips
 ```
 
