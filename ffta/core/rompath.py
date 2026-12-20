@@ -1,9 +1,14 @@
-"""Where the ROM is when no path is given: FFTA_ROM, else the copy in rom/."""
+"""Where the ROM is when no path is given: FFTA_ROM, else the copy in rom/.
+ROOT is the repository, or the folder of the program built from it."""
 import os
+import sys
 
 NAME = 'Final Fantasy Tactics Advance (USA).gba'
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))))
+if getattr(sys, 'frozen', False):       # an .exe unpacks itself elsewhere
+    ROOT = os.path.dirname(sys.executable)
+else:
+    ROOT = os.path.dirname(os.path.dirname(os.path.dirname(
+        os.path.abspath(__file__))))
 HERE = os.path.join(ROOT, 'rom', NAME)
 MISSING = 'copy it to rom/%s, or give --rom PATH' % NAME
 

@@ -44,16 +44,29 @@ It edits jobs, abilities, items, special units, missions, dialogue and portraits
 in English or Vietnamese: edit, check, play test, export a patch, save a
 `.fftamod`. **New missions** (*Nhiệm vụ mới*) adds pub battles and dispatches:
 each starts as a copy of a shipped one; place enemies and start tiles by
-clicking the map, and choose how the battle ends. **Laws** (*Luật*) edits what
+clicking the map, and choose how the battle ends. **Laws**, **Law calendar** and **Penalties** (*Luật*, *Lịch luật*, *Án phạt*) edit what
 each law forbids and its penalty, the seven 20-day calendars and the four
 penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
 lines of dialogue and characters placed and moved, as a list of steps; a battle
 takes one under “Opening scene”. **AI** edits the rule each effect is judged by. **World map**
 (*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map
-or makes one from a picture, and paints heights and terrain flags. **Pictures and music**
-(*File hình và nhạc*) shows screens, unit sprites, spell tiles and songs, and replaces a file
-with one of yours. The window writes to the workspace's files; drawing is done in your own
+or makes one from a picture, and paints heights and terrain flags. **Screens**, **World map pictures**,
+**Unit sprites**, **Spell tiles** and **Songs** each show their files and replace one with a file
+of yours. The window writes to the workspace's files; drawing is done in your own
 editor, and what has no page is edited in the files.
+
+## Build the editor as an .exe
+
+```sh
+pip install -r requirements-ui.txt pyinstaller
+python release/make_exe.py             # build/exe/FFTA Editor.exe and FFTA-Editor.zip
+```
+
+One Windows program that needs no Python; the zip adds
+[a note for its user](release/README.txt). It holds no game data: the user picks
+their own ROM, and puts mGBA in `thirdparty/mGBA/` beside the exe for play test.
+With a ROM in `rom/`, the build runs the new exe once: workspace, every page,
+export.
 
 ## Layout
 
@@ -72,6 +85,7 @@ Run everything from the repository root; a module runs as
 | `ffta/sound/` | music and samples |
 | `ffta/` | `campaign.py`, `savefile.py`, `extract_all.py` |
 | `research/` | probes and reverse-engineering scripts |
+| `release/` | the build of the editor's `.exe` |
 | `demo/`, `tests/`, `docs/` | test content, test suites, notes |
 
 ## Run it

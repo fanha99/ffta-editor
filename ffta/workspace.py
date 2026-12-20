@@ -34,7 +34,7 @@ import tempfile
 import zipfile
 
 from ffta import campaign, modfile
-from ffta.core.rompath import MISSING, default_rom
+from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.field import mapdata
@@ -44,7 +44,6 @@ from ffta.scene import scriptasm
 from ffta.sound import midisong
 from ffta.strings import dialogue
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FORMAT = 1
 
 # campaign key -> the folder or file of the workspace that feeds it
