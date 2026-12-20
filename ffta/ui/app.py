@@ -28,8 +28,10 @@ from ffta.ui.aipage import AiPage
 from ffta.ui.data import FILES, GROWS, Table, users
 from ffta.ui.i18n import words
 from ffta.ui.jobview import Looks
+from ffta.ui.lawdata import SECTIONS as LAWS
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
+from ffta.ui.mediadata import SECTIONS as MEDIA
 from ffta.ui.mediapage import MediaPage
 from ffta.ui.pages import Dialogue, Portraits
 from ffta.ui.questpage import QuestPage
@@ -41,10 +43,10 @@ from ffta.ui.worldpage import WorldPage
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
     ('story', ('dialogue', 'scenes', 'missions')),
-    ('battles', ('shipped', 'quests', 'laws', 'ai')),
+    ('battles', ('shipped', 'quests') + tuple(LAWS) + ('ai',)),
     ('characters', ('jobs', 'abilities', 'items', 'specials')),
     ('world', ('maps', 'worldmap')),
-    ('media', ('portraits', 'sprites')),
+    ('media', ('portraits',) + tuple(MEDIA)),
 )
 
 _STATS = ['hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance']
@@ -69,8 +71,8 @@ TABS = {
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
-PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests', 'laws',
-                        'scenes', 'ai', 'worldmap', 'maps', 'sprites', 'shipped')
+PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests',
+                        'scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 
 
@@ -339,10 +341,11 @@ class Window(QMainWindow):
             ws.need_original()
             tables = {name: Table(ws, name) for name in FILES}
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
-                          quests=QuestPage(ws), laws=LawsPage(ws),
+                          quests=QuestPage(ws),
                           ai=AiPage(ws), worldmap=WorldPage(ws),
-                          maps=MapsPage(ws), sprites=MediaPage(ws),
-                          shipped=ShippedPage(ws))
+                          maps=MapsPage(ws), shipped=ShippedPage(ws))
+            tables.update((s, MediaPage(ws, s)) for s in MEDIA)
+            tables.update((s, LawsPage(ws, s)) for s in LAWS)
             tables['scenes'] = ScenePage(ws, tables['quests'])
             for kind, strings in (('specials', 'characters'), ('jobs', 'units'),
                                   ('items', 'units'), ('abilities', 'ui')):
@@ -470,10 +473,12 @@ class Window(QMainWindow):
                 return
         found = re.search(r'(\w+)\.tsv line (\d+)', item.text())
         if found and found.group(1).startswith('law_'):
-            i = self.tables['laws'].id_at(found.group(1), int(found.group(2)))
-            if i is not None:
-                self.search.clear()
-                self.show_table('laws', i)
+            for name in LAWS:
+                i = self.tables[name].id_at(found.group(1),
+                                            int(found.group(2)))
+                if i is not None:
+                    self.search.clear()
+                    self.show_table(name, i)
         elif found and found.group(1).startswith('ai_'):
             i = self.tables['ai'].id_at(found.group(1), int(found.group(2)))
             if i is not None:
@@ -568,16 +573,17 @@ class Window(QMainWindow):
             button.setVisible(kind in shown)
         if not ids:             # only these two pages can be empty
             self.current, self.editors = None, {}
-            text = self.table.error or self.tr_('no_' + name)
+            text = self.table.error or self.tr_(
+                'no_media' if name in MEDIA else 'no_' + name)
             self.form.setWidget(QLabel(text, alignment=Qt.AlignCenter,
                                        wordWrap=True))
             self.count()
             return
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
-                     'quests': 0, 'laws': 0, 'scenes': 0,
+                     'quests': 0, 'scenes': 0,
                      'worldmap': 0,
-                     'sprites': ''}.get(name, 1)
+                     **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(self.shown.index(row))
         self.filter()

@@ -1,5 +1,5 @@
-"""The Art and music page: look at a picture or a song, put another file in its
-place."""
+"""The pages of art and music files (mediadata.SECTIONS): look at a picture or a
+song, put another file in its place."""
 from PySide6.QtCore import QUrl, Qt
 from PySide6.QtGui import QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (QFileDialog, QGridLayout, QHBoxLayout, QLabel,

@@ -179,12 +179,14 @@ def quests(qt, window, ws, errors):
 
 
 def law_page(qt, window, ws, errors):
-    """The Laws page, which writes three files under laws/."""
+    """The three law pages, which write three files under laws/."""
     window.load(ws.path)
-    window.show_table('laws')
-    page = window.tables['laws']
-    t.check('the calendar, the penalties and the laws are listed',
-            window.list.count() == 7 + 4 + 85 and window.current == 'set 0')
+    page, sets, fines = (window.tables[n]
+                         for n in ('laws', 'lawsets', 'fines'))
+    t.check('the laws, the calendar and the penalties have a page each',
+            (len(page.ids()), len(sets.ids()), len(fines.ids()))
+            == (85, 7, 4))
+    window.show_table('lawsets')
     t.check('nothing is edited by looking', not any(ws.status().values()))
 
     def pick(name, value):
@@ -198,7 +200,7 @@ def law_page(qt, window, ws, errors):
     dumped = {n: read(n) for n in ('law_sets', 'law_table', 'law_fines')}
     pick('day1', 5)
     t.check('a day of the calendar gets another law',
-            page.get('set 0', 'day1') == '5'
+            sets.get('set 0', 'day1') == '5'
             and ws.status()['modified'] == ['laws/law_sets.tsv']
             and '\u25cf' in window.list.currentItem().text())
     window.undo.undo()
@@ -232,11 +234,11 @@ def law_page(qt, window, ws, errors):
             or page.get(sold, 'antilaw_card') == '1')
     window.restore_row()
 
-    window.show_table('laws', 'fine 2')
-    before = page.get('fine 2', 'items').split()
+    window.show_table('fines', 'fine 2')
+    before = fines.get('fine 2', 'items').split()
     pick('item0', 364)
-    t.check('a penalty item is swapped', page.get('fine 2', 'items').split()
-            == ['364'] + before[1:], page.get('fine 2', 'items'))
+    t.check('a penalty item is swapped', fines.get('fine 2', 'items').split()
+            == ['364'] + before[1:], fines.get('fine 2', 'items'))
     window.commit('cards_taken', '12')
     found = window.checked()
     t.check('penalties and calendar build', not found
@@ -674,15 +676,20 @@ def maps_page(qt, window, ws, errors):
 
 
 def media_page(qt, window, ws, errors):
-    """The Art and music page, which replaces files."""
+    """The pages of art and music files, which replace files."""
     window.load(ws.path)
-    window.show_table('sprites')
-    page = window.tables['sprites']
+    window.show_table('screens')
+    page = window.tables['screens']
     screen = next(i for i in page.ids() if i.startswith('screens/title/'))
-    window.show_table('sprites', screen)
-    t.check('pictures and songs are listed and nothing is edited by looking',
-            window.current == screen and 'music/00.mid' in page.files
-            and 'sprites/000' in page.files and not any(ws.status().values()))
+    window.show_table('screens', screen)
+    songs, units, world = (window.tables[n]
+                           for n in ('songs', 'sprites', 'worldart'))
+    t.check('each kind has its own page and nothing is edited by looking',
+            window.current == screen and 'music/00.mid' in songs.files
+            and 'sprites/000' in units.files and 'sprites/000' not in page.files
+            and 'screens/worldmap/background.png' in world.files
+            and window.tables['spells'].files
+            and not any(ws.status().values()))
 
     def other(name, change):
         picture = QImage(ws.at(screen))
@@ -699,8 +706,8 @@ def media_page(qt, window, ws, errors):
     t.check('a picture is put in its place and marked',
             ws.status()['modified'] == [screen]
             and '\u25cf' in window.list.currentItem().text())
-    window.show_table('sprites', 'music/00.mid')
-    page.replace(window, 'music/00.mid', ws.at('music/02.mid'))
+    window.show_table('songs', 'music/00.mid')
+    songs.replace(window, 'music/00.mid', ws.at('music/02.mid'))
     t.check('so is a song', 'music/00.mid' in ws.status()['modified'])
     t.check('and they build', not window.checked())
     window.restore_row()

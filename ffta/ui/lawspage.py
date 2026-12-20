@@ -1,4 +1,4 @@
-"""The Laws page: the laws, the calendar and the yellow-card penalties."""
+"""The pages of the laws, the calendar and the yellow-card penalties."""
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout,
@@ -19,8 +19,8 @@ NUMBER = (5, 12, 13, 14)        # p1 is a percentage or an amount
 class LawsPage(lawdata.Laws):
     tr_ = staticmethod(words('en'))     # the window sets its own
 
-    def __init__(self, workspace):
-        super().__init__(workspace)
+    def __init__(self, workspace, section):
+        super().__init__(workspace, section)
         rom = workspace.rom
         ui = laws.strings(rom, laws.UI_NAMES)
         sets = max(rom[laws.JOB - laws.B + laws.JOB_STRIDE * j + 0x10]

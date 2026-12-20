@@ -5,6 +5,14 @@ import os
 import struct
 
 SCREENS = ('title', 'menu', 'opening', 'ending', 'worldmap')
+# a page of the window -> the kinds it lists; each kind has its own format
+SECTIONS = {
+    'screens': tuple('screens_' + f for f in SCREENS if f != 'worldmap'),
+    'worldart': ('screens_worldmap',),
+    'sprites': ('sprite',),
+    'spells': ('spell',),
+    'songs': ('song',),
+}
 
 
 def size_of(data):
@@ -31,12 +39,11 @@ class _Original:
 
 
 class Media:
-    name = 'sprites'
     error = None
     fields = {}
 
-    def __init__(self, workspace):
-        self.workspace = workspace
+    def __init__(self, workspace, section):
+        self.name, self.workspace = section, workspace
         self.files, self.kinds = {}, {}     # entry -> its files, its kind
         for folder in SCREENS:
             self._each('screens/' + folder, '.png', 'screens_' + folder)
@@ -57,7 +64,8 @@ class Media:
         return sorted(os.listdir(path)) if os.path.isdir(path) else []
 
     def _add(self, entry, kind, files):
-        self.files[entry], self.kinds[entry] = files, kind
+        if kind in SECTIONS[self.name]:
+            self.files[entry], self.kinds[entry] = files, kind
 
     def _each(self, folder, suffix, kind):
         for name in self._names(folder):

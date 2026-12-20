@@ -169,7 +169,7 @@ gốc không bỏ được. Đã boot trận mở màn: cấp mới và unit th�
 đặt quân và các trận khác chưa boot. Trang cảnh báo trận nào cảnh tự đặt
 unit hoặc tự nạp map (đọc từ script).
 
-Trang **Luật** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
+Ba trang **Luật**, **Lịch luật**, **Án phạt** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
 `law_sets.tsv`, `law_fines.tsv`: điều cấm và đối tượng (đổi điều cấm thì đối
 tượng về 0), phạt, hạng, thẻ; lịch 7 bộ x 20 ngày; bốn bậc án phạt. Kho thẻ,
 hạng antilaw card, danh sách trạng thái và judge vẫn sửa trong file. Lịch sửa từ
@@ -196,8 +196,8 @@ Xem riêng lớp đất, lớp vật thể và bộ tile theo bảng màu; chọ
 và đêm (`"sky"` trong `map.json`; đã boot khi đặt ngày và đêm cùng một số); mở trận gốc đang dùng
 map.
 
-Trang **File hình và nhạc** (`mediadata.py`, `mediapage.py`) xem screens, sprite
-unit, ô phép, bài nhạc và thay bằng file của người dùng (PNG cùng kích thước,
+Các trang **Màn hình**, **Hình world map**, **Sprite nhân vật**, **Hình phép**,
+**Bài nhạc** (`mediadata.py`, `mediapage.py`) xem file và thay bằng file của người dùng (PNG cùng kích thước,
 MIDI); không sửa trong cửa sổ.
 
 **Thêm bản ghi:** bảng unit riêng, job, kỹ năng và vật phẩm có nút thêm (chép

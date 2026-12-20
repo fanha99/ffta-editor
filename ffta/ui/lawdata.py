@@ -1,7 +1,7 @@
 """The law spreadsheets of a workspace as the Laws page edits them.  No Qt.
 
-One list over three files: the calendar ('set 0'), the penalty tiers
-('fine 0') and the laws ('law 1').  Card stock, antilaw card ranks, the status
+A page each for the laws ('law 1', law_table), the calendar ('set 0',
+law_sets) and the penalty tiers ('fine 0', law_fines).  Card stock, antilaw card ranks, the status
 list and the judges are left to the files."""
 import os
 
@@ -17,6 +17,8 @@ RANGES.update(('p%d' % k, (0, 255)) for k in range(1, 8))
 RANGES.update(('day%d' % k, (0, laws.COUNT - 1))
               for k in range(1, laws.SET_LEN + 1))
 CARDS = ('law_card', 'antilaw_card')
+# a page of the window -> the kind of record it lists
+SECTIONS = {'laws': 'law', 'lawsets': 'set', 'fines': 'fine'}
 
 
 class Sheet(data.Table):
@@ -43,15 +45,15 @@ class Sheet(data.Table):
 
 
 class Laws:
-    name = 'laws'
-
-    def __init__(self, workspace):
+    def __init__(self, workspace, section):
+        self.name = section
         self.sheets = {'set': Sheet(workspace, 'law_sets', 'set'),
                        'fine': Sheet(workspace, 'law_fines', 'tier'),
                        'law': Sheet(workspace, 'law_table', 'id')}
         self.stock = Sheet(workspace, 'law_stock', 'row')
         self.original = {'%s %d' % (kind, n): row
                          for kind, sheet in self.sheets.items()
+                         if kind == SECTIONS[section]
                          for n, row in sheet.original.items()}
         self.columns = list(RANGES) + ['items']
 
@@ -103,7 +105,7 @@ class Laws:
 
     def id_at(self, file, line):
         for kind, sheet in self.sheets.items():
-            if sheet.name == file:
+            if sheet.name == file and kind == SECTIONS[self.name]:
                 n = sheet.id_at_line(line)
                 return None if n is None else '%s %d' % (kind, n)
         return None
