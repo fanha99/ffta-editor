@@ -17,6 +17,7 @@ you need. `vendor/` is gitignored. Checked **2026-12-18** unless a date is given
 |---|---|---|---|
 | `ffta-decomp-fftadecomp` | GBA | docs CC BY 4.0, `tools/` MIT, C: none | **high**: first place to look for code |
 | `charlie-troy-ffta-decomp` | GBA | none | **high**: field meanings (missions, AI, jobs, items) |
+| `FFTA_Engine_Hacks` (LeonarthCG) | GBA | none | **high**: new jobs, items, formats of mods built on it |
 | `ffta-composer` | GBA | GPL-3.0-only | **medium**: script VM, native choices |
 | `fftadecomp` (shubshub) | GBA | none | **low**: superseded, still cited by our docs |
 | `jcollingj-ffta-decomp` | GBA | none | **none** |

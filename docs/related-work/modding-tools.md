@@ -31,6 +31,25 @@ Not yet used:
 editor. We cover everything in it. One idea: it exports into CadEditor, an
 existing level editor, instead of having its own GUI (read 2026-12-13).
 
+## FFTA_Engine_Hacks (LeonarthCG) - `vendor/FFTA_Engine_Hacks`
+
+<https://github.com/LeonarthCG/FFTA_Engine_Hacks>, last commit 2025-07-08, no
+licence file: read for facts, never copy. An Event Assembler project for the US
+ROM, installed from free space `0xA39920`; `ROM Buildfile.event` switches the
+features.
+
+- **FFTA Maeson 1.2.1 is built on it**: 169 of its 200 precompiled routines are
+  in the Maeson image, and 2,043 of the 2,165 changed code bytes follow one of
+  its hook addresses.
+- Formats it changes: help text bank `0x13` becomes `u32` pointers; an image or
+  stream headed `FF FF` is uncompressed; `1bitAbilities` and `newInventory`
+  change what abilities and items take in RAM, so the save layout differs
+  (not checked against `savefile.py`).
+- What it solves that we have not: per-job tables for ability lists, unlock and
+  show conditions, icons, portraits, party pictures and death sounds, and a job
+  menu by race (`jobAndRaceCustomization/`); items up to `0x1FF`
+  (`newInventory/`); script and help text ids past the shipped ones.
+
 ## FFTA web guide - `vendor/FFTA`
 
 `github.com/ssaha2579/FFTA`. A C# web page about races and jobs for players. No

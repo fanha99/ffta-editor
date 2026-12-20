@@ -49,7 +49,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| New records, further | new jobs for the player's clan (job menu, unlock flags), longer learn lists, more than 12 items, shops selling new items (not examined); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| New records, further | new jobs for the player's clan (need new code, out of scope for now), longer learn lists, more than 12 items and shops selling new items (read in the code, not written); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; workspace refuses another ROM; no report of changes the tools cannot explain | [game data](formats/game-data.md#reading-a-modded-image) |
 | Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |

@@ -122,7 +122,7 @@ Job behaviour hardcoded in code (not from the table):
 - `0x080C9078` skips 80..82 and 85 and adds 77 for humans.
 - hair ornaments (type 22) and items 0x11F/0x137/0x13C are race-4 only,
   whatever the mask says (`0x080CB5A8`).
-- character kind 12 sets the unlock flag of job 35 (Sniper); kinds 9, 10, 94
+- character kind 12 sets story flag 38, which unlocks job 35 (Sniper); kinds 9, 10, 94
   get no job list (`0x080C8A24`).
 Not an exhaustive list.
 
@@ -277,11 +277,11 @@ A row numbered past the last record in `stats/jobs.tsv`, `items.tsv` or
 
 | | ids | what moves | limits |
 |---|---|---|---|
-| job | 116.. (byte) | table; 8 literals, the bound at `0x080C952A` | enemies and special units only: the job-change menu stops at 43 and the unlock flag of a job is story flag = job id |
+| job | 116.. (byte) | table; 8 literals, the bound at `0x080C952A` | enemies and special units only ([the player](#new-jobs-for-the-player) needs code) |
 | item | written 1000..1011, stored as 376..379, 381..383, 385, 388..391 | table (67 literals), item icon archive, the mission-item boundary 375 -> 391 (`newitems.py`) | 12; not sold in shops |
 | ability | 347.. | table; 17 literals | learned through a `learn.tsv` entry's `ref`; lists keep their length |
 
-Item ids 376..391 are the only ones free: their icons are blank, and mission
+The 12 ids are the blank icons among 376..391, the room the build makes; mission
 items (stored as 375 + value elsewhere) move up 16. Cells holding a mission
 item as an item id (rewards, gifts, offers, treasure, unit equipment) are
 rewritten by the build.
@@ -290,9 +290,42 @@ Empty learn-list entries (type 0) in the playable races: Human 103 and 104,
 Nu Mou 52, Moogle 51; Bangaa and Viera have none. An entry belongs to the job
 whose +0x2E..+0x2F range holds it.
 
-Open: whether shop, sell and drop code would handle ids 376..391 (not examined);
-literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC` hold
-375 or a near value and are unread.
+### New jobs for the player
+
+Not supported: the tools change data, pointers and bounds, and this needs new
+code. Read in the shipped routines:
+
+- the job-change list (`func_080C8A24`) offers each race's own id range, 12
+  places, up to job 43; the unlock story flag of a job is job + 3;
+- jobs above 82 get no EXP, story kinds with flags 0x258..0x25C aside
+  (`0x0812E5B4`);
+- equipment teaches by job id: item +0x1D indexes 20-byte records at
+  `0x08520080`, `u8 count, u8 0, {u8 job, u8 learn-list index}[9]`. A new job
+  gains no AP from equipment; some records already hold 9.
+
+### Room for more than 12
+
+Read in the code; none of it written or booted.
+
+- **Icons** are what limits: entry = item id, 522 entries. 376..385 and 388..391
+  are blank (384 unused by `newitems.py`); 380, 386, 387 and 392..521 hold art,
+  and code names some by number: `0x182` (386), `0x188`, `0x189`, and `0x18A` +
+  byte +2 of a mission item record (`0x08521214` + 16 x number). More ids need
+  the mission boundary moved further, these pictures moved up in the archive and
+  each number changed. The shop count compare allows a last id of 509; the
+  numbers built as `movs` + `lsls #1` end at 510. Open: the full list of numbers.
+- **Inventory** (`0x02001940`) is searched, not indexed: 14 slots for ids
+  362..375, 361 for every other id, new ones too. It is full only for a clan
+  holding more than 361 different non-consumables (`func_080CA950` then
+  returns -1).
+- **Shop** stock (`func_080CBDC0`) walks 361 ids from 1 (literal `0x080CBE0C`),
+  so new items are never sold. Raising it is one word; open: the size of the
+  list it fills, and selling.
+- **Random pick** (`func_080D2114` area) already ends at the moved boundary.
+- Name and description are string ids in the record, not looked up by item id.
+
+Open: literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC`
+hold 375 or a near value and are unread.
 
 ## Reading a modded image
 

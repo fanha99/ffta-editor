@@ -52,9 +52,10 @@ WORDS = {
                          'Unit riêng mới, chép từ unit đang chọn. Id 95..127.'),
     'add_jobs': ('Add a job', 'Thêm job'),
     'add_jobs_tip': ('A new job, a copy of the one selected, for enemies and '
-                     'special units. Ids 116..255.',
-                     'Job mới chép từ job đang chọn, cho địch và unit riêng. '
-                     'Id 116..255.'),
+                     'special units (the player job menu does not list '
+                     'it). Ids 116..255.',
+                     'Job mới chép từ job đang chọn, cho địch và unit riêng '
+                     '(menu đổi job của người chơi không có). Id 116..255.'),
     'add_abilities': ('Add an ability', 'Thêm kỹ năng'),
     'add_abilities_tip': ('A new ability, a copy of the one selected. A unit '
                           'learns it through an entry of learn.tsv.',
