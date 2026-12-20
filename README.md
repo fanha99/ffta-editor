@@ -309,6 +309,7 @@ the ROM each fact came from.
 | `ffta/field/terrain.py` | the 16x16 gameplay grid |
 | `ffta/field/mapdata.py` | **write side** - a map's tiles, layers, clipping, palette and terrain: export, import as a new slot |
 | `ffta/field/picmap.py` | **write side** - 512x512 pictures of ground and things, with heights, to a map directory |
+| `ffta/field/tmx.py` | **write side** - a map directory's layers to a Tiled map and back; `export MAPDIR OUT`, `import OUT/map.tmx MAPDIR`; [how to edit](docs/tiled.md) |
 | `ffta/field/bglayer.py` | rebuilds the 64x64 BG tilemap from its dictionary compositor |
 | `ffta/field/render_maps.py` | tilemap + tileset + palette + animation tiles -> PNG |
 | `ffta/strings/text.py` | character encoding and the string-pointer tables |

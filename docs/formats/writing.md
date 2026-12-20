@@ -104,7 +104,8 @@ build). Encodings written, all forms the game ships:
 | clipping, terrain | `11 FFFFFF` + BIOS LZ77 records |
 
 Limits: tile base + tiles <= 1024; layer entries use palette banks 0..7 (shipped
-maps have 2..8); sky gradient and `palette_index` are the template's, and so are
+maps have 2..8); `palette_index` is the template's, the sky gradients are
+`"sky": [day, night]` of `map.json` (0..31) or else the template's, and so are
 the animations when the directory has no `anim` files. A layer entry counts from the start of tile VRAM, so it includes the
 tile base.
 
@@ -112,6 +113,37 @@ Booted: encounter 30 on a new slot plays frame for frame as shipped with a
 re-encoded copy, and each of the five resources edited shows on screen
 (`tests/mapdata_test.py --boot`). A new mission's battle on a new slot is won
 (`tests/campaign_test.py --boot`).
+
+### A map in Tiled
+
+How to edit one without the import refusing it (Vietnamese):
+[tiled.md](../tiled.md).
+
+`ffta/field/tmx.py export MAPDIR TILEDDIR` writes `map.tmx` and `tileset.png`
+(1024 tile numbers in each of 8 palettes); `import TILEDDIR/map.tmx MAPDIR`
+writes the layers `ground` (BG layer 1) and `props` (layer 0) back, and new
+tiles and palettes. A missing MAPDIR starts as a copy of the exported folder;
+importing over an existing added map changes it.
+
+- Untouched, all 162 maps come back byte for byte; Tiled 1.12 draws map 1 and a
+  file it saved imports the same.
+- Animations are not in the Tiled map.
+- `terrain` is an object layer, off until wanted: a diamond per cell where the
+  picture shows it, named `height` or `height/flags`. Only names changed since
+  `export` are read back. Clipping keeps the heights it names.
+- Clipping is two object layers, `hide_ground` (plane 1) and `hide_props`
+  (plane 0), switched off in Tiled until wanted. A rectangle is named
+  `x,y,height`; each 16x8 cell whose middle it holds takes that word, the last
+  rectangle winning. Its `home` property is where `export` put it: moved by
+  whole tiles with the name untouched, it names the tile it lands on, at the
+  same height. A file without these layers leaves the folder's clipping.
+- Tiles of other tilesets (another map's export, own 8x8 art) are converted by
+  pixel. New palettes are added up to 8; a tile no palette holds takes the
+  nearest colours, and `import` counts them. Pasted animated tiles stand still.
+- New tiles skip numbers that animations use or that a cell names without there
+  being a tile (shipped maps have such cells, drawn as nothing).
+
+Not booted: what it writes is a map folder as above.
 
 ### A map from pictures
 

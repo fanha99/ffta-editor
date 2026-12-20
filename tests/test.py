@@ -30,6 +30,7 @@ SUITES = {
     'labels': ('labels_test.py', []),
     'tracks': ('tracks_test.py', []),
     'mapdata': ('mapdata_test.py', []),
+    'tmx': ('tmx_test.py', []),
     'workspace': ('workspace_test.py', []),
     'modbase': ('modbase_test.py', []),
     'modreport': ('modreport_test.py', []),

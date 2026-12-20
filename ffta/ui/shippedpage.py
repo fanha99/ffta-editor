@@ -1,0 +1,250 @@
+"""The page of the shipped battles: their units and start tiles on the map."""
+import json
+
+from PySide6.QtCore import QTimer, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
+                               QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
+
+from ffta.ui import mapsdata, shipped
+from ffta.ui.i18n import words
+from ffta.ui.mapview import MapView, map_picture
+from ffta.ui.pages import _heading, _note
+from ffta.ui.questpage import GENERIC, QuestPage
+from ffta.ui.quests import MARCHE
+
+
+def _number(unit, field):
+    return int(unit[field] or 0, 0)
+
+
+class ShippedPage(shipped.Shipped):
+    tr_ = staticmethod(words('en'))     # the window sets its own
+    combo, spin = QuestPage.combo, QuestPage.spin
+
+    def __init__(self, workspace):
+        super().__init__(workspace)
+        self.unit, self.tiles_mode = 0, False
+        self.area, self.shown = None, None      # the map's scroll box
+
+    # ---- the list -----------------------------------------------------------
+    def label(self, i):
+        map_id = int(self.encounters.row(i)['map'])
+        name = (', '.join(self.called.get(i, ())) or self.where.get(i)
+                or self.game.map_places.get(map_id, ''))
+        return '%3d  %s · %s %d' % (i, name, self.tr_('map').lower(), map_id)
+
+    def searched(self, i):
+        return '%s %s %s' % (self.label(i), self.where.get(i, ''),
+                             self.game.map_places.get(
+                                 int(self.encounters.row(i)['map']), ''))
+
+    def icon(self, i):
+        return QIcon()
+
+    # ---- the form -----------------------------------------------------------
+    def change(self, window, i, call):
+        """Run `call` on the state of encounter `i` and store it, as one step."""
+        state = self.state(i)
+        call(state)
+        window.commit('state', json.dumps(state, sort_keys=True))
+
+    def form(self, window, i):
+        tr = window.tr_
+        state = self.state(i)
+        units = state['units']
+        self.unit = max(0, min(self.unit, len(units) - 1))
+        page = QWidget()
+        column = QVBoxLayout(page)
+        heading = self.label(i).strip()
+        if self.modified(i):
+            heading += '   ● ' + tr('modified')
+        column.addWidget(_heading(heading))
+
+        def change(call):
+            self.change(window, i, call)
+
+        maps = [(m, '%d · %s' % (m, self.game.map_places.get(m, '')))
+                for m in range(1, 163)]
+        maps += [(163 + k, '%d · %s' % (163 + k, n))
+                 for k, n in enumerate(mapsdata.new_maps(self.workspace))]
+        top = QHBoxLayout()
+        top.addWidget(QLabel(tr('map')))
+        top.addWidget(self.combo(
+            window, 'map', maps, state['map'],
+            lambda v: change(lambda s: s.__setitem__('map', v))))
+        tiles = QCheckBox(tr('edit_tiles'))
+        tiles.setEnabled(self.room(i) > 0)
+        tiles.setChecked(self.tiles_mode and self.room(i) > 0)
+        window.editors['edit_tiles'] = tiles
+        top.addWidget(tiles)
+        top.addStretch()
+        column.addLayout(top)
+        hint = _note('')
+
+        def mode(on):
+            self.tiles_mode = bool(on)
+            hint.setText(tr('shipped_tiles_help', self.room(i)) if on
+                         else tr('shipped_help'))
+
+        tiles.toggled.connect(mode)
+        hint.setText(tr('shipped_tiles_help', self.room(i))
+                     if tiles.isChecked() else tr('shipped_help'))
+        column.addWidget(hint)
+
+        specials = window.tables['specials']
+        jobs = [(j, window.name_of('jobs', j))
+                for j in window.tables['jobs'].ids()]
+        who = [(GENERIC, tr('generic'))] + [
+            (s, '%d · %s' % (s, specials.get(s, 'name')))
+            for s in specials.ids() if s >= MARCHE]
+
+        def label(n, u):
+            kind = _number(u, 'kind')
+            name = window.name_of('jobs', _number(u, 'job'))
+            if kind != GENERIC:
+                name += ' — %s' % specials.get(kind, 'name')
+            return '%d · %s · Lv %d' % (n + 1, name, _number(u, 'level'))
+
+        def pick(n):
+            self.unit = n
+            window.show_form()
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('any_unit')))
+        row.addWidget(self.combo(
+            window, 'unit', [(n, label(n, u)) for n, u in enumerate(units)],
+            self.unit, pick))
+        view_grid = self.game.terrain(state['map'])
+
+        def another():
+            def call(s):
+                new = dict(s['units'][self.unit])
+                taken = {(_number(u, 'x'), _number(u, 'y'))
+                         for u in s['units']}
+                free = [(x, y) for y in range(16) for x in range(16)
+                        if view_grid and view_grid[y][x][0]
+                        and not view_grid[y][x][1] and (x, y) not in taken]
+                if free:
+                    x, y = _number(new, 'x'), _number(new, 'y')
+                    near = min(free,
+                               key=lambda t: abs(t[0] - x) + abs(t[1] - y))
+                    new['x'], new['y'] = str(near[0]), str(near[1])
+                s['units'].append(new)
+                self.unit = len(s['units']) - 1
+            change(call)
+
+        def drop():
+            def call(s):
+                s['units'].pop()
+                self.unit = len(s['units']) - 1
+            change(call)
+
+        extra = len(units) > self.shipped_units[i]
+        for name, call, on in (
+                ('add_unit', another, len(units) < self.game.most_units),
+                ('remove_unit', drop,
+                 extra and self.unit == len(units) - 1)):
+            button = QPushButton(tr(name))
+            button.setEnabled(bool(units) and on)
+            button.clicked.connect(lambda *_, call=call: call())
+            window.editors[name] = button
+            row.addWidget(button)
+        window.editors['remove_unit'].setToolTip(tr('shipped_remove_tip'))
+        row.addStretch()
+        column.addLayout(row)
+
+        u = units[self.unit]
+
+        def unit_field(field, value):
+            change(lambda s: s['units'][self.unit].__setitem__(field,
+                                                               str(value)))
+
+        details = QHBoxLayout()
+        for name, widget in (
+                ('who', self.combo(window, 'who', who, _number(u, 'kind'),
+                                   lambda v: unit_field('kind', v))),
+                ('job', self.combo(window, 'job', jobs, _number(u, 'job'),
+                                   lambda v: unit_field('job', v))),
+                ('level', self.spin(window, 'level', 0, 255,
+                                    _number(u, 'level'),
+                                    lambda v: unit_field('level', v))),
+                ('facing', self.spin(window, 'facing', 0, 3,
+                                     _number(u, 'facing'),
+                                     lambda v: unit_field('facing', v)))):
+            side = QVBoxLayout()
+            side.addWidget(QLabel(tr(name)))
+            side.addWidget(widget)
+            details.addLayout(side)
+        window.editors['who'].setMinimumWidth(130)
+        window.editors['job'].setMinimumWidth(150)
+        details.addStretch()
+        column.addLayout(details)
+
+        if view_grid is None:
+            column.addWidget(_note(tr('no_map')))
+            column.addStretch()
+            return page
+        shown = [{'x': _number(o, 'x'), 'y': _number(o, 'y')} for o in units]
+        view = MapView(map_picture(self.workspace, state['map']), view_grid,
+                       shown, state['deploy'], self.unit)
+
+        def click(x, y):
+            if tiles.isChecked():
+                def call(s):
+                    if [x, y] in s['deploy']:
+                        if len(s['deploy']) == 1:
+                            return
+                        s['deploy'].remove([x, y])
+                        s['limit'] = min(s['limit'], len(s['deploy']))
+                    elif len(s['deploy']) < self.room(i):
+                        s['deploy'].append([x, y])
+                    else:
+                        window.statusBar().showMessage(
+                            tr('shipped_tiles_full', self.room(i)))
+                change(call)
+                return
+            there = [n for n, o in enumerate(shown)
+                     if (o['x'], o['y']) == (x, y)]
+            if there:
+                pick(there[0])
+            else:
+                change(lambda s: s['units'][self.unit].update(x=str(x),
+                                                              y=str(y)))
+
+        view.clicked.connect(click)
+        window.editors['map_view'] = view
+        # stay where the player scrolled to, unless the map is another one
+        kept = None
+        if self.shown == (i, state['map']):
+            kept = (self.area.horizontalScrollBar().value(),
+                    self.area.verticalScrollBar().value())
+        area = QScrollArea()
+        area.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Ignored)
+        area.setMinimumHeight(220)
+        area.setWidget(view)
+        area.setAlignment(Qt.AlignCenter)
+        column.addWidget(area, 1)
+        self.area, self.shown = area, (i, state['map'])
+        x, y = _number(u, 'x'), _number(u, 'y')
+        spot = view.spot(x, y) if x < 16 and y < 16 else None
+
+        def place():
+            if kept:
+                area.horizontalScrollBar().setValue(kept[0])
+                area.verticalScrollBar().setValue(kept[1])
+            elif spot:
+                area.ensureVisible(int(spot.x()), int(spot.y()), 200, 100)
+
+        QTimer.singleShot(30, area, place)
+
+        if state['deploy']:
+            limit = QHBoxLayout()
+            limit.addWidget(QLabel(tr('deploy_limit', len(state['deploy']))))
+            limit.addWidget(self.spin(
+                window, 'deploy_limit', 1,
+                max(len(state['deploy']), state['limit']), state['limit'],
+                lambda v: change(lambda s: s.__setitem__('limit', v))))
+            limit.addStretch()
+            column.addLayout(limit)
+        return page

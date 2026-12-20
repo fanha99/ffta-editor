@@ -45,7 +45,9 @@ this is how terrain varies by time of day.
 `normal` / `alternate` index the u16 offset table at `0x08425104` (32 entries;
 `func_0801D980`, picked by `func_0801DB98` on the day/night flag). An entry is
 `{ u16 160; u16 160; u16 0; u16 colour[160] }`: one BGR555 colour per screen
-line, fed to palette colour 0 (`0x0801DB3C`). Read from code, not booted.
+line, fed to palette colour 0 (`0x0801DB3C`). Booted: other numbers written
+into map 1's record change the sky of the first scene (both bytes were set alike, so which
+of the two is day is from the code only).
 
 ### Animation descriptor
 

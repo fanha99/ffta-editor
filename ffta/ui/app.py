@@ -34,13 +34,14 @@ from ffta.ui.mediapage import MediaPage
 from ffta.ui.pages import Dialogue, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
+from ffta.ui.shippedpage import ShippedPage
 from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
     ('story', ('dialogue', 'scenes', 'missions')),
-    ('battles', ('quests', 'laws', 'ai')),
+    ('battles', ('shipped', 'quests', 'laws', 'ai')),
     ('characters', ('jobs', 'abilities', 'items', 'specials')),
     ('world', ('maps', 'worldmap')),
     ('media', ('portraits', 'sprites')),
@@ -69,7 +70,7 @@ TABS = {
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
 PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests', 'laws',
-                        'scenes', 'ai', 'worldmap', 'maps', 'sprites')
+                        'scenes', 'ai', 'worldmap', 'maps', 'sprites', 'shipped')
 MODIFIED = QColor('#b35c00')
 
 
@@ -340,7 +341,8 @@ class Window(QMainWindow):
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
                           quests=QuestPage(ws), laws=LawsPage(ws),
                           ai=AiPage(ws), worldmap=WorldPage(ws),
-                          maps=MapsPage(ws), sprites=MediaPage(ws))
+                          maps=MapsPage(ws), sprites=MediaPage(ws),
+                          shipped=ShippedPage(ws))
             tables['scenes'] = ScenePage(ws, tables['quests'])
             for kind, strings in (('specials', 'characters'), ('jobs', 'units'),
                                   ('items', 'units'), ('abilities', 'ui')):
@@ -483,6 +485,12 @@ class Window(QMainWindow):
             if i is not None:
                 self.search.clear()
                 self.show_table('worldmap', i)
+        elif found and found.group(1) in ('units', 'encounters'):
+            i = self.tables['shipped'].id_at_line(found.group(1),
+                                                  int(found.group(2)))
+            if i is not None:
+                self.search.clear()
+                self.show_table('shipped', i)
         elif found and found.group(1) in self.tables:
             i = self.tables[found.group(1)].id_at_line(int(found.group(2)))
             if i is not None:

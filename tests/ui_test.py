@@ -502,6 +502,81 @@ def world_page(qt, window, ws, errors):
             and page.get('place 2', 'discount_item_types') == types)
 
 
+def shipped_page(qt, window, ws, errors):
+    """The shipped battles, stored in units.tsv and encounters.tsv."""
+    errors.clear()                  # an earlier page leaves its refusals
+    window.load(ws.path)
+    window.show_table('shipped', 30)
+    page = window.tables['shipped']
+    before = ws.status()['modified']
+    start = page.state(30)
+    t.check('the shipped battles are listed, and looking edits nothing',
+            window.list.count() == len(page.ids()) > 400
+            and 'map_view' in window.editors and not page.modified(30))
+    window.editors['level'].setValue(42)
+    taken = {(int(u['x']), int(u['y'])) for u in start['units']}
+    view = window.editors['map_view']
+    free = next((x, y) for y in range(16) for x in range(16)
+                if view.playable(x, y) and (x, y) not in taken)
+    view.clicked.emit(*free)
+    window.editors['add_unit'].click()
+    built = ws.build()[0]
+    units = built.get_units(30)
+    t.check('a unit moved, raised and copied is what the build writes',
+            not errors and len(units) == len(start['units']) + 1
+            and units[0][3] == 42 and tuple(units[0][5:7]) == free
+            and not window.checked(), errors)
+    window.editors['edit_tiles'].setChecked(True)
+    window.editors['map_view'].clicked.emit(*start['deploy'][0])
+    t.check('a start tile is taken away',
+            len(page.state(30)['deploy']) == len(start['deploy']) - 1
+            and 'battles/encounters.tsv' in ws.status()['modified']
+            and not window.checked())
+    window.editors['remove_unit'].click()
+    t.check('the added unit can be removed, the game\'s own cannot',
+            len(page.state(30)['units']) == len(start['units'])
+            and not window.editors['remove_unit'].isEnabled())
+    window.restore_row()
+    t.check('restoring gives the extracted files again',
+            not page.modified(30) and ws.status()['modified'] == before)
+    while window.undo.canUndo():
+        window.undo.undo()
+    t.check('and so does undo', ws.status()['modified'] == before)
+
+    window.show_table('maps', page.state(30)['map'])
+    window.editors['battles'].setCurrentIndex(
+        window.editors['battles'].findData(30))
+    window.editors['open_battle'].click()
+    t.check('a map leads to the battles on it',
+            window.table is page and window.current == 30)
+    maps = window.tables['maps']
+    window.show_table('maps', 1)
+    sizes = []
+    for name in ('ground', 'props', 'tiles', 'terrain'):
+        box = window.editors['view']
+        box.setCurrentIndex(box.findData(name))
+        box.activated.emit(box.currentIndex())
+        sizes.append(window.editors['map_view'].width())
+    was = maps.get(1, 'sky')
+    box = window.editors['sky_night']
+    box.setCurrentIndex(3)
+    box.activated.emit(3)
+    night = [int(v) for v in was.split()][0]
+    built = ws.build()[0]
+    t.check('a chosen sky is stored and built, and only its byte changes',
+            maps.get(1, 'sky') == '%d 3' % night and maps.changed(1, 'sky')
+            and maps.modified(1) and not window.checked()
+            and bytes(built.buf[0x569104 + 0x54:0x569104 + 0x56])
+            == bytes((night, 3)), errors)
+    window.restore_row()
+    t.check('and restoring gives the extracted file again',
+            maps.get(1, 'sky') == was and not maps.modified(1))
+    t.check('a map shows its layers and its tiles',
+            maps.view == 'terrain' and all(sizes)
+            and not any(x.startswith('maps') for x in ws.status()['modified']),
+            sizes)
+
+
 def maps_page(qt, window, ws, errors):
     """The Maps page, which writes folders under maps/."""
     window.load(ws.path)
@@ -529,6 +604,40 @@ def maps_page(qt, window, ws, errors):
         window.undo.undo()
     t.check('undo gives the extracted files again',
             not any(ws.status().values()) and page.get(1, 'cell 5 5') == was)
+
+    from ffta.ui import mapspage
+    opened, ask = [], mapspage.QFileDialog.getOpenFileName
+    desk = mapspage.QDesktopServices
+    mapspage.QDesktopServices = type('Desk', (), {
+        'openUrl': staticmethod(lambda url: opened.append(url.toLocalFile()))})
+    mapspage.QFileDialog.getOpenFileName = lambda *a: (a[2], '')
+    window.editors['map_tmx_export'].click()
+    path = page.tiled_path(1)
+    t.check('a map is exported for Tiled and opened',
+            os.path.isfile(path) and len(opened) == 1
+            and not any(ws.status().values()))
+    window.editors['map_tmx_import'].click()
+    t.check('and read back unchanged, the old folder kept',
+            not any(ws.status().values())
+            and os.path.isfile(ws.at('build/removed/before-import-001/map.json')))
+    with open(path) as f:
+        text = f.read()
+    head, rows = text.split('<data encoding="csv">\n', 1)
+    cells = rows.split(',', 4096)
+    cells[0] = next(c for c in cells if c.strip() not in ('0', '1'))
+    with open(path, 'w') as f:          # another picture in the first cell
+        f.write(head + '<data encoding="csv">\n' + ','.join(cells))
+    window.editors['map_tmx_import'].click()
+    t.check('an edit in Tiled reaches the folder',
+            ws.status()['modified'] == ['maps/001/layer1.tsv'],
+            ws.status()['modified'])
+    window.editors['map_tmx_export'].click()
+    t.check('exporting again sets the earlier one aside',
+            os.path.isfile(ws.at('build/removed/tiled-001/map.tmx')))
+    shutil.copy(os.path.join(ws.original, 'maps', '001', 'layer1.tsv'),
+                ws.at('maps/001/layer1.tsv'))
+    mapspage.QDesktopServices = desk
+    mapspage.QFileDialog.getOpenFileName = ask
 
     window.editors['map_copy'].click()
     t.check('a copy is the next map id',
@@ -927,6 +1036,7 @@ def main():
     scene_page(qt, window, ws, errors)
     ai_page(qt, window, ws, errors)
     world_page(qt, window, ws, errors)
+    shipped_page(qt, window, ws, errors)
     maps_page(qt, window, ws, errors)
     media_page(qt, window, ws, errors)
     job_pictures(qt, window, ws, errors)

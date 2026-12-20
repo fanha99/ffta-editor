@@ -3,11 +3,12 @@ a map or from a picture.  Writes the folders under maps/."""
 import os
 import shutil
 
-from ffta.field import mapdata, picmap, terrain
+from ffta.field import mapdata, picmap, terrain, tmx
 
 NEW = 'new'
 CELLS = ['cell %d %d' % (x, y) for y in range(16) for x in range(16)]
 FLAGS = (1, 2, 4, 8)        # no standing, water, mode 4 only, out of play
+SKY = 'sky'                 # the column "day night" of map.json
 
 
 def new_maps(workspace):
@@ -35,8 +36,15 @@ def stamp(folder):
     return tuple(out)
 
 
+def _sky(workspace, folder):
+    """"day night" of a map folder: its own, else its template's."""
+    meta = mapdata.read_meta(folder)
+    sky = meta.get('sky') or mapdata.sky_of(workspace.rom, meta['template'])
+    return '%d %d' % tuple(sky)
+
+
 class _Original:
-    """{map: {cell: text}} of the extracted maps, read when asked."""
+    """{map: {column: text}} of the extracted maps, read when asked."""
 
     def __init__(self, workspace):
         self.workspace, self.seen = workspace, {}
@@ -45,8 +53,9 @@ class _Original:
         if not 1 <= i <= terrain.COUNT:
             return default
         if i not in self.seen:
-            self.seen[i] = _cells(os.path.join(
-                self.workspace.original, 'maps', '%03d' % i, 'terrain.tsv'))
+            folder = os.path.join(self.workspace.original, 'maps', '%03d' % i)
+            self.seen[i] = _cells(os.path.join(folder, 'terrain.tsv'))
+            self.seen[i][SKY] = _sky(self.workspace, folder)
         return self.seen[i]
 
     def __getitem__(self, i):
@@ -65,7 +74,7 @@ def _cells(path):
 class Maps:
     name = 'maps'
     error = None
-    columns = CELLS
+    columns = CELLS + [SKY]
     fields = {}
 
     def __init__(self, workspace):
@@ -98,6 +107,8 @@ class Maps:
         return self.read[path][1]
 
     def get(self, i, column):
+        if column == SKY:
+            return _sky(self.workspace, self.folder(i))
         return self.cells(i).get(column, '')
 
     def grid(self, i):
@@ -107,6 +118,14 @@ class Maps:
                  for x in range(16)] for y in range(16)]
 
     def check(self, column, text):
+        if column == SKY:
+            try:
+                day, night = (int(v) for v in text.split())
+            except ValueError:
+                raise ValueError('a sky is two numbers, not %r' % text)
+            if not (0 <= day < mapdata.SKIES and 0 <= night < mapdata.SKIES):
+                raise ValueError('a sky is 0..%d' % (mapdata.SKIES - 1))
+            return '%d %d' % (day, night)
         try:
             h, flags = (int(v) for v in text.split('/'))
         except ValueError:
@@ -115,7 +134,25 @@ class Maps:
             raise ValueError('height 0..31, flags 0..255')
         return '%d/%d' % (h, flags)
 
+    def set_sky(self, i, text):
+        folder = self.folder(i)
+        meta = mapdata.read_meta(folder)
+        meta['sky'] = [int(v) for v in text.split()]
+        if not self.is_new(i):
+            was = os.path.join(self.workspace.original, 'maps', '%03d' % i)
+            rest = dict(mapdata.read_meta(was))
+            rest.pop('sky', None)
+            if text == self.original[i][SKY] \
+                    and rest == {k: v for k, v in meta.items() if k != 'sky'}:
+                # back to the game's: the very file that was extracted
+                shutil.copyfile(os.path.join(was, 'map.json'),
+                                os.path.join(folder, 'map.json'))
+                return
+        mapdata.write_meta(folder, meta)
+
     def set(self, i, column, text):
+        if column == SKY:
+            return self.set_sky(i, text)
         cells = dict(self.cells(i))
         cells[column] = text
         rows = ['\t'.join(cells['cell %d %d' % (x, y)] for x in range(16))
@@ -194,12 +231,47 @@ class Maps:
         if i != self.ids()[-1] or not self.is_new(i):
             raise ValueError('only the last added map can be removed')
         folder = self.folder(i)
-        base = self.workspace.at('build/removed/' + os.path.basename(folder))
+        out = self._aside(os.path.basename(folder))
+        shutil.move(folder, out)
+        self.read.clear()
+        return out
+
+    def _aside(self, name):
+        """A path under build/removed/ that nothing is at."""
+        base = self.workspace.at('build/removed/' + name)
         out, n = base, 1
         while os.path.exists(out):
             n += 1
             out = '%s-%d' % (base, n)
         os.makedirs(os.path.dirname(out), exist_ok=True)
-        shutil.move(folder, out)
-        self.read.clear()
         return out
+
+    # ---- Tiled --------------------------------------------------------------
+    def tiled_path(self, i):
+        """Where map `i` is exported to."""
+        return self.workspace.at('build/tiled/%s/map.tmx'
+                                 % os.path.basename(self.folder(i)))
+
+    def export_tiled(self, i):
+        """(the .tmx of map `i`, where an earlier export went, or None)."""
+        path = self.tiled_path(i)
+        out, old = os.path.dirname(path), None
+        if os.path.exists(out):         # it may hold work done in Tiled
+            old = self._aside('tiled-' + os.path.basename(out))
+            shutil.move(out, old)
+        tmx.export(self.folder(i), out)
+        return path, old
+
+    def import_tiled(self, i, path):
+        """Read a .tmx into map `i`; returns (new tiles, tiles recoloured,
+        where the folder as it was is kept)."""
+        folder = self.folder(i)
+        kept = self._aside('before-import-' + os.path.basename(folder))
+        shutil.copytree(folder, kept)
+        try:
+            added, recoloured = tmx.import_(path, folder)
+        except Exception:
+            shutil.rmtree(kept)         # nothing was written
+            raise
+        self.read.clear()
+        return added, recoloured, kept

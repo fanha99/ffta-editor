@@ -1,18 +1,25 @@
-"""The Maps page: paint the terrain of a map, copy a map as a new one, or make
-one from a picture."""
-from PySide6.QtCore import QPoint, QRect, Qt, QTimer, QUrl
-from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen
-from PySide6.QtWidgets import (QCheckBox, QFileDialog, QHBoxLayout, QLabel,
-                               QPushButton, QScrollArea, QSpinBox, QVBoxLayout,
-                               QWidget)
+"""The Maps page: paint the terrain of a map, copy a map as a new one, make one
+from a picture, or draw one in Tiled."""
+import os
+import xml.etree.ElementTree as ET
 
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import (QColor, QDesktopServices, QIcon, QImage, QPainter,
+                           QPen, QPixmap)
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout,
+                               QLabel, QPushButton, QScrollArea, QSpinBox,
+                               QVBoxLayout, QWidget)
+
+from ffta.field import mapdata
 from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 from ffta.ui.i18n import words
-from ffta.ui.mapview import MapView, map_picture
+from ffta.ui.mapview import MapView, map_picture, tile_picture
 from ffta.ui.pages import _heading, _note
 from ffta.ui.quests import Game
 
+# what the map's view can show; the first is the one painted on
+VIEWS = ('terrain', 'ground', 'props', 'tiles')
 # the colour of a tile for each flag; the first that is set wins
 COLOURS = ((8, QColor(0, 0, 0, 170)), (1, QColor(200, 40, 40, 130)),
            (2, QColor(0, 120, 255, 130)), (4, QColor(200, 80, 220, 130)))
@@ -86,6 +93,7 @@ class MapsPage(mapsdata.Maps):
         self.brush_height, self.brush_flags = 2, 0
         self.area = [2, 2, 13, 13]      # the standing tiles of a picture map
         self.scroll, self.scrolled = None, (None, 0, 0)
+        self.view, self.bank = 'terrain', 0
 
     def places(self):
         if not hasattr(self, '_places'):
@@ -129,9 +137,40 @@ class MapsPage(mapsdata.Maps):
         if path:
             self.add(window, lambda: self.from_picture(path, tuple(self.area)))
 
+    def to_tiled(self, window, i):
+        try:
+            path, old = self.export_tiled(i)
+        except (ValueError, OSError, KeyError) as e:
+            window.fail(str(e))
+            return
+        message = window.tr_('map_exported', path)
+        if old:
+            message += ' ' + window.tr_('map_exported_old', old)
+        window.statusBar().showMessage(message)
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+
+    def from_tiled(self, window, i):
+        start = self.tiled_path(i)
+        if not os.path.exists(start):
+            start = ''
+        path = QFileDialog.getOpenFileName(window, window.tr_('map_tmx'),
+                                           start, 'Tiled (*.tmx)')[0]
+        if not path:
+            return
+        try:
+            added, recoloured, kept = self.import_tiled(i, path)
+        except (ValueError, OSError, KeyError, ET.ParseError) as e:
+            window.fail(str(e))
+            return
+        window.undo.clear()             # its steps predate the file
+        window.show_table('maps', i)
+        window.statusBar().showMessage(window.tr_(
+            'map_imported', added, recoloured, kept))
+
     def remove_map(self, window, i):
         try:
-            if window.tables['quests'].uses_map(i):
+            if window.tables['quests'].uses_map(i) \
+                    or window.tables['shipped'].on_map(i):
                 raise ValueError(window.tr_('map_used'))
             out = self.remove(i)
         except (ValueError, OSError) as e:
@@ -149,6 +188,8 @@ class MapsPage(mapsdata.Maps):
         if self.modified(i) and not self.is_new(i):
             heading += '   ● ' + tr('modified')
         column.addWidget(_heading(heading))
+        self.battles_row(window, i, column)
+        self.sky_row(window, i, column)
 
         def button(row, key, call, name=None):
             b = QPushButton(tr(key))
@@ -166,6 +207,30 @@ class MapsPage(mapsdata.Maps):
             window.editors[name] = box
             return box
 
+        def show(name):
+            self.view = name
+            window.show_form()
+
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('map_view')))
+        views = QComboBox()
+        for name in VIEWS:
+            views.addItem(tr('map_view_' + name), name)
+        views.setCurrentIndex(VIEWS.index(self.view))
+        views.activated.connect(lambda *_: show(views.currentData()))
+        window.editors['view'] = views
+        row.addWidget(views)
+        if self.view == 'tiles':
+            row.addWidget(QLabel(tr('map_bank')))
+
+            def bank(value):
+                self.bank = value
+                window.show_form()
+
+            spin(row, self.bank, 7, bank, 'bank')
+        row.addStretch()
+        column.addLayout(row)
+
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('map_height')))
         spin(row, self.brush_height, 31,
@@ -180,17 +245,18 @@ class MapsPage(mapsdata.Maps):
             window.editors['brush_flag_%d' % bit] = box
         row.addStretch()
         column.addLayout(row)
-        column.addWidget(_note(tr('map_help')))
+        if self.view != 'terrain':      # the brush paints nothing there
+            for k in range(row.count()):
+                if row.itemAt(k).widget():
+                    row.itemAt(k).widget().setEnabled(False)
+        column.addWidget(_note(tr('map_help' if self.view == 'terrain'
+                                  else 'map_help_' + self.view)))
         try:
-            picture = map_picture(self.workspace, i)
-            grid = self.grid(i)
+            view = self.picture_of(window, i)
         except (ValueError, OSError, KeyError) as e:
             column.addWidget(_note(str(e)))
             column.addStretch()
             return page
-        view = TerrainView(picture, grid).fit()
-        view.clicked.connect(lambda x, y: self.paint_cell(window, x, y,
-                                                          view.picking))
         window.editors['map_view'] = view
         # stay where the user scrolled to, unless the map is another one
         if self.scroll is not None:
@@ -224,6 +290,12 @@ class MapsPage(mapsdata.Maps):
         column.addLayout(row)
 
         row = QHBoxLayout()
+        button(row, 'map_tmx_export', lambda: self.to_tiled(window, i))
+        button(row, 'map_tmx_import', lambda: self.from_tiled(window, i))
+        row.addStretch()
+        column.addLayout(row)
+
+        row = QHBoxLayout()
         button(row, 'map_from_picture', lambda: self.choose_picture(window))
         row.addWidget(QLabel(tr('map_area')))
         for k, name in enumerate(('x0', 'y0', 'x1', 'y1')):
@@ -233,3 +305,86 @@ class MapsPage(mapsdata.Maps):
         row.addStretch()
         column.addLayout(row)
         return page
+
+    def picture_of(self, window, i):
+        """The widget of what is being looked at."""
+        if self.view == 'terrain':
+            view = TerrainView(map_picture(self.workspace, i),
+                               self.grid(i)).fit()
+            view.clicked.connect(lambda x, y: self.paint_cell(window, x, y,
+                                                              view.picking))
+            return view
+        if self.view == 'tiles':
+            image, banks = tile_picture(self.workspace, i, self.bank)
+            window.editors['bank'].setMaximum(banks - 1)
+        else:
+            image = map_picture(self.workspace, i,
+                                (1,) if self.view == 'ground' else (0,))
+        label = QLabel()
+        label.setPixmap(QPixmap.fromImage(image.scaled(image.size() * ZOOM)))
+        label.setStyleSheet('background: #202020')
+        label.setFixedSize(image.size() * ZOOM)
+        return label
+
+    def sky_picture(self, number, width, height):
+        """Sky gradient `number` as a pixmap, the screen's 160 lines shrunk
+        or stretched to `height`."""
+        image = QImage(1, mapdata.SKY_LINES, QImage.Format_RGB32)
+        for y, v in enumerate(mapdata.sky_colours(self.workspace.rom,
+                                                  number)):
+            image.setPixel(0, y, QColor((v & 31) << 3, (v >> 5 & 31) << 3,
+                                        (v >> 10 & 31) << 3).rgb())
+        return QPixmap.fromImage(image.scaled(width, height))
+
+    def sky_row(self, window, i, column):
+        tr = window.tr_
+        now = [int(v) for v in self.get(i, mapsdata.SKY).split()]
+        row = QHBoxLayout()
+        boxes = []
+        for k, name in enumerate(('day', 'night')):
+            row.addWidget(QLabel(tr('sky_' + name)))
+            box = QComboBox()
+            box.setIconSize(QSize(24, 24))
+            for n in range(mapdata.SKIES):
+                box.addItem(QIcon(self.sky_picture(n, 24, 24)), str(n), n)
+            box.setCurrentIndex(now[k])
+            window.editors['sky_' + name] = box
+            boxes.append(box)
+            row.addWidget(box)
+            preview = QLabel()
+            preview.setPixmap(self.sky_picture(now[k], 96, 64))
+            preview.setFixedSize(96, 64)
+            window.editors['sky_%s_preview' % name] = preview
+            row.addWidget(preview)
+        for box in boxes:
+            box.activated.connect(lambda *_: window.commit(
+                mapsdata.SKY, '%d %d' % tuple(b.currentData()
+                                              for b in boxes)))
+        row.addStretch()
+        column.addLayout(row)
+        column.addWidget(_note(tr('sky_help')))
+
+    def battles_row(self, window, i, column):
+        tr = window.tr_
+        shipped = window.tables['shipped']
+        shipped.tr_ = tr
+        here = shipped.on_map(i)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('battles_here')))
+        if not here:
+            row.addWidget(QLabel(tr('none')))
+        else:
+            box = QComboBox()
+            box.setMinimumWidth(220)
+            for e in here:
+                box.addItem(shipped.label(e).strip(), e)
+            window.editors['battles'] = box
+            row.addWidget(box)
+            b = QPushButton(tr('open_battle'))
+            b.clicked.connect(lambda *_: (
+                window.search.clear(),
+                window.show_table('shipped', box.currentData())))
+            window.editors['open_battle'] = b
+            row.addWidget(b)
+        row.addStretch()
+        column.addLayout(row)

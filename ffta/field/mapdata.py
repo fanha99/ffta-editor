@@ -4,6 +4,9 @@
     python -m ffta.field.mapdata export <rom> MAP_ID DIR
     python -m ffta.field.mapdata import <rom> OUT.gba DIR... [--encounter N]
 
+`map.json` may hold "sky": [day, night], the two gradients behind the map;
+without it the template's (a shipped map: its own) stay.
+
 `export` writes tiles.png (8x8 tiles, 16 a row, colour = value within a palette
 bank), palette.txt, layer0/1.tsv, clip0/1.tsv, terrain.tsv and map.json.
 `import` adds one map slot for each DIR and, with --encounter, makes encounter
@@ -32,6 +35,8 @@ TABLE, REC, COUNT = 0x08569104, 0x58, 162
 # record offsets of the five resources written here
 TILES, ARRANGEMENT, CLIPPING, PALETTE, TERRAIN = 0x00, 0x04, 0x08, 0x0C, 0x10
 ANIMATION = range(0x14, 0x50, 4)
+SKY = 0x54                                  # u8 day, u8 night
+SKIES, SKY_TABLE, SKY_LINES = 32, 0x08425104, 160
 # (data, graphics, VRAM destination) record offsets of animations 0..4
 SLOTS = [(0x14, 0x18, 0x1C)] + [(0x20 + 4 * k, 0x30 + 4 * k, 0x40 + 4 * k)
                                 for k in range(4)]
@@ -49,6 +54,19 @@ def _record(rom, map_id):
 
 
 # ------------------------------------------------------------------ reading
+
+def sky_of(rom, map_id):
+    """[day, night] gradient numbers of a shipped map."""
+    return list(_record(rom, map_id)[SKY:SKY + 2])
+
+
+def sky_colours(rom, number):
+    """The BGR555 colour of each screen line of sky gradient `number`."""
+    if not 0 <= number < SKIES:
+        raise ValueError('a sky is 0..%d' % (SKIES - 1))
+    o = SKY_TABLE - B
+    o += struct.unpack_from('<H', rom, o + 2 * number)[0]
+    return list(struct.unpack_from('<%dH' % SKY_LINES, rom, o + 6))
 
 def read_map(rom, map_id):
     """Everything this module can write, decoded from a shipped map."""
@@ -89,6 +107,7 @@ def read_map(rom, map_id):
             'layers': bytes(bglayer.layer_buffer(rom, map_id - 1)),
             'clip': bytes(bglayer.clip_buffer(rom, map_id - 1)),
             'terrain': terrain.grid_of(rom, map_id - 1),
+            'sky': sky_of(rom, map_id),
             'animation': True}
 
 
@@ -215,6 +234,8 @@ def add_maps(builder, maps):
         rec = bytearray(_record(builder.src, data['template']))
         for field, blob in resources(data).items():
             struct.pack_into('<I', rec, field, builder.alloc(blob) - MAPS)
+        if 'sky' in data:
+            rec[SKY:SKY + 2] = bytes(data['sky'])
         own = data.get('anims')
         if not data.get('animation', True) or own:
             for field in ANIMATION:
@@ -261,7 +282,10 @@ def replace_map(builder, map_id, data):
         builder.write(TABLE + (map_id - 1) * REC + field,
                       struct.pack('<I', builder.alloc(blob) - TABLE
                                   & 0xFFFFFFFF))
-    return len(new)
+    sky = data.get('sky', was['sky'])
+    if sky != was['sky']:
+        builder.write(TABLE + (map_id - 1) * REC + SKY, bytes(sky))
+    return len(new) + (sky != was['sky'])
 
 
 # -------------------------------------------------------------------- files
@@ -346,16 +370,33 @@ def write_dir(data, path):
     _tsv(join('terrain.tsv'),
          [['%d/%d' % (g[k * 2], g[k * 2 + 1]) for k in range(y, y + 16)]
           for y in range(0, 256, 16)])
-    with open(join('map.json'), 'w', newline='\n') as f:
-        json.dump({'template': data['template'],
-                   'tile_base': data['tile_base'], 'tile_count': count,
-                   'animation': data['animation']}, f, indent=1)
+    meta = {'template': data['template'], 'tile_base': data['tile_base'],
+            'tile_count': count, 'animation': data['animation']}
+    if 'sky' in data:
+        meta['sky'] = data['sky']
+    write_meta(path, meta)
+
+
+def write_meta(path, meta):
+    with open(os.path.join(path, 'map.json'), 'w', newline='\n') as f:
+        json.dump(meta, f, indent=1)
+
+
+def read_meta(path):
+    with open(os.path.join(path, 'map.json')) as f:
+        meta = json.load(f)
+    sky = meta.get('sky')
+    if sky is not None and not (
+            isinstance(sky, list) and len(sky) == 2
+            and all(type(v) is int and 0 <= v < SKIES for v in sky)):
+        raise ValueError('%s: "sky" is [day, night], each 0..%d'
+                         % (os.path.join(path, 'map.json'), SKIES - 1))
+    return meta
 
 
 def read_dir(path):
     join = lambda n: os.path.join(path, n)
-    with open(join('map.json')) as f:
-        meta = json.load(f)
+    meta = read_meta(path)
     count = meta['tile_count']
     tiles = _read_tiles(join('tiles.png'), count)
     anims = {}
@@ -379,7 +420,8 @@ def read_dir(path):
             if not (0 <= h <= 31 and 0 <= flags <= 255):
                 raise ValueError('terrain cell %s: height 0..31' % cell)
             grid += bytes((h, flags))
-    return {'anims': anims,
+    return {**({'sky': meta['sky']} if 'sky' in meta else {}),
+            'anims': anims,
             'template': meta['template'], 'tile_base': meta['tile_base'],
             'animation': meta['animation'], 'tiles': bytes(tiles),
             'palette': struct.pack('<%dH' % len(colours), *colours),

@@ -26,9 +26,46 @@ def _tile(data, at):
     return out
 
 
-def map_picture(workspace, map_id):
+def map_picture(workspace, map_id, layers=(1, 0)):
     """The map as a 512x512 image, or None for one there is none of: the ROM's
-    own, or the workspace's when it was added or its art edited."""
+    own, or the workspace's when it was added or its art edited.  `layers`
+    are drawn in that order: 1 the ground, 0 the props."""
+    found = _art(workspace, map_id)
+    if found is None:
+        return None
+    key, read = found
+    key += layers,
+    if key not in _cache:
+        _cache[key] = _draw(read(), layers)
+    return _cache[key]
+
+
+def tile_picture(workspace, map_id, bank, across=16):
+    """The map's tiles in palette `bank`, `across` a row, and how many banks
+    there are; None for a map there is none of."""
+    found = _art(workspace, map_id)
+    if found is None:
+        return None
+    data = found[1]()
+    colours = _colours(data['palette'])
+    tiles = data['tiles']
+    count = len(tiles) // 32
+    wide, high = across * 8, max(1, (count + across - 1) // across) * 8
+    pixels = [0xFF404040 if (x // 8 + y // 8) % 2 else 0xFF505050
+              for y in range(high) for x in range(wide)]
+    for t in range(count):
+        for k, v in enumerate(_tile(tiles, 32 * t)):
+            if v and bank * 16 + v < len(colours):
+                y = t // across * 8 + k // 8
+                pixels[y * wide + t % across * 8 + k % 8] = \
+                    colours[bank * 16 + v]
+    raw = struct.pack('<%dI' % len(pixels), *pixels)
+    image = QImage(raw, wide, high, QImage.Format_ARGB32).copy()
+    return image, len(colours) // 16
+
+
+def _art(workspace, map_id):
+    """(cache key, reader) of a map's art, or None."""
     folder = mapsdata.folder_of(workspace, map_id)
     if folder is None:
         return None
@@ -36,14 +73,13 @@ def map_picture(workspace, map_id):
     if os.path.isdir(folder):
         art = tuple(x for x in mapsdata.stamp(folder)
                     if x[0] not in ('terrain.tsv', 'map.json'))
-    key = folder, art
-    if key not in _cache:
+
+    def read():
         if map_id <= terrain.COUNT and _shipped(workspace, folder):
-            data = mapdata.read_map(workspace.rom, map_id)
-        else:
-            data = mapdata.read_dir(folder)
-        _cache[key] = _draw(data)
-    return _cache[key]
+            return mapdata.read_map(workspace.rom, map_id)
+        return mapdata.read_dir(folder)
+
+    return (folder, art), read
 
 
 def _shipped(workspace, folder):
@@ -61,10 +97,14 @@ def _shipped(workspace, folder):
     return True
 
 
-def _draw(data):
-    colours = [0xFF000000 | (v & 31) << 19 | (v >> 5 & 31) << 11
-               | (v >> 10 & 31) << 3
-               for v, in struct.iter_unpack('<H', bytes(data['palette']))]
+def _colours(palette):
+    return [0xFF000000 | (v & 31) << 19 | (v >> 5 & 31) << 11
+            | (v >> 10 & 31) << 3
+            for v, in struct.iter_unpack('<H', bytes(palette))]
+
+
+def _draw(data, layers):
+    colours = _colours(data['palette'])
     tiles, base = data['tiles'], data['tile_base']
     moving = {}             # tile number -> pixels of an animation's 1st frame
     for anim in data['anims'].values():
@@ -74,7 +114,7 @@ def _draw(data):
     pixels = [0xFF202020] * (SIZE * SIZE)
     entries = struct.unpack_from('<8192H', data['layers'], 0)
     cache = {}
-    for layer in (1, 0):            # ground first, props over it
+    for layer in layers:
         for k in range(4096):
             e = entries[layer * 4096 + k]
             if not e:

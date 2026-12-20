@@ -160,6 +160,12 @@ nơi nhận, thưởng; bản đồ, ô ra trận, quân địch đặt bằng c
 Hình bản đồ là map gốc (chưa vẽ phần sửa trong `maps/`). Một trận viết như
 cửa sổ viết đã boot và thắng được (`newbattle_test.py --boot`).
 
+Trang **Trận gốc** (`shipped.py`, `shippedpage.py`) sửa trận có sẵn trên hình
+bản đồ, ghi `units/units.tsv` và `battles/encounters.tsv`: đổi map, ô đặt quân,
+số người ra trận; vị trí, job, cấp, hướng của unit; thêm unit (chép unit đang
+xem) và bỏ unit đã thêm. Ô đặt quân chỉ bớt được, không thêm quá số gốc; unit
+gốc không bỏ được. Build đọc lại đúng; chưa boot.
+
 Trang **Luật** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
 `law_sets.tsv`, `law_fines.tsv`: điều cấm và đối tượng (đổi điều cấm thì đối
 tượng về 0), phạt, hạng, thẻ; lịch 7 bộ x 20 ngày; bốn bậc án phạt. Kho thẻ,
@@ -180,7 +186,12 @@ Trang **Bản đồ thế giới** (`worlddata.py`, `worldpage.py`) ghi `world/*
 
 Trang **Bản đồ** (`mapsdata.py`, `mapspage.py`) ghi `maps/newNN/`: chép map gốc
 hoặc tạo từ ảnh PNG, tô độ cao và cờ địa hình từng ô; chỉ bỏ được map thêm cuối
-cùng. Hình nền vẽ bằng editor ngoài. Map có địa hình sửa từ cửa sổ chưa boot thử.
+cùng. Hình nền vẽ bằng editor ngoài: hai nút xuất map sang
+`build/tiled/<thư mục>/map.tmx` rồi nhập lại (bản xuất cũ và map trước khi nhập
+được giữ trong `build/removed/`). Map có địa hình sửa từ cửa sổ chưa boot thử.
+Xem riêng lớp đất, lớp vật thể và bộ tile theo bảng màu; chọn dải màu trời ngày
+và đêm (`"sky"` trong `map.json`; đã boot khi đặt ngày và đêm cùng một số); mở trận gốc đang dùng
+map.
 
 Trang **File hình và nhạc** (`mediadata.py`, `mediapage.py`) xem screens, sprite
 unit, ô phép, bài nhạc và thay bằng file của người dùng (PNG cùng kích thước,
