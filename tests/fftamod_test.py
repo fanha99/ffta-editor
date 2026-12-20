@@ -117,6 +117,28 @@ def main():
     quest_test.check(rom, image)
     same(rom, image, quest.build(rom, at('direct')).result())
 
+    # the built image holds the same edits, and opens again
+    reopened = at('reopened')
+    code, out = ffta('open', os.path.join(again, 'build', 'mod.gba'), reopened,
+                     '--rom', t.ROM)
+    if t.check('the built image opens as a workspace', code == 0, out[-800:]):
+        code, out = ffta('build', reopened)
+        t.check('which builds the same image', code == 0 and image == read(
+            os.path.join(reopened, 'build', 'mod.gba')), out[-800:])
+    touched = bytearray(image)
+    touched[0x51D1A8] ^= 1          # a byte of the item table
+    with open(at('touched.gba'), 'wb') as f:
+        f.write(touched)
+    for name, path, said in (('touched', at('touched.gba'), 'changed after'),
+                             ('shipped', t.ROM, 'holds no workspace')):
+        code, out = ffta('open', path, at(name), '--rom', t.ROM)
+        t.check('a %s image is not opened' % name, code != 0 and said in out
+                and not os.path.exists(at(name)), out[-400:])
+    code, out = ffta('create', os.path.join(again, 'build', 'mod.gba'),
+                     at('asbase'), '--rom', t.ROM)
+    t.check('as a base it is refused with what to do instead',
+            code != 0 and '`open` it' in out, out[-400:])
+
     # a deleted file stays deleted, and a bad name is refused
     os.remove(os.path.join(again, 'portraits', 'portrait000.png'))
     ffta('save', again, at('less.fftamod'))

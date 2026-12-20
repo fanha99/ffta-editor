@@ -10,6 +10,7 @@
     python -m ffta.workspace play DIR           build, then run in the emulator
     python -m ffta.workspace save DIR [FILE]    the edits only, as a .fftamod
     python -m ffta.workspace open FILE DIR      a new workspace from a .fftamod
+                                                or from a ROM built by one
 
 A workspace may also be made from a modded image (`create --rom`): it is then
 compared with that image and built on it.
@@ -378,8 +379,16 @@ def create(rom_path, out):
         rom = f.read()
     digest = hashlib.sha1(rom).hexdigest()
     if digest != ROM_SHA1:
-        _allow(rom)
+        holds = modfile.MAGIC in rom
+        try:
+            allow_base(rom)
+        except ValueError as e:
+            raise SystemExit('%s%s' % (e, '\nthis image holds the workspace '
+                             'that built it: `open` it instead' if holds else ''))
         print('%s is a modded ROM: the workspace builds on it' % rom_path)
+        if holds:
+            print('it holds the workspace that built it: `open` it to go on '
+                  'with those edits')
     if os.path.exists(out) and os.listdir(out):
         raise SystemExit('%s is not empty' % out)
     original = os.path.join(out, '.ffta', 'original')
@@ -454,6 +463,14 @@ def restore(ws, rel):
 
 def write_build(ws):
     b, done, status = ws.build()
+    # "embed": false in mod.json leaves the sources out of the image
+    if done and ws.mod.get('embed', True) and any(
+            status[k] for k in ('modified', 'added', 'missing')):
+        try:
+            modfile.embed(b, modfile.pack(ws, status)[1])
+        except ValueError as e:
+            print('warning: the image does not keep the workspace (%s): it '
+                  'cannot be opened again' % e)
     out = ws.at('build')
     os.makedirs(out, exist_ok=True)
     patches = [('gba', b.result()), ('bps', b.patch('bps'))]
@@ -494,7 +511,7 @@ def open_mod(mod_path, out, rom_path):
     if not os.path.isfile(rom_path):
         raise SystemExit('ROM not found at %s: %s' % (rom_path, MISSING))
     try:
-        with zipfile.ZipFile(mod_path) as z:
+        with zipfile.ZipFile(io.BytesIO(modfile.source(mod_path))) as z:
             with open(rom_path, 'rb') as f:
                 modfile.read_mod(z, f.read())   # refuse before extracting
             create(rom_path, out)

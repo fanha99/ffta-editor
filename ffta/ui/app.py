@@ -409,7 +409,7 @@ class Window(QMainWindow):
 
     def open_mod(self):
         mod = QFileDialog.getOpenFileName(self, self.tr_('open_mod'), '',
-                                          '*.fftamod')[0]
+                                          '*.fftamod *.gba')[0]
         rom = mod and (self.modded_path() if modfile.made_on_modded(mod)
                        else self.rom_path())
         out = rom and self._new_folder()

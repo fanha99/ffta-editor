@@ -38,7 +38,8 @@ python -m ffta.ui                      # opens the last workspace used
 The first time, press **New workspace** (*Tạo workspace*) and choose an empty
 folder; the ROM is read from `rom/`. `python -m ffta.ui projects/MyMod` opens a
 folder directly. To edit on top of someone's mod, press **New from modded ROM**
-([limits](docs/workspace.md#on-top-of-a-mod)).
+([limits](docs/workspace.md#on-top-of-a-mod)). A ROM built by a workspace
+[opens again](docs/workspace.md#opening-a-built-rom).
 
 It edits jobs, abilities, items, special units, missions, dialogue and portraits,
 in English or Vietnamese: edit, check, play test, export a patch, save a

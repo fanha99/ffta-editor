@@ -5,7 +5,7 @@ WORDS = {
     'open': ('Open workspace…', 'Mở workspace…'),
     'new_modded': ('New from modded ROM…', 'Tạo từ ROM đã mod…'),
     'choose_modded': ('Choose the modded ROM', 'Chọn ROM đã mod'),
-    'open_mod': ('Open .fftamod…', 'Mở .fftamod…'),
+    'open_mod': ('Open .fftamod or built ROM…', 'Mở .fftamod hoặc ROM đã build…'),
     'save_mod': ('Save .fftamod…', 'Lưu .fftamod…'),
     'check': ('Check', 'Kiểm tra'),
     'play': ('▶ Play test', '▶ Chơi thử'),

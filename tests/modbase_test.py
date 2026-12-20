@@ -13,7 +13,7 @@ from ffta.core.build import ARENA, B, FOUND_BY, allow_base
 rom = t.rom()
 W = t.work('modbase', 'ws', 'x')[:-2]
 ROOT = os.path.dirname(W)
-for name in ('ws', 'again', 'bad'):
+for name in ('ws', 'again', 'third', 'bad'):
     path = os.path.join(ROOT, name)
     if os.path.exists(path):        # this suite's own output
         shutil.rmtree(path, onexc=lambda call, p, e: (os.chmod(p, stat.S_IWRITE),
@@ -77,6 +77,16 @@ t.check('it opens on the image it was made on', code == 0, out[-600:])
 code, out = t.tool('ffta.workspace', 'build', again)
 t.check('and builds the same image',
         code == 0 and read(os.path.join(again, 'build', 'mod.gba')) == made,
+        out[-600:])
+
+# the built image holds the edits, over the mod it was built on
+third = os.path.join(ROOT, 'third')
+code, out = t.tool('ffta.workspace', 'open', at('build/mod.gba'), third,
+                   '--rom', MOD)
+t.check('the built image opens on the modded image', code == 0, out[-600:])
+code, out = t.tool('ffta.workspace', 'build', third)
+t.check('and builds itself again',
+        code == 0 and read(os.path.join(third, 'build', 'mod.gba')) == made,
         out[-600:])
 
 # a mod that moved a table the tools find by address

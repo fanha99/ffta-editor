@@ -52,6 +52,24 @@ Each file is compared with `.ffta/original/` (extracted again if deleted).
 A deleted row in a TSV also means no change. The build reports each kind of
 file that fails, and writes nothing if any does.
 
+## Opening a built ROM
+
+```sh
+python -m ffta.workspace open projects/MyMod/build/mod.gba projects/Again
+```
+
+In the window: **Open .fftamod or built ROM**. A build with edits carries them
+in the image as a `.fftamod`, in free space the game never reads (block
+`FFTAMOD1`, `ffta/modfile.py`), so the image opens like one: the same files, and
+building them gives the same bytes. The original ROM, or the modded image the
+workspace was made on, is still needed.
+
+- Refused: an image changed after it was built (another patch, a hex edit), and
+  one built before images kept the edits. `unknown` and `readonly` files are not
+  in it.
+- Whoever gets `mod.gba` or `mod.bps` can open and edit the mod. `"embed": false`
+  in `mod.json` leaves the edits out.
+
 ## On top of a mod
 
 ```sh

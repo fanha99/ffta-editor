@@ -3,17 +3,26 @@
 A spreadsheet keeps its changed and added rows, dialogue.txt and scripts.txt
 their changed blocks, any other file is kept whole.  mod.json lists under
 "removed" the files the workspace no longer has.  Layout: docs/workspace.md.
+
+A workspace build also carries the same zip inside the image, in free space the
+game never reads, so the built ROM can be opened again.
 """
 import hashlib
+import io
 import json
 import os
 import re
+import struct
 import zipfile
 
 from ffta.core.build import ROM_SHA1
 
 BLOCKS = ('dialogue.txt', 'scripts.txt')
 HEAD = re.compile(r'\[([^\]]*?\d+:\d+)')
+# the block in a built image: magic, length of the zip, SHA-1 of the image as
+# it is with the whole block still 0xFF
+MAGIC = b'FFTAMOD1'
+BLOCK = struct.Struct('<8sI20s')
 
 
 def _read(path):
@@ -114,9 +123,9 @@ def _kind(rel):
 
 # -------------------------------------------------------------- the archive
 
-def save(ws, out):
-    """Write the workspace's changes to `out`.  Returns (files, status)."""
-    status = ws.status()
+def pack(ws, status):
+    """(files, the .fftamod as bytes) of what `status` says was changed.  The
+    same changes give the same bytes."""
     files = {}
     for rel in status['modified'] + status['added']:
         kind = _kind(rel) if rel in status['modified'] else None
@@ -131,12 +140,64 @@ def save(ws, out):
                 files[rel] = f.read()
     mod = dict(ws.mod, rom_sha1=hashlib.sha1(ws.rom).hexdigest(),
                removed=status['missing'])
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, 'w') as z:
+        for rel, data in [('mod.json', json.dumps(mod, indent=2))] \
+                + sorted(files.items()):
+            entry = zipfile.ZipInfo(rel, (1980, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(entry, data)
+    return sorted(files), packed.getvalue()
+
+
+def save(ws, out):
+    """Write the workspace's changes to `out`.  Returns (files, status)."""
+    status = ws.status()
+    files, data = pack(ws, status)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED) as z:
-        z.writestr('mod.json', json.dumps(mod, indent=2))
-        for rel, data in sorted(files.items()):
-            z.writestr(rel, data)
-    return sorted(files), status
+    with open(out, 'wb') as f:
+        f.write(data)
+    return files, status
+
+
+def embed(builder, data):
+    """Put a packed .fftamod into the image being built.  Call it last: the
+    SHA-1 kept beside it covers everything written so far."""
+    digest = hashlib.sha1(builder.result()).digest()
+    builder.alloc(BLOCK.pack(MAGIC, len(data), digest) + data)
+
+
+def embedded(rom):
+    """The .fftamod inside a built image, or None if it holds none.
+    ValueError if the image was changed after it was built: the workspace in
+    it no longer says what the image holds."""
+    at = rom.rfind(MAGIC)
+    if at < 0 or at + BLOCK.size > len(rom):
+        return None
+    _, size, digest = BLOCK.unpack_from(rom, at)
+    end = at + BLOCK.size + size
+    if end > len(rom):
+        return None
+    blank = hashlib.sha1(rom[:at])
+    blank.update(b'\xFF' * (end - at))
+    blank.update(rom[end:])
+    if blank.digest() != digest:
+        raise ValueError('this image was changed after the workspace built it; '
+                         'opening its workspace would lose those changes')
+    return rom[at + BLOCK.size:end]
+
+
+def source(path):
+    """The .fftamod at `path`, or the one inside the built image there."""
+    with open(path, 'rb') as f:
+        data = f.read()
+    if data[0xAC:0xB0] != b'AFXE':
+        return data
+    held = embedded(data)
+    if held is None:
+        raise ValueError('this image holds no workspace: it was not built by '
+                         'one, or was built before images kept it')
+    return held
 
 
 def _safe(rel):
@@ -163,10 +224,10 @@ def read_mod(z, rom=None):
 
 
 def made_on_modded(path):
-    """Whether the .fftamod at `path` needs a modded image; False if it
-    cannot be read, which opening it then reports."""
+    """Whether the .fftamod or built image at `path` needs a modded image;
+    False if it cannot be read, which opening it then reports."""
     try:
-        with zipfile.ZipFile(path) as z:
+        with zipfile.ZipFile(io.BytesIO(source(path))) as z:
             return 'base_sha1' in json.loads(z.read('mod.json'))
     except (zipfile.BadZipFile, KeyError, ValueError, OSError):
         return False

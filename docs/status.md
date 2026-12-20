@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-19. **You can rewrite the game, add a map, and add a battle
+Last updated 2026-12-20. **You can rewrite the game, add a map, and add a battle
 mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. On hardware only a
 new title song has been run (a real NDS); nothing past about 30,000 frames; no campaign-length playthrough.
 
@@ -19,6 +19,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Other battle endings | survive N turns, defeat one unit (or bring its HP down), protect a unit (booted) | `endings.py`, `newbattle.py` | [battles](formats/battles.md#other-endings) |
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
 | Workspace | extract every editable asset to one folder, edit with any program, build it back; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
+| Reopen a built ROM | a build keeps its edits in the image; `open` makes the same workspace and the same bytes (also over a modded base; not tried in the window); images built earlier cannot be opened | `modfile.py`, `workspace.py` | [workspace](workspace.md#opening-a-built-rom) |
 | Workspace on a mod | a modded image as the base of a workspace and the editor, if it has not moved what the tools find by address (FFTA GG Beta 0.993: sheets apply back unchanged, edited build boots; new content not seen; GG moved the job requirement table to `0x08A39940` zeroed the law calendar and rewrote the law-list routine `0x0802DA00`, neither followed) | `workspace.py`, `ui/` | [workspace](workspace.md#on-top-of-a-mod) |
 | Mod report | what a modded image changes: records, moved addresses, code by routine, new blocks (run on FFTA GG Beta 0.993; not on Maeson) | `modreport.py` | [workspace](workspace.md#what-a-mod-changes) |
 | `.fftamod` | a workspace's edits only, saved and opened elsewhere; the test quest made this way matches `quest.py` record by record | `modfile.py`, `demo/quest_mod.py` | [workspace](workspace.md#fftamod) |
@@ -53,6 +54,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
+| Quest boot check | `quest --boot` and `fftamod --boot` fail at "the first half ends where the game can save", also with the direct build; cause not looked into | [scripts](formats/scripts.md#adding-a-scene) |
 | New records, further | new jobs for the player's clan (need new code, out of scope for now), longer learn lists, more than 12 items and shops selling new items (read in the code, not written); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; a workspace on it is refused; the mod report does not say which changed bytes no sheet explains | [game data](formats/game-data.md#reading-a-modded-image) |
 | Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
