@@ -208,9 +208,9 @@ def sheet_changes(was, now):
     # Windows, where each is scanned at its first open
     with ThreadPoolExecutor(32) as pool:
         data = {p: pool.submit(read, p) for p in
-                (os.path.join(d, rel) for rel in old & new for d in (was, now))}
+                (os.path.join(d, rel) for rel in old.keys() & new.keys() for d in (was, now))}
 
-    for rel in sorted(old | new):
+    for rel in sorted(old.keys() | new.keys()):
         if rel.startswith(workspace.READ_ONLY):
             continue
         a, b = os.path.join(was, rel), os.path.join(now, rel)

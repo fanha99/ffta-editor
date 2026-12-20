@@ -135,9 +135,10 @@ class Shipped:
         if not os.path.isfile(path):
             path = os.path.join(self.workspace.original, 'battles',
                                 'entries.tsv')
-        self.called, self.where = {}, {}
+        self.called, self.where, self.entries = {}, {}, {}
         for entry in battles.read_tsv(path):
             e = int(entry['encounter'])
+            self.entries[int(entry['index'])] = e
             name = missions.get(int(entry['index']))
             if name and name not in self.called.setdefault(e, []):
                 self.called[e].append(name)
@@ -252,6 +253,12 @@ class Shipped:
             self.rows.add(i)
         else:
             self.rows.discard(i)
+
+    def battle_of(self, entry):
+        """The battle listed here that a mission's `encounter_entry` leads to,
+        or None."""
+        e = self.entries.get(entry) if entry else None
+        return e if e in self.original else None
 
     def on_map(self, map_id):
         """The shipped battles fought on map `map_id`."""

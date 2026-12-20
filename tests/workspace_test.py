@@ -145,6 +145,23 @@ if code == 0:
         k in out for k in ('units', 'stats', 'dialogue', 'edited_maps', 'maps',
                            'sprite_edits', 'music')), out)
 
+# a later status() reads a file again only if its size or time moved
+seen = workspace.Workspace(os.path.dirname(at('mod.json')))
+rel = 'stats/items.tsv'
+with open(at(rel), 'rb') as f:
+    data = f.read()
+hour_ago = (os.stat(at(rel)).st_mtime_ns - 3600 * 10 ** 9,) * 2
+os.utime(at(rel), ns=hour_ago)
+found = [rel in seen.status()['modified']]
+with open(at(rel), 'wb') as f:          # the same size
+    f.write(data[:-2] + bytes([data[-2] ^ 1]) + data[-1:])
+found.append(rel in seen.status()['modified'])
+with open(at(rel), 'wb') as f:
+    f.write(data)
+found.append(rel in seen.status()['modified'])
+t.check('a change of the same size is seen, and its undoing',
+        found == [False, True, False], found)
+
 code, out = run('restore', 'maps/005/clip0.tsv')
 t.check('restore brings a file back',
         code == 0 and os.path.exists(at('maps/005/clip0.tsv')), out)

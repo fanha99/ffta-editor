@@ -42,8 +42,9 @@ from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
-    ('story', ('dialogue', 'scenes', 'missions')),
-    ('battles', ('shipped', 'quests') + tuple(LAWS) + ('ai',)),
+    ('mission_group', ('missions', 'quests')),
+    ('story', ('dialogue', 'scenes')),
+    ('battles', ('shipped',) + tuple(LAWS) + ('ai',)),
     ('characters', ('jobs', 'abilities', 'items', 'specials')),
     ('world', ('maps', 'worldmap')),
     ('media', ('portraits',) + tuple(MEDIA)),
@@ -74,6 +75,8 @@ TABS = {
 PAGES = tuple(FILES) + ('dialogue', 'portraits', 'quests',
                         'scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
+# a mission's `type` -> the mark it wears in the list
+MISSION_MARKS = {0: '✉', 1: '⚑', 2: '⚔', 3: '★', 4: '∅', 5: '▶'}
 
 
 class Edit(QUndoCommand):
@@ -691,6 +694,14 @@ class Window(QMainWindow):
         if table.name in FILES:
             text = '%3d  %s' % (i, self.name_of(table.name, i))
             searched = text
+            if table.name == 'missions':
+                kind = self.number(table.get(i, 'type'))
+                if kind in MISSION_MARKS:
+                    text = '%3d  %s  %s' % (i, MISSION_MARKS[kind],
+                                            self.name_of(table.name, i))
+                    what = self.tr_('mission_type_%d' % kind)
+                    item.setToolTip(what)
+                    searched = '%s %s' % (text, what)
         else:
             text, searched = table.label(i), table.searched(i)
             item.setIcon(table.icon(i))
@@ -757,6 +768,8 @@ class Window(QMainWindow):
         column.addLayout(top)
         if table.name == 'jobs':
             column.addWidget(self.looks.widget(self, table, i))
+        if table.name == 'missions':
+            self.battle_link(column, table, i)
         tabs = QTabWidget()
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
@@ -798,6 +811,25 @@ class Window(QMainWindow):
         column.addLayout(row)
         self.form.setWidget(page)
 
+    def battle_link(self, column, table, i):
+        """A button to the battle mission `i` leads to, if it has one."""
+        shipped = self.tables['shipped']
+        e = shipped.battle_of(self.number(table.get(i, 'encounter_entry')) or 0)
+        if e is None:
+            return
+        button = QPushButton(self.tr_(
+            'mission_battle', e, shipped.encounters.row(e)['map']))
+
+        def go():
+            self.search.clear()
+            self.show_table('shipped', e)
+        button.clicked.connect(lambda *_: go())
+        self.editors['battle'] = button
+        row = QHBoxLayout()
+        row.addWidget(button)
+        row.addStretch()
+        column.addLayout(row)
+
     @staticmethod
     def number(text):
         try:
@@ -838,6 +870,9 @@ class Window(QMainWindow):
                 for i in sorted(self.animations.abilities)]
         if field == 'slot':
             return [(k, v, None) for k, v in items_module.SLOTS.items()]
+        if field == 'type' and table == 'missions':
+            return [(k, '%s  %s' % (mark, tr('mission_type_%d' % k)), None)
+                    for k, mark in MISSION_MARKS.items()]
         if field == 'type' and table == 'items':
             return [(k, v or tr('none'), None)
                     for k, v in enumerate(ITEM_TYPES)]

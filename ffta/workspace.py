@@ -31,6 +31,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 
 from ffta import campaign, modfile
@@ -150,17 +151,53 @@ def _extract(rom, out, failed=None, only=None):
 
 
 def _files(root):
-    """Every file under root, '/'-separated, but hidden ones and build/."""
-    out = set()
-    for base, dirs, names in os.walk(root):
-        top = os.path.abspath(base) == os.path.abspath(root)
-        dirs[:] = [d for d in dirs
-                   if not d.startswith('.') and not (top and d == 'build')]
-        for name in names:
-            rel = os.path.relpath(os.path.join(base, name), root)
-            if not name.startswith('.'):
-                out.add(rel.replace(os.sep, '/'))
+    """{'/'-separated name: (size, mtime_ns)} of every file under root, but
+    hidden ones and build/."""
+    out = {}
+
+    def walk(path, prefix):
+        try:
+            with os.scandir(path) as entries:
+                entries = list(entries)
+        except OSError:
+            return
+        for entry in entries:
+            name = entry.name
+            if entry.is_dir():
+                if not (name.startswith('.') or name == 'build' and not prefix
+                        or entry.is_symlink()):
+                    walk(entry.path, prefix + name + '/')
+            elif not name.startswith('.'):
+                try:
+                    s = entry.stat()        # no extra system call on Windows
+                    out[prefix + name] = s.st_size, s.st_mtime_ns
+                except OSError:             # a broken link: reading says so
+                    out[prefix + name] = None
+
+    walk(root, '')
     return out
+
+
+# file -> (stamps of it and of its original, whether they were equal)
+_compared = {}
+_SETTLED = 2 * 10 ** 9          # ns; a younger file can change within its stamp
+
+
+def _unchanged(path, original, stamps):
+    """Whether two files of _files hold the same bytes, reading them only if a
+    size or time does not tell and no earlier call has read them as they are."""
+    now, was = stamps
+    if now and was:
+        if now[0] != was[0]:
+            return False
+        seen = _compared.get(path)
+        if seen and seen[0] == stamps:
+            return seen[1]
+    young = time.time_ns() - _SETTLED
+    same = _same(path, original)
+    if now and was and now[1] < young and was[1] < young:
+        _compared[path] = stamps, same
+    return same
 
 
 class Workspace:
@@ -213,15 +250,18 @@ class Workspace:
     def status(self):
         """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
         self.need_original()
-        was, now = _files(self.original), _files(self.path) - {'mod.json'}
+        was, now = _files(self.original), _files(self.path)
+        now.pop('mod.json', None)
         out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
                                'readonly')}
-        for rel in sorted(was | now):
+        for rel in sorted(was.keys() | now.keys()):
             if rel not in now:
                 out['missing'].append(rel)
             elif rel not in was:
                 out['added' if self._may_add(rel) else 'unknown'].append(rel)
-            elif not _same(self.at(rel), os.path.join(self.original, rel)):
+            elif not _unchanged(self.at(rel),
+                                os.path.join(self.original, rel),
+                                (now[rel], was[rel])):
                 out['readonly' if rel.startswith(READ_ONLY)
                     else 'modified'].append(rel)
         return out

@@ -6,6 +6,7 @@ import copy
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
+from shiboken6 import isValid
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QScrollArea,
                                QSizePolicy, QSpinBox, QTabWidget, QVBoxLayout,
@@ -428,7 +429,7 @@ class QuestPage(Quests):
         window.editors['map_view'] = view
         # stay where the player scrolled to, unless the map is another one
         kept = None
-        if self.shown == (key, enc['map']):
+        if self.shown == (key, enc['map']) and isValid(self.area):
             kept = (self.area.horizontalScrollBar().value(),
                     self.area.verticalScrollBar().value())
         area = QScrollArea()

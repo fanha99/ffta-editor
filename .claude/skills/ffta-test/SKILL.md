@@ -26,7 +26,7 @@ python tests/test.py all [--boot]
 | `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |
 | `modbase` | a workspace from a modded image: free space kept, refusals, `.fftamod` (2 min) |
 | `modreport` | the report of what a mod changes: record, code, moved table, new block (1 min) |
-| `ui` | FFTA Editor off screen: edit, undo, check, export, problem to record (2 min; skipped without PySide6) |
+| `ui` | FFTA Editor off screen: edit, undo, check, export, problem to record; runs `ui-main`, `ui-records`, `ui-quests`, `ui-maps` at once, or name the one for the page edited (skipped without PySide6) |
 | `story` | recruitment, clan skills, bank 61, `auto_advance` |
 | `slots` | spare battle entry, reached by a script and by a mission |
 | `portraits` | portrait PNG export and import, archive moved and grown |

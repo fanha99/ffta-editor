@@ -3,6 +3,7 @@ import json
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
+from shiboken6 import isValid
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
@@ -228,7 +229,7 @@ class ShippedPage(shipped.Shipped):
         window.editors['map_view'] = view
         # stay where the player scrolled to, unless the map is another one
         kept = None
-        if self.shown == (i, state['map']):
+        if self.shown == (i, state['map']) and isValid(self.area):
             kept = (self.area.horizontalScrollBar().value(),
                     self.area.verticalScrollBar().value())
         area = QScrollArea()

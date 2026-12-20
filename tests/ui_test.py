@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Checks for FFTA Editor (ffta/ui/), with the window off screen.
 
-    python tests/ui_test.py [--keep]
+    python tests/ui_test.py [PART] [--keep]
 
---keep opens the workspace of the last run instead of making one (which takes
-most of the two minutes), so the check of "new workspace" is left out.
+PART is one of PARTS below (all of them if none is named); each makes its own
+workspace, so parts can run at the same time.  --keep opens the workspace of the
+last run instead of making one, so the check of "new workspace" is left out.
 """
 import os
 import shutil
 import sys
+import time
 
 import testlib as t
 
@@ -17,7 +19,7 @@ if os.name != 'nt':
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
 try:
-    from PySide6.QtCore import Qt
+    from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import QApplication, QComboBox
 except ModuleNotFoundError:
@@ -26,6 +28,9 @@ except ModuleNotFoundError:
 
 from ffta.scene import scriptasm
 from ffta.ui import app, data, i18n, pages, scenedata
+
+
+HERE = 'ui'             # this run's folder under build/test
 
 
 def finish(qt, window):
@@ -525,6 +530,29 @@ def shipped_page(qt, window, ws, errors):
             and '55' in window.editors['scene_warning'].text(),
             page.scene_maps(46))
     window.show_table('shipped', 30)
+    window.show_table('jobs', 2)        # its form, and the map's box, go
+    qt.sendPostedEvents(None, QEvent.DeferredDelete)
+    window.show_table('shipped', 30)
+    t.check('a battle opens again after another page', 'map_view'
+            in window.editors and window.current == 30)
+
+    missions = window.tables['missions']
+    window.show_table('missions', 3)
+    labels = window.list.currentItem().text(), window.list.currentItem().toolTip()
+    t.check('a mission wears the mark of its type',
+            app.MISSION_MARKS[3] in labels[0] and labels[1], labels)
+    window.editors['battle'].click()
+    t.check('and leads to its battle', window.table is page
+            and window.current == page.battle_of(
+                int(missions.get(3, 'encounter_entry'))), window.current)
+    dispatch = next(i for i in missions.ids()
+                    if i and missions.get(i, 'type') == '0')
+    window.show_table('missions', dispatch)
+    t.check('a dispatch has no battle to open',
+            'battle' not in window.editors
+            and app.MISSION_MARKS[0] in window.list.currentItem().text())
+
+    window.show_table('shipped', 30)
     window.editors['level'].setValue(42)
     taken = {(int(u['x']), int(u['y'])) for u in start['units']}
     view = window.editors['map_view']
@@ -872,34 +900,8 @@ def job_pictures(qt, window, ws, errors):
     window.grouping.setChecked(False)
 
 
-def main():
-    w = t.work('ui', 'w')
-    keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
-    if not keep:
-        if os.path.exists(w):
-            shutil.rmtree(w)
-        os.makedirs(w)
-    qt = QApplication.instance() or QApplication([])
-    window = app.Window(settings=False)
-    errors = []
-    window.fail = errors.append
-    window.rom_path = lambda: t.ROM
-    window._new_folder = lambda: w
-    if keep:            # undo what the last run left edited
-        t.check('the workspace opens', window.load(w), errors)
-        ws = window.ws
-        for rel in ws.status()['modified']:
-            shutil.copyfile(os.path.join(ws.original, *rel.split('/')),
-                            ws.at(rel))
-        window.load(w)
-    else:
-        window.new_workspace()
-        finish(qt, window)
-        ws = window.ws
-        t.check('a new workspace is made and opens', ws is not None
-                and not errors, errors or window.problems.count())
-    ws = window.ws
-
+def basics(qt, window, ws, errors):
+    """Records, dialogue and portraits."""
     for name in data.FILES:
         window.show_table(name)
         t.check('%s: list and form' % name,
@@ -1024,11 +1026,11 @@ def main():
     t.check('portraits in the list are shown at their own size',
             88 <= window.list.iconSize().height() < 2 * 88,
             window.list.iconSize())
-    mine = t.work('ui', 'mine.png')
+    mine = t.work(HERE, 'mine.png')
     same = next(i for i in art.ids() if i != 8
                 and art.get(i) != art.get(8) and not art.refusal(8, art.path(i)))
     shutil.copyfile(art.path(same), mine)
-    bad = t.work('ui', 'bad.png')
+    bad = t.work(HERE, 'bad.png')
     with open(bad, 'wb') as f:
         f.write(b'not a picture')
     app.QFileDialog.getOpenFileName = lambda *a: (bad, '')
@@ -1046,18 +1048,9 @@ def main():
     t.check('and comes back', not art.changed(8)
             and not any(x.startswith('portraits') for x in ws.status()['modified']))
 
-    new_units(qt, window, ws, errors)
-    more_records(qt, window, ws, errors)
-    law_page(qt, window, ws, errors)
-    quests(qt, window, ws, errors)
-    scene_page(qt, window, ws, errors)
-    ai_page(qt, window, ws, errors)
-    world_page(qt, window, ws, errors)
-    shipped_page(qt, window, ws, errors)
-    maps_page(qt, window, ws, errors)
-    media_page(qt, window, ws, errors)
-    job_pictures(qt, window, ws, errors)
 
+def toolbar(qt, window, ws, errors):
+    """The words and the toolbar's slow actions."""
     missing = [k for k, v in i18n.WORDS.items() if len(v) != 2 or not all(v)]
     t.check('every word is in both languages', not missing, missing)
     window.set_language('en')
@@ -1067,7 +1060,7 @@ def main():
     t.check('and back', window.actions_['check'].text() == 'Kiểm tra')
 
     # the toolbar's slow actions, with the dialogs answered here
-    window.load(w)
+    window.load(ws.path)
     window.show_table('jobs', 4)
     window.restore_row()        # the refused value above
     window.show_table('jobs', 2)
@@ -1079,7 +1072,7 @@ def main():
     finish(qt, window)
     t.check('export writes the patches', told and opened and all(
         os.path.isfile(ws.at('build/mod.' + x)) for x in ('gba', 'bps', 'ips')))
-    mod = t.work('ui', 'mod.fftamod')
+    mod = t.work(HERE, 'mod.fftamod')
     app.QFileDialog.getSaveFileName = lambda *a: (mod, '')
     window.save_mod()
     finish(qt, window)
@@ -1094,9 +1087,56 @@ def main():
     window.setAttribute(Qt.WA_DontShowOnScreen)
     window.show()
     qt.processEvents()
-    shot = t.work('ui', 'jobs.png')
+    shot = t.work(HERE, 'jobs.png')
     window.grab().save(shot)
     t.check('a picture of the window', os.path.getsize(shot) > 5000, shot)
+
+
+# the parts, each able to run by itself
+PARTS = {
+    'main': (basics, toolbar),
+    'records': (new_units, more_records, law_page, ai_page, world_page),
+    'quests': (quests, scene_page),
+    'maps': (shipped_page, maps_page, media_page, job_pictures),
+}
+
+
+def main():
+    global HERE
+    part = next((a for a in sys.argv[1:] if a in PARTS), None)
+    if part:            # its own workspace, so that parts can run at once
+        HERE = 'ui-' + part
+    w = t.work(HERE, 'w')
+    keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
+    if not keep:
+        if os.path.exists(w):
+            shutil.rmtree(w)
+        os.makedirs(w)
+    qt = QApplication.instance() or QApplication([])
+    window = app.Window(settings=False)
+    errors = []
+    window.fail = errors.append
+    window.rom_path = lambda: t.ROM
+    window._new_folder = lambda: w
+    if keep:            # undo what the last run left edited
+        t.check('the workspace opens', window.load(w), errors)
+        ws = window.ws
+        for rel in ws.status()['modified']:
+            shutil.copyfile(os.path.join(ws.original, *rel.split('/')),
+                            ws.at(rel))
+        window.load(w)
+    else:
+        window.new_workspace()
+        finish(qt, window)
+        ws = window.ws
+        t.check('a new workspace is made and opens', ws is not None
+                and not errors, errors or window.problems.count())
+    ws = window.ws
+    for name in [part] if part else PARTS:
+        for run in PARTS[name]:
+            start = time.time()
+            run(qt, window, ws, errors)
+            print('(%s: %.0f s)' % (run.__name__, time.time() - start))
     return t.finish()
 
 

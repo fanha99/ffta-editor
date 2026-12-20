@@ -38,7 +38,10 @@ SUITES = {
     'slots': ('slots_test.py', []),
     'portraits': ('portraits_test.py', []),
     'ownpal': ('ownpal_test.py', []),
-    'ui': ('ui_test.py', []),
+    'ui-main': ('ui_test.py', ['main']),
+    'ui-records': ('ui_test.py', ['records']),
+    'ui-quests': ('ui_test.py', ['quests']),
+    'ui-maps': ('ui_test.py', ['maps']),
     'newbattle': ('newbattle_test.py', []),
     'campaign': ('campaign_test.py', []),
     'generic': ('generic_test.py', []),
@@ -57,6 +60,8 @@ SUITES = {
     'banks': ('banks_test.py', []),
     'index': ('index_test.py', []),
 }
+# a name standing for several suites, which then run at the same time
+GROUPS = {'ui': [n for n in SUITES if n.startswith('ui-')]}
 
 
 def run(name):
@@ -75,9 +80,10 @@ def main():
     names = [a for a in sys.argv[1:] if a != '--boot']
     if names == ['all']:
         names = list(SUITES)
+    names = [s for n in names for s in GROUPS.get(n, [n])]
     if not names or any(n not in SUITES for n in names):
         print(__doc__)
-        print('suites: %s' % ' '.join(SUITES))
+        print('suites: %s' % ' '.join([*SUITES, *GROUPS]))
         return 2
     bad = 0
     with ThreadPoolExecutor(max_workers=4) as pool:
