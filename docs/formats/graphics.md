@@ -169,6 +169,9 @@ set; writing a set moves them all to free space with 256 entries:
 A new set takes its donor's two u16 values. Booted: set 248 in a battle looks as
 its donor. The small picture has not been seen on screen.
 
+Small pictures 0..51 are people; 52 and 53 are the "MISSION" and "In Jail"
+signs. The monster sets (88..101) name a sign or a person, not themselves.
+
 ## Item icons
 
 `ffta/gfx/icons.py <rom>` writes `assets/icons/`. 'A7' archive at `0x083C83FC`,

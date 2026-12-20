@@ -711,6 +711,23 @@ def job_pictures(qt, window, ws, errors):
     t.check('its button opens the portrait',
             window.table.name == 'portraits'
             and window.current == int(table.get(6, 'portrait'), 0))
+    window.show_table('jobs', 49)
+    kinds = [group for group, _, _, _
+             in window.looks.pictures(table, 49, faces.path)]
+    t.check('a monster has no menu picture',
+            'battle_sprite' in kinds and 'menu_sprite' not in kinds, kinds)
+    window.show_table('jobs', 97)
+    units = [k for k in window.editors if k.startswith('unit')]
+    t.check('a job without a look shows its special units',
+            not window.looks.pictures(table, 97, faces.path)
+            and units == ['unit28', 'unit71'], units)
+    window.editors['unit28'].click()
+    t.check('a unit there opens it',
+            window.table.name == 'specials' and window.current == 28)
+    window.show_table('jobs', 73)
+    t.check('a job nobody is of has no picture',
+            not window.looks.pictures(table, 73, faces.path)
+            and not any(k.startswith('unit') for k in window.editors))
     window.show_table('jobs', 45)
     window.grouping.setChecked(True)
     rows = [window.list.item(r) for r in range(window.list.count())]

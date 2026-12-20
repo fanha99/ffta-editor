@@ -1,15 +1,16 @@
 """The pictures of a job, above its fields: the portrait and battle sprite as
-player and as enemy, and the small picture of the menus.  Display only."""
+player and as enemy, and the small picture of the menus.  A job with no look of
+its own shows the special units that are of it.  Display only."""
 import csv
 import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
-                               QPushButton, QWidget)
+                               QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ffta.core.arcfmt import BASE, A7Archive
-from ffta.gfx import portraits, spritewrite
+from ffta.gfx import ownpal, portraits, spritewrite
 from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import read_indexed
 from ffta.ui.art import zoomed
@@ -17,6 +18,9 @@ from ffta.ui.art import zoomed
 SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
 SMALL_SIZE = 4, 5
 SIGNS = 52                  # from here on they are signs, not people
+MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
+SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
+FACES = 103                 # portraits the workspace has
 
 
 def image(rows, colours):
@@ -53,8 +57,9 @@ class Looks:
             colours = portraits.png_palette(self.faces.colors(entry))
         return image(rows, colours)
 
-    def standing(self, number, palette):
-        """The first picture of sprite set `number`, from the workspace."""
+    def standing(self, number, palette, own=0):
+        """The first picture of sprite set `number`, from the workspace, in
+        palette `palette`, or in own palette `own` (1-based) if not 0."""
         folder = self.ws.at('sprites/%03d' % number)
         sheet = os.path.join(folder, spritewrite.SHEET)
         if not os.path.isfile(sheet):
@@ -65,6 +70,9 @@ class Looks:
         if not name or not os.path.isfile(os.path.join(folder, name)):
             return None
         rows = read_indexed(os.path.join(folder, name))[0]
+        if own:
+            return image(rows, sp.palette(self.rom, ownpal.UNIT_TABLES[0],
+                                          own - 1))
         return image(rows, sp.palette(self.rom, self.units, palette))
 
     def menu(self, number, palette):
@@ -101,35 +109,114 @@ class Looks:
             return []
         if sprite == 0xFFFF:            # a blank job
             return []
+        # 0 is the soldier's; on another job it is an empty field
+        empty = record['sprite'] == 0 and source != SOLDIER
         player = record['sprite_palette'] & 15
         enemy = record['sprite_palette'] >> 4
         found = []
-        path = portrait_path(face) if 0 <= face < 103 else None
-        if path and os.path.isfile(path):
+        path = portrait_path(face) if 0 <= face < FACES else None
+        if path and os.path.isfile(path) and not (empty and face == 0):
             for side, key in (('player', 'palette_a'), ('enemy', 'palette_b')):
                 found.append(('portrait', side, self.portrait(
                     path, face, record[key]), 1))
+        if empty and sprite == 0:
+            return found
         for side, palette in (('player', player), ('enemy', enemy)):
             if palette <= 2:
                 picture = self.standing(sprite, palette)
                 if picture:
                     found.append(('battle_sprite', side, picture, 2))
-        if player <= 2:
+        race = int(table.get(i, 'race') or '0', 0)
+        if player <= 2 and race not in MONSTERS:
             picture = self.menu(sprite, player)
             if picture:
                 found.append(('menu_sprite', 'player', picture, 2))
         return found
 
+    def unit_looks(self, specials, job, portrait_path):
+        """[(id, portrait, standing)] of the special units of job `job`, one
+        for each different name and look; a picture it lacks is None."""
+        found, seen = [], set()
+        for k in specials.ids():
+            try:
+                value = {f: int(specials.get(k, f), 0) for f in (
+                    'job', 'name_id', 'sprite', 'portrait', 'portrait_palette',
+                    'palette_bank', 'custom_palette')}
+            except ValueError:
+                continue
+            key = tuple(value.values())
+            if value['job'] != job or key in seen:
+                continue
+            seen.add(key)
+            face, standing = value['portrait'], None
+            path = portrait_path(face) if 0 <= face < FACES else None
+            face = self.portrait(path, face, value['portrait_palette']) \
+                if path and os.path.isfile(path) else None
+            own, bank = value['custom_palette'], value['palette_bank']
+            if own or bank <= 2:
+                standing = self.standing(value['sprite'], bank, own)
+            found.append((k, face, standing))
+        return found
+
+    def unit_row(self, window, job, portrait_path):
+        """The special units of a job with no look of its own, side by side."""
+        tr = window.tr_
+        specials = window.tables['specials']
+        found = self.unit_looks(specials, job, portrait_path)
+        if not found:
+            return QLabel(tr('no_looks'))
+        row = QWidget()
+        line = QHBoxLayout(row)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(16)
+        for k, face, standing in found:
+            card = QVBoxLayout()
+            card.addStretch()
+            pictures = QHBoxLayout()
+            for picture, zoom in ((face, 1), (standing, 2)):
+                if picture:
+                    shown = QLabel()
+                    if zoom > 1:
+                        picture = zoomed(picture)
+                    shown.setPixmap(QPixmap.fromImage(picture))
+                    shown.setToolTip(tr('click_copies'))
+                    shown.mousePressEvent = lambda _, p=picture: \
+                        QApplication.clipboard().setImage(p)
+                    pictures.addWidget(shown, 0, Qt.AlignBottom)
+            card.addLayout(pictures)
+            name = specials.get(k, 'name')
+            button = QPushButton('%d' % k if '{' in name
+                                 else '%d  %s' % (k, name))
+            button.setToolTip(tr('open_unit'))
+            button.clicked.connect(
+                lambda *_, k=k: window.show_table('specials', k))
+            window.editors['unit%d' % k] = button
+            card.addWidget(button)
+            line.addLayout(card)
+        line.addStretch()
+        area = QScrollArea(widgetResizable=True)
+        area.setWidget(row)
+        area.setFixedHeight(row.sizeHint().height()
+                            + area.horizontalScrollBar().sizeHint().height() + 4)
+        box = QWidget()
+        column = QVBoxLayout(box)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.addWidget(QLabel('<b>%s</b>' % tr('unit_looks')))
+        column.addWidget(area)
+        return box
+
     def widget(self, window, table, i):
         """The row of pictures for the job form."""
         tr = window.tr_
         faces = window.tables['portraits']
+        found = self.pictures(table, i, faces.path)
+        if not found:
+            return self.unit_row(window, i, faces.path)
         box = QWidget()
         line = QHBoxLayout(box)
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(24)
         groups = {}
-        found = self.pictures(table, i, faces.path)
         tallest = max((p.height() * zoom for _, _, p, zoom in found),
                       default=0)
         for group, side, picture, zoom in found:
