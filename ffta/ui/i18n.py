@@ -226,11 +226,17 @@ WORDS = {
     'shipped': ('Shipped battles', 'Trận gốc'),
     'any_unit': ('Unit', 'Quân'),
     'shipped_help': ('Click a tile to move the chosen unit there; click another '
-                     'unit to choose it. Blue tiles are where the clan starts. '
-                     'A scene may still move units when the battle opens.',
+                     'unit to choose it. Blue tiles are where the clan starts.',
                      'Bấm một ô để chuyển quân đang chọn tới đó; bấm vào quân '
-                     'khác để chọn. Ô xanh là nơi clan xuất phát. Cảnh mở trận '
-                     'vẫn có thể dời quân đi chỗ khác.'),
+                     'khác để chọn. Ô xanh là nơi clan xuất phát.'),
+    'shipped_scene_units': ('The scene of this battle places units %s itself: '
+                            'moving them here changes nothing in the game.',
+                            'Cảnh của trận này tự đặt quân số %s: dời vị trí '
+                            'ở đây không có tác dụng trong game.'),
+    'shipped_scene_map': ('The scene of this battle loads map %s itself: '
+                          'another map here does not move the battle.',
+                          'Cảnh của trận này tự nạp map %s: đổi map ở đây '
+                          'không đổi nơi đánh.'),
     'shipped_tiles_help': ('Click a blue tile to take it back, another tile to '
                            'add it. This battle has room for %d start tiles.',
                            'Bấm ô xanh để bỏ, bấm ô khác để thêm. Trận này chỉ '

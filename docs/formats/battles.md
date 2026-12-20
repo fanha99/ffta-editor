@@ -280,6 +280,19 @@ been seen.
 the encounter objective and judge_spot produced no visible change. Nothing else
 here has been seen in the game.
 
+**Editing the opening's units** (booted, mGBA, to the first turn). The scene
+places all nine itself: moving each by a tile changed no frame looked at. A
+tenth unit appended to the list stands where its record says. A new level
+shows in the unit panel (seen as the value set or one more: not explained).
+
+**What a scene decides** (read from the 217 battle scripts). All build their
+units with `4E load_units`; a unit stands where its record says unless the script
+puts it on a tile with `1F`, `20`, `21` or `2F` (20 entries; the opening places
+all nine, most others one or two). `0C setmap` with operand 0 loads the record's
+map; entries 7, 10, 13, 20, 22 and 220 load another first and end on 0, while 17
+and 224 load only a map of their own (55, 66; not booted). `actors.py`
+(`scene_overrides`) lists both.
+
 **Swapping an encounter under a script.** A script addresses its actors by id,
 which for these units is byte +0x00 of the unit record. The opening (event 1,
 script 1:0) drives 15, 16, 17, 23, 24, 25, 26, 56 and 76: the nine units of

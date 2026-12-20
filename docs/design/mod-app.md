@@ -164,7 +164,10 @@ Trang **Trận gốc** (`shipped.py`, `shippedpage.py`) sửa trận có sẵn t
 bản đồ, ghi `units/units.tsv` và `battles/encounters.tsv`: đổi map, ô đặt quân,
 số người ra trận; vị trí, job, cấp, hướng của unit; thêm unit (chép unit đang
 xem) và bỏ unit đã thêm. Ô đặt quân chỉ bớt được, không thêm quá số gốc; unit
-gốc không bỏ được. Build đọc lại đúng; chưa boot.
+gốc không bỏ được. Đã boot trận mở màn: cấp mới và unit thêm có hiệu lực (unit thêm đứng đúng ô
+đã đặt); đổi vị trí 9 unit gốc không đổi gì vì cảnh mở màn tự đặt chúng. Ô
+đặt quân và các trận khác chưa boot. Trang cảnh báo trận nào cảnh tự đặt
+unit hoặc tự nạp map (đọc từ script).
 
 Trang **Luật** (`lawdata.py`, `lawspage.py`) ghi `laws/law_table.tsv`,
 `law_sets.tsv`, `law_fines.tsv`: điều cấm và đối tượng (đổi điều cấm thì đối

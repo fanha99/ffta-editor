@@ -31,6 +31,8 @@ ENTRIES = 256
 GENERIC = (0, 1)        # unit byte +0x00: no unit, or one with no actor id
 SELECTORS = 128         # actor operands from here up name no unit
 PLACE, SET_UNIT_BIT, KEPT = 0x1F, 0x2D, 47
+SETMAP = 0x0C
+PUTS = (0x1F, 0x20, 0x21, 0x2F)     # place, place5, actor_to_spot, teleport
 # opcode -> operands holding an actor id.  0x0F (message) is left out: a
 # speaker with no live actor falls back to a default.
 ACTOR_OPERANDS = {op: (0,) for op in (
@@ -43,7 +45,9 @@ ACTOR_OPERANDS[0x33] = (1,)             # spawn_actor: type, unit
 
 def script_actors(rom, what='named'):
     """A function: event id -> the actor ids its script names ('named'),
-    creates itself ('placed'), or creates and keeps there ('kept')."""
+    creates itself ('placed'), creates and keeps there ('kept'), puts on a
+    tile of its choosing ('moved'), or the map it ends on if that is not the
+    encounter's own ('map')."""
     lengths = cs.opcode_lengths(rom)
     base = cs.archive_base(rom)
     ends = cs.extent_ends(rom, base)
@@ -55,18 +59,24 @@ def script_actors(rom, what='named'):
         if event not in cache:
             group, script = rom[events + 4 * event: events + 4 * event + 2]
             found, put, kept = set(), set(), set()
+            moved, last_map = set(), 0
             addr = slots.get((group, script))
             if event and addr:
                 for ins in cs.disassemble(rom, addr, lengths, ends[addr])[0]:
                     operands = bytes.fromhex(ins['operands'])
                     found.update(operands[k] for k in
                                  ACTOR_OPERANDS.get(ins['op'], ()))
+                    if ins['op'] in PUTS:
+                        moved.add(operands[0])
+                    if ins['op'] == SETMAP:
+                        last_map = operands[0]
                     if ins['op'] == PLACE:
                         put.add(operands[0])
                     elif ins['op'] == SET_UNIT_BIT and operands[1] == KEPT:
                         kept.add(operands[0])
             cache[event] = {'named': found, 'placed': put,
-                            'kept': put & kept}[what]
+                            'kept': put & kept, 'moved': moved,
+                            'map': {last_map} - {0}}[what]
         return cache[event]
     return of
 
@@ -88,6 +98,21 @@ def unit_actors(rom, encounter):
     if not 0 <= units <= len(rom) - count * UNIT:
         return set()
     return {rom[units + k * UNIT] for k in range(count)} - set(GENERIC)
+
+
+def scene_overrides(rom):
+    """{encounter: (actor ids, maps)} that the battle's scene decides: where
+    those units stand, and which map it is fought on, whatever the encounter
+    record says."""
+    moved, maps = script_actors(rom, 'moved'), script_actors(rom, 'map')
+    out = {}
+    for _, event, encounter in battle_entries(rom):
+        ids = moved(event) & unit_actors(rom, encounter)
+        fixed = maps(event)
+        if ids or fixed:
+            old = out.get(encounter, (set(), set()))
+            out[encounter] = (old[0] | ids, old[1] | fixed)
+    return out
 
 
 def check(original, built):

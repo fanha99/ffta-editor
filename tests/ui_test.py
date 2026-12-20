@@ -513,6 +513,16 @@ def shipped_page(qt, window, ws, errors):
     t.check('the shipped battles are listed, and looking edits nothing',
             window.list.count() == len(page.ids()) > 400
             and 'map_view' in window.editors and not page.modified(30))
+    t.check('it says which units the opening scene places itself',
+            page.scene_units(30) == list(range(9)) and not page.scene_maps(30)
+            and '1, 2, 3' in window.editors['scene_warning'].text(),
+            (page.scene_units(30), page.scene_maps(30)))
+    window.show_table('shipped', 46)
+    t.check('and which map a scene loads in place of the record\'s',
+            page.scene_maps(46) == [55]
+            and '55' in window.editors['scene_warning'].text(),
+            page.scene_maps(46))
+    window.show_table('shipped', 30)
     window.editors['level'].setValue(42)
     taken = {(int(u['x']), int(u['y'])) for u in start['units']}
     view = window.editors['map_view']

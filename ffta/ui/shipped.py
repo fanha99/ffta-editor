@@ -7,7 +7,7 @@ import csv
 import json
 import os
 
-from ffta.battle import battles, unitsheet
+from ffta.battle import actors, battles, unitsheet
 from ffta.ui.quests import Game
 
 UNITS, ENCOUNTERS = 'units/units.tsv', 'battles/encounters.tsv'
@@ -122,6 +122,7 @@ class Shipped:
                                                   self.encounters.original)}
                          for e in sorted(self.shipped_units)
                          if e in self.encounters.original}
+        self.overrides = actors.scene_overrides(workspace.rom)
         self._names()
         self._compare()
 
@@ -187,6 +188,17 @@ class Shipped:
 
     def get(self, i, column='state'):
         return self._current(i)
+
+    def scene_units(self, i):
+        """The units (0-based) the battle's scene puts on a tile itself.  A
+        unit added here is not one: it stands where its record says."""
+        ids = self.overrides.get(i, ((), ()))[0]
+        return [k for k in range(self.shipped_units[i])
+                if int(self.units.original[i, k]['kind'], 0) in ids]
+
+    def scene_maps(self, i):
+        """The maps the battle's scene loads in place of the record's."""
+        return sorted(self.overrides.get(i, ((), ()))[1])
 
     def state(self, i):
         return json.loads(self._current(i))

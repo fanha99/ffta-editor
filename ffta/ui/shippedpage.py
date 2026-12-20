@@ -91,6 +91,18 @@ class ShippedPage(shipped.Shipped):
         hint.setText(tr('shipped_tiles_help', self.room(i))
                      if tiles.isChecked() else tr('shipped_help'))
         column.addWidget(hint)
+        warnings = []
+        if self.scene_units(i):
+            warnings.append(tr('shipped_scene_units', ', '.join(
+                str(k + 1) for k in self.scene_units(i))))
+        if self.scene_maps(i):
+            warnings.append(tr('shipped_scene_map', ', '.join(
+                map(str, self.scene_maps(i)))))
+        if warnings:
+            warning = _note('\n'.join('⚠ ' + w for w in warnings))
+            warning.setStyleSheet('color: #b35c00;')
+            window.editors['scene_warning'] = warning
+            column.addWidget(warning)
 
         specials = window.tables['specials']
         jobs = [(j, window.name_of('jobs', j))
