@@ -119,6 +119,12 @@ def actors_before(steps, index):
     return there
 
 
+def facing_before(steps, index):
+    """{actor: 0..3} as it stands after step `index`."""
+    return {s['actor']: s['facing'] for s in steps[:index + 1]
+            if s['op'] in ('place', 'walk')}
+
+
 class Scenes:
     """The scene files, each stored whole on a change."""
 

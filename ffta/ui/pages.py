@@ -67,7 +67,17 @@ class Dialogue:
         original = os.path.join(workspace.original, 'dialogue.txt')
         self.original = {k: {'text': v}
                          for k, v in self._read(original)[1].items()}
+        # {kind: {bank: [keys]}}, as the list groups them
+        self.groups = {}
+        for k in self.original:
+            kind, bank = self.group_of(k)
+            self.groups.setdefault(kind, {}).setdefault(bank, []).append(k)
         self.load()
+
+    @staticmethod
+    def group_of(key):
+        kind, rest = key.split(' ')
+        return kind, int(rest.split(':')[0])
 
     @staticmethod
     def _read(path):

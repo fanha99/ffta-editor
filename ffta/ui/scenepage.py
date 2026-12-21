@@ -371,8 +371,13 @@ class ScenePage(scenedata.Scenes):
             column.addWidget(_note(tr('scene_no_map')))
             return
         there = scenedata.actors_before(steps, self.step)
+        facing = scenedata.facing_before(steps, self.step)
+        specials = window.tables['specials']
         units = [{'x': x, 'y': y,
-                  'label': self.actor_name(window, a)[:2]}
+                  'label': self.actor_name(window, a)[:2],
+                  'picture': window.looks.on_map(window.tables, 0, a,
+                                                 facing.get(a, 0))
+                  if a > 1 and a in specials.ids() else None}
                  for a, (x, y) in there.items()]
         selected = list(there).index(step['actor']) \
             if step['actor'] in there else -1

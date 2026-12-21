@@ -37,13 +37,14 @@ from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
 from ffta.ui.shippedpage import ShippedPage
+from ffta.ui.gamescenes import GameScenes
 from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
     ('mission_group', ('missions', 'quests')),
-    ('story', ('dialogue', 'scenes')),
+    ('story', ('dialogue', 'scenes', 'game_scenes')),
     ('battles', ('shipped',) + tuple(LAWS) + ('ai',)),
     ('characters', ('jobs', 'abilities', 'items', 'specials', 'people')),
     ('world', ('maps', 'worldmap')),
@@ -73,8 +74,9 @@ TABS = {
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
-                        'scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
+                        'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
+MATCHES = 400               # dialogue lines a search lists at most
 # a mission's `type` -> the mark it wears in the list
 MISSION_MARKS = {0: '✉', 1: '⚑', 2: '⚔', 3: '★', 4: '∅', 5: '▶'}
 
@@ -187,6 +189,8 @@ class Window(QMainWindow):
         self.ws, self.tables, self.table, self.current = None, {}, None, None
         self.job = self.bar = None
         self.tab, self.editors = 0, {}
+        self.open_groups, self.keep, self.line = set(), None, None
+        self.shown = []
         self.undo = QUndoStack(self)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1280, screen.width() - 40),
@@ -268,6 +272,7 @@ class Window(QMainWindow):
         self.search.textChanged.connect(self.filter)
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self.row_picked)
+        self.list.itemClicked.connect(self.heading_clicked)
         self.adders = QWidget()
         adding = QHBoxLayout(self.adders)
         adding.setContentsMargins(0, 0, 0, 0)
@@ -358,6 +363,8 @@ class Window(QMainWindow):
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
             tables.update((s, LawsPage(ws, s)) for s in LAWS)
             tables['scenes'] = ScenePage(ws, tables['quests'])
+            tables['game_scenes'] = GameScenes(ws, tables['shipped'],
+                                               tables['quests'])
             for kind, strings in (('specials', 'characters'), ('jobs', 'units'),
                                   ('items', 'units'), ('abilities', 'ui')):
                 tables[kind].text_of = {'name_id': dict(
@@ -372,6 +379,7 @@ class Window(QMainWindow):
         self.ws, self.tables, self.table, self.current = ws, tables, None, None
         self.item_icons, self.animations = icons, animations
         self.looks = looks
+        self.open_groups, self.line = set(), None
         self.undo.clear()
         self.remember('workspace', ws.path)
         self.build()
@@ -556,40 +564,14 @@ class Window(QMainWindow):
                     self.menu.setCurrentItem(top.child(k))
         self.menu.blockSignals(False)
         self.table.tr_ = self.tr_           # the Laws list has words in it
+        self.table.window = self
         ids = self.table.ids()
-        self.list.blockSignals(True)
-        self.list.clear()
-        size = QSize(16, 16) * ZOOM        # an item icon
-        if name == 'portraits':
-            for i in ids:
-                size = size.expandedTo(QPixmap(self.table.path(i)).size())
-        self.list.setIconSize(size)
         self.grouping.setVisible(name == 'jobs')
-        self.shown = self.arranged(name)
-        for i in self.shown:
-            item = QListWidgetItem()
-            if isinstance(i, tuple):        # a heading, not to be picked
-                if name == 'people':
-                    item.setText(self.tr_('people_' + i[0]))
-                    item.setFlags(Qt.NoItemFlags)
-                    item.setBackground(self.palette().alternateBase())
-                    self.list.addItem(item)
-                    continue
-                first = self.tables['jobs'].get(
-                    next(k for k in ids if self.race_of(k) == i[0]), 'name')
-                item.setText(RACES[i[0]].title() if i[0] in RACES
-                             else '%s %d · %s' % (self.tr_('race'), i[0],
-                                                  first))
-                item.setFlags(Qt.NoItemFlags)
-                item.setBackground(self.palette().alternateBase())
-                self.list.addItem(item)
-                continue
-            item.setData(Qt.UserRole, i)
-            self.label_row(item, i)
-            if name == 'items':
-                item.setIcon(self.item_icon(i))
-            self.list.addItem(item)
-        self.list.blockSignals(False)
+        if name == 'dialogue':
+            if row not in self.table.original:
+                row = self.line if self.line in self.table.original else ids[0]
+            self.open_line(row)
+        self.fill(name)
         self.adders.setVisible(name in ('quests', 'scenes') or name in GROWS)
         shown = ('battles', 'dispatches') if name == 'quests' else (name,)
         for kind, button in self.add_buttons.items():
@@ -605,12 +587,153 @@ class Window(QMainWindow):
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
                      'quests': 0, 'scenes': 0, 'people': 0,
-                     'worldmap': 0,
+                     'worldmap': 0, 'game_scenes': 0,
                      **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(self.shown.index(row))
         self.filter()
         self.count()
+
+    def fill(self, name):
+        """Draw the list of `name`; nothing is picked."""
+        ids = self.table.ids()
+        self.list.blockSignals(True)
+        self.list.clear()
+        size = QSize(16, 16) * ZOOM        # an item icon
+        if name == 'portraits':
+            for i in ids:
+                size = size.expandedTo(QPixmap(self.table.path(i)).size())
+        self.list.setIconSize(size)
+        self.shown = self.arranged(name)
+        for i in self.shown:
+            item = QListWidgetItem()
+            if isinstance(i, tuple):        # a heading, not to be picked
+                item.setText(self.heading_text(name, i))
+                # a click opens or closes a group of dialogue
+                item.setFlags(Qt.ItemIsEnabled
+                              if name == 'dialogue' and i[0] != 'more'
+                              else Qt.NoItemFlags)
+                item.setBackground(self.palette().alternateBase())
+                self.list.addItem(item)
+                continue
+            item.setData(Qt.UserRole, i)
+            self.label_row(item, i)
+            if name == 'items':
+                item.setIcon(self.item_icon(i))
+            self.list.addItem(item)
+        self.list.blockSignals(False)
+
+    def heading_text(self, name, key):
+        if name == 'people':
+            return self.tr_('people_' + key[0])
+        if name == 'game_scenes':
+            table = self.tables[name]
+            maps = [m for k in table.ids() if int(k.split(':')[0]) == key[0]
+                    for m in table.maps(k)]
+            return self.tr_('scene_group', key[0],
+                            table.place_name(maps[0]) if maps else '')
+        if name == 'dialogue':
+            return self.dialogue_heading(key)
+        first = self.tables['jobs'].get(
+            next(k for k in self.tables['jobs'].ids()
+                 if self.race_of(k) == key[0]), 'name')
+        return RACES[key[0]].title() if key[0] in RACES \
+            else '%s %d · %s' % (self.tr_('race'), key[0], first)
+
+    # ---- the groups of the dialogue list ------------------------------------
+    def dialogue_heading(self, key):
+        table, tr = self.tables['dialogue'], self.tr_
+        if key[0] == 'more':
+            return tr('more_matches', key[1])
+        kind = key[0]
+        banks = table.groups[kind]
+        if len(key) == 1:
+            ids = [i for lines in banks.values() for i in lines]
+            title, indent = tr('lines_' + kind), ''
+        else:
+            ids, indent = banks[key[1]], '      '
+            title = self.bank_name(*key)
+        opened = self.search.text() or key in self.open_groups
+        changed = sum(i in table.rows for i in ids)
+        return '%s%s %s  (%d)%s' % (indent, '▾' if opened else '▸', title,
+                                    len(ids), '  ●' if changed else '')
+
+    def bank_name(self, kind, bank):
+        table, tr = self.tables['dialogue'], self.tr_
+        if kind == 'battle':
+            shipped = self.tables['shipped']
+            e = shipped.entries.get(bank)
+            name = ', '.join(shipped.called.get(e, [])) \
+                or shipped.where.get(e, '')
+            return ('%s %d · %s' % (tr('bank_battle'), bank, name)).rstrip(' ·')
+        named = 'bank_%s_%d' % (kind, bank)
+        if tr(named) != named:
+            return tr(named)
+        lines = (table.label(i).split('  ', 1)[1]
+                 for i in table.groups[kind][bank])
+        first = next((x for x in lines if x and x != 'dummy'), '')
+        return '%s %d · %s' % (tr('bank_' + kind), bank, first[:30])
+
+    def open_line(self, i):
+        """Open the groups that hold dialogue line `i`."""
+        kind, bank = self.tables['dialogue'].group_of(i)
+        self.open_groups |= {(kind,), (kind, bank)}
+        self.keep = i
+
+    def heading_clicked(self, item):
+        if not self.table or self.table.name != 'dialogue' or self.search.text():
+            return
+        key = self.shown[self.list.row(item)]
+        if not isinstance(key, tuple) or key[0] == 'more':
+            return
+        self.flush()
+        self.open_groups ^= {key}
+        self.refill()
+
+    def refill(self):
+        """The dialogue list again, around the line in the form."""
+        top = self.list.verticalScrollBar().value()
+        self.fill('dialogue')
+        if self.current in self.shown:
+            self.list.blockSignals(True)
+            self.list.setCurrentRow(self.shown.index(self.current))
+            self.list.blockSignals(False)
+        self.list.verticalScrollBar().setValue(top)
+
+    def dialogue_list(self):
+        """The open groups, or what the search finds."""
+        table = self.tables['dialogue']
+        wanted = self.search.text().lower()
+        out, found, left = [], 0, 0
+        for kind, banks in table.groups.items():
+            rows = []
+            for bank, lines in banks.items():
+                if wanted:
+                    hit = []
+                    for i in lines:
+                        match = wanted in table.searched(i).lower()
+                        if i == self.keep or match and found < MATCHES:
+                            hit.append(i)
+                            found += match
+                        elif match:
+                            left += 1
+                else:
+                    hit = lines if (kind, bank) in self.open_groups else []
+                if kind == 'config':        # one bank: no heading of its own
+                    rows += hit
+                elif hit or not wanted:
+                    rows += [(kind, bank)] + hit
+            if wanted:
+                out += [(kind,)] + rows if rows else []
+            elif kind == 'config':
+                out.append((kind,))
+                if (kind,) in self.open_groups:
+                    out += banks[0]
+            else:
+                out.append((kind,))
+                if (kind,) in self.open_groups:
+                    out += rows
+        return out + ([('more', left)] if left else [])
 
     def group_jobs(self, on):
         self.remember('group_race', 'yes' if on else 'no')
@@ -623,7 +746,17 @@ class Window(QMainWindow):
 
     def arranged(self, name):
         """The list as shown: record ids, and (race,) where a heading goes."""
+        if name == 'dialogue':
+            return self.dialogue_list()
         ids = self.tables[name].ids()
+        if name == 'game_scenes':
+            out, group = [], None
+            for i in ids:
+                if int(i.split(':')[0]) != group:
+                    group = int(i.split(':')[0])
+                    out.append((group,))
+                out.append(i)
+            return out
         if name == 'people':
             starts = dict(names.PEOPLE_GROUPS)
             return [x for i in ids
@@ -639,7 +772,7 @@ class Window(QMainWindow):
         return out
 
     def count(self):
-        if self.table.name in ('quests', 'scenes'):
+        if self.table.name in ('quests', 'scenes', 'game_scenes'):
             key = 'quest_count' if self.table.name == 'quests' \
                 else 'scene_count'
             text = self.tr_(key, len(self.table.ids()))
@@ -735,6 +868,10 @@ class Window(QMainWindow):
                            self.palette().text().color())
 
     def filter(self):
+        if self.table and self.table.name == 'dialogue':
+            self.keep = None
+            self.refill()
+            return
         wanted = self.search.text().lower()
         heading, found = None, False
         for row in range(self.list.count()):
@@ -750,8 +887,10 @@ class Window(QMainWindow):
             heading.setHidden(not found)
 
     def row_picked(self, item, _=None):
-        if item:
+        if item and item.data(Qt.UserRole) is not None:
             self.current = item.data(Qt.UserRole)
+            if self.table.name == 'dialogue':
+                self.line = self.current
             self.show_form()
 
     def show_form(self):
@@ -1022,7 +1161,14 @@ class Window(QMainWindow):
         if table is not self.table:
             self.show_table(table.name, i)
             return
-        if self.arranged(table.name) != self.shown:     # another race now
+        if table.name == 'dialogue':        # a line never changes its group
+            if i not in self.shown:
+                self.show_table(table.name, i)
+                return
+            for row, key in enumerate(self.shown):
+                if isinstance(key, tuple):
+                    self.list.item(row).setText(self.dialogue_heading(key))
+        elif self.arranged(table.name) != self.shown:   # another race now
             self.show_table(table.name, i)
             return
         if getattr(table, 'shared', False):

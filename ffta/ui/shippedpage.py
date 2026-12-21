@@ -200,7 +200,8 @@ class ShippedPage(shipped.Shipped):
             return page
         shown = [{'x': _number(o, 'x'), 'y': _number(o, 'y'),
                   'picture': window.looks.on_map(
-                      window.tables, _number(o, 'job'), _number(o, 'kind'))}
+                      window.tables, _number(o, 'job'), _number(o, 'kind'),
+                      _number(o, 'facing'))}
                  for o in units]
         view = MapView(map_picture(self.workspace, state['map']), view_grid,
                        shown, state['deploy'], self.unit)

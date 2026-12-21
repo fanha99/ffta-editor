@@ -97,6 +97,13 @@ frame format, but 4bpp.
 Read in `func_080210E4`. +0x10 and +0x13 are not. Blank and event frames (401
 of them) have no tiles or OAM list.
 
+### Standing poses
+
+The body is layer 0 of an action. Standing, the action number is the facing
+0..3 (`func_080975DC`), and an action whose low two bits are 2 or 3 is drawn
+mirrored (`func_08021618`). Script ops set the facing: `place`, `place5` (its
+third operand), `walk_to`, `walk_by`, `facing`, `set_facing`.
+
 ### Who uses which set
 
 | source | sprite | palette |

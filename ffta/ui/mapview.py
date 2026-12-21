@@ -270,6 +270,26 @@ class MapView(QWidget):
                               QPoint(max(xs) + 24, max(ys) + 24))
         self.setFixedSize(self.area.size() * ZOOM)
         self.setCursor(Qt.PointingHandCursor)
+        self.ticks = 0
+        self.moving = [u['picture'] for u in units
+                       if len(getattr(u.get('picture'), 'frames', ())) > 1]
+        self.boxes = {}             # id of a picture -> its opaque part
+        if self.moving:
+            self._stir()
+
+    def _stir(self):
+        """Play the units' standing poses for as long as the view lives."""
+        clock, timer = QElapsedTimer(), QTimer(self)
+
+        def tick():
+            now = clock.elapsed() * 60 // 1000      # 60 frames a second
+            if any(p.index(now) != p.index(self.ticks) for p in self.moving):
+                self.ticks = now
+                self.update()
+
+        clock.start()
+        timer.timeout.connect(tick)
+        timer.start(50)
 
     def animate(self, motion):
         """Move the picture as `motion` does; None leaves it still."""
@@ -316,7 +336,9 @@ class MapView(QWidget):
 
     def stands(self, picture, x, y):
         """Where on the widget a unit's picture goes: feet on the tile."""
-        box = _opaque(picture)
+        box = self.boxes.get(id(picture))
+        if box is None:
+            box = self.boxes[id(picture)] = _opaque(picture)
         c = self.spot(x, y)
         return QPoint(int(c.x()) - (box.x() * 2 + box.width()) * ZOOM // 2,
                       int(c.y()) - (box.y() + box.height() - 4) * ZOOM)
@@ -369,7 +391,10 @@ class MapView(QWidget):
             picture = u.get('picture')
             if picture:             # the unit, and its number at its feet
                 size = picture.size() * ZOOM
-                p.drawImage(QRect(self.stands(picture, x, y), size), picture)
+                frames = getattr(picture, 'frames', None)
+                p.drawImage(QRect(self.stands(picture, x, y), size),
+                            frames[picture.index(self.ticks)][0]
+                            if frames else picture)
                 radius, c = 7, c + QPointF(0, 7 * ZOOM)
             else:
                 radius = 11

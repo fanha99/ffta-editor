@@ -405,7 +405,8 @@ class QuestPage(Quests):
             return body
         view = MapView(map_picture(game.workspace, enc['map']), grid,
                        [dict(o, picture=window.looks.on_map(
-                           window.tables, o.get('job', 0), game.identity(o)))
+                           window.tables, o.get('job', 0), game.identity(o),
+                           o.get('facing', 0)))
                         for o in units], enc['deploy'], self.unit)
         view.animate(map_motion(game.workspace, enc['map']))
         view.pick_units = not self.tiles_mode

@@ -84,6 +84,7 @@ changing one of these; a change in content usually does not.
 | `0801F2EC` | loads clipping data | `0200D1A0` | read |
 | `0801D7A8`, `0801E742` areas | hide sprites behind map pieces | clipping plane 0 | partly |
 | `0801D980` / `0801DB3C` | load / show the sky gradient | `08425104` | read |
+| `080975DC` | sets a map object's action from a base and its facing | unit +0x1F | partly |
 | `080210E4` | step a sprite animation frame | frame record | partly |
 
 ## Special units and recruitment

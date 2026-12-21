@@ -5,7 +5,7 @@ import csv
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
@@ -23,6 +23,14 @@ SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
 FACES = 103                 # portraits the workspace has
 
 
+def _int(row, name):
+    """A number of a sheet row; 0 where the cell is absent or is no number."""
+    try:
+        return int(row.get(name) or 0)
+    except ValueError:
+        return 0
+
+
 def image(rows, colours):
     """A QImage of colour numbers; 0, or one past the colours, is clear."""
     out = QImage(len(rows[0]), len(rows), QImage.Format_ARGB32)
@@ -33,6 +41,24 @@ def image(rows, colours):
                 r, g, b = colours[v][:3]
                 out.setPixel(x, y, 0xFF000000 | r << 16 | g << 8 | b)
     return out
+
+
+class Standing(QImage):
+    """A unit standing: the first picture of its pose, and `frames`, the whole
+    of it as [(picture, screen frames)], all of one size."""
+
+    def __init__(self, frames):
+        super().__init__(frames[0][0])
+        self.frames = frames
+
+    def index(self, ticks):
+        """The frame shown `ticks` screen frames in; the pose repeats."""
+        ticks %= sum(n for _, n in self.frames) or 1
+        for i, (_, n) in enumerate(self.frames):
+            if ticks < n:
+                return i
+            ticks -= n
+        return 0
 
 
 class Looks:
@@ -57,23 +83,58 @@ class Looks:
             colours = portraits.png_palette(self.faces.colors(entry))
         return image(rows, colours)
 
-    def standing(self, number, palette, own=0):
-        """The first picture of sprite set `number`, from the workspace, in
-        palette `palette`, or in own palette `own` (1-based) if not 0."""
+    def standing(self, number, palette, own=0, facing=0):
+        """Sprite set `number` standing and facing `facing` (0..3), from the
+        workspace, in palette `palette`, or in own palette `own` (1-based) if
+        not 0.  As the game does: action `facing`, mirrored for 2 and 3."""
         folder = self.ws.at('sprites/%03d' % number)
         sheet = os.path.join(folder, spritewrite.SHEET)
         if not os.path.isfile(sheet):
             return None
         with open(sheet, encoding='utf-8-sig', newline='') as f:
-            name = next((r['picture'] for r in csv.DictReader(f, delimiter='\t')
-                         if r.get('picture', '-') != '-'), None)
-        if not name or not os.path.isfile(os.path.join(folder, name)):
-            return None
-        rows = read_indexed(os.path.join(folder, name))[0]
+            rows = list(csv.DictReader(f, delimiter='\t'))
+        pose = [r for r in rows if r.get('action') == str(facing & 3)]
+        if not any(r.get('picture', '-') != '-' for r in pose):
+            # a set without that action stands still as its first picture
+            pose = [r for r in rows if r.get('picture', '-') != '-'][:1]
         if own:
-            return image(rows, sp.palette(self.rom, ownpal.UNIT_TABLES[0],
-                                          own - 1))
-        return image(rows, sp.palette(self.rom, self.units, palette))
+            colours = sp.palette(self.rom, ownpal.UNIT_TABLES[0], own - 1)
+        else:
+            colours = sp.palette(self.rom, self.units, palette)
+
+        read, shown, parts = {}, None, []
+        for r in pose:
+            name = r.get('picture', '-')
+            if name != '-':
+                path = os.path.join(folder, name)
+                if not os.path.isfile(path):
+                    return None
+                if name not in read:
+                    read[name] = image(read_indexed(path)[0], colours)
+                shown = read[name], _int(r, 'x'), _int(r, 'y')
+            if shown:               # a row with no picture only moves it
+                picture, x, y = shown
+                if _int(r, 'flip_x'):
+                    picture = picture.mirrored(True, False)
+                parts.append((picture, x + _int(r, 'dx'), y + _int(r, 'dy'),
+                              _int(r, 'duration')))
+        if not parts:
+            return None
+        left = min(x for _, x, _, _ in parts)
+        top = min(y for _, _, y, _ in parts)
+        size = (max(x + p.width() for p, x, _, _ in parts) - left,
+                max(y + p.height() for p, _, y, _ in parts) - top)
+        frames = []
+        for picture, x, y, ticks in parts:
+            whole = QImage(size[0], size[1], QImage.Format_ARGB32)
+            whole.fill(0)
+            painter = QPainter(whole)
+            painter.drawImage(x - left, y - top, picture)
+            painter.end()
+            if facing & 2:
+                whole = whole.mirrored(True, False)
+            frames.append((whole, ticks))
+        return Standing(frames)
 
     def menu(self, number, palette):
         """The small picture of the menus; None for a set the game lacks."""
@@ -96,7 +157,7 @@ class Looks:
                     byte >> 4 if p & 1 else byte & 15
         return image(rows, sp.palette(self.rom, self.units, palette))
 
-    def on_map(self, tables, job, kind):
+    def on_map(self, tables, job, kind, facing=0):
         """The standing picture of a unit of job `job` in a battle, for the
         map: a special unit `kind` wears its own look, a generic one the job's
         in the enemy colours.  None where there is none to show."""
@@ -118,7 +179,7 @@ class Looks:
                     return None         # a job with no look of its own
             if sprite == 0xFFFF or not (own or bank <= 2):
                 return None
-            return self.standing(sprite, bank, own)
+            return self.standing(sprite, bank, own, facing)
         except (ValueError, KeyError, IndexError):
             return None
 

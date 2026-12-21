@@ -1139,8 +1139,64 @@ def toolbar(qt, window, ws, errors):
 
 
 # the parts, each able to run by itself
+def dialogue_groups(qt, window, ws, errors):
+    """The dialogue list, built a group at a time."""
+    window.open_groups, window.line = set(), None
+    window.show_table('dialogue', 'config 0:0')
+    total = len(window.tables['dialogue'].ids())
+    t.check('only the open group of dialogue is listed',
+            window.list.count() < 50 < total, window.list.count())
+
+    def click(key):
+        window.list.itemClicked.emit(window.list.item(window.shown.index(key)))
+
+    click(('story',))
+    click(('story', 1))
+    t.check('a heading opens its group', 'story 1:0' in window.shown)
+    click(('story', 1))
+    t.check('and closes it', 'story 1:0' not in window.shown)
+    window.show_table('dialogue', 'story 3:2')
+    t.check('going to a line opens its group', window.current == 'story 3:2'
+            and window.list.currentItem().data(Qt.UserRole) == 'story 3:2')
+    window.search.setText('kupo')
+    found = [k for k in window.shown if isinstance(k, str)]
+    t.check('a search lists what it finds, in any group',
+            len(found) > 20 and window.current in found
+            and all(k == window.current or 'kupo' in
+                    window.table.searched(k).lower() for k in found),
+            len(found))
+    window.search.setText('')
+    t.check('nothing is edited by looking', not any(ws.status().values()))
+
+
+def game_scenes(qt, window, ws, errors):
+    """The scenes the game ships with, to read."""
+    window.show_table('game_scenes', '2:1')
+    scenes = window.tables['game_scenes']
+    t.check('the scripts of the game are listed', len(scenes.ids()) > 150,
+            len(scenes.ids()))
+    t.check('a scene shows its steps and its map',
+            window.editors['steps'].count() > 5 and 'map_view'
+            in window.editors)
+    line = window.editors['edit_line'].text()
+    window.editors['edit_line'].click()
+    qt.processEvents()
+    t.check('a line leads to the dialogue page',
+            window.table.name == 'dialogue' and window.current in line,
+            (window.current, line))
+    # a unit looks where the script last turned it
+    looks = window.looks
+    special = window.tables['specials'].ids()[0]
+    faces = [looks.on_map(window.tables, 0, special, f) for f in range(4)]
+    t.check('a unit faces four ways', all(faces)
+            and faces[0] != faces[1] and faces[2] == looks.on_map(
+                window.tables, 0, special, 6))
+    t.check('and moves where it stands', len(faces[0].frames) > 1
+            and faces[0].index(0) != faces[0].index(faces[0].frames[0][1]))
+
+
 PARTS = {
-    'main': (basics, toolbar),
+    'main': (basics, dialogue_groups, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
     'quests': (quests, scene_page),
     'maps': (shipped_page, maps_page, media_page, job_pictures),
