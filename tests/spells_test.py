@@ -16,7 +16,9 @@ import testlib as t
 
 from ffta.battle import newbattle
 import newbattle_test as nb
-from ffta.gfx import spells
+from ffta.gfx import spell
+from ffta.gfx import spells as players
+from ffta.gfx.spells import assets as spells
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
@@ -151,6 +153,41 @@ def tiles(rom):
                 for o in t.diff_offsets(rom, out[:len(rom)])))
 
 
+def playing(rom):
+    """The values research/fire_compare.py found equal to the game's."""
+    fire = players.effect(rom, FIRE)
+    frames = fire.frames()
+    burst = [i for i, f in enumerate(frames) if f.bg_map]
+    t.check('Fire plays 46 frames, the burst on 1..41, song 222 at once',
+            (len(frames), burst, fire.sounds())
+            == (46, list(range(1, 42)), [(0, 222)]))
+    t.check('both particle objects show, then nothing',
+            any(f.objects for f in frames) and not frames[-1].objects
+            and frames[-1].flash == (0, 0, 0))
+    pcm = spell.song_pcm(rom, 222)
+    t.check('the burst and the particles come out as whole pictures',
+            all(w and h and all(len(p) == 3 * w * h for p in pictures)
+                for _, (w, h, pictures) in fire.parts()))
+    t.check('its song mixes to sound', len(pcm) and max(map(abs, pcm)) > 0)
+    lengths = {2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 59: 63, 64: 65,
+               303: 53, 24: 46, 25: 58, 26: 90, 27: 49,
+               28: 55, 29: 69, 30: 75, 31: 80, 32: 81}
+    played = {a: players.effect(rom, a) for a in players.PLAYABLE}
+    t.check('every written animation plays, each as many frames as the game shows',
+            {a: len(s.frames()) for a, s in played.items()} == lengths)
+    t.check('each has its cells as whole pictures and a song that mixes',
+            all(all(w and h and all(len(p) == 3 * w * h for p in pictures)
+                    for _, (w, h, pictures) in s.parts())
+                and all(len(spell.song_pcm(rom, song))
+                        for _, song in s.sounds())
+                for s in played.values()))
+    ice = played[32].frames()
+    t.check('Blizzaga shows its frost only inside its window objects',
+            any(f.frost for f in ice) and all(
+                bool(f.frost) == any(o[0] & 0xC00 == 0x800 for o in f.objects)
+                for f in ice))
+
+
 def keys():
     """newbattle_test's buttons to the first turn, then Action, Item, Potion
     on the actor."""
@@ -216,6 +253,7 @@ if __name__ == '__main__':
     rom = t.rom()
     static(rom)
     tiles(rom)
+    playing(rom)
     if '--boot' in sys.argv:
         boot(rom)
     t.finish()

@@ -42,7 +42,7 @@ from ffta.gfx import portraits as P
 from ffta.gfx import screens_export
 from ffta.gfx import screens_import
 from ffta.gfx import spritewrite
-from ffta.gfx import spells
+from ffta.gfx.spells import assets as spells
 from ffta.gfx import sprites as sp
 from ffta.gamedata import stats
 from ffta.strings import textcodec as tc

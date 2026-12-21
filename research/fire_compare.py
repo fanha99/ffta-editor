@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Compare ffta/gfx/spells with a cast research/fire_capture.py recorded.
+
+    python research/fire_compare.py [ANIMATION]
+
+Writes build/fire/<id>/compare.png: the game left, ours right.  For an effect
+drawn by windows the pixels inside them are compared, and the count of those
+that differ is printed (a unit the effect covers may be in another pose).
+"""
+import gzip
+import os
+import pickle
+import struct
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from ffta.core.png import write_png                       # noqa: E402
+from ffta.gfx.screens_gba import SIZES                      # noqa: E402
+from ffta.gfx.spells import effect                               # noqa: E402
+
+OUT = os.path.join(ROOT, 'build', 'fire')
+
+
+def seen_map(entries, scroll):
+    """The map entries any pixel of which is on the screen: the game leaves
+    the others blank."""
+    out = list(entries)
+    for i in range(1024):
+        x, y = (i % 32 * 8 - scroll[0]) % 256, (i // 32 * 8 - scroll[1]) % 256
+        if not ((x < 240 or x > 248) and (y < 160 or y > 248)):
+            out[i] = 0x3FF
+    return out
+
+
+def seen_objects(objects):
+    """The objects any pixel of which is on the screen: the game drops the
+    others."""
+    def on(o):
+        w, h = SIZES[o[0] >> 14, o[1] >> 14]
+        if o[0] & 0x300 == 0x300:       # a double-size box
+            w, h = 2 * w, 2 * h
+        x, y = o[1] & 0x1FF, o[0] & 0xFF
+        return (x < 240 or x + w > 512) and (y < 160 or y + h > 256)
+    return [o for o in objects if on(o)]
+
+
+def screen(data):
+    return [[tuple(data[(y * 240 + x) * 3:][:3]) for x in range(240)]
+            for y in range(160)]
+
+
+def windows(animation, rom, frames, out):
+    """An effect drawn by windows has no map of its own to find it by: it
+    starts as the windows come on.  Their lines are not in the trace, so the
+    pixels inside them are compared."""
+    def io(n, at):
+        return struct.unpack_from('<H', frames[n]['io'], at)[0]
+
+    start = next(n for n in sorted(frames) if io(n, 0) & 0x6C00 == 0x6C00) - 1
+    palette = struct.unpack_from('<512H', frames[start - 1]['pram'])
+    spell = effect(rom, animation, palette=list(palette[:256]))
+    mine = spell.frames()
+    bad = {}
+    tiles = all(spell.vram[at:at + size]
+                == frames[start + 1]['vram'][at:at + size]
+                for at, size in spell.loaded)
+    # the units beside the target keep moving: a pixel may be over any pose
+    # seen before the cast or after it
+    poses = [n for n in sorted(frames) if n == start - 1
+             or start + len(mine) + 8 <= n < start + len(mine) + 80]
+    under = list({frames[n]['rgb']: screen(frames[n]['rgb'])
+                  for n in poses}.values())
+    wrong, total, rows = [], 0, []
+    for t, f in enumerate(mine):
+        g = frames[start + t]
+        oam = [struct.unpack_from('<3H', g['oam'], 8 * n) for n in range(128)]
+        pal = struct.unpack_from('<256H', g['pram'])
+        on = [bool(io(start + t, 0) & bit) for bit in (0x800, 0x400)]
+        checks = {
+            'objects': seen_objects([o for o in oam if o[0] & 0x300 != 0x200
+                                     and any(a <= 0x10000 + (o[2] & 0x3FF) * 32
+                                             < a + size
+                                             for a, size in spell.loaded)])
+            == seen_objects(f.objects),
+            'palette': not t or list(pal[97:128]) == f.bg_palette[97:128],
+            'BG3, BG2 on': not f.windows or on[0] and on[1] >= (len(f.windows) > 1),
+            'blend': not f.windows or (io(start + t, 0x50),
+                                       io(start + t, 0x52)) == f.blend}
+        for name, ok in checks.items():
+            if not ok:
+                bad.setdefault(name, []).append(t)
+        inside = set().union(*(pixels for _, pixels in f.windows))
+        drawn = [spell.compose(f, b) for b in under]
+        game = screen(g['rgb'])
+        count = sum(all(any(game[p // 240][p % 240][k] >> 3 != d[3 * p + k] >> 3
+                            for k in range(3)) for d in drawn) for p in inside)
+        total += len(inside)
+        if count:
+            wrong.append((t, count))
+        if t % 8 == 2:
+            rows += [bytes(c for p in game[y] for c in p)
+                     + drawn[0][720 * y:720 * y + 720] for y in range(160)]
+    write_png(os.path.join(out, 'compare.png'), 480, len(rows), rows)
+    print('animation %d: first frame %d, %d frames' % (animation, start,
+                                                       len(mine)))
+    print('tiles            %s' % ('same' if tiles else 'differ'))
+    for name, at in bad.items():
+        print('%-16s differs on %d: %s' % (name, len(at), at[:12]))
+    if not bad:
+        print('objects, palette, layers, blend   same on every frame')
+    print('window pixels    %d of %d differ, on frames %s'
+          % (sum(n for _, n in wrong), total, ['%d:%d' % w for w in wrong]))
+    return 0 if tiles and not bad else 1
+
+
+def main(argv):
+    animation = int(argv[0]) if argv else 24
+    out = os.path.join(OUT, str(animation))
+    with gzip.open(os.path.join(out, 'trace.pkl.gz')) as f:
+        trace = pickle.load(f)
+    rom, frames = trace['image'], trace['frames']
+
+    def registers(n):
+        return struct.unpack_from('<H', frames[n]['io'], 0)[0]
+
+    def bg_map(n, layer=2):
+        control = struct.unpack_from('<H', frames[n]['io'], 8 + 2 * layer)[0]
+        return list(struct.unpack_from('<1024H', frames[n]['vram'],
+                                       (control >> 8 & 31) * 0x800))
+
+    # frame 0 of the player is the one before the first cell of the burst
+    probe = effect(rom, animation).frames()
+    if any(f.windows for f in probe):
+        return windows(animation, rom, frames, out)
+    # the first cell that shows something
+    first = next(t for t, f in enumerate(probe)
+                 if f.bg_map and set(f.bg_map) != {0x3FF})
+    start = next(n for n in sorted(frames) if registers(n) & 0x400
+                 and seen_map(bg_map(n), probe[first].scroll)
+                 == seen_map(probe[first].bg_map, probe[first].scroll)) - first
+    palette = struct.unpack_from('<512H', frames[start - 1]['pram'])
+    spell = effect(rom, animation, palette=list(palette[:256]))
+    mine = spell.frames()
+    bad = {}
+
+    def check(name, t, ok):
+        bad.setdefault(name, [])
+        if not ok:
+            bad[name].append(t)
+
+    def ours(o):
+        """Whether an OAM entry draws with tiles the effect loaded."""
+        at = 0x10000 + (o[2] & 0x3FF) * 32
+        return any(a <= at < a + size for a, size in spell.loaded)
+
+    rows_used = {o[2] >> 12 for f in mine for o in f.objects}
+
+    def differs(t, i):
+        """What the game's frame t does not share with our frame i."""
+        f, g, cnt = mine[i], frames[start + t], registers(start + t)
+        out = []
+        if f.bg_map:                # in the burst's screen block, BG2 or BG3
+            if not cnt & 0x100 << f.layer:
+                out.append('BG%d on' % f.layer)
+            if seen_map(bg_map(start + t, f.layer), f.scroll) != seen_map(f.bg_map,
+                                                                 f.scroll):
+                out.append('BG2 map')
+            if struct.unpack_from('<HH', g['io'],
+                                  0x10 + 4 * f.layer) != f.scroll:
+                out.append('BG2 scroll')
+            if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
+                out.append('blend')
+        elif i and cnt & 0x400 and set(bg_map(start + t)) != {0x3FF}:
+            out.append('BG2 off')
+        if f.frost and (cnt & 0x8800 != 0x8800 or list(struct.unpack_from(
+                '<1024H', g['vram'], 0x5000)) != f.frost):
+            out.append('BG3 window')
+        oam = [struct.unpack_from('<3H', g['oam'], 8 * n) for n in range(128)]
+        if seen_objects([o for o in oam if o[0] & 0x300 != 0x200
+                         and ours(o)]) != seen_objects(f.objects):
+            out.append('particles')
+        if (any(o[0] & 0x100 for o in seen_objects(f.objects))
+                and struct.unpack_from('<h6xh6xh6xh', g['oam'], 6) != f.matrix):
+            out.append('matrix')
+        pal = struct.unpack_from('<512H', g['pram'])
+        if i:
+            if list(pal[1:96]) != f.bg_palette[1:96]:
+                out.append('flash colours')
+            if list(pal[97:112]) != f.bg_palette[97:112]:
+                out.append('burst colours')
+            if any(pal[256 + r * 16 + c] != f.obj_palette[r * 16 + c]
+                   for r in rows_used for c in (1, 2, 3)):
+                out.append('object colours')
+        return out
+
+    # The game falls a frame behind when it has much to load.  Find which of
+    # our frames each of its frames shows: the next one, or else the same one
+    # again, keeping the fewest repeats.
+    # A repeat before the first cell that shows moves the start back.
+    found = start
+    for start in (found, found - 1, found - 2):
+        reach = {0: (0, [])} if not differs(0, 0) else {}
+        t = 0
+        while (reach and max(reach) < len(mine) - 1
+               and t < len(mine) + 20):
+            t += 1
+            after = {}
+            for i, (late, at) in reach.items():
+                for j, more in ((i + 1, 0), (i, 1)):
+                    if j < len(mine) and not differs(t, j):
+                        new = late + more, at + [t] * more
+                        if j not in after or new[0] < after[j][0]:
+                            after[j] = new
+            reach = after
+        if reach:
+            break
+    else:
+        start = found
+    for at, size in spell.loaded:
+        check('tiles', 0, spell.vram[at:at + size]
+              == frames[start + 1]['vram'][at:at + size])
+    print('animation %d: first frame %d, %d frames' % (animation, start,
+                                                       len(mine)))
+    print('tiles            %s' % ('same' if not bad['tiles'] else 'differ'))
+    reach = reach if len(mine) - 1 in reach else {}
+    if reach:
+        late, at = reach[len(mine) - 1]
+        print('every frame      same' + (
+            ', the game showing %d of ours twice, at %s' % (late, at)
+            if late else ''))
+    else:
+        # say what differs without any repeat
+        for t in range(len(mine)):
+            for name in differs(t, t):
+                bad.setdefault(name, []).append(t)
+        for name, at in bad.items():
+            if name != 'tiles':
+                print('%-16s differs on %d: %s' % (name, len(at), at[:12]))
+
+    # the game's screen beside ours drawn over the screen before the cast
+    before = screen(frames[start - 1]['rgb'])
+    rows = []
+    for t in range(2, len(mine) - 4, 4 if len(mine) < 60 else 8):
+        a = screen(frames[start + t]['rgb'])
+        b = spell.compose(mine[t], before)
+        rows += [bytes(c for p in a[y] for c in p) + b[720 * y:720 * y + 720]
+                 for y in range(160)]
+    write_png(os.path.join(out, 'compare.png'), 480, len(rows), rows)
+    return 0 if reach and not any(bad.values()) else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

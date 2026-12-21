@@ -1,0 +1,785 @@
+"""What the spell animation routines share: loading their graphics, drawing
+their frames and playing their songs.  Each routine is a file of ffta/gfx/spells.
+
+    python -m ffta.gfx.spells play <rom> <outdir> [--animation 24]
+                                   [--background shot.png] [--at 120,96] [--play]
+
+Writes <outdir>/sheet.png (every third frame) and <outdir>/sound.wav;
+--play shows it in a window with sound (Windows).  The frames are what the
+animation routine draws: BG2 burst, particle objects, palette changes and its
+sound.  The casting, darkening, hit reaction and damage number belong to the
+battle and are not drawn.  Format: docs/formats/battle-engine.md.
+"""
+import array
+import os
+import struct
+import sys
+import wave
+
+from ffta.core.build import B
+from ffta.core.png import write_png
+from ffta.field.picmap import read_png
+from ffta.gfx.screens_gba import SIZES, flip, obj_image, rgb, tile
+from ffta.gfx.spells import effect
+from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
+from ffta.sound import audio, tracks
+
+BLANK = 0x3FF
+FPS = 59.7275
+_RGB = []           # 15-bit colour -> three bytes, filled when first drawn
+
+
+def _at(rom, fmt, address):
+    return struct.unpack_from(fmt, rom, address - B)
+
+
+def _ramp(start, target, duration):
+    """The game's integer ramp: the value after each of `duration` frames."""
+    error, value, out = duration >> 1, start, []
+    step = 1 if target > start else -1
+    for _ in range(duration):
+        error -= abs(target - start)
+        while error < 0:
+            value += step
+            error += duration
+        out.append(value)
+    return out
+
+
+def _channels(colour):
+    return [colour & 31, colour >> 5 & 31, colour >> 10 & 31]
+
+
+def _colour(channels):
+    r, g, b = (min(31, max(0, c)) for c in channels)
+    return r | g << 5 | b << 10
+
+
+class Frame:
+    """One frame of what the routine shows."""
+
+    def __init__(self):
+        self.bg_map = None          # 32x32 map of the burst, None when off
+        self.layer = 2              # the background that shows it
+        self.scroll = (0, 0)        # its hofs, vofs
+        self.blend = (0, 0)         # BLDCNT, BLDALPHA
+        self.objects = []           # (attr0, attr1, attr2) in OAM order
+        self.matrix = (256, 0, 0, 256)  # pa, pb, pc, pd of the scaled ones
+        self.stretch = 1            # screen lines of each line of the burst
+        self.bg_palette = []        # 256 colours
+        self.obj_palette = []
+        self.flash = (0, 0, 0)      # offset the background palette has
+        self.sounds = []            # song ids started on this frame
+        self.frost = None           # 32x32 map of BG3, shown where a window
+                                    # object is (attr0 mode 2)
+        self.windows = []           # (32x32 map, {screen pixel}) of a
+                                    # background cut out by a window's lines
+
+
+class Spell:
+    """An animation at target position (x, y) of the screen.
+
+    A routine gives `load()` (graphics into vram and palettes), `frames()`,
+    `sounds()` and `parts()` (its cells, for looking at)."""
+
+    def __init__(self, rom, x=120, y=96, palette=None):
+        self.rom, self.x, self.y = rom, x, y
+        self.vram = bytearray(0x18000)
+        self.loaded = []            # (VRAM offset, bytes) of the tiles
+        self.bg_base = list(palette or [0] * 256)
+        self.obj_base = [0] * 256
+        self._under = (None, None)      # the background last drawn on
+        self.load()
+
+    def colour_rows(self, block):
+        rows, cols = _at(self.rom, '<2B', block)
+        return [_at(self.rom, '<%dH' % cols, block + 2 + 2 * cols * r)
+                for r in range(rows)]
+
+    def load_palette(self, block, palette, at):
+        line = self.colour_rows(block)[0]
+        palette[at:at + len(line)] = line
+
+    def load_sequence(self, entry, count):
+        """The first `count` entries of a loader sequence: palettes, tiles."""
+        tiles = read_tiles(self.rom)
+        for i in range(count):
+            kind, _, size, source, dest = _at(self.rom, '<BBHII',
+                                              entry + 12 * i)
+            if kind == 2:
+                n, records = _at(self.rom, '<B3xI', source)
+                for k in range(n):
+                    block, row, bank, first, rows = _at(self.rom, '<I4B',
+                                                        records + 8 * k)
+                    pal = self.obj_base if bank else self.bg_base
+                    for j, line in enumerate(self.colour_rows(block)
+                                             [first:first + rows]):
+                        at = (row + j) * 16 + 1
+                        pal[at:at + len(line)] = line
+            elif kind == 3:
+                block, value = _at(self.rom, '<II', source)
+                t = tiles[block]
+                pixels = unpack_pixels(_stored(self.rom, block, t)[0],
+                                       t['bits'], t['pixels'])
+                if value:           # 1-bit blocks name the colour they draw
+                    pixels = [p and p + value - 1 for p in pixels]
+                data = bytes(a | b << 4 for a, b in
+                             zip(pixels[::2], pixels[1::2]))
+                self.vram[dest - 0x06000000:dest - 0x06000000 + size] = data
+                self.loaded.append((dest - 0x06000000, size))
+
+    # ------------------------------------------------------------ the parts
+
+    def map_cell(self, model, k, base, row):
+        """(32x32 map entries, anchor x, anchor y) of cell k of a BG model;
+        0x40 in k mirrors the cell left to right, 0x80 top to bottom."""
+        hflip, vflip, k = k & 0x40, k & 0x80, k & 0x3F
+        at = model + 4 + _at(self.rom, '<H', model + 4 + 2 * k)[0]
+        wide, high, ax, ay = _at(self.rom, '<4B', at)
+        at, values = at + 4, []
+        while len(values) < wide * high:
+            word = _at(self.rom, '<H', at)[0]
+            n, at = word & 0x3FFF, at + 2
+            if word & 0xC000:
+                first = _at(self.rom, '<H', at)[0]
+                at += 2
+                values += [first + (i if word & 0x8000 else 0)
+                           for i in range(n)]
+            else:
+                values += _at(self.rom, '<%dH' % n, at)
+                at += 2 * n
+        entries = [BLANK] * 1024
+        for i, value in enumerate(values[:wide * high]):
+            if value != BLANK:
+                r, c = i // wide, i % wide
+                if hflip:
+                    c = wide - 1 - c
+                if vflip:
+                    r = high - 1 - r
+                entries[r * 32 + c] = ((value + base + (row << 12)) & 0xFFFF) ^ (
+                    (0x400 if hflip else 0) | (0x800 if vflip else 0))
+        ax = wide * 8 - ax if hflip else ax
+        ay = high * 8 - ay if vflip else ay
+        return entries, ax, ay
+
+    def steps(self, table, index=None):
+        """[(cell, frames)] at `table`, or of its sequence `index`."""
+        at = table if index is None else \
+            table + _at(self.rom, '<H', table + 2 * index)[0]
+        count = _at(self.rom, '<H', at)[0]
+        return [_at(self.rom, '<2B', at + 2 + 2 * i) for i in range(count)]
+
+    def object_cell(self, resource, k):
+        """[(attr0, attr1, tile, x, y)] of cell k, x and y from the object."""
+        data = resource + 4
+        at = data + _at(self.rom, '<H', data + 2 * k)[0]
+        pieces = []
+        for i in range(_at(self.rom, '<H', at)[0]):
+            a0, a1, n = _at(self.rom, '<3H', at + 2 + 6 * i)
+            pieces.append((a0, a1, n, (a1 & 0x1FF) - 512 * (a1 >> 8 & 1),
+                           (a0 & 0xFF) - 256 * (a0 >> 7 & 1)))
+        return pieces
+
+    def object_entry(self, address):
+        """A particle object of a routine's table, 24 bytes."""
+        (resource, index, _, x, y, _, base, palette, _, mode, priority, _,
+         start) = _at(self.rom, '<IHHhhHHBBHBBH', address)
+        flags, rel = _at(self.rom, '<HH', resource)
+        if flags != 0x000C:
+            raise NotImplementedError('object resource flags %X' % flags)
+        return dict(resource=resource, x=x, y=y, base=base, palette=palette,
+                    priority=priority, start=start,
+                    window=bool(mode & 0x8000),     # a mask, not drawn
+                    steps=self.steps(resource + rel, index))
+
+    def objects(self, entries, at=None, begin=1):
+        """{frame: [(attr0, attr1, attr2)]} of the particle objects, `at` a
+        point of the screen (the target) from frame `begin` on."""
+        ox, oy = at or (self.x, self.y)
+        out = {}
+        for e in sorted(entries, key=lambda e: e['start']):  # OAM order
+            t, steps = begin + e['start'], e['steps']
+            last, n = steps[-1]             # it is taken down a frame later
+            for cell, frames in steps[:-1] + [(last, n + 1)]:
+                mode = 0x800 if e['window'] else 0
+                pieces = [((a0 & 0xFF00) | mode | (oy + e['y'] + py) & 0xFF,
+                           (a1 & 0xFE00) | (ox + e['x'] + px) & 0x1FF,
+                           (e['base'] + n) & 0x3FF | e['priority'] << 10
+                           | e['palette'] << 12)
+                          for a0, a1, n, px, py
+                          in self.object_cell(e['resource'], cell)]
+                for _ in range(frames):
+                    out.setdefault(t, []).extend(pieces)
+                    t += 1
+        return out
+
+    def _commands(self, script):
+        start, flags, count, n, delay = _at(self.rom, '<4BH', script)
+        return start + (256 if flags & 2 else 0), count, delay, [
+            _at(self.rom, '<BBHH', script + 6 + 6 * i) for i in range(n)]
+
+    def scripts(self, parts, until=0):
+        """{frame: [(first colour, [colours], flash or None)]} of the palette
+        scripts, each (address, delay or None for its own).  A rotation of
+        colours starts again until frame `until`."""
+        out, pal = {}, list(self.bg_base)
+        for script, given in parts:
+            first, count, delay, commands = self._commands(script)
+            if given is not None:
+                delay = given
+            t, saved = 1 + delay, None
+            colours = pal[first:first + count]     # as the script leaves them
+            for op, timed, length, offset in commands:
+                if op == 13 and not timed:
+                    t += length
+                elif op == 12 and not timed:
+                    t += length
+                    saved = saved or colours
+                    add = _at(self.rom, '<3h', script + offset)
+                    out.setdefault(t, []).append((first, [
+                        _colour(map(sum, zip(_channels(c), add)))
+                        for c in saved], add))
+                elif op == 0 and timed:         # each colour to its own
+                    ends = _at(self.rom, '<%dH' % count, script + offset)
+                    ramps = [[_ramp(a, b, length) for a, b in
+                              zip(_channels(c), _channels(d))]
+                             for c, d in zip(colours, ends)]
+                    for k in range(length):
+                        out.setdefault(t + 1 + k, []).append((first, [
+                            _colour([r[k] for r in three])
+                            for three in ramps], None))
+                    colours = list(ends)
+                    t += length
+                elif op == 4 and not timed:     # one colour, at once
+                    colour = _at(self.rom, '<H', script + offset)[0]
+                    colours = [colour] * len(colours)
+                    out.setdefault(t, []).append((first, colours, None))
+                    t += length
+                elif op == 4:
+                    colour = _at(self.rom, '<H', script + offset)[0]
+                    target = _channels(colour)
+                    ramps = [[_ramp(a, b, length) for a, b in
+                              zip(_channels(c), target)] for c in colours]
+                    for k in range(length):
+                        out.setdefault(t + 1 + k, []).append((first, [
+                            _colour([r[k] for r in three])
+                            for three in ramps], None))
+                    colours = [colour] * len(colours)
+                    t += length     # a next ramp is set up as this ends
+                elif op == 10:                  # rotate, a step each `length`
+                    turns = _at(self.rom, '<B', script + offset)[0]
+                    while t + length <= (until or t + turns * length):
+                        t += length
+                        colours = colours[1:] + colours[:1]
+                        out.setdefault(t, []).append((first, colours, None))
+                elif op == 11:                  # as 10, new colours coming in
+                    n, up = _at(self.rom, '<2B', script + offset)
+                    for new in _at(self.rom, '<%dH' % n, script + offset + 2):
+                        t += length
+                        colours = ([new] + colours[:-1] if up
+                                   else colours[1:] + [new])
+                        out.setdefault(t, []).append((first, colours, None))
+                else:
+                    raise NotImplementedError('palette operation %d' % op)
+        return out
+
+    def song_events(self, address):
+        """[(frame, song id)] of a sound definition of one event."""
+        tick, _, _, command, _ = _at(self.rom, '<H2B2H', address)
+        return [(tick, command)]
+
+    def blend_values(self, address):
+        """(BLDCNT, [BLDALPHA before and after each frame]) of a sequence of
+        steps, each moving the weights to new values over its frames."""
+        control, eva, evb, count = _at(self.rom, '<H2BH', address)
+        values = [eva | evb << 8]
+        for i in range(count):
+            duration, a, b = _at(self.rom, '<H2B', address + 6 + 4 * i)
+            if duration == 0xFFFF:  # sets the weights at once
+                eva, evb = a, b
+                values[-1] = a | b << 8
+                continue
+            ramps = [_ramp(x, y, duration) if x != y else [x] * duration
+                     for x, y in ((eva, a), (evb, b))]
+            values += [x | y << 8 for x, y in zip(*ramps)]
+            eva, evb = a, b
+        return control, values
+
+    # ------------------------------------------------------------ drawing
+
+    def _background(self, background):
+        if self._under[0] is not background or self._under[1] is None:
+            self._under = background, [
+                _colour([c >> 3 for c in
+                         (background and background[y][x]) or (0, 0, 0)])
+                for y in range(160) for x in range(240)]
+        return self._under[1]
+
+    def compose(self, frame, background=None):
+        """The frame over a screen picture, as 240x160 RGB bytes.  Given the
+        map's palette, a pixel of one of its colours takes that colour's
+        change; else the flash is added to every pixel."""
+        under = self._background(background)
+        if any(self.bg_base[1:96]):
+            table = dict(zip(self.bg_base[1:96], frame.bg_palette[1:96]))
+            screen = [table.get(c, c) for c in under]
+        else:
+            table = {c: _colour([a + b for a, b in
+                                 zip(_channels(c), frame.flash)])
+                     for c in set(under)}
+            screen = [table[c] for c in under]
+        mask = set()
+        for a0, a1, a2 in reversed(frame.objects):
+            x0, y0 = a1 & 0x1FF, a0 & 0xFF
+            x0, y0 = x0 - 512 * (x0 >= 256), y0 - 256 * (y0 >= 160)
+            for x, y, p in self._object_pixels(a0, a1, a2 & 0x3FF, x0, y0,
+                                               frame.matrix):
+                if 0 <= x < 240 and 0 <= y < 160:
+                    if a0 & 0xC00 == 0x800:
+                        mask.add(y * 240 + x)
+                    else:
+                        screen[y * 240 + x] = \
+                            frame.obj_palette[(a2 >> 12) * 16 + p]
+        # BG3 inside the window, then BG2.  Only the top two layers blend: a
+        # BG2 pixel over BG3 takes BG3's own colour, not its blended one.
+        layers, under_bg2 = [], {}
+        if frame.frost and mask:
+            layers.append((frame.frost, (0, 0), mask, 1))
+        layers += [(entries, (0, 0), inside, 1)
+                   for entries, inside in frame.windows]
+        if frame.bg_map:
+            layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
+        eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
+        mixed = {}
+        for entries, (hofs, vofs), inside, tall in layers:
+            for x, y, line, colour in (
+                    (x, y, line, colour)
+                    for x, y, colour in self._map_pixels(entries)
+                    for line in range(tall)):
+                x = (x - hofs) % 256
+                y = (y - vofs) % 256 * tall + line
+                at = y * 240 + x
+                if x < 240 and y < 160 and (inside is None or at in inside):
+                    key = colour, under_bg2.get(at, screen[at])
+                    out = mixed.get(key)
+                    if out is None:
+                        top = _channels(frame.bg_palette[colour])
+                        out = mixed[key] = _colour(
+                            [(a * eva + b * evb) >> 4 for a, b in
+                             zip(top, _channels(key[1]))])
+                    screen[at] = out
+                    if inside is not None:
+                        under_bg2[at] = frame.bg_palette[colour]
+        if not _RGB:
+            _RGB.extend(bytes(rgb(c)) for c in range(0x8000))
+        return b''.join(map(_RGB.__getitem__, screen))
+
+    def _object_pixels(self, a0, a1, number, x0, y0,
+                       matrix=(256, 0, 0, 256)):
+        """(x, y, colour number) of the opaque pixels of one object."""
+        w, h = SIZES[a0 >> 14, a1 >> 14]
+        o = dict(w=w, h=h, tile=number, bpp=4,
+                 hf=bool(a1 & 0x1000), vf=bool(a1 & 0x2000))
+        if a0 & 0x100:              # affine: a1's flip bits pick the matrix
+            o['hf'] = o['vf'] = False
+        image = obj_image(self.vram[0x10000:], o, True)
+        if a0 & 0x100:
+            pa, pb, pc, pd = matrix
+            wide, high = (2 * w, 2 * h) if a0 & 0x200 else (w, h)
+            for j in range(-(high // 2), high // 2):
+                for i in range(-(wide // 2), wide // 2):
+                    u = (pa * i + pb * j >> 8) + w // 2
+                    v = (pc * i + pd * j >> 8) + h // 2
+                    if 0 <= u < w and 0 <= v < h and image[v][u]:
+                        yield x0 + i + wide // 2, y0 + j + high // 2, image[v][u]
+            return
+        for j, row in enumerate(image):
+            for i, p in enumerate(row):
+                if p:
+                    yield x0 + i, y0 + j, p
+
+    def _map_pixels(self, entries):
+        """(x, y, palette index) of the opaque pixels of a 32x32 map."""
+        for i, entry in enumerate(entries):
+            if entry & 0x3FF == BLANK:
+                continue
+            pixels = flip(tile(self.vram[0x8000:0x10000], entry & 0x3FF, 4),
+                          entry & 0x400, entry & 0x800)
+            for j in range(64):
+                p = pixels[j // 8][j % 8]
+                if p:
+                    yield (i % 32 * 8 + j % 8, i // 32 * 8 + j // 8,
+                           (entry >> 12) * 16 + p)
+
+    # ------------------------------------------------------------ the cells
+
+    def map_dots(self, cell):
+        """{(x, y) from the target: colour} of a map_cell."""
+        entries, ax, ay = cell
+        return {(x - ax, y - ay): self.bg_base[i]
+                for x, y, i in self._map_pixels(entries)}
+
+    def object_dots(self, entry, k):
+        """{(x, y) from the object: colour} of cell k of a particle object."""
+        out = {}
+        for a0, a1, n, px, py in reversed(
+                self.object_cell(entry['resource'], k)):
+            for x, y, p in self._object_pixels(a0, a1,
+                                               (entry['base'] + n) & 0x3FF,
+                                               px, py):
+                out[x, y] = self.obj_base[entry['palette'] * 16 + p]
+        return out
+
+
+
+class Strike(Spell):
+    """The black magic spells: a main task that loads an opening sequence, then
+    a child per target with a BG burst, particle objects, a blend, palette
+    scripts and a song.  One entry per variant (animation id - FIRST) in each table."""
+
+    FIRST = 0
+    SEQUENCES, LOADED = 0, 0        # loader sequences, entries of each
+    MODELS = BASES = 0              # burst model; u16 added to its map values
+    BLENDS = SOUNDS = 0
+    SCRIPTS1 = 0                    # a palette script from the start, if any
+    SCRIPTS2 = DELAYS2 = 0          # one after a u8 of frames
+    ROW = 6                         # the BG palette row of the burst
+
+    def __init__(self, rom, animation=None, x=120, y=96, palette=None):
+        animation = self.FIRST if animation is None else animation
+        if not self.FIRST <= animation < self.FIRST + 3:
+            raise ValueError('animation %d is not of this routine' % animation)
+        self.v = animation - self.FIRST
+        super().__init__(rom, x, y, palette)
+
+    def _word(self, table):
+        return _at(self.rom, '<I', table + 4 * self.v)[0]
+
+    def load(self):
+        self.load_sequence(self._word(self.SEQUENCES), self.LOADED)
+
+    def _burst_steps(self):
+        model = self._word(self.MODELS)
+        return self.steps(model + _at(self.rom, '<H', model + 2)[0])
+
+    def _cell(self, k):
+        base = _at(self.rom, '<H', self.BASES + 2 * self.v)[0]
+        return self.map_cell(self._word(self.MODELS), k, base, self.ROW)
+
+    def _particles(self):
+        raise NotImplementedError
+
+    def _delay2(self):
+        return _at(self.rom, '<B', self.DELAYS2 + self.v)[0]
+
+    def _frost(self):
+        """The map of BG3, for routines with window objects."""
+        return None
+
+    def _lift(self):
+        """What the burst is moved down by from the target."""
+        return 0
+
+    def _blends(self, frames):
+        """[(BLDCNT, BLDALPHA)] of each frame."""
+        control, alpha = self.blend_values(self._word(self.BLENDS))
+        return [(control, alpha[min(max(t - 1, 0), len(alpha) - 1)])
+                for t in range(frames)]
+
+    def sounds(self):
+        return self.song_events(self._word(self.SOUNDS))
+
+    def _burst_frames(self):
+        """{frame: cell} of the burst."""
+        cells = [c for c, n in self._burst_steps() for _ in range(n)]
+        return {1 + t: c for t, c in enumerate(cells)}
+
+    def _scripts(self):
+        given = [(self._word(self.SCRIPTS2), self._delay2())]
+        if self.SCRIPTS1:
+            given.insert(0, (self._word(self.SCRIPTS1), None))
+        return self.scripts(given)
+
+    def frames(self):
+        burst = self._burst_frames()
+        particles = self.objects(self._particles())
+        scripts = self._scripts()
+        sounds = self.sounds()
+        last = max(max(burst), max(particles, default=0), max(scripts))
+        blends = self._blends(last + 2)
+        frost = self._frost()
+        bg, flash, out = list(self.bg_base), (0, 0, 0), []
+        for t in range(last + 2):
+            f = Frame()
+            f.blend = blends[t]
+            for first, colours, add in scripts.get(t, ()):
+                bg[first:first + len(colours)] = colours
+                flash = add or flash
+            f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
+            f.flash = flash
+            if t in burst:
+                f.bg_map, ax, ay = self._cell(burst[t])
+                f.scroll = ((ax - self.x) & 511,
+                            (ay - self.y - self._lift()) & 511)
+            f.objects = particles.get(t, [])
+            if any(o[0] & 0xC00 == 0x800 for o in f.objects):
+                f.frost = frost
+            f.sounds = [s for when, s in sounds if when == t]
+            out.append(f)
+        return out
+
+    def parts(self):
+        """[(name, (wide, high, [RGB]))]: the burst and each particle object,
+        each cell once, in the order it first shows."""
+        def once(steps):
+            return list(dict.fromkeys(c & 0x3F for c, _ in steps))
+
+        out = [('burst', boxed([self.map_dots(self._cell(k))
+                                for k in once(self._burst_steps())]))]
+        for i, e in enumerate(self._particles()):
+            out.append(('particles %d' % (i + 1),
+                        boxed([self.object_dots(e, k)
+                               for k in once(e['steps'])])))
+        return out
+
+
+class Burst(Strike):
+    """A routine whose child has one of each thing, at fixed addresses: a
+    burst, a list of particle objects, palette scripts, a blend and a song.
+    The burst, its blend and its scripts start START frames after the
+    particles."""
+
+    ANIMATION = 0
+    SEQUENCE, LOADED = 0, 3         # one loader sequence
+    BURST = BASE = 0
+    COLOURS = 0                     # rows for the burst, if the child loads any
+    SCRIPTS, BLEND, SOUND = (), 0, 0
+    PARTICLES, COUNT = 0, 1
+    START = 0
+    HOLD = False
+
+    def __init__(self, rom, animation=None, x=120, y=96, palette=None):
+        if animation not in (None, self.ANIMATION):
+            raise ValueError('animation %d is not of this routine' % animation)
+        self.v = 0
+        Spell.__init__(self, rom, x, y, palette)
+        self.before = list(palette or [0] * 256)
+
+    def frames(self):
+        out = super().frames()
+        if self.COLOURS:            # loaded by the child as the burst starts
+            row = slice(self.ROW * 16, self.ROW * 16 + 16)
+            for f in out[:self.START + 1]:
+                f.bg_palette[row] = self.before[row]
+        return out
+
+    def load(self):
+        self.load_sequence(self.SEQUENCE, self.LOADED)
+        if self.COLOURS:
+            self.load_palette(self.COLOURS, self.bg_base, self.ROW * 16 + 1)
+
+    def _burst_steps(self):
+        return self.steps(self.BURST + _at(self.rom, '<H', self.BURST + 2)[0])
+
+    def _cell(self, k):
+        return self.map_cell(self.BURST, k, self.BASE, self.ROW)
+
+    def _played(self):
+        """The burst played once."""
+        return {t + self.START: c
+                for t, c in super()._burst_frames().items()}
+
+    def _burst_frames(self):
+        out = self._played()
+        if self.HOLD:               # its last cell stays while the scripts run
+            last = max(out)
+            out.update({t: out[last]
+                        for t in range(last + 1, max(self._scripts()) + 1)})
+        return out
+
+    def _particles(self):
+        return [self.object_entry(self.PARTICLES + 24 * i)
+                for i in range(self.COUNT)]
+
+    def _scripts(self):
+        out = self.scripts([(s, self.START) for s in self.SCRIPTS])
+        if not self.HOLD:           # stopped when the burst ends
+            end = max(self._played())
+            out = {t: line for t, line in out.items() if t <= end + 1}
+        return out
+
+    def _blends(self, frames):
+        control, alpha = self.blend_values(self.BLEND)
+        return [(control, alpha[min(max(t - 1 - self.START, 0),
+                                    len(alpha) - 1)]) for t in range(frames)]
+
+    def sounds(self):
+        return self.song_events(self.SOUND)
+
+
+def boxed(cells, under=(24, 24, 32)):
+    """(wide, high, [RGB bytes]) of dot pictures on one common box, so each
+    keeps its size and place beside the others."""
+    dots = [d for d in cells if d]
+    if not dots:
+        return 0, 0, []
+    xs = [x for d in dots for x, _ in d]
+    ys = [y for d in dots for _, y in d]
+    left, top = min(xs), min(ys)
+    wide, high = max(xs) - left + 1, max(ys) - top + 1
+    out = []
+    for d in dots:
+        picture = bytearray(bytes(under) * (wide * high))
+        for (x, y), colour in d.items():
+            at = 3 * ((y - top) * wide + x - left)
+            picture[at:at + 3] = bytes(rgb(colour))
+        out.append(bytes(picture))
+    return wide, high, out
+
+
+# ------------------------------------------------------------------ sound
+
+def song_pcm(rom, song, rate=22050):
+    """Mono samples of a song of PCM notes: a plain mixer, not the game's."""
+    header = audio.song_header(rom, _at(rom, '<I', audio.SONG_TABLE
+                                        + 8 * song)[0])
+    group = audio.voice_group(rom, header['voicegroup'])['voices']
+    notes, tempo = [], 75
+    for at in header['track']:
+        clock, voice, volume, shift, tune = 0, None, 127, 0, 64
+        key, velocity = 60, 127
+        for _, name, args in tracks.events(rom, at):
+            if name == 'wait':
+                clock += args[0]
+            elif name == 'tempo':
+                tempo = args[0]
+            elif name == 'voice':
+                voice = group[args[0]]
+            elif name == 'volume':
+                volume = args[0]
+            elif name == 'keyshift':
+                shift = (args[0] + 128) % 256 - 128
+            elif name == 'tune':
+                tune = args[0]
+            elif name == 'note':
+                if voice['type'] not in (0x00, 0x08):
+                    raise NotImplementedError('a note of voice type %d'
+                                              % voice['type'])
+                gate, key, velocity = (args + [key, velocity][len(args)
+                                                              - 1:])[:3]
+                gate += args[3] if len(args) > 3 else 0
+                notes.append((clock, gate, voice,
+                              key + shift + (tune - 64) / 64,
+                              volume * velocity / 127 / 127))
+    # ticks of the song a video frame: tempo byte * 2 / 150
+    seconds = 150 / (tempo * 2) / FPS
+    out = array.array('f')
+    for clock, gate, voice, key, level in notes:
+        sample = audio.sample(rom, voice['a'])
+        data = array.array('b', rom[sample['data']:
+                                    sample['data'] + sample['length']])
+        attack, decay, sustain, release = struct.pack('<I', voice['b'])
+        step = sample['rate'] * 2 ** ((key - 60) / 12) / rate
+        start, stop = (int(c * seconds * rate) for c in (clock, clock + gate))
+        per_frame, envelope, phase = rate / FPS, min(255, attack), 'attack'
+        position, i, mark = 0.0, start, per_frame
+        while True:
+            if position >= len(data):
+                if not sample['looped']:
+                    break
+                position -= len(data) - sample['loop_start']
+            if i - start >= mark:
+                mark += per_frame
+                if i >= stop:
+                    envelope = envelope * release >> 8
+                    if not envelope:
+                        break
+                elif phase == 'attack':
+                    envelope = min(255, envelope + attack)
+                    phase = 'decay' if envelope == 255 else phase
+                else:
+                    envelope = max(sustain, envelope * decay >> 8)
+            if i >= len(out):
+                out.extend([0.0] * (i + 1 - len(out)))
+            out[i] += data[int(position)] * envelope * level
+            position += step
+            i += 1
+    return out
+
+
+def write_sound(path, rom, sounds, rate=22050):
+    """One WAV of the songs, each starting on its frame."""
+    mix = array.array('f')
+    for frame, song in sounds:
+        pcm = song_pcm(rom, song, rate)
+        start = int(frame / FPS * rate)
+        mix.extend([0.0] * max(0, start + len(pcm) - len(mix)))
+        for i, v in enumerate(pcm):
+            mix[start + i] += v
+    scale = min(1.0, 32767 / max(map(abs, mix), default=1) or 1.0)
+    with wave.open(path, 'wb') as f:
+        f.setnchannels(1)
+        f.setsampwidth(2)
+        f.setframerate(rate)
+        f.writeframes(array.array(
+            'h', (int(v * scale) for v in mix)).tobytes())
+
+
+# ------------------------------------------------------------------ output
+
+def play(pictures, sound):
+    import tkinter
+    import winsound
+    root = tkinter.Tk()
+    root.title('spell (click to play again)')
+    label = tkinter.Label(root)
+    label.pack()
+    images = [tkinter.PhotoImage(data=b'P6 240 160 255\n' + p,
+                                 format='PPM').zoom(3) for p in pictures]
+
+    def run(t=0):
+        if t == 0:
+            winsound.PlaySound(sound, winsound.SND_FILENAME
+                               | winsound.SND_ASYNC)
+        label.configure(image=images[t])
+        if t + 1 < len(images):
+            root.after(17, run, t + 1)
+
+    label.bind('<Button-1>', lambda event: run())
+    run()
+    root.mainloop()
+
+
+def main(argv):
+    import argparse
+    p = argparse.ArgumentParser(prog='python -m ffta.gfx.spells play')
+    p.add_argument('rom')
+    p.add_argument('outdir')
+    p.add_argument('--animation', type=int, default=24)
+    p.add_argument('--background', help='a 240x160 PNG to draw over')
+    p.add_argument('--at', default='120,96', help='where the target stands')
+    p.add_argument('--play', action='store_true')
+    a = p.parse_args(argv)
+    with open(a.rom, 'rb') as f:
+        rom = f.read()
+    background = read_png(a.background) if a.background else None
+    x, y = map(int, a.at.split(','))
+    spell = effect(rom, a.animation, x, y)
+    pictures = [spell.compose(f, background) for f in spell.frames()]
+    os.makedirs(a.outdir, exist_ok=True)
+    shown, across = pictures[1::3], 4
+    shown += [bytes(240 * 160 * 3)] * (-len(shown) % across)
+    rows = [b''.join(shown[n + k][720 * y:720 * y + 720]
+                     for k in range(across))
+            for n in range(0, len(shown), across) for y in range(160)]
+    write_png(os.path.join(a.outdir, 'sheet.png'), 240 * across, len(rows),
+              rows)
+    sound = os.path.join(a.outdir, 'sound.wav')
+    write_sound(sound, rom, spell.sounds())
+    print('%d frames, sounds %s -> %s' % (len(pictures), spell.sounds(),
+                                          a.outdir))
+    if a.play:
+        play(pictures, sound)
+    return 0
+
+

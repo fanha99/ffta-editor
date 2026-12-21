@@ -143,7 +143,7 @@ Related spells share a routine, which picks a variant from the id (Fire
 | 4, 5 | fill from a tile pattern |
 
 A palette block is {u8 rows, u8 columns, u16 BGR555...}, uncompressed, copied to
-colours 1.. of a row. `ffta/gfx/spells.py` finds 294 kind-2 entries with 205 blocks
+colours 1.. of a row. `ffta/gfx/spells/assets.py` finds 294 kind-2 entries with 205 blocks
 and writes their colours (booted: Fire's colours turned, seen in a battle). Which
 animations use a block comes from the pointers each routine names: per routine,
 not per variant. 46 of 224 routines name none.
@@ -154,9 +154,104 @@ stored depth; a shallower block is widened while copying, adding a palette
 offset to the non-zero pixels. Pixels are packed low bits first. The entry's
 size is the VRAM bytes, so the pixel count is size x 2 (4bpp) or size (8bpp).
 
-`ffta/gfx/spells.py` writes the 373 blocks as PNG strips of 8x8 tiles. A picture
+`ffta/gfx/spells/assets.py` writes the 373 blocks as PNG strips of 8x8 tiles. A picture
 keeps its size and depth; a block that compresses longer moves to free space
 (booted: Fire with other tiles). The tile dump is greys: which palette row a
 block is drawn with is decided by code.
 
-Open: motion (code), new animations, more tiles per block.
+### Playing spells (ours)
+
+| File in `ffta/gfx/spells/` | Animations | Routine, per-target child |
+|---|---|---|
+| `cure.py` | 2..4 Cure, Cura, Curaga | `0x080E3C0C`, `0x080E3AC8` |
+| `barrier.py` | 13 Barrier | `0x080E56B0` |
+| `holy.py` | 12 Holy | `0x080E54C8` |
+| `water.py` | 16 Water | `0x080E6590`, `0x080E61E4` |
+| `life.py` | 6, 7, 102 Life, Full-Life, Revive | `0x080E41E4` |
+| `aero.py` | 17 Aero, 303 White Wind | `0x080E691C`, `0x080E6714` |
+| `blind.py` | 19 Blind | `0x080E6FA0` |
+| `astra.py` | 59 Astra | `0x080EF120`, `0x080EEF98` |
+| `poison.py` | 64 Poison | `0x080F0594`, `0x080F03D0` |
+| `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
+| `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
+| `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
+
+What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
+in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
+<outdir> [--animation N] [--background shot.png] [--at x,y] [--play]`, or from
+the editor's ability page, which shows the workspace's colour and tile edits and
+each cell at its real size. The page keeps the drawn frames in the workspace
+under `build/spells/<id>/` and draws them again when the ROM, a file in
+`spells/` or the drawing code changes.
+
+All but Water match mGBA on every frame in tiles, BG2 map and scroll, blend,
+particle objects and palettes (`research/fire_capture.py <id>`, then
+`research/fire_compare.py <id>`). Thundaga's game frames fall 3 behind from
+loading; ours do not. The frost of Blizzard is BG3, on only inside window
+objects (attr0 mode 2; flag `0x8000` at +18 of an object entry); its registers
+are compared, its look only by eye. One target, first cast; other variants of a
+routine are not played.
+
+- Astra's burst keeps its last cell until the palette script ends; Poison's and
+  Blind's scripts stop a frame after the burst; Aero's burst and palette
+  rotation run as long as its blend.
+- Palette operations played: 0 (to listed colours), 4, 10 (rotate), 11 (rotate,
+  listed colours coming in), 12, 13.
+- Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is
+  on BG3, in the same screen block.
+- Life's glow is BG3 at screen `0x06005000`, a 3x3 quarter mirrored (loader
+  kind 4); its two circling objects have the particle resource format.
+- Particle objects take OAM in the order they start.
+- A burst map value can carry rows of its own; they add to the routine's row.
+
+- Holy is two tasks in turn: twelve affine orbs on a fixed path for 120
+  frames (`0x080E4EB0`, matrix values at `0x08396E78`, sines at `0x08149568`),
+  then a 30x5 map on BG2 with its vertical offset rewritten on each line
+  (`0x080D9350`, run lengths at `0x08396F68`) so that each line shows four
+  times.  The game drops one frame between them.
+
+- Water has no picture: BG3 (body) and BG2 (surface) are each one tile all
+  over, cut out by window lines.  WIN1 is full and each line of the ball is
+  written with its edges swapped, which the hardware wraps, so BG3 shows
+  inside them; WIN0 is the surface ellipse (`0x080DA074`), where BG2 replaces
+  BG3.  The ball's lines are at `0x0894DF50`.  On the ramp's last step the
+  surface is not redrawn.
+- Water's window lines are not in a capture, so the compare checks the pixels
+  inside them: all match up to frame 51; frames 52..61 differ where the target
+  is in its hit pose.
+
+### Black magic tables
+
+Fire's addresses; Thunder and Blizzard have the same kinds (their files).
+Each table has one entry per variant (id - 24):
+
+| Table | Entry |
+|---|---|
+| `0x08397BF4` | loader sequence: palettes, tiles |
+| `0x08397CC0` | burst model: u16 ?, u16 offset of its [(cell, frames)] |
+| `0x08397CCC` | u16 added to the model's map values |
+| `0x08397C94` | two particle objects, 24 bytes each: resource, sequence, position, tile, palette, priority, start frame |
+| `0x08397CD4` | blend: {u16 BLDCNT, u8 EVA, u8 EVB, u16 steps, steps x {u16 frames, u8 EVA, u8 EVB}} |
+| `0x08397CA4`, `0x08397CB0` | palette scripts; the second starts after the u8 at `0x08397CBC` |
+| `0x08397D1C` | sound events: {u16 frame, u8 channel x 2, u16 command x 2}; command = song |
+
+- Model cell: {u8 wide, high, anchor x, anchor y}, then runs: u16 with the length
+  in the low 14 bits; `0x8000` counts up from the next u16, `0x4000` repeats it,
+  neither is that many u16 literals. `0x3FF` is blank. BG2 scroll is anchor -
+  target position.
+- A cell number's `0x40` mirrors it left to right, `0x80` top to bottom. A
+  blend step of `0xFFFF` frames sets the weights at once.
+- Object cell: u16 n, n x {u16 attr0, u16 attr1, u16 tile}, positions relative.
+- Palette script: {u8 first colour, u8 flags, u8 count, u8 n, u16 delay},
+  n x {u8 op, u8 timed, u16 frames, u16 data}. Op 13 waits, 12 adds an RGB
+  offset to the saved colours, 4 fades to a colour over the frames (untimed:
+  sets it at once); a following fade starts from that colour as this one ends.
+
+Not the routine's, so not drawn: the caster's sparkle and sounds, the darkening,
+the hit reaction and the damage number. The sound is our own PCM mixer, not
+compared with the game.
+
+Cure (`cure.py`) has no burst model: a 6x6 block of tiles on BG2, object lists
+around screen point (120, 96) and then at the target, on the same entry format.
+
+Open: motion (code), new animations, more tiles per block, the other routines.

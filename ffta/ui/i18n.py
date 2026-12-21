@@ -205,18 +205,34 @@ WORDS = {
     'normal': ('Normal', 'Thường'),
     'strong': ('Stronger (%d)', 'Kháng (%d)'),
 
-    'anim_note': ('The motion is game code and cannot be previewed here. '
-                  'Abilities named together share it.',
-                  'Chuyển động do code game tạo ra nên không xem trước được ở '
-                  'đây. Các chiêu ghi chung một dòng dùng chung nó.'),
+    'anim_note': ('The motion is game code and this one is not written yet, '
+                  'so it cannot be played here. Abilities named together '
+                  'share it.',
+                  'Chuyển động do code game tạo ra và hiệu ứng này chưa được '
+                  'viết lại nên chưa xem được. Các chiêu ghi chung một dòng '
+                  'dùng chung nó.'),
+    'spell_play': ('Play the effect', 'Xem hiệu ứng'),
+    'spell_sound': ('Sound', 'Âm thanh'),
+    'spell_note': ('Only what the effect itself draws and plays: no casting, '
+                   'darkening or damage. The sound is approximate.',
+                   'Chỉ gồm phần do chính hiệu ứng vẽ và phát: không có niệm '
+                   'phép, tối màn hình hay sát thương. Âm thanh là gần đúng.'),
+    'spell_drawing': ('Drawing…', 'Đang dựng…'),
+    'spell_burst': ('Burst, each frame %d x %d:',
+                    'Vụ nổ, mỗi khung %d x %d:'),
+    'spell_glow': ('Glow, %d x %d:', 'Quầng sáng, %d x %d:'),
+    'spell_particles': ('Particles %d, each frame %d x %d:',
+                        'Hạt %d, mỗi khung %d x %d:'),
     'anim_nothing': ('No colours or pictures are known for it.',
                      'Chưa biết nó dùng màu hay hình nào.'),
     'anim_colours': ('Colours (%d rows), from spells/palettes.tsv:',
                      'Màu (%d dãy), trong spells/palettes.tsv:'),
-    'anim_pictures': ('Picture pieces (%d files in spells/tiles/; grey, the '
-                      'game colours them):',
-                      'Mảnh hình (%d file trong spells/tiles/; màu xám, game '
-                      'tô màu khi chạy):'),
+    'anim_pictures': ('Picture pieces (%d files in spells/tiles/, 8 x 8 tiles '
+                      'as stored, to edit; grey, the game colours and '
+                      'arranges them):',
+                      'Mảnh hình (%d file trong spells/tiles/, ô 8 x 8 đúng '
+                      'như lưu trong ROM, để sửa; màu xám, game tô màu và '
+                      'ghép khi chạy):'),
 
     'portraits': ('Portraits', 'Chân dung'),
     'text': ('Text', 'Lời thoại'),

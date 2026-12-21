@@ -65,7 +65,7 @@ from ffta.scene import newscene
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
 from ffta.sound import midisong
-from ffta.gfx import spells
+from ffta.gfx.spells import assets as spells
 from ffta.gfx import spritewrite
 from ffta.gamedata import newitems, stats
 from ffta.gamedata import worldmap

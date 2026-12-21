@@ -21,6 +21,11 @@ def used(entry):
 
 # without _hashlib and _ssl Python needs no OpenSSL; its own SHA-1 is built in
 a = Analysis([os.path.join(SPECPATH, 'entry.py')], pathex=[ROOT],
-             excludes=['_hashlib', '_ssl', 'ssl'])
+             # the spell routines are imported by name
+             hiddenimports=[
+                 'ffta.gfx.spells.' + n[:-3]
+                 for n in os.listdir(os.path.join(ROOT, 'ffta', 'gfx', 'spells'))
+                 if n.endswith('.py') and not n.startswith('__')],
+             excludes=['_hashlib', '_ssl', 'ssl', 'tkinter'])
 exe = EXE(PYZ(a.pure), a.scripts, [e for e in a.binaries if used(e)],
           [e for e in a.datas if used(e)], name='FFTA Editor', console=False)

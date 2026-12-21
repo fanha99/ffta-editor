@@ -8,6 +8,8 @@ from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ffta.gfx import icons
+from ffta.gfx.spells import PLAYABLE
+from ffta.ui.spellview import SpellView
 
 ZOOM = 2        # every picture is shown at this multiple of its own size
 SHOWN = 12      # tile pictures and colour rows one preview holds at most
@@ -42,6 +44,7 @@ def _table(path):
 
 class Animations:
     def __init__(self, workspace):
+        self.ws = workspace
         self.folder = workspace.at('spells')
         self.abilities = {int(r['animation']): r['abilities'] for r in _table(
             os.path.join(self.folder, 'animations.tsv'))}
@@ -77,7 +80,10 @@ class Animations:
             label.setWordWrap(True)
             column.addWidget(label)
 
-        note(tr('anim_note'))
+        if i in PLAYABLE:
+            column.addWidget(SpellView(self.ws, i, tr))
+        else:
+            note(tr('anim_note'))
         colours, pictures = self.colours(i), self.pictures(i)
         if not colours and not pictures:
             note(tr('anim_nothing'))

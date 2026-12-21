@@ -41,7 +41,8 @@ from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.field import mapdata
 from ffta.gamedata import learn, names, stats, worldmap
-from ffta.gfx import portraits, screens_export, spells, sprites, spritewrite
+from ffta.gfx.spells import assets as spells
+from ffta.gfx import portraits, screens_export, sprites, spritewrite
 from ffta.scene import scriptasm
 from ffta.sound import midisong
 from ffta.strings import dialogue

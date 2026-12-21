@@ -491,6 +491,3 @@ def main(argv):
     print('%d colour(s) and picture(s) changed -> %s' % (n, out))
     return 0
 
-
-if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))

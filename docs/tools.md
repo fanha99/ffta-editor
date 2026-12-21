@@ -140,7 +140,7 @@ python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
 `stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
 rewards and clan skill gifts. A row past the last one with a `copy` column adds a job,
 ability or item. `ai.py` changes when the computer picks an ability
-for one of its effects; `spells.py` recolours spell animations and redraws their tiles (which animation
+for one of its effects; `spells/assets.py` recolours spell animations and redraws their tiles (which animation
 an ability plays is `stats.py`'s `animation` column). The dialogue dump includes the lines of the
 generic battles as `[battle entry:line]`; a new battle's entry has none until
 you add them (lines 1..6 are one remark in six wordings, by the speaker's race).
@@ -366,7 +366,8 @@ the ROM each fact came from.
 | `ffta/strings/dlgarc.py` | **write side** - takes the dialogue archive apart so messages can change length |
 | `ffta/core/literals.py` | finds every pointer into a region, by confirming a PC-relative load reads it |
 | `ffta/battle/ai.py` | the AI's rule, dice rolls and status tests per effect; `dump` / `apply` |
-| `ffta/gfx/spells.py` | spell animations, their palettes and tiles; `dump` / `apply` |
+| `ffta/gfx/spells/assets.py` | spell animations, their palettes and tiles; `python -m ffta.gfx.spells dump` / `apply` |
+| `ffta/gfx/spell.py`, `ffta/gfx/spells/*.py` | plays the spell animations written so far: `python -m ffta.gfx.spells play` (PNG sheet, WAV, window) |
 | `ffta/battle/laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
 | `ffta/gamedata/worldmap.py` | world map tables; `dump` / `apply` |
 | `ffta/battle/battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
