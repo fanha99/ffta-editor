@@ -27,6 +27,7 @@ or the `.fftamod`).
 | `spells/` | `palettes.tsv`, `tiles/*.png` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |
+| `tilesets/tNN.png` | pictures added as tile sets; only the maps made from them are built | [writing](formats/writing.md#an-empty-map-from-a-tile-set) |
 | `maps/NNN/` | replaces shipped map NNN | [maps](formats/maps.md) |
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
 | `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`) | [graphics](formats/graphics.md#writing-unit-sprites) |
@@ -44,7 +45,7 @@ Each file is compared with `.ffta/original/` (extracted again if deleted).
 | State | Meaning | Build |
 |---|---|---|
 | modified | differs | only values that differ from the ROM are written |
-| added | `maps/newX/`, a new `music/NN.mid`, `scenes/X.json`, `new_battles.json`, files of a `"sprites"` folder | included |
+| added | `maps/newX/`, `tilesets/tNN.png`, a new `music/NN.mid`, `scenes/X.json`, `new_battles.json`, files of a `"sprites"` folder | included |
 | missing | deleted or renamed | the ROM's version is used |
 | unknown | a name the program does not know | ignored, with a warning |
 | readonly | a reference file was changed | ignored, with a warning |

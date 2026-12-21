@@ -8,6 +8,7 @@ workspace, so parts can run at the same time.  --keep opens the workspace of the
 last run instead of making one, so the check of "new workspace" is left out.
 """
 import os
+import struct
 import shutil
 import sys
 import time
@@ -665,6 +666,80 @@ def shipped_page(qt, window, ws, errors):
             maps.view == 'terrain' and all(sizes)
             and not any(x.startswith('maps') for x in ws.status()['modified']),
             sizes)
+
+
+def tiles_page(qt, window, ws, errors):
+    """The Map tiles page, and new maps from a set of tiles."""
+    from ffta.field import mapdata, picmap, tilesets, tmx
+    from ffta.ui import tilesetpage
+    window.load(ws.path)
+    window.show_table('tilesets', 1)
+    page, maps = window.tables['tilesets'], window.tables['maps']
+    shipped = len(page.shipped())
+    t.check('the sets of the game cover every map once',
+            sorted(m for i in page.ids() for m in page.used_by(i))
+            == list(range(1, 163)) and not any(ws.status().values()))
+    window.show_table('maps', 30)
+    box = window.editors['new_tileset']
+    number = next(i for i in page.ids() if 30 in page.used_by(i))
+    box.setCurrentIndex(box.findData(number))
+    window.editors['map_from_tiles'].click()
+    i = window.current
+    made = mapdata.read_dir(maps.folder(i))
+    was = mapdata.read_map(ws.rom, 30)
+    t.check('an empty map takes the tiles of the chosen set',
+            maps.is_new(i) and made['tiles'] == was['tiles']
+            and made['palette'] == was['palette']
+            and not any(made['layers']) and any(made['terrain']))
+    maps.remove(i)
+
+    # a picture of two tiles, one of them two colours
+    sheet = os.path.join(t.work(HERE), 'sheet.png')
+    image = QImage(16, 8, QImage.Format_RGB32)
+    for y in range(8):
+        for x in range(16):
+            image.setPixel(x, y, 0xFF0000F8 if x < 8 or y < 4 else 0xFFF80000)
+    image.save(sheet)
+    ask = tilesetpage.QFileDialog.getOpenFileName
+    tilesetpage.QFileDialog.getOpenFileName = lambda *a: (sheet, '')
+    window.show_table('tilesets', 1)
+    window.editors['tiles_add'].click()
+    tilesetpage.QFileDialog.getOpenFileName = ask
+    added = window.current
+    t.check('a picture becomes a set with its own id',
+            added == shipped + 1 and 'tiles_view' in window.editors
+            and ws.status()['added'] == ['tilesets/t01.png']
+            and not ws.status()['unknown'])
+    window.editors['tiles_new_map'].click()
+    i = window.current
+    folder = maps.folder(i)
+    path, _ = maps.export_tiled(i)
+    text = open(path, encoding='utf-8').read()
+    t.check('its map offers the picture in Tiled',
+            window.table is maps and 'name="sheet"' in text)
+    first = 1 + tmx.BANKS * tmx.RAW
+    head, _, rest = text.partition('<data encoding="csv">\n')
+    with open(path, 'w', encoding='utf-8') as f:
+        f.write(head + '<data encoding="csv">\n'
+                + rest.replace('0,0', '%d,%d' % (first, first + 1), 1))
+    new, recoloured, _ = maps.import_tiled(i, path)
+    words = struct.unpack('<8192H', mapdata.read_dir(folder)['layers'])
+    t.check('what is painted with it comes back in its own tiles',
+            (new, recoloured) == (0, 0)
+            and [w & 0x3FF for w in words if w] == [32, 33],
+            (new, recoloured, [w for w in words if w]))
+    maps.remove(i)
+    page.remove(added)
+    t.check('removing them leaves the workspace as extracted',
+            not any(ws.status().values()), ws.status())
+    wide = os.path.join(t.work(HERE), 'wide.png')
+    QImage(264, 8, QImage.Format_RGB32).save(wide)
+    try:
+        page.add_picture(wide)
+        said = ''
+    except ValueError as e:
+        said = str(e)
+    t.check('a picture too wide for a set is refused', '264x8' in said, said)
 
 
 def maps_page(qt, window, ws, errors):
@@ -1373,7 +1448,7 @@ PARTS = {
     'main': (basics, dialogue_groups, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
     'quests': (quests, scene_page),
-    'maps': (shipped_page, maps_page, media_page, job_pictures),
+    'maps': (shipped_page, maps_page, tiles_page, media_page, job_pictures),
 }
 
 

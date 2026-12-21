@@ -40,6 +40,7 @@ from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
 from ffta.ui.shippedpage import ShippedPage
+from ffta.ui.tilesetpage import TilesetsPage
 from ffta.ui.gamescenes import GameScenes
 from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
@@ -50,7 +51,7 @@ MENU = (
     ('story', ('dialogue', 'scenes', 'game_scenes')),
     ('battles', ('shipped',) + tuple(LAWS) + ('ai',)),
     ('characters', ('jobs', 'abilities', 'items', 'specials', 'people')),
-    ('world', ('maps', 'worldmap')),
+    ('world', ('maps', 'tilesets', 'worldmap')),
     ('media', ('portraits',) + tuple(MEDIA)),
 )
 
@@ -77,7 +78,7 @@ TABS = {
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
-                        'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'shipped') + tuple(LAWS) + tuple(MEDIA)
+                        'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 MATCHES = 400               # dialogue lines a search lists at most
 # a mission's `type` -> the mark it wears in the list
@@ -363,6 +364,7 @@ class Window(QMainWindow):
                           ai=AiPage(ws), worldmap=WorldPage(ws),
                           maps=MapsPage(ws), shipped=ShippedPage(ws),
                           people=People(ws))
+            tables['tilesets'] = TilesetsPage(ws, tables['maps'])
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
             tables.update((s, LawsPage(ws, s)) for s in LAWS)
             tables['scenes'] = ScenePage(ws, tables['quests'])

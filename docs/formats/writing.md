@@ -145,6 +145,16 @@ importing over an existing added map changes it.
 
 Not booted: what it writes is a map folder as above.
 
+### An empty map from a tile set
+
+`ffta/field/tilesets.py`: the map table holds 50 different tile resources, each
+with one or more palettes. A new empty map copies the tiles, palette,
+animations and sky of a map of the set; the layers are blank, to be drawn in
+Tiled. An added picture (8x8 tiles, at most 256x248) becomes a map's tiles in
+place, tile number `32 + row * 32 + column`; the map folder keeps it as
+`sheet.png`, which `tmx.py export` adds as a second tileset. The window keeps
+added pictures in `tilesets/tNN.png`, id 50 + NN.
+
 ### A map from pictures
 
 `ffta/field/picmap.py <rom> GROUND.png DIR X0 Y0 X1 Y1 [--heights FILE] [--prop

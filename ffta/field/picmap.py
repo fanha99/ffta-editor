@@ -104,10 +104,9 @@ def _pack(tiles):
     return banks if len(banks) <= 8 else None
 
 
-def convert(*pictures):
-    """(tiles, palette, words of each picture) for 512x512 pictures."""
-    if any(len(r) != SIZE or len(r[0]) != SIZE for r in pictures):
-        raise ValueError('a picture must be %dx%d' % (SIZE, SIZE))
+def quantise(pictures):
+    """(64 colours of each 8x8 cell of each picture, the colour sets of the
+    palettes that hold them)."""
     for shift in range(3, 8):               # BGR555, then coarser
         def colour(p):
             if p is None:
@@ -117,12 +116,26 @@ def convert(*pictures):
         cells = [[colour(rows[y + j][x + i]) for j in range(8)
                   for i in range(8)]
                  for rows in pictures
-                 for y in range(0, SIZE, 8) for x in range(0, SIZE, 8)]
+                 for y in range(0, len(rows), 8)
+                 for x in range(0, len(rows[0]), 8)]
         banks = _pack(cells)
         if banks:
-            break
-    else:
-        raise ValueError('too many colours for 8 palettes of 15')
+            return cells, banks
+    raise ValueError('too many colours for 8 palettes of 15')
+
+
+def palette_bytes(lists):
+    """8 palettes of 16 from up to 8 lists of 15 colours."""
+    palette = [c for b in lists + [[]] * (8 - len(lists))
+               for c in [0] + b + [0] * (15 - len(b))]
+    return struct.pack('<%dH' % len(palette), *palette)
+
+
+def convert(*pictures):
+    """(tiles, palette, words of each picture) for 512x512 pictures."""
+    if any(len(r) != SIZE or len(r[0]) != SIZE for r in pictures):
+        raise ValueError('a picture must be %dx%d' % (SIZE, SIZE))
+    cells, banks = quantise(pictures)
     lists = [sorted(b) for b in banks]
     tiles, seen, words = [bytes(32)], {bytes(32): 0}, []
     for cell in cells:
@@ -148,10 +161,8 @@ def convert(*pictures):
         words.append(seen[tile] | flip << 10 | bank << 12)
     if len(tiles) > 1024:
         raise ValueError('%d different tiles; 1023 is the limit' % len(tiles))
-    palette = [c for b in lists + [[]] * (8 - len(lists))
-               for c in [0] + b + [0] * (15 - len(b))]
     n = SIZE // 8 * (SIZE // 8)
-    return (b''.join(tiles), struct.pack('<%dH' % len(palette), *palette),
+    return (b''.join(tiles), palette_bytes(lists),
             *[words[i:i + n] for i in range(0, len(words), n)])
 
 

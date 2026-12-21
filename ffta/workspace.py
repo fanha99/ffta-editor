@@ -283,6 +283,8 @@ class Workspace:
         own = [row.get('dir') for row in
                self.mod.get('campaign', {}).get('sprites', [])]
         return (rel == 'new_battles.json' or rel.endswith('.md')
+                or len(parts) == 2 and parts[0] == 'tilesets'
+                and parts[1].endswith('.png')
                 or len(parts) == 2 and parts[0] == 'scenes'
                 and parts[1].endswith('.json')
                 or len(parts) == 3 and parts[0] == 'maps'

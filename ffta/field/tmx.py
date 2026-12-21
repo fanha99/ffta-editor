@@ -48,6 +48,7 @@ CW, CH, ACROSS = 16, 8, 32  # a clipping cell in pixels, cells across
 OUTSIDE = (31, 31, 31)      # shipped maps mark cells of no tile so
 FLIP_X, FLIP_Y, OTHER = 0x80000000, 0x40000000, 0x30000000
 EMPTY = (None,) * 64
+SHEET = 'sheet.png'
 
 
 # ------------------------------------------------------------------ tile pixels
@@ -302,6 +303,17 @@ def export(folder, out):
            '  <image source="tileset.png" width="%d" height="%d"/>'
            % (COLUMNS * 8, len(rows)),
            ' </tileset>']
+    sheet = os.path.join(folder, SHEET)
+    if os.path.exists(sheet):       # the picture an added tile set was made from
+        rows = picmap.read_png(sheet)
+        wide, high = len(rows[0]), len(rows)
+        shutil.copyfile(sheet, os.path.join(out, SHEET))
+        xml += [' <tileset firstgid="%d" name="sheet" tilewidth="8" '
+                'tileheight="8" tilecount="%d" columns="%d">'
+                % (1 + BANKS * RAW, wide // 8 * (high // 8), wide // 8),
+                '  <image source="%s" width="%d" height="%d"/>'
+                % (SHEET, wide, high),
+                ' </tileset>']
     objects, after = _object_layers(data, len(LAYERS) + 1)
     floor, after = _terrain_layer(data, len(LAYERS) + len(HIDING) + 1, after)
     objects += floor

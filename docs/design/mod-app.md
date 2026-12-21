@@ -201,6 +201,10 @@ hoặc tạo từ ảnh PNG, tô độ cao và cờ địa hình từng ô; ch�
 cùng. Hình nền vẽ bằng editor ngoài: hai nút xuất map sang
 `build/tiled/<thư mục>/map.tmx` rồi nhập lại (bản xuất cũ và map trước khi nhập
 được giữ trong `build/removed/`). Map có địa hình sửa từ cửa sổ chưa boot thử.
+
+Trang **Bộ tile bản đồ** (`tilesetpage.py`, `field/tilesets.py`): liệt kê bộ
+tile của game và ảnh thêm vào (`tilesets/tNN.png`), tạo map trống từ một bộ;
+trang Bản đồ cũng có danh sách chọn bộ tile để tạo map.
 Xem riêng lớp đất, lớp vật thể và bộ tile theo bảng màu; chọn dải màu trời ngày
 và đêm (`"sky"` trong `map.json`; đã boot khi đặt ngày và đêm cùng một số); mở trận gốc đang dùng
 map.

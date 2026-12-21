@@ -226,6 +226,15 @@ class Maps:
         mapdata.write_dir(data, self._new_folder())
         return self.ids()[-1]
 
+    def from_tiles(self, data, sheet=None):
+        """A new map of `data` (ffta/field/tilesets.py), with a copy of the
+        picture its tiles came from; returns its id."""
+        folder = self._new_folder()
+        mapdata.write_dir(data, folder)
+        if sheet:
+            shutil.copyfile(sheet, os.path.join(folder, tmx.SHEET))
+        return self.ids()[-1]
+
     def remove(self, i):
         """Move the newest added map to build/removed/: ids of others stay."""
         if i != self.ids()[-1] or not self.is_new(i):

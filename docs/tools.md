@@ -52,7 +52,8 @@ and written on the Dialogue page); lines are added, moved and removed. **Preview
 **Scenes in the game**, plays it in a window ([limits](formats/scripts.md#playing-one-scene);
 it needs the mGBA core, `thirdparty/README.md`). **AI** edits the rule each effect is judged by. **World map**
 (*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map
-or makes one from a picture, and paints heights and terrain flags. **Screens**, **World map pictures**,
+or makes one from a picture, and paints heights and terrain flags. **Map tiles** (*Bộ tile bản đồ*)
+shows the game's tile sets, adds a picture as one, and starts an empty map with a set. **Screens**, **World map pictures**,
 **Unit sprites**, **Spell tiles** and **Songs** each show their files and replace one with a file
 of yours. The window writes to the workspace's files; drawing is done in your own
 editor, and what has no page is edited in the files.

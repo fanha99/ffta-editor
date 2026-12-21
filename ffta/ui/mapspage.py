@@ -95,6 +95,7 @@ class MapsPage(mapsdata.Maps):
         self.area = [2, 2, 13, 13]      # the standing tiles of a picture map
         self.scroll, self.scrolled = None, (None, 0, 0)
         self.view, self.bank = 'terrain', 0
+        self.tileset = 1
 
     def places(self):
         if not hasattr(self, '_places'):
@@ -306,7 +307,43 @@ class MapsPage(mapsdata.Maps):
                  lambda v, k=k: self.area.__setitem__(k, v), 'area_' + name)
         row.addStretch()
         column.addLayout(row)
+        self.tiles_row(window, column)
         return page
+
+    def tiles_row(self, window, column):
+        """An empty new map with a chosen set of tiles."""
+        tr = window.tr_
+        sets = window.tables['tilesets']
+        sets.tr_, sets.window = tr, window
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('map_from_tiles')))
+        box = QComboBox()
+        for n in sets.ids():
+            box.addItem(sets.label(n).strip(), n)
+        box.setCurrentIndex(max(0, box.findData(self.tileset)))
+        box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        box.setMinimumContentsLength(28)
+        window.editors['new_tileset'] = box
+        row.addWidget(box)
+        colours = QComboBox()
+        window.editors['new_palette'] = colours
+        row.addWidget(colours)
+
+        def chosen():
+            self.tileset = box.currentData()
+            colours.clear()
+            colours.addItems(sets.palettes(self.tileset))
+            colours.setVisible(colours.count() > 1)
+
+        chosen()
+        box.currentIndexChanged.connect(lambda *_: chosen())
+        b = QPushButton(tr('map_new_empty'))
+        b.clicked.connect(lambda *_: self.add(window, lambda: sets.new_map(
+            box.currentData(), colours.currentIndex())))
+        window.editors['map_from_tiles'] = b
+        row.addWidget(b)
+        row.addStretch()
+        column.addLayout(row)
 
     def picture_of(self, window, i):
         """The widget of what is being looked at."""
