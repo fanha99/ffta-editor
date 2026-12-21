@@ -27,6 +27,7 @@ except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
+from ffta import modfile, workspace
 from ffta.scene import scriptasm
 from ffta.ui import app, commands, data, i18n, pages, scenedata
 from ffta.ui.gamescenes import Context
@@ -41,6 +42,16 @@ def finish(qt, window):
     qt.processEvents()
 
 
+def new(window, kind=None):
+    """Press "New..." and, if it asks, choose `kind`."""
+    window.dialog = None
+    window.new_button.click()
+    if window.dialog:
+        if kind:
+            window.dialog.pick(kind)
+        window.dialog.accept()
+
+
 def quests(qt, window, ws, errors):
     """The page of new missions, which writes new_battles.json."""
     from PySide6.QtTest import QTest
@@ -49,8 +60,20 @@ def quests(qt, window, ws, errors):
     window.load(ws.path)
     window.show_table('quests')
     page = window.tables['quests']
-    t.check('an empty list, with buttons to add',
-            not window.list.count() and not window.adders.isHidden())
+    t.check('an empty list, with a button to add',
+            not window.list.count() and window.new_button.isEnabled()
+            and window.yours)
+    window.show_table('missions')
+    t.check('the missions entry lists the game\'s first',
+            not window.yours and window.list.count() > 100
+            and window.menu.currentItem().data(0, Qt.UserRole) == 'missions')
+    window.new_button.click()
+    asked = list(window.dialog.choices)
+    window.dialog.reject()
+    t.check('New asks which kind of mission',
+            asked == ['battles', 'dispatches']
+            and not os.path.exists(ws.at('new_battles.json')), asked)
+    window.tabs.setCurrentIndex(1)
 
     def record():
         return page.record(window.current)
@@ -60,7 +83,7 @@ def quests(qt, window, ws, errors):
         box.setCurrentIndex(box.findData(value))
         box.activated.emit(box.currentIndex())
 
-    window.add_buttons['battles'].click()
+    new(window, 'battles')
     t.check('a battle is added', os.path.isfile(page.path)
             and window.current == 'b0' and ws.status()['added']
             == ['new_battles.json'])
@@ -149,7 +172,7 @@ def quests(qt, window, ws, errors):
     t.check('surviving turns builds', not found
             and record()['survive'] == {'turns': 5}, found)
 
-    window.add_buttons['dispatches'].click()
+    new(window, 'dispatches')
     t.check('a dispatch is added', window.current == 'd0'
             and window.list.count() == 2)
     found = window.checked()
@@ -173,17 +196,61 @@ def quests(qt, window, ws, errors):
     page.load()
     window.show_table('quests')
     errors.clear()
-    window.add_buttons['battles'].click()
+    new(window, 'battles')
     with open(page.path, encoding='utf-8') as f:
         t.check('a broken file is reported, not overwritten',
                 errors and f.read() == '{"battles": [', errors)
     os.remove(page.path)
     page.load()
     window.show_table('quests')
-    window.add_buttons['battles'].click()
+    new(window, 'battles')
     window.editors['delete'].click()
     t.check('deleting the last one removes the file',
             not os.path.exists(page.path) and not any(ws.status().values()))
+
+
+def battle_lists(qt, window, ws, errors):
+    """The Battles page: the game's, ours, and the changed ones."""
+    if os.path.exists(ws.at('new_battles.json')):
+        os.remove(ws.at('new_battles.json'))
+    window.load(ws.path)
+    errors.clear()
+    window.show_table('shipped')
+    e = next(i for i in window.tables['shipped'].ids()
+             if window.battle_template(i) is not None)
+    window.show_table('shipped', e)
+    t.check('a battle of the game can be copied',
+            window.duplicate_button.isEnabled()
+            and window.new_button.isEnabled())
+    window.duplicate_button.click()
+
+    def here():
+        return window.menu.currentItem().data(0, Qt.UserRole)
+    t.check('the copy is ours, on the same page', not errors
+            and window.current == 'b0' and window.yours and here() == 'shipped'
+            and window.list.count() == 1, (errors, window.current, here()))
+    new(window)
+    t.check('New adds another battle there', window.current == 'b1'
+            and here() == 'shipped' and window.list.count() == 2)
+    window.duplicate_button.click()
+    t.check('and one of ours duplicates', window.current == 'b2'
+            and window.list.count() == 3, window.current)
+    window.tabs.setCurrentIndex(2)
+    t.check('nothing of the game is changed yet', not window.list.count()
+            and not window.duplicate_button.isEnabled())
+    window.undo.setIndex(0)
+    window.show_table('missions', 1)
+    window.commit('gil', '800')
+    window.tabs.setCurrentIndex(2)
+    t.check('a changed record is listed under changed',
+            window.shown == [1] and window.current == 1
+            and window.tabs.tabText(2)[-3:] == '(1)', window.shown)
+    window.undo.setIndex(0)
+    window.show_table('screens')
+    t.check('a page that takes no new records has two lists',
+            not window.tabs.isTabVisible(1)
+            and not window.new_button.isEnabled()
+            and not window.duplicate_button.isEnabled())
 
 
 def people_page(qt, window, ws, errors):
@@ -349,9 +416,9 @@ def scene_page(qt, window, ws, errors):
     window.show_table('scenes')
     page = window.tables['scenes']
     t.check('no scene yet, with a button to add one',
-            not window.list.count() and not window.add_buttons['scenes']
-            .isHidden() and window.add_buttons['battles'].isHidden())
-    window.add_buttons['scenes'].click()
+            not window.list.count() and window.new_button.isEnabled()
+            and window.yours)
+    new(window)
     key = window.current
     t.check('a scene is added', key == 'scene1.json'
             and ws.status()['added'] == ['scenes/scene1.json'])
@@ -408,7 +475,7 @@ def scene_page(qt, window, ws, errors):
 
     # the mission that plays it
     window.show_table('quests')
-    window.add_buttons['battles'].click()
+    new(window, 'battles')
     quests_ = window.tables['quests']
     pick('scene', page.files[key]['name'])
     t.check('a battle takes the scene',
@@ -680,10 +747,12 @@ def tiles_page(qt, window, ws, errors):
             sorted(m for i in page.ids() for m in page.used_by(i))
             == list(range(1, 163)) and not any(ws.status().values()))
     window.show_table('maps', 30)
-    box = window.editors['new_tileset']
+    window.new_button.click()
+    window.dialog.pick('tiles')
+    box = maps.new_widgets['new_tileset']
     number = next(i for i in page.ids() if 30 in page.used_by(i))
     box.setCurrentIndex(box.findData(number))
-    window.editors['map_from_tiles'].click()
+    window.dialog.accept()
     i = window.current
     made = mapdata.read_dir(maps.folder(i))
     was = mapdata.read_map(ws.rom, 30)
@@ -703,7 +772,7 @@ def tiles_page(qt, window, ws, errors):
     ask = tilesetpage.QFileDialog.getOpenFileName
     tilesetpage.QFileDialog.getOpenFileName = lambda *a: (sheet, '')
     window.show_table('tilesets', 1)
-    window.editors['tiles_add'].click()
+    new(window)
     tilesetpage.QFileDialog.getOpenFileName = ask
     added = window.current
     t.check('a picture becomes a set with its own id',
@@ -722,12 +791,12 @@ def tiles_page(qt, window, ws, errors):
     with open(path, 'w', encoding='utf-8') as f:
         f.write(head + '<data encoding="csv">\n'
                 + rest.replace('0,0', '%d,%d' % (first, first + 1), 1))
-    new, recoloured, _ = maps.import_tiled(i, path)
+    painted, recoloured, _ = maps.import_tiled(i, path)
     words = struct.unpack('<8192H', mapdata.read_dir(folder)['layers'])
     t.check('what is painted with it comes back in its own tiles',
-            (new, recoloured) == (0, 0)
+            (painted, recoloured) == (0, 0)
             and [w & 0x3FF for w in words if w] == [32, 33],
-            (new, recoloured, [w for w in words if w]))
+            (painted, recoloured, [w for w in words if w]))
     maps.remove(i)
     page.remove(added)
     t.check('removing them leaves the workspace as extracted',
@@ -804,9 +873,10 @@ def maps_page(qt, window, ws, errors):
     mapspage.QDesktopServices = desk
     mapspage.QFileDialog.getOpenFileName = ask
 
-    window.editors['map_copy'].click()
-    t.check('a copy is the next map id',
-            window.current == 163 and window.list.count() == 163
+    window.show_table('maps', 1)
+    window.duplicate_button.click()
+    t.check('a copy is the next map id, in the list of added ones',
+            window.current == 163 and window.yours and window.list.count() == 1
             and 'maps/new01/terrain.tsv' in ws.status()['added'])
     picture = os.path.join(ws.path, '.ffta', 'ground.png')
     ground = QImage(512, 512, QImage.Format_RGB32)
@@ -818,13 +888,19 @@ def maps_page(qt, window, ws, errors):
             window.current == 164 and grid[3][3] == (2, 0)
             and grid[10][10] == (0, 0) and 'map_view' in window.editors)
     t.check('and both build', not window.checked())
+    window.tabs.setCurrentIndex(0)
+    t.check('the game\'s maps and ours are two lists',
+            window.list.count() == 162 and window.tabs.tabText(1)[-3:] == '(2)',
+            window.tabs.tabText(1))
+    window.show_table('maps', 164)
     quests = window.tables['quests']
     t.check('the added maps have terrain for new missions',
             quests.game.terrain(164)[9][9] == (2, 0))
     window.editors['map_remove'].click()
     window.editors['map_remove'].click()
     t.check('removed maps are set aside, not deleted',
-            window.list.count() == 162 and not any(ws.status().values())
+            not window.list.count() and len(page.ids()) == 162
+            and not any(ws.status().values())
             and os.path.isfile(ws.at('build/removed/new01/map.json')))
 
 
@@ -872,6 +948,49 @@ def media_page(qt, window, ws, errors):
             not any(ws.status().values()))
 
 
+def new_sprites(qt, window, ws, errors):
+    """A sprite set added as a copy: replaced, built, packed, removed."""
+    window.load(ws.path)
+    ws = window.ws              # its mod.json is read when it opens
+    errors.clear()
+    window.show_table('sprites', 'sprites/000')
+    page = window.table
+    window.duplicate_button.click()
+    made = 'sprites/112'
+    t.check('Duplicate makes a new set in a free place',
+            not errors and window.current == made and window.yours
+            and window.list.count() == 1 and not page.modified(made)
+            and ws.mod['campaign']['sprites'][0]['donor'] == 0,
+            (errors, window.current))
+    rel = page.files[made][0]
+    picture = QImage(ws.at(rel))
+    picture.setPixel(0, 0, (picture.pixelIndex(0, 0) + 1) % 16)
+    path = os.path.join(ws.path, '.ffta', 'set.png')
+    picture.save(path, 'PNG')
+    page.replace(window, rel, path)
+    t.check('its pictures are replaced like any', page.modified(made))
+    found = window.checked()
+    t.check('and it builds, not as an edit of a set the game has',
+            not found and '112' not in ws.project(t.work(HERE, 'temp'))[0].get(
+                'sprite_edits', {}),
+            found)
+    out = ws.at('build/added.fftamod')
+    modfile.save(ws, out)
+    other = t.work(HERE, 'mod')
+    if os.path.exists(other):
+        shutil.rmtree(other)
+    workspace.open_mod(out, other, t.ROM)
+    again = workspace.Workspace(other)
+    t.check('a .fftamod takes it along', again.mod['campaign']['sprites']
+            == ws.mod['campaign']['sprites']
+            and os.path.isfile(again.at(rel)))
+    window.editors['remove'].click()
+    t.check('removed, the folder is set aside and nothing is left',
+            not errors and made not in page.ids()
+            and 'campaign' not in ws.mod and not any(ws.status().values()),
+            (errors, ws.status()))
+
+
 def new_units(qt, window, ws, errors):
     """Special units past the shipped table: added, edited, built, removed."""
     window.load(ws.path)
@@ -881,9 +1000,8 @@ def new_units(qt, window, ws, errors):
     window.show_table('specials', 15)
     table = window.table
     t.check('special units have a button to add',
-            not window.adders.isHidden()
-            and not window.add_buttons['specials'].isHidden())
-    window.add_buttons['specials'].click()
+            window.new_button.isEnabled() and not window.yours)
+    new(window)
     t.check('the new unit is a copy of the one selected', window.current == 95
             and all(table.get(95, c) == table.get(15, c)
                     for c in table.fields)
@@ -898,7 +1016,7 @@ def new_units(qt, window, ws, errors):
     window.commit('portrait', '57')
     b = ws.build()[0]
     t.check('the build grows the table', b.special_end == 96)
-    window.add_buttons['specials'].click()
+    new(window)
     window.show_table('specials', 95)
     t.check('only the last added unit can be removed',
             not window.editors['remove'].isEnabled())
@@ -937,7 +1055,7 @@ def more_records(qt, window, ws, errors):
         with open(path, 'rb') as f:
             dumped = f.read()
         window.show_table(name, shown)
-        window.add_buttons[name].click()
+        new(window)
         table = window.table
         box = window.editors['name_id']
         other = 1 if table.get(first, 'name_id') != '1' else 2
@@ -959,7 +1077,7 @@ def more_records(qt, window, ws, errors):
         errors.clear()
     window.load(ws.path)
     window.show_table('items', 5)
-    window.add_buttons['items'].click()
+    new(window)
     window.show_table('missions', 1)
     window.commit('reward_item1', '1000')
     window.show_table('items', 1000)
@@ -1252,6 +1370,39 @@ def dialogue_groups(qt, window, ws, errors):
     t.check('nothing is edited by looking', not any(ws.status().values()))
 
 
+def new_lines(qt, window, ws, errors):
+    """Lines of dialogue added, duplicated and taken away."""
+    window.load(ws.path)
+    errors.clear()
+    window.show_table('dialogue', 'story 1:0')
+    lines = window.tables['dialogue']
+    total = len(lines.ids())
+    new(window)
+    first = window.current
+    t.check('New adds a line to the bank of the one shown, under yours',
+            not errors and first.startswith('story 1:') and window.yours
+            and window.list.count() == 1 and len(lines.ids()) == total + 1,
+            (errors, first))
+    window.duplicate_button.click()
+    second = window.current
+    t.check('Duplicate copies it, numbered after it', second != first
+            and lines.get(second) == lines.get(first)
+            and window.list.count() == 2
+            and window.editors['remove'].isEnabled(), (first, second))
+    window.show_table('dialogue', first)
+    t.check('only the last added line of a bank can be removed',
+            not window.editors['remove'].isEnabled())
+    window.show_table('dialogue', second)
+    window.editors['remove'].click()
+    t.check('and it goes', not errors and second not in lines.ids(), errors)
+    ws.build()
+    window.tabs.setCurrentIndex(0)
+    t.check('the game\'s list does not show ours', first not in window.shown)
+    window.undo.setIndex(0)
+    t.check('undo takes the added lines away', len(lines.ids()) == total
+            and not any(ws.status().values()), ws.status())
+
+
 def game_scenes(qt, window, ws, errors):
     """The scenes the game ships with, read and edited."""
     window.show_table('game_scenes', '2:1')
@@ -1445,10 +1596,11 @@ def edit_game_scene(qt, window, ws):
 
 
 PARTS = {
-    'main': (basics, dialogue_groups, game_scenes, toolbar),
+    'main': (basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
-    'quests': (quests, scene_page),
-    'maps': (shipped_page, maps_page, tiles_page, media_page, job_pictures),
+    'quests': (quests, scene_page, battle_lists),
+    'maps': (shipped_page, maps_page, tiles_page, media_page, new_sprites,
+             job_pictures),
 }
 
 

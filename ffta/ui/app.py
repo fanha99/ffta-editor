@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit,
-    QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabWidget,
+    QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabBar, QTabWidget,
     QToolBar, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from ffta import __version__, modfile, workspace
@@ -24,7 +24,7 @@ from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
 from ffta.gamedata import names
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
-from ffta.scene import preview
+from ffta.scene import newscene, preview
 from ffta.ui import player
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
@@ -36,6 +36,7 @@ from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
 from ffta.ui.mediadata import SECTIONS as MEDIA
 from ffta.ui.mediapage import MediaPage
+from ffta.ui.newform import NewForm
 from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
@@ -47,14 +48,27 @@ from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
-    ('mission_group', ('missions', 'quests')),
-    ('story', ('dialogue', 'scenes', 'game_scenes')),
-    ('battles', ('shipped',) + tuple(LAWS) + ('ai',)),
-    ('characters', ('jobs', 'abilities', 'items', 'specials', 'people')),
-    ('world', ('maps', 'tilesets', 'worldmap')),
-    ('media', ('portraits',) + tuple(MEDIA)),
+    ('mission_group', ('missions', 'shipped')),
+    ('story', ('game_scenes', 'dialogue')),
+    ('characters', ('jobs', 'specials', 'people', 'portraits', 'sprites')),
+    ('gear', ('abilities', 'items', 'spells')),
+    ('world', ('maps', 'tilesets', 'worldmap', 'worldart')),
+    ('rules', tuple(LAWS) + ('ai',)),
+    ('media', ('screens', 'songs')),
 )
-
+# menu entry -> its two tables: the game's records, and the ones added
+PAIRS = {'missions': ('missions', 'quests'),
+         'shipped': ('shipped', 'quests'),     # ours: the new pub battles
+         'game_scenes': ('game_scenes', 'scenes')}
+ENTRY = {'missions': 'missions', 'quests': 'missions', 'shipped': 'shipped',
+         'game_scenes': 'game_scenes', 'scenes': 'game_scenes'}
+LABELS = {'game_scenes': 'scenes_menu'}
+# the pages whose list of the user's records can grow
+ADDABLE = tuple(GROWS) + ('maps', 'tilesets', 'dialogue',
+                          'sprites') + tuple(PAIRS)
+# the lists of a page: the game's records, the ones added, the changed ones
+ORIGIN, YOURS, CHANGED = range(3)
+SHELVES = ('tab_origin', 'tab_yours', 'tab_changed')
 _STATS = ['hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance']
 _RESIST = ['resist_' + e for e in items_module.ELEMENTS[1:]]
 # table -> ((tab, fields), ...); every other column goes under "advanced"
@@ -165,6 +179,27 @@ class StoreScene(QUndoCommand):
         self.put(0, self.was)
 
 
+class StoreLine(QUndoCommand):
+    """A line of dialogue added (`text`) or taken away (None)."""
+
+    def __init__(self, window, key, text, was, becomes):
+        super().__init__('dialogue %s' % key)
+        self.window, self.key, self.was, self.becomes = window, key, was, becomes
+        lines = window.tables['dialogue']
+        self.old = lines.get(key) if lines.has(key) else None
+        self.new = text
+
+    def put(self, text, shown):
+        self.window.tables['dialogue'].put(self.key, text)
+        self.window.show_table('dialogue', shown)
+
+    def redo(self):
+        self.put(self.new, self.becomes)
+
+    def undo(self):
+        self.put(self.old, self.was)
+
+
 class Job(QThread):
     """A slow call off the window's thread: done(result, error text)."""
     done = Signal(object, str)
@@ -195,6 +230,8 @@ class Window(QMainWindow):
         self.tab, self.editors = 0, {}
         self.open_groups, self.keep, self.line = set(), None, None
         self.shown = []
+        self.yours, self.picked = False, {}     # which list, what was in it
+        self.dialog = None
         self.undo = QUndoStack(self)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1280, screen.width() - 40),
@@ -260,7 +297,7 @@ class Window(QMainWindow):
             top = QTreeWidgetItem(self.menu, [tr(group)])
             top.setFlags(Qt.ItemIsEnabled)
             for key in entries:
-                item = QTreeWidgetItem(top, [tr(key)])
+                item = QTreeWidgetItem(top, [tr(LABELS.get(key, key))])
                 if key in PAGES:
                     item.setData(0, Qt.UserRole, key)
                 else:
@@ -277,28 +314,21 @@ class Window(QMainWindow):
         self.list = QListWidget()
         self.list.currentItemChanged.connect(self.row_picked)
         self.list.itemClicked.connect(self.heading_clicked)
-        self.adders = QWidget()
-        adding = QHBoxLayout(self.adders)
-        adding.setContentsMargins(0, 0, 0, 0)
-        self.add_buttons = {}
-        for kind in ('battles', 'dispatches'):
-            button = QPushButton(tr('add_' + kind))
-            button.clicked.connect(lambda *_, kind=kind: self.add_quest(kind))
-            adding.addWidget(button)
-            self.add_buttons[kind] = button
-        button = QPushButton(tr('add_scene'))
-        button.clicked.connect(lambda *_: self.add_scene())
-        adding.addWidget(button)
-        self.add_buttons['scenes'] = button
-        for kind in GROWS:
-            button = QPushButton(tr('add_' + kind))
-            button.setToolTip(tr('add_%s_tip' % kind))
-            button.clicked.connect(lambda *_: self.add_record())
-            adding.addWidget(button)
-            self.add_buttons[kind] = button
-        self.adders.hide()
-        column.addWidget(self.adders)
+        self.new_button = QPushButton(tr('new_record'))
+        self.new_button.clicked.connect(lambda *_: self.new_clicked())
+        self.tabs = QTabBar()
+        self.tabs.setExpanding(True)
+        for key in SHELVES:
+            self.tabs.addTab(tr(key))
+        self.tabs.currentChanged.connect(self.switch_tab)
+        self.duplicate_button = QPushButton(tr('duplicate'))
+        self.duplicate_button.clicked.connect(lambda *_: self.duplicate())
+        buttons = QHBoxLayout()
+        buttons.addWidget(self.new_button)
+        buttons.addWidget(self.duplicate_button)
         column.addWidget(self.search)
+        column.addLayout(buttons)
+        column.addWidget(self.tabs)
         column.addWidget(self.list)
         self.grouping = QCheckBox(tr('group_race'))
         self.grouping.setChecked(self.setting('group_race') == 'yes')
@@ -311,7 +341,7 @@ class Window(QMainWindow):
         for widget in (self.menu, middle, self.form):
             across.addWidget(widget)
         across.setStretchFactor(2, 1)
-        across.setSizes([190, 270, 640])
+        across.setSizes([190, 310, 600])
 
         self.problems = QListWidget()
         self.problems.setWordWrap(True)
@@ -385,6 +415,8 @@ class Window(QMainWindow):
         self.item_icons, self.animations = icons, animations
         self.looks = looks
         self.open_groups, self.line = set(), None
+        self.yours, self.picked = False, {}
+        self.shelf, self.entry = ORIGIN, None
         self.undo.clear()
         self.remember('workspace', ws.path)
         self.build()
@@ -582,34 +614,114 @@ class Window(QMainWindow):
     def menu_picked(self, item, _=None):
         key = item and item.data(0, Qt.UserRole)
         if key and self.ws:
-            self.show_table(key)
+            self.show_table(key, shelf=ORIGIN)
 
-    def show_table(self, name, row=None):
+    # ---- the lists of a page ------------------------------------------------
+    def entry_for(self, name, row):
+        """The menu entry that shows record `row` of table `name`."""
+        if name == 'quests' and self.entry == 'shipped' \
+                and (row is None or row.startswith('b')):
+            return 'shipped'
+        return ENTRY.get(name, name)
+
+    def is_new(self, name, i):
+        """Whether record `i` was added, not the game's."""
+        table = self.tables[name]
+        if name in ('quests', 'scenes'):
+            return True
+        if name in GROWS:
+            return table.added(i)
+        if name in ('maps', 'tilesets', 'sprites'):
+            return table.is_new(i)
+        if name == 'dialogue':
+            return i not in table.original
+        return False
+
+    def listed(self, name, shelf):
+        """The record ids of one list of `name`."""
+        entry = self.entry_for(name, None)
+        if entry in PAIRS:
+            name = PAIRS[entry][shelf == YOURS]
+        table = self.tables[name]
+        ids = table.ids()
+        if entry == 'shipped' and shelf == YOURS:
+            return [i for i in ids if i.startswith('b')]
+        ids = [i for i in ids if self.is_new(name, i) == (shelf == YOURS)]
+        if shelf == CHANGED:
+            return [i for i in ids if table.modified(i)]
+        return ids
+
+    def switch_tab(self, k):
+        if not self.table:
+            return
+        self.flush()
+        name = self.table.name
+        if self.entry in PAIRS:
+            name = PAIRS[self.entry][k == YOURS]
+        self.show_table(name, self.picked.get((self.entry, k)), k)
+
+    def label_tabs(self):
+        self.tabs.setTabVisible(YOURS, self.entry in ADDABLE)
+        for k, key in enumerate(SHELVES):
+            self.tabs.setTabText(k, '%s (%d)' % (
+                self.tr_(key), len(self.listed(self.table.name, k))))
+
+    def show_table(self, name, row=None, shelf=None):
+        entry = self.entry_for(name, row)
+        same = self.table is not None and self.entry == entry
+        self.entry = entry
         self.table = self.tables[name]
         self.menu.blockSignals(True)
         for g in range(self.menu.topLevelItemCount()):
             top = self.menu.topLevelItem(g)
             for k in range(top.childCount()):
-                if top.child(k).data(0, Qt.UserRole) == name:
+                if top.child(k).data(0, Qt.UserRole) == entry:
                     self.menu.setCurrentItem(top.child(k))
         self.menu.blockSignals(False)
         self.table.tr_ = self.tr_           # the Laws list has words in it
         self.table.window = self
-        ids = self.table.ids()
+        every = self.table.ids()
+        stays = same and self.shelf == CHANGED and (
+            row is None or row in every and self.table.modified(row))
+        if entry in PAIRS:          # ours are a table of their own
+            if name == PAIRS[entry][1]:
+                shelf = YOURS
+            elif shelf is None:
+                shelf = CHANGED if stays else ORIGIN
+        elif shelf is None:         # follow the record asked for
+            if row in every:
+                shelf = YOURS if self.is_new(name, row) \
+                    else CHANGED if stays else ORIGIN
+            else:
+                shelf = self.shelf if same else ORIGIN
+        self.shelf, self.yours = shelf, shelf == YOURS
+        self.tabs.blockSignals(True)
+        self.tabs.setTabVisible(YOURS, entry in ADDABLE)
+        self.tabs.setCurrentIndex(shelf)
+        self.tabs.blockSignals(False)
+        ids = self.listed(name, shelf)
         self.grouping.setVisible(name == 'jobs')
-        if name == 'dialogue':
-            if not self.table.has(row):
-                row = self.line if self.table.has(self.line) else ids[0]
+        if name == 'dialogue' and shelf == ORIGIN and every:
+            if row not in ids:
+                row = self.line if self.line in ids else ids[0]
             self.open_line(row)
         self.fill(name)
-        self.adders.setVisible(name in ('quests', 'scenes') or name in GROWS)
-        shown = ('battles', 'dispatches') if name == 'quests' else (name,)
-        for kind, button in self.add_buttons.items():
-            button.setVisible(kind in shown)
-        if not ids:             # only these two pages can be empty
+        self.new_button.setEnabled(entry in ADDABLE)
+        self.new_button.setToolTip(
+            self.tr_('add_%s_tip' % name) if name in GROWS
+            else '' if entry in ADDABLE else self.tr_('new_none'))
+        if not ids:
             self.current, self.editors = None, {}
-            text = self.table.error or self.tr_(
-                'no_media' if name in MEDIA else 'no_' + name)
+            self.show_duplicate()
+            error = getattr(self.table, 'error', None)
+            if shelf == CHANGED:
+                text = self.tr_('none_changed')
+            elif shelf == YOURS:
+                empty = {'missions': 'no_quests', 'shipped': 'no_new_battles',
+                         'game_scenes': 'no_scenes'}.get(entry, 'none_yours')
+                text = error or self.tr_(empty)
+            else:
+                text = error or self.tr_('no_media')
             self.form.setWidget(QLabel(text, alignment=Qt.AlignCenter,
                                        wordWrap=True))
             self.count()
@@ -626,7 +738,7 @@ class Window(QMainWindow):
 
     def fill(self, name):
         """Draw the list of `name`; nothing is picked."""
-        ids = self.table.ids()
+        ids = self.listed(name, self.shelf)
         self.list.blockSignals(True)
         self.list.clear()
         size = QSize(16, 16) * ZOOM        # an item icon
@@ -776,9 +888,9 @@ class Window(QMainWindow):
 
     def arranged(self, name):
         """The list as shown: record ids, and (race,) where a heading goes."""
-        if name == 'dialogue':
+        if name == 'dialogue' and self.shelf == ORIGIN:
             return self.dialogue_list()
-        ids = self.tables[name].ids()
+        ids = self.listed(name, self.shelf)
         if name == 'game_scenes':
             out, group = [], None
             for i in ids:
@@ -787,7 +899,7 @@ class Window(QMainWindow):
                     out.append((group,))
                 out.append(i)
             return out
-        if name == 'people':
+        if name == 'people' and self.shelf == ORIGIN:
             starts = dict(names.PEOPLE_GROUPS)
             return [x for i in ids
                     for x in ([(starts[i],)] if i in starts else []) + [i]]
@@ -810,24 +922,219 @@ class Window(QMainWindow):
             n = sum(map(self.table.modified, self.table.rows))
             text = self.tr_('changed', n)
         self.statusBar().showMessage(text)
+        self.label_tabs()
+
+    def new_clicked(self):
+        self.flush()
+        entry = self.entry
+        if entry == 'missions':
+            self.ask([(kind, self.tr_('new_' + kind),
+                       self.tr_('new_%s_help' % kind), None,
+                       lambda kind=kind: self.add_quest(kind))
+                      for kind in ('battles', 'dispatches')])
+        elif entry == 'shipped':
+            self.add_quest('battles')
+        elif entry == 'game_scenes':
+            self.add_scene()
+        elif entry == 'maps':
+            self.ask(self.table.new_choices(self))
+        elif entry == 'tilesets':
+            self.table.choose_picture(self)
+        elif entry == 'dialogue':
+            self.ask_line()
+        elif entry == 'sprites':
+            self.ask_copy('set', [(i, self.table.label(i))
+                                  for i in self.table.ids()],
+                          self.current, self.tr_('new_sprites_help'),
+                          self.add_set)
+        elif entry in GROWS:
+            self.ask_copy('copy', [(i, '%d  %s' % (i, self.name_of(entry, i)))
+                                   for i in self.table.ids()], self.template(),
+                          self.tr_('add_%s_tip' % entry), self.add_record)
+
+    def ask(self, choices):
+        self.search.clear()
+        self.dialog = NewForm(self, choices)
+        self.dialog.open()
+
+    def ask_copy(self, key, records, current, hint, add, label='new_copy'):
+        """The form for a record that starts from one picked in a list."""
+        box = QComboBox()
+        for i, text in records:
+            box.addItem(text, i)
+        box.setCurrentIndex(max(0, box.findData(current)))
+        box.setSizeAdjustPolicy(
+            QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        box.setMinimumContentsLength(32)
+        self.new_from = box
+        self.ask([(key, self.tr_(label), hint, box,
+                   lambda: add(box.currentData()))])
+
+    def ask_line(self):
+        """The form for a new line of dialogue: the bank it goes in."""
+        lines = self.tables['dialogue']
+        banks = [b for b in lines.groups.get('story', {})
+                 if lines.next_in(b) is not None]
+        current = lines.group_of(self.current)[1] if self.current \
+            and self.current.startswith('story ') else None
+        self.ask_copy('line', [(b, self.bank_name('story', b)) for b in banks],
+                      current, self.tr_('new_dialogue_help'), self.add_line,
+                      'new_dialogue')
+
+    def add_line(self, bank, text=None):
+        self.flush()
+        lines = self.tables['dialogue']
+        index = lines.next_in(bank)
+        if index is None:
+            self.fail(self.tr_('bank_full'))
+            return
+        key = 'story %d:%d' % (bank, index)
+        self.search.clear()
+        try:
+            self.undo.push(StoreLine(
+                self, key, text or self.tr_('new_line') + newscene.END,
+                self.current, key))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+
+    def remove_line(self):
+        self.flush()
+        key, scenes = self.current, self.tables['game_scenes']
+        used = [s for s in scenes.ids()
+                if any((scenes.message(s, x) or ('',))[0] == key
+                       for x in scenes.get(s, 'script').split('\n'))]
+        if used:
+            self.fail(self.tr_('record_used', ', '.join(used)))
+            return
+        try:
+            self.undo.push(StoreLine(self, key, None, key, None))
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+
+    def add_set(self, source):
+        """A new sprite set, a copy of set `source`."""
+        self.flush()
+        try:
+            i = self.tables['sprites'].add_set(source)
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+            return
+        self.search.clear()
+        self.show_table('sprites', i)
+
+    def remove_set(self):
+        self.flush()
+        table, i = self.table, self.current
+        used = table.users_of(i, self.tables)
+        if used:
+            self.fail(self.tr_('record_used', ', '.join(used)))
+            return
+        try:
+            table.remove_set(i)
+        except (ValueError, OSError) as e:
+            self.fail(str(e))
+            return
+        self.undo.clear()           # its steps may name the files
+        self.show_table('sprites')
 
     def add_quest(self, kind):
         self.flush()
-        self.table.add(self, kind)
+        self.tables['quests'].add(self, kind)
 
     def add_scene(self):
         self.flush()
-        self.table.add(self)
+        self.tables['scenes'].add(self)
 
-    def add_record(self):
-        """A new record, a copy of the one shown."""
+    def template(self):
+        """The record a new one starts as, unless another is picked: the one
+        shown, or the one last shown in the game's list."""
+        name = self.table.name
+        if self.current is not None:
+            return self.current
+        if self.picked.get((name, ORIGIN)) is not None:
+            return self.picked[name, ORIGIN]
+        ids = self.table.ids()
+        start = 2 if name == 'jobs' else 1
+        return next((i for i in ids if i >= start), ids[0])
+
+    def add_record(self, template):
         self.flush()
         try:
-            i, row = self.table.copy_of(self.current)
+            i, row = self.table.copy_of(template)
             self.search.clear()
             self.undo.push(StoreRecord(self, self.table, i, row, self.current))
         except (ValueError, OSError) as e:
             self.fail(str(e))
+
+    def battle_template(self, i):
+        """The mission a new battle copies to be like shipped battle `i`, or
+        None."""
+        templates = self.tables['quests'].game.templates
+        return next((m for m, (e, _) in templates.items() if e == i), None)
+
+    def can_duplicate(self):
+        table, i = self.table, self.current
+        if i is None:
+            return False
+        name = table.name
+        if name in ('quests', 'scenes', 'maps') or name in GROWS:
+            return True
+        if name == 'missions':
+            game = self.tables['quests'].game
+            return i in game.templates or i in game.dispatches
+        if name == 'shipped':
+            return self.battle_template(i) is not None
+        if name == 'tilesets':
+            return table.is_new(i)
+        if name == 'dialogue':
+            return i.startswith('story ') \
+                and table.next_in(table.group_of(i)[1]) is not None
+        if name == 'sprites':
+            return table.free() is not None
+        return False
+
+    def show_duplicate(self):
+        can = self.can_duplicate()
+        self.duplicate_button.setEnabled(can)
+        self.duplicate_button.setToolTip(
+            '' if can else self.tr_('duplicate_none'))
+
+    def duplicate(self):
+        """Another record like the one shown."""
+        self.flush()
+        if not self.can_duplicate():
+            return
+        table, i = self.table, self.current
+        name = table.name
+        if name in ('quests', 'scenes'):
+            table.duplicate(self, i)
+        elif name in GROWS:
+            self.add_record(i)
+        elif name in ('missions', 'shipped'):
+            quests = self.tables['quests']
+            mission = self.battle_template(i) if name == 'shipped' else i
+            called = self.name_of('missions', mission) + ' 2'
+            if mission in quests.game.templates:
+                kind, record = 'battles', quests.new_battle(called, mission)
+            else:
+                kind = 'dispatches'
+                record = dict(quests.new_dispatch(called), template=mission)
+            text, key = quests.added(kind, record)
+            self.search.clear()
+            self.store_quests(text, None, key)
+        elif name == 'maps':
+            table.add(self, lambda: table.copy(i))
+        elif name == 'tilesets':
+            try:
+                new = table.add_picture(table.path(i))
+            except (ValueError, OSError) as e:
+                self.fail(str(e))
+                return
+            self.show_table(name, new)
+        elif name == 'dialogue':
+            self.add_line(table.group_of(i)[1], table.get(i))
+        elif name == 'sprites':
+            self.add_set(i)
 
     def remove_record(self):
         self.flush()
@@ -837,8 +1144,10 @@ class Window(QMainWindow):
             self.fail(self.tr_('record_used', ', '.join(used)))
             return
         try:
-            self.undo.push(StoreRecord(self, table, i, None, i - 1
-                                       if i - 1 in table.ids() else None))
+            before = i - 1
+            self.undo.push(StoreRecord(
+                self, table, i, None, before
+                if before in table.ids() and table.added(before) else None))
         except (ValueError, OSError) as e:
             self.fail(str(e))
 
@@ -898,7 +1207,8 @@ class Window(QMainWindow):
                            self.palette().text().color())
 
     def filter(self):
-        if self.table and self.table.name == 'dialogue':
+        if self.table and self.table.name == 'dialogue' \
+                and self.shelf == ORIGIN:
             self.keep = None
             self.refill()
             return
@@ -919,6 +1229,7 @@ class Window(QMainWindow):
     def row_picked(self, item, _=None):
         if item and item.data(Qt.UserRole) is not None:
             self.current = item.data(Qt.UserRole)
+            self.picked[self.entry, self.shelf] = self.current
             if self.table.name == 'dialogue':
                 self.line = self.current
             self.show_form()
@@ -933,11 +1244,27 @@ class Window(QMainWindow):
             old.hide()
             old.deleteLater()
         self.editors = {}
+        self.show_duplicate()
+        if self.duplicate_button.isEnabled():
+            self.editors['duplicate'] = self.duplicate_button
         if table.name not in FILES:
             page = table.form(self, i)
-            if getattr(table, 'restorable', True):
-                button = QPushButton(tr('restore'))
-                button.clicked.connect(lambda *_: self.restore_row())
+            # an added line or sprite set has nothing to go back to
+            added = table.name in ('dialogue', 'sprites') \
+                and self.is_new(table.name, i)
+            if added or getattr(table, 'restorable', True):
+                button = QPushButton(tr('remove_record' if added
+                                        else 'restore'))
+                if table.name == 'sprites' and added:
+                    button.clicked.connect(lambda *_: self.remove_set())
+                elif added:
+                    button.clicked.connect(lambda *_: self.remove_line())
+                else:
+                    button.clicked.connect(lambda *_: self.restore_row())
+                if added:
+                    button.setEnabled(table.removable(i))
+                    button.setToolTip(tr('remove_record_tip'))
+                    self.editors['remove'] = button
                 row = QHBoxLayout()
                 row.addStretch()
                 row.addWidget(button)
@@ -1191,8 +1518,8 @@ class Window(QMainWindow):
         if table is not self.table:
             self.show_table(table.name, i)
             return
-        if table.name == 'dialogue':        # a line never changes its group
-            if i not in self.shown:
+        if table.name == 'dialogue' and self.shelf == ORIGIN:
+            if i not in self.shown:     # a line never changes its group
                 self.show_table(table.name, i)
                 return
             for row, key in enumerate(self.shown):

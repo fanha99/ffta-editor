@@ -1,10 +1,14 @@
 """The art and music files of a workspace: screens, unit sprites, spell tiles
 and songs.  A file is replaced by another; its content is what is edited."""
 import hashlib
+import json
 import os
+import shutil
 import struct
 
 SCREENS = ('title', 'menu', 'opening', 'ending', 'worldmap')
+# the empty sprite sets, in the order the game's tables take them
+FREE_SETS = (112, 117, 186) + tuple(range(248, 256))
 # a page of the window -> the kinds it lists; each kind has its own format
 SECTIONS = {
     'screens': tuple('screens_' + f for f in SCREENS if f != 'worldmap'),
@@ -45,6 +49,7 @@ class Media:
     def __init__(self, workspace, section):
         self.name, self.workspace = section, workspace
         self.files, self.kinds = {}, {}     # entry -> its files, its kind
+        self.donors = {}                    # added sprite set -> the copied
         for folder in SCREENS:
             self._each('screens/' + folder, '.png', 'screens_' + folder)
         for n in self._names('sprites'):
@@ -58,6 +63,88 @@ class Media:
         self.seen = {}          # path -> ((mtime, size), digest)
         self.contents = {}      # digest -> the bytes, for undo
         self.original = _Original(self)
+        if section == 'sprites':
+            for row in self._new_sets():
+                self._take(int(row['set']), int(row['donor']))
+
+    # ---- added sprite sets: mod.json "campaign" "sprites" -------------------
+    def _new_sets(self):
+        return self.workspace.mod.get('campaign', {}).get('sprites', [])
+
+    def _take(self, number, donor):
+        entry = 'sprites/%03d' % number
+        folder = self.workspace.at(entry)
+        files = ['%s/%s' % (entry, f) for f in sorted(os.listdir(folder))
+                 if f.endswith('.png')] if os.path.isdir(folder) else []
+        if files:
+            self.donors[entry] = donor
+            self._add(entry, 'sprite', files)
+            self.columns |= set(files)
+        return entry
+
+    def _write_mod(self):
+        with open(self.workspace.at('mod.json'), 'w', encoding='utf-8') as f:
+            json.dump(self.workspace.mod, f, indent=2)
+
+    def is_new(self, i):
+        return i in self.donors
+
+    def free(self):
+        """The number the next added sprite set takes, or None."""
+        used = {int(r['set']) for r in self._new_sets()}
+        return next((n for n in FREE_SETS if n not in used), None)
+
+    def add_set(self, source):
+        """A new set with the pictures of entry `source`; returns its entry."""
+        number = self.free()
+        if number is None:
+            raise ValueError('no room for another sprite set')
+        entry = 'sprites/%03d' % number
+        donor = self.donors.get(source, int(source.rsplit('/', 1)[1]))
+        if os.path.exists(self.workspace.at(entry)):
+            raise ValueError('%s is in the way' % entry)
+        shutil.copytree(self.workspace.at(source), self.workspace.at(entry))
+        self.workspace.mod.setdefault('campaign', {}).setdefault(
+            'sprites', []).append(
+                {'set': number, 'donor': donor, 'dir': entry})
+        self._write_mod()
+        return self._take(number, donor)
+
+    def removable(self, i):
+        """Only the newest added set: the others keep their numbers."""
+        rows = self._new_sets()
+        return bool(rows) and i == 'sprites/%03d' % int(rows[-1]['set'])
+
+    def users_of(self, i, tables):
+        """The jobs and special units drawn with added set `i`."""
+        number, out = int(i.rsplit('/', 1)[1]), []
+        for name in ('jobs', 'specials'):
+            table = tables[name]
+            for k in table.ids():
+                for column in ('sprite', 'water_sprite'):
+                    if column in table.columns \
+                            and str(table.get(k, column)).isdigit() \
+                            and int(table.get(k, column)) == number:
+                        out.append('%s %d' % (name, k))
+        return out
+
+    def remove_set(self, i):
+        """Move the newest added set to build/removed/."""
+        if not self.removable(i):
+            raise ValueError('only the newest added set can be removed')
+        aside = self.workspace.at('build/removed/' + i.replace('/', '-'))
+        os.makedirs(os.path.dirname(aside), exist_ok=True)
+        if os.path.exists(aside):
+            shutil.rmtree(aside)
+        shutil.move(self.workspace.at(i), aside)
+        campaign = self.workspace.mod['campaign']
+        campaign['sprites'].pop()
+        if not campaign['sprites']:
+            del campaign['sprites']
+        if not campaign:
+            del self.workspace.mod['campaign']
+        self._write_mod()
+        del self.files[i], self.kinds[i], self.donors[i]
 
     def _names(self, rel):
         path = os.path.join(self.workspace.original, rel)
@@ -77,6 +164,9 @@ class Media:
         return list(self.files)
 
     def original_path(self, rel):
+        entry, _, name = rel.rpartition('/')
+        if entry in self.donors:        # an added set starts as its donor
+            rel = 'sprites/%03d/%s' % (self.donors[entry], name)
         return os.path.join(self.workspace.original, rel)
 
     def digest(self, path):

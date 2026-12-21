@@ -38,7 +38,7 @@ Tiled không tự tạo map: bắt đầu từ một ảnh mặt đất, rồi m
      `new01` phải chưa có (đã có thì dùng `new02`…).
 3. **Xuất sang Tiled** như thường: thêm nhà cây trên `props`, vẽ hình che trên
    `hide_props`, đặt cờ nước / không đứng được ở `terrain`.
-4. **Dùng trong game:** trang **Nhiệm vụ mới**, chọn map này.
+4. **Dùng trong game:** mục **Nhiệm vụ**, danh sách **Của bạn**, chọn map này cho trận.
 
 Nên biết:
 

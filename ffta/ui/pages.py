@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
 from ffta.gamedata import names
 from ffta.gfx import portraits
 from ffta.strings import dialogue
+from ffta.strings import dlgarc
 from ffta.strings import textcodec as tc
 
 # the codes that close a message; the window keeps them out of the editor
@@ -63,6 +64,7 @@ class Dialogue:
     columns = ['text']
 
     def __init__(self, workspace):
+        self.workspace = workspace
         self.path = workspace.at('dialogue.txt')
         original = os.path.join(workspace.original, 'dialogue.txt')
         self.original = {k: {'text': v}
@@ -107,9 +109,9 @@ class Dialogue:
         self._group()
 
     def _group(self):
-        # {kind: {bank: [keys]}}, as the list groups them
+        # {kind: {bank: [keys]}}, as the list groups the game's lines
         self.groups = {}
-        for k in self.ids():
+        for k in self.original:
             kind, bank = self.group_of(k)
             self.groups.setdefault(kind, {}).setdefault(bank, []).append(k)
 
@@ -126,6 +128,30 @@ class Dialogue:
 
     def has(self, i):
         return i in self.original or i in self.texts
+
+    def next_in(self, bank):
+        """The number of a line added to story bank `bank`, or None when it
+        takes no more."""
+        rom = self.workspace.rom
+        count = dialogue.slot_count(rom, bank)
+        if count is None:
+            return None
+        # several bank numbers may be one bank: what was added to any counts
+        tops = dlgarc.bank_offsets(rom, dlgarc.archive_base(rom))
+        for k in self.ids():
+            kind, rest = k.split(' ')
+            other, index = map(int, rest.split(':'))
+            if kind == 'story' and tops[other] == tops[bank]:
+                count = max(count, index + 1)
+        return count if count < 0xF0 else None
+
+    def removable(self, i):
+        """Only the last line added to a bank: the numbers stay in a row."""
+        kind, rest = i.split(' ')
+        bank, index = map(int, rest.split(':'))
+        after = self.next_in(bank)
+        return i not in self.original and index + 1 == (
+            0xF0 if after is None else after)
 
     def put(self, i, text):
         """Store a line, adding it if there is none; None takes an added line

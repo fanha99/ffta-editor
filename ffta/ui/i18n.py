@@ -24,11 +24,10 @@ WORDS = {
     'undo': ('Undo', 'Hoàn tác'),
     'redo': ('Redo', 'Làm lại'),
     'characters': ('CHARACTERS', 'NHÂN VẬT'),
-    'mission_group': ('MISSIONS', 'NHIỆM VỤ'),
+    'mission_group': ('MISSIONS & BATTLES', 'NHIỆM VỤ & TRẬN ĐẤU'),
     'story': ('STORY', 'CỐT TRUYỆN'),
-    'battles': ('BATTLES', 'TRẬN ĐẤU'),
-    'world': ('WORLD', 'THẾ GIỚI'),
-    'media': ('ART & SOUND', 'HÌNH & TIẾNG'),
+    'world': ('MAPS', 'BẢN ĐỒ'),
+    'media': ('SCREENS & SOUND', 'GIAO DIỆN & ÂM THANH'),
     'jobs': ('Jobs', 'Job'),
     'abilities': ('Abilities', 'Kỹ năng'),
     'items': ('Items', 'Vật phẩm'),
@@ -154,22 +153,18 @@ WORDS = {
     'rewards': ('Rewards', 'Phần thưởng'),
     'advanced': ('Advanced', 'Nâng cao'),
     'restore': ('Back to the original', 'Trả về như gốc'),
-    'add_specials': ('Add a unit', 'Thêm unit'),
     'add_specials_tip': ('A new special unit, a copy of the one selected. '
                          'Ids 95..127.',
                          'Unit riêng mới, chép từ unit đang chọn. Id 95..127.'),
-    'add_jobs': ('Add a job', 'Thêm job'),
     'add_jobs_tip': ('A new job, a copy of the one selected, for enemies and '
                      'special units (the player job menu does not list '
                      'it). Ids 116..255.',
                      'Job mới chép từ job đang chọn, cho địch và unit riêng '
                      '(menu đổi job của người chơi không có). Id 116..255.'),
-    'add_abilities': ('Add an ability', 'Thêm kỹ năng'),
     'add_abilities_tip': ('A new ability, a copy of the one selected. A unit '
                           'learns it through an entry of learn.tsv.',
                           'Kỹ năng mới chép từ kỹ năng đang chọn. Unit học nó '
                           'qua một dòng trong learn.tsv.'),
-    'add_items': ('Add an item', 'Thêm vật phẩm'),
     'add_items_tip': ('A new item, a copy of the one selected. At most 12; no '
                       'shop sells it.',
                       'Vật phẩm mới chép từ vật phẩm đang chọn. Tối đa 12; cửa '
@@ -238,22 +233,19 @@ WORDS = {
     'export_png': ('Save a copy…', 'Lưu một bản…'),
     'portrait_help': ('A PNG of %d×%d pixels.', 'File PNG cỡ %d×%d pixel.'),
 
-    'add_battles': ('+ Battle', '+ Trận đấu'),
-    'add_dispatches': ('+ Dispatch', '+ Việc cử người'),
     'new_battle_name': ('New battle', 'New battle'),    # the game's font
     'new_job_name': ('New job', 'New job'),
-    'no_quests': ('No new missions yet. Add a battle or a dispatch: the pub '
-                  'will offer it.',
-                  'Chưa có nhiệm vụ mới. Bấm thêm trận đấu hoặc việc cử người: '
-                  'quán rượu sẽ treo nó.'),
+    'no_quests': ('No new missions yet. Press “New…” for a battle or a '
+                  'dispatch: the pub will offer it.',
+                  'Chưa có nhiệm vụ mới. Bấm “Mới…” để thêm trận đánh hoặc '
+                  'việc cử người: quán rượu sẽ treo nó.'),
     'quest_count': ('%d new mission(s)', '%d nhiệm vụ mới'),
-    'add_scene': ('New scene', 'Thêm cảnh'),
     'new_scene_name': ('Scene', 'Canh'),
     'new_line': ('Hello!', 'Xin chao!'),
-    'no_scenes': ('No scenes yet. Add one, then give it to a battle on the '
-                  'New missions page.',
-                  'Chưa có cảnh. Thêm một cảnh, rồi gắn nó cho một trận ở '
-                  'trang Nhiệm vụ mới.'),
+    'no_scenes': ('No new scenes yet. Press “New…”, then give the scene to a '
+                  'battle under Missions.',
+                  'Chưa có cảnh mới. Bấm “Mới…”, rồi gắn cảnh cho một trận ở '
+                  'mục Nhiệm vụ.'),
     'scene_count': ('%d scene(s)', '%d cảnh'),
     'scene_name': ('Name', 'Tên'),
     'name_taken': ('a name no other scene has is needed',
@@ -276,7 +268,7 @@ WORDS = {
     'no_operands': ('This command has nothing to fill in.',
                     'Lệnh này không có gì phải điền.'),
     'keep': ('keep', 'giữ nguyên'),
-    'cancel': ('Cancel', 'Hủy'),
+    'cancel': ('Cancel', 'Huỷ'),
     'make_line': ('New line of dialogue', 'Tạo câu thoại mới'),
     'edit_text': ('Save and edit the text…', 'Lưu và sửa chữ…'),
     'actor_all': ('0 · everyone / nobody', '0 · tất cả / không ai'),
@@ -324,6 +316,20 @@ WORDS = {
     'reward_code': ('Special reward %d (as shipped)',
                     'Thưởng đặc biệt %d (như game gốc)'),
     'duplicate': ('Duplicate', 'Nhân đôi'),
+    'duplicate_none': ('This one cannot be duplicated.',
+                       'Mục này không nhân đôi được.'),
+    'new_copy': ('A copy of', 'Chép từ'),
+    'new_dialogue': ('A line added to the bank', 'Thêm câu vào bank'),
+    'new_dialogue_help': ('A scene’s new line is picked by its number.',
+                          'Cảnh dùng câu mới bằng cách chọn số của nó.'),
+    'new_sprites_help': ('A new set with the same pictures, to be replaced; '
+                         'give its number to a job or a special unit.',
+                         'Bộ sprite mới giống bộ được chép, rồi thay hình; '
+                         'gán số của nó cho job hoặc unit riêng.'),
+    'no_new_battles': ('No new battles yet. Press “New…” to add one.',
+                       'Chưa có trận đấu mới. Bấm “Mới…” để thêm.'),
+    'bank_full': ('This bank takes no more lines.',
+                  'Bank này không thêm được câu nữa.'),
     'delete': ('Delete', 'Xóa'),
     'field': ('Map and units', 'Bản đồ và quân'),
     'ending': ('How it ends', 'Kết thúc'),
@@ -340,7 +346,7 @@ WORDS = {
     'place': ('Place', 'Địa điểm'),
     'gil': ('Gil', 'Gil'), 'fee': ('Fee', 'Phí nhận'),
     'map': ('Map', 'Bản đồ'),
-    'shipped': ('Shipped battles', 'Trận gốc'),
+    'shipped': ('Battles', 'Trận đấu'),
     'any_unit': ('Unit', 'Quân'),
     'shipped_help': ('Click a tile to move the chosen unit there; click another '
                      'unit to choose it. Blue tiles are where the clan starts.',
@@ -636,14 +642,12 @@ WORDS = {
     'map_removed': ('Moved to %s', 'Đã chuyển vào %s'),
     'map_used': ('A battle is fought on this map.',
                  'Đang có trận đánh dùng bản đồ này.'),
-    'map_from_picture': ('New map from a picture…', 'Bản đồ mới từ ảnh…'),
     'map_picture': ('A 512x512 PNG of the ground', 'Ảnh PNG 512x512 vẽ mặt đất'),
     'tilesets': ('Map tiles', 'Bộ tile bản đồ'),
     'tiles_shipped': ('maps %s', 'map %s'),
     'tiles_added': ('added picture', 'ảnh thêm vào'),
     'tiles_used': ('Maps with these tiles', 'Bản đồ dùng bộ tile này'),
     'tiles_palette': ('Colours of maps', 'Màu của map'),
-    'tiles_add': ('Add a picture as tiles…', 'Thêm ảnh làm bộ tile…'),
     'tiles_picture': ('A PNG of 8x8 tiles, at most 256x248',
                       'Ảnh PNG gồm các ô 8x8, tối đa 256x248'),
     'tiles_remove': ('Remove this set', 'Bỏ bộ này'),
@@ -653,8 +657,6 @@ WORDS = {
                    'map starts empty: draw it with "Export to Tiled".',
                    'Mỗi ô hiện theo màu mà các bản đồ dùng cho nó. Bản đồ mới '
                    'còn trống: vẽ bằng "Xuất sang Tiled".'),
-    'map_from_tiles': ('New map with tiles:', 'Bản đồ mới với bộ tile:'),
-    'map_new_empty': ('Make an empty map', 'Tạo bản đồ trống'),
     'map_area': ('Tiles to stand on:', 'Vùng ô đứng được:'),
     'map_tmx_export': ('Export to Tiled', 'Xuất sang Tiled'),
     'map_tmx_import': ('Import from Tiled…', 'Nhập từ Tiled…'),
@@ -675,6 +677,24 @@ WORDS = {
     'media_help_picture': ('Draw over the picture with any program: an indexed PNG of the same size, keeping its colours. Check says whether the game can take it.', 'Vẽ đè bằng phần mềm bất kỳ: PNG dạng bảng màu (indexed), cùng kích thước, giữ nguyên bảng màu. Nút Kiểm tra cho biết game có nhận được không.'),
     'media_help_song': ('A MIDI file takes the place of the song; the game plays it with the instruments of that slot.', 'Một file MIDI sẽ thay bài nhạc; game chơi nó bằng nhạc cụ của vị trí đó.'),
     'world_chance_help': ('Positions on the map, roads, treasure and the law cards on sale are edited in the files under world/.', 'Vị trí trên bản đồ, đường đi, kho báu và thẻ luật bán ra thì sửa trong các file ở thư mục world/.'),
+    'gear': ('ABILITIES & ITEMS', 'KỸ NĂNG & VẬT PHẨM'),
+    'rules': ('LAWS & AI', 'LUẬT & AI'),
+    'scenes_menu': ('Scenes', 'Cảnh'),
+    'new_record': ('New…', 'Mới…'),
+    'tab_origin': ('Original', 'Gốc'),
+    'tab_yours': ('Yours', 'Của bạn'),
+    'tab_changed': ('Changed', 'Đã sửa'),
+    'new_none': ('The game’s set is fixed: change one of its records.', 'Danh sách của game là cố định: hãy sửa bản ghi có sẵn.'),
+    'none_yours': ('Nothing added yet. Press “New…”.', 'Chưa thêm gì. Bấm “Mới…”.'),
+    'none_changed': ('Nothing changed yet.', 'Chưa sửa gì.'),
+    'new_battles': ('Battle', 'Trận đánh'),
+    'new_battles_help': ('A mission the pub offers that is fought on a map.', 'Nhiệm vụ nhận ở quán, đánh trên bản đồ.'),
+    'new_dispatches': ('Dispatch', 'Cử người đi làm'),
+    'new_dispatches_help': ('A mission one clan member is sent on; no battle.', 'Nhiệm vụ cử một thành viên đi; không có trận đánh.'),
+    'new_map_copy': ('Copy of a map', 'Sao chép một bản đồ'),
+    'new_map_tiles': ('Empty map with a tile set', 'Bản đồ trống với một bộ tile'),
+    'new_map_tiles_help': ('Flat ground to stand on; draw it in Tiled.', 'Nền phẳng đứng được; vẽ hình bằng Tiled.'),
+    'new_map_picture': ('From a picture…', 'Từ ảnh…'),
 }
 
 

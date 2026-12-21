@@ -96,6 +96,7 @@ class MapsPage(mapsdata.Maps):
         self.scroll, self.scrolled = None, (None, 0, 0)
         self.view, self.bank = 'terrain', 0
         self.tileset = 1
+        self.new_widgets = {}           # those of the "New…" form
 
     def places(self):
         if not hasattr(self, '_places'):
@@ -179,7 +180,7 @@ class MapsPage(mapsdata.Maps):
             window.fail(str(e))
             return
         window.undo.clear()             # its steps may name the map
-        window.show_table('maps', i - 1)
+        window.show_table('maps', i - 1 if self.is_new(i - 1) else None)
         window.statusBar().showMessage(window.tr_('map_removed', out))
 
     def form(self, window, i):
@@ -281,8 +282,6 @@ class MapsPage(mapsdata.Maps):
         column.addWidget(area, 1)
 
         row = QHBoxLayout()
-        button(row, 'map_copy',
-               lambda: self.add(window, lambda: self.copy(i)))
         button(row, 'map_folder', lambda: QDesktopServices.openUrl(
             QUrl.fromLocalFile(self.folder(i))))
         row.addStretch()
@@ -298,52 +297,75 @@ class MapsPage(mapsdata.Maps):
         row.addStretch()
         column.addLayout(row)
 
-        row = QHBoxLayout()
-        button(row, 'map_from_picture', lambda: self.choose_picture(window))
-        row.addWidget(QLabel(tr('map_area')))
-        for k, name in enumerate(('x0', 'y0', 'x1', 'y1')):
-            row.addWidget(QLabel(name))
-            spin(row, self.area[k], 15,
-                 lambda v, k=k: self.area.__setitem__(k, v), 'area_' + name)
-        row.addStretch()
-        column.addLayout(row)
-        self.tiles_row(window, column)
         return page
 
-    def tiles_row(self, window, column):
-        """An empty new map with a chosen set of tiles."""
+    # ---- a new map ----------------------------------------------------------
+    def new_choices(self, window):
+        """The ways to make a map, for the "New…" form."""
         tr = window.tr_
         sets = window.tables['tilesets']
         sets.tr_, sets.window = tr, window
-        row = QHBoxLayout()
-        row.addWidget(QLabel(tr('map_from_tiles')))
-        box = QComboBox()
-        for n in sets.ids():
-            box.addItem(sets.label(n).strip(), n)
-        box.setCurrentIndex(max(0, box.findData(self.tileset)))
-        box.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        box.setMinimumContentsLength(28)
-        window.editors['new_tileset'] = box
-        row.addWidget(box)
+
+        def row(*widgets):
+            holder = QWidget()
+            line = QHBoxLayout(holder)
+            line.setContentsMargins(24, 0, 0, 0)
+            for w in widgets:
+                line.addWidget(w)
+            line.addStretch()
+            return holder
+
+        def listed(choices, value):
+            box = QComboBox()
+            for n, label in choices:
+                box.addItem(label, n)
+            box.setCurrentIndex(max(0, box.findData(value)))
+            box.setSizeAdjustPolicy(
+                QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            box.setMinimumContentsLength(32)
+            return box
+
+        maps = listed([(n, self.label(n).strip()) for n in self.ids()],
+                      window.current
+                      or window.picked.get(('maps', False)))
+        tiles = listed([(n, sets.label(n).strip()) for n in sets.ids()],
+                       self.tileset)
         colours = QComboBox()
-        window.editors['new_palette'] = colours
-        row.addWidget(colours)
 
         def chosen():
-            self.tileset = box.currentData()
+            self.tileset = tiles.currentData()
             colours.clear()
             colours.addItems(sets.palettes(self.tileset))
-            colours.setVisible(colours.count() > 1)
+            colours.setVisible(len(sets.palettes(self.tileset)) > 1)
 
         chosen()
-        box.currentIndexChanged.connect(lambda *_: chosen())
-        b = QPushButton(tr('map_new_empty'))
-        b.clicked.connect(lambda *_: self.add(window, lambda: sets.new_map(
-            box.currentData(), colours.currentIndex())))
-        window.editors['map_from_tiles'] = b
-        row.addWidget(b)
-        row.addStretch()
-        column.addLayout(row)
+        tiles.currentIndexChanged.connect(lambda *_: chosen())
+
+        area, spins = [QLabel(tr('map_area'))], {}
+        for k, name in enumerate(('x0', 'y0', 'x1', 'y1')):
+            box = spins['area_' + name] = QSpinBox()
+            box.setRange(0, 15)
+            box.setValue(self.area[k])
+            box.valueChanged.connect(
+                lambda v, k=k: self.area.__setitem__(k, v))
+            area += [QLabel(name), box]
+
+        def copy():
+            self.add(window, lambda: self.copy(maps.currentData()))
+
+        def empty():
+            self.add(window, lambda: sets.new_map(tiles.currentData(),
+                                                  colours.currentIndex()))
+
+        choices = [
+            ('copy', tr('new_map_copy'), '', row(maps), copy),
+            ('tiles', tr('new_map_tiles'), tr('new_map_tiles_help'),
+             row(tiles, colours), empty),
+            ('picture', tr('new_map_picture'), '', row(*area),
+             lambda: self.choose_picture(window))]
+        self.new_widgets = dict(spins, copy_of=maps, new_tileset=tiles,
+                                new_palette=colours)
+        return choices
 
     def picture_of(self, window, i):
         """The widget of what is being looked at."""

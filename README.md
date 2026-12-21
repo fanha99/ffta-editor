@@ -79,7 +79,7 @@ Your ROM is never written to.
 ### What you can edit
 
 - Missions: new battles and dispatches, opening scenes, how a battle is won.
-- Shipped battles, laws, the law calendar, penalties, AI rules.
+- The game’s battles, laws, the law calendar, penalties, AI rules.
 - Jobs, abilities, items, special units, names of clan members.
 - The game's own scenes: edit each step in a form (command, characters and line picked from lists), add, move and remove steps; the text is edited on the Dialogue page.
 - Dialogue, portraits, screens, unit sprites, spell graphics, songs.

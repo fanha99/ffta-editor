@@ -30,7 +30,7 @@ or the `.fftamod`).
 | `tilesets/tNN.png` | pictures added as tile sets; only the maps made from them are built | [writing](formats/writing.md#an-empty-map-from-a-tile-set) |
 | `maps/NNN/` | replaces shipped map NNN | [maps](formats/maps.md) |
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
-| `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`) | [graphics](formats/graphics.md#writing-unit-sprites) |
+| `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`); a folder named by a `"sprites"` entry is a new set, not an edit of NNN | [graphics](formats/graphics.md#writing-unit-sprites) |
 | `music/NN.mid` | song slot NN; an imported song loops from its start | [audio](formats/audio.md) |
 | `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |

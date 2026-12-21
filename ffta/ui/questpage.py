@@ -108,13 +108,10 @@ class QuestPage(Quests):
         column.addWidget(tabs)
         buttons = QHBoxLayout()
         buttons.addStretch()
-        for name, call in (('duplicate', self.duplicate),
-                           ('delete', self.delete)):
-            button = QPushButton(tr(name))
-            button.clicked.connect(
-                lambda *_, call=call: call(window, key))
-            buttons.addWidget(button)
-            window.editors[name] = button
+        button = QPushButton(tr('delete'))
+        button.clicked.connect(lambda *_: self.delete(window, key))
+        buttons.addWidget(button)
+        window.editors['delete'] = button
         column.addLayout(buttons)
         return page
 

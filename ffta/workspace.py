@@ -322,8 +322,12 @@ class Workspace:
         new = [self.at('maps/' + n) for n in maps if n.startswith('new')]
         if new:
             project['maps'] = new
+        # an added set is built whole, by its campaign row
+        added = {int(r['set']) for r in
+                 self.mod.get('campaign', {}).get('sprites', [])}
         sets = {str(int(n)): self.at('sprites/' + n)
-                for n in unit_of('sprites') if n.isdigit()}
+                for n in unit_of('sprites')
+                if n.isdigit() and int(n) not in added}
         if sets:
             project['sprite_edits'] = sets
         songs = {str(int(r[6:-4])): self.at(r) for r in changed

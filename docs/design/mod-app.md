@@ -153,14 +153,25 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
 `stats/*.tsv` (job, kỹ năng, vật phẩm, unit riêng, nhiệm vụ), thoại (`dialogue.txt`), chân dung, Kiểm tra, Chơi
 thử, Xuất patch, VI/EN. UI chỉ gọi `ffta.workspace`; không đổi cách đọc, ghi ROM.
 
-Trang **Nhiệm vụ mới** (`quests.py`, `questpage.py`, `mapview.py`) ghi
+Mọi trang: ô tìm, nút **Mới…** và **Nhân đôi**, ba danh sách **Gốc**, **Của bạn**
+(đã thêm) và **Đã sửa** (mục gốc bị sửa); trang không thêm được không có **Của
+bạn**. Thêm được: nhiệm vụ, trận đấu, cảnh, job, unit riêng, kỹ năng, vật phẩm,
+bản đồ, bộ tile, câu thoại cốt truyện (số tiếp theo của bank; chỉ xoá câu cuối
+và chưa cảnh nào dùng), sprite nhân vật (bản chép vào set 112, 117, 186,
+248..255, ghi vào `mod.json` `"campaign"."sprites"`; chỉ xoá set mới nhất; chưa
+boot). Không thêm được: tên thành viên clan (bảng 725 dòng cố định, cần sửa code
+game), chân dung (tool chỉ thay 103 hình có sẵn). Loại có nhiều cách tạo (nhiệm vụ, bản đồ) hỏi bằng form
+(`newform.py`). Menu trái: Nhiệm vụ & trận đấu, Cốt truyện, Nhân vật, Kỹ năng &
+vật phẩm, Bản đồ, Luật & AI, Giao diện & âm thanh.
+
+Danh sách của bạn trong mục **Nhiệm vụ** (`quests.py`, `questpage.py`, `mapview.py`) ghi
 `new_battles.json`: thêm, nhân đôi, xoá trận đấu và việc cử người; tên, mô tả,
 nơi nhận, thưởng; bản đồ, ô ra trận, quân địch đặt bằng cách bấm lên hình bản
 đồ; bốn kiểu kết thúc. Cảnh và script của trận là của nhiệm vụ được chép.
 Hình bản đồ là map gốc (chưa vẽ phần sửa trong `maps/`). Một trận viết như
 cửa sổ viết đã boot và thắng được (`newbattle_test.py --boot`).
 
-Trang **Trận gốc** (`shipped.py`, `shippedpage.py`) sửa trận có sẵn trên hình
+Trang **Trận đấu** (`shipped.py`, `shippedpage.py`) sửa trận có sẵn trên hình
 bản đồ, ghi `units/units.tsv` và `battles/encounters.tsv`: đổi map, ô đặt quân,
 số người ra trận; vị trí, job, cấp, hướng của unit; thêm unit (chép unit đang
 xem) và bỏ unit đã thêm. Ô đặt quân chỉ bớt được, không thêm quá số gốc; unit
@@ -175,12 +186,12 @@ tượng về 0), phạt, hạng, thẻ; lịch 7 bộ x 20 ngày; bốn bậc �
 hạng antilaw card, danh sách trạng thái và judge vẫn sửa trong file. Lịch sửa từ
 cửa sổ đã boot (danh sách Luật đổi theo); án phạt chưa.
 
-Trang **Cảnh** (`scenedata.py`, `scenepage.py`) ghi `scenes/*.json`: danh sách
+Danh sách của bạn trong mục **Cảnh** (`scenedata.py`, `scenepage.py`) ghi `scenes/*.json`: danh sách
 bước (thoại, đặt, đi, gỡ, quay mặt, camera, chờ, nhạc, lệnh script bất kỳ), bấm
 ô để đặt nhân vật; nhiệm vụ trận chọn cảnh mở màn. Lệnh lạ được giữ nguyên.
 Một trận có cảnh viết kiểu này đã boot và thắng được (`newbattle_test.py --boot`).
 
-Trang **Cảnh trong game** (`gamescenes.py`) sửa các khối trong `scripts.txt`: mỗi
+Danh sách gốc của mục **Cảnh** (`gamescenes.py`) sửa các khối trong `scripts.txt`: mỗi
 dòng có nút Sửa mở form của riêng dòng đó (`commands.py`: chọn lệnh trong danh
 sách, mỗi tham số một ô, nhân vật chọn theo tên, ô trên bản đồ bấm để chọn);
 thêm (cũng bằng form), chuyển, bỏ. Câu thoại chỉ chọn theo số, chữ sửa ở trang

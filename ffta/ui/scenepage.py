@@ -269,12 +269,10 @@ class ScenePage(scenedata.Scenes):
         window.editors['preview'] = watch
         buttons.addWidget(watch)
         buttons.addStretch()
-        for label, call in (('duplicate', self.duplicate),
-                            ('delete', self.delete)):
-            button = QPushButton(tr(label))
-            button.clicked.connect(lambda *_, call=call: call(window, key))
-            window.editors[label] = button
-            buttons.addWidget(button)
+        button = QPushButton(tr('delete'))
+        button.clicked.connect(lambda *_: self.delete(window, key))
+        window.editors['delete'] = button
+        buttons.addWidget(button)
         column.addLayout(buttons)
         return page
 

@@ -39,13 +39,15 @@ folder directly. To edit on top of someone's mod, press **New from modded ROM**
 
 It edits jobs, abilities, items, special units, missions, dialogue and portraits,
 in English or Vietnamese: edit, check, play test, export a patch, save a
-`.fftamod`. **New missions** (*Nhiệm vụ mới*) adds pub battles and dispatches:
+`.fftamod`. Each page has a search box, **New…** (*Mới…*), **Duplicate**
+(*Nhân đôi*) and three lists: the game’s records, the ones you added and the
+game’s records you changed. **Missions** (*Nhiệm vụ*) → **New…** adds a pub battle or a dispatch:
 each starts as a copy of a shipped one; place enemies and start tiles by
 clicking the map, and choose how the battle ends. **Laws**, **Law calendar** and **Penalties** (*Luật*, *Lịch luật*, *Án phạt*) edit what
 each law forbids and its penalty, the seven 20-day calendars and the four
 penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
 lines of dialogue and characters placed and moved, as a list of steps; a battle
-takes one under “Opening scene”. **Scenes in the game** (*Cảnh trong game*) edits the
+takes one under “Opening scene”. The first list of **Scenes** edits the
 shipped scenes: each line has an Edit button opening its own form (the command
 from a list, a box per operand, characters by name, dialogue chosen by number
 and written on the Dialogue page); lines are added, moved and removed. **Preview this scene** (*Xem cảnh này*), there and on

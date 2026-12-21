@@ -170,7 +170,8 @@ class TilesetsPage:
 
     def drop(self, window, i):
         out = self.remove(i)
-        window.show_table('tilesets', len(self.shipped()))
+        before = i - 1
+        window.show_table('tilesets', before if self.is_new(before) else None)
         window.statusBar().showMessage(window.tr_('map_removed', out))
 
     def form(self, window, i):
@@ -236,7 +237,6 @@ class TilesetsPage:
         row = QHBoxLayout()
         button(row, 'tiles_new_map', lambda: self.maps.add(
             window, lambda: self.new_map(i, self.palette)))
-        button(row, 'tiles_add', lambda: self.choose_picture(window))
         row.addStretch()
         if self.is_new(i):
             button(row, 'tiles_remove', lambda: self.drop(window, i))

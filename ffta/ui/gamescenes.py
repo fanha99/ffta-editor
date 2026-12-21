@@ -426,18 +426,9 @@ class GameScenes:
         """(number, Dialogue key) for a message added to the scene's bank, or
         None when its bank takes no more."""
         bank = self.banks.get(int(key.split(':')[0]))
-        rom = self.workspace.rom
-        count = None if bank is None else dialogue.slot_count(rom, bank)
+        count = None if bank is None \
+            else window.tables['dialogue'].next_in(bank)
         if count is None:
-            return None
-        # several bank numbers may be one bank: what was added to any counts
-        tops = dlgarc.bank_offsets(rom, dlgarc.archive_base(rom))
-        for k in window.tables['dialogue'].ids():
-            kind, rest = k.split(' ')
-            other, index = map(int, rest.split(':'))
-            if kind == 'story' and tops[other] == tops[bank]:
-                count = max(count, index + 1)
-        if count >= 0xF0:
             return None
         return count, 'story %d:%d' % (bank, count)
 
