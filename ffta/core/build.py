@@ -154,6 +154,7 @@ class RomBuilder:
         self._next = self.start
         self.log = []
         self._staged_units = {}
+        self.units_before = {}  # lists as they were before deletions
         self.enc_base = ENCOUNTERS
         self.enc_count = ENC_COUNT
         self.map_count = MAP_COUNT

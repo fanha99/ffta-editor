@@ -8,7 +8,7 @@ import json
 import os
 
 from ffta.battle import actors, battles, unitsheet
-from ffta.ui.quests import Game
+from ffta.ui.quests import Game, rom_units
 
 UNITS, ENCOUNTERS = 'units/units.tsv', 'battles/encounters.tsv'
 FIELDS = unitsheet.COLUMNS[2:]      # a unit's cells, without its key
@@ -30,6 +30,7 @@ class _Sheet:
         self.was = os.path.join(workspace.original, *rel.split('/'))
         self.key, self.quoting = key, quoting
         self.columns, self.original, _ = self._read(self.was)
+        self.extracted = list(self.columns)     # what the extraction wrote
         self.load()
 
     def _stamp(self):
@@ -55,10 +56,30 @@ class _Sheet:
     def load(self):
         self.stamp = self._stamp()
         if self.stamp is None:              # a deleted file means "no change"
-            self.rows, self.notes = {}, []
+            self.rows, self.notes, self.file_columns = {}, [], []
             return
         columns, self.rows, self.notes = self._read(self.path)
         self.columns = columns + [c for c in self.columns if c not in columns]
+        self.file_columns = columns
+
+    def fill(self, rows):
+        """Give the original rows the columns an older extraction lacks."""
+        for key, row in self.original.items():
+            for c, v in rows.get(key, {}).items():
+                if c not in row:
+                    row[c] = v
+                    if c not in self.columns:
+                        self.columns.append(c)
+
+    def _written(self):
+        """The columns to save: one the file never had only if it says
+        something new."""
+        def says(c):
+            return any(row.get(c) and not _same(
+                row[c], self.original.get(key, {}).get(c))
+                for key, row in self.rows.items())
+        return [c for c in self.columns
+                if c in self.extracted or c in self.file_columns or says(c)]
 
     def stale(self):
         return self._stamp() != self.stamp
@@ -94,12 +115,14 @@ class _Sheet:
         temp = self.path + '.tmp'
         with open(temp, 'w', encoding='utf-8', newline='') as f:
             f.writelines(self.notes)
-            w = csv.DictWriter(f, self.columns, lineterminator='\n',
+            columns = self._written()
+            w = csv.DictWriter(f, columns, lineterminator='\n',
                                restval='', extrasaction='ignore',
                                **self._dialect())
             w.writeheader()
             w.writerows(self.rows[k] for k in order(self.rows))
         os.replace(temp, self.path)
+        self.file_columns = columns
         self.stamp = self._stamp()
 
 
@@ -115,6 +138,7 @@ class Shipped:
         self.encounters = _Sheet(workspace, ENCOUNTERS,
                                  lambda r: int(r['index']), csv.QUOTE_NONE)
         self.game = Game(workspace)
+        self.units.fill(rom_units(workspace.rom))
         self.shipped_units = {}
         for e, k in self.units.original:
             self.shipped_units[e] = max(self.shipped_units.get(e, 0), k + 1)
@@ -150,7 +174,8 @@ class Shipped:
         enc = encounters[e]
         found, k = [], 0
         while (e, k) in units:
-            found.append({c: units[e, k].get(c, '') for c in FIELDS})
+            row = dict(self.units.original.get((e, k), {}), **units[e, k])
+            found.append({c: row.get(c) or '' for c in FIELDS})
             k += 1
         return json.dumps({
             'map': int(enc['map']),
@@ -229,7 +254,7 @@ class Shipped:
             raise ValueError('1..%d' % self.room(i))
         units = False
         for k, unit in enumerate(state['units']):
-            cells = {c: str(unit[c]) for c in FIELDS}
+            cells = {c: str(unit[c]) for c in FIELDS if str(unit[c])}
             cells.update(encounter=str(i), unit=str(k))
             units |= self.units.put((i, k), cells)
         k = len(state['units'])             # added units taken away again

@@ -23,7 +23,7 @@ or the `.fftamod`).
 | `stats/jobs.tsv`, `items.tsv`, `abilities.tsv` | a row past the end with a `copy` column adds a record | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | `learn.tsv` | entries of the race learn lists | [game data](formats/game-data.md) |
 | `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |
-| `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one | `ffta/battle/unitsheet.py` |
+| `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one, kind `-` deletes one (not in encounter 29, the judges) | `ffta/battle/unitsheet.py` |
 | `spells/` | `palettes.tsv`, `tiles/*.png` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |

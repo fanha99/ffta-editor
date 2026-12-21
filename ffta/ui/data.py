@@ -210,12 +210,13 @@ def users(workspace, table, i):
             here = (any(node.get(k) == i for k in ('id', 'actor', 'other'))
                     and ('job' in node or 'op' in node or 'copy' in node))
         elif table == 'jobs':
-            here = node.get('job') == i
+            here = i in (node.get('job'), node.get('job2'))
         else:
             here = table == 'items' and any(
                 v == i or isinstance(v, list) and i in v
                 for k, v in node.items()
-                if k.startswith(('equip', 'item', 'reward_item')))
+                if k.startswith(('equip', 'item', 'reward_item',
+                                 'hidden_item')))
         return here or any(map(named, node.values()))
 
     scenes = workspace.at('scenes')
@@ -234,9 +235,10 @@ def users(workspace, table, i):
     # file -> the columns that hold an id of this table
     sheets = {
         'specials': {'units/units.tsv': ('kind',)},
-        'jobs': {'units/units.tsv': ('job',),
+        'jobs': {'units/units.tsv': ('job', 'job2'),
                  'stats/specials.tsv': ('job', 'start_job', 'second_job')},
-        'items': {'units/units.tsv': tuple('equip%d' % n for n in range(5)),
+        'items': {'units/units.tsv': tuple('equip%d' % n for n in range(5))
+                  + ('hidden_item',),
                   'stats/missions.tsv': ('reward_item1', 'reward_item2'),
                   'stats/clan_gifts.tsv': ('item',)},
         'abilities': {'learn.tsv': ('ref',)},

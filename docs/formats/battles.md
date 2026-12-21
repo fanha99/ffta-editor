@@ -20,12 +20,18 @@ Unit lists are packed back to back (gap = `count * 0x30`).
 |---|---|
 | +0x00 | 1 generic unit; otherwise a special-unit id, and the actor id scripts use |
 | +0x01 | job, index into the job table `0x08521A14` (name = that record's u16 at +0) |
-| +0x03 | level, 0..99 |
+| +0x02 | second job (second command set), 0 none |
+| +0x03 | level, 0..99; 0 follows the clan level |
+| +0x04 | random extra levels: 0..n is added |
 | +0x05, +0x06 | x, y |
 | +0x07 | facing, 0..3 |
 | +0x08 | u16[5] equipped item ids, 0 empty |
+| +0x12 | u16 to unit+0x105; probably a hidden item (unconfirmed) |
 | +0x14..+0x27 | mastered abilities: bit b = entry b+1 of the race learn list |
 | +0x28, +0x29 | equipped reaction and support, learn-list indices |
+| +0x2A | u16 ORed into the unit's flags: `0x8000` enemy, `0x0800` undead (also set by jobs 68, 69), `0x1000` probably judge (set by code for script units 0x14..0x17), `0x2000`, `0x4000` unknown; `0x2000` or `0x8000` keeps its equipment out of the inventory |
+| +0x2C | name override, an id of `names/characters.tsv`; 0 none |
+| +0x2D | job title override, an id of `names/units.tsv`; 0 none |
 
 ### What is not established
 

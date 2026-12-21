@@ -7,8 +7,9 @@ not know are kept."""
 import csv
 import json
 import os
+import struct
 
-from ffta.battle import newbattle
+from ffta.battle import encounters, newbattle, unitsheet
 from ffta.field import terrain
 from ffta.strings import textcodec as tc
 from ffta.ui import mapsdata
@@ -24,6 +25,19 @@ def _rows(workspace, rel):
         path = os.path.join(workspace.original, *rel.split('/'))
     with open(path, encoding='utf-8-sig', newline='') as f:
         return list(csv.DictReader(f, delimiter='\t'))
+
+
+def rom_units(rom):
+    """{(encounter, unit): cells} of every unit, as unitsheet names them."""
+    base, out = encounters.table_base(rom), {}
+    for e in range(1, encounters.COUNT + 1):
+        at = base + e * encounters.REC - encounters.B
+        count, address = struct.unpack_from('<H2xI', rom, at)
+        for k in range(count):
+            start = address - encounters.B + k * encounters.UNIT
+            out[e, k] = {c: str(v) for c, v in unitsheet.fields(
+                rom[start:start + encounters.UNIT]).items()}
+    return out
 
 
 def tiles_of(text):
@@ -45,9 +59,15 @@ class Game:
                    for r in _rows(ws, 'battles/entries.tsv')}
         self.encounters = {int(r['index']): r
                            for r in _rows(ws, 'battles/encounters.tsv')}
-        self.units = {}
+        self.units, self.unit_cells = {}, rom_units(ws.rom)
         for r in _rows(ws, 'units/units.tsv'):
-            self.units.setdefault(int(r['encounter']), []).append(r)
+            e, k = int(r['encounter']), int(r['unit'])
+            cells = self.unit_cells.get((e, k)) \
+                or self.unit_cells.get((e, k - 1), {})
+            cells = dict(cells, **{c: v for c, v in r.items() if v})
+            self.unit_cells[e, k] = cells
+            if cells['kind'] != unitsheet.GONE:
+                self.units.setdefault(e, []).append(cells)
         self.most_units = max(len(u) for u in self.units.values())
         self.missions = missions
         self.places, maps = {}, {}
@@ -103,9 +123,12 @@ class Game:
         """The special unit id of a spec's unit (1 is a generic one)."""
         if 'id' in unit:
             return unit['id']
-        e, k = unit.get('copy', (0, 0))
-        units = self.units.get(e, [])
-        return int(units[k]['kind']) if k < len(units) else 1
+        kind = self.copied(unit).get('kind', '1')
+        return 1 if kind == unitsheet.GONE else int(kind)
+
+    def copied(self, unit):
+        """The cells of the unit a spec's unit is copied from, or {}."""
+        return self.unit_cells.get(tuple(unit.get('copy', ())), {})
 
 
 class Quests:

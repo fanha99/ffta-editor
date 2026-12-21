@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
                                QSizePolicy, QSpinBox, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from ffta.ui import mapsdata
+from ffta.ui import mapsdata, unitform
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note
 from ffta.ui.quests import MARCHE, Quests
@@ -336,23 +336,58 @@ class QuestPage(Quests):
             window, 'unit', [(n, label(n, u)) for n, u in enumerate(units)],
             self.unit, pick))
 
-        def another():
-            source = self.unit
+        def values_of(u):
+            """Everything the build will write for a spec's unit."""
+            out = unitform.numbers(game.copied(u))
+            out.update((c, v) for c, v in u.items() if c in out)
+            out['kind'] = game.identity(u)
+            return out
 
-            def call(e):
-                new = copy.deepcopy(e['units'][source])
-                taken = {(u.get('x'), u.get('y')) for u in e['units']}
-                grid = game.terrain(e['map'])
-                free = ((x, y) for y in range(16) for x in range(16)
-                        if grid and grid[y][x][0] and not grid[y][x][1]
-                        and (x, y) not in taken)
-                near = sorted(free, key=lambda t: abs(t[0] - new.get('x', 0))
-                              + abs(t[1] - new.get('y', 0)))
-                if near:
-                    new['x'], new['y'] = near[0]
-                e['units'].append(new)
-            self.unit = len(units)
-            change(call)
+        def stored(u, values):
+            """`u` with the form's values, saying no more than it has to."""
+            base = unitform.numbers(game.copied(u))
+            base['kind'] = game.identity({k: v for k, v in u.items()
+                                          if k != 'id'})
+            new = dict(u)
+            for c, v in values.items():
+                key = 'id' if c == 'kind' else c
+                if v != base[c] or c in ('job', 'level', 'x', 'y', 'facing'):
+                    new[key] = v
+                else:
+                    new.pop(key, None)
+            return new
+
+        def open_form(title, start, done):
+            unitform.ask(window, game.workspace, tr(title), start, who, done)
+
+        def another():
+            source = units[self.unit]
+            start = values_of(source)
+            taken = {(u.get('x'), u.get('y')) for u in units}
+            grid = game.terrain(enc['map'])
+            free = [(x, y) for y in range(16) for x in range(16)
+                    if grid and grid[y][x][0] and not grid[y][x][1]
+                    and (x, y) not in taken]
+            if free:
+                start['x'], start['y'] = min(
+                    free, key=lambda t: abs(t[0] - start['x'])
+                    + abs(t[1] - start['y']))
+
+            def done(values):
+                new = stored(source, values)
+                self.unit = len(units)
+                change(lambda e: e['units'].append(new))
+            open_form('add_unit_title', start, done)
+
+        def amend():
+            old = units[self.unit]
+            before = values_of(old)
+
+            def done(values):
+                if values != before:
+                    new = stored(old, values)
+                    change(lambda e: e['units'].__setitem__(self.unit, new))
+            open_form('edit_unit_title', before, done)
 
         def drop():
             gone = self.unit
@@ -361,6 +396,7 @@ class QuestPage(Quests):
 
         for name, call, on in (('add_unit', another,
                                 len(units) < game.most_units),
+                               ('edit_unit', amend, True),
                                ('remove_unit', drop, len(units) > 1)):
             button = QPushButton(tr(name))
             button.setEnabled(on)

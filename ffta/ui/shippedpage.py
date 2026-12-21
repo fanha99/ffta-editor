@@ -7,7 +7,8 @@ from shiboken6 import isValid
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from ffta.ui import mapsdata, shipped
+from ffta.battle import unitsheet
+from ffta.ui import mapsdata, shipped, unitform
 from ffta.ui.i18n import words
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import _heading, _note
@@ -54,7 +55,12 @@ class ShippedPage(shipped.Shipped):
         tr = window.tr_
         state = self.state(i)
         units = state['units']
+        # deleted units keep their place in the list; the form hides them
+        alive = [n for n, u in enumerate(units)
+                 if u['kind'] != unitsheet.GONE]
         self.unit = max(0, min(self.unit, len(units) - 1))
+        if self.unit not in alive:
+            self.unit = next((n for n in alive if n > self.unit), alive[-1])
         page = QWidget()
         column = QVBoxLayout(page)
         heading = self.label(i).strip()
@@ -126,44 +132,70 @@ class ShippedPage(shipped.Shipped):
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('any_unit')))
         row.addWidget(self.combo(
-            window, 'unit', [(n, label(n, u)) for n, u in enumerate(units)],
+            window, 'unit', [(n, label(n, units[n])) for n in alive],
             self.unit, pick))
         view_grid = self.game.terrain(state['map'])
 
+        def free_tile(new, others):
+            taken = {(_number(o, 'x'), _number(o, 'y')) for o in others}
+            free = [(x, y) for y in range(16) for x in range(16)
+                    if view_grid and view_grid[y][x][0]
+                    and not view_grid[y][x][1] and (x, y) not in taken]
+            if free:
+                near = min(free, key=lambda t: abs(t[0] - new['x'])
+                           + abs(t[1] - new['y']))
+                new['x'], new['y'] = near
+
+        def open_form(title, start, done):
+            unitform.ask(window, self.workspace, tr(title), start, who, done)
+
         def another():
-            def call(s):
-                new = dict(s['units'][self.unit])
-                taken = {(_number(u, 'x'), _number(u, 'y'))
-                         for u in s['units']}
-                free = [(x, y) for y in range(16) for x in range(16)
-                        if view_grid and view_grid[y][x][0]
-                        and not view_grid[y][x][1] and (x, y) not in taken]
-                if free:
-                    x, y = _number(new, 'x'), _number(new, 'y')
-                    near = min(free,
-                               key=lambda t: abs(t[0] - x) + abs(t[1] - y))
-                    new['x'], new['y'] = str(near[0]), str(near[1])
-                s['units'].append(new)
-                self.unit = len(s['units']) - 1
-            change(call)
+            new = unitform.numbers(units[self.unit])
+            free_tile(new, [units[n] for n in alive])
+
+            def done(values):
+                def call(s):
+                    s['units'].append(dict(s['units'][self.unit], **{
+                        c: str(v) for c, v in values.items()}))
+                    self.unit = len(s['units']) - 1
+                change(call)
+            open_form('add_unit_title', new, done)
+
+        def amend():
+            old = unitform.numbers(units[self.unit])
+
+            def done(values):
+                cells = {c: str(v) for c, v in values.items()
+                         if v != old[c]}
+                if cells:
+                    change(lambda s: s['units'][self.unit].update(cells))
+            open_form('edit_unit_title', old, done)
 
         def drop():
+            gone = self.unit
+            if gone in self.scene_units(i) and not unitform.confirm(
+                    window, tr('delete_scene_unit', gone + 1)):
+                return
+
             def call(s):
-                s['units'].pop()
-                self.unit = len(s['units']) - 1
+                if gone < self.shipped_units[i]:
+                    s['units'][gone]['kind'] = unitsheet.GONE
+                else:
+                    s['units'].pop(gone)
             change(call)
 
-        extra = len(units) > self.shipped_units[i]
         for name, call, on in (
-                ('add_unit', another, len(units) < self.game.most_units),
+                ('add_unit', another, len(alive) < self.game.most_units),
+                ('edit_unit', amend, True),
                 ('remove_unit', drop,
-                 extra and self.unit == len(units) - 1)):
+                 len(alive) > 1 and i != unitsheet.JUDGES)):
             button = QPushButton(tr(name))
-            button.setEnabled(bool(units) and on)
+            button.setEnabled(on)
             button.clicked.connect(lambda *_, call=call: call())
             window.editors[name] = button
             row.addWidget(button)
-        window.editors['remove_unit'].setToolTip(tr('shipped_remove_tip'))
+        if i == unitsheet.JUDGES:
+            window.editors['remove_unit'].setToolTip(tr('judges_kept'))
         row.addStretch()
         column.addLayout(row)
 
@@ -202,9 +234,9 @@ class ShippedPage(shipped.Shipped):
                   'picture': window.looks.on_map(
                       window.tables, _number(o, 'job'), _number(o, 'kind'),
                       _number(o, 'facing'))}
-                 for o in units]
+                 for o in (units[n] for n in alive)]
         view = MapView(map_picture(self.workspace, state['map']), view_grid,
-                       shown, state['deploy'], self.unit)
+                       shown, state['deploy'], alive.index(self.unit))
 
         view.animate(map_motion(self.workspace, state['map']))
         view.pick_units = not tiles.isChecked()
@@ -226,7 +258,7 @@ class ShippedPage(shipped.Shipped):
                             tr('shipped_tiles_full', self.room(i)))
                 change(call)
                 return
-            there = [n for n, o in enumerate(shown)
+            there = [n for n, o in zip(alive, shown)
                      if (o['x'], o['y']) == (x, y)]
             if there:
                 pick(there[0])

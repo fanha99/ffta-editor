@@ -144,12 +144,21 @@ def quests(qt, window, ws, errors):
     window.editors['edit_tiles'].setChecked(False)
 
     window.editors['add_unit'].click()
+    window.editors['unit_form'].accept()
     qt.processEvents()
     window.editors['level'].setValue(9)
     units = record()['encounter']['units']
     t.check('an enemy is added', len(units) == len(enemies) + 1
             and units[-1]['level'] == 9
             and len({(u['x'], u['y']) for u in units}) == len(units), units)
+    window.editors['edit_unit'].click()
+    form = window.editors['unit_form']
+    form.widgets['equip1'].setCurrentIndex(form.widgets['equip1'].findData(2))
+    form.accept()
+    qt.processEvents()
+    t.check('the form of an enemy stores what it changes',
+            record()['encounter']['units'][-1].get('equip1') == 2
+            and not window.checked())
     window.editors['remove_unit'].click()
     t.check('and removed', len(record()['encounter']['units']) == len(enemies))
 
@@ -612,6 +621,42 @@ def world_page(qt, window, ws, errors):
             and page.get('place 2', 'discount_item_types') == types)
 
 
+def edit_and_delete(window, ws, page, errors):
+    """The unit form and the deleting of a unit the game has."""
+    errors.clear()
+    before = ws.status()['modified']
+    window.show_table('shipped', 1)
+    was = ws.build()[0].get_units(1)
+    page.unit = 0
+    window.show_table('shipped', 1)
+    window.editors['edit_unit'].click()
+    form = window.editors['unit_form']
+    form.accept()
+    t.check('a form left alone changes nothing', not page.modified(1))
+    window.editors['edit_unit'].click()
+    form = window.editors['unit_form']
+    form.widgets['level_random'].setValue(3)
+    form.widgets['equip0'].setCurrentIndex(
+        form.widgets['equip0'].findData(1))
+    form.flags.item(1).setCheckState(Qt.Checked)
+    form.tick(Qt.Checked)
+    form.accept()
+    now = ws.build()[0].get_units(1)
+    t.check('every field of the form reaches the build',
+            now[0][4] == 3 and now[0][8] == 1 and now[0][0x2B] & 8
+            and now[0][0x14] == 0xFF and now[1:] == was[1:]
+            and not errors and not window.checked(), errors)
+    window.editors['remove_unit'].click()
+    built = ws.build()[0]
+    t.check('a unit of the game is deleted, the others stay as they were',
+            built.get_units(1) == was[1:]
+            and len(window.editors['map_view'].units) == len(was) - 1
+            and not window.checked(), errors)
+    window.restore_row()
+    t.check('and restoring brings it back',
+            not page.modified(1) and ws.status()['modified'] == before)
+
+
 def shipped_page(qt, window, ws, errors):
     """The shipped battles, stored in units.tsv and encounters.tsv."""
     errors.clear()                  # an earlier page leaves its refusals
@@ -671,6 +716,7 @@ def shipped_page(qt, window, ws, errors):
                 if view.playable(x, y) and (x, y) not in taken)
     view.clicked.emit(*free)
     window.editors['add_unit'].click()
+    window.editors['unit_form'].accept()
     built = ws.build()[0]
     units = built.get_units(30)
     t.check('a unit moved, raised and copied is what the build writes',
@@ -684,15 +730,16 @@ def shipped_page(qt, window, ws, errors):
             and 'battles/encounters.tsv' in ws.status()['modified']
             and not window.checked())
     window.editors['remove_unit'].click()
-    t.check('the added unit can be removed, the game\'s own cannot',
-            len(page.state(30)['units']) == len(start['units'])
-            and not window.editors['remove_unit'].isEnabled())
+    t.check('the added unit is deleted',
+            len(page.state(30)['units']) == len(start['units']))
     window.restore_row()
     t.check('restoring gives the extracted files again',
             not page.modified(30) and ws.status()['modified'] == before)
     while window.undo.canUndo():
         window.undo.undo()
     t.check('and so does undo', ws.status()['modified'] == before)
+
+    edit_and_delete(window, ws, page, errors)
 
     window.show_table('maps', page.state(30)['map'])
     window.editors['battles'].setCurrentIndex(

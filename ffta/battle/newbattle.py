@@ -15,7 +15,7 @@ import os
 import struct
 import sys
 
-from ffta.battle import endings
+from ffta.battle import endings, unitsheet
 from ffta.gamedata import stats
 from ffta.strings import textcodec as tc
 from ffta.core.build import B, DEF_REC, DEFS, ENC_COUNT, ENC_REC, RomBuilder
@@ -31,6 +31,9 @@ TEMPLATE = 41                           # "Fire! Fire!": rank 1, at Cyril
 BATTLE = 2                              # mission type: fought from the menu
 DISPATCH = 0                            # mission type: a unit is sent away
 DISPATCH_TEMPLATE = 123                 # "Human Wanted"
+# keys of a unit that are unitsheet.py's columns
+UNIT_KEYS = ('job', 'level', 'x', 'y', 'facing') + tuple(
+    ['equip%d' % i for i in range(5)] + ['abilities'] + unitsheet.EXTRA)
 CONDITIONS = {'cond%d_%s' % (n, k): 0
               for n in (1, 2, 3) for k in ('flag', 'value')}
 FIELD = {f[0]: f for f in FIELDS}
@@ -78,22 +81,23 @@ def plan_units(b, spec, template_enc):
     check_range(len(spec['units']), 1, most, 'the number of units')
     out = []
     for n, u in enumerate(spec['units']):
-        only(u, ('copy', 'id', 'job', 'level', 'x', 'y', 'facing'),
-             'unit %d' % n)
+        only(u, ('copy', 'id') + UNIT_KEYS, 'unit %d' % n)
         if 'copy' in u:
             enc, k = u['copy']
             check_range(enc, 1, ENC_COUNT, 'copy encounter')
-            units = b.get_units(enc)
+            units = b.units_before.get(enc) or b.get_units(enc)
             rec = units[check_range(k, 0, len(units) - 1, 'copy unit')]
         else:
             rec = base[n % len(base)]
         rec = bytearray(rec)
         if 'id' in u:                   # special unit it is; 1 generic
             rec[0] = check_range(u['id'], 1, 127, 'id')
-        for key, off, hi in (('job', 1, 0xFF), ('level', 3, 99),
-                             ('x', 5, 0xFF), ('y', 6, 0xFF), ('facing', 7, 3)):
-            if key in u:
-                rec[off] = check_range(u[key], 0, hi, key)
+        for key in UNIT_KEYS:
+            if key not in u:
+                continue
+            if key == 'level':
+                check_range(u[key], 0, 99, key)
+            unitsheet.set_field(rec, key, str(u[key]), b.job_end)
         out.append(bytes(rec))
     return out
 
