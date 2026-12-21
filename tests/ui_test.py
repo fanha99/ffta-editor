@@ -99,7 +99,8 @@ def quests(qt, window, ws, errors):
         used |= {tuple(x) for x in record()['encounter']['deploy']}
         return next((x, y) for y in range(16) for x in range(16)
                     if view.playable(x, y) and (x, y) not in used
-                    and view.tile_at(view.spot(x, y)) == (x, y))
+                    and view.tile_at(view.spot(x, y)) == (x, y)
+                    and not view.unit_at(view.spot(x, y)))
 
     click(enemies[1]['x'], enemies[1]['y'])
     t.check('clicking an enemy chooses it', page.unit == 1
@@ -586,6 +587,14 @@ def shipped_page(qt, window, ws, errors):
             and app.MISSION_MARKS[0] in window.list.currentItem().text())
 
     window.show_table('shipped', 30)
+    view = window.editors['map_view']
+    drawn = [u for u in view.units if u.get('picture')]
+    n, u, tile = view.standing()[-1]        # the front one hides under none
+    body = view.spot(*tile).toPoint()
+    body.setY(body.y() - 12)
+    t.check('units are drawn as their sprites, and a click on one is on it',
+            len(drawn) == len(start['units']) and view.unit_at(body) == tile,
+            (len(drawn), len(start['units']), view.unit_at(body), tile))
     window.editors['level'].setValue(42)
     taken = {(int(u['x']), int(u['y'])) for u in start['units']}
     view = window.editors['map_view']

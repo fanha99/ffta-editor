@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
                                QWidget)
 
 from ffta.ui import mapsdata
-from ffta.ui.mapview import MapView, map_picture
+from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note
 from ffta.ui.quests import MARCHE, Quests
 
@@ -404,7 +404,13 @@ class QuestPage(Quests):
             column.addStretch()
             return body
         view = MapView(map_picture(game.workspace, enc['map']), grid,
-                       units, enc['deploy'], self.unit)
+                       [dict(o, picture=window.looks.on_map(
+                           window.tables, o.get('job', 0), game.identity(o)))
+                        for o in units], enc['deploy'], self.unit)
+        view.animate(map_motion(game.workspace, enc['map']))
+        view.pick_units = not self.tiles_mode
+        tiles.toggled.connect(
+            lambda on: setattr(view, 'pick_units', not on))
 
         def click(x, y):
             if self.tiles_mode:

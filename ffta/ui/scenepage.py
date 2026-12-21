@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget,
                                QVBoxLayout, QWidget)
 
 from ffta.ui import scenedata
-from ffta.ui.mapview import MapView, map_picture
+from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note, join, split
 from ffta.ui.questpage import QuestPage
 
@@ -377,7 +377,8 @@ class ScenePage(scenedata.Scenes):
         selected = list(there).index(step['actor']) \
             if step['actor'] in there else -1
         view = MapView(map_picture(self.workspace, map_id), grid, units,
-                       [], selected)
+                       [], selected).animate(
+            map_motion(self.workspace, map_id))
         if step['op'] in ('place', 'walk'):
             column.addWidget(_note(tr('click_tile')))
 

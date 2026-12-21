@@ -96,6 +96,32 @@ class Looks:
                     byte >> 4 if p & 1 else byte & 15
         return image(rows, sp.palette(self.rom, self.units, palette))
 
+    def on_map(self, tables, job, kind):
+        """The standing picture of a unit of job `job` in a battle, for the
+        map: a special unit `kind` wears its own look, a generic one the job's
+        in the enemy colours.  None where there is none to show."""
+        try:
+            if kind > 1 and kind in tables['specials'].ids():
+                sprite, bank, own = (
+                    int(tables['specials'].get(kind, f), 0)
+                    for f in ('sprite', 'palette_bank', 'custom_palette'))
+            else:
+                table = tables['jobs']
+                source = table.source_of(job) \
+                    if hasattr(table, 'source_of') else job
+                if source is None or not 0 <= source < len(self.jobs):
+                    return None
+                record = self.jobs[source]
+                sprite = int(table.get(job, 'sprite'), 0)
+                bank, own = record['sprite_palette'] >> 4, 0
+                if sprite == 0 and source != SOLDIER and record['sprite'] == 0:
+                    return None         # a job with no look of its own
+            if sprite == 0xFFFF or not (own or bank <= 2):
+                return None
+            return self.standing(sprite, bank, own)
+        except (ValueError, KeyError, IndexError):
+            return None
+
     def pictures(self, table, i, portrait_path):
         """[(group, side, QImage, zoom)] of job i as the table has it now."""
         source = table.source_of(i) if hasattr(table, 'source_of') else i

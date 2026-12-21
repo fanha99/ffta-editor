@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
 
 from ffta.ui import mapsdata, shipped
 from ffta.ui.i18n import words
-from ffta.ui.mapview import MapView, map_picture
+from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import _heading, _note
 from ffta.ui.questpage import GENERIC, QuestPage
 from ffta.ui.quests import MARCHE
@@ -198,9 +198,17 @@ class ShippedPage(shipped.Shipped):
             column.addWidget(_note(tr('no_map')))
             column.addStretch()
             return page
-        shown = [{'x': _number(o, 'x'), 'y': _number(o, 'y')} for o in units]
+        shown = [{'x': _number(o, 'x'), 'y': _number(o, 'y'),
+                  'picture': window.looks.on_map(
+                      window.tables, _number(o, 'job'), _number(o, 'kind'))}
+                 for o in units]
         view = MapView(map_picture(self.workspace, state['map']), view_grid,
                        shown, state['deploy'], self.unit)
+
+        view.animate(map_motion(self.workspace, state['map']))
+        view.pick_units = not tiles.isChecked()
+        tiles.toggled.connect(
+            lambda on: setattr(view, 'pick_units', not on))
 
         def click(x, y):
             if tiles.isChecked():

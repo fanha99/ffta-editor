@@ -14,7 +14,8 @@ from ffta.field import mapdata
 from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 from ffta.ui.i18n import words
-from ffta.ui.mapview import MapView, map_picture, tile_picture
+from ffta.ui.mapview import (MapView, animate, map_motion, map_picture,
+                             tile_picture)
 from ffta.ui.pages import _heading, _note
 from ffta.ui.quests import Game
 
@@ -311,17 +312,27 @@ class MapsPage(mapsdata.Maps):
         if self.view == 'terrain':
             view = TerrainView(map_picture(self.workspace, i),
                                self.grid(i)).fit()
+            view.animate(map_motion(self.workspace, i))
             view.clicked.connect(lambda x, y: self.paint_cell(window, x, y,
                                                               view.picking))
             return view
+        motion = None
         if self.view == 'tiles':
             image, banks = tile_picture(self.workspace, i, self.bank)
             window.editors['bank'].setMaximum(banks - 1)
         else:
-            image = map_picture(self.workspace, i,
-                                (1,) if self.view == 'ground' else (0,))
+            layers = (1,) if self.view == 'ground' else (0,)
+            image = map_picture(self.workspace, i, layers)
+            motion = map_motion(self.workspace, i, layers)
         label = QLabel()
-        label.setPixmap(QPixmap.fromImage(image.scaled(image.size() * ZOOM)))
+
+        def show(image):
+            label.setPixmap(QPixmap.fromImage(
+                image.scaled(image.size() * ZOOM)))
+
+        show(image)
+        if motion:
+            animate(label, motion, show)
         label.setStyleSheet('background: #202020')
         label.setFixedSize(image.size() * ZOOM)
         return label
