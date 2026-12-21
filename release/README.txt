@@ -15,6 +15,10 @@ Chương trình KHÔNG kèm ROM hay dữ liệu game.
 Nút chơi thử cần giả lập mGBA (https://mgba.io/downloads.html, bản portable
 cho Windows): giải nén vào thirdparty\mGBA\ đặt cạnh file exe.
 
+Nút "Xem cảnh này" cần lõi mGBA libretro (mgba_libretro.dll, tại
+https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zip):
+đặt file dll cạnh file exe.
+
 Windows có thể cảnh báo "unrecognized app" vì file không được ký số.
 
 English
@@ -30,6 +34,10 @@ No ROM or game data is included.
 
 Play test needs mGBA (https://mgba.io/downloads.html, the Windows portable
 build) unpacked in thirdparty\mGBA\ next to the exe.
+
+"Preview this scene" needs the mGBA libretro core (mgba_libretro.dll, from
+https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zip):
+put the dll next to the exe.
 
 Windows may warn about an unrecognized app: the file is not signed.
 

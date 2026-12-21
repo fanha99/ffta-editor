@@ -308,6 +308,15 @@ class GameScenes:
             about.append(tr('scene_battle', ', '.join(self.shipped.called[e])))
         column.addWidget(_note('\n'.join(about) or tr('scene_no_event')))
 
+        if events:
+            watch = QPushButton(tr('preview_scene'))
+            watch.setToolTip(tr('preview_help'))
+            watch.clicked.connect(
+                lambda *_: QTimer.singleShot(
+                    0, lambda: window.watch(events[0])))
+            window.editors['preview'] = watch
+            column.addWidget(watch, 0, Qt.AlignLeft)
+
         lines = self.lines_of[key]
         shown = QListWidget()
         for line in lines:

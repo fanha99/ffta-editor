@@ -87,7 +87,7 @@ def new_step(op, actor, text=''):
         'place': {'actor': actor, 'x': 8, 'y': 8, 'facing': 0,
                   'mode': '0/2', 'height': 0},
         'walk': {'actor': actor, 'x': 8, 'y': 8, 'facing': 0, 'route': 0,
-                 'speed': 256},
+                 'speed': 1},
         'remove': {'actor': actor}, 'look': {'actor': actor, 'other': actor},
         'camera': {'actor': actor, 'mode': 0, 'amount': 2},
         'wait': {'frames': 30}, 'music': {'song': 'default'},

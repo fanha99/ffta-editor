@@ -100,7 +100,7 @@ Walked by extent, all 207 non-empty extents decode: 34,395 instructions.
 |---|---|
 | `message` | message id, see the bank rule |
 | `speaker` | actor id; ids 2..0x80 with no live actor use `g_table_085273D8[speaker]` |
-| `offsets` | bubble position: `x = -(offsets & 7)`, `y = -((offsets >> 3) & 7)` |
+| `offsets` | box corner, see [movement and dialogue boxes](#movement-and-dialogue-boxes) |
 
 Bank rule (`func_08009A24`, `func_08009A90`):
 
@@ -150,6 +150,65 @@ For a scene that starts a battle (booted):
   them first (the workspace build does this for a `scenes/*.json` scene).
 - No opcode gives an item. A mission's reward does.
 
+### Playing one scene
+
+`ffta/scene/preview.py` makes an image whose New Game plays one scene; the
+editor's **Preview this scene** button (Scenes, Scenes in the game) runs it in a
+window of its own (`ffta/ui/player.py`, mGBA core, no sound).
+
+```sh
+python -m ffta.scene.preview EVENT out.gba
+```
+
+- Event 1's directory entry is pointed at the scene.
+- A script that does not start with `setmap` gets a battle (its own
+  `set_battle`, else its group's nearest), that map and units, and the clan
+  members it names on the deployment tiles.
+- Not reproduced: story flags, where units stood mid-battle. Some shipped
+  scenes therefore stand still after a few lines.
+- All 233 shipped events boot with something drawn (130 is empty, 135 only a
+  spawn); not compared with the game played up to them.
+
+### Movement and dialogue boxes
+
+Booted in a replaced opening with Marche (actor 2).
+
+**Position.** `walk_to`, `slide_to` and `teleport` take tiles; `walk_by`,
+`slide_by` and `move_by` take subunits, 32 a tile (`walk_by 2 64 0 ..` is two
+tiles). One tile of x goes down-right on screen, one of y down-left.
+
+**Facing** 0 is +y (front, down-left), 1 is -x (back, up-left), 2 is -y (back,
+up-right), 3 is +x (front, down-right).
+
+**Speed** is subunits a frame: 1, the shipped scripts' usual value, is a tile in
+32 frames; 64 crosses a tile in half a frame. Measured on `walk_to`, which
+holds the script until the actor arrives. Its `route` operand: 0 and 1 both
+walk, difference not seen.
+
+**Gestures.** `animate a n mode` and `set_animation a n mode` draw sprite action
+`2 * n`, plus 1 when the actor faces 1 or 2 (seen: 8 raises an arm, from either
+side). `n` is the `action` of `spritewrite export` halved, so what a number
+shows depends on the sprite set; set 112 and 117 clones have only their donor's.
+`animate` waits for the animation, `set_animation` does not;
+`set_animation a 0 0` stands again. `mode` is not decoded.
+
+**At the same time.** `spawn @label` runs the code there beside the script, up
+to its `end`; `wait_all` waits for it.
+
+**Box corner** (third operand of `message`):
+
+| value | box |
+|---|---|
+| 128 (also 0, 64) | top left |
+| 130 | top right |
+| 144 | bottom left |
+| 146 | bottom right |
+| 164 | top right; not told apart from 130 |
+
+These and 0, 64 drew correctly; 7, 56, 63, 132 and 160 tear the box apart. The
+shipped scripts use only 128, 130, 144, 146 and 164. The corner does not follow
+the speaker. `message_centered` draws text without a box, `notice` a titled box.
+
 ### Jumps and labels
 
 `0x19` (jump), `0x00`/`0x01` (spawn) and `0x64`..`0x6A`, `0x6C`..`0x71`
@@ -163,7 +222,7 @@ load) or the game freezes. The rebuild pads with `0xFF`.
 ### The 114 opcodes
 
 The names `scriptasm` writes.
-Evidence: **screen** (21) seen in the emulator; **handler** (90) read from the
+Evidence: **screen** (33) seen in the emulator; **handler** (78) read from the
 handler; **unclear** (3) handler read, purpose unknown. Operand types: `nib` is
 two 4-bit values written `x/y`; `keep` is a byte where 0xFF means unchanged;
 label operands are `i16`.
@@ -171,10 +230,10 @@ label operands are `i16`.
 | op | name | operands | what it does | evidence |
 |---|---|---|---|---|
 | `00` | `spawn_as` | `u8 i16` | start a child script of this kind at the label | handler |
-| `01` | `spawn` | `i16` | start a child script (kind 128) at the label | handler |
+| `01` | `spawn` | `i16` | start a child script (kind 128) at the label | screen |
 | `02` | `end` |  | end this script | handler |
 | `03` | `wait_kind` | `u8` | wait for child scripts of one kind (255 any) | handler |
-| `04` | `wait_all` |  | wait for every child script | handler |
+| `04` | `wait_all` |  | wait for every child script | screen |
 | `05` | `stop_children` |  | release all 16 child script slots | handler |
 | `06` | `brightness` | `u8 u8 u8` | brightness task: mode, frames, level; waits | handler |
 | `07` | `fade_default` |  | run screen transition 15 and wait | handler |
@@ -187,8 +246,8 @@ label operands are `i16`.
 | `0E` | `show_bg01` | `u8` | set or clear display bits for BG0 and BG1 | handler |
 | `0F` | `message` | `u8 u8 u8` | dialogue: text, speaker, flags | screen |
 | `10` | `auto_advance` | `u16` | frames after which the next message turns itself; needs story flag 594 | screen |
-| `11` | `message_centered` | `u8` | centred message | handler |
-| `12` | `notice` | `u8` | notice box | handler |
+| `11` | `message_centered` | `u8` | centred message | screen |
+| `12` | `notice` | `u8` | notice box | screen |
 | `13` | `to_title` |  | return to the title screen (end of game) | screen |
 | `14` | `await_signal` | `u8` | wait for a completion nothing here starts; unused | handler |
 | `15` | `wait` | `u8` | wait frames | screen |
@@ -207,19 +266,19 @@ label operands are `i16`.
 | `22` | `remove_actor` | `u8` | destroy an actor (0: all, 255: the marked unit), then wait | handler |
 | `23` | `show` | `u8` | clear the actor's hidden bit | screen |
 | `24` | `hide` | `u8` | set the actor's hidden bit | screen |
-| `25` | `facing` | `u8 u8 u8` | turn with animation; waits | handler |
+| `25` | `facing` | `u8 u8 u8` | turn with animation; waits | screen |
 | `26` | `lookat` | `u8 u8` | turn the first actor towards the second; waits | handler |
-| `27` | `animate` | `u8 u16 u8` | actor, animation, mode; waits | handler |
+| `27` | `animate` | `u8 u16 u8` | actor, animation, mode; waits | screen |
 | `28` | `refresh` | `u8` | redraw the actor from its unit's facing | handler |
 | `29` | `set_facing` | `u8 u8` | write the facing byte, no redraw | handler |
 | `2A` | `restore` | `u8` | current HP and MP back to maximum | handler |
 | `2B` | `actor_palette` | `u8 u8 u8 u8` | tint an actor for a number of frames | screen |
 | `2C` | `actor_palette_set` | `u8 u8 u8` | the same without an end: actor, keep, delay | screen |
 | `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP; n 47 keeps it on the deploy screen | handler |
-| `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | handler |
-| `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | handler |
+| `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | screen |
+| `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | screen |
 | `30` | `actor_flags` | `u8 u8 u8` | actor, group, value: bits of actor +0x30; nothing visible on a standing actor | unclear |
-| `31` | `set_animation` | `u8 u16 u8` | change animation without waiting | handler |
+| `31` | `set_animation` | `u8 u16 u8` | change animation without waiting | screen |
 | `32` | `reset_palette` | `u8` | restore the actor's own palette | handler |
 | `33` | `spawn_actor` | `u8 u8 u8 u8 u8 u8 u8 u8` | type, unit, three tiles: first free one | handler |
 | `34` | `select_unit` | `u8 u8` | save a unit into selection slot 0..2; 254, 255 pick a clan unit and mark it | handler |
@@ -227,12 +286,12 @@ label operands are `i16`.
 | `36` | `recruit` | `u8` | offer a story character a place in the clan | handler |
 | `37` | `mark_unit` | `u8` | set bit 0x100 of unit +0x28 | handler |
 | `38` | `change_height` | `u8 u16 u8 u16` | raise or lower an actor over time; waits | handler |
-| `39` | `slide_by` | `u8 i16 i16 u8 u16` | actor, dx, dy, mode, speed; waits | handler |
+| `39` | `slide_by` | `u8 i16 i16 u8 u16` | actor, dx, dy, mode, speed; waits | screen |
 | `3A` | `slide_to` | `u8 i8 i8 u8 u16` | the same towards a tile; waits | handler |
 | `3B` | `nop8` | `u8 u8 u8 u8 u8 u8 u8` | does nothing; unused | handler |
 | `3C` | `nop6` | `u8 u8 u8 u8 u8` | does nothing; unused | handler |
-| `3D` | `walk_by` | `u8 i16 i16 u8 u8 u16` | actor, dx, dy, facing, route, speed; waits | handler |
-| `3E` | `walk_to` | `u8 u8 u8 u8 u8 u16` | actor, x, y, facing, route, speed; waits | handler |
+| `3D` | `walk_by` | `u8 i16 i16 u8 u8 u16` | actor, dx, dy, facing, route, speed; waits | screen |
+| `3E` | `walk_to` | `u8 u8 u8 u8 u8 u16` | actor, x, y, facing, route, speed; waits | screen |
 | `3F` | `path_line` | `nib nib u8` | straight path x/y to x/y into a path slot | handler |
 | `40` | `path_line_from` | `u8 nib u8` | the same from the actor's tile | handler |
 | `41` | `path_walk` | `u8 u8 u8` | actor walks a cached path; waits | handler |

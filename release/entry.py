@@ -36,6 +36,9 @@ def self_check(rom):
 
 
 def main(argv):
+    if argv[:1] == ['--play-scene']:
+        from ffta.ui.player import main as player
+        return player(argv[1:])
     if argv[:1] != ['--self-check']:
         from ffta.ui.app import main as window
         return window(argv)

@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-20. **You can rewrite the game, add a map, and add a battle
+Last updated 2026-12-21. **You can rewrite the game, add a map, and add a battle
 mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. On hardware only a
 new title song has been run (a real NDS); nothing past about 30,000 frames; no campaign-length playthrough.
 
@@ -14,6 +14,8 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Maps in Tiled | a map folder to `.tmx` and back, tiles pasted from other maps, what hides units as rectangles, heights and flags as diamonds (round trip of all 162; opened and saved by Tiled; not booted) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
 | Dialogue | read and write, any length (booted); also shop, pub, law and item text in 27 banks outside the archives (shop greeting booted) | `dialogue.py`, `dlgarc.py`, `textbanks.py` | [text](formats/text.md) |
 | Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
+| Scene movement and dialogue boxes | walk, face, gestures, two actors at once, box corner (booted); `lookat`, `change_height` and paths not confirmed | `scriptasm.py` | [scripts](formats/scripts.md#movement-and-dialogue-boxes) |
+| Scene preview in the editor | a button plays a shipped or new scene in a window, no export or emulator to open; off screen: a new scene with a walk and a line, the school yard; no sound, mid-story scenes approximated; not tried in the `.exe` | `preview.py`, `player.py` | [scripts](formats/scripts.md#playing-one-scene) |
 | Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
 | Other battle endings | survive N turns, defeat one unit (or bring its HP down), protect a unit (booted) | `endings.py`, `newbattle.py` | [battles](formats/battles.md#other-endings) |
@@ -44,7 +46,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle) | `spells.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures, a clone with every pose, or a frame sheet with any picture size up to 24 tiles (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
-| Test scene | New Game opens a new map with two new characters talking (booted) | `demo/make.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
+| Test scene | New Game opens a new map with two new characters talking (booted); also as a `.fftamod` (seen in the preview) | `demo/make.py`, `demo/make_mod.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
 | Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one); a new title song and WAV instrument heard on a real NDS; 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
 | Save file | read, edit, create; set places, flags, finished missions, jump to a story mission (pub offer booted) | `savefile.py` | [save](formats/save.md) |
 
@@ -57,7 +59,7 @@ Roughly by how much each blocks a campaign.
 | Quest boot check | `quest --boot` and `fftamod --boot` fail at "the first half ends where the game can save", also with the direct build; cause not looked into | [scripts](formats/scripts.md#adding-a-scene) |
 | New records, further | new jobs for the player's clan (need new code, out of scope for now), longer learn lists, more than 12 items and shops selling new items (read in the code, not written); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; a workspace on it is refused; the mod report does not say which changed bytes no sheet explains | [game data](formats/game-data.md#reading-a-modded-image) |
-| Modding app | drawing tiles, scenes without a battle, dialogue preview in the window; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
+| Modding app | drawing tiles, scenes without a battle; the Scenes page has no facing-only, gesture, parallel or box-corner step; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |

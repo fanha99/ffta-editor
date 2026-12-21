@@ -21,6 +21,7 @@ python tests/test.py all [--boot]
 | `core` | `selftest.py`: the write side (build, dialogue, scripts, encounters) |
 | `text`, `scripts` | text codec and script assembler round trips |
 | `labels` | a mid-script insertion, booted with `--boot` |
+| `preview` | the image that plays one scene; with `--boot`, three scenes on screen (1 min) |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
 | `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |

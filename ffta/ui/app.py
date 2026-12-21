@@ -5,6 +5,7 @@ import io
 import os
 import re
 import subprocess
+import sys
 
 from PySide6.QtCore import QSettings, QSize, Qt, QThread, QUrl, Signal
 from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
@@ -23,6 +24,8 @@ from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
 from ffta.gamedata import names
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
+from ffta.scene import preview
+from ffta.ui import player
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
 from ffta.ui.data import FILES, GROWS, Table, users
@@ -541,6 +544,31 @@ class Window(QMainWindow):
         def then(command):
             subprocess.Popen(command, cwd=os.path.dirname(command[-1]))
         self.run(build, then)
+
+    def watch(self, scene):
+        """Play one scene in a window of its own; `scene` is an event number
+        or a new scene's name."""
+        core = player.core_path()
+        if not os.path.isfile(core):
+            self.fail(self.tr_('preview_no_core', core))
+            return
+
+        def build():
+            image = preview.workspace_image(self.ws, scene)
+            path = self.ws.at('build/preview.gba')
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(image)
+            return path
+
+        def then(path):
+            program = [sys.executable, '--play-scene'] \
+                if getattr(sys, 'frozen', False) \
+                else [sys.executable, '-m', 'ffta.ui.player']
+            subprocess.Popen(
+                program + [os.path.abspath(path), '--language', self.language],
+                cwd=workspace.ROOT)
+        self.run(build, then, 'preview_building')
 
     def tell(self, text):
         QMessageBox.information(self, 'FFTA Editor', text)

@@ -45,7 +45,9 @@ clicking the map, and choose how the battle ends. **Laws**, **Law calendar** and
 each law forbids and its penalty, the seven 20-day calendars and the four
 penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
 lines of dialogue and characters placed and moved, as a list of steps; a battle
-takes one under “Opening scene”. **AI** edits the rule each effect is judged by. **World map**
+takes one under “Opening scene”. **Preview this scene** (*Xem cảnh này*), there and on
+**Scenes in the game**, plays it in a window ([limits](formats/scripts.md#playing-one-scene);
+it needs the mGBA core, `thirdparty/README.md`). **AI** edits the rule each effect is judged by. **World map**
 (*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map
 or makes one from a picture, and paints heights and terrain flags. **Screens**, **World map pictures**,
 **Unit sprites**, **Spell tiles** and **Songs** each show their files and replace one with a file
@@ -248,6 +250,7 @@ python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom
 
 ```sh
 python demo/make.py build/demo/demo.gba               # or .bps
+python demo/make_mod.py                               # the same scene as a .fftamod
 python demo/quest.py build/quest/quest.ips            # a two-part quest, see its docstring
 python demo/quest_mod.py                              # the same quest as a .fftamod
 ```

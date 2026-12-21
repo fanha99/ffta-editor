@@ -132,6 +132,13 @@ class Core:
             raise SystemExit('mGBA cannot save its state')
         return buf.raw
 
+    def load_state(self, blob):
+        """Go back to where `state` was taken."""
+        self.lib.retro_unserialize.argtypes = [C.c_char_p, C.c_size_t]
+        self.lib.retro_unserialize.restype = C.c_bool
+        if not self.lib.retro_unserialize(blob, len(blob)):
+            raise SystemExit('mGBA cannot load its state')
+
     def rgb(self):
         width, height, pitch, data = self.picture
         out = bytearray()
