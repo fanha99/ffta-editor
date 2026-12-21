@@ -190,6 +190,7 @@ class MapsPage(mapsdata.Maps):
             heading += '   ● ' + tr('modified')
         column.addWidget(_heading(heading))
         self.battles_row(window, i, column)
+        self.scenes_row(window, i, column)
         self.sky_row(window, i, column)
 
         def button(row, key, call, name=None):
@@ -374,6 +375,42 @@ class MapsPage(mapsdata.Maps):
         row.addStretch()
         column.addLayout(row)
         column.addWidget(_note(tr('sky_help')))
+
+    def scenes_row(self, window, i, column):
+        """The scenes played on the map, the game's own and the new ones."""
+        tr = window.tr_
+        here = []               # (page, scene, label)
+        for name in ('scenes', 'game_scenes'):
+            table = window.tables[name]
+            table.tr_, table.window = tr, window
+            table.reload_if_changed()
+            here += [(name, key, table.label(key)) for key in table.on_map(i)]
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('scenes_here')))
+        if not here:
+            row.addWidget(QLabel(tr('none')))
+        else:
+            box = QComboBox()
+            box.setMinimumWidth(220)
+            box.setSizeAdjustPolicy(
+                QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            box.setMinimumContentsLength(40)
+            for name, key, label in here:
+                box.addItem(label, '%s %s' % (name, key))
+            window.editors['scenes_here'] = box
+            row.addWidget(box)
+            b = QPushButton(tr('open_battle'))
+
+            def go():
+                name, key = box.currentData().split(' ', 1)
+                window.search.clear()
+                window.show_table(name, key)
+
+            b.clicked.connect(lambda *_: go())
+            window.editors['open_scene'] = b
+            row.addWidget(b)
+        row.addStretch()
+        column.addLayout(row)
 
     def battles_row(self, window, i, column):
         tr = window.tr_

@@ -365,6 +365,7 @@ WORDS = {
                            'Chỉ bớt được quân thêm ở đây, từ quân cuối.'),
     'battles_here': ('Shipped battles here', 'Trận gốc trên map này'),
     'open_battle': ('Open', 'Mở'),
+    'scenes_here': ('Scenes here', 'Cảnh dùng map này'),
     'sky_day': ('Sky by day', 'Trời ban ngày'),
     'sky_night': ('by night', 'ban đêm'),
     'sky_help': ('One of the game\'s 32 gradients, seen behind the map.',

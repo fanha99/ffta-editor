@@ -249,6 +249,11 @@ class GameScenes:
                     out.append(m)
         return out
 
+    def on_map(self, map_id):
+        """The scripts that are played on map `map_id`."""
+        self.reload_if_changed()
+        return [k for k in self.ids() if map_id in self.maps(k)]
+
     def message(self, key, line):
         """(Dialogue key, speaker) of a `message` line, else None."""
         words = line.split()

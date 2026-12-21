@@ -632,6 +632,13 @@ def shipped_page(qt, window, ws, errors):
     window.editors['open_battle'].click()
     t.check('a map leads to the battles on it',
             window.table is page and window.current == 30)
+    window.show_table('maps', 31)
+    box = window.editors['scenes_here']
+    box.setCurrentIndex(box.findData('game_scenes 25:0'))
+    window.editors['open_scene'].click()
+    t.check('and to the scenes played on it',
+            window.table.name == 'game_scenes' and window.current == '25:0',
+            window.current)
     maps = window.tables['maps']
     window.show_table('maps', 1)
     sizes = []

@@ -68,6 +68,22 @@ class ScenePage(scenedata.Scenes):
         return [r for r in self.quests.spec.get('battles', [])
                 if r.get('event') == name]
 
+    def on_map(self, map_id):
+        """The new scenes that are played on map `map_id`: by a `map` step,
+        or as the map of the battle that opens with them."""
+        found = []
+        for key in self.ids():
+            steps = self.steps(key)
+            maps = [s['map'] for s in steps if s['op'] == 'map']
+            if not steps or steps[0]['op'] != 'map':
+                maps.append(scenedata.SCENE_MAP)
+            if scenedata.SCENE_MAP in maps:
+                maps += [r.get('encounter', {}).get('map')
+                         for r in self.users(self.files[key]['name'])]
+            if map_id in maps:
+                found.append(key)
+        return found
+
     def quests_with(self, was, now):
         """new_battles.json with scene `was` renamed to `now` (None: dropped),
         or None when no mission names it."""
