@@ -72,10 +72,20 @@ WORDS = {
     'game_scene_no_map': ('No map at this step.',
                           'Bước này không có bản đồ.'),
     'game_scene_help': (
-        'To read only. The map follows the steps in the order of the file, not '
-        'the branches; units the battle places itself are not drawn.',
-        'Chỉ để xem. Bản đồ đi theo các bước theo thứ tự trong file, không '
-        'theo nhánh rẽ; quân do trận đấu tự đặt thì không được vẽ.'),
+        '“✎ Edit” changes one step in a form; the text itself is edited on the '
+        'Dialogue page. Changes go to scripts.txt and dialogue.txt; “Undo” and '
+        '“Back to the original” take them back. The map follows the steps in the order of '
+        'the file, not the branches; units the battle places itself are not '
+        'drawn. A line of dialogue may be said in other scenes too.',
+        '“✎ Sửa” đổi một bước trong form; chữ của câu thoại thì sửa ở trang '
+        'Thoại. Sửa đổi được ghi vào scripts.txt và dialogue.txt; “Hoàn tác” '
+        'và “Trả về như gốc” để lấy lại. Bản đồ đi theo các bước theo thứ tự trong '
+        'file, không theo nhánh rẽ; quân do trận đấu tự đặt thì không được '
+        'vẽ. Một câu thoại có thể được cảnh khác dùng chung.'),
+    'message_number': ('Message', 'Câu số'),
+    'no_new_line': ('The dialogue of this scene takes no new line.',
+                    'Thoại của cảnh này không nhận thêm câu mới.'),
+    'no_message': ('there is no line %s', 'không có câu thoại %s'),
     'lines_config': ('Settings', 'Cài đặt'),
     'lines_story': ('Story scenes', 'Thoại cốt truyện'),
     'lines_battle': ('Generic battles', 'Thoại trận phụ'),
@@ -258,6 +268,21 @@ WORDS = {
     'add_step': ('Add below', 'Thêm bên dưới'),
     'step_up': ('Up', 'Lên'), 'step_down': ('Down', 'Xuống'),
     'step_drop': ('Remove', 'Bỏ'),
+    'edit_step_button': ('✎ Edit', '✎ Sửa'),
+    'edit_step': ('Edit a step of scene %s', 'Sửa một bước của cảnh %s'),
+    'new_step': ('Add a step to scene %s', 'Thêm một bước vào cảnh %s'),
+    'command': ('Command', 'Lệnh'),
+    'label_name': ('Label name', 'Tên nhãn'),
+    'no_operands': ('This command has nothing to fill in.',
+                    'Lệnh này không có gì phải điền.'),
+    'keep': ('keep', 'giữ nguyên'),
+    'cancel': ('Cancel', 'Hủy'),
+    'make_line': ('New line of dialogue', 'Tạo câu thoại mới'),
+    'edit_text': ('Save and edit the text…', 'Lưu và sửa chữ…'),
+    'actor_all': ('0 · everyone / nobody', '0 · tất cả / không ai'),
+    'actor_marked': ('255 · the marked unit', '255 · unit được đánh dấu'),
+    'script_changed': ('the script changed meanwhile; open the form again',
+                       'kịch bản đã đổi trong lúc đó; mở lại form'),
     'step_say': ('A line of dialogue', 'Lời thoại'),
     'step_place': ('Put a character on the map', 'Đặt nhân vật lên bản đồ'),
     'step_walk': ('Walk to a tile', 'Đi tới một ô'),

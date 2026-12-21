@@ -27,7 +27,8 @@ except ModuleNotFoundError:
     sys.exit(0)
 
 from ffta.scene import scriptasm
-from ffta.ui import app, data, i18n, pages, scenedata
+from ffta.ui import app, commands, data, i18n, pages, scenedata
+from ffta.ui.gamescenes import Context
 
 
 HERE = 'ui'             # this run's folder under build/test
@@ -1170,13 +1171,13 @@ def dialogue_groups(qt, window, ws, errors):
 
 
 def game_scenes(qt, window, ws, errors):
-    """The scenes the game ships with, to read."""
+    """The scenes the game ships with, read and edited."""
     window.show_table('game_scenes', '2:1')
     scenes = window.tables['game_scenes']
     t.check('the scripts of the game are listed', len(scenes.ids()) > 150,
             len(scenes.ids()))
     t.check('a scene shows its steps and its map',
-            window.editors['steps'].count() > 5 and 'map_view'
+            window.editors['steps'].rowCount() > 5 and 'map_view'
             in window.editors)
     line = window.editors['edit_line'].text()
     window.editors['edit_line'].click()
@@ -1193,6 +1194,172 @@ def game_scenes(qt, window, ws, errors):
                 window.tables, 0, special, 6))
     t.check('and moves where it stands', len(faces[0].frames) > 1
             and faces[0].index(0) != faces[0].index(faces[0].frames[0][1]))
+    t.check('nothing is edited by looking', not ws.status()['modified'],
+            ws.status())
+    edit_game_scene(qt, window, ws)
+
+
+def forms_keep_lines(window, scenes):
+    """Every command's form writes back the line it was opened with."""
+    seen, differ = {}, []
+    for key in scenes.ids():
+        for n, line in enumerate(scenes.lines_of[key]):
+            command = commands.split_line(line)[0]
+            if command and (key == '2:1' or command not in seen):
+                seen[command] = key
+                context = Context(scenes, window, key, n, False)
+                form = commands.CommandDialog(window, context, line,
+                                              context.apply, '')
+                if form.text() != line:
+                    differ.append((key, line, form.text()))
+                form.deleteLater()
+    t.check('a form left alone gives its line back',
+            len(seen) > 100 and not differ, (len(seen), differ[:3]))
+    context = Context(scenes, window, '2:1', 0, True)
+    bad = []
+    for command in context.offered:
+        line = 'message 0 2 128'
+        form = commands.CommandDialog(window, context, line, context.apply, '')
+        form.command.setCurrentIndex(form.command.findData(command))
+        text = form.text()
+        kinds = [k for _, k in commands.COMMANDS[command][3]]
+        if command != commands.LABEL and 'label' not in kinds:
+            try:
+                scriptasm.loads(text, scenes.lens)
+            except (scriptasm.AsmError, ValueError) as e:
+                bad.append((text, str(e)))
+        form.deleteLater()
+    t.check('every command starts with a line that assembles', not bad,
+            bad[:3])
+
+
+def edit_game_scene(qt, window, ws):
+    """Change, add, move and remove lines of a shipped scene, then undo."""
+    window.show_table('game_scenes', '2:1')
+    qt.processEvents()
+    scenes = window.tables['game_scenes']
+    said = window.tables['dialogue']
+    forms_keep_lines(window, scenes)
+    first = list(scenes.lines_of['2:1'])
+    keys = len(said.ids())
+    before = window.undo.index()
+    shipped = ws.build()[0].result()
+
+    def select(n):
+        window.editors['steps'].selectRow(n)
+        qt.processEvents()
+
+    def lines():
+        return scenes.lines_of['2:1']
+
+    def press(name):
+        window.editors[name].click()
+        qt.processEvents()
+
+    def open_form(n):
+        window.editors['steps'].cellWidget(n, 1).click()
+        qt.processEvents()
+        return window.editors['dialog']
+
+    def add_form():
+        press('add_step')
+        return window.editors['dialog']
+
+    def choose(picker, value):
+        picker.setCurrentIndex(picker.findData(value))
+        qt.processEvents()
+
+    def ok(form):
+        form.accept()
+        qt.processEvents()
+
+    n = next(n for n, x in enumerate(first) if x.startswith('message '))
+    form = open_form(n)
+    words = first[n].split()
+    speaker = form.widget(1)
+    other = next(i for i in window.tables['specials'].ids()
+                 if i > 2 and i != int(words[2]))
+    choose(speaker, other)
+    ok(form)
+    t.check('the speaker is chosen in the form of a line',
+            lines()[n] == 'message %s %d %s' % (words[1], other, words[3])
+            and not said.changed(scenes.message('2:1', first[n])[0]),
+            lines()[n])
+
+    form = add_form()
+    t.check('a new step offers a list of commands',
+            form.command.count() == len(commands.COMMANDS))
+    message = form.widget(0)
+    message.add.click()
+    qt.processEvents()
+    t.check('making a line stores nothing before OK', len(lines()) == len(first)
+            and len(said.ids()) == keys)
+    ok(form)
+    new = scenes.message('2:1', lines()[n + 1])[0]
+    t.check('a line of dialogue is added', len(lines()) == len(first) + 1
+            and len(said.ids()) == keys + 1 and said.has(new)
+            and scenes.changed('2:1'), (lines()[n + 1], new))
+    select(n + 1)
+    press('step_up')
+    t.check('a step moves', lines()[n].startswith('message ')
+            and scenes.message('2:1', lines()[n])[0] == new, lines()[n])
+
+    select(n)
+    form = add_form()
+    choose(form.command, 'wait')
+    form.widget(0).setValue(45)
+    ok(form)
+    at = window.editors['steps'].currentRow()
+    t.check('a command is chosen and filled in', lines()[at] == 'wait 45',
+            lines()[at])
+    edited = ws.build()[0].result()
+    t.check('the edited scene builds', edited != shipped)
+    press('step_drop')
+    t.check('a step is removed', 'wait 45' not in lines())
+
+    form = add_form()
+    choose(form.command, 'walk_to')
+    form.view.clicked.emit(3, 4)
+    qt.processEvents()
+    t.check('a click on the map of a form picks the tile',
+            form.text().split()[2:4] == ['3', '4'], form.text())
+    kept = list(lines())
+    form.reject()
+    qt.processEvents()
+    t.check('cancel changes nothing', lines() == kept)
+
+    form = add_form()
+    choose(form.command, commands.LABEL)
+    form.widget(0).setText('no good')
+    ok(form)
+    t.check('a line that does not assemble is refused',
+            lines() == kept and form.isVisible() and form.error.text(),
+            form.error.text())
+    form.reject()
+    qt.processEvents()
+
+    window.undo.setIndex(before)
+    qt.processEvents()
+    t.check('undo gives the scene and its lines back', lines() == first
+            and len(said.ids()) == keys
+            and not ws.status()['modified'], ws.status())
+    window.undo.setIndex(window.undo.count())
+    qt.processEvents()
+    t.check('redo makes them again', said.has(new) and scenes.changed('2:1'))
+    window.show_table('game_scenes', '2:1')
+    qt.processEvents()
+    open_form(n).widget(0).edit.click()
+    qt.processEvents()
+    t.check('the form leads to the text of its line',
+            window.table.name == 'dialogue' and window.current == new,
+            window.current)
+    window.show_table('game_scenes', '2:1')
+    window.restore_row()
+    qt.processEvents()
+    t.check('“back to the original” restores the script', lines() == first
+            and not scenes.changed('2:1'))
+    window.undo.setIndex(before)
+    qt.processEvents()
 
 
 PARTS = {

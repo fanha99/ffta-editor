@@ -32,6 +32,7 @@ ROM gốc không bao giờ bị ghi đè.
 - Nhiệm vụ: thêm trận đánh và nhiệm vụ phái quân mới, cảnh mở màn, cách thắng.
 - Trận đánh có sẵn, luật, lịch luật, án phạt, AI.
 - Job, kỹ năng, vật phẩm, unit đặc biệt, tên thành viên clan.
+- Kịch bản cảnh có sẵn trong game: sửa từng dòng bằng form (chọn lệnh, nhân vật, câu thoại), thêm, chuyển, bỏ; chữ thoại sửa ở trang Thoại.
 - Lời thoại, chân dung, hình màn hình, sprite, hiệu ứng phép, nhạc.
 - Bản đồ: chép hoặc tạo từ ảnh, tô địa hình, mở bằng Tiled. Địa điểm trên bản
   đồ thế giới.
@@ -80,6 +81,7 @@ Your ROM is never written to.
 - Missions: new battles and dispatches, opening scenes, how a battle is won.
 - Shipped battles, laws, the law calendar, penalties, AI rules.
 - Jobs, abilities, items, special units, names of clan members.
+- The game's own scenes: edit each step in a form (command, characters and line picked from lists), add, move and remove steps; the text is edited on the Dialogue page.
 - Dialogue, portraits, screens, unit sprites, spell graphics, songs.
 - Maps: copy one or make one from a picture, paint terrain, open it in Tiled.
   Places on the world map.

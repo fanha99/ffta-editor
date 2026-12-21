@@ -67,11 +67,6 @@ class Dialogue:
         original = os.path.join(workspace.original, 'dialogue.txt')
         self.original = {k: {'text': v}
                          for k, v in self._read(original)[1].items()}
-        # {kind: {bank: [keys]}}, as the list groups them
-        self.groups = {}
-        for k in self.original:
-            kind, bank = self.group_of(k)
-            self.groups.setdefault(kind, {}).setdefault(bank, []).append(k)
         self.load()
 
     @staticmethod
@@ -109,6 +104,14 @@ class Dialogue:
             self.lines, self.texts, self.where = self._read(self.path)
         self.rows = {k for k, v in self.texts.items()
                      if v != self.original.get(k, {}).get('text')}
+        self._group()
+
+    def _group(self):
+        # {kind: {bank: [keys]}}, as the list groups them
+        self.groups = {}
+        for k in self.ids():
+            kind, bank = self.group_of(k)
+            self.groups.setdefault(kind, {}).setdefault(bank, []).append(k)
 
     def reload_if_changed(self):
         if self._stamp() == self.stamp:
@@ -117,7 +120,42 @@ class Dialogue:
         return True
 
     def ids(self):
-        return list(self.original)
+        """The game's messages, then the ones added to it."""
+        return list(self.original) + [k for k in self.texts
+                                      if k not in self.original]
+
+    def has(self, i):
+        return i in self.original or i in self.texts
+
+    def put(self, i, text):
+        """Store a line, adding it if there is none; None takes an added line
+        away."""
+        self.reload_if_changed()
+        if self.has(i) and text is not None:
+            self.set(i, 'text', text)
+            return
+        if i in self.original or (text is None and i not in self.where):
+            return
+        lines = list(self.lines)
+        if text is None:
+            n = self.where[i]
+            del lines[n - 1:n + 2]      # header, text, the blank after it
+        else:
+            self.check('text', text)
+            while lines and not lines[-1].rstrip('\r'):
+                lines.pop()
+            kind, bank = self.group_of(i)
+            lines += ['', '[%s %d:%s flags=%02X comp=0]'
+                      % (kind, bank, i.rsplit(':', 1)[1], dialogue.TEXT_FLAGS),
+                      text, '', '']
+        self._store(lines)
+        self.load()
+
+    def _store(self, lines):
+        temp = self.path + '.tmp'
+        with open(temp, 'w', encoding='utf-8', newline='') as f:
+            f.write('\n'.join(lines))
+        os.replace(temp, self.path)
 
     def get(self, i, column='text'):
         if i in self.texts:
@@ -141,16 +179,13 @@ class Dialogue:
         self.reload_if_changed()
         if text == self.get(i):
             return
-        if text != self.original[i]['text']:
+        if text != self.original.get(i, {}).get('text'):
             self.check(column, text)
         if i not in self.where:
             raise ValueError('%s is not in dialogue.txt' % i)
         n = self.where[i]
         self.lines[n] = text + ('\r' if self.lines[n].endswith('\r') else '')
-        temp = self.path + '.tmp'
-        with open(temp, 'w', encoding='utf-8', newline='') as f:
-            f.write('\n'.join(self.lines))
-        os.replace(temp, self.path)
+        self._store(self.lines)
         self.texts[i] = text
         self.rows.discard(i)
         if self.changed(i):
@@ -185,10 +220,11 @@ class Dialogue:
         column.addWidget(_note(tr('text_help')))
         if i.startswith('config '):
             column.addWidget(_note(tr('text_fixed')))
-        column.addWidget(QLabel(tr('original')))
-        shown = QPlainTextEdit(split(self.original[i]['text'])[0])
-        shown.setReadOnly(True)
-        column.addWidget(shown, 1)
+        if i in self.original:
+            column.addWidget(QLabel(tr('original')))
+            shown = QPlainTextEdit(split(self.original[i]['text'])[0])
+            shown.setReadOnly(True)
+            column.addWidget(shown, 1)
         return page
 
 

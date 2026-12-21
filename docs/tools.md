@@ -45,7 +45,10 @@ clicking the map, and choose how the battle ends. **Laws**, **Law calendar** and
 each law forbids and its penalty, the seven 20-day calendars and the four
 penalty tiers. **Scenes** (*Cảnh*) writes what is played before a new battle:
 lines of dialogue and characters placed and moved, as a list of steps; a battle
-takes one under “Opening scene”. **Preview this scene** (*Xem cảnh này*), there and on
+takes one under “Opening scene”. **Scenes in the game** (*Cảnh trong game*) edits the
+shipped scenes: each line has an Edit button opening its own form (the command
+from a list, a box per operand, characters by name, dialogue chosen by number
+and written on the Dialogue page); lines are added, moved and removed. **Preview this scene** (*Xem cảnh này*), there and on
 **Scenes in the game**, plays it in a window ([limits](formats/scripts.md#playing-one-scene);
 it needs the mGBA core, `thirdparty/README.md`). **AI** edits the rule each effect is judged by. **World map**
 (*Bản đồ thế giới*) edits places, towns and clans. **Maps** (*Bản đồ*) copies a shipped map

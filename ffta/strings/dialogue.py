@@ -294,6 +294,28 @@ def generic_extents(rom):
     return out
 
 
+def slot_count(rom, bank):
+    """How many messages story bank `bank` numbers; a new one takes the next
+    number.  None for a number that is no story bank."""
+    base = archive_base(rom)
+    tops = dlgarc.bank_offsets(rom, base)
+    if not 0 <= bank < len(tops) or bank == dlgarc.GENERIC:
+        return None
+    return struct.unpack_from('<H', rom, base - 0x08000000 + tops[bank])[0] // 2
+
+
+def added(rom, want):
+    """The keys of `want` that are new messages of a story bank.  A message
+    opcode names at most 0xF0 of them."""
+    out = []
+    for key in sorted(want):
+        if key[0] == 'story':
+            count = slot_count(rom, key[1])
+            if count is not None and count <= key[2] < 0xF0:
+                out.append(key)
+    return out
+
+
 def plan(rom, path, relocate='auto'):
     """What `apply` would do, without doing it.
 
@@ -348,6 +370,14 @@ def plan(rom, path, relocate='auto'):
         else:
             delta[(alias[e['bank']], e['index'])] = (
                 len(new) - extent[(e['bank'], e['index'])])
+    new_keys = added(rom, want)
+    for key in new_keys:
+        e = {'archive': 'story', 'bank': key[1], 'index': key[2],
+             'flags': TEXT_FLAGS, 'compressed': 0, 'used': 0}
+        new, _ = entry_bytes(e, want[key])
+        rep['edited'] += 1
+        story.append((e, new, False))
+        delta[(alias[key[1]], key[2])] = len(new)
     # a bank moves on its own: only the ones that must, unless told otherwise
     moving = {(e['archive'], e['bank']) for e, _, fits in banked
               if relocate == 'always' or (relocate == 'auto' and not fits)}
@@ -376,7 +406,7 @@ def plan(rom, path, relocate='auto'):
                  'relocation is off' % (len(new) - 2, e['used'])))
     known = {(e['archive'], e['bank'], e['index']) for e in editable(rom)}
     rep['refused'] += [(key, 'there is no such editable message')
-                       for key in sorted(set(want) - known)]
+                       for key in sorted(set(want) - known - set(new_keys))]
     rep['relocate'] = bool(rep['arc'])
     if move:
         rep['payload_grew'] = sum(delta.values())

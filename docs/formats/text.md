@@ -122,6 +122,10 @@ and relocated (`ffta/strings/dlgarc.py`, see [writing](writing.md)). Both have b
 seen on screen. A real bank has about 48 KB of room before its u16 offsets
 overflow.
 
+A story bank also takes new messages: an index from the bank's count up, without
+gaps, below `0xF0`, in `dialogue.txt` as any other block (booted: two added to
+the opening's bank). Bank 61 takes none.
+
 ### Format 1 is refused, not guessed
 
 `compact()` does not write format 1 (226 entries): our reader of

@@ -495,7 +495,7 @@ class Window(QMainWindow):
         text = re.search(r"'(\w+)', (\d+), (\d+)", item.text())
         if text and 'dialogue' in self.tables:
             key = '%s %s:%s' % text.groups()
-            if key in self.tables['dialogue'].original:
+            if self.tables['dialogue'].has(key):
                 self.search.clear()
                 self.show_table('dialogue', key)
                 return
@@ -596,8 +596,8 @@ class Window(QMainWindow):
         ids = self.table.ids()
         self.grouping.setVisible(name == 'jobs')
         if name == 'dialogue':
-            if row not in self.table.original:
-                row = self.line if self.line in self.table.original else ids[0]
+            if not self.table.has(row):
+                row = self.line if self.table.has(self.line) else ids[0]
             self.open_line(row)
         self.fill(name)
         self.adders.setVisible(name in ('quests', 'scenes') or name in GROWS)

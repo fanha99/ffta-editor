@@ -156,6 +156,8 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
     the rest are copied verbatim, except that bank 61's offsets follow the
     block.  Returns (block, report).
 
+    An entry slot past a story bank's last adds a message to it.
+
     `new_banks` is {bank_slot: [entry bytes]}: a bank of its own, appended, for
     a slot that shared another's.
 
@@ -208,6 +210,15 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
             continue
         sl, ent = entries(blob)
         report['entry_slots'] += len(sl)
+        # slots past the last are new messages, appended to the bank
+        added = sorted(e for e in want if e >= len(sl))
+        if added != list(range(len(sl), len(sl) + len(added))):
+            raise ValueError('new messages of the bank at +0x%X must be '
+                             'numbered from %d without gaps, not %s'
+                             % (off, len(sl), added))
+        for n, eslot in enumerate(added):
+            sl.append(len(blob) + n)        # a key no entry has; _pack_bank
+            ent[sl[eslot]] = b''            # puts it after the others
         for eslot in want:
             if not 0 <= eslot < len(sl):
                 raise ValueError('entry slot %d out of range 0..%d in the '

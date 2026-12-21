@@ -101,8 +101,7 @@ old place. It says where code changed, not what the change does.
 
 ## Not covered
 
-- Removing a unit, adding dialogue lines by hand, removing an asset from the
-  game.
+- Removing a unit, removing an asset from the game.
 - Item icons (read only).
 
 ## Git

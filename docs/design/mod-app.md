@@ -180,6 +180,15 @@ bước (thoại, đặt, đi, gỡ, quay mặt, camera, chờ, nhạc, lệnh s
 ô để đặt nhân vật; nhiệm vụ trận chọn cảnh mở màn. Lệnh lạ được giữ nguyên.
 Một trận có cảnh viết kiểu này đã boot và thắng được (`newbattle_test.py --boot`).
 
+Trang **Cảnh trong game** (`gamescenes.py`) sửa các khối trong `scripts.txt`: mỗi
+dòng có nút Sửa mở form của riêng dòng đó (`commands.py`: chọn lệnh trong danh
+sách, mỗi tham số một ô, nhân vật chọn theo tên, ô trên bản đồ bấm để chọn);
+thêm (cũng bằng form), chuyển, bỏ. Câu thoại chỉ chọn theo số, chữ sửa ở trang
+Thoại; câu mới được nối vào bank thoại của cảnh (`dialogue.txt`) với chữ giữ
+chỗ. Lệnh không dịch được bị từ chối; mỗi thay đổi là một bước hoàn
+tác; “Trả về như gốc” lấy lại kịch bản gốc (câu thoại đã thêm vẫn nằm trong
+`dialogue.txt`).
+
 Trang **AI** (`aidata.py`, `aipage.py`) ghi `ai/*.tsv`: luật của 92 hiệu ứng
 (chấm giống hiệu ứng nào, số ngẫu nhiên, trạng thái được xét). Chưa thấy bản sửa
 trong trận.
