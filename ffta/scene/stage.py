@@ -24,6 +24,7 @@ from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
 from ffta.scene import cards
 from ffta.scene import clipfx
+from ffta.scene import flyfx
 from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
@@ -400,6 +401,8 @@ class Stage:
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
         self.portal = None              # (`clip` 12 or 13, frame it shows)
+        self.flight = None              # `clip` 14, 15, 18: (actor, frame
+                                        # begun, from, to), on the screen
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -440,6 +443,10 @@ class Stage:
             k = self.frame - begin
             if k <= clipfx.SWAP:
                 actor.hidden = (k < clipfx.SWAP) == appear
+        if self.flight:
+            actor, begin = self.flight[:2]
+            if self.frame >= begin + flyfx.LENGTH:
+                self.flight, actor.hidden = None, False
         if self.portal:
             n, begin = self.portal
             if self.frame >= begin + len(portalfx.RADII[n]):
@@ -775,7 +782,11 @@ class Stage:
                         a[4]))
 
     def _op_place5(self, script, a):
-        self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2]))
+        """`place5 actor x/y facing shown` (func_08124480): a last byte of 0
+        leaves the unit hidden, until `show` or an effect."""
+        actor = Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2])
+        actor.hidden = not a[3] & 15
+        self._put(actor)
 
     def _op_spawn_actor(self, script, a):
         """A new actor on the first of three tiles that nobody stands on,
@@ -1323,6 +1334,8 @@ class Stage:
                 tick, song = made.songs[a[0]]
                 self.sounds.append((begin + tick, song))
             return
+        if a[0] in flyfx.CLIPS:
+            return self._fly(a[0])
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1337,6 +1350,21 @@ class Stage:
         if made:
             tick, song = made.song
             self.sounds.append((begin + tick, song))
+
+    def _fly(self, n):
+        """The unit the game's table names flies to where it stands."""
+        made = flyfx.of(self.data)
+        actor = made and self._actor(made.actors[n])
+        if not actor:
+            return
+        begin = self.frame + flyfx.LEAD
+        px, py = self.spot(actor)
+        x, y = made.points[n]
+        cx, cy = self.camera
+        self.flight = (actor, begin, (x - cx, y - cy - flyfx.RISE),
+                       (px - cx, py - cy))
+        tick, song = made.song
+        self.sounds.append((begin + tick, song))
 
     def _op_clip_wait(self, script, a):
         return self._job(script, 'clip_wait', CLIP.get(self.clip))

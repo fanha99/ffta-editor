@@ -31,6 +31,7 @@ from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
 from ffta.scene import clipfx
+from ffta.scene import flyfx
 from ffta.scene import portalfx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
@@ -343,6 +344,37 @@ class View:
             painter.drawImage(x + dx, y + dy, stageclip.shaded(image, table))
         painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
+    def flight(self, painter, stage):
+        """The picture of the unit that `clip 14`, `15` and `18` fly to its
+        place (ffta.scene.flyfx): the picture * eva + what is under it * evb,
+        in sixteenths."""
+        made = stage.flight and flyfx.of(self.data)
+        if not made:
+            return
+        actor, begin, start, end = stage.flight
+        k = stage.frame - begin
+        look = self.look(stage, actor)
+        if k < 0 or look is None:
+            return
+        x, y = made.place(start, end, k)
+        eva, evb = made.weights(k)
+        copy = {}
+        for image, dx, dy in self.pose(stage, actor, *look):
+            for j in range(image.height()):
+                for i in range(image.width()):
+                    colour = image.pixel(i, j)
+                    at = x + dx + i, y + dy + j
+                    if colour >> 24 and 0 <= at[0] < WIDTH \
+                            and 0 <= at[1] < HEIGHT:
+                        copy[at] = colour
+        screen = painter.device()
+        for (i, j), colour in copy.items():
+            under = screen.pixel(i, j)
+            painter.fillRect(i, j, 1, 1, QColor(*(
+                min(31, ((under >> at + 3 & 31) * evb
+                         + (colour >> at + 3 & 31) * eva) >> 4) << 3
+                for at in (16, 8, 0))))
+
     def draw(self, stage):
         """The screen as a QImage."""
         screen = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
@@ -414,6 +446,7 @@ class View:
             for y, (left, right) in made.window(stage.portal[0], k).items():
                 painter.drawImage(left, y, inside, left, y, right - left, 1)
         self.effect(painter, stage, cx, cy)
+        self.flight(painter, stage)
         painter.end()
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)

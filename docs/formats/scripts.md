@@ -245,6 +245,19 @@ Poses and paths:
   (going, coming; the first from the swap, the second from the start). Song 144
   (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
   instruction (seen on event 80: the loader and the copy take that long).
+- `clip` 14, 15 and 18: `0x0811C2E8` (effects 376, 377, 380), a unit flies to
+  its place. The unit is the second byte of its `0x083A8194` record (28, 29,
+  32). Its picture is copied to BG3 (`0x080DB00C`), which scrolls so that the
+  unit's position goes in a straight line of the screen from a point of the map
+  picture (s16 x, y at `0x083A6C18 + 4 * (effect - 0x178)`), 8 px higher, to
+  the unit's own, in 90 frames. BLDCNT `0x3748`, steps at `0x0894DD84`: eva 0
+  to 14 with evb 16 over 40 frames, held 90, to 16 and 0 over 40; the glide
+  starts after the first 40. Then BG3 goes off and the unit is shown. Sound
+  events `0x083A6C10` (song 489). The first step is 8 frames after the
+  instruction (measured). The routine takes 4 off the height of a unit with
+  job `0x51`; not ported.
+- `place5 a x/y facing shown` (`0x08122F8C`, `0x08124480`): a low nibble of
+  the last byte of 0 leaves the unit hidden, until `show` or an effect.
 - `clip` 12 and 13: `0x0811C018` (effects 374, 375), a round window (WIN0,
   circle at 120, 80 by `0x080D9F60`) that hides the map's layers inside it and
   shows BG2 and BG3: the map at the camera (`0x080D8384`) with every entry in
@@ -294,7 +307,7 @@ What the commands do to the picture:
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
 - `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,
-  13, 48 and 49: above.
+  13, 14, 15, 18, 48 and 49: above.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

@@ -72,12 +72,28 @@
    behind, so clipped by the props (`Actor.tile`). Event 25 after its
    `slide_by`: clip 13's frames 100% where the water's frame agrees.
 
+10. `clip` 14, 15 and 18 (a unit flies from a point of the map to its place;
+    12 uses, events 25, 40, 68 and others). One routine, `0x0811C2E8`, has C.
+    `ffta/scene/flyfx.py`, facts in docs/formats/scripts.md, data through
+    `engine/play` (no `EXPORT` raise). Verified against mGBA: event 25 clip 18
+    (game 3884+k = ours 2614+k) 100% at k 30, 60, 100, 150, 179; event 40
+    clip 15 (3125+k / 2764+k) 99.8% and event 68 clip 14 (800+k / 734+k) 97%,
+    the rest flames and crystal in another phase (seen). Suites `stage --boot`,
+    `spells`. Still measured: `flyfx.LEAD` (8). Job `0x51`'s 4 px not ported.
+    Found on the way: `place5` with a last byte of 0 hides the unit
+    (`0x08124480`); ours showed it.
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task
   `0x0811E934`, has C): it starts `0x080E2398` (selector `0x159`) then
   `0x080E9920`, the routine of Stop (`ffta/gfx/spells/stop.py`).
-- Then by use: `clip` 18, 22 (6 runs each), 3, 6..9, 37, 42 (4 each).
+  Looked at, not done: it also needs the caster's casting effect (`0x080E2398`
+  and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
+  only events 227..232 use it.
+- Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
+  and particles over a unit), 37..44 (`0x0811E1F8`, has C), 1..4
+  (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;

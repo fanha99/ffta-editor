@@ -16,6 +16,7 @@ from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
 from ffta.scene import clipfx
+from ffta.scene import flyfx
 from ffta.scene import portalfx
 from ffta.scene import romdata
 from ffta.scene import scriptasm
@@ -256,6 +257,19 @@ def main():
                     and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
                     for v in (False, True) for k in range(clipfx.LENGTH[v])))
 
+    for n, who in ((14, 28), (15, 29), (18, 32)):
+        s = scene(rom, 'place5 %d 3/4 1 0' % who, 'clip %d' % n, 'clip_wait',
+                  'show %d' % who, 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d flies unit %d to its place, which shows it' % (n, who),
+                s.over and ran(s, 'show')[0] == began + 179 and s.flight is None
+                and not s.actors[who].hidden
+                and s.sounds == [(began + flyfx.LEAD, 489)],
+                str((s.frame - began, s.sounds, s.flight)))
+    s = scene(rom, 'place5 2 3/4 1 0', 'place5 3 5/4 1 1', 'end')
+    t.check('place5 with a last byte of 0 leaves the unit hidden',
+            s.actors[2].hidden and not s.actors[3].hidden)
+
     for n, frames in ((12, 132), (13, 72)):
         s = scene(rom, 'clip %d' % n, 'clip_wait', 'end')
         began = ran(s, 'clip')[0]
@@ -361,6 +375,14 @@ def main():
                                     scene_shot.our_frame(rom, 25, 892))
         t.check('clip 12 opens the hole as the game does', got >= 0.999,
                 '%.2f%% of the pixels' % (100 * got))
+        # `clip 18` of event 25 (game 1270 later): the copy half way, and
+        # turning solid
+        for k in (60, 150):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 25, 3884 + k),
+                scene_shot.our_frame(rom, 25, 2614 + k))
+            t.check('clip 18 flies the unit as the game does, %d' % k,
+                    got >= 0.999, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
