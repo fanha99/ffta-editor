@@ -106,6 +106,16 @@
     (fixed, `stage.slid`); the game's action numbers are 4 an animation (16 is
     animation 4).
 
+13. `clip` 22 (a light turns over a unit's head; events 65, 93, 216, 220,
+    221). `ffta/scene/gleamfx.py`, facts in docs/formats/scripts.md, data
+    through `engine/play` (no `EXPORT` raise; an older `play.bin` draws
+    nothing). Verified on mGBA, event 93 (game = ours + 1238): k 33..58
+    99.1..99.2% (flames and one unit, there before); events 65 and 216 98.5%.
+    Not ported: the frame before the matrix is set (two stripes). Still
+    measured: `gleamfx.LEAD` (12). Found on the way, not done: in events 65 and
+    93 actor 22 holds a card from its `animate 22 7 0` on, which ours does not
+    draw. Suite `stage --boot`.
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task
@@ -114,8 +124,7 @@
   Looked at, not done: it also needs the caster's casting effect (`0x080E2398`
   and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
   only events 227..232 use it.
-- Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
-  and particles over a unit), 1..4 (`0x0811AF98`), 6..9, 19..21
+- Then by use: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
   (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
@@ -143,6 +152,8 @@ and "Running a script" name, and those of item 5.
   the frames it takes are measured (`clipfx.LEAD`) | the same
 - `0801174C`, `08011CD0` | dialogue box text, two lines at a time (`stagebox`) |
   earlier work, what was read is not recorded | `scene_shot` on boxes (design)
+- `080D4A28` | sets up the BG layer of `clip` 22's picture | not read in full:
+  what it gives was read from the game's registers and maps on mGBA | event 93
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA

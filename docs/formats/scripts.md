@@ -338,6 +338,19 @@ What the commands do to the picture:
   0..3 the facings). Both start 4 (40) and 0 (41) frames after the instruction
   (seen; 40 loads its objects first). The new pictures show 1 (40) or 2 (41) frames
   after the tick.
+- `clip` 22 (`0x0811CA70`, effect 384), the unit of its record (22). Loader
+  `0x083A6D04`: colours (BG row 6) and 69 tiles of 8bpp. About 12 frames on
+  (seen) the unit takes action 24, animation 6, with song 142; 20 frames later
+  BG2 (mode 1, affine) shows the model `0x088F104C` (`u16 flags, u16 steps
+  at`, cells of 8x12 tiles, byte values in the usual runs; steps `(cell,
+  frames)` 4, 4, 20), its point (32, 48) at the unit's position, x plus
+  `0x08149FA4[facing]` and y - 38, with song 415. For 28 frames the angle goes
+  0 to -128 (256ths of a circle) and the scale follows `u16[28]` at
+  `0x083A6D1C` (`0x55` to `0x100`). The blend sequence `0x0894DB48` (BLDCNT
+  `0x3B44`, eva 10, evb 16, then evb to 0) adds it over everything; the
+  palette script `0x08949F18` adds up to 6 to BG colours 1..95, on what `clip`
+  45 left there. 62 frames in all. Not ported: the frame the layer is on
+  before its matrix is set (two stripes).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

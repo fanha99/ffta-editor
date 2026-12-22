@@ -18,6 +18,7 @@ from ffta.scene import cards
 from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import romdata
@@ -330,6 +331,22 @@ def main():
                 and all(a.bursts(k, 120, 100) == b.bursts(k, 120, 100)
                         for k in range(a.length)))
 
+    s = scene(rom, 'place 22 3/4 1 0/2 0', 'clip 22', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 22 turns a light above its unit, which takes animation 6',
+            s.over and s.gleam is None and s.actors[22].pose.n == 6
+            and s.sounds == [(began + gleamfx.LEAD, 142),
+                             (began + gleamfx.SHOWN, 415)],
+            str((s.gleam, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (gleamfx.Gleam(x) for x in (rom, playdata.image(temp)))
+        t.check('the light of clip 22 reads all it needs from engine/play',
+                (a.actor, a.cells, a.steps_of, a.scales, a.values, a.flash,
+                 a.songs, a.tiles, a.bg_base)
+                == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
+                    b.songs, b.tiles, b.bg_base))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',
@@ -441,6 +458,14 @@ def main():
             t.check('units take other sets as in the game, %d + %d'
                     % (ours, after), got >= 0.999,
                     '%.2f%% of the pixels' % (100 * got))
+        # `clip 22` of event 93 (the game 1238 frames later): the light large
+        # over the whitened map, then small and fading
+        for k in (35, 53):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 93, 3681 + k),
+                scene_shot.our_frame(rom, 93, 2443 + k))
+            t.check('clip 22 turns its light as the game does, %d' % k,
+                    got >= 0.99, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),

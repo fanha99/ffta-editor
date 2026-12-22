@@ -32,6 +32,7 @@ from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import changefx
@@ -411,6 +412,44 @@ class View:
                          + (colour >> at + 3 & 31) * eva) >> 4) << 3
                 for at in (16, 8, 0))))
 
+    def gleaming(self, stage):
+        """(Gleam, actor, frames since its layer shows) on this frame, or
+        None (ffta.scene.gleamfx)."""
+        made = stage.gleam and gleamfx.of(self.data)
+        if not made:
+            return None
+        actor, begin = stage.gleam
+        k = stage.frame - begin - gleamfx.SHOWN
+        return (made, actor, k) if k >= 0 else None
+
+    def gleam(self, screen, stage, cx, cy):
+        """The turning light of `clip 22`: an affine layer, the picture * eva
+        + what is under it * evb, in sixteenths."""
+        found = self.gleaming(stage)
+        if not found:
+            return
+        made, actor, k = found
+        px, py = stage.spot(actor)
+        x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+        y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+        matrix = made.matrix(k, x + made.offsets[actor.facing & 3],
+                             y - gleamfx.RISE)
+        if not matrix:
+            return
+        pa, pb, pc, pd, left, top = matrix
+        cell, (eva, evb) = made.picture(k), made.weights(k)
+        for j in range(HEIGHT):
+            u, v = left + pb * j, top + pd * j
+            for i in range(WIDTH):
+                colour = made.pixel(cell, u >> 8, v >> 8)
+                u, v = u + pa, v + pc
+                if colour is not None:
+                    under = screen.pixel(i, j)
+                    screen.setPixel(i, j, 0xFF000000 | sum(
+                        min(31, ((under >> at + 3 & 31) * evb
+                                 + (colour >> bit & 31) * eva) >> 4) << at + 3
+                        for at, bit in ((16, 0), (8, 5), (0, 10))))
+
     def draw(self, stage):
         """The screen as a QImage."""
         screen = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
@@ -440,9 +479,19 @@ class View:
         cx = (stage.camera[0] + dx) % SIZE
         cy = (stage.camera[1] + dy) % SIZE
 
+        gleam = self.gleaming(stage)    # `clip 22` whitens the map
+        lit = shade
+        if gleam:
+            add = gleam[0].added(gleam[2])
+            if any(add):        # one amount on the three channels, added to
+                lit = bytes(min(31, (v >> 3) + add[0]) << 3     # the colours
+                            for v in range(256))    # as `clip 45` left them
+                if shade:
+                    lit = shade.translate(lit)
+
         def layer(motion):
             motion.at(stage.frame - stage.map_since)    # water and lava move
-            image = stageclip.shaded(motion.image, shade)
+            image = stageclip.shaded(motion.image, lit)
             if swipe:
                 return swiped(painter, image, swipe, cy)
             for x in (-cx, SIZE - cx):
@@ -496,6 +545,7 @@ class View:
         self.flight(painter, stage)
         self.bursts(painter, stage, cx, cy)
         painter.end()
+        self.gleam(screen, stage, cx, cy)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)

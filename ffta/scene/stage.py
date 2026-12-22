@@ -25,6 +25,7 @@ from ffta.scene import boxtext
 from ffta.scene import cards
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
@@ -410,6 +411,7 @@ class Stage:
         self.change = None              # `clip` 40, 41: (n, tick 0, actors)
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
+        self.gleam = None               # `clip` 22: (actor, frame of it)
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -452,6 +454,8 @@ class Stage:
                 actor.hidden = (k < clipfx.SWAP) == appear
         if self.change:
             self._changing()
+        if self.gleam:
+            self._gleaming()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -1374,6 +1378,8 @@ class Stage:
             return self._fly(a[0])
         if a[0] in changefx.CLIPS:
             return self._change(a[0])
+        if a[0] in gleamfx.CLIPS:
+            return self._gleam()
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1423,6 +1429,24 @@ class Stage:
                     actor.pose = Pose(1, self.frame, 1, 'still')
         if k > made.begins[-1] + made.length and k > max(made.flash):
             self.change = None
+
+    def _gleam(self):
+        """A light turns above the unit the game's table names."""
+        made = gleamfx.of(self.data)
+        actor = made and self._actor(made.actor)
+        if not actor:
+            return
+        self.gleam = actor, self.frame
+        for after, (tick, song) in zip((gleamfx.LEAD, gleamfx.SHOWN),
+                                       made.songs):
+            self.sounds.append((self.frame + after + tick, song))
+
+    def _gleaming(self):
+        actor, begin = self.gleam
+        if self.frame == begin + gleamfx.LEAD + 1:
+            actor.pose = Pose(gleamfx.ANIMATION, self.frame, 0)
+        if self.frame >= begin + gleamfx.LENGTH:
+            self.gleam = None
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

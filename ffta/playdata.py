@@ -16,6 +16,7 @@ from ffta.gfx.spells import PLAYABLE, assets, effect
 from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.sound import audio, mixer, tracks
@@ -132,6 +133,7 @@ def _scenes(rom):
     flyfx.record(rom)
     swipefx.record(rom)
     changefx.record(rom)
+    gleamfx.record(rom)
 
 
 def export(rom, folder):
