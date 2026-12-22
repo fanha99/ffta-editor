@@ -18,17 +18,28 @@
    poked off at 0x0495) 99.8..100%; event 23 poked 100% (spot off screen).
    Folder = ROM for events 9, 25. Suites `stage`, `review` ok.
 
+3. `vanish` (task `0x0812B7F0`): flicker drawn, sound 221, 73 frames (25
+   load + 32 flips from the code + 16 drain). Out of `FIXED`. Verified: event
+   80 with `5f0d` poked at 0x004C, game frames 566+k against ours 403+k for k
+   20..61: no difference before the flicker, then only spark pixels. Sparks
+   not drawn. Suite `stage` ok.
+
 ## In progress
 
 (nothing)
 
 ## Next
 
-3. `clip 49`: the most used battle animation (279 of the `clip` lines, with
-   304 `clip_actor`). Find out what it is.
-4. `vanish`: flicker from code (task `0x0812B7F0`: sound 221, hidden bit
-   toggles for 32 frames, particles at frames 0, 10, 20 from effect 0x15B;
-   only 3 uses). Wait now measured (73).
+4. `clip_actor` (`0x08123968`: only stores the sprite object; 49 lines
+   counted skipped) and the sound 162 of `leave_scene`.
+- `clip 49` (279 lines, the most used battle animation; actor 9, 10, 4, 12, 94
+  then `mark_unit`): looked at, not ported. It whitens the actor, breaks it
+  into sparkles and hides it (event 80: game frame 566+k = ours 403+k, k
+  0..66). `clip n` -> effect id 362 + n, so animation 411, routine
+  `0x0811EA68`: two children, `0x080E2398` (kind 0x159, flag 12) then
+  `0x08105D40` (kind 0x19C; data tables `0x0839FEBC`..). Porting it needs the
+  effect system's particles and its data in `ffta/playdata.py` (the spell
+  agent's area; do after the merge).
 
 ## Notes
 

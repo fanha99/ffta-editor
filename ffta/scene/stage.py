@@ -168,6 +168,26 @@ class Entrance:
         return True
 
 
+# `vanish` (func_0812B7F0): the actor's hidden bit flips VANISH_FLIPS times, a
+# frame each, and stays set.  VANISH_LOAD (its effect loading) and VANISH_DRAIN
+# (the sparks dying, which we do not draw) are measured
+VANISH_LOAD, VANISH_FLIPS, VANISH_DRAIN, VANISH_SFX = 25, 32, 16, 221
+
+
+class Vanishing:
+    """An actor flickering out from the frame `begin` on."""
+    walk = paced = False
+
+    def __init__(self, begin):
+        self.begin = begin
+
+    def place(self, actor, frame):
+        k = frame - self.begin
+        if k >= 0:
+            actor.hidden = k >= VANISH_FLIPS - 1 or not k % 2
+        return k >= VANISH_FLIPS - 1
+
+
 class World:
     """What the scene asks of the game it is part of.  The defaults are a
     story just started with everyone alive; change them to take the other
@@ -208,7 +228,7 @@ def _s8(v):
 ESTIMATE = 30
 FIXED = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
          'fade_default': 19, 'mission_banner': 197,
-         'recruit': 177, 'vanish': 73}
+         'recruit': 177}
 # frames of `clip n`, by n
 CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
         10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
@@ -1277,8 +1297,11 @@ class Stage:
         return JOB, ENTRANCE_LEAD + judge.motion.end + 1
 
     def _op_vanish(self, script, a):
-        self._actor(a[0]).hidden = True
-        return self._job(script, 'vanish')
+        actor = self._actor(a[0])
+        actor.motion = Vanishing(self.frame + VANISH_LOAD)
+        # the sound comes a frame before the first flip
+        self.sounds.append((self.frame + VANISH_LOAD - 1, VANISH_SFX))
+        return JOB, VANISH_LOAD + VANISH_FLIPS + VANISH_DRAIN
 
     def _op_recruit(self, script, a):
         return self._job(script, 'recruit')

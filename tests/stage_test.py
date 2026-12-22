@@ -187,6 +187,19 @@ def main():
     t.check('or to entrance_tile with story flag 595', judge.tile == (2, 3),
             str(judge.tile))
 
+    s = stage.Stage(rom, scriptasm.loads(
+        'place 2 3/4 1 0/2 0\nvanish 2\nset_flag 9 1\nend',
+        scriptasm.lengths(rom)))
+    seen = []
+    while not s.over and s.frame < 200:
+        s.step()
+        seen += [s.actors[2].hidden] if 2 in s.actors else []
+    flips = sum(a != b for a, b in zip(seen, seen[1:]))
+    t.check('vanish flickers out in 32 flips and takes 73 frames',
+            flips == 31 and seen[-1]
+            and ran(s, 'set_flag')[0] - ran(s, 'vanish')[0] == 73,
+            str((flips, ran(s, 'set_flag'))))
+
     def box(*before):
         s = stage.Stage.of_event(rom, 101)
         s.code, s.scripts = scriptasm.loads('\n'.join(

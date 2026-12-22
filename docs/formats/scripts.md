@@ -224,6 +224,10 @@ Poses and paths:
   the picture), then EVB falls to 0. It plays animation 18, then 17 once on the
   ground, turns through facings 1, 2, 3, 0 (8 frames each) and takes animation
   14. Sound 200. 102 frames.
+- `vanish a` (task `0x0812B7F0`): loads effect `0x15B`, plays sound 221, then
+  flips the actor's hidden bit on each of 32 frames, spawning sparks at 0, 10
+  and 20, leaves it set and waits for the sparks. Measured: the first flip 25
+  frames after the instruction, 73 in all. Needs `clip_open`.
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on

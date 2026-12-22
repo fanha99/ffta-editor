@@ -93,6 +93,7 @@ and the differences side by side. Measured when each task was written (`animate`
 - Some standing units still move (event 9).
 - Not done: `select_unit`, `bind_selected` and an `actor_to_spot` of 128 and up name a
   clan unit the player chose; `reset_view`.
+- `vanish`: the sparks are not drawn (up to 250 pixels differ).
 - `judge_entrance`: the shadow under the blended judge stays ours to see, the
   game's is covered; up to 90 pixels differ while it fades in.
 - `@%0` (the player's name) is not written in the box; its time is counted.
