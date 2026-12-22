@@ -75,6 +75,8 @@ Roughly by how much each blocks a campaign.
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
 
+Game routines the decomp has no C for: [decomp gaps](decomp-gaps.md).
+
 Small unknowns: [still undecoded](formats.md#still-undecoded); also the 6% of the ROM nothing
 accounts for, encounter
 +0x23 and mission bit fields

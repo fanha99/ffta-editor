@@ -129,3 +129,9 @@ Reference facts and addresses in `docs/formats/scripts.md` (or the topic file),
 a line in `docs/code-map.md` for each routine read, gaps in
 `docs/design/scene-player.md`, one line per item in `docs/status.md`. No account
 of attempts. Report: opcodes done, what was verified and how, what is left.
+
+## Routines without decomp C
+
+For every routine with no file in `vendor/fftadecomp/src`, or whose C disagrees
+with the game, add a line to "No decomp C" in `PROGRESS.md`; at merge, to
+`docs/decomp-gaps.md`.

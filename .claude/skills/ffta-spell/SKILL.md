@@ -87,3 +87,9 @@ and reference facts under it (routine addresses are in that table;
 in `docs/status.md`. Add the frame count to `lengths` in
 `tests/spells_test.py`. No account of attempts. Report: animations done, what was
 verified and how, what is left.
+
+## Routines without decomp C
+
+For every routine with no file in `vendor/fftadecomp/src`, or whose C disagrees
+with the game, add a line to "No decomp C" in `PROGRESS.md`; at merge, to
+`docs/decomp-gaps.md`.
