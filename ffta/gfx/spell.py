@@ -20,6 +20,7 @@ from ffta.core.build import B
 from ffta.core.png import write_png
 from ffta.field.picmap import read_png
 from ffta.gfx.screens_gba import SIZES, flip, obj_image, rgb, tile
+from ffta.gfx.sprites import SPRITE_INDEX_PTR
 from ffta.gfx.spells import effect
 from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
 from ffta.sound import audio, tracks
@@ -27,6 +28,11 @@ from ffta.sound import audio, tracks
 BLANK = 0x3FF
 FPS = 59.7275
 _RGB = []           # 15-bit colour -> three bytes, filled when first drawn
+
+
+# the unit whose pose a routine waits on: sprite set 31 (a Viera), action 7
+# with no weapon (animation 0x34), facing 1 (0x0809836C)
+ATTACKER_SET, ATTACKER_ACTION = 31, 0x34 + 1
 
 
 def _at(rom, fmt, address):
@@ -140,6 +146,31 @@ class Spell:
                 self.screens[dest - 0x06000000] = source
 
     # ------------------------------------------------------------ the parts
+
+    def pose(self, entries):
+        """({event: frame}, frames) of the attacker's action pose (0x080DDF68)
+        from its first frame: where each event is shown and where it ends.
+        `entries` are the routine's two {u8 type, event, repeat, delay}; the
+        pose holds `delay` frames at an event of a type other than 0.
+
+        The player has no attacker: it takes the captured battle's caster."""
+        index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
+        actions = _at(self.rom, '<I', index + 4 * ATTACKER_SET)[0]
+        anim = _at(self.rom, '<I', actions + 12 * ATTACKER_ACTION)[0]
+        holds = {}
+        for i in range(2):
+            kind, event, _, delay = _at(self.rom, '<4B', entries + 4 * i)
+            if kind:
+                holds[event] = delay
+        t, events = 0, {}
+        for i in range(_at(self.rom, '<H', anim)[0]):
+            duration, command, value = _at(self.rom, '<3B',
+                                           anim + 4 + 0x14 * i + 8)
+            if command == 8:        # an event frame
+                events[value] = t
+                t += holds.get(value, 0)
+            t += duration
+        return events, t
 
     def map_cell(self, model, k, base, row):
         """(32x32 map entries, anchor x, anchor y) of cell k of a BG model;

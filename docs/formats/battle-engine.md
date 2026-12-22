@@ -193,7 +193,7 @@ block is drawn with is decided by code.
 | `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
 | `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
 | `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
-| `sensor.py` | 81 Sensor, 134 Blitz | `0x080F38C4` |
+| `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -268,9 +268,16 @@ routine are not played.
   object (`0x08396D70`); variant 1 (Holy Sign) takes script `0x0894A410` in
   place of `0x089494E0` and object colours `0x088EA2D4`. A rotation script
   (`0x08949528`) turns the colours another script is fading.
-- Sensor's routine also has 112 Mog Peek and 174 Take Aim: after 71 frames
-  and the attacker's pose (`0x080DDF68`) its child `0x080F378C` adds one object
-  (`0x0839ACB8`) and sound `0x0839AD08`; not played.
+- Sensor's routine also has 112 Mog Peek and 174 Take Aim: script
+  `0x08949FC0`, object row 6 from `0x088EA990`, and a child `0x080F378C` that
+  waits 71 frames, starts the attacker's pose and at its second event adds one
+  object (`0x0839ACB8`) with sound `0x0839AD08` ten frames later.
+- Attacker's pose (`0x080DDF68`, command `0x8007`): action 7, animation 0x34
+  + facing with no weapon (`0x0809836C`). A routine gives two {u8 type, event,
+  repeat, delay}; an event is a frame record with command 8, and a type other
+  than 0 holds the pose `delay` frames there (`0x080DDA94`). The player takes
+  the captured battle's caster (sprite set 31, facing 1); a unit's weapon
+  would change the animation and so the timing.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader
