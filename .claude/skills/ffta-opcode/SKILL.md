@@ -44,6 +44,12 @@ its handler. Also replace numbers that were measured or guessed: `FIXED`,
 Write down: the operands, the task it starts, how many frames it takes and why,
 what it draws, and every ROM address it reads.
 
+**When the decomp C gives a wrong result** (the picture or timing differs from
+mGBA), read the instructions themselves instead of fitting a number: the
+disassembly (`research/disasm_range.py`), or gba-recomp's C of the ROM in
+`E:\BGA\target\emit\*.c` where it is there (search `L_0812xxxx_t:`, a label
+a block; outside this repo, derived from the ROM: read for facts, never copy).
+
 ## 2. Find the data
 
 The player reads through one interface: `ffta/scene/romdata.py` (ROM),

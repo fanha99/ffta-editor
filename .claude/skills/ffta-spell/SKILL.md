@@ -28,6 +28,12 @@ one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 - A routine starts a child task per target; the child has the tables (burst
   model, particle objects, palette scripts, blend, song) and the start frames.
 
+**When the decomp C gives a wrong result** (the picture or timing differs from
+mGBA), read the instructions themselves instead of fitting a number: the
+disassembly (`research/disasm_range.py`), or gba-recomp's C of the ROM in
+`E:\BGA\target\emit\*.c` where it is there (search `L_0812xxxx_t:`, a label
+a block; outside this repo, derived from the ROM: read for facts, never copy).
+
 ## 2. Draw it
 
 A new file in `ffta/gfx/spells/`, listed in `_FILES`. Use what `spell.py` has;
