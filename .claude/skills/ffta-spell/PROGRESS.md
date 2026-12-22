@@ -58,6 +58,12 @@ The pose (`0x080DDF68`, `0x080DDA94`, `0x0809836C`, `0x080F378C`) has C.
 
 Wrong C (differs from the game): none found.
 
+79, 82, 109, 172, 176, 261, 280, 285 (`0x080F33A4`, `0x080F3B00`,
+`0x080F8C38`, `0x080FF76C`, `0x080FFCC0`, `0x08107130`, `0x0810A55C`,
+`0x0810B0DC`) and the missing-animation path (`0x080975DC`, `0x08021618`) have
+C. Their `0x080DCFE4` (target's reaction) and 109's `0x080DF9E4` are not
+drawn.
+
 The seven `plain.py` routines and the pose (`0x080DDC18`, `0x080DDA94`), the
 particle table (`0x080D6098`, `0x080D4DEC`) have C. Object flag `0x20` is
 applied in `0x0801093C` (C not read; the captures of 180 and 230 give the
@@ -93,12 +99,9 @@ mirroring).
 
 ## In progress / next
 
-Nothing half done. Next cheap ones: routines that call nothing new beyond
-loader, pose, particle table, palette script and song, one `TABLE` line of
-`plain.py` each where a routine starts everything at once: 172, 176, 261, 280,
-285, 82, 79, 109 (C for all; read each routine's waits). Jump/Life Render (121,
-317), Oblivion/Addle (152, 182: use `0x080D4B64`, an engine sprite object not
-ported, as do Breath and Aim). `Frame.wave` is a background's offset per screen line.
+Nothing half done. Jump/Life Render (121, 317), Oblivion/Addle (152, 182: use
+`0x080D4B64`, a wrapper of the engine's sprite objects `0x0800B2A4` /
+`0x0800B394`, not ported, as do Breath and Aim). `Frame.wave` is a background's offset per screen line.
 `song_pcm` now plays ties and tracks that name no voice.
 
 Looked at, not started: Steal 168/263 need both units' places (their task
