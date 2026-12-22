@@ -117,6 +117,11 @@
 - Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
   and particles over a unit), 1..4 (`0x0811AF98`), 6..9, 19..21
   (`0x0811C861`), 24..28 (`0x0811CDCC`).
+- `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
+  11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
+  --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
+  up in event 5: a frame about each `setmap` (+7 by event frame 2044, seven
+  places), then -82 by the last `leave_scene` (not looked into).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
