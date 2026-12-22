@@ -30,6 +30,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
+from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
@@ -71,6 +72,7 @@ class View:
         self.problems = []              # sheets that cannot be used, and why
         self.maps, self.poses, self.shadows = {}, {}, {}
         self.recoloured = {}            # map: its layers in a hole's colours
+        self.cast = None, None, None    # `clip 47`: its frames, made once
 
     # ---- what to draw -------------------------------------------------------
     def _map(self, number):
@@ -131,6 +133,10 @@ class View:
             return frames[pose.start % len(frames)][1]
         else:                           # it begins the frame after
             ticks = max(0, stage.frame - pose.begin - 1)
+            if pose.held:
+                at, held = pose.held
+                if ticks >= at:
+                    ticks = max(at, ticks - held)
             loop = pose.kind == 'loop'
         if loop:
             ticks %= sum(duration for duration, _ in frames) or 1
@@ -450,6 +456,41 @@ class View:
                                  + (colour >> bit & 31) * eva) >> 4) << at + 3
                         for at, bit in ((16, 0), (8, 5), (0, 10))))
 
+    def casting(self, screen, stage, cx, cy, shade):
+        """`screen` under the casting effect and Stop of `clip 47`
+        (ffta.scene.castfx)."""
+        rom = stage.cast and castfx.of(self.data)
+        if not rom:
+            return screen
+        begin, caster, targets, ready = stage.cast
+
+        def place(actor):
+            px, py = stage.spot(actor)
+            return ((px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                    (py - cy + SIZE // 2) % SIZE - SIZE // 2)
+
+        if self.cast[0] != stage.cast or self.cast[1] != shade:
+            # the map's colours, as `clip 45` left them
+            data = self.data.map_data(stage.map)['palette']
+            colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
+            colours = (colours + [0] * 256)[:256]
+            if shade:
+                colours = [sum((shade[(c >> at & 31) << 3] >> 3) << at
+                               for at in (0, 5, 10)) for c in colours]
+            self.cast = stage.cast, shade, castfx.Cast(
+                rom, place(caster), [place(a) for a in targets], ready,
+                colours)
+        bits = bytes(screen.constBits())        # blue, green, red, alpha
+        rows = [[(bits[i + 2], bits[i + 1], bits[i])
+                 for i in range(y * WIDTH * 4, (y + 1) * WIDTH * 4, 4)]
+                for y in range(HEIGHT)]
+        out = self.cast[2].compose(stage.frame - begin, rows)
+        if out is None:
+            return screen
+        return QImage(out, WIDTH, HEIGHT, WIDTH * 3,
+                      QImage.Format_RGB888).convertToFormat(
+                          QImage.Format_ARGB32)
+
     def draw(self, stage):
         """The screen as a QImage."""
         screen = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
@@ -546,6 +587,7 @@ class View:
         self.bursts(painter, stage, cx, cy)
         painter.end()
         self.gleam(screen, stage, cx, cy)
+        screen = self.casting(screen, stage, cx, cy, shade)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)

@@ -131,15 +131,21 @@
     `facing` of events 1, 5, 9, 25, 33, 40, 65, 93, 101, 216 takes the game's
     frames (6 of event 1 were 7 long).
 
+16. `clip` 47 (events 227..232): `ffta/scene/castfx.py` plays work/spell's
+    `casting.py` and Stop (merged up to 91d7099), facts in
+    docs/formats/scripts.md. Stop needs animation 313's loader entries here
+    (three rings, fixed at the screen's middle). Verified on event 227 (game =
+    ours + 44): 16 frames over the effect 96.4..96.7%, the rest being the
+    sprites of units 129..131, which differ before the instruction too (not
+    looked into). Not ported: `0x080DBB14` on each target. Still measured:
+    `castfx.CAST` (14), `STOP` (124).
+
 ## Next
 
-- `clip 47` (84 runs, but all in the looping events 227..232, task
-  `0x0811E934`, has C): it starts `0x080E2398` (selector `0x159`) then
-  `0x080E9920`, the routine of Stop (`ffta/gfx/spells/stop.py`).
-  Looked at, not done: it also needs the caster's casting effect (`0x080E2398`
-  and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
-  only events 227..232 use it.
-- Then by use: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
+- By use in story events: `clip` 24..28 (`0x0811CDCC`, no C, events 25, 40,
+  65, 96, 98) and 29..34 (C exists, each a particle effect of its own,
+  events 65, 67, 93, 100, 101). 1..11 run only in the test events 188..198.
+- Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
   (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
@@ -169,6 +175,8 @@ and "Running a script" name, and those of item 5.
   earlier work, what was read is not recorded | `scene_shot` on boxes (design)
 - `080D4A28` | sets up the BG layer of `clip` 22's picture | not read in full:
   what it gives was read from the game's registers and maps on mGBA | event 93
+- `080DBB14` | effect of `clip` 47's Stop child on a target (not ported) | not
+  read | -
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA

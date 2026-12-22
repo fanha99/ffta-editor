@@ -15,6 +15,7 @@ from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
+from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
@@ -331,6 +332,24 @@ def main():
                 and all(a.bursts(k, 120, 100) == b.bursts(k, 120, 100)
                         for k in range(a.length)))
 
+    s = scene(rom, 'place 9 3/4 1 0/2 0', 'place 129 4/4 1 0/2 0',
+              'clip 47', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 47: unit 9 casts Stop, a clock\'s song and one a target',
+            s.over and s.cast is None and s.actors[9].pose.held == (15, 60)
+            and [song for _, song in s.sounds] == [392, 351, 237, 279]
+            and s.sounds[2:] == [(began + castfx.STOP, 237),
+                                 (began + castfx.STOP + 150, 279)],
+            str(s.sounds))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (castfx.Cast(x, (137, 120), [(89, 130), (57, 129)], 15,
+                            [0] * 256) for x in (rom, playdata.image(temp)))
+        t.check('the casting and Stop read all they need from engine/play',
+                sorted(a.frames) == sorted(b.frames)
+                and all(a.compose(k, None) == b.compose(k, None)
+                        for k in (64, 124, 180, 280, 320)))
+
     s = scene(rom, 'place 22 3/4 1 0/2 0', 'clip 22', 'clip_wait', 'end')
     began = ran(s, 'clip')[0]
     t.check('clip 22 turns a light above its unit, which takes animation 6',
@@ -479,6 +498,15 @@ def main():
                 scene_shot.our_frame(rom, 93, 2443 + k))
             t.check('clip 22 turns its light as the game does, %d' % k,
                     got >= 0.99, '%.2f%% of the pixels' % (100 * got))
+        # `clip 47` of event 227 (the game 44 frames later): the glow over
+        # the caster, the rings, the third target's flash.  The other side's
+        # sprites differ there before the instruction.
+        for k in (64, 180, 392):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 227, 417 + k),
+                scene_shot.our_frame(rom, 227, 373 + k))
+            t.check('clip 47 casts Stop as the game does, %d' % k,
+                    got >= 0.96, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),

@@ -23,6 +23,7 @@ from ffta.battle import actors as battle_actors
 from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
 from ffta.scene import cards
+from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
@@ -81,6 +82,7 @@ class Pose:
     picture `start`."""
 
     prop = False            # it holds the thing of PROP_SET
+    held = None             # (ticks, frames): it stands there that long
 
     def __init__(self, n, begin, start=0, kind='once'):
         self.n, self.begin, self.start, self.kind = n, begin, start, kind
@@ -414,6 +416,8 @@ class Stage:
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
         self.gleam = None               # `clip` 22: (actor, frame of it)
+        self.cast = None                # `clip` 47: (frame of it, caster,
+                                        # targets, pose's first event)
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -458,6 +462,8 @@ class Stage:
             self._changing()
         if self.gleam:
             self._gleaming()
+        if self.cast:
+            self._casting()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -1398,6 +1404,8 @@ class Stage:
             return self._change(a[0])
         if a[0] in gleamfx.CLIPS:
             return self._gleam()
+        if a[0] in castfx.CLIPS:
+            return self._cast()
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1465,6 +1473,37 @@ class Stage:
             actor.pose = Pose(gleamfx.ANIMATION, self.frame, 0)
         if self.frame >= begin + gleamfx.LENGTH:
             self.gleam = None
+
+    def _cast(self):
+        """The unit the game's table names casts Stop on the other side."""
+        rom = castfx.of(self.data)
+        caster = rom and self._actor(castfx.caster_of(rom))
+        look = caster and self.sprite_set(caster)
+        if not look:
+            return
+        ready = 0
+        for frame in self.pictures(look[0], action_of(castfx.ANIMATION,
+                                                      caster.facing)):
+            if frame[0] == 8:       # the pose's first event
+                break
+            ready += frame[1]
+        # those of the other side (func_080C8240); a unit a script placed
+        # has no flags: the encounter's ids
+        targets = [actor for n, actor in sorted(self.actors.items())
+                   if actor is not caster and not actor.hidden
+                   and (actor.side & SIDES[1] if actor.side else n >= 128)
+                   and not actor.side & (SIDES[2] | OTHER_SIDE)]
+        self.cast = self.frame, caster, targets, ready
+        self.sounds += [(self.frame + t, song) for t, song
+                        in castfx.sounds(rom, ready, len(targets))]
+
+    def _casting(self):
+        begin, caster, _, ready = self.cast
+        if self.frame == begin + castfx.CAST - 1:
+            caster.pose = Pose(castfx.ANIMATION, self.frame, 0)
+            caster.pose.held = ready, castfx.HOLD
+        if self.frame >= begin + CLIP[47]:
+            self.cast = None
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

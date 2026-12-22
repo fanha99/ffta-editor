@@ -352,6 +352,14 @@ What the commands do to the picture:
   palette script `0x08949F18` adds up to 6 to BG colours 1..95, on what `clip`
   45 left there. 62 frames in all. Not ported: the frame the layer is on
   before its matrix is set (two stripes).
+- `clip` 47 (`0x0811E934`, effect 409; events 227..232), record kind 2: actor
+  9 on every unit of the other side. It runs the casting effect (`0x080E2398`,
+  option `0x503`, child `0x080E0E98`) on the caster, then Stop (`0x080E9920`)
+  with the loader entries of its second kind, animation 313's (three rings at
+  the screen's middle). The child (`0x080E97F4`) goes to one target after 150
+  frames and to each next one 50 frames later; BG2 goes off after the last has
+  begun. 424 frames: the casting's first frame 14 frames on, Stop's 124
+  (seen). Not ported: the child's effect on the target (`0x080DBB14`).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

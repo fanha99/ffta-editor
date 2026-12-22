@@ -13,6 +13,7 @@ from contextlib import contextmanager
 
 from ffta.core.build import B
 from ffta.gfx.spells import PLAYABLE, assets, casting, effect
+from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
@@ -139,6 +140,7 @@ def _scenes(rom):
     swipefx.record(rom)
     changefx.record(rom)
     gleamfx.record(rom)
+    castfx.record(rom)
 
 
 def export(rom, folder):
