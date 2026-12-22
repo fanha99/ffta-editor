@@ -265,6 +265,31 @@ feathers `0x089511A4`, buttons `0x089511F8`, figures `0x08951220` (party),
 `0x089512E0` (red), `0x089513A0` (blue), Engage! `0x08951460`, dust
 `0x08951550`.
 
+### World map screen
+
+At rest (walking screen), back to front; `ffta/gamedata/worldview.py` draws it
+from the exported files.
+
+| what | where |
+|---|---|
+| parchment, island | BG0, BG1 (`screens/worldmap/`), both scrolled by the map scroll; island over parchment 13/8 |
+| funds and date panels | BG3, windows of 10x3 at tile (0,17) and 11x2 at (19,18); `world/hud.tsv` + 132 / 149; char block 2 holds `frame_tiles` at tile 0, `banner_tiles` at 82 |
+| funds | tiles 0xA9+digit (blank 0xB3), palette 13, 8 cells ending at tile (8,18) |
+| month, day | OBJ at (156,145), (224,145); month tiles 94, day tiles 110 |
+| day digits | font glyphs 0x118+d (`world/digits.png`); one digit: the leading "0" is cleared and the block moved up a line |
+| cursor | `feathers` at (cursor x, cursor y - scroll) |
+| places | `location_icons` animation kind+1 (+8 greyed, +16 red) at (slot x, slot y - scroll + 17) |
+| figures | `walker_*` animation = facing (0 at rest) at (x + 8, y - scroll + 11), priority 2 at rest |
+| name banner | tiles 76; x = slot x - (4w + 12), w = width - 5, kept on screen; y = slot y + 10 - scroll, at most 144 |
+| L Law, R Info | `buttons` picture 0 at (4,24), (212,24), OBJ tiles +64, +70 |
+| OAM order | cursor, month, day, banner, buttons, figures, places |
+| colours | BG palettes as in ROM; OBJ one fade step short (value x 31 / 32): the fade copies only BG's last step (`func_08035174`) |
+
+The piece lists of all sprites are `world/pieces.tsv`
+(`x,y,WxH,tile[,pN][,h][,v][,priN]`; a longer list moves to free space), the
+palettes of the three COLOR MODEs (table `0x08391960`) `world/palettes.tsv`,
+the digit widths `world/digits.tsv`.  Edited ones have not been booted.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32

@@ -36,14 +36,15 @@ unchanged export must build the ROM unchanged. Do not raise `EXPORT` in
 
 ## 3. Draw and compute
 
-A player reads only the exported files (a workspace), never the ROM; the list
-is in `PROGRESS.md`. Rules of movement and time are code: port them from
+A player reads only the exported files (a workspace), never the ROM:
+`ffta/gamedata/worldview.py`, whose list is in `PROGRESS.md`. Rules of movement and time are code: port them from
 step 1, naming the routine.
 
 ## 4. Check
 
 ```sh
 python research/worldmap_probe.py <rom> <newgame.sav> <outdir>   # mGBA: walks, days, clans
+python research/worldmap_compare.py <rom> <newgame.sav> <assets> <outdir>   # drawer vs mGBA
 python tests/test.py worldmap screens workspace                  # one run at a time
 ```
 
