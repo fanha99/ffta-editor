@@ -185,6 +185,7 @@ block is drawn with is decided by code.
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
+| `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -213,6 +214,9 @@ routine are not played.
 - Raise's light falls from screen y 62 to 86 over 119 frames; its glow is a
   10x10 box on BG3 in palette row 7, which the compare does not check (seen by
   eye). Its circling objects start 49 frames after the glow.
+- The potions' tables are by animation - 247: sequence `0x0839FEBC`, first
+  particle object `0x0839FF14`, three more `0x0839FFF8` after the u8 frames of
+  `0x083A0004`, two sound events at `0x083A0064`.
 - Steal's routine also has ids 168 and 263: six particle objects and a task
   (`0x080FEBDC`) given the positions of both units; not played.
 - The breaks' objects are started one by one (`0x080D5E80`), in the particle
