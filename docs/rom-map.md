@@ -26,9 +26,9 @@ Bản ghi dữ liệu giữ một chỉ mục vào bảng chuỗi. Script giữ 
 
 Đo ngày 23/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 58,8%**: 9.861.500 byte trong 16.777.216.
+- **Đã biết: 58,8%**: 9.863.905 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
-- **Chưa biết: 5,2%**: khoảng 0,87 MB, rải thành nhiều đoạn.
+- **Chưa biết: 5,1%**: khoảng 0,86 MB, rải thành nhiều đoạn.
 
 | Đoạn chưa tính được | Byte | 0x00/0xFF | Ghi chú |
 |---|---|---|---|
