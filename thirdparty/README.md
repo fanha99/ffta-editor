@@ -12,6 +12,6 @@ yourself.
 `play` uses `$RECOMP` if set, else mGBA, else gba-recomp, each from
 `thirdparty/` or `PATH`.
 
-[FFTARecomp](https://github.com/Jorge262007/FFTARecomp) is not used: its
-version 3.1 README says the USA ROM, the only one these tools read, is not
-supported for now (read 2026-12-19).
+[FFTARecomp](https://github.com/Jorge262007/FFTARecomp) is not used by these
+tools. It and gba-recomp both run the USA ROM (tested by hand, 2026-12-23),
+whatever its version 3.1 README says.
