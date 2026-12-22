@@ -30,9 +30,10 @@ FPS = 59.7275
 _RGB = []           # 15-bit colour -> three bytes, filled when first drawn
 
 
-# the unit whose pose a routine waits on: sprite set 31 (a Viera), action 7
-# with no weapon (animation 0x34), facing 1 (0x0809836C)
-ATTACKER_SET, ATTACKER_ACTION = 31, 0x34 + 1
+# the unit whose pose a routine waits on: sprite set 31 (a Viera archer),
+# action 7 with a bow (animation 0x6C), facing 1 (0x0809836C)
+ATTACKER = 31, 0x6C + 1
+SWING = 127                             # that pose's song (0x080DDE1C)
 
 
 def _at(rom, fmt, address):
@@ -147,21 +148,20 @@ class Spell:
 
     # ------------------------------------------------------------ the parts
 
-    def pose(self, entries):
-        """({event: frame}, frames) of the attacker's action pose (0x080DDF68)
-        from its first frame: where each event is shown and where it ends.
-        `entries` are the routine's two {u8 type, event, repeat, delay}; the
-        pose holds `delay` frames at an event of a type other than 0.
+    def pose(self, holds, unit=ATTACKER):
+        """({event: frame}, frames) of an animation of a unit, `unit` its
+        (sprite set, animation), from its first frame: where each event is
+        shown and where it ends.  It stays `holds[event]` frames longer at an
+        event.
 
-        The player has no attacker: it takes the captured battle's caster."""
+        The player has no attacker: it takes the captured battle's."""
+        number, animation = unit
         index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
-        actions = _at(self.rom, '<I', index + 4 * ATTACKER_SET)[0]
-        anim = _at(self.rom, '<I', actions + 12 * ATTACKER_ACTION)[0]
-        holds = {}
-        for i in range(2):
-            kind, event, _, delay = _at(self.rom, '<4B', entries + 4 * i)
-            if kind:
-                holds[event] = delay
+        actions = _at(self.rom, '<I', index + 4 * number)[0]
+        # two records a set of four facings: the front's and the back's
+        # (0x08021004)
+        record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
+        anim = _at(self.rom, '<I', actions + 12 * record)[0]
         t, events = 0, {}
         for i in range(_at(self.rom, '<H', anim)[0]):
             duration, command, value = _at(self.rom, '<3B',
@@ -171,6 +171,17 @@ class Spell:
                 t += holds.get(value, 0)
             t += duration
         return events, t
+
+    def holds(self, entries):
+        """{event: frames} of the two {u8 type, event, repeat, delay} a
+        routine gives the attacker's pose (0x080DDF68): it stays `delay` frames
+        at an event of a type other than 0."""
+        out = {}
+        for i in range(2):
+            kind, event, _, delay = _at(self.rom, '<4B', entries + 4 * i)
+            if kind:
+                out[event] = delay
+        return out
 
     def map_cell(self, model, k, base, row):
         """(32x32 map entries, anchor x, anchor y) of cell k of a BG model;

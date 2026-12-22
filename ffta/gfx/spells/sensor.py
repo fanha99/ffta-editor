@@ -6,7 +6,7 @@ particle objects and a song.  Mog Peek and Take Aim start a child
 (0x080F378C) that waits, has the attacker take its pose and then shows one more
 object.  The target's reaction and the attacker are not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import SWING, Frame, Spell, _at, boxed
 
 LOADER, LOADED = 0x0839AC1C, 5
 PICTURE = 0x088F46F0                    # u8 wide, high, x, y
@@ -23,7 +23,6 @@ LATE_SCRIPT = 0x08949FC0                # in place of SCRIPT
 POSE, POSE_WAIT = 0x0839ACF8, 71        # the child's countdown
 ARROW, ARROW_SOUND = 0x0839ACB8, 0x0839AD08
 ARROW_DELAY = 10                        # of the sound
-SWING = 126                             # the pose's song with no weapon
 
 
 class Sensor(Spell):
@@ -45,7 +44,7 @@ class Sensor(Spell):
     def _attack(self):
         """(the frame the pose starts on, the one it shows its second event,
         the one it ends on)."""
-        events, length = self.pose(POSE)
+        events, length = self.pose(self.holds(POSE))
         start = SETUP + POSE_WAIT + 1
         return start, start + events[2] + 1, start + length
 

@@ -20,6 +20,7 @@ from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
+from ffta.gfx.spells import casting
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
@@ -60,7 +61,15 @@ def exported(rom):
         return (played.sounds(), played.parts(),
                 [played.compose(f, ground) for f in frames])
 
+    def drawn_casting(source, kind):
+        played = casting.Casting(source, kind)
+        return (played.sounds(), played.parts(),
+                [played.compose(f, ground) for f in played.frames()])
+
     wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
+    t.check('the casting effects play the same from engine/play',
+            all(drawn_casting(rom, k) == drawn_casting(image, k)
+                for k in casting.KINDS))
     t.check('all %d animations play the same from engine/play'
             % len(players.PLAYABLE), not wrong, wrong)
     try:

@@ -273,12 +273,22 @@ routine are not played.
   `0x08949FC0`, object row 6 from `0x088EA990`, and a child `0x080F378C` that
   waits 71 frames, starts the attacker's pose and at its second event adds one
   object (`0x0839ACB8`) with sound `0x0839AD08` ten frames later.
-- Attacker's pose (`0x080DDF68`, command `0x8007`): action 7, animation 0x34
-  + facing with no weapon (`0x0809836C`). A routine gives two {u8 type, event,
-  repeat, delay}; an event is a frame record with command 8, and a type other
-  than 0 holds the pose `delay` frames there (`0x080DDA94`). The player takes
-  the captured battle's caster (sprite set 31, facing 1); a unit's weapon
-  would change the animation and so the timing.
+- Attacker's pose (`0x080DDF68`, command `0x8007`): action 7, animation by the
+  weapon's category + facing (`0x0809836C`; 0x34 none, 0x6C bow). A routine
+  gives two {u8 type, event, repeat, delay}; an event is a frame record with
+  command 8, and a type other than 0 holds the pose `delay` frames there
+  (`0x080DDA94`). Animation n is record (n >> 2) * 2 + (n & 3 in 1, 2) of the
+  set's action table (`0x08021004`). The player takes the captured battle's
+  attacker (sprite set 31, bow, facing 1); another weapon or unit times it
+  otherwise.
+- Casting effect (`casting.py`, `0x080E2398`; not an animation): before a spell
+  as effect id `0x159` (`0x080D3508`) and in `clip 47`. Its word is the u16 at
+  +6 of the spell's record in `0x083947D8`: low byte the effect, bits 8..11 the
+  BG colour row of `0x088EA66C`. Effects 0, 1, 2, 3, 8 share child `0x080E0E98`:
+  casting pose (animation 0x3C + facing), at its first event a 60 frame stop,
+  and two frames later the glow (`0x088F5568`, blend `0x0894D8C8`), particles
+  (table `0x08395A4C`, count `0x08395AA8`) and songs `0x08395ADC`,
+  `0x08395AD4`. `research/casting_compare.py [WORD]` checks it on event 227.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader

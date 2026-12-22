@@ -12,7 +12,7 @@ import struct
 from contextlib import contextmanager
 
 from ffta.core.build import B
-from ffta.gfx.spells import PLAYABLE, assets, effect
+from ffta.gfx.spells import PLAYABLE, assets, casting, effect
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
@@ -59,6 +59,11 @@ def _spells(rom):
     """Every playable animation, and what the colour and tile writer reads."""
     for animation in PLAYABLE:
         played = effect(rom, animation)
+        played.frames()
+        played.parts()
+        played.sounds()
+    for kind in casting.KINDS:
+        played = casting.Casting(rom, kind)
         played.frames()
         played.parts()
         played.sounds()

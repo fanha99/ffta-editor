@@ -36,6 +36,7 @@ mogguard  Mog Guard, Mog Shield
 dispel    Dispel, Holy Sign
 sensor    Sensor, Blitz, Mog Peek, Take Aim
 greased   Greased Bolt, Faster
+casting   the casting effect before a spell (no animation id)
 
 The part the routines share is ffta/gfx/spell.py.
 """

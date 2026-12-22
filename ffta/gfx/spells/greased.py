@@ -4,14 +4,13 @@ The attacker takes its pose; at its second event two particle objects show on
 the target, the second 18 frames late, with a song.  The attacker and the
 target's colour script are not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import SWING, Frame, Spell, _at, boxed
 
 LOADERS, LOADED = 0x0839AE74, 3         # one a variant
 OBJECTS, COUNT = 0x0839AE7C, 2
 POSE = 0x0839AED4
 SOUND = 0x0839AEDC
 SETUP = 1                               # the frame the pose starts on
-SWING = 126                             # the pose's song with no weapon
 
 
 class Greased(Spell):
@@ -32,7 +31,7 @@ class Greased(Spell):
 
     def _attack(self):
         """(the frame the pose shows its second event, the one it stops on)."""
-        events, _ = self.pose(POSE)
+        events, _ = self.pose(self.holds(POSE))
         return SETUP + events[2], SETUP + events[3]
 
     def sounds(self):
