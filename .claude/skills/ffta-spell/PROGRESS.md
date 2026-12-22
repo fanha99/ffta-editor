@@ -17,11 +17,28 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 186..198 Beastmaster skills (13 abilities) | `spells/beastmaster.py`, `Sparks` in `spell.py` | `fire_capture.py 186` + `fire_compare.py 186`: tiles and all 34 frames same; `compare.png` looked at; `tests/test.py spells` |
 | 247..249 potions (3 abilities) | `spells/potion.py` | capture + compare of 247, 248, 249: tiles and every frame same; `compare.png` of 247 looked at; `tests/test.py spells` |
 | 146..150 Veils (5 abilities) | `spells/veils.py` | capture + compare of all five: tiles and every frame same; `compare.png` of 146 looked at; `tests/test.py spells` |
+| 239..246 Gadgeteer (8 abilities) | `spells/gadgeteer.py` | capture + compare of all eight: tiles and every frame same (437); line wave checked by pixels on 239 (439 of 38400 differ with it, the units; 3500..5000 without); `compare.png` of 239 looked at; `tests/test.py spells`. One target, coin sequence 4 |
 | 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
 `0x0894BDF8`; the song is not compared.
+
+## No decomp C
+
+Routines these animations rest on that have no file in `vendor/fftadecomp/src`
+(checked by file name).
+
+| Address | What it does | Read instead | Verified |
+|---|---|---|---|
+| `0x080D791C` | loads one 12-byte loader entry (tiles, palettes, map) | ROM data and assembly (earlier rounds) | every capture's tiles |
+| `0x080E03F8` | starts the loader task for n entries of a sequence | its callers' C; not read itself | captures' tiles |
+| `0x080FEBDC` | task of Steal 168, 263: throws an object between the two units (not ported) | assembly | read only |
+
+Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
+`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7) has C.
+
+Wrong C (differs from the game): none found.
 
 ## Not drawn, or left out
 
@@ -31,12 +48,15 @@ target's pose, the hit effect and (for some units) a palette script at
 
 ## In progress / next
 
-Nothing half done. New rule: where the C of vendor differs from the game, read
+Nothing half done. `Frame.wave` is a background's offset per screen line.
+`song_pcm` now plays ties and tracks that name no voice.
+
+Looked at, not started: Steal 168/263 need both units' places (their task
+`0x080FEBDC` throws an object by `0x080D62CC`), which the player does not take. New rule: where the C of vendor differs from the game, read
 the recompiled C (`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the
 assembly, do not copy a number from mGBA.
 
 Next by number of abilities: summons 66..73 (8, `0x080F082C`, large);
-Gadgeteer 239..246 (8, `0x08105930`, child tasks `0x08105684`, `0x0810578C`);
 Ultima (6, `0x08115D74`); Steal 168, 263.
 
 Ultima, from reading its C only: caster-side pose and `0x080D6098` objects

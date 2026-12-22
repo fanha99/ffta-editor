@@ -188,6 +188,7 @@ block is drawn with is decided by code.
 | `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
 | `morph.py` | 199..207 the Morpher's morphs | `0x08100E58`, `0x080E3788` |
+| `gadgeteer.py` | 239..246 the Gadgeteer's skills | `0x08105930`, `0x08105684`, `0x0810578C` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -245,8 +246,19 @@ routine are not played.
   Blind's scripts stop a frame after the burst; Aero's burst and palette
   rotation run as long as its blend.
 - Palette operations played: 0 (to listed colours; untimed: set after the
-  wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 10 (rotate {u8
-  turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+  wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 7 timed ({u16
+  colour, u8 much, u8 own}: each channel colour*own/16 + other*much/16),
+  10 (rotate {u8 turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+- A particle piece's tile number is added to the object's tile and palette row
+  (a cell may carry the next row in it).
+- Gadgeteer tables by animation - 239: the picture's tiles and map two loader
+  entries each at `0x0839FC08`, its colours `0x0839FD64` (BG row 6), script
+  `0x0839FD8C`, map `0x0839FDAC`; the sparkles' colour row `0x0839FD84` of
+  `0x088E9C70` (skill 6: `0x088EA81C`). Three particle objects at the caster
+  (`0x0839FCC8`), two on each target (`0x0839FD10`), 40 frames apart. The coin
+  is sprite `0x084FE428`, sequence 3..6 by the gadget and the unit; 3 more for
+  values ending 3, 5, 7 (routine phase `0x103`); the player shows 4. The
+  picture scrolls (-1, -1/2) a frame and BG2HOFS of line y gets sine(8y)>>7.
 - A turn during a fade moves each colour with its share of the fade (Stop).
   Ops 0 and 1 work their steps out from the buffer as they start.
 - A loader tile block (kind 3) of 4 bits is copied as it is; only shallower

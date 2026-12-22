@@ -80,6 +80,7 @@ class Frame:
                                     # object is (attr0 mode 2)
         self.windows = []           # (32x32 map, {screen pixel}) of a
                                     # background cut out by a window's lines
+        self.wave = None            # 160 pixels added to bg_map's hofs, a line
 
 
 class Spell:
@@ -251,8 +252,9 @@ class Spell:
                 mode = 0x800 if e['window'] else 0
                 pieces = [((a0 & 0xFF00) | mode | (oy + e['y'] + py) & 0xFF,
                            (a1 & 0xFE00) | (ox + e['x'] + px) & 0x1FF,
-                           (e['base'] + n) & 0x3FF | e['priority'] << 10
-                           | e['palette'] << 12)
+                           # added: a cell may carry palette bits of its own
+                           (e['base'] + n + (e['priority'] << 10)
+                            + (e['palette'] << 12)) & 0xFFFF)
                           for a0, a1, n, px, py
                           in self.object_cell(e['resource'], cell)]
                 for _ in range(frames):
@@ -286,11 +288,18 @@ class Spell:
                     out.setdefault(t, []).append((first, [
                         _colour(map(sum, zip(_channels(c), add)))
                         for c in saved], add))
-                elif op in (0, 1) and timed:    # each colour to its own
-                    ends = (_at(self.rom, '<%dH' % count, script + offset)
-                            if op == 0 else     # or to its grey
-                            [_grey(c)
-                             for c in colours])
+                elif op in (0, 1, 7) and timed:  # each colour to its own,
+                    if op == 0:                 # to its grey, or to a mix
+                        ends = _at(self.rom, '<%dH' % count, script + offset)
+                    elif op == 1:
+                        ends = [_grey(c) for c in colours]
+                    else:                       # 0x08147830, in sixteenths
+                        other, much, own = _at(self.rom, '<H2B',
+                                               script + offset)
+                        ends = [_colour([a * own // 16 + b * much // 16
+                                         for a, b in zip(_channels(c),
+                                                         _channels(other))])
+                                for c in colours]
                     ramps = [[_ramp(a, b, length) for a, b in
                               zip(_channels(c), _channels(d))]
                              for c, d in zip(colours, ends)]
@@ -409,12 +418,13 @@ class Spell:
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
         mixed = {}
         for entries, (hofs, vofs), inside, tall in layers:
+            wave = frame.wave if entries is frame.bg_map else None
             for x, y, line, colour in (
                     (x, y, line, colour)
                     for x, y, colour in self._map_pixels(entries)
                     for line in range(tall)):
-                x = (x - hofs) % 256
                 y = (y - vofs) % 256 * tall + line
+                x = (x - hofs - (wave[y] if wave and y < 160 else 0)) % 256
                 at = y * 240 + x
                 if x < 240 and y < 160 and (inside is None or at in inside):
                     key = colour, under_bg2.get(at, screen[at])
@@ -481,10 +491,10 @@ class Spell:
         out = {}
         for a0, a1, n, px, py in reversed(
                 self.object_cell(entry['resource'], k)):
-            for x, y, p in self._object_pixels(a0, a1,
-                                               (entry['base'] + n) & 0x3FF,
+            number = entry['base'] + n + (entry['palette'] << 12)
+            for x, y, p in self._object_pixels(a0, a1, number & 0x3FF,
                                                px, py):
-                out[x, y] = self.obj_base[entry['palette'] * 16 + p]
+                out[x, y] = self.obj_base[(number >> 12 & 15) * 16 + p]
         return out
 
 
@@ -792,7 +802,9 @@ def song_pcm(rom, song, rate=22050):
     group = audio.voice_group(rom, header['voicegroup'])['voices']
     notes, tempo = [], 75
     for at in header['track']:
-        clock, voice, volume, shift, tune = 0, None, 127, 0, 64
+        # a track that names no voice plays the group's first
+        clock, voice, volume, shift, tune = 0, group[0], 127, 0, 64
+        tied = []               # notes held until a note_off or the end
         key, velocity = 60, 127
         for _, name, args in tracks.events(rom, at):
             if name == 'wait':
@@ -807,16 +819,26 @@ def song_pcm(rom, song, rate=22050):
                 shift = (args[0] + 128) % 256 - 128
             elif name == 'tune':
                 tune = args[0]
-            elif name == 'note':
+            elif name == 'note_off':
+                for n in tied:
+                    notes[n][1] = clock - notes[n][0]
+                tied = []
+            elif name in ('note', 'tie'):
                 if voice['type'] not in (0x00, 0x08):
                     raise NotImplementedError('a note of voice type %d'
                                               % voice['type'])
-                gate, key, velocity = (args + [key, velocity][len(args)
-                                                              - 1:])[:3]
-                gate += args[3] if len(args) > 3 else 0
-                notes.append((clock, gate, voice,
+                rest = args[1:] if name == 'note' else args
+                key, velocity = (rest + [key, velocity][len(rest):])[:2]
+                gate = 0
+                if name == 'note':
+                    gate = args[0] + (args[3] if len(args) > 3 else 0)
+                else:
+                    tied.append(len(notes))
+                notes.append([clock, gate, voice,
                               key + shift + (tune - 64) / 64,
-                              volume * velocity / 127 / 127))
+                              volume * velocity / 127 / 127])
+        for n in tied:
+            notes[n][1] = clock - notes[n][0]
     # ticks of the song a video frame: tempo byte * 2 / 150
     seconds = 150 / (tempo * 2) / FPS
     out = array.array('f')

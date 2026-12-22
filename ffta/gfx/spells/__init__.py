@@ -29,6 +29,7 @@ breaks    Powerbreak and the other breaks
 potion    Potion, Hi-Potion, X-Potion
 veils     the five Veils
 morph     the Morpher's morphs
+gadgeteer  the Gadgeteer's skills
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -59,7 +60,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
              for a in (75, 76, 77, 78, 120, 138, 142, 289)},
           **{a: ('potion', 'Potion') for a in range(247, 250)},
           **{a: ('veils', 'Veil') for a in range(146, 151)},
-          **{a: ('morph', 'Morph') for a in range(199, 208)}}
+          **{a: ('morph', 'Morph') for a in range(199, 208)},
+          **{a: ('gadgeteer', 'Gadgeteer') for a in range(239, 247)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 
