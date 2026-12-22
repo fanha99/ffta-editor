@@ -103,6 +103,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
 | `0811E934`, `080E9920`, `080E97F4` | `clip` 47: a unit casts, then Stop on every unit of the other side |
 | `0811CA70`, `080D4A28`, `080D4B64`, `080E0608`, `080E064C` | `clip` 22: an affine picture on BG2 turns and shrinks over a unit's head |
+| `0811CDCC`, `0811CD4C`, `0811EB28`, `0811EC30`, `0811CC9C`, `081477DC`, `080D9F60` | `clip` 24..28: a casting, a circle onto the recoloured map, the other side greyed |
 | `0811E618`, `0811E7E0`, `080D449C`, `0809A2D8`, `080975DC` | `clip` 40, 41: units take other sprite sets under a burst or a white flash (palette script) |
 | `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |

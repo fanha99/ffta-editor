@@ -27,6 +27,8 @@ from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import greyfx
+from ffta.gfx.spells.casting import Casting
 from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
@@ -423,6 +425,9 @@ class Stage:
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
         self.gleam = None               # `clip` 22: (actor, frame of it)
+        self.seal = None                # `clip` 24..28: (frame of it,
+                                        # caster, units, ready, Timeline)
+        self.clip_length = None         # of `clip n` computed, not CLIP's
         self.cast = None                # `clip` 47: (frame of it, caster,
                                         # targets, pose's first event)
         self.sounds = []                # effects no instruction names
@@ -471,6 +476,8 @@ class Stage:
             self._gleaming()
         if self.cast:
             self._casting()
+        if self.seal:
+            self._sealing()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -1427,7 +1434,7 @@ class Stage:
         self.clip_target = a[0]     # whom the next battle animation is about
 
     def _op_clip(self, script, a):
-        self.clip = a[0]
+        self.clip, self.clip_length = a[0], None
         if a[0] in portalfx.RADII:
             made = portalfx.of(self.data)
             if made:
@@ -1446,6 +1453,8 @@ class Stage:
             return self._gleam()
         if a[0] in castfx.CLIPS:
             return self._cast()
+        if a[0] in greyfx.CLIPS:
+            return self._seal(a[0])
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1521,21 +1530,64 @@ class Stage:
         look = caster and self.sprite_set(caster)
         if not look:
             return
-        ready = 0
-        for frame in self.pictures(look[0], action_of(castfx.ANIMATION,
-                                                      caster.facing)):
-            if frame[0] == 8:       # the pose's first event
-                break
-            ready += frame[1]
-        # those of the other side (func_080C8240); a unit a script placed
-        # has no flags: the encounter's ids
-        targets = [actor for n, actor in sorted(self.actors.items())
-                   if actor is not caster and not actor.hidden
-                   and (actor.side & SIDES[1] if actor.side else n >= 128)
-                   and not actor.side & (SIDES[2] | OTHER_SIDE)]
+        ready = self._ready(look[0], castfx.ANIMATION, caster.facing)
+        targets = [a for a in self._opponents(caster) if not a.hidden]
         self.cast = self.frame, caster, targets, ready
         self.sounds += [(self.frame + t, song) for t, song
                         in castfx.sounds(rom, ready, len(targets))]
+
+    def _ready(self, number, animation, facing):
+        """The frame of the first event of a pose."""
+        ready = 0
+        for frame in self.pictures(number, action_of(animation, facing)):
+            if frame[0] == 8:
+                break
+            ready += frame[1]
+        return ready
+
+    def _opponents(self, caster):
+        """Those of the other side (func_080C8240); a unit a script placed
+        has no flags: the encounter's ids."""
+        return [actor for n, actor in sorted(self.actors.items())
+                if actor is not caster and not actor.ghost
+                and (actor.side & SIDES[1] if actor.side else n >= 128)
+                and not actor.side & (SIDES[2] | OTHER_SIDE)]
+
+    def _seal(self, n):
+        """The unit the game's table names casts; the other side's stand
+        grey (ffta.scene.greyfx)."""
+        made = greyfx.of(self.data)
+        caster = made and self._actor(made.caster(n))
+        look = caster and self.sprite_set(caster)
+        if not look:
+            return
+        ready = self._ready(look[0], greyfx.ANIMATION, caster.facing)
+        casting = Casting(self.data.effect_image(), greyfx.CASTING,
+                          caster=(0, 0), ready=ready)
+        units = self._opponents(caster)
+        times = greyfx.Timeline(made.gaps, casting.frames(), len(units))
+        self.seal = self.frame, caster, units, ready, times
+        self.clip_length = times.length
+        self.sounds += [(self.frame + greyfx.CAST + t, song)
+                        for t, song in casting.sounds()]
+        tick, song = made.song
+        self.sounds.append((self.frame + times.window + tick, song))
+
+    def _sealing(self):
+        begin, caster, units, ready, times = self.seal
+        k = self.frame - begin
+        if k == greyfx.CAST - 1:
+            caster.pose = Pose(greyfx.ANIMATION, self.frame, 0)
+            caster.pose.held = ready, greyfx.HOLD
+        if k == times.window:
+            for actor in units:
+                actor.hidden = False
+                actor.pose = Pose(greyfx.KNEEL, self.frame, 0)
+        for actor, start in zip(units, times.starts):
+            if k == start + 1:
+                actor.pose = None
+        if k >= times.length:
+            self.seal = None
 
     def _casting(self):
         begin, caster, _, ready = self.cast
@@ -1561,7 +1613,8 @@ class Stage:
         self.sounds.append((begin + tick, song))
 
     def _op_clip_wait(self, script, a):
-        return self._job(script, 'clip_wait', CLIP.get(self.clip))
+        return self._job(script, 'clip_wait',
+                         self.clip_length or CLIP.get(self.clip))
 
     def _op_entrance_tile(self, script, a):
         self.entrance = a[0], a[1]
