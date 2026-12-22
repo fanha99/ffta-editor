@@ -15,9 +15,13 @@ from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
+from ffta.scene import castfx
+from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
 from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
@@ -290,6 +294,99 @@ def main():
                 and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
                                                     b.songs))
 
+    for n, sound, black in ((37, -1, 16), (42, 15, 0)):
+        s = scene(rom, 'clip %d' % n, 'clip_wait', 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d takes the map line by line, black %d after' % (n, black),
+                s.over and s.frame == began + 158 and s.swipe is None
+                and s.sounds == [(began + swipefx.LEAD + sound, 638)]
+                and s.curtain() == black,
+                str((s.frame - began, s.sounds, s.curtain())))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (swipefx.Swipe(x) for x in (rom, playdata.image(temp)))
+        t.check('the lines read all they need from engine/play',
+                (a.values, a.waits, a.sounds_after, a.song)
+                == (b.values, b.waits, b.sounds_after, b.song))
+
+    s = scene(rom, 'place 45 3/4 1 0/2 0', 'clip 40', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    forms = {s.actors[45].form}
+    t.check('clip 40 gives a unit its other sprite set, a sound a burst',
+            s.over and forms == {67} and s.change is None
+            and s.sounds == [(began + changefx.LEAD[40] + k, 253)
+                             for k in (0, 20, 40)],
+            str((forms, s.sounds, s.change)))
+    s = scene(rom, 'place 15 3/4 1 0/2 0', 'clip 41', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 41 gives its unit set 43 and animation 4',
+            s.over and s.actors[15].form == 43 and s.actors[15].pose.n == 4
+            and s.sounds == [(began, 496)],
+            str((s.actors[15].form, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (changefx.Change(x) for x in (rom, playdata.image(temp)))
+        t.check('the change of sets reads all it needs from engine/play',
+                (a.units, a.sets, a.flash, a.songs, a.length)
+                == (b.units, b.sets, b.flash, b.songs, b.length)
+                and all(a.bursts(k, 120, 100) == b.bursts(k, 120, 100)
+                        for k in range(a.length)))
+
+    s = scene(rom, 'place 9 3/4 1 0/2 0', 'place 129 4/4 1 0/2 0',
+              'clip 47', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 47: unit 9 casts Stop, a clock\'s song and one a target',
+            s.over and s.cast is None and s.actors[9].pose.held == (15, 60)
+            and [song for _, song in s.sounds] == [392, 351, 237, 279]
+            and s.sounds[2:] == [(began + castfx.STOP, 237),
+                                 (began + castfx.STOP + 150, 279)],
+            str(s.sounds))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (castfx.Cast(x, (137, 120), [(89, 130), (57, 129)], 15,
+                            [0] * 256) for x in (rom, playdata.image(temp)))
+        t.check('the casting and Stop read all they need from engine/play',
+                sorted(a.frames) == sorted(b.frames)
+                and all(a.compose(k, None) == b.compose(k, None)
+                        for k in (64, 124, 180, 280, 320)))
+
+    s = scene(rom, 'place 22 3/4 1 0/2 0', 'clip 22', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 22 turns a light above its unit, which takes animation 6',
+            s.over and s.gleam is None and s.actors[22].pose.n == 6
+            and s.sounds == [(began + gleamfx.LEAD, 142),
+                             (began + gleamfx.SHOWN, 415)],
+            str((s.gleam, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (gleamfx.Gleam(x) for x in (rom, playdata.image(temp)))
+        t.check('the light of clip 22 reads all it needs from engine/play',
+                (a.actor, a.cells, a.steps_of, a.scales, a.values, a.flash,
+                 a.songs, a.tiles, a.bg_base)
+                == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
+                    b.songs, b.tiles, b.bg_base))
+
+    half = [scene(rom, 'place 2 3/4 1 0/2 0', 'facing 2 0 1', *lines,
+                  'end').frame
+            for lines in (['facing 2 2 1'], ['set_facing 2 2', 'facing 2 0 1'],
+                          ['set_facing 2 2', 'facing 2 2 1'])]
+    t.check('set_facing turns the picture only: facing turns from before it',
+            half[0] - half[1] == 7 and half[2] == half[0], str(half))
+
+    took = [scene(rom, *lines, 'end').frame for lines in (
+        ['volume 0 90 1'], ['bgm default', 'volume 0 90 1'],
+        ['bgm default', 'volume 0 90 1', 'volume 0 90 1'])]
+    t.check('a fade of music that does not play ends at once',
+            took[1] - took[0] == 90 and took[2] - took[1] == 3, str(took))
+
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'select_unit 2 0',
+              'bind_selected 0 128', 'select_unit 255 0', 'end')
+    t.check('the clan: bind_selected gives 128 to the picked unit, 255 names '
+            'the flagged one',
+            not s.skipped and s.find(128) is s.actors[2]
+            and s.find(255) is s.actors[2] and s.clan.flagged().special == 2,
+            str((s.skipped, s.bound)))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',
@@ -383,6 +480,41 @@ def main():
                 scene_shot.our_frame(rom, 25, 2614 + k))
             t.check('clip 18 flies the unit as the game does, %d' % k,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
+        # `clip 37` of event 222 takes the map away, `clip 42` brings the
+        # next one (there the game is a frame later than ours)
+        for event_frame, ours in ((321, 321), (521, 520)):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 222, event_frame),
+                scene_shot.our_frame(rom, 222, ours))
+            t.check('the lines of the map slide as the game\'s, %d' % ours,
+                    got >= 0.999, '%.2f%% of the pixels' % (100 * got))
+        # `clip 40` of event 225 (the game 4 frames later), a burst over the
+        # second unit; `clip 41` of event 226, its unit white, then as it was
+        for event, ours, after in ((225, 377, 40), (226, 892, 8),
+                                   (226, 892, 44)):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, event, ours + 4 + after),
+                scene_shot.our_frame(rom, event, ours + after))
+            t.check('units take other sets as in the game, %d + %d'
+                    % (ours, after), got >= 0.999,
+                    '%.2f%% of the pixels' % (100 * got))
+        # `clip 22` of event 93 (the game 1238 frames later): the light large
+        # over the whitened map, then small and fading
+        for k in (35, 53):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 93, 3681 + k),
+                scene_shot.our_frame(rom, 93, 2443 + k))
+            t.check('clip 22 turns its light as the game does, %d' % k,
+                    got >= 0.99, '%.2f%% of the pixels' % (100 * got))
+        # `clip 47` of event 227 (the game 44 frames later): the glow over
+        # the caster, the rings, the third target's flash.  The other side's
+        # sprites differ there before the instruction.
+        for k in (64, 180, 392):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 227, 417 + k),
+                scene_shot.our_frame(rom, 227, 373 + k))
+            t.check('clip 47 casts Stop as the game does, %d' % k,
+                    got >= 0.96, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),

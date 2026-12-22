@@ -30,9 +30,13 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
+from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
+from ffta.scene import changefx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -68,6 +72,7 @@ class View:
         self.problems = []              # sheets that cannot be used, and why
         self.maps, self.poses, self.shadows = {}, {}, {}
         self.recoloured = {}            # map: its layers in a hole's colours
+        self.cast = None, None, None    # `clip 47`: its frames, made once
 
     # ---- what to draw -------------------------------------------------------
     def _map(self, number):
@@ -128,6 +133,10 @@ class View:
             return frames[pose.start % len(frames)][1]
         else:                           # it begins the frame after
             ticks = max(0, stage.frame - pose.begin - 1)
+            if pose.held:
+                at, held = pose.held
+                if ticks >= at:
+                    ticks = max(at, ticks - held)
             loop = pose.kind == 'loop'
         if loop:
             ticks %= sum(duration for duration, _ in frames) or 1
@@ -277,6 +286,9 @@ class View:
             x, y = actor.tile
             px, py = stage.spot(actor)
             units.append((py, px, (x, y, stage.level(actor)), actor, look))
+        if stage.slid == stage.map_since:   # `clip 35..39`: nothing hides
+            clip = bytes(len(clip)) if isinstance(clip, bytes) \
+                else [0] * len(clip)
         out = []
         for py, px, unit, actor, (number, palette) in sorted(
                 units, key=lambda u: u[0]):
@@ -298,6 +310,12 @@ class View:
                             faint(image, solid), left, top))
             pieces = [(stagefx.tinted(stage, actor, image), x, y)
                       for image, x, y in pieces]
+            add = self.flash(stage, actor)
+            if add:
+                table = bytes(min(31, (v >> 3) + add) << 3
+                              for v in range(256))
+                pieces = [(stageclip.shaded(image, table), x, y)
+                          for image, x, y in pieces]
             for image, x, y in pieces:
                 left, top = px + x, py + y
                 image = faint(image, solid)
@@ -344,6 +362,31 @@ class View:
             painter.drawImage(x + dx, y + dy, stageclip.shaded(image, table))
         painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
+    def flash(self, stage, actor):
+        """What `clip 41` adds to the 5-bit colours of `actor` now."""
+        if not stage.change or stage.change[0] != 41 \
+                or stage.change[2][0] is not actor:
+            return 0
+        made = changefx.of(self.data)
+        return made.added(stage.frame - stage.change[1])[0]
+
+    def bursts(self, painter, stage, cx, cy):
+        """The light over the units of `clip 40` (ffta.scene.changefx)."""
+        if not stage.change or stage.change[0] != 40:
+            return
+        made = changefx.of(self.data)
+        _, begin, actors = stage.change
+        for actor, start in zip(actors, made.begins):
+            k = stage.frame - begin - start
+            if actor is None or not 0 <= k < made.length:
+                continue
+            px, py = stage.spot(actor)
+            x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+            y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+            for left, top, dots in made.bursts(k, x, y):
+                for i, j, rgb in dots:
+                    painter.fillRect(left + i, top + j, 1, 1, QColor(*rgb))
+
     def flight(self, painter, stage):
         """The picture of the unit that `clip 14`, `15` and `18` fly to its
         place (ffta.scene.flyfx): the picture * eva + what is under it * evb,
@@ -375,6 +418,79 @@ class View:
                          + (colour >> at + 3 & 31) * eva) >> 4) << 3
                 for at in (16, 8, 0))))
 
+    def gleaming(self, stage):
+        """(Gleam, actor, frames since its layer shows) on this frame, or
+        None (ffta.scene.gleamfx)."""
+        made = stage.gleam and gleamfx.of(self.data)
+        if not made:
+            return None
+        actor, begin = stage.gleam
+        k = stage.frame - begin - gleamfx.SHOWN
+        return (made, actor, k) if k >= 0 else None
+
+    def gleam(self, screen, stage, cx, cy):
+        """The turning light of `clip 22`: an affine layer, the picture * eva
+        + what is under it * evb, in sixteenths."""
+        found = self.gleaming(stage)
+        if not found:
+            return
+        made, actor, k = found
+        px, py = stage.spot(actor)
+        x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+        y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+        matrix = made.matrix(k, x + made.offsets[actor.facing & 3],
+                             y - gleamfx.RISE)
+        if not matrix:
+            return
+        pa, pb, pc, pd, left, top = matrix
+        cell, (eva, evb) = made.picture(k), made.weights(k)
+        for j in range(HEIGHT):
+            u, v = left + pb * j, top + pd * j
+            for i in range(WIDTH):
+                colour = made.pixel(cell, u >> 8, v >> 8)
+                u, v = u + pa, v + pc
+                if colour is not None:
+                    under = screen.pixel(i, j)
+                    screen.setPixel(i, j, 0xFF000000 | sum(
+                        min(31, ((under >> at + 3 & 31) * evb
+                                 + (colour >> bit & 31) * eva) >> 4) << at + 3
+                        for at, bit in ((16, 0), (8, 5), (0, 10))))
+
+    def casting(self, screen, stage, cx, cy, shade):
+        """`screen` under the casting effect and Stop of `clip 47`
+        (ffta.scene.castfx)."""
+        rom = stage.cast and castfx.of(self.data)
+        if not rom:
+            return screen
+        begin, caster, targets, ready = stage.cast
+
+        def place(actor):
+            px, py = stage.spot(actor)
+            return ((px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                    (py - cy + SIZE // 2) % SIZE - SIZE // 2)
+
+        if self.cast[0] != stage.cast or self.cast[1] != shade:
+            # the map's colours, as `clip 45` left them
+            data = self.data.map_data(stage.map)['palette']
+            colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
+            colours = (colours + [0] * 256)[:256]
+            if shade:
+                colours = [sum((shade[(c >> at & 31) << 3] >> 3) << at
+                               for at in (0, 5, 10)) for c in colours]
+            self.cast = stage.cast, shade, castfx.Cast(
+                rom, place(caster), [place(a) for a in targets], ready,
+                colours)
+        bits = bytes(screen.constBits())        # blue, green, red, alpha
+        rows = [[(bits[i + 2], bits[i + 1], bits[i])
+                 for i in range(y * WIDTH * 4, (y + 1) * WIDTH * 4, 4)]
+                for y in range(HEIGHT)]
+        out = self.cast[2].compose(stage.frame - begin, rows)
+        if out is None:
+            return screen
+        return QImage(out, WIDTH, HEIGHT, WIDTH * 3,
+                      QImage.Format_RGB888).convertToFormat(
+                          QImage.Format_ARGB32)
+
     def draw(self, stage):
         """The screen as a QImage."""
         screen = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
@@ -384,6 +500,11 @@ class View:
         ground, props, sky, clip = self._map(stage.map)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
+        black = stage.curtain()         # `clip 35..44`
+        if black:
+            table = bytes((v >> 3) - ((v >> 3) * black >> 4) << 3
+                          for v in range(256))
+            shade = shade.translate(table) if shade else table
         if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
             sky = sky[:1] * HEIGHT          # the backdrop alone
 
@@ -399,15 +520,31 @@ class View:
         cx = (stage.camera[0] + dx) % SIZE
         cy = (stage.camera[1] + dy) % SIZE
 
+        gleam = self.gleaming(stage)    # `clip 22` whitens the map
+        lit = shade
+        if gleam:
+            add = gleam[0].added(gleam[2])
+            if any(add):        # one amount on the three channels, added to
+                lit = bytes(min(31, (v >> 3) + add[0]) << 3     # the colours
+                            for v in range(256))    # as `clip 45` left them
+                if shade:
+                    lit = shade.translate(lit)
+
         def layer(motion):
             motion.at(stage.frame - stage.map_since)    # water and lava move
-            image = stageclip.shaded(motion.image, shade)
+            image = stageclip.shaded(motion.image, lit)
+            if swipe:
+                return swiped(painter, image, swipe, cy)
             for x in (-cx, SIZE - cx):
                 for y in (-cy, SIZE - cy):
                     if x < WIDTH and y < HEIGHT:
                         painter.drawImage(x, y, image)
 
         pieces = self.pieces(stage, clip)
+        swipe = None
+        if stage.swipe and stage.frame >= stage.swipe[1] - 1:
+            n, begin, x = stage.swipe
+            swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin)
 
         def units(hidden):
             for behind, image, left, top in pieces:
@@ -447,7 +584,10 @@ class View:
                 painter.drawImage(left, y, inside, left, y, right - left, 1)
         self.effect(painter, stage, cx, cy)
         self.flight(painter, stage)
+        self.bursts(painter, stage, cx, cy)
         painter.end()
+        self.gleam(screen, stage, cx, cy)
+        screen = self.casting(screen, stage, cx, cy, shade)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)
@@ -456,6 +596,19 @@ class View:
         else:
             stagefx.card(screen, stage, eva)
         return stagebox.paint(screen, stage)
+
+
+def swiped(painter, image, lines, cy):
+    """The screen's part of a map layer whose line y is scrolled to
+    `lines[y][0]` and shows nothing from `lines[y][1]` to `lines[y][2]`."""
+    for y, (x, left, right) in enumerate(lines):
+        row = (cy + y) % SIZE
+        for start, end in ((0, left), (right, WIDTH)):
+            while start < end:
+                column = (x + start) % SIZE
+                width = min(end - start, SIZE - column)
+                painter.drawImage(start, y, image, column, row, width, 1)
+                start += width
 
 
 def waving(motion, ticks, shade, cx, cy, lines):

@@ -170,9 +170,10 @@ Frames a waiting command takes, measured on mGBA over the 233 events
 |---|---|
 | `brightness` | its frames + 4 |
 | `volume`, `fade_alpha`, `change_height` | its frames + 2 |
+| `volume` of the music alone, none playing | 3 (`func_08127D0C`; a ramp to 0 stops it) |
 | `walk_to`, `walk_by` | route 1: last operand + 1; route 0: way / speed + 1 |
 | `slide_to`, `slide_by` | mode 1: last operand + 2; mode 0: way / speed + 2 |
-| `facing`, `lookat` | 9; a half turn 16 |
+| `facing`, `lookat` | 9; a half turn 16, counted from the way the scene record holds: `set_facing` (unit +0x1F) does not change it |
 | `camera` | mode 1: amount; 2: way / amount; 0: way / {2,4,6,8}[amount-1]; 3: eased (`func_08128708`) |
 | `picture` | delay + fade in + hold + fade out + 5 |
 | `clip n`, `animate` | by n: tables in `ffta/scene/stage.py` |
@@ -318,6 +319,53 @@ What the commands do to the picture:
   +size by turns every `period` frames.
 - `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,
   13, 14, 15, 18, 48 and 49: above.
+- `clip` 35..39 and 42..44: `0x0811E1F8` (effects 397..406). Each screen line of
+  the two map layers has its own HOFS: odd lines gain 6 pixels a frame, even
+  lines lose 6, a line waiting 40 frames at the top and bottom down to 0 in the
+  middle (the integer ramp over 80 lines, mirrored). WIN0, a span a line, hides
+  what has passed the 512 pixels of the map buffer. 150 frames. 35..39 start in
+  place, 42..44 start 660 pixels away, their lines hidden until they move, and
+  stop in place. BLDY darkens the map layers, sky and backdrop (not the units,
+  BLDCNT `0xEF`) by the sequence `0x083A7314 + 10 * way` (0 to 16 out, 16 to 0
+  in, 110 frames) after `0x083A7328 + way` frames (40, 10), and stays. Song
+  638 (`0x083A732C`), 0 or 16 frames (`0x08149FB4`) after the lines are set up;
+  they are set up 3 frames after the instruction and move on the next. 38 then
+  fills tiles x 41..45, y 42..43 of layer 0 with the fill tile (`0x08149FB8`,
+  black by then; not ported).
+- `clip` 40 and 41: units take other sprite sets (unit record +0x34). 40
+  (`0x0811E618`, effect 402; no C in the decomp) takes the three units of its
+  `0x083A8194` record (47, 45, 46): a burst of objects over unit i at tick
+  `0x08149FC4 + i` (0, 20, 40; object resource `0x084FAAA4`, tile `0x3B1`, OBJ
+  palette 6, loader entries `0x083A734C`), song 253 with it (`0x083A7364`), and
+  at tick `0x08149FC7 + i` (20, 40, 60) the set u16 `0x08149FCA + 2i` (69, 67,
+  65). 41 (`0x0811E7E0`, effect 403), the unit of its record (15): the palette
+  script `0x0894C898` over OBJ colours 1..15 adds up to 30 to each channel and
+  takes it back (47 ticks), song 496; at tick 10 set 43 and action 16 (+
+  facing), which is animation 4 (the game's action numbers are 4 an animation,
+  0..3 the facings). Both start 4 (40) and 0 (41) frames after the instruction
+  (seen; 40 loads its objects first). The new pictures show 1 (40) or 2 (41) frames
+  after the tick.
+- `clip` 22 (`0x0811CA70`, effect 384), the unit of its record (22). Loader
+  `0x083A6D04`: colours (BG row 6) and 69 tiles of 8bpp. About 12 frames on
+  (seen) the unit takes action 24, animation 6, with song 142; 20 frames later
+  BG2 (mode 1, affine) shows the model `0x088F104C` (`u16 flags, u16 steps
+  at`, cells of 8x12 tiles, byte values in the usual runs; steps `(cell,
+  frames)` 4, 4, 20), its point (32, 48) at the unit's position, x plus
+  `0x08149FA4[facing]` and y - 38, with song 415. For 28 frames the angle goes
+  0 to -128 (256ths of a circle) and the scale follows `u16[28]` at
+  `0x083A6D1C` (`0x55` to `0x100`). The blend sequence `0x0894DB48` (BLDCNT
+  `0x3B44`, eva 10, evb 16, then evb to 0) adds it over everything; the
+  palette script `0x08949F18` adds up to 6 to BG colours 1..95, on what `clip`
+  45 left there. 62 frames in all. Not ported: the frame the layer is on
+  before its matrix is set (two stripes).
+- `clip` 47 (`0x0811E934`, effect 409; events 227..232), record kind 2: actor
+  9 on every unit of the other side. It runs the casting effect (`0x080E2398`,
+  option `0x503`, child `0x080E0E98`) on the caster, then Stop (`0x080E9920`)
+  with the loader entries of its second kind, animation 313's (three rings at
+  the screen's middle). The child (`0x080E97F4`) goes to one target after 150
+  frames and to each next one 50 frames later; BG2 goes off after the last has
+  begun. 424 frames: the casting's first frame 14 frames on, Stop's 124
+  (seen). Not ported: the child's effect on the target (`0x080DBB14`).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

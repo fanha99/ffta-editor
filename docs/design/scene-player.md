@@ -50,7 +50,7 @@ Each ends in something to see or test, compared with mGBA frames.
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
 | 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `castfx.py`: 47; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
 | 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
@@ -70,15 +70,15 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 12, 13, 14, 15, 18, 45, 46, 48 and 49 (battle animations; many also darken
+- Not drawn: `clip` other than 12..15, 18, 35..46, 48 and 49 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.
-- A unit of the player's clan is missing from a preview: the game then moves
-  `camera_on` off the map (events 112, 122, 139). Ours stays, or looks at the
-  encounter's unit of that number after `bind_selected`, on purpose, so the
-  scene can still be read; only actors 20..23 are followed off.
+- A preview's clan is New Game's (`clan.py`), not what a story has by then.
+  Where `camera_on` names a unit that is not there the game moves off the map
+  (events 112, 122, 139); ours stays, on purpose, so the scene can still be
+  read; only actors 20..23 are followed off.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.
 - Many path waits are 16 frames longer in the game (`0809B88C`, not
@@ -98,8 +98,8 @@ and the differences side by side. Measured when each task was written (`animate`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
 - Some standing units still move (event 9).
-- Not done: `bind_selected` and an `actor_to_spot` of 128 and up name a clan
-  unit the player chose.
+- `select_unit` walks our actors in the order they were first named, the game
+  its units in the order they were put on the map.
 - `vanish`: the sparks are not drawn (up to 250 pixels differ).
 - `judge_entrance`: the shadow under the blended judge stays ours to see, the
   game's is covered; up to 90 pixels differ while it fades in.

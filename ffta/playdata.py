@@ -13,9 +13,13 @@ from contextlib import contextmanager
 
 from ffta.core.build import B
 from ffta.gfx.spells import PLAYABLE, assets, before, casting, effect
+from ffta.scene import castfx
+from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
 from ffta.sound import audio, mixer, tracks
 
 SIZE = 0x1000000
@@ -137,6 +141,10 @@ def _scenes(rom):
     clipfx.record(rom)
     portalfx.record(rom)
     flyfx.record(rom)
+    swipefx.record(rom)
+    changefx.record(rom)
+    gleamfx.record(rom)
+    castfx.record(rom)
 
 
 def export(rom, folder):

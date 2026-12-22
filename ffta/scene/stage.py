@@ -23,11 +23,16 @@ from ffta.battle import actors as battle_actors
 from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
 from ffta.scene import cards
+from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
+from ffta.scene import gleamfx
 from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
+from ffta.scene import swipefx
+from ffta.scene import changefx
+from ffta.scene import clan as clans
 from ffta.scene import scriptasm
 
 SUB = 32                # position units in a tile
@@ -62,6 +67,9 @@ class Actor:
         self.glow = None                # (eva, evb) while drawn blended
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
+        self.form = None                # sprite set `clip` 40, 41 gave it
+        self.member = None              # of the clan, when it has no id
+        self.unturned = None            # (`set_facing`'s way, the one before)
 
     @property
     def tile(self):
@@ -76,6 +84,7 @@ class Pose:
     picture `start`."""
 
     prop = False            # it holds the thing of PROP_SET
+    held = None             # (ticks, frames): it stands there that long
 
     def __init__(self, n, begin, start=0, kind='once'):
         self.n, self.begin, self.start, self.kind = n, begin, start, kind
@@ -238,13 +247,14 @@ FIXED = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
 # `leave_scene` (action 12 of func_08121A48) plays its sound and ends the sky's
 # gradient; the sky changes SKY_OFF frames on (seen on event 80)
 LEAVE_SFX, SKY_OFF = 162, 3
+CHOSEN, MARCHE = 255, 2     # actor 255 is the flagged unit (func_081255C8)
 # frames of `clip n`, by n
 CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
         10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
         19: 182, 20: 388, 21: 231, 22: 62, 23: 278, 24: 329, 25: 304,
         26: 313, 27: 294, 28: 312, 29: 80, 30: 280, 31: 495, 32: 140, 33: 161,
-        34: 83, 37: 158, 38: 158, 39: 158, 40: 90, 41: 49, 42: 158, 43: 158,
-        44: 158, 45: 24, 46: 24, 47: 424, 48: 57, 49: 66}
+        34: 83, 35: 158, 36: 158, 37: 158, 38: 158, 39: 158, 40: 90, 41: 49,
+        42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424, 48: 57, 49: 66}
 # `animate` waits until the last picture of the action is loaded: the durations
 # of the others and ANIMATE_LAG frames (ANIMATE_LAG too when its mode makes it
 # loop, or the set has no such action)
@@ -360,7 +370,7 @@ def eased(sines, start, end, divisor):
 class Stage:
     event = None        # whose text the box shows; set by of_event
 
-    def __init__(self, source, code, world=None, tap=None):
+    def __init__(self, source, code, world=None, tap=None, clan=None):
         """`source` is a ROM image or an assetdata.AssetData; `code` is one
         script's bytes.  With `tap` a message is answered by itself after that
         many frames."""
@@ -382,6 +392,10 @@ class Stage:
         self.layers = True              # `show_bg01`: the map is drawn
         self.actors = {}                # id -> Actor
         self.extras = []                # units with no id of their own
+        # the player's: New Game's unless a save's is given (clan.from_save)
+        self.clan = clan or clans.new_game(self.data)
+        self.picked, self.bound = {}, {}    # `select_unit`, `bind_selected`
+        self.generic = None             # actor of a member with no id
         self.units = []                 # the encounter's, as listed
         self.camera = (0, 0)
         self.pan = None                 # (frame begun, [camera a frame])
@@ -393,6 +407,7 @@ class Stage:
         self.turns = None               # of the box: frames of each page
         self.brightness = 0
         self.music = None
+        self.bgm_on = False             # the music's channel plays something
         self.clip = None
         self.card = None                # `picture`: (frame, page, times)
         self.blank = False              # `reset_view`: black behind units
@@ -401,8 +416,15 @@ class Stage:
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
         self.portal = None              # (`clip` 12 or 13, frame it shows)
+        self.swipe = None               # (`clip` 35..44, first step, camera x)
+        self.black = 0                  # what it left on map and sky
+        self.slid = None                # `map_since` of a map it took away
+        self.change = None              # `clip` 40, 41: (n, tick 0, actors)
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
+        self.gleam = None               # `clip` 22: (actor, frame of it)
+        self.cast = None                # `clip` 47: (frame of it, caster,
+                                        # targets, pose's first event)
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -443,6 +465,12 @@ class Stage:
             k = self.frame - begin
             if k <= clipfx.SWAP:
                 actor.hidden = (k < clipfx.SWAP) == appear
+        if self.change:
+            self._changing()
+        if self.gleam:
+            self._gleaming()
+        if self.cast:
+            self._casting()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -453,6 +481,17 @@ class Stage:
                 self.portal = None
                 if n == 13:                 # the screen stays black
                     self.fade = (self.frame, 1, 16, 16, False)
+        if self.swipe:
+            n, begin, _ = self.swipe
+            waits = swipefx.of(self.data).waits[n in swipefx.IN]
+            if self.frame == begin - 1 + waits:     # its BLDCNT takes over
+                self.fade = (self.frame, 1, 0, 0, False)
+        if self.swipe and self.frame >= self.swipe[1] + swipefx.LENGTH:
+            if self.swipe[0] in swipefx.OUT:
+                self.slid = self.map_since
+            else:
+                self.slid = None
+            self.black, self.swipe = self.curtain(), None
         if self.pan:
             begin, path = self.pan
             k = self.frame - begin
@@ -465,6 +504,16 @@ class Stage:
                 actor.motion = None
                 if move.walk:           # it stays at the walk's last picture
                     actor.pose = Pose(1, self.frame, move.picture, 'still')
+
+    def curtain(self):
+        """Sixteenths of black `clip` 35..44 have on the map and the sky."""
+        if self.swipe:
+            n, begin, _ = self.swipe
+            level = swipefx.of(self.data).level(n in swipefx.IN,
+                                                self.frame - begin)
+            if level is not None:
+                return level
+        return self.black
 
     def darkness(self):
         """(white, 0..16): how far the screen is faded to black, or to
@@ -706,7 +755,7 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
-        self.effect = self.portal = None
+        self.effect = self.portal = self.swipe = None
         self.card = None
         self.blank = False
         self.flat_sky = None
@@ -746,11 +795,29 @@ class Stage:
 
     def find(self, ident):
         """The actor a script names `ident`, or None.  128 and up name a unit
-        of the loaded encounter by its place in the list."""
+        of the loaded encounter by its place in the list, 255 the unit
+        `select_unit` flagged."""
+        if ident in self.bound:
+            return self.bound[ident]
+        if ident == CHOSEN:
+            # a scene run alone has not run the `select_unit` before it
+            member = self.clan.flagged() or self.clan.by_special(MARCHE)
+            if member is None:
+                return None
+            if member.actor is None:
+                return self._generic(member)
+            ident = member.actor
         found = self.actors.get(ident)
         if found is None and 0 <= ident - SELECTORS < len(self.units):
             found = self.units[ident - SELECTORS]
         return found
+
+    def _generic(self, member):
+        if self.generic is None or self.generic.member is not member:
+            self.generic = Actor(CHOSEN)
+            self.generic.member, self.generic.job = member, member.job
+            self.generic.ghost = True
+        return self.generic
 
     def _put(self, actor):
         """An actor a scene places, with the job it is known to have."""
@@ -772,6 +839,9 @@ class Stage:
         clan unit the game would have)."""
         found = self.find(ident)
         if found is None:
+            if ident == CHOSEN:     # Marche, or whoever was flagged
+                member = self.clan.flagged() or self.clan.by_special(MARCHE)
+                ident = member.actor if member else ident
             found = self.actors[ident] = Actor(ident)
             found.ghost = True
             found.job = self.unit_job(ident)
@@ -840,15 +910,24 @@ class Stage:
         return RUN, 0
 
     def _turn(self, script, actor, facing):
-        quarters = (facing - actor.facing) % 4
-        actor.facing, actor.pose = facing, None
+        old = actor.facing
+        if actor.unturned and actor.unturned[0] == old:
+            old = actor.unturned[1]
+        quarters = (facing - old) % 4
+        actor.facing, actor.pose, actor.unturned = facing, None, None
         return self._job(script, 'facing', (9, 9, 16, 9)[quarters])
 
     def _op_facing(self, script, a):
         return self._turn(script, self._actor(a[0]), a[1])
 
     def _op_set_facing(self, script, a):
-        self._actor(a[0]).facing = a[1]
+        # it turns the picture only (unit +0x1F): `facing` still turns from
+        # the way before (func_08126BFC reads the scene record)
+        actor = self._actor(a[0])
+        way = actor.facing
+        if actor.unturned and actor.unturned[0] == way:
+            way = actor.unturned[1]
+        actor.facing, actor.unturned = a[1], (a[1], way)
 
     def _op_lookat(self, script, a):
         who, at = self._actor(a[0]), self._actor(a[1])
@@ -863,6 +942,8 @@ class Stage:
 
     def sprite_set(self, actor):
         """(set number, palette bank, own palette) of an actor, or None."""
+        if actor.member is not None and actor.form is None:
+            return clans.sprite(self.data, actor.member)
         if 1 < actor.id < SPECIAL_END:
             number, bank, own = self.data.special(actor.id)
         else:
@@ -870,6 +951,8 @@ class Stage:
             if job is None:
                 return None
             number, bank, own = job['sprite'], job['bank'], 0   # the enemy's
+        if actor.form is not None:          # `clip` 40, 41
+            number, own = actor.form, 0
         return None if number == NO_SPRITE else (number, bank, own)
 
     def pictures(self, number, action):
@@ -1221,6 +1304,7 @@ class Stage:
         return self._move_camera(end, a[1], a[2], 1)
 
     def _op_brightness(self, script, a):
+        self.black = 0                  # its own BLDY takes over
         self.brightness = a[2]          # 100: as the picture is, 0: faded
         to = 16 * (100 - min(a[2], 100)) // 100
         # modes 35 and 50 fade from and to white, 19 and 49 black
@@ -1228,6 +1312,7 @@ class Stage:
         return self._job(script, 'brightness', a[1] + 4)
 
     def _op_fade_default(self, script, a):
+        self.black = 0
         self.fade = (self.frame - 1, 16, 16, 0, False)     # in, 1 a frame
         return self._job(script, 'fade_default')
 
@@ -1240,14 +1325,21 @@ class Stage:
     _op_blend_off = _op_blend_on
 
     def _op_bgm(self, script, a):
-        self.music = a[0]
+        self.music, self.bgm_on = a[0], True
         return RUN, 0
 
     def _op_sfx(self, script, a):
         return TIMER, 1
 
     def _op_volume(self, script, a):
-        return self._job(script, 'volume', _u16(a, 1) + 2)
+        # func_08127D0C ramps the channels that play; with the music alone
+        # named and none playing it ends at once, and a ramp to 0 stops it
+        level, frames, channels = a[0], _u16(a, 1), a[3]
+        if channels == 1 and not self.bgm_on:
+            frames = 1
+        if channels & 1 and not level:
+            self.bgm_on = False
+        return self._job(script, 'volume', frames + 2)
 
     def _op_show_bg01(self, script, a):
         """Turns BG0 and BG1, the map's two layers, off and on: the sky and
@@ -1264,10 +1356,20 @@ class Stage:
     # `call_51` sends the battle's panel away and `restore_screen` reloads the
     # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
-    # it notes which of the player's clan was picked (func_0812260C): nothing
-    # on screen and no wait.  `bind_selected` stays counted as skipped: it
-    # gives ids 128.. to those units, which only a real game has
-    _op_select_unit = _op_restore
+    def _op_select_unit(self, script, a):
+        """Flags one of the clan among the units on the map (254, 255), or
+        notes the actor for `bind_selected` (func_0812260C)."""
+        if a[0] >= 254:
+            self.clan.select(a[0], [
+                (u.id, u.side)
+                for u in [*self.actors.values(), *self.extras]
+                if not u.ghost])
+        else:
+            self.picked[a[1]] = self.find(a[0])
+
+    def _op_bind_selected(self, script, a):
+        if self.picked.get(a[0]):
+            self.bound[a[1]] = self.picked[a[0]]
 
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
@@ -1334,8 +1436,16 @@ class Stage:
                 tick, song = made.songs[a[0]]
                 self.sounds.append((begin + tick, song))
             return
+        if a[0] in swipefx.CLIPS:
+            return self._swipe(a[0])
         if a[0] in flyfx.CLIPS:
             return self._fly(a[0])
+        if a[0] in changefx.CLIPS:
+            return self._change(a[0])
+        if a[0] in gleamfx.CLIPS:
+            return self._gleam()
+        if a[0] in castfx.CLIPS:
+            return self._cast()
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1350,6 +1460,90 @@ class Stage:
         if made:
             tick, song = made.song
             self.sounds.append((begin + tick, song))
+
+    def _swipe(self, n):
+        """The map leaves or comes back line by line."""
+        made = swipefx.of(self.data)
+        if not made:
+            return
+        begin = self.frame + swipefx.LEAD
+        self.swipe = n, begin, self.camera[0]
+        tick, song = made.song
+        self.sounds.append(
+            (begin - 1 + made.sounds_after[n in swipefx.IN] + tick, song))
+
+    def _change(self, n):
+        """The units the game's table names take other sprite sets."""
+        made = changefx.of(self.data)
+        if not made:
+            return
+        begin = self.frame + changefx.LEAD[n]
+        self.change = n, begin, [self._actor(i) for i in made.units[n]]
+        tick, song = made.songs[n]
+        for start in made.begins if n == 40 else [0]:
+            self.sounds.append((begin + start + tick, song))
+
+    def _changing(self):
+        n, begin, actors = self.change
+        made, k = changefx.of(self.data), self.frame - begin
+        for actor, swap, number in zip(actors, made.swaps[n], made.sets[n]):
+            if actor and k == swap + changefx.SHOWN[n]:
+                actor.form = number
+                if n == 41:
+                    actor.pose = Pose(changefx.ANIMATION, self.frame, 0)
+                else:           # loaded anew, in pictures without a shadow
+                    actor.pose = Pose(1, self.frame, 1, 'still')
+        if k > made.begins[-1] + made.length and k > max(made.flash):
+            self.change = None
+
+    def _gleam(self):
+        """A light turns above the unit the game's table names."""
+        made = gleamfx.of(self.data)
+        actor = made and self._actor(made.actor)
+        if not actor:
+            return
+        self.gleam = actor, self.frame
+        for after, (tick, song) in zip((gleamfx.LEAD, gleamfx.SHOWN),
+                                       made.songs):
+            self.sounds.append((self.frame + after + tick, song))
+
+    def _gleaming(self):
+        actor, begin = self.gleam
+        if self.frame == begin + gleamfx.LEAD + 1:
+            actor.pose = Pose(gleamfx.ANIMATION, self.frame, 0)
+        if self.frame >= begin + gleamfx.LENGTH:
+            self.gleam = None
+
+    def _cast(self):
+        """The unit the game's table names casts Stop on the other side."""
+        rom = castfx.of(self.data)
+        caster = rom and self._actor(castfx.caster_of(rom))
+        look = caster and self.sprite_set(caster)
+        if not look:
+            return
+        ready = 0
+        for frame in self.pictures(look[0], action_of(castfx.ANIMATION,
+                                                      caster.facing)):
+            if frame[0] == 8:       # the pose's first event
+                break
+            ready += frame[1]
+        # those of the other side (func_080C8240); a unit a script placed
+        # has no flags: the encounter's ids
+        targets = [actor for n, actor in sorted(self.actors.items())
+                   if actor is not caster and not actor.hidden
+                   and (actor.side & SIDES[1] if actor.side else n >= 128)
+                   and not actor.side & (SIDES[2] | OTHER_SIDE)]
+        self.cast = self.frame, caster, targets, ready
+        self.sounds += [(self.frame + t, song) for t, song
+                        in castfx.sounds(rom, ready, len(targets))]
+
+    def _casting(self):
+        begin, caster, _, ready = self.cast
+        if self.frame == begin + castfx.CAST - 1:
+            caster.pose = Pose(castfx.ANIMATION, self.frame, 0)
+            caster.pose.held = ready, castfx.HOLD
+        if self.frame >= begin + CLIP[47]:
+            self.cast = None
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

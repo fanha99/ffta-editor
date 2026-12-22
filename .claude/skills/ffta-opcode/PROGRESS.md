@@ -83,17 +83,81 @@
     Found on the way: `place5` with a last byte of 0 hides the unit
     (`0x08124480`); ours showed it.
 
+11. `clip` 35..39 and 42..44 (the map leaves or comes back line by line; 22 uses,
+    events 5, 222..226). One routine, `0x0811E1F8`, has C (read right; no
+    disagreement). `ffta/scene/swipefx.py`, facts in docs/formats/scripts.md,
+    data through `engine/play` (no `EXPORT` raise; an older `play.bin` draws
+    nothing). Verified on mGBA: event 222 100% at 10 frames of clip 37 and
+    at 10 of clip 42 (game = ours + 1 there, our drift; clip 42 poked at 0x002F
+    100% with no shift); event 5 98..100% for 37, 38, 39, 42, 43, 44 once
+    the drift of up to 8 frames is taken out. Suite `stage --boot` 72 ok.
+    Not ported: clip 38's erase of a piece of layer 0 (black by then; `clip 40`
+    follows). Sound by number only. Still measured: `swipefx.LEAD` (4), `CLIP`.
+
+12. `clip` 40 and 41 (units take other sprite sets under a burst or a white
+    flash; events 5, 225, 226; the chain "the children turn into their other
+    forms"). `ffta/scene/changefx.py`, facts in docs/formats/scripts.md, data
+    through `engine/play` (no `EXPORT` raise; an older `play.bin` changes
+    nothing). Verified on mGBA, whole screen: event 225 clip 40 (game = ours +
+    4) 90 frames and event 5 (+3) 90 frames, event 226 clip 41 (+4) 56 frames,
+    no pixel differs by more than 8. Suite `stage --boot` 78 ok. Sound by
+    number only. Still measured: `changefx.LEAD` (10, 0), `SHOWN` (1, 2).
+    Found on the way: after `clip 35..39` the props no longer cover units
+    (fixed, `stage.slid`); the game's action numbers are 4 an animation (16 is
+    animation 4).
+
+13. `clip` 22 (a light turns over a unit's head; events 65, 93, 216, 220,
+    221). `ffta/scene/gleamfx.py`, facts in docs/formats/scripts.md, data
+    through `engine/play` (no `EXPORT` raise; an older `play.bin` draws
+    nothing). Verified on mGBA, event 93 (game = ours + 1238): k 33..58
+    99.1..99.2% (flames and one unit, there before); events 65 and 216 98.5%.
+    Not ported: the frame before the matrix is set (two stripes). Still
+    measured: `gleamfx.LEAD` (12). Found on the way, not done: in events 65 and
+    93 actor 22 holds a card from its `animate 22 7 0` on, which ours does not
+    draw. Suite `stage --boot`.
+
+14. The -82 frame drift of event 5: `volume` (`0x08123714`, task
+    `0x08127D0C`) ramps only the channels that play, so a fade of the music
+    with none playing takes 3 frames, and a ramp to 0 stops it
+    (`Stage.bgm_on`). Verified: `scene_trace 5 --compare` 74/74 stops, 97/97
+    waits (was 97 less the fade); 13, 111, 199 agree. In a whole story the
+    music of the scene before may still play; a preview starts silent. The
+    other channels (mask 2) are timed as before: not looked into what plays
+    there (event 170, mask 15, takes 3 frames; ours 62).
+
+15. `set_facing` (`0x08123080`) writes only the unit's +0x1F; `facing`
+    (`0x08126BFC`) counts its turn from the scene record's way, so after a
+    `set_facing` the 9 or 16 frames follow the older one. Verified: every
+    `facing` of events 1, 5, 9, 25, 33, 40, 65, 93, 101, 216 takes the game's
+    frames (6 of event 1 were 7 long).
+
+16. `clip` 47 (events 227..232): `ffta/scene/castfx.py` plays work/spell's
+    `casting.py` and Stop (merged up to 91d7099), facts in
+    docs/formats/scripts.md. Stop needs animation 313's loader entries here
+    (three rings, fixed at the screen's middle). Verified on event 227 (game =
+    ours + 44): 16 frames over the effect 96.4..96.7%, the rest being the
+    sprites of units 129..131, which differ before the instruction too (not
+    looked into). Not ported: `0x080DBB14` on each target. Still measured:
+    `castfx.CAST` (14), `STOP` (124).
+
+17. The preview has a clan (work/clan's `ffta/scene/clan.py`, merged from
+    master): `Stage.clan` is New Game's, `find(255)` the flagged unit (Marche
+    when none was), `select_unit` and `bind_selected` ported, `preview.CLAN`
+    includes 8. Over all events `bind_selected` is no longer skipped and
+    `camera_on nobody` is 7. Item 6's `select_unit` no-op is replaced.
+
 ## Next
 
-- `clip 47` (84 runs, but all in the looping events 227..232, task
-  `0x0811E934`, has C): it starts `0x080E2398` (selector `0x159`) then
-  `0x080E9920`, the routine of Stop (`ffta/gfx/spells/stop.py`).
-  Looked at, not done: it also needs the caster's casting effect (`0x080E2398`
-  and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
-  only events 227..232 use it.
-- Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
-  and particles over a unit), 37..44 (`0x0811E1F8`, has C), 1..4
-  (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
+- By use in story events: `clip` 24..28 (`0x0811CDCC`, no C, events 25, 40,
+  65, 96, 98) and 29..34 (C exists, each a particle effect of its own,
+  events 65, 67, 93, 100, 101). 1..11 run only in the test events 188..198.
+- Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
+  (`0x0811C861`), 24..28 (`0x0811CDCC`).
+- `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
+  11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
+  --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
+  up in event 5: seven single frames by event frame 2044, at and after its
+  `setmap`s and `place`s (not looked into).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -115,12 +179,19 @@ and "Running a script" name, and those of item 5.
   the frames it takes are measured (`clipfx.LEAD`) | the same
 - `0801174C`, `08011CD0` | dialogue box text, two lines at a time (`stagebox`) |
   earlier work, what was read is not recorded | `scene_shot` on boxes (design)
+- `080D4A28` | sets up the BG layer of `clip` 22's picture | not read in full:
+  what it gives was read from the game's registers and maps on mGBA | event 93
+- `080DBB14` | effect of `clip` 47's Stop child on a target (not ported) | not
+  read | -
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA
 - `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its
   callee `0801AF08` has C): a window of the two map layers, as had been
   inferred | by reading; event 25's window pixels
+- `080D9528` | the per-line scroll tables of `clip` 35..44 | not read: taken as
+  each layer's scroll, as its caller (which has C) uses them | events 5, 222
+- `0811E618` | `clip` 40 | assembly | events 5, 225 against mGBA
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 
