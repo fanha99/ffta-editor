@@ -116,6 +116,15 @@
     93 actor 22 holds a card from its `animate 22 7 0` on, which ours does not
     draw. Suite `stage --boot`.
 
+14. The -82 frame drift of event 5: `volume` (`0x08123714`, task
+    `0x08127D0C`) ramps only the channels that play, so a fade of the music
+    with none playing takes 3 frames, and a ramp to 0 stops it
+    (`Stage.bgm_on`). Verified: `scene_trace 5 --compare` 74/74 stops, 97/97
+    waits (was 97 less the fade); 13, 111, 199 agree. In a whole story the
+    music of the scene before may still play; a preview starts silent. The
+    other channels (mask 2) are timed as before: not looked into what plays
+    there (event 170, mask 15, takes 3 frames; ours 62).
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task
@@ -130,7 +139,7 @@
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
   up in event 5: seven single frames by event frame 2044, at and after its
-  `setmap`s and `place`s, then -82 by the last `leave_scene` (not looked into).
+  `setmap`s and `place`s (not looked into).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;

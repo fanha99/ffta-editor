@@ -397,6 +397,7 @@ class Stage:
         self.turns = None               # of the box: frames of each page
         self.brightness = 0
         self.music = None
+        self.bgm_on = False             # the music's channel plays something
         self.clip = None
         self.card = None                # `picture`: (frame, page, times)
         self.blank = False              # `reset_view`: black behind units
@@ -1278,14 +1279,21 @@ class Stage:
     _op_blend_off = _op_blend_on
 
     def _op_bgm(self, script, a):
-        self.music = a[0]
+        self.music, self.bgm_on = a[0], True
         return RUN, 0
 
     def _op_sfx(self, script, a):
         return TIMER, 1
 
     def _op_volume(self, script, a):
-        return self._job(script, 'volume', _u16(a, 1) + 2)
+        # func_08127D0C ramps the channels that play; with the music alone
+        # named and none playing it ends at once, and a ramp to 0 stops it
+        level, frames, channels = a[0], _u16(a, 1), a[3]
+        if channels == 1 and not self.bgm_on:
+            frames = 1
+        if channels & 1 and not level:
+            self.bgm_on = False
+        return self._job(script, 'volume', frames + 2)
 
     def _op_show_bg01(self, script, a):
         """Turns BG0 and BG1, the map's two layers, off and on: the sky and

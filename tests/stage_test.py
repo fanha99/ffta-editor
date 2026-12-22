@@ -347,6 +347,12 @@ def main():
                 == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
                     b.songs, b.tiles, b.bg_base))
 
+    took = [scene(rom, *lines, 'end').frame for lines in (
+        ['volume 0 90 1'], ['bgm default', 'volume 0 90 1'],
+        ['bgm default', 'volume 0 90 1', 'volume 0 90 1'])]
+    t.check('a fade of music that does not play ends at once',
+            took[1] - took[0] == 90 and took[2] - took[1] == 3, str(took))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',

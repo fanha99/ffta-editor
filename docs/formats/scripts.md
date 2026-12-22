@@ -170,6 +170,7 @@ Frames a waiting command takes, measured on mGBA over the 233 events
 |---|---|
 | `brightness` | its frames + 4 |
 | `volume`, `fade_alpha`, `change_height` | its frames + 2 |
+| `volume` of the music alone, none playing | 3 (`func_08127D0C`; a ramp to 0 stops it) |
 | `walk_to`, `walk_by` | route 1: last operand + 1; route 0: way / speed + 1 |
 | `slide_to`, `slide_by` | mode 1: last operand + 2; mode 0: way / speed + 2 |
 | `facing`, `lookat` | 9; a half turn 16 |
