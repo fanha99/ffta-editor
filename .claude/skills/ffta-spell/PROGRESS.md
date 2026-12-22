@@ -18,6 +18,7 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 247..249 potions (3 abilities) | `spells/potion.py` | capture + compare of 247, 248, 249: tiles and every frame same; `compare.png` of 247 looked at; `tests/test.py spells` |
 | 146..150 Veils (5 abilities) | `spells/veils.py` | capture + compare of all five: tiles and every frame same; `compare.png` of 146 looked at; `tests/test.py spells` |
 | 239..246 Gadgeteer (8 abilities) | `spells/gadgeteer.py` | capture + compare of all eight: tiles and every frame same (437); line wave checked by pixels on 239 (439 of 38400 differ with it, the units; 3500..5000 without); `compare.png` of 239 looked at; `tests/test.py spells`. One target, coin sequence 4 |
+| 87, 92, 181 Subdue, Drop Weapon, Hunting (3 abilities) | `spells/subdue.py` | capture + compare of all three: tiles and every frame same (181 with its unit test patched out, `PATCHES` of `fire_capture.py`); `compare.png` of 181 looked at |
 | 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
@@ -36,7 +37,8 @@ Routines these animations rest on that have no file in `vendor/fftadecomp/src`
 | `0x080FEBDC` | task of Steal 168, 263: throws an object between the two units (not ported) | assembly | read only |
 
 Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
-`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7) has C.
+`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7; Subdue: `0x080F4614`, `0x080A8858`)
+has C.
 
 Wrong C (differs from the game): none found.
 

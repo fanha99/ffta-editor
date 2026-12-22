@@ -1,0 +1,43 @@
+"""Subdue, Drop Weapon and Hunting (animations 87, 92, 181): routine
+0x080F4614.
+
+Two particle objects on the target and a song; Hunting adds a third with its
+own song.  Drop Weapon loads two other object colour rows.  The attacker's
+movement and the target's reaction are not drawn.
+"""
+from ffta.gfx.spell import Sparks, _at
+
+LOADER = 0x0839B0C4, 4
+COLOURS = 0x088EA7F0, 0x088E9C70    # Drop Weapon's object rows 6 and 7
+OBJECTS = 0x0839B0F4                # two
+THIRD = 0x0839B124                  # Hunting's
+SOUND, SECOND = 0x0839B180, 0x0839B188
+
+
+class Subdue(Sparks):
+    IDS = (87, 92, 181)
+    SEQUENCE, LOADED = LOADER
+    PARTICLES, COUNT, SOUND = OBJECTS, 2, SOUND
+
+    def __init__(self, rom, animation=None, x=120, y=96, palette=None):
+        self.animation = 87 if animation is None else animation
+        super().__init__(rom, animation, x, y, palette)
+
+    def load(self):
+        super().load()
+        if self.animation == 92:
+            for row, block in zip((6, 7), COLOURS):
+                self.load_palette(block, self.obj_base, row * 16 + 1)
+
+    def _particles(self):
+        out = super()._particles()
+        # the game shows it for a target with a flag (0x080A8858, 3); played
+        if self.animation == 181:
+            out.append(self.object_entry(THIRD))
+        return out
+
+    def sounds(self):
+        out = self.song_events(SOUND)
+        if self.animation == 181:
+            out += self.song_events(SECOND)
+        return out

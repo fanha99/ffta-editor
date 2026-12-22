@@ -189,6 +189,7 @@ block is drawn with is decided by code.
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
 | `morph.py` | 199..207 the Morpher's morphs | `0x08100E58`, `0x080E3788` |
 | `gadgeteer.py` | 239..246 the Gadgeteer's skills | `0x08105930`, `0x08105684`, `0x0810578C` |
+| `subdue.py` | 87 Subdue, 92 Drop Weapon, 181 Hunting | `0x080F4614` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -249,6 +250,9 @@ routine are not played.
   wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 7 timed ({u16
   colour, u8 much, u8 own}: each channel colour*own/16 + other*much/16),
   10 (rotate {u8 turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+- Hunting's third object and second song show for a target with a flag
+  (`0x080A8858`, selector 3); the player draws them, and
+  `research/fire_capture.py` patches that test to capture them.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader
