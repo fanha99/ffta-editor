@@ -55,6 +55,7 @@ class Actor:
         self.ghost = False              # named by a script, never placed
         self.bare = False               # no shadow apart (`actor_flags`)
         self.hidden, self.blend = False, False
+        self.glow = None                # (eva, evb) while drawn blended
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
 
@@ -98,6 +99,95 @@ class Motion:
         return k == len(self.track) - 1
 
 
+# `judge_entrance` (func_0812BA08): the judge, encounter JUDGES' unit number
+# `judge` of the battle's encounter, comes down DROP height units onto the
+# encounter's `judge_spot`, or onto `entrance_tile` with story flag SPOT_FLAG
+JUDGES, JUDGE_SIDE, SPOT_FLAG = 29, 0x1000, 595
+DROP, DROP_SFX, TURN_FRAMES = 0x50, 200, 8
+ENTRANCE_LEAD = 3
+# the sprite animations its actions 3, 4 and 8 start (func_0809836C)
+FALLING, LANDING, SALUTE = 18, 17, 14
+
+
+def entrance_fall():
+    """[(height above the tile, eva, evb)] of the judge coming down, one a
+    frame: an eighth of the way each frame, at least 1, while every second
+    frame first eva rises to 16 and then evb drops to 0."""
+    out, above, eva, evb, k = [], DROP, 0, 16, 0
+    while True:
+        k += 1
+        done = False
+        if not k % 2:
+            if eva < 16:
+                eva += 1
+            elif evb:
+                evb -= 1
+            else:
+                done = True
+        step = above // 8 or (above > 0)
+        above -= step
+        out.append((above, eva, evb))
+        if not step and done:
+            return out
+
+
+class Entrance:
+    """The judge on its way in from the frame `begin` on: the way down, then
+    a turn through facings 1, 2, 3 and 0, TURN_FRAMES each."""
+    walk = paced = False
+
+    def __init__(self, begin, ground):
+        self.begin, self.ground = begin, ground
+        self.fall = entrance_fall()
+        self.landed = next(k for k, (above, _, _) in enumerate(self.fall)
+                           if not above)
+        self.end = len(self.fall) + 4 * TURN_FRAMES
+
+    def place(self, actor, frame):
+        k = frame - self.begin          # 0: the frame it appears
+        if k < 0:
+            return False
+        if not k:
+            actor.hidden, actor.glow = False, (0, 16)
+            actor.z = self.ground + DROP
+            actor.pose = Pose(FALLING, frame)
+        elif k <= len(self.fall):
+            above, eva, evb = self.fall[k - 1]
+            actor.z = self.ground + above
+            actor.glow = None if k == len(self.fall) else (eva, evb)
+            if k - 1 == self.landed:
+                actor.pose = Pose(LANDING, frame)
+        else:
+            turn, part = divmod(k - len(self.fall), TURN_FRAMES)
+            if not part and turn:
+                actor.facing = turn % 4
+                actor.pose = Pose(SALUTE, frame) if turn == 4 else None
+        if k < self.end:
+            return False
+        actor.z = None
+        return True
+
+
+# `vanish` (func_0812B7F0): the actor's hidden bit flips VANISH_FLIPS times, a
+# frame each, and stays set.  VANISH_LOAD (its effect loading) and VANISH_DRAIN
+# (the sparks dying, which we do not draw) are measured
+VANISH_LOAD, VANISH_FLIPS, VANISH_DRAIN, VANISH_SFX = 25, 32, 16, 221
+
+
+class Vanishing:
+    """An actor flickering out from the frame `begin` on."""
+    walk = paced = False
+
+    def __init__(self, begin):
+        self.begin = begin
+
+    def place(self, actor, frame):
+        k = frame - self.begin
+        if k >= 0:
+            actor.hidden = k >= VANISH_FLIPS - 1 or not k % 2
+        return k >= VANISH_FLIPS - 1
+
+
 class World:
     """What the scene asks of the game it is part of.  The defaults are a
     story just started with everyone alive; change them to take the other
@@ -137,8 +227,11 @@ def _s8(v):
 # takes ESTIMATE and is counted as estimated.
 ESTIMATE = 30
 FIXED = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
-         'fade_default': 19, 'mission_banner': 197, 'judge_entrance': 102,
-         'recruit': 177, 'vanish': 73}
+         'fade_default': 19, 'mission_banner': 197,
+         'recruit': 177}
+# `leave_scene` (action 12 of func_08121A48) plays its sound and ends the sky's
+# gradient; the sky changes SKY_OFF frames on (seen on event 80)
+LEAVE_SFX, SKY_OFF = 162, 3
 # frames of `clip n`, by n
 CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
         10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
@@ -295,6 +388,9 @@ class Stage:
         self.brightness = 0
         self.music = None
         self.clip = None
+        self.entrance = (0, 0)          # `entrance_tile`
+        self.flat_sky = None            # frame from which it has one colour
+        self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
         self.skipped = collections.Counter()
@@ -577,11 +673,14 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
+        self.flat_sky = None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
         return self._job(script, 'setmap')
 
     def _op_leave_scene(self, script, a):
+        self.flat_sky = self.frame + SKY_OFF
+        self.sounds.append((self.frame, LEAVE_SFX))
         return self._job(script, 'leave_scene')
 
     def _op_load_units(self, script, a):
@@ -1122,6 +1221,12 @@ class Stage:
     _op_queue_scene = _op_set_byte_2190 = _op_var13_done = _op_restore
     _op_set_unit_bit = _op_clear_law_marks = _op_restore
 
+    # `call_51` sends the battle's panel away and `restore_screen` reloads the
+    # battle's graphics: a scene draws neither.  No wait in either.
+    _op_call_51 = _op_restore_screen = _op_restore
+    # it only notes which unit the next battle animation is about
+    _op_clip_actor = _op_restore
+
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
             return JOB, 4
@@ -1173,12 +1278,39 @@ class Stage:
     def _op_clip_wait(self, script, a):
         return self._job(script, 'clip_wait', CLIP.get(self.clip))
 
+    def _op_entrance_tile(self, script, a):
+        self.entrance = a[0], a[1]
+
     def _op_judge_entrance(self, script, a):
-        return self._job(script, 'judge_entrance')
+        judge = next((u for u in [*self.actors.values(), *self.extras]
+                      if u.side & JUDGE_SIDE), None)
+        if judge is None:
+            found = self._encounter()
+            units = self.data.encounter(JUDGES)['units']
+            if found is None or not 1 <= found['judge'] <= len(units):
+                self.skipped['judge_entrance nobody'] += 1
+                return
+            ident, job, side = [units[found['judge'] - 1][k] for k in (0, 1, 5)]
+            x, y = self.entrance if self.flags.get(SPOT_FLAG) \
+                else found['judge_spot'][0]
+            judge = Actor(ident, x * SUB, y * SUB)
+            self._put(judge)
+            judge.job, judge.side = job, side | JUDGE_SIDE
+        judge.ghost = False
+        judge.facing, judge.pose = 0, None
+        judge.hidden, judge.glow = False, (0, 16)
+        # its task finds the judge, then makes it, then starts the way down
+        judge.motion = Entrance(self.frame + ENTRANCE_LEAD,
+                                self._ground(*judge.tile))
+        self.sounds.append((self.frame + ENTRANCE_LEAD, DROP_SFX))
+        return JOB, ENTRANCE_LEAD + judge.motion.end + 1
 
     def _op_vanish(self, script, a):
-        self._actor(a[0]).hidden = True
-        return self._job(script, 'vanish')
+        actor = self._actor(a[0])
+        actor.motion = Vanishing(self.frame + VANISH_LOAD)
+        # the sound comes a frame before the first flip
+        self.sounds.append((self.frame + VANISH_LOAD - 1, VANISH_SFX))
+        return JOB, VANISH_LOAD + VANISH_FLIPS + VANISH_DRAIN
 
     def _op_recruit(self, script, a):
         return self._job(script, 'recruit')

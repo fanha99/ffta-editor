@@ -210,6 +210,31 @@ Poses and paths:
   all. With `update` the units march in place (`func_081247B4`, action 10);
   without, those neither lively, badly hurt nor under a status stop looping
   (`func_08124850`). A turn, place or walk also stops it.
+- `call_51` (`0x08123848`): sets flag bit 0 at +0x24 of the object at
+  `*0x0200F4B0` and sends the panel at `0x0200FFC8` off the screen
+  (`func_080A9548`); action 8 of `func_08121A48` clears the bit again. The
+  first line of most mid-battle scenes. A scene started from New Game has no
+  panel: its screen is the same with `nop` in its place (event 10).
+- `judge_entrance` (`0x081239F8`, task `0x0812BA08`): the judge is the unit on
+  the map with flag `0x1000`, else unit number `judge` (encounter +0x21, from 1)
+  of encounter 29, put on the encounter's `judge_spot`, or with story flag 595
+  on the tile of the last `entrance_tile` (stored at `0x020020D0`). It starts
+  0x50 height units up and each frame comes down an eighth of the way, at least
+  1; every second frame first EVA rises from 0 to 16 (EVB 16: it is added to
+  the picture), then EVB falls to 0. It plays animation 18, then 17 once on the
+  ground, turns through facings 1, 2, 3, 0 (8 frames each) and takes animation
+  14. Sound 200. 102 frames.
+- `vanish a` (task `0x0812B7F0`): loads effect `0x15B`, plays sound 221, then
+  flips the actor's hidden bit on each of 32 frames, spawning sparks at 0, 10
+  and 20, leaves it set and waits for the sparks. Measured: the first flip 25
+  frames after the instruction, 73 in all. Needs `clip_open`.
+- `leave_scene` (`0x08122D64`, action 12 of `func_08121A48`): sound 162, and
+  the sky's gradient ends 3 frames later: the whole sky takes its first
+  colour (event 80). `setmap` brings it back.
+- `clip_actor a` (`0x08123968`): stores the actor's sprite for the next
+  `clip`; no wait, nothing drawn by itself.
+- `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
+  makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on
   deploy tile `n` of the encounter (from 1), facing the first enemy.
 
@@ -397,7 +422,7 @@ label operands are `i16`.
 | `4E` | `load_units` |  | build the units of the scene | handler |
 | `4F` | `units_pose` | `u8 u8` | set a pose or state on a group of units: selector, mode | handler |
 | `50` | `mission_banner` | `u8` | the "Mission:" banner; waits | screen |
-| `51` | `call_51` |  | move a screen panel off-screen | unclear |
+| `51` | `call_51` |  | hide the battle's view object and panel for a scene; no wait | handler |
 | `52` | `clear_law_marks` |  | clear per-battle law flags on units | handler |
 | `53` | `set_battle` | `u16` | select a battle entry by id | handler |
 | `54` | `weather` | `u8` | weather | handler |
@@ -409,8 +434,8 @@ label operands are `i16`.
 | `5A` | `clip` | `u8` | play effect n (1-based) | screen |
 | `5B` | `clip_wait` |  | wait for the effect, then free it | handler |
 | `5C` | `gate` | `u16` | an animated gate, repeated n times | screen |
-| `5D` | `entrance_tile` | `u8 u8` | tile for the next `judge_entrance` | handler |
-| `5E` | `judge_entrance` |  | the judge drops in, fading; waits | handler |
+| `5D` | `entrance_tile` | `u8 u8` | tile for the next `judge_entrance` with flag 595 | screen |
+| `5E` | `judge_entrance` |  | the judge drops in, fading; waits | screen |
 | `5F` | `vanish` | `u8` | an actor flickers out; inside `clip_open`; waits | screen |
 | `60` | `wait_key` |  | wait for a button; waits | handler |
 | `61` | `var13_done` |  | if variable 13 is 1: clear it and signal the deploy screen | handler |

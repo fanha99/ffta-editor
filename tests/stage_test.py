@@ -92,7 +92,7 @@ def asset_checks(rom):
     folder = os.path.join(t.ROOT, 'assets')
     if not os.path.isfile(os.path.join(folder, assetdata.ENGINE,
                                        'opcodes.tsv')):
-        print('(no assets/engine: python -m ffta.scene.assetdata assets)')
+        print('(no assets/engine: python -m ffta.extract_all ROM)')
         return
     from ffta.ui import stageview
     sources = rom, assetdata.AssetData(folder)
@@ -101,7 +101,8 @@ def asset_checks(rom):
     # walks, a banner, shared scripts, bank 61 text, the props' order
     for event in (1, 2, 9, 54, 122, 216):
         a, b = (stage.Stage.of_event(s, event, tap=40) for s in sources)
-        while not a.over and a.frame < 3000:
+        # event 9's judge comes down after frame 3200
+        while not a.over and a.frame < (3400 if event == 9 else 3000):
             a.step()
             b.step()
             if a.frame % 100 == 0 and views[0].draw(a) != views[1].draw(b):
@@ -129,6 +130,13 @@ def main():
     s = scene(rom, 'wait 5', 'set_flag 9 1', 'end')
     t.check('wait n takes n + 1 frames', ran(s, 'set_flag') == [7],
             ran(s, 'set_flag'))
+    s = scene(rom, 'call_51', 'restore_screen 1', 'set_flag 9 1', 'end')
+    t.check('call_51 and restore_screen do not wait',
+            ran(s, 'set_flag') == [1] and not s.skipped, s.skipped)
+    s = scene(rom, 'setmap 1', 'leave_scene', 'clip_actor 2', 'end')
+    t.check('leave_scene ends the sky gradient; clip_actor draws nothing',
+            s.flat_sky == ran(s, 'leave_scene')[0] + stage.SKY_OFF
+            and not s.skipped, str((s.flat_sky, s.skipped)))
     s = scene(rom, 'spawn @child', 'wait_all', 'set_flag 9 1', 'end',
               '@child:', 'wait 3', 'end')
     t.check('a child starts on the next frame', ran(s, 'wait') == [2])
@@ -167,6 +175,34 @@ def main():
             s.actors[2].tile == tile, (s.actors[2].tile, tile))
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'actor_to_spot 2 1', 'end')
     t.check('and leaves one that is there', s.actors[2].tile == (3, 4))
+
+    def judged(*before):
+        s = scene(rom, 'set_battle 23', 'load_units', *before,
+                  'judge_entrance', 'set_flag 9 1', 'end')
+        took = ran(s, 'set_flag')[0] - ran(s, 'judge_entrance')[0]
+        return s.actors[20], took, s
+
+    judge, took, s = judged('entrance_tile 2 3')
+    t.check('judge_entrance brings the judge to the judge spot, 102 frames',
+            judge.tile == s.data.encounter(s.encounter)['judge_spot'][0]
+            and took == 102 and judge.z is None and judge.glow is None
+            and not s.skipped, str((judge.tile, took, s.skipped)))
+    judge, _, _ = judged('set_flag 595 1', 'entrance_tile 2 3')
+    t.check('or to entrance_tile with story flag 595', judge.tile == (2, 3),
+            str(judge.tile))
+
+    s = stage.Stage(rom, scriptasm.loads(
+        'place 2 3/4 1 0/2 0\nvanish 2\nset_flag 9 1\nend',
+        scriptasm.lengths(rom)))
+    seen = []
+    while not s.over and s.frame < 200:
+        s.step()
+        seen += [s.actors[2].hidden] if 2 in s.actors else []
+    flips = sum(a != b for a, b in zip(seen, seen[1:]))
+    t.check('vanish flickers out in 32 flips and takes 73 frames',
+            flips == 31 and seen[-1]
+            and ran(s, 'set_flag')[0] - ran(s, 'vanish')[0] == 73,
+            str((flips, ran(s, 'set_flag'))))
 
     def box(*before):
         s = stage.Stage.of_event(rom, 101)
@@ -247,6 +283,12 @@ def main():
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
                                     scene_shot.our_frame(hidden, 23, 200))
         t.check('show_bg01 0 hides the map as the game does', got >= 0.99,
+                '%.1f%% of the pixels' % (100 * got))
+        # `leave_scene` there instead: the sky loses its gradient
+        flat = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0D, 0x6B)))])
+        got, _ = scene_shot.compare(scene_shot.game_frame(flat, 23, 200),
+                                    scene_shot.our_frame(flat, 23, 200))
+        t.check('leave_scene flattens the sky as the game does', got >= 0.99,
                 '%.1f%% of the pixels' % (100 * got))
     t.finish()
 
