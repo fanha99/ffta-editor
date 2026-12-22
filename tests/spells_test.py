@@ -212,6 +212,7 @@ def playing(rom):
     lengths.update(dict.fromkeys(range(199, 208), 123))     # morphs
     lengths.update(dict.fromkeys(range(239, 247), 437))     # Gadgeteer
     lengths.update({87: 37, 92: 37, 181: 63})               # Subdue's
+    lengths.update(dict.fromkeys(range(234, 239), 94))      # status shots
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)

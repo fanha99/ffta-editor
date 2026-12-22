@@ -19,6 +19,7 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 146..150 Veils (5 abilities) | `spells/veils.py` | capture + compare of all five: tiles and every frame same; `compare.png` of 146 looked at; `tests/test.py spells` |
 | 239..246 Gadgeteer (8 abilities) | `spells/gadgeteer.py` | capture + compare of all eight: tiles and every frame same (437); line wave checked by pixels on 239 (439 of 38400 differ with it, the units; 3500..5000 without); `compare.png` of 239 looked at; `tests/test.py spells`. One target, coin sequence 4 |
 | 87, 92, 181 Subdue, Drop Weapon, Hunting (3 abilities) | `spells/subdue.py` | capture + compare of all three: tiles and every frame same (181 with its unit test patched out, `PATCHES` of `fire_capture.py`); `compare.png` of 181 looked at |
+| 234..238 status shots, Confushot to Stopshot (5 abilities) | `spells/confushot.py` | capture + compare of all five with the "status takes" test patched: tiles and every frame same; BG rows 6..8 checked on 234 and 237; `compare.png` of 234 looked at; `tests/test.py spells` |
 | 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
@@ -37,8 +38,8 @@ Routines these animations rest on that have no file in `vendor/fftadecomp/src`
 | `0x080FEBDC` | task of Steal 168, 263: throws an object between the two units (not ported) | assembly | read only |
 
 Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
-`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7; Subdue: `0x080F4614`, `0x080A8858`)
-has C.
+`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7; Subdue: `0x080F4614`, `0x080A8858`;
+status shots: `0x0810533C`) has C.
 
 Wrong C (differs from the game): none found.
 
@@ -54,7 +55,10 @@ Nothing half done. `Frame.wave` is a background's offset per screen line.
 `song_pcm` now plays ties and tracks that name no voice.
 
 Looked at, not started: Steal 168/263 need both units' places (their task
-`0x080FEBDC` throws an object by `0x080D62CC`), which the player does not take. New rule: where the C of vendor differs from the game, read
+`0x080FEBDC` throws an object by `0x080D62CC`), which the player does not take.
+Summons: `0x080F082C` calls per-summon tasks (`0x080F1184`, `0x080F1DEC`,
+`0x080F2E40`, `0x080F11A8`, `0x080F11CC`), each a port of its own. Ultima's
+dome is task `0x081160E4` on the target's sprite; not read. New rule: where the C of vendor differs from the game, read
 the recompiled C (`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the
 assembly, do not copy a number from mGBA.
 

@@ -31,6 +31,7 @@ veils     the five Veils
 morph     the Morpher's morphs
 gadgeteer  the Gadgeteer's skills
 subdue  Subdue, Drop Weapon, Hunting
+confushot  Confushot to Stopshot
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -63,7 +64,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('veils', 'Veil') for a in range(146, 151)},
           **{a: ('morph', 'Morph') for a in range(199, 208)},
           **{a: ('gadgeteer', 'Gadgeteer') for a in range(239, 247)},
-          **{a: ('subdue', 'Subdue') for a in (87, 92, 181)}}
+          **{a: ('subdue', 'Subdue') for a in (87, 92, 181)},
+          **{a: ('confushot', 'Confushot') for a in range(234, 239)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

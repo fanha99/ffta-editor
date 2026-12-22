@@ -37,8 +37,10 @@ IO, PRAM, OAM, VRAM, WRAM = 0x400, 0x800, 0xC00, 0x1000, 0x21000
 
 
 # halfwords changed in the captured ROM, to take a branch this battle's unit
-# does not: Hunting's third object needs a flag of the target (0x080A8858)
-PATCHES = {181: {0x080F47DE: 0x46C0}}
+# does not: Hunting's third object needs a flag of the target (0x080A8858),
+# the status shots' particles that the status takes (0x080DD670)
+PATCHES = {181: {0x080F47DE: 0x46C0},
+           **{a: {0x081055D6: 0x46C0} for a in range(234, 239)}}
 
 
 def image(animation):

@@ -190,6 +190,7 @@ block is drawn with is decided by code.
 | `morph.py` | 199..207 the Morpher's morphs | `0x08100E58`, `0x080E3788` |
 | `gadgeteer.py` | 239..246 the Gadgeteer's skills | `0x08105930`, `0x08105684`, `0x0810578C` |
 | `subdue.py` | 87 Subdue, 92 Drop Weapon, 181 Hunting | `0x080F4614` |
+| `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -253,6 +254,10 @@ routine are not played.
 - Hunting's third object and second song show for a target with a flag
   (`0x080A8858`, selector 3); the player draws them, and
   `research/fire_capture.py` patches that test to capture them.
+- The status shots' tables are by animation - 234: BG2 rows 6..8 `0x0839FA64`,
+  three palette scripts `0x0839FA78`, one particle object `0x0839FA50`. The
+  object and its song start only when the status takes (`0x080DD670`); the
+  player draws them, `research/fire_capture.py` patches the test.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader
