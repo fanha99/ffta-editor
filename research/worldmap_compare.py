@@ -10,6 +10,11 @@ RAM, the drawer draws that state from <assets> and the share of equal pixels
 (5 bits a channel) is printed; OUTDIR gets emulator, drawing and difference
 side by side.  The drawer's animation phases are not in RAM in a usable form,
 so the phase of each sprite is the one that matches best.
+
+The `journey` cases walk the party with ffta/gamedata/worldwalk.py from the
+state the emulator has when the walk begins, and compare every frame: cursor,
+scroll, date, each figure's place and facing, and the drawn screen.  The frames
+the game spends computing a day (no count of the pause yet) are left out.
 """
 import ctypes as C
 import os
@@ -21,7 +26,7 @@ sys.path[:0] = [ROOT, os.path.join(ROOT, 'tests')]
 
 from ffta.core import mgba
 from ffta.core.png import write_png
-from ffta.gamedata import worldview
+from ffta.gamedata import worldview, worldwalk
 from worldmap_data_boot import A, DOWN, LEFT, LOAD, TRAVEL_KEYS, UP, world_save
 
 IWRAM, EWRAM = 0x19000, 0x21000
@@ -50,6 +55,93 @@ for start, way in ((9500, UP), (13100, DOWN), (16700, UP)):
 # two more walks, then B out of the town
 CASES['days'] = (TRAVEL_KEYS + [(f, k) for f, k in THIRD if f < 16700]
                  + presses(2, 16100, 4, 150), 17000)
+
+
+# name: (key presses, first and last frame kept, goal slot)
+JOURNEYS = {
+    # to slot 20: three paths, two days passed on the way
+    'journey': (LOAD + [(6900 + 6 * k, DOWN) for k in range(7)]
+                + [(7100 + 6 * k, LEFT) for k in range(3)] + [(7400, A)],
+                7390, 7700, 20),
+    # a fourth walk on an image where a clan has come (clan_chance 100,
+    # spawn_after_story_step 0; give it as --rom2): the clan chases
+    'chase': (CASES['days'][0] + presses(2, 16100, 4, 150)
+              + [(17000 + 6 * k, UP) for k in range(7)] + [(17300, A)]
+              + [(f, A) for f in range(18500, 18800, 120)],
+              17300, 17450, 18),
+}
+
+
+def emulate_span(rom_path, sav, keys, first, last):
+    """[(picture, state)] of every frame from `first` to `last`."""
+    core = mgba.Core(mgba.CORE, rom_path)
+    address, size = core.save_memory()
+    C.memmove(address, sav, min(size, len(sav)))
+    script, held, out = {}, 0x3FF, []
+    for at, key in keys:
+        script[at] = 0x3FF & ~key
+        script[at + 6] = 0x3FF
+    for n in range(1, last + 1):
+        held = script.get(n, held)
+        core.keys = held
+        core.want = n >= first
+        core.lib.retro_run()
+        if n >= first:
+            out.append((core.rgb()[2], core.state()))
+    return out
+
+
+def journey(world, rom_path, sav, name, out):
+    keys, first, last, goal = JOURNEYS[name]
+    frames = emulate_span(rom_path, sav, keys, first, last)
+    rows = []
+    for shot, s in frames:
+        state = read_state(s)
+        heap = struct.unpack_from('<I', s, IWRAM + 0x2810)[0] - 0x02000000
+        party = s[EWRAM + heap + 0x7B8:][:0x34]
+        rows.append((shot, state, party[8], s[EWRAM + 0x1F4E8]))
+    start = next(i for i, row in enumerate(rows) if row[2] == 1)
+    before = rows[start - 1][1]
+    markers = [dict(f, looks=f['kind'] - 1, home=f['slot'])
+               for f in before['figures'][1:]]
+    walk = worldwalk.Walk(world, dict(before, party=before['slot'],
+                                      markers=markers))
+    play, busy = [start], False                 # the rows that are game time
+    for i in range(start + 1, len(rows)):
+        if rows[i][1]['day'] != rows[play[-1]][1]['day']:
+            busy = True                         # the arrival itself
+        elif busy and rows[i][3] != 1:
+            continue
+        else:
+            busy = False
+        play.append(i)
+    wrong, pixels, drawn, last_frame = [], 0, 0, None
+    for k, frame in enumerate(walk.journey(goal)):
+        if k >= len(play):
+            break
+        state = rows[play[k]][1]
+        ours = (frame['cursor'], frame['scroll'], [
+            (f['x'], f['y'], f['facing']) for f in frame['figures']])
+        game = (state['cursor'], state['scroll'], [
+            (f['x'], f['y'], f['now']) for f in state['figures']])
+        if ours != game:
+            wrong.append((first + play[k], ours, game))
+        # a picture shows the figures of the frame before its scroll
+        if last_frame and play[k] + 1 < len(rows):
+            shown = dict(frame, figures=last_frame['figures'])
+            got = match(world.draw(shown), rows[play[k] + 1][0])
+            pixels += got
+            drawn += 1
+            if got != 38400:
+                print('  picture %d: %d pixels differ' % (first + play[k] + 1,
+                                                       38400 - got))
+                picture(os.path.join(out, '%s_%d.png' % (name, k)),
+                        world.draw(shown), rows[play[k] + 1][0])
+        last_frame = dict(frame, figures=[dict(f) for f in frame['figures']])
+    print('%-8s %d frames walked, %d differ in state; %d drawn, %.3f%% of '
+          'pixels' % (name, drawn + 1, len(wrong), drawn, pixels / drawn / 384))
+    for w in wrong[:5]:
+        print('  frame %d: drawer %s game %s' % w)
 
 
 def emulate(rom_path, sav, keys, frame):
@@ -85,6 +177,7 @@ def read_state(s):
              'funds': struct.unpack('<I', ew(0x1F64, 4))[0],
              'open': window[0x248] & 3, 'places': {}, 'figures': [],
              'cursor_shown': bool(window[0] & 1),
+             'slot': (ew(0x2E54)[0] & 31),
              'buttons': (window[0x19], window[0x18])}
     for i in range(30):
         record = window[0xB0 + 12 * i:0xB0 + 12 * i + 12]
@@ -104,6 +197,10 @@ def read_state(s):
             'kind': bits >> 3 & 7 if moved else 0,
             'hidden': bits >> 13 & 1 or moved and mode == 1 and available,
             'facing': e[0x31] >> 4,     # the one the sprite entry holds
+            'now': e[0x31] & 15,
+            # what a walk needs of a clan
+            'slot': e[3] + 1, 'behaviour': bits >> 6 & 15, 'goal': e[5] + 1,
+            'days': ew(0x2E34 + 6 * (i - 1) + 5)[0] >> 1 if i else 0,
             'priority': (0 if not moved else 1) if available else 2})
     return state
 
@@ -164,7 +261,10 @@ def main(argv):
     with open(sav_path, 'rb') as f:
         sav = world_save(f.read())
     world = worldview.World(assets)
-    for name in argv[4:] or CASES:
+    for name in argv[4:] or list(CASES) + ['journey']:
+        if name in JOURNEYS:
+            journey(world, other or rom, sav, name, out)
+            continue
         keys, frame = CASES[name]
         shot, raw = emulate(other or rom, sav, keys, frame)
         state = read_state(raw[1])

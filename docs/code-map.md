@@ -270,6 +270,7 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `0804BB10` | neighbour of a slot along a given path | `08391E40` | read |
 | `0804BB5C`, `0804BBC0` | route between two slots: fewest paths, then shortest | `08391E40`, `083931B0`, save `0x2E58` | read |
 | `0804BD4C` | n-th point of a path, optionally from the far end | `083931B0` | read |
+| `08037428` | cursor movement; while walking, puts the cursor at the followed figure + (6, 4) | | read (disassembly) |
 | `080445DC` | makes the figure of a marker record | save `0x2E34` | read |
 | `08044E44` | one clan's next step by behaviour; stays on odd days | 6-byte records | read |
 | `080447B4` (with `08044B8C` inside it) | walking task: routes, clan collisions, the day, then what waits at the slot | | read (fftadecomp Parked) |
@@ -283,7 +284,7 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `0803687C`, `080366BC` | name banner under the cursor / over the party | `083AB42C`, `08391A48` | read |
 | `08035D00`, `08035CAC`, `08035BD4` | month picture, day number, funds digits | `083ACD68`, `0839195A` | read |
 | `08036B18`, `08036CA8` | Engage! popup; dust of a place put down | `083AD154`, `083AEC28` | read |
-| `0803616C`, `08037428` | cursor over a slot; cursor movement | `08391E40` | read |
+| `0803616C` | cursor over a slot; cursor movement | `08391E40` | read |
 | `080360F8`, `08035E04` | next day, month; story stage | save `0x2FBA`, `0x2FBB` | read |
 | `080D2E60` | the daily step (clan ageing and spawning), after a path is walked | | partly |
 | `0803D290` | prints the selected place's name | units strings 717+n | read |

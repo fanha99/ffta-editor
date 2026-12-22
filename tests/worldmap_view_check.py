@@ -11,6 +11,7 @@ import sys
 import testlib as t
 from ffta import export_assets
 from ffta.gamedata import worldview as v
+from ffta.gamedata import worldwalk
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
@@ -46,6 +47,27 @@ def main(argv):
     got = changed(before, v.World(work).draw(other))
     t.check('day and funds change the two panels only',
             got and all(y >= 136 for _, y in got))
+
+    world = v.World(work)
+    walk = worldwalk.Walk(world, dict(state, party=18))
+    route = walk.route(18, 20)
+    frames = list(walk.journey(20))
+    points = sum(len(walk.paths[walk.path_between(a, b)])
+                 for a, b in zip(route, route[1:]))
+    t.check('a walk of %d paths takes a frame a point, a day a path'
+            % (len(route) - 1),
+            walk.party.slot == 20 and walk.day == len(route)
+            and len(frames) == points + (len(route) - 1)
+            + worldwalk.PAUSE * (len(route) - 2))
+    clan = {'slot': route[1], 'looks': 0, 'behaviour': 0, 'goal': 1,
+            'home': route[1], 'days': 5, 'hidden': 0}
+    walk = worldwalk.Walk(world, dict(state, party=18, markers=[clan]))
+    frames = list(walk.journey(20))
+    t.check('a clan on the way stops the walk and loses a day',
+            walk.party.slot == route[1] and walk.stopped is not None
+            and walk.stopped.marker['days'] == 4)
+    t.check('a frame of the walk draws',
+            len(world.draw(frames[len(frames) // 2])) == v.H)
     t.finish()
 
 

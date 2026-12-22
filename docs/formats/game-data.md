@@ -644,6 +644,9 @@ A new game: cursor 120,216, scroll 156. A new place goes on any empty open slot
 slot and is pulled to x+8, y+8 (`func_0803616C`). The map scrolls when the
 cursor leaves screen lines 38..124 (`func_08038B58`).
 
+`ffta/gamedata/worldwalk.py` ports the walk (compared with mGBA frame by
+frame: cursor, scroll, date, place and facing of every figure).
+
 **Walking** (`func_080447B4`, `func_08045260`). Route = fewest paths, then
 fewest points (`func_0804BB5C`). One path at a time, one point a frame,
 position = lower slot + point; the figure faces the direction of the next five
@@ -673,8 +676,13 @@ starts a battle on a walk. Then dispatch count-downs (`func_080D1C94`).
 0 stay; 1 one step towards where the party is stepping; 2 towards the goal,
 then stay; 3 a random neighbour; 4 towards the goal, then 3; 5 a random
 neighbour that is home or beside home. Locked slots are never chosen.
-`func_080447B4` then stops a clan that would leave by the same link number as
-the party, take another clan's target or a standing clan's slot.
+`func_080447B4` then stops a clan that would walk the same path as the party,
+take another clan's target or a standing clan's slot.
+
+**Between two paths** the party stands 7 frames (6 counted, 1 to plan); the
+day step itself takes the processor a few frames more. While it walks the
+cursor is at the figure + (6, 4), a frame behind, and the map scrolls to keep
+it on lines 62..100 (`func_08037428`, `func_08038B58`).
 
 ## Story flags and variables
 

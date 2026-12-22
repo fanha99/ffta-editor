@@ -225,7 +225,8 @@ class World:
             name = ('walker_party', 'walker_red', 'walker_blue',
                     'walker_red')[kind]
             facing = f.get('facing', 0)
-            picture = self.step(name, facing, ticks.get(name, 0))
+            picture = self.step(name, facing,
+                                f.get('tick', ticks.get(name, 0)))
             add(back, name, picture, f['x'] + 8, y, base(name),
                 f.get('priority', 2), 11 if kind == 3 else 0)
 
