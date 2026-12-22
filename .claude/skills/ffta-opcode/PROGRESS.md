@@ -94,6 +94,18 @@
     Not ported: clip 38's erase of a piece of layer 0 (black by then; `clip 40`
     follows). Sound by number only. Still measured: `swipefx.LEAD` (4), `CLIP`.
 
+12. `clip` 40 and 41 (units take other sprite sets under a burst or a white
+    flash; events 5, 225, 226; the chain "the children turn into their other
+    forms"). `ffta/scene/changefx.py`, facts in docs/formats/scripts.md, data
+    through `engine/play` (no `EXPORT` raise; an older `play.bin` changes
+    nothing). Verified on mGBA, whole screen: event 225 clip 40 (game = ours +
+    4) 90 frames and event 5 (+3) 90 frames, event 226 clip 41 (+4) 56 frames,
+    no pixel differs by more than 8. Suite `stage --boot` 78 ok. Sound by
+    number only. Still measured: `changefx.LEAD` (10, 0), `SHOWN` (1, 2).
+    Found on the way: after `clip 35..39` the props no longer cover units
+    (fixed, `stage.slid`); the game's action numbers are 4 an animation (16 is
+    animation 4).
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task
@@ -103,8 +115,8 @@
   and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
   only events 227..232 use it.
 - Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
-  and particles over a unit), 40 (`0x0811E619`) and 41 (`0x0811E7E1`, between
-  the swipes of events 5, 225, 226), 1..4 (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
+  and particles over a unit), 1..4 (`0x0811AF98`), 6..9, 19..21
+  (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -134,6 +146,7 @@ and "Running a script" name, and those of item 5.
   inferred | by reading; event 25's window pixels
 - `080D9528` | the per-line scroll tables of `clip` 35..44 | not read: taken as
   each layer's scroll, as its caller (which has C) uses them | events 5, 222
+- `0811E618` | `clip` 40 | assembly | events 5, 225 against mGBA
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 

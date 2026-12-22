@@ -325,6 +325,19 @@ What the commands do to the picture:
   they are set up 3 frames after the instruction and move on the next. 38 then
   fills tiles x 41..45, y 42..43 of layer 0 with the fill tile (`0x08149FB8`,
   black by then; not ported).
+- `clip` 40 and 41: units take other sprite sets (unit record +0x34). 40
+  (`0x0811E618`, effect 402; no C in the decomp) takes the three units of its
+  `0x083A8194` record (47, 45, 46): a burst of objects over unit i at tick
+  `0x08149FC4 + i` (0, 20, 40; object resource `0x084FAAA4`, tile `0x3B1`, OBJ
+  palette 6, loader entries `0x083A734C`), song 253 with it (`0x083A7364`), and
+  at tick `0x08149FC7 + i` (20, 40, 60) the set u16 `0x08149FCA + 2i` (69, 67,
+  65). 41 (`0x0811E7E0`, effect 403), the unit of its record (15): the palette
+  script `0x0894C898` over OBJ colours 1..15 adds up to 30 to each channel and
+  takes it back (47 ticks), song 496; at tick 10 set 43 and action 16 (+
+  facing), which is animation 4 (the game's action numbers are 4 an animation,
+  0..3 the facings). Both start 4 (40) and 0 (41) frames after the instruction
+  (seen; 40 loads its objects first). The new pictures show 1 (40) or 2 (41) frames
+  after the tick.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

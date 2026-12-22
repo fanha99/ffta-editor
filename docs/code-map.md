@@ -101,6 +101,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `08122F8C`, `08124480` | `place5`: put a unit on a tile, shown or not |
 | `0811E1F8`, `080D993C`, `080DAB84`, `080D3EC0`, `080D3CB4`, `080DFD8C` | `clip` 35..39, 42..44: the map leaves or comes back line by line (scroll and window by line, BLDY steps, sound events) |
 | `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
+| `0811E618`, `0811E7E0`, `080D449C`, `0809A2D8`, `080975DC` | `clip` 40, 41: units take other sprite sets under a burst or a white flash (palette script) |
 | `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |
 | `0809836C`, `08098130` | start an action of a unit sprite; its looks from the unit's state (display flags: 2 loop, 0x100 held) |

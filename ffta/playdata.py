@@ -13,6 +13,7 @@ from contextlib import contextmanager
 
 from ffta.core.build import B
 from ffta.gfx.spells import PLAYABLE, assets, effect
+from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
@@ -130,6 +131,7 @@ def _scenes(rom):
     portalfx.record(rom)
     flyfx.record(rom)
     swipefx.record(rom)
+    changefx.record(rom)
 
 
 def export(rom, folder):

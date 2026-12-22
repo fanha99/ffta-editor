@@ -34,6 +34,7 @@ from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
+from ffta.scene import changefx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -278,6 +279,9 @@ class View:
             x, y = actor.tile
             px, py = stage.spot(actor)
             units.append((py, px, (x, y, stage.level(actor)), actor, look))
+        if stage.slid == stage.map_since:   # `clip 35..39`: nothing hides
+            clip = bytes(len(clip)) if isinstance(clip, bytes) \
+                else [0] * len(clip)
         out = []
         for py, px, unit, actor, (number, palette) in sorted(
                 units, key=lambda u: u[0]):
@@ -299,6 +303,12 @@ class View:
                             faint(image, solid), left, top))
             pieces = [(stagefx.tinted(stage, actor, image), x, y)
                       for image, x, y in pieces]
+            add = self.flash(stage, actor)
+            if add:
+                table = bytes(min(31, (v >> 3) + add) << 3
+                              for v in range(256))
+                pieces = [(stageclip.shaded(image, table), x, y)
+                          for image, x, y in pieces]
             for image, x, y in pieces:
                 left, top = px + x, py + y
                 image = faint(image, solid)
@@ -344,6 +354,31 @@ class View:
         for image, dx, dy in self.pose(stage, actor, *look):
             painter.drawImage(x + dx, y + dy, stageclip.shaded(image, table))
         painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
+
+    def flash(self, stage, actor):
+        """What `clip 41` adds to the 5-bit colours of `actor` now."""
+        if not stage.change or stage.change[0] != 41 \
+                or stage.change[2][0] is not actor:
+            return 0
+        made = changefx.of(self.data)
+        return made.added(stage.frame - stage.change[1])[0]
+
+    def bursts(self, painter, stage, cx, cy):
+        """The light over the units of `clip 40` (ffta.scene.changefx)."""
+        if not stage.change or stage.change[0] != 40:
+            return
+        made = changefx.of(self.data)
+        _, begin, actors = stage.change
+        for actor, start in zip(actors, made.begins):
+            k = stage.frame - begin - start
+            if actor is None or not 0 <= k < made.length:
+                continue
+            px, py = stage.spot(actor)
+            x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+            y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+            for left, top, dots in made.bursts(k, x, y):
+                for i, j, rgb in dots:
+                    painter.fillRect(left + i, top + j, 1, 1, QColor(*rgb))
 
     def flight(self, painter, stage):
         """The picture of the unit that `clip 14`, `15` and `18` fly to its
@@ -459,6 +494,7 @@ class View:
                 painter.drawImage(left, y, inside, left, y, right - left, 1)
         self.effect(painter, stage, cx, cy)
         self.flight(painter, stage)
+        self.bursts(painter, stage, cx, cy)
         painter.end()
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)

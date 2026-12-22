@@ -29,6 +29,7 @@ from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
 from ffta.scene import swipefx
+from ffta.scene import changefx
 from ffta.scene import scriptasm
 
 SUB = 32                # position units in a tile
@@ -63,6 +64,7 @@ class Actor:
         self.glow = None                # (eva, evb) while drawn blended
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
+        self.form = None                # sprite set `clip` 40, 41 gave it
 
     @property
     def tile(self):
@@ -404,6 +406,8 @@ class Stage:
         self.portal = None              # (`clip` 12 or 13, frame it shows)
         self.swipe = None               # (`clip` 35..44, first step, camera x)
         self.black = 0                  # what it left on map and sky
+        self.slid = None                # `map_since` of a map it took away
+        self.change = None              # `clip` 40, 41: (n, tick 0, actors)
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
         self.sounds = []                # effects no instruction names
@@ -446,6 +450,8 @@ class Stage:
             k = self.frame - begin
             if k <= clipfx.SWAP:
                 actor.hidden = (k < clipfx.SWAP) == appear
+        if self.change:
+            self._changing()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -462,6 +468,10 @@ class Stage:
             if self.frame == begin - 1 + waits:     # its BLDCNT takes over
                 self.fade = (self.frame, 1, 0, 0, False)
         if self.swipe and self.frame >= self.swipe[1] + swipefx.LENGTH:
+            if self.swipe[0] in swipefx.OUT:
+                self.slid = self.map_since
+            else:
+                self.slid = None
             self.black, self.swipe = self.curtain(), None
         if self.pan:
             begin, path = self.pan
@@ -890,6 +900,8 @@ class Stage:
             if job is None:
                 return None
             number, bank, own = job['sprite'], job['bank'], 0   # the enemy's
+        if actor.form is not None:          # `clip` 40, 41
+            number, own = actor.form, 0
         return None if number == NO_SPRITE else (number, bank, own)
 
     def pictures(self, number, action):
@@ -1360,6 +1372,8 @@ class Stage:
             return self._swipe(a[0])
         if a[0] in flyfx.CLIPS:
             return self._fly(a[0])
+        if a[0] in changefx.CLIPS:
+            return self._change(a[0])
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1385,6 +1399,30 @@ class Stage:
         tick, song = made.song
         self.sounds.append(
             (begin - 1 + made.sounds_after[n in swipefx.IN] + tick, song))
+
+    def _change(self, n):
+        """The units the game's table names take other sprite sets."""
+        made = changefx.of(self.data)
+        if not made:
+            return
+        begin = self.frame + changefx.LEAD[n]
+        self.change = n, begin, [self._actor(i) for i in made.units[n]]
+        tick, song = made.songs[n]
+        for start in made.begins if n == 40 else [0]:
+            self.sounds.append((begin + start + tick, song))
+
+    def _changing(self):
+        n, begin, actors = self.change
+        made, k = changefx.of(self.data), self.frame - begin
+        for actor, swap, number in zip(actors, made.swaps[n], made.sets[n]):
+            if actor and k == swap + changefx.SHOWN[n]:
+                actor.form = number
+                if n == 41:
+                    actor.pose = Pose(changefx.ANIMATION, self.frame, 0)
+                else:           # loaded anew, in pictures without a shadow
+                    actor.pose = Pose(1, self.frame, 1, 'still')
+        if k > made.begins[-1] + made.length and k > max(made.flash):
+            self.change = None
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

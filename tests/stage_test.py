@@ -15,6 +15,7 @@ from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
+from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
@@ -306,6 +307,29 @@ def main():
                 (a.values, a.waits, a.sounds_after, a.song)
                 == (b.values, b.waits, b.sounds_after, b.song))
 
+    s = scene(rom, 'place 45 3/4 1 0/2 0', 'clip 40', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    forms = {s.actors[45].form}
+    t.check('clip 40 gives a unit its other sprite set, a sound a burst',
+            s.over and forms == {67} and s.change is None
+            and s.sounds == [(began + changefx.LEAD[40] + k, 253)
+                             for k in (0, 20, 40)],
+            str((forms, s.sounds, s.change)))
+    s = scene(rom, 'place 15 3/4 1 0/2 0', 'clip 41', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 41 gives its unit set 43 and animation 4',
+            s.over and s.actors[15].form == 43 and s.actors[15].pose.n == 4
+            and s.sounds == [(began, 496)],
+            str((s.actors[15].form, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (changefx.Change(x) for x in (rom, playdata.image(temp)))
+        t.check('the change of sets reads all it needs from engine/play',
+                (a.units, a.sets, a.flash, a.songs, a.length)
+                == (b.units, b.sets, b.flash, b.songs, b.length)
+                and all(a.bursts(k, 120, 100) == b.bursts(k, 120, 100)
+                        for k in range(a.length)))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',
@@ -407,6 +431,16 @@ def main():
                 scene_shot.our_frame(rom, 222, ours))
             t.check('the lines of the map slide as the game\'s, %d' % ours,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
+        # `clip 40` of event 225 (the game 4 frames later), a burst over the
+        # second unit; `clip 41` of event 226, its unit white, then as it was
+        for event, ours, after in ((225, 377, 40), (226, 892, 8),
+                                   (226, 892, 44)):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, event, ours + 4 + after),
+                scene_shot.our_frame(rom, event, ours + after))
+            t.check('units take other sets as in the game, %d + %d'
+                    % (ours, after), got >= 0.999,
+                    '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
