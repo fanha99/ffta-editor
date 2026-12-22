@@ -50,8 +50,12 @@ class Actor:
     def __init__(self, ident, x=0, y=0, facing=0, height=0):
         self.id, self.x, self.y = ident, x, y       # x, y in subunits
         self.facing, self.height = facing, height
+        self.z = None                   # as the game's, 16 a level; None:
+                                        # that of the tile under the actor
         self.job = None                 # of a unit the encounter brought
         self.since = 0                  # the frame it was put on the map
+        self.ghost = False              # named by a script, never placed
+        self.bare = False               # no shadow apart (`actor_flags`)
         self.hidden, self.blend = False, False
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
@@ -66,6 +70,8 @@ class Pose:
     since the frame `begin`, run 'once', in a 'loop', or held 'still' at
     picture `start`."""
 
+    prop = False            # it holds the thing of PROP_SET
+
     def __init__(self, n, begin, start=0, kind='once'):
         self.n, self.begin, self.start, self.kind = n, begin, start, kind
 
@@ -77,40 +83,21 @@ def action_of(n, facing):
 
 
 class Motion:
-    """An actor on its way: straight lines through `points` of (x, y,
-    height), `frames` long from the frame `begin`."""
+    """An actor on its way: where it is on each frame from `begin` on, as
+    (x, y, facing, z, picture)."""
 
-    def __init__(self, begin, frames, points, walk, hold, after, paced=False):
-        self.begin, self.frames, self.points = begin, frames, points
-        self.paced = paced      # its legs move though it does not walk
+    def __init__(self, begin, track, walk=False, paced=False, hold=0):
+        self.begin, self.track = begin, track
         self.walk = walk        # it goes through the walking action
+        self.paced = paced      # its legs move though it does not walk
         self.hold = hold        # frames of every picture; 0: the action's own
-        self.after = after      # the facing it ends with; None: the way it went
-        self.lengths = [abs(b[0] - a[0]) + abs(b[1] - a[1])
-                        for a, b in zip(points, points[1:])]
+        self.picture = None     # of the walking action, when the way says it
 
     def place(self, actor, frame):
         """Put the actor where it is on `frame`; whether it has arrived."""
-        k = min(frame - self.begin + 1, self.frames)
-        total, segment = sum(self.lengths), 0
-        if total:
-            gone = total * k            # in 1/frames of a subunit
-            while gone > self.lengths[segment] * self.frames:
-                gone -= self.lengths[segment] * self.frames
-                segment += 1
-            part, whole = gone, self.lengths[segment] * self.frames
-        else:
-            part, whole = k, self.frames
-        start, end = self.points[segment], self.points[segment + 1]
-        actor.x, actor.y, actor.height = (
-            between(a, b, part, whole or 1) for a, b in zip(start, end))
-        actor.facing = heading(end[0] - start[0], end[1] - start[1],
-                               actor.facing)
-        if k < self.frames:
-            return False
-        if self.after is not None:
-            actor.facing = self.after
-        return True
+        k = max(0, min(frame - self.begin, len(self.track) - 1))
+        actor.x, actor.y, actor.facing, actor.z, self.picture = self.track[k]
+        return k == len(self.track) - 1
 
 
 class World:
@@ -168,14 +155,52 @@ ANIMATE_LAG = 3
 PATHS = 0x08A19D18      # offsets to the paths `path_move` and `path_load` name
 PATH_LAG = 3            # frames a path command takes besides the way
 CAMERA_SPEEDS = (2, 4, 6, 8)    # pixels a frame, `camera` mode 0
+SINES_AT = 0x08149568       # s16 sines, 256 steps a turn and 64 more
+NOBODY_AT = (-376, 676)     # where `camera_on` takes a unit that is not there
+# animations whose pictures hold the shadow, and the actors without one
+OWN_SHADOW, NO_SHADOW = (0, 3, 4, 32), {0x1F, *range(0x40, 0x47)}
+# seen with the wider shadow: monsters by job, Totema by sprite set
+LARGE_JOBS, LARGE_SETS = (44, 63, 65), (102, 103, 104, 108, 110, 111)
+# `animate 9` of these actors is another pose with a thing in the hands
+# (func_08126D34, func_0809836C action 13)
+PROP_ACTORS, PROP_ANIMATION, PROP_SET, PROP_PALETTE = range(20, 24), 12, 185, 1
+# actors and jobs that go through their standing pictures (func_08124710)
+LIVELY_ACTORS = {0x1E, *range(0x39, 0x40)}
+LIVELY_JOBS = {0x31, 0x32, 0x45, 0x46, 0x47}
 
 
 def between(start, end, k, n):
-    """`k` of `n` steps from `start` to `end`, halves away from zero (this
-    rounding is the nearest to the camera of the game, frame by frame)."""
+    """Where the game's line from `start` to `end` in `n` steps is after `k`
+    of them (func_080076A0, func_080076F4)."""
+    if n <= 0 or k >= n:
+        return end
     d = end - start
-    step = (abs(d) * k * 2 + n) // (2 * n)
+    step = (k * abs(d) + (n - n // 2 if n > 1 else 0)) // n
     return start + (step if d >= 0 else -step)
+
+
+def next_picture(picture, x, y, tile):
+    """The picture of a walk: it goes on by one 8 and 24 subunits from the
+    middle of the tile being walked into (func_08127380)."""
+    far = max(abs(x - (tile[0] * SUB + SUB // 2)),
+              abs(y - (tile[1] * SUB + SUB // 2)))
+    return ({1: 2, 3: 0} if 8 <= far < 24 else {0: 1, 2: 3}).get(picture,
+                                                               picture)
+
+
+def hop(h0, h1, speed, at):
+    """The height `at` of the 32 subunits of a hop from h0 to h1, `speed` in
+    16.16 subunits a frame: a natural spline through three heights
+    (func_081277C8)."""
+    if speed > 0x10000:
+        p1 = h1 + 8 if h0 < h1 else h0 + 8
+    else:
+        p1 = max(h0, h1)
+    p0, p2 = h0, h1 + 8
+    x = at / 65536
+    end, t = (p0, x / 16) if x <= 16 else (p2, (32 - x) / 16)
+    return math.floor(end + (p1 - end) * t + (p2 - 2 * p1 + p0)
+                      * (t ** 3 - t) / 4)
 
 
 def _line(start, end):
@@ -200,28 +225,32 @@ def heading(dx, dy, facing):
     return 0 if dy > 0 else 2
 
 
-def eased(start, end, divisor):
+def eased(sines, start, end, divisor):
     """Where a `camera` in mode 3 is on each of its frames: it speeds up to
-    the middle of the way and slows down again (func_08128708)."""
-    x, y = start[0] * 256.0, start[1] * 256.0
+    the middle of the way, slows down again and stops within a pixel of the
+    end (func_08128708, func_08007AD0).  `sines` is the game's table, 256
+    steps a turn and 256 for one."""
+    x, y = start[0] * 256, start[1] * 256
     tx, ty = end[0] * 256, end[1] * 256
     half = max(abs(tx - x), abs(ty - y)) // 2
     path = []
     for _ in range(999):
-        dx, dy = tx - x, ty - y
-        far = max(abs(dx), abs(dy))
-        if far < 512:
+        if abs((x >> 8) - end[0]) <= 1 and abs((y >> 8) - end[1]) <= 1:
             break
-        if half < far:
+        far = max(abs(tx - x), abs(ty - y))
+        if half == 0:
+            speed = 256
+        elif half < far:
             speed = 2 * half - far if divisor == 4 else half
-            speed = max(speed // max(divisor, 1), 512)
+            speed = max(int(speed / max(divisor, 1)), 512)
         else:
             speed = max(far // max(divisor, 1), 256)
-        length = math.hypot(dx, dy)
-        step = min(speed, length)
-        x, y = x + dx * step / length, y + dy * step / length
-        path.append((int(x // 256), int(y // 256)))
-    return path + [tuple(end)]
+        turn = math.atan2((ty - y) >> 8, (tx - x) >> 8) / math.tau
+        angle = int(turn % 1 * 65536) >> 8
+        x += sines[angle + 64] * speed >> 8
+        y += sines[angle] * speed >> 8
+        path.append((x >> 8, y >> 8))
+    return path
 
 
 class Stage:
@@ -305,8 +334,11 @@ class Stage:
             if k >= len(path) - 1:
                 self.pan = None
         for actor in [*self.extras, *self.actors.values()]:
-            if actor.motion and actor.motion.place(actor, self.frame):
+            move = actor.motion
+            if move and move.place(actor, self.frame):
                 actor.motion = None
+                if move.walk:           # it stays at the walk's last picture
+                    actor.pose = Pose(1, self.frame, move.picture, 'still')
 
     def darkness(self):
         """(white, 0..16): how far the screen is faded to black, or to
@@ -595,6 +627,7 @@ class Stage:
         found = self.find(ident)
         if found is None:
             found = self.actors[ident] = Actor(ident)
+            found.ghost = True
             found.job = self.unit_job(ident)
         return found
 
@@ -604,6 +637,17 @@ class Stage:
 
     def _op_place5(self, script, a):
         self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2]))
+
+    def _op_spawn_actor(self, script, a):
+        """A new actor on the first of three tiles that nobody stands on,
+        facing another one (func_08125444)."""
+        taken = {actor.tile for actor in (*self.actors.values(), *self.extras)}
+        spots = [(a[k], a[k + 1]) for k in (2, 4, 6)]
+        x, y = next((spot for spot in spots if spot not in taken), (0, 0))
+        other = self.find(a[1])
+        facing = heading(other.tile[0] - x, other.tile[1] - y, 0) \
+            if other else 0
+        self._put(Actor(a[0], x * SUB, y * SUB, facing))
 
     def _op_remove_actor(self, script, a):
         if a[0] == 0:
@@ -685,7 +729,11 @@ class Stage:
         actor = self._actor(a[0])
         n, mode = _u16(a, 1), a[3]
         # a mode other than 0 lets it loop and the script goes straight on
+        prop = n == 9 and actor.id in PROP_ACTORS
+        if prop:
+            n = PROP_ANIMATION          # what they do in its place
         actor.pose = Pose(n, self.frame, 0, 'loop' if mode else 'once')
+        actor.pose.prop = prop
         look = self.sprite_set(actor)
         before = 0 if look is None or mode else sum(
             d for d, _, _ in self.pictures(look[0],
@@ -695,6 +743,11 @@ class Stage:
     def _op_set_animation(self, script, a):
         self._actor(a[0]).pose = Pose(_u16(a, 1), self.frame, a[3], 'still')
 
+    def _op_actor_flags(self, script, a):
+        """Kind 0: whether the shadow drawn apart goes with the actor."""
+        if a[1] == 0:
+            self._actor(a[0]).bare = not a[2]
+
     def _op_refresh(self, script, a):
         actor = self.find(a[0])
         if actor is not None:
@@ -703,78 +756,126 @@ class Stage:
     # ---- moving -------------------------------------------------------------
     def _op_teleport(self, script, a):
         actor = self._actor(a[0])
-        actor.motion = None
+        actor.motion, actor.z = None, None
         if a[1] != 0xFF:
             actor.x = a[1] * SUB
         if a[2] != 0xFF:
             actor.y = a[2] * SUB
 
+    def _ground(self, tx, ty):
+        """The height of a tile, as the game holds an actor's."""
+        if self.map is None:
+            return 32
+        if self.map not in self.grids:
+            self.grids[self.map] = terrain.grid_of(self.rom, self.map - 1)
+        return self.grids[self.map][(ty % 16 * 16 + tx % 16) * 2] * 16
+
+    def _height(self, actor):
+        return self._ground(*actor.tile) if actor.z is None else actor.z
+
     def _op_move_by(self, script, a):
         actor = self._actor(a[0])
-        actor.motion = None
+        actor.motion, z = None, self._height(actor)
         actor.x += _s16(a, 1)
         actor.y += _s16(a, 3)
-        actor.height += _s16(a, 5)
+        actor.z = z + _s16(a, 5)
 
-    def _go(self, actor, points, frames, walk=False, hold=0, after=None,
-            paced=False):
-        """Send an actor through `points` of (x, y, height).  A `paced` one
-        goes through its standing action, which a slide leaves alone."""
-        here = actor.x, actor.y, actor.height
-        points = [here] + points
-        if walk:
-            actor.pose = None
-        actor.motion = Motion(self.frame, max(1, frames), points, walk, hold,
-                              after, paced)
+    def _go(self, actor, track, **how):
+        """Send an actor along `track`."""
+        actor.motion = Motion(self.frame, track, **how)
 
-    def _travel(self, script, a, x, y, speed, timed, extra, **how):
-        """Move to x, y.  With `timed` the last operand is the frames the way
-        takes and it goes straight, else it is its speed in subunits a frame
-        and it goes along x, then along y (the game's order is not known)."""
-        actor = self._actor(a[0])
-        far = abs(x - actor.x) + abs(y - actor.y)
-        frames = speed if timed else math.ceil(far / max(speed, 1))
-        h = actor.height
-        points = [(x, y, h)] if timed else [(x, actor.y, h), (x, y, h)]
-        self._go(actor, points, frames, **how)
-        return JOB, max(1, frames + extra)
+    def _walk_track(self, actor, x, y, facing, value, timed):
+        """The frames of a walk to x, y (func_08127458, func_08127594): both
+        axes at once, the height that of the tile ahead, reached by a hop."""
+        half = SUB // 2                 # the game's x is the tile's middle
+        x0, y0 = actor.x + half, actor.y + half
+        x1, y1 = x + half, y + half
+        far = math.isqrt((x1 - x0) ** 2 + (y1 - y0) ** 2)
+        frames = value if timed else far // max(value, 1)
+        speed = (far << 16) // max(value, 1) if timed else value << 16
+        ahead = (-15 if x1 < x0 else 15, -15 if y1 < y0 else 15)
+        z, picture, rising = self._height(actor), 0, None
+        px, py, track = x0, y0, []
+        for k in range(1, max(frames, 1) + 1):
+            qx, qy = between(x0, x1, k, frames), between(y0, y1, k, frames)
+            if rising is None:
+                dx = 0 if px >> 5 == x1 >> 5 else qx - px + ahead[0]
+                dy = 0 if py >> 5 == y1 >> 5 else qy - py + ahead[1]
+                tile = max(0, px + dx >> 5), max(0, py + dy >> 5)
+                height = self._ground(*tile)
+                picture = next_picture(picture, qx, qy, tile)
+                if z != height and speed:
+                    rising = [z, height, speed, tile]
+                    z = hop(z, height, speed, min(speed, SUB << 16))
+                    picture = 2 if picture < 2 else 0
+            else:
+                h0, h1, at, tile = rising
+                at = min(at + speed, SUB << 16)
+                z = hop(h0, h1, speed, at)
+                rising[2] = at
+                if at == SUB << 16:
+                    z, rising = self._ground(qx >> 5, qy >> 5), None
+                    picture = next_picture(max(0, picture - 1), qx, qy, tile)
+            track.append((qx - half, qy - half, facing, z, picture))
+            px, py = qx, qy
+        track[-1] = track[-1][:3] + (None, track[-1][4])
+        return track
 
-    def _walk(self, script, a, x, y, facing, route, speed):
-        # without a route each picture of the walk stays 16 frames
-        return self._travel(script, a, x, y, speed, route, 1, walk=True,
-                            hold=0 if route else 16, after=facing)
+    def _walk(self, script, actor, x, y, facing, route, value):
+        facing = facing if facing < 4 else actor.facing
+        track = self._walk_track(actor, x, y, facing, value, route == 1)
+        actor.pose, actor.facing = None, facing
+        self._go(actor, track, walk=True)
+        return JOB, len(track) + 1
 
     def _op_walk_to(self, script, a):
-        return self._walk(script, a, a[1] * SUB, a[2] * SUB, a[3], a[4],
-                          _u16(a, 5))
+        actor = self._actor(a[0])
+        return self._walk(script, actor,
+                          actor.x if a[1] >= 128 else a[1] * SUB,
+                          actor.y if a[2] >= 128 else a[2] * SUB,
+                          a[3], a[4], _u16(a, 5))
 
     def _op_walk_by(self, script, a):
         actor = self._actor(a[0])
-        return self._walk(script, a, actor.x + _s16(a, 1),
+        return self._walk(script, actor, actor.x + _s16(a, 1),
                           actor.y + _s16(a, 3), a[5], a[6], _u16(a, 7))
 
+    def _slide(self, actor, x, y, mode, value):
+        """A straight line that changes neither facing, pose nor height
+        (func_08127228).  It sets off a frame after the instruction."""
+        dx, dy = x - actor.x, y - actor.y
+        frames = value if mode else math.isqrt(dx * dx + dy * dy) \
+            // max(value, 1)
+        actor.z = z = self._height(actor)
+        x0, y0, facing = actor.x, actor.y, actor.facing
+        track = [(x0, y0, facing, z, None)]
+        track += [(between(x0, x, k, frames), between(y0, y, k, frames),
+                   facing, z, None) for k in range(1, max(frames, 1) + 1)]
+        self._go(actor, track)
+        return JOB, max(1, frames + 2)
+
     def _op_slide_to(self, script, a):
-        return self._travel(script, a, _s8(a[1]) * SUB, _s8(a[2]) * SUB,
-                            _u16(a, 4), a[3], 2)
+        actor = self._actor(a[0])
+        return self._slide(actor, actor.x if a[1] >= 128 else a[1] * SUB,
+                           actor.y if a[2] >= 128 else a[2] * SUB,
+                           a[3], _u16(a, 4))
 
     def _op_slide_by(self, script, a):
         actor = self._actor(a[0])
-        # a timed slide by was seen with the walking action (events 14, 18,
-        # 22), the other slides with the standing one
-        return self._travel(script, a, actor.x + _s16(a, 1),
-                            actor.y + _s16(a, 3), _u16(a, 6), a[5], 2,
-                            walk=bool(a[5]))
+        return self._slide(actor, actor.x + _s16(a, 1),
+                           actor.y + _s16(a, 3), a[5], _u16(a, 6))
 
     def _op_change_height(self, script, a):
         actor = self._actor(a[0])
-        frames = _u16(a, 4)
-        actor.motion = None
-        if frames:
-            facing = actor.facing
-            self._go(actor, [(actor.x, actor.y, actor.height + _s16(a, 1))],
-                     frames, after=facing)
-        else:
-            actor.height += _s16(a, 1)
+        rise, value = _s16(a, 1), _u16(a, 4)
+        frames = value if a[3] else abs(rise) // max(value, 1)
+        actor.motion, z = None, self._height(actor)
+        actor.z = z
+        track = [(actor.x, actor.y, actor.facing, z, None)]
+        track += [(actor.x, actor.y, actor.facing,
+                   between(z, z + rise, k, frames), None)
+                  for k in range(1, max(frames, 1) + 1)]
+        self._go(actor, track)
         return self._job(script, 'change_height', frames + 2)
 
     # A path is a list of tiles, one step apart, kept in a numbered slot.
@@ -808,8 +909,18 @@ class Stage:
         actor.pose = None
         # measured: a tile in 31 frames at speed 1, in 15.5 at speed 2
         frames = math.ceil((SUB - 1) * (len(tiles) - 1) / max(speed, 1))
-        self._go(actor, [(x * SUB, y * SUB, actor.height)
-                         for x, y in tiles[1:]], frames, paced=True)
+        track, steps = [], len(tiles) - 1
+        for k in range(1, frames + 1):
+            i, part = divmod(min(k * steps, steps * frames - 1), frames)
+            if k == frames:
+                i, part = steps - 1, frames
+            (ax, ay), (bx, by) = tiles[i], tiles[i + 1]
+            actor.facing = heading(bx - ax, by - ay, actor.facing)
+            track.append((between(ax * SUB, bx * SUB, part, frames),
+                          between(ay * SUB, by * SUB, part, frames),
+                          actor.facing, None, None))
+        actor.z = None
+        self._go(actor, track, paced=True)
         return JOB, frames + PATH_LAG
 
     def _op_path_walk(self, script, a):
@@ -845,33 +956,70 @@ class Stage:
         x, y = actor.tile
         return self.grids[self.map][(y % 16 * 16 + x % 16) * 2]
 
+    def animation(self, actor):
+        """The animation the game has `actor` in: walking is 1, standing 0."""
+        if actor.motion is not None and (actor.motion.walk
+                                         or actor.motion.paced
+                                         and not actor.pose):
+            return 1
+        return actor.pose.n if actor.pose else 0
+
+    def shadow(self, actor):
+        """(x, y on the map picture, level) of the shadow drawn apart from
+        an actor, or None where the pictures hold it (func_08097F04).  It
+        stays on the ground of the tile under someone in the air."""
+        if actor.bare or actor.id in NO_SHADOW \
+                or self.animation(actor) in OWN_SHADOW:
+            return None
+        ground = self.level(actor)
+        under = [self._height(other) for other in self.actors.values()
+                 if other is not actor and not other.hidden
+                 and other.tile == actor.tile]
+        if under and self._height(actor) > min(under) + 0x30:
+            ground = (min(under) + 0x30) >> 4
+        x, y = self.spot(actor)
+        return (x, y + actor.height + self._height(actor) // 2 - ground * 8,
+                ground)
+
+    def large_shadow(self, actor):
+        """Whether it casts the wider shadow (tiles 297 and 298), as far as
+        the game has been watched."""
+        found = self.sprite_set(actor)
+        return actor.job in LARGE_JOBS \
+            or found is not None and found[0] in LARGE_SETS
+
     def spot(self, actor):
         """Where an actor's position is on the map picture.  One tile of x
         goes 16 right and 8 down, one of y 16 left and 8 down; one of height,
         8 up."""
         return (256 + (actor.x - actor.y) // 2,
-                248 + (actor.x + actor.y) // 4 - 8 * (self.level(actor) - 2)
+                264 + (actor.x + actor.y) // 4 - self._height(actor) // 2
                 - actor.height)
 
-    def _move_camera(self, end, mode, amount):
+    def _move_camera(self, end, mode, amount, extra):
+        """Start the camera towards `end`.  `extra` is what the wait takes
+        besides the steps: `camera_on` one frame more than `camera`."""
         start, self.camera, self.pan = self.camera, end, None
         if mode == 1 and not amount:
-            return None
+            return (TIMER, 0) if extra else None
         if mode == 3:
-            path = eased(start, end, amount)
-            wait = JOB, len(path)
+            sines = struct.unpack_from('<320h', self.rom, SINES_AT - B)
+            path = eased(sines, start, end, amount)
+            self.camera = path[-1] if path else start
+            wait = JOB, len(path) + 1
         else:
-            far = math.dist(start, end)
+            far = math.isqrt((end[0] - start[0]) ** 2
+                             + (end[1] - start[1]) ** 2)
             if mode == 1:
                 frames = amount
-            elif mode == 2:
-                frames = math.ceil(far / max(amount, 1))
             else:
-                frames = math.ceil(far / CAMERA_SPEEDS[(amount - 1) & 3])
-            steps = max(0, frames - 1) if far else 0
+                speed = amount if mode == 2 \
+                    else CAMERA_SPEEDS[(amount - 1) & 3]
+                frames = math.ceil(far / max(speed, 1))
+            steps = max(0, frames - 1)
             path = [tuple(between(s, e, k, steps) for s, e in zip(start, end))
-                    for k in range(1, steps + 1)]
-            wait = TIMER, steps
+                    for k in range(1, steps + 1)] if far else []
+            wait = TIMER, (steps if far else 0) + (extra if far else 0)
         if path:
             # where it is on this frame and the following ones
             self.camera, self.pan = start, (self.frame, path)
@@ -879,17 +1027,23 @@ class Stage:
 
     def _op_camera(self, script, a):
         self.follow = None
-        return self._move_camera((_s16(a, 0), _s16(a, 2)), a[4], a[5])
+        return self._move_camera((_s16(a, 0), _s16(a, 2)), a[4], a[5], 0)
 
     def _op_camera_on(self, script, a):
         self.follow = a[0]
         actor = self.find(a[0])
-        if actor is None:
+        if actor is None or actor.ghost and not (actor.x or actor.y):
             self.skipped['camera_on nobody'] += 1
-            return None
-        x, y = self.spot(actor)
-        # the actor ends 120 right of and 100 under the screen's corner
-        return self._move_camera((x - 120, y - 100), a[1], a[2])
+            if a[0] not in PROP_ACTORS:     # the stage may lack someone
+                return None
+            # the game reads a unit that is not there and leaves the map
+            return self._move_camera(NOBODY_AT, a[1], a[2], 1)
+        # its tile counts, not where on the way it is nor how high it stands;
+        # that ends 120 right of and 100 under the screen's corner
+        tx, ty = actor.tile
+        end = (256 + 16 * (tx - ty) - 120,
+               264 + 8 * (tx + ty) - self._ground(tx, ty) // 2 - 100)
+        return self._move_camera(end, a[1], a[2], 1)
 
     def _op_brightness(self, script, a):
         self.brightness = a[2]          # 100: as the picture is, 0: faded

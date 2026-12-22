@@ -204,7 +204,17 @@ What the commands do to the picture:
 - `brightness mode frames level`: level 100 is normal; modes 19 and 49 go
   through black, 35 and 50 through white. `setmap` leaves the screen black until
   a fade; `fade_default` comes back one level a frame.
-- `camera` modes 0..2 go straight in (frames - 1) steps.
+- `camera` modes 0..2 go straight in (frames - 1) steps; by speed the frames are
+  ceil(distance / speed). Mode 3 follows the game's sine table and stops within
+  1 px. `camera_on` goes by the actor's tile and that tile's height; for ids
+  20..23 not on the map it reads a unit that is not there and leaves the map.
+- Slides take floor(distance / speed) frames and keep their height.
+- `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
+  +size by turns every `period` frames.
+- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back.
+- Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
+  under any other it is its own object (tile 296) on the tile's ground. None for
+  ids 31 and 64..70, or after `actor_flags id 0 0`.
 - A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
   rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
 - Actors 128 and up are unit (id - 128) of the loaded encounter. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a

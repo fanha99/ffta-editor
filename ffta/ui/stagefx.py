@@ -306,3 +306,67 @@ def _stone(rom, actor, image):
                              | greys[min(light * len(greys) // 745,
                                          len(greys) - 1)])
     return out
+
+
+# ---- weather, shake, see-through actors ---------------------------------------
+RAIN, SNOW = 1, 2
+DROPS = {RAIN: 14, SNOW: 24}        # how many, as seen on screen
+
+
+def weather(screen, stage):
+    """Rain or snow over the 240x160 picture.  What falls and where is ours:
+    only its look is the game's."""
+    found = _last(stage, 'weather')
+    if not found:
+        return screen
+    frame, _, args = found[0]
+    kind = args[0]
+    if kind not in DROPS:
+        return screen
+    age = stage.frame - frame
+    for i in range(DROPS[kind]):
+        seed = i * 2654435761 & 0xFFFFFFFF      # spreads the drops
+        if kind == RAIN:
+            y = ((seed >> 8) + age * 5) % 180 - 10
+            x = ((seed >> 20) - age * 2) % 250 - 5
+            dots = [(x - k // 2, y + k) for k in range(8)]
+        else:
+            y = ((seed >> 8) + age // (2 + (seed & 1))) % 170 - 5
+            x = ((seed >> 20) + (age // 16 + i) % 3) % 244 - 2
+            dots = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
+        for px, py in dots:
+            if 0 <= px < screen.width() and 0 <= py < screen.height():
+                screen.setPixel(px, py, 0xFFE8F0F8)
+    return screen
+
+
+def shake(stage):
+    """(dx, dy) to add to the camera: `shake axis size period jitter` moves it
+    to -size and +size by turns every `period` frames (func_0801DE88); the
+    random jitter is left out."""
+    offset = [0, 0]
+    for frame, name, args in reversed(_last(stage, 'shake', 'shake_off')):
+        if name == 'shake_off':
+            offset = [0, 0]
+            continue
+        axes, size, period = args[0], args[1], max(args[2], 1)
+        turns = (stage.frame - frame) // period
+        value = 0 if not turns else -size if turns % 2 else size
+        for axis in (0, 1):
+            if axes >> axis & 1:
+                offset[axis] = value
+    return tuple(offset)
+
+
+def opacity(stage, actor):
+    """How solid an actor is, 0..1: an `actor_blend` actor shows as the last
+    `fade_alpha from to frames` has it, in sixteenths."""
+    if not actor.blend:
+        return 1.0
+    found = _last(stage, 'fade_alpha')
+    if not found:
+        return 1.0
+    frame, _, args = found[0]
+    start, end, frames = args[0], args[1], max(args[2], 1)
+    k = min(stage.frame - frame, frames)
+    return (start + (end - start) * k / frames) / 16

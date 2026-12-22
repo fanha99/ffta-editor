@@ -8,12 +8,14 @@ The screen is the map picture from the camera's position on.  A unit's
 position is 4 pixels under the middle of its tile; its frames place their
 pieces from there.  Standing, it holds the second frame of its action.
 `animate` n shows action 2n, or 2n + 1 from behind, once or in a loop;
-`set_animation` holds one picture of it.  A walk is animation 1 and has a
-shadow; following a path the legs move in the standing action.  A piece of it (one OAM object)
+`set_animation` holds one picture of it.  A walk is animation 1; following a
+path the legs move in the standing action.  The pictures of animations 0, 3, 4
+and 32 hold the shadow; under any other it is an object of its own, on the
+ground.  A piece of a unit (one OAM object)
 is drawn behind the map's props where a clipping cell it covers belongs to a
 higher tile that is not behind the unit (docs/formats/maps.md).
 
-Not drawn yet: battle animations (`clip*`), weather, `shake`, `picture`.
+Of the battle animations (`clip*`) only 45 and 46 are drawn; `picture` is not.
 """
 import struct
 import sys
@@ -25,13 +27,15 @@ from ffta.core.rompath import take_rom
 from ffta.field import mapdata
 from ffta.gfx import sprites
 from ffta.scene import stage as scene
-from ffta.ui import mapview, stagebox, stagefx
+from ffta.ui import mapview, stageclip, stagebox, stagefx
 
 WIDTH, HEIGHT = 240, 160
 SIZE = mapview.SIZE             # the map picture, which wraps
-# half widths of the rows of the shadow under someone walking, 4 above to 3
-# under its position, in the second colour of its palette
+# half widths of the rows of the shadow under a unit (tile 296) and of the
+# wider one (297, 298), from 4 above its position down, in the second colour of
+# its palette
 SHADOW = (4, 7, 8, 8, 8, 7, 4)
+LARGE_SHADOW = (3, 6, 8, 9, 9, 8, 6, 3)
 
 
 class View:
@@ -79,6 +83,10 @@ class View:
         """[(QImage, x, y)], one for each OAM object of the picture an actor
         shows now, x and y from its position."""
         move, pose = actor.motion, actor.pose
+        if move is None and pose is None and (
+                actor.id in scene.LIVELY_ACTORS
+                or actor.job in scene.LIVELY_JOBS):
+            pose = scene.Pose(0, actor.since, 0, 'loop')
         n = 1 if move is not None and move.walk else pose.n if pose else 0
         frames = self.frames(number, palette, n, actor.facing)
         if not frames:                  # the set has no such animation
@@ -86,6 +94,8 @@ class View:
             frames = self.frames(number, palette, 0, actor.facing)
         if not frames:
             return []
+        if move is not None and move.walk and move.picture is not None:
+            return frames[move.picture % len(frames)][1]
         if move is not None and (move.walk or move.paced and not pose):
             ticks = stage.frame - move.begin
             if move.hold:
@@ -105,6 +115,20 @@ class View:
                 break
             ticks -= duration
         return pieces
+
+    def prop(self, stage, pose, facing):
+        """The pieces of what some actors hold (func_0809836C, action 13)."""
+        frames = self.frames(scene.PROP_SET,
+                             (self.bases['palettes'], scene.PROP_PALETTE),
+                             1, facing)
+        ticks = max(0, stage.frame - pose.begin - 1)
+        if frames and pose.kind == 'loop':
+            ticks %= sum(duration for duration, _ in frames) or 1
+        for duration, pieces in frames:
+            if ticks < duration:
+                return pieces
+            ticks -= duration
+        return frames[-1][1] if frames else []
 
     def frames(self, number, palette, n, facing):
         """[(duration, pieces)] of animation `n` of a sprite set."""
@@ -163,17 +187,18 @@ class View:
             frames.append((rom[record + 8], out))
         return frames
 
-    def shadow(self, palette):
-        if palette not in self.shadows:
+    def shadow(self, palette, rows):
+        if (palette, rows) not in self.shadows:
             r, g, b = sprites.palette(self.rom, *palette)[1]
-            image = QImage(16, len(SHADOW), QImage.Format_ARGB32)
+            middle = max(rows)
+            image = QImage(2 * middle, len(rows), QImage.Format_ARGB32)
             image.fill(0)
-            for row, half in enumerate(SHADOW):
-                for column in range(8 - half, 8 + half):
+            for row, half in enumerate(rows):
+                for column in range(middle - half, middle + half):
                     image.setPixel(column, row,
                                    0xFF000000 | r << 16 | g << 8 | b)
-            self.shadows[palette] = image
-        return self.shadows[palette]
+            self.shadows[palette, rows] = image
+        return self.shadows[palette, rows]
 
     # ---- drawing ------------------------------------------------------------
     @staticmethod
@@ -202,16 +227,29 @@ class View:
         out = []
         for py, px, unit, actor, (number, palette) in sorted(
                 units, key=lambda u: u[0]):
+            solid = stagefx.opacity(stage, actor)
+            if solid <= 0:
+                continue
             pieces = self.pose(stage, actor, number, palette)
-            walking = actor.motion is not None and actor.motion.walk
-            if walking and pieces:          # the shadow goes under
-                pieces = [(self.shadow(palette), -8, -4), *pieces]
+            pose = actor.pose
+            if pose and pose.prop and actor.motion is None:
+                pieces = pieces + self.prop(stage, pose, actor.facing)
+            shadow = stage.shadow(actor)
+            if shadow:                      # an object of its own, under
+                rows = LARGE_SHADOW if stage.large_shadow(actor) else SHADOW
+                image = stagefx.tinted(stage, actor,
+                                       self.shadow(palette, rows))
+                left, top = shadow[0] - image.width() // 2, shadow[1] - 4
+                out.append((self.hidden(clip, (*unit[:2], shadow[2]), left,
+                                        top, image.width(), image.height()),
+                            faint(image, solid), left, top))
             pieces = [(stagefx.tinted(stage, actor, image), x, y)
                       for image, x, y in pieces]
             for image, x, y in pieces:
                 left, top = px + x, py + y
                 out.append((self.hidden(clip, unit, left, top, image.width(),
-                                        image.height()), image, left, top))
+                                        image.height()),
+                            faint(image, solid), left, top))
         return out
 
     def draw(self, stage):
@@ -222,18 +260,23 @@ class View:
             return screen
         ground, props, sky, clip = self._map(stage.map)
         painter = QPainter(screen)
+        shade = stageclip.shade(stage)
         for y, colour in enumerate(sky[:HEIGHT]):
-            painter.fillRect(0, y, WIDTH, 1, QColor(
-                (colour & 31) << 3, (colour >> 5 & 31) << 3,
-                (colour >> 10 & 31) << 3))
-        cx, cy = stage.camera[0] % SIZE, stage.camera[1] % SIZE
+            rgb = [(colour >> at & 31) << 3 for at in (0, 5, 10)]
+            if shade:
+                rgb = [shade[c] for c in rgb]
+            painter.fillRect(0, y, WIDTH, 1, QColor(*rgb))
+        dx, dy = stagefx.shake(stage)
+        cx = (stage.camera[0] + dx) % SIZE
+        cy = (stage.camera[1] + dy) % SIZE
 
         def layer(motion):
             motion.at(stage.frame - stage.map_since)    # water and lava move
+            image = stageclip.shaded(motion.image, shade)
             for x in (-cx, SIZE - cx):
                 for y in (-cy, SIZE - cy):
                     if x < WIDTH and y < HEIGHT:
-                        painter.drawImage(x, y, motion.image)
+                        painter.drawImage(x, y, image)
 
         pieces = self.pieces(stage, clip)
 
@@ -250,8 +293,21 @@ class View:
         units(False)
         painter.end()
         # the game turns the fade off for a message
-        return stagebox.paint(faded(stagefx.banner(screen, stage),
-                                    *stage.darkness()), stage)
+        screen = stagefx.banner(stagefx.weather(screen, stage), stage)
+        return stagebox.paint(faded(screen, *stage.darkness()), stage)
+
+
+def faint(image, solid):
+    """`image` with `solid` of its opacity."""
+    if solid >= 1:
+        return image
+    out = QImage(image.size(), QImage.Format_ARGB32)
+    out.fill(0)
+    painter = QPainter(out)
+    painter.setOpacity(solid)
+    painter.drawImage(0, 0, image)
+    painter.end()
+    return out
 
 
 def faded(screen, white, by):

@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel,
 
 from ffta.core.rompath import take_rom
 from ffta.scene import scriptasm
+from ffta.sound import mixer
 from ffta.scene import stage as scene
 from ffta.ui import stageview
 from ffta.ui.i18n import words
@@ -34,6 +35,59 @@ def line_of(entry):
     return ' '.join([name] + scriptasm._render(operands, args))
 
 
+class Sound:
+    """What the scene's `bgm`, `sfx` and `volume` sound like.  Without
+    QtMultimedia or a sound device it follows along silently."""
+
+    STOP = 0xFF             # `bgm 255`: no music
+
+    def __init__(self, rom):
+        self.mixer = mixer.Mixer(rom)
+        self.sink = self.out = None
+        try:
+            from PySide6.QtMultimedia import (QAudioFormat, QAudioSink,
+                                              QMediaDevices)
+            form = QAudioFormat()
+            form.setSampleRate(mixer.PER_FRAME * mixer.FPS)
+            form.setChannelCount(1)
+            form.setSampleFormat(QAudioFormat.Int16)
+            device = QMediaDevices.defaultAudioOutput()
+            if not device.isNull():
+                self.sink = QAudioSink(device, form)
+                self.sink.setBufferSize(mixer.PER_FRAME * 2 * 12)
+        except ImportError:
+            pass
+
+    def heed(self, entry):
+        """Do what a Stage.seen entry does to the sound."""
+        _, _, name, args, _ = entry
+        if name == 'bgm':
+            if args[0] == self.STOP:
+                self.mixer.players.pop(0, None)
+            else:
+                self.mixer.play(args[0])
+        elif name == 'sfx':
+            self.mixer.play(args[0] | args[1] << 8)
+        elif name == 'volume':
+            self.mixer.fade(args[0], args[1] | args[2] << 8, args[3])
+
+    def frame(self, audible):
+        """Run one video frame of sound, and send it out if `audible`."""
+        data = self.mixer.frame()
+        if not audible or self.sink is None:
+            return
+        if self.out is None:
+            self.out = self.sink.start()
+            # a head start, so that a late tick does not leave a gap
+            self.out.write(bytes(mixer.PER_FRAME * 2 * 5))
+        self.out.write(data)
+
+    def close(self):
+        if self.sink is not None:
+            self.sink.stop()
+            self.out = None
+
+
 class StagePlayer(QWidget):
     def __init__(self, image, event, language, parent=None):
         """`image` is a ROM, `event` the number of the scene in it."""
@@ -41,6 +95,8 @@ class StagePlayer(QWidget):
         self.image, self.event_, self.tr_ = image, event, words(language)
         self.presses = []               # frames a button was pressed after
         self.view = None
+        self.sound = None
+        self.heard = 0                  # entries of stage.seen the sound has
         self.waited = 0                 # frames the box has waited
         self.setWindowTitle(self.tr_('stage_title'))
         self.setFocusPolicy(Qt.StrongFocus)
@@ -59,8 +115,10 @@ class StagePlayer(QWidget):
         self.step_.clicked.connect(lambda *_: self.one())
         self.auto = QCheckBox(self.tr_('player_auto'))
         self.fast = QCheckBox(self.tr_('player_fast'))
+        self.audible = QCheckBox(self.tr_('stage_sound'))
+        self.audible.setChecked(True)
         for widget in (self.restart, self.pause, self.step_, self.auto,
-                       self.fast):
+                       self.fast, self.audible):
             widget.setFocusPolicy(Qt.NoFocus)   # keys go to the scene
             buttons.addWidget(widget)
         buttons.addStretch()
@@ -82,7 +140,7 @@ class StagePlayer(QWidget):
         row.addWidget(self.lines, 1)
         self.begin()
         self.draw()
-        self.elapsed, self.owed = QElapsedTimer(), 0.0
+        self.elapsed, self.owed, self.last = QElapsedTimer(), 0.0, 0
         self.elapsed.start()
         self.clock = QTimer(self)
         self.clock.setTimerType(Qt.PreciseTimer)
@@ -95,7 +153,10 @@ class StagePlayer(QWidget):
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
             self.view = stageview.View(self.stage.rom)
-        self.listed, self.waited = 0, 0
+        self.listed, self.waited, self.heard = 0, 0, 0
+        if self.sound is None:
+            self.sound = Sound(self.stage.rom)
+        self.sound.mixer.stop()
         self.lines.clear()
 
     def again(self):
@@ -113,9 +174,17 @@ class StagePlayer(QWidget):
             self.stage.press()
             self.waited = 0
 
-    def advance(self):
+    def listen(self, audible):
+        """Take the sound one frame on, after the stage."""
+        for entry in self.stage.seen[self.heard:]:
+            self.sound.heed(entry)
+        self.heard = len(self.stage.seen)
+        self.sound.frame(audible)
+
+    def advance(self, audible=True):
         """One frame of the scene."""
         self.stage.step()
+        self.listen(audible and self.audible.isChecked())
         self.waited = self.waited + 1 if self.waiting() else 0
         if self.auto.isChecked() and self.waited >= AUTO:
             self.press()
@@ -133,6 +202,7 @@ class StagePlayer(QWidget):
         queue = list(presses)
         while self.stage.frame < frame and not self.stage.over:
             self.stage.step()
+            self.listen(False)          # the music is where it would be
             while queue and queue[0] <= self.stage.frame:
                 queue.pop(0)
                 self.stage.press()
@@ -140,7 +210,9 @@ class StagePlayer(QWidget):
         self.draw()
 
     def tick(self):
-        self.owed += self.elapsed.restart() * FPS / 1000
+        now = self.elapsed.nsecsElapsed()    # whole ms would lose 6%
+        self.owed += (now - self.last) * FPS / 1e9
+        self.last = now
         if self.pause.isChecked() or self.stage.over:
             self.owed = 0.0
             return
@@ -148,8 +220,9 @@ class StagePlayer(QWidget):
         self.owed = min(self.owed - frames, 1.0)    # a slow PC only slows down
         if not frames:
             return
-        for _ in range(frames * (4 if self.fast.isChecked() else 1)):
-            self.advance()
+        times = 4 if self.fast.isChecked() else 1
+        for n in range(frames * times):
+            self.advance(n % times == 0)
         self.draw()
 
     # ---- what is shown ------------------------------------------------------
@@ -179,6 +252,11 @@ class StagePlayer(QWidget):
             said.append(self.tr_('stage_skipped', ', '.join(
                 sorted(self.stage.skipped))))
         return ' · '.join(said)
+
+    def closeEvent(self, event):
+        self.clock.stop()
+        self.sound.close()
+        super().closeEvent(event)
 
     # ---- the keys -----------------------------------------------------------
     def keyPressEvent(self, event):

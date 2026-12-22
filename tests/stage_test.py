@@ -5,10 +5,12 @@ still frames of ffta/ui/stageview.py against its screen.
 
     python tests/stage_test.py [--boot]
 """
+import array
 import os
 import sys
 
 import testlib as t
+from ffta.sound import mixer
 from ffta.scene import scriptasm
 from ffta.scene import stage
 
@@ -29,6 +31,24 @@ def has_qt():
         print('(no PySide6: the pictures are not compared)')
         return False
     return True
+
+
+def sound_checks(rom):
+    """The mixer: a scene's music sounds, a second player adds to it, and
+    `volume` takes it away."""
+    def loud(sound, frames):
+        data = array.array('h', b''.join(sound.frame()
+                                         for _ in range(frames)))
+        return max(map(abs, data))
+
+    sound = mixer.Mixer(rom)
+    t.check('an empty mixer is silent', loud(sound, 2) == 0)
+    t.check('a song starts', sound.play(24) and loud(sound, 300) > 1000)
+    sound.play(601)
+    t.check('an effect has a player of its own', len(sound.players) == 2)
+    sound.fade(0, 8, 15)
+    loud(sound, 8)
+    t.check('volume 0 silences it', loud(sound, 60) == 0)
 
 
 def window_checks(rom):
@@ -99,9 +119,13 @@ def main():
     t.check('a walk moves the actor and takes 32 frames a tile',
             s.actors[2].tile == (5, 4) and s.frame == 1 + 65, s.frame)
 
-    s = scene(rom, 'load_units', 'camera_on 20 1 0', 'end')
+    s = scene(rom, 'load_units', 'camera_on 40 1 0', 'end')
     t.check('camera_on nobody leaves the camera', s.camera == (0, 0)
-            and s.over, s.camera)
+            and s.over, str(s.camera))
+    s = scene(rom, 'load_units', 'camera_on 20 1 0', 'end')
+    s.run(100)
+    t.check('camera_on a missing 20..23 leaves the map, as the game does',
+            s.camera == stage.NOBODY_AT, str(s.camera))
     s = stage.Stage.of_event(rom, 47, tap=40)
     s.run(100000)
     named = [a for f, p, n, a, sc in s.seen if n == 'camera_on']
@@ -131,6 +155,7 @@ def main():
     t.check('no shipped event stops on an error', not errors, errors[:5])
     t.check('every one ends, the looping ones apart', not running, running[:9])
 
+    sound_checks(rom)
     if has_qt():
         window_checks(rom)
 

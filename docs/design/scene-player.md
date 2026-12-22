@@ -1,4 +1,4 @@
-# Own scene player (tasks 1..6 and 8 done, 7 in part)
+# Own scene player (all tasks done but 7, in part)
 
 Play a cutscene in the editor, drawn in Python, without the mGBA core, beside
 the preview that runs the game on mGBA ([playing one
@@ -22,43 +22,48 @@ Each ends in something to see or test, compared with mGBA frames.
 | 3 | **Done** (`ffta/ui/stagebox.py`): dialogue box | `message*`, font, box corner, portrait, name, key waits | a line matches |
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
-| 6 | **Done** except tints and `shake`: camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes): effects | `clip*`, actor palettes, `weather`, `picture`, `notice`, banner | per effect |
+| 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46) | the other `clip*`, `picture`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
-| 9 | Sound (optional) | `bgm`, `sfx`, `volume` | heard |
+| 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
 ## Compared with the game
 
 `python -m research.scene_shot EVENT FRAME out.png` puts mGBA's screen, ours
-and the differences side by side. Measured when each task was written (`animate` waits 2,956 of 2,971; path waits 101 of 146):
+and the differences side by side. Measured when each task was written (`animate` waits 2,956 of 2,971; path waits 90 of 134 (`path_walk`), 28 of 49 (`path_move`)):
 
 | what | match |
 |---|---|
 | frames with nothing moving, fading or boxed | 97..100% of the pixels |
 | fade level | 95% of frames exact, 99.2% within 1/16 |
-| `camera` | 94.7% of frames within 2 px, 56% exact |
-| `camera_on` | 62% |
+| `camera` | 96.2% of frames within 2 px, 69% exact; 277 of 285 waits within 2 frames |
+| `camera_on` | 91.7% within 2 px, 88% exact; 182 of 199 waits |
 | walks and slides (7 followed frame by frame) | every frame within 2 px |
 | dialogue box (81 frames, paired by script position) | 57 exact, 12 within 60 pixels |
 
 ## Unknowns
 
-- Not drawn: `clip*` (battle animations, 59 events), `weather` (3), `shake`
-  (1), `picture` (1), `actor_blend` (4). `picture` is only event 105.
-- Some path waits are 4..16 frames longer in the game; height changes along a
-  path are not applied; actors 20..23 with animation 9 use action 13 there.
-- Step rhythm of fast walks (event 227) and a few others (216, 136): not 16, 8,
-  16, 8.
+- Not drawn: `clip` other than 45 and 46 (battle animations), `picture` (event
+  105). Where `weather` drops fall is ours; only their look is the game's.
+- Sound is compared by number only, not with mGBA's audio; a battle scene's
+  music from before it is not started.
+- Many path waits are 16 frames longer in the game (`0809B88C`, not
+  decompiled).
+- The step rhythm of walks and jumps follows the game's code, not compared
+  frame by frame.
+- Shadows: actor 78 (events 3, 4) has none in the game, we draw one; some
+  standing units cast a separate one where we have animation 0; which units take
+  the wide one is from watching.
+- In events 115, 117 and 168, id 128 is not the encounter's first unit in the
+  game.
+- `spawn_actor` and the prop of actors 20..23 are not checked on screen.
 - Mission banner: kind 2 (events 56, 77) shows nothing; whether kind 1 waits
   longer than 197 frames; its icon and name with a mission taken.
-- A camera on its way can be 1..2 px off; `camera_on` is the weakest.
-- `camera_on` someone the stage does not have (11 events, ids such as 20 and
-  22) leaves the camera where it is; what the game shows is not checked.
+- About 100 camera moves start one frame later in the game.
 - Box: letters appearing one by one, its opening, the arrow's bobbing, `@g`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
-- Some standing units still move (event 9); order of x and y in a walk by speed
-  is assumed; heights between tiles on the way are not measured.
-- `lookat`, `change_height` and paths are not confirmed
+- Some standing units still move (event 9).
+- `lookat` and `change_height` are not confirmed
   ([scripts](../formats/scripts.md#movement-and-dialogue-boxes)).
 - A mid-story scene's starting state is approximated, as today.
