@@ -183,6 +183,7 @@ block is drawn with is decided by code.
 | `poison.py` | 64 Poison | `0x080F0594`, `0x080F03D0` |
 | `sleep.py` | 33 Sleep | `0x080E8B24`, `0x080E8A30` |
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
+| `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -211,6 +212,8 @@ routine are not played.
 - Raise's light falls from screen y 62 to 86 over 119 frames; its glow is a
   10x10 box on BG3 in palette row 7, which the compare does not check (seen by
   eye). Its circling objects start 49 frames after the glow.
+- Steal's routine also has ids 168 and 263: six particle objects and a task
+  (`0x080FEBDC`) given the positions of both units; not played.
 - Drain (`0x080E6E10`) is not played: it needs both units, and the screen
   scrolls from the target to the caster while its objects fly.
 - Esuna's box is on the screen before it is placed, in colours all black; its
