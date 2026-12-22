@@ -60,6 +60,11 @@ S('worldmap/obj_cursor', T(0x083ADB08, 'ffta'), 4, 4, (1, 1), WM_OBJ, 0,
 S('worldmap/obj_parts', T(0x083AA184, 'a7'), 4, 15, (1, 2), WM_OBJ, 0,
   'OBJ 0x060134C0, 8x16 cells')
 
+S('worldmap/obj_engage', T(0x083AD154, 'ffta'), 4, 16, (1, 1), WM_OBJ, 0,
+  'OBJ 0x060124C0: letters of the Engage! popup (func_08036B18)')
+S('worldmap/obj_burst', T(0x083AEC28, 'ffta'), 4, 16, (1, 1), WM_OBJ, 11,
+  'OBJ 0x060124C0: dust where a place is put down (func_0803197C)')
+
 # ------------------------------------------------------------- menus
 MENU_BG = [(0x0894EBDC, 0, 256)]
 MENU_OBJ = [(0x0894EDDC, 0, 256)]
