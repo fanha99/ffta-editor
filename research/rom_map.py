@@ -16,11 +16,11 @@ sys.path.insert(0, __file__.replace('\\', '/').rsplit('/', 2)[0])
 
 from ffta.core import arcfmt, ffta_lzss                          # noqa: E402
 from ffta.core.rompath import take_rom                           # noqa: E402
-from ffta.field import bglayer, mapdata, terrain                 # noqa: E402
+from ffta.field import bglayer, mapdata, mapfields, terrain      # noqa: E402
 from ffta.gfx import banks, portraits, screens_assets, sprites   # noqa: E402
 from ffta.gfx import screens_codec, screens_export, icons        # noqa: E402
 from ffta.gfx.spells import assets as spells                     # noqa: E402
-from ffta.scene import cutscenes                                 # noqa: E402
+from ffta.scene import cutscenes, flags, stage                   # noqa: E402
 from ffta.sound import audio                                     # noqa: E402
 from ffta.strings import messages                                # noqa: E402
 
@@ -232,6 +232,25 @@ def scripts(rom):
     add(base, cutscenes.groups(rom, base)[0])
 
 
+def skies_and_map_colours(rom):
+    """The sky gradients and the two tables of map palettes
+    (docs/formats/maps.md), the stretch before the font."""
+    for n in range(mapdata.SKIES):
+        at = mapdata.SKY_TABLE + struct.unpack_from(
+            '<H', rom, mapdata.SKY_TABLE - B + 2 * n)[0]
+        add(at, at + 6 + 2 * mapdata.SKY_LINES)
+    add(mapdata.SKY_TABLE, mapdata.SKY_TABLE + 2 * mapdata.SKIES)
+    for table, count in mapfields.alt_palette_tables(rom).items():
+        add(table, table + 2 * count)
+        for n in range(count):
+            at = table - B + struct.unpack_from('<H', rom,
+                                                table - B + 2 * n)[0]
+            try:                        # one entry of each is not a stream
+                add(at, at + ffta_lzss.decompress(rom, at)[1])
+            except ValueError:
+                pass
+
+
 def tables(rom):
     """Objects whose extent docs/formats gives."""
     for kind, start, end in (
@@ -271,6 +290,85 @@ def merge(spans):
         else:
             out.append([a, b])
     return out
+
+
+# (start, records, bytes a record) of the tables whose length the docs give
+DOCUMENTED = (
+    # scripts.md: opcode tables of {u16 length, u32 handler}
+    (0x0836D5A4, 17, 6), (0x083A7EE4, 114, 6),
+    # code-map.md: pointer tables; text.md: banks and message ids
+    (0x0836D4B8, 3, 4), (0x0836D678, 27, 4), (0x0836DA1C, 17, 8),
+    # graphics.md: VRAM tiles and small picture of a unit sprite set
+    (0x08391224, 248, 2), (0x08393F0C, 248, 2),
+    # graphics.md: own palettes of special units, three sets
+    (0x0841A560, 87, 32), (0x0841B060, 87, 32), (0x0841BB40, 87, 32),
+    # game-data.md: world map, by slot, path and location
+    (0x083931B0, 45, 8), (0x08391BBC, 1, 0x08391D1C - 0x08391BBC),
+    (0x08391D1C, 5, 8), (0x0839191C, 31, 2), (0x08391DE4, 30, 1),
+    (0x08391E02, 30, 2), (0x08563A50, 30, 1), (0x085653F0, 31, 38),
+    (0x08528984, 96, 1),
+    # battle-engine.md: spell routines (the second table as far as it is filled)
+    (0x083947D8, 341, 8), (0x08395280, 35, 8),
+    # code-map.md: CRC-32 table, penalties
+    (0x08393318, 256, 4), (0x083A8260, 30, 1),
+    # game-data.md: ability effects, grants, jobs and dispatch
+    (0x083A87B0, 93, 12), (0x083A8604, 29, 4), (0x083A8678, 32, 4),
+    (0x083A86F8, 46, 4), (0x08520080, 225, 0x14), (0x085231A4, 20, 4),
+    (0x085231F4, 43, 2), (0x0852324C, 1, 48), (0x08527E2A, 9, 2),
+    (0x08527E4A, 6, 4), (0x08528256, 64, 12), (0x08529494, 8, 40),
+    # no count given: these run to the table that follows
+    (0x0851BA84, 1, 0x0851D180 - 0x0851BA84),       # learn lists, item masks
+    (0x08521214, 1, 0x08521A14 - 0x08521214),       # mission items
+    (0x08527244, 1, 0x085273D8 - 0x08527244),       # command sets
+)
+
+
+def documented(rom):
+    for start, count, size in DOCUMENTED:
+        add(start, start + count * size)
+    # world map: the points of each path
+    for i in range(45):
+        entry = 0x083931B0 + 8 * i - B
+        at = struct.unpack_from('<I', rom, entry + 4)[0]
+        add(at, at + 2 * rom[entry])
+    # scripts.md: event directory, then the ROM paths it runs up to
+    add(0x08A19970, stage.PATHS)
+    first = struct.unpack_from('<I', rom, stage.PATHS - B)[0]
+    add(stage.PATHS, stage.PATHS + first)
+    for o in struct.unpack_from('<%dI' % (first // 4), rom, stage.PATHS - B):
+        at = stage.PATHS + o
+        add(at, at + 2 + 2 * struct.unpack_from('<H', rom, at - B)[0])
+    # scripts.md: the trigger VM
+    archive = flags.SMALL_ARCHIVE - B
+    lengths = [struct.unpack_from('<H', rom, flags.SMALL_TABLE - B + 6 * k)[0]
+               for k in range(17)]
+    add(archive, archive + 2 * flags.SMALL_BANKS)
+    for script in flags.triggers(rom)[1]:
+        bank = archive + struct.unpack_from('<H', rom,
+                                            archive + 2 * script['bank'])[0]
+        start = bank + struct.unpack_from('<H', rom,
+                                          bank + 2 * script['index'])[0]
+        add(bank, bank + 2 * (1 if script['bank'] == 2
+                              else flags.SMALL_SCRIPTS))
+        add(start, start + 1 + max(
+            (off + lengths[op] for off, (op, _) in script['ins'].items()),
+            default=0))
+
+
+# text.md: the string-pointer tables and their counts
+STRING_TABLES = (
+    (0x085567F0, 767), (0x08526680, 753), (0x085680DC, 725),
+    (0x0855A64C, 512), (0x08565F14, 128), (0x085516D0, 107),
+    (0x08557E98, 92), (0x085668B0, 84), (0x08569034, 52),
+)
+
+
+def strings(rom):
+    """The tables and the NUL-terminated strings they point at."""
+    for table, count in STRING_TABLES:
+        add(table, table + 4 * count)
+        for at in struct.unpack_from('<%dI' % count, rom, table - B):
+            add(at, B + rom.index(0, at - B) + 1)
 
 
 def pointed(rom):
@@ -320,8 +418,11 @@ def main(argv):
                      ('unit sprites', unit_sprites), ('portraits', faces),
                      ('icons', icon_sets), ('maps', maps),
                      ('spells', spell_data), ('sound', sound),
+                     ('skies and map colours', skies_and_map_colours),
                      ('story dialogue', dialogue),
                      ('cutscene scripts', scripts),
+                     ('tables in the docs', documented),
+                     ('strings', strings),
                      ('streams found by pointer', pointed)):
         guard(kind, failed, lambda: fn(rom))
     kinds = {k: merge(v) for k, v in FOUND.items()}

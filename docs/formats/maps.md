@@ -49,6 +49,10 @@ line, fed to palette colour 0 (`0x0801DB3C`). Booted: other numbers written
 into map 1's record change the sky of the first scene (both bytes were set alike, so which
 of the two is day is from the code only).
 
+The data of both lies before the font: the skies at `08425144..08427A04` (326
+bytes each), then the map palettes, the two tables at `08427A04..08431A59`. Text
+does not use this area: a glyph is at `08433330 + 128 x index`.
+
 ### Animation descriptor
 
 ```

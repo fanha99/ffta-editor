@@ -52,11 +52,14 @@ Text and script:
 
 - script opcodes `0x1D`, `0x30`, `0x51` ([scripts](formats/scripts.md))
 
-ROM areas (`python research/rom_map.py`: 57.4% accounted, 36% padding):
+Where each table and archive lies, with diagrams of what points at what:
+[rom-map.md](rom-map.md) (in Vietnamese).
+
+ROM areas (`python research/rom_map.py`: 58.3% accounted, 36% padding):
 
 - the largest unaccounted stretches: `084EF394..0851B88C`,
-  `089F830E..08A1926C`, `08985078..089951A0`, `08425142..08433330`
-- 30 'A7' archives and FFTA streams (84 KB, between `08397218` and `08425142`)
+  `089F830E..08A1926C`, `08985078..089951A0`, `088EBF6A..088F6CFC`
+- 30 'A7' archives and FFTA streams (84 KB, between `08397218` and `08424F4C`)
   are reached by a pointer; what uses them is not known
 
 Audio:
