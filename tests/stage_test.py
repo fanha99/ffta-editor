@@ -276,6 +276,11 @@ def main():
                 and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
                                                     b.songs))
 
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
+    s.run(100)
+    t.check('a small slide leaves the actor on its tile, as the game does',
+            s.actors[2].tile == (3, 4), s.actors[2].tile)
+
     def box(*before):
         s = stage.Stage.of_event(rom, 101)
         s.code, s.scripts = scriptasm.loads('\n'.join(

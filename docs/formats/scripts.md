@@ -289,6 +289,8 @@ What the commands do to the picture:
   1 px. `camera_on` goes by the actor's tile and that tile's height; for ids
   20..23 not on the map it reads a unit that is not there and leaves the map.
 - Slides take floor(distance / speed) frames and keep their height.
+- The tile under a position is that of position + 16 (the game's x is the
+  tile's middle): a unit slid a few subunits stays on its tile.
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
 - `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,

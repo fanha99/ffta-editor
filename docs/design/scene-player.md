@@ -72,8 +72,6 @@ and the differences side by side. Measured when each task was written (`animate`
 
 - Not drawn: `clip` other than 12, 13, 45, 46, 48 and 49 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
-- After `slide_by 2 0 -4 1 8` of event 25 the game draws the unit in front of
-  the planks; ours hides part of it behind them.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.

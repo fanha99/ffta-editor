@@ -68,6 +68,10 @@
    in the design's unknowns). Suites `stage --boot`, `review`, `spells`.
    Still measured: `portalfx.LEAD` (7).
 
+9. Fixed: a unit slid short of its tile's middle was taken to be on the tile
+   behind, so clipped by the props (`Actor.tile`). Event 25 after its
+   `slide_by`: clip 13's frames 100% where the water's frame agrees.
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task

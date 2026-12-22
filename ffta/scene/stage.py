@@ -64,7 +64,9 @@ class Actor:
 
     @property
     def tile(self):
-        return self.x // SUB, self.y // SUB
+        """The tile under the actor: a position is its tile's middle, so
+        one short of it by less than half a tile is still on it."""
+        return (self.x + SUB // 2) // SUB, (self.y + SUB // 2) // SUB
 
 
 class Pose:
