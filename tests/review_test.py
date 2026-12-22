@@ -19,7 +19,9 @@ from ffta.field import bglayer, mapdata, terrain
 from ffta.gamedata import specials
 from ffta.gfx import portraits, sheets
 from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.gfx.spells import effect
 from ffta.scene import preview, romdata, stage
+from ffta.sound import mixer
 
 B = 0x08000000
 
@@ -177,6 +179,16 @@ def apply_edits(ws):
         f.write('\n'.join(lines) + '\n')
     tsv(at('stats/specials.tsv'), (8,), {'job': 116, 'sprite': 45})
     tsv(at('names/characters.tsv'), (2,), {'text': 'Renamed'})
+    # a song over another, and every spell colour turned
+    songs = sorted(os.listdir(at('music')))
+    shutil.copyfile(at('music/' + songs[1]), at('music/' + songs[0]))
+    with open(at('spells/palettes.tsv'), encoding='utf-8') as f:
+        lines = f.read().split('\n')
+    lines = [x + ('\thue' if i == 0 else '\t90') if x else x
+             for i, x in enumerate(lines)]
+    with open(at('spells/palettes.tsv'), 'w', encoding='utf-8',
+              newline='\n') as f:
+        f.write('\n'.join(lines))
     # two new scenes and a battle that plays one
     os.makedirs(at('scenes'))
     with open(at('scenes/a.json'), 'w') as f:
@@ -226,6 +238,18 @@ def compare(a, b, event_a, event_b, views, frames=2500):
                 views[0].draw(one) != views[1].draw(two):
             return 'frame %d: the pictures differ' % one.frame
     return one.error or two.error
+
+
+def heard(image, song, frames=240):
+    player = mixer.Mixer(image)
+    player.play(song)
+    return b''.join(player.frame() for _ in range(frames))
+
+
+def drawn(image, animation=24):
+    played = effect(image, animation)
+    ground = [[(32, 40, 56)] * 240] * 160
+    return b''.join(played.compose(f, ground) for f in played.frames())
 
 
 def has_qt():
@@ -325,8 +349,16 @@ def main():
     t.check('the new map is the build\'s',
             data.map_data(163)['layers'] == built.map_data(163)['layers'])
 
+    song = int(sorted(os.listdir(ws.at('music')))[0][:-4])
+    sound = heard(data.play_image(), song)
+    t.check('an edited song sounds as the build has it',
+            sound == heard(image, song) and sound != heard(rom, song), song)
+
     if app:
-        from ffta.ui import stageplayer
+        from ffta.ui import spellview, stageplayer
+        shown = drawn(spellview.edited(ws))
+        t.check('an edited spell is drawn as the build has it, without the ROM',
+                shown == drawn(image) and shown != drawn(rom))
         window = stageplayer.StagePlayer(data, data.scenes['walk'], 'en')
         window.clock.stop()
         window.auto.setChecked(True)

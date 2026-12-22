@@ -6,8 +6,8 @@ build would put in the image, without building it.
 
 Everything is read from .ffta/original; what `ws.project` says the build would
 take is then put over it, so a deleted file or row means "unchanged" here as
-there.  A file is read and checked when the object is made.  Only the sound
-reads the ROM (`data.rom`): edited songs are not heard.
+there.  A file is read and checked when the object is made.  The ROM is not
+read: `play_image` is the exported sound with the edited songs in it.
 """
 import csv
 import json
@@ -17,13 +17,14 @@ import types
 
 from ffta import campaign
 from ffta.battle import battles, newbattle, unitsheet
-from ffta.core.build import ENC_COUNT, EVENT_COUNT, UNIT
+from ffta.core.build import ENC_COUNT, EVENT_COUNT, UNIT, RomBuilder
 from ffta.field import mapdata
 from ffta.gamedata import names
 from ffta.gfx import ownpal, sheetimport, sheets, spritewrite
 from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import assetdata, newscene, romdata, scriptasm
+from ffta.sound import midisong
 from ffta.strings import dialogue, textcodec
 
 # cache keys of assetdata.AssetData
@@ -106,10 +107,22 @@ class WsData(assetdata.AssetData):
             self._faces = {}        # portrait -> its own colours
             self._jobs = {}         # added job -> the job it copies
             self._load(project, status)
-        self.rom = ws.rom           # for the sound, nothing else
+
+    def _load_songs(self, songs, voices):
+        image = super().play_image()
+        if image is None:
+            return
+        builder = RomBuilder(image, check_sha1=False)
+        for slot, path in songs.items():
+            midisong.add_song(builder, path, int(slot),
+                              voices=voices.get(str(int(slot))))
+        self._cache['play'] = builder.result()
 
     def _load(self, project, status):
         changed = set(status['modified'] + status['added'])
+        if 'music' in project:
+            self._load_songs(project['music'],
+                             project.get('music_voices', {}))
         if 'stats' in project:
             self._load_stats(changed)
         if 'names' in project and 'names/characters.tsv' in changed:

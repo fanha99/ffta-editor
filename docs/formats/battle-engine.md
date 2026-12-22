@@ -191,8 +191,8 @@ in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
 <outdir> [--animation N] [--background shot.png] [--at x,y] [--play]`, or from
 the editor's ability page, which shows the workspace's colour and tile edits and
 each cell at its real size. The page keeps the drawn frames in the workspace
-under `build/spells/<id>/` and draws them again when the ROM, a file in
-`spells/` or the drawing code changes.
+under `build/spells/<id>/` and draws them again when `engine/play.*`, a file
+in `spells/` or the drawing code changes.
 
 All but Water match mGBA on every frame in tiles, BG2 map and scroll, blend,
 particle objects and palettes (`research/fire_capture.py <id>`, then

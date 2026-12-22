@@ -1,7 +1,7 @@
 # Workspace: one folder per mod
 
 ```sh
-python -m ffta.workspace create projects/MyMod         # about 90 s, 95 MB
+python -m ffta.workspace create projects/MyMod         # about 100 s, 110 MB
 python -m ffta.workspace status projects/MyMod
 python -m ffta.workspace build  projects/MyMod         # build/mod.gba .bps .ips
 ```
@@ -53,8 +53,9 @@ map.
 The window reads the workspace's files, not the ROM: what can be edited from the
 folder (a deleted file from `.ffta/original`), the game's own values from
 `.ffta/original`, including `engine/editor/` (written for the window, read
-only). The ROM is needed to check, build, play, play spells and sound, and to
-make or upgrade a workspace.
+only). Spells and sound are played from `engine/play.bin` with the
+workspace's `spells/` and `music/` edits. The ROM is needed to check, build,
+play the built image in mGBA, and to make or upgrade a workspace.
 
 ## What counts as a change
 

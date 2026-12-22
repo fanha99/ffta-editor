@@ -23,13 +23,17 @@ over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names).
 
+Sound and spells: `engine/play.bin` and `play.tsv` (`ffta/playdata.py`) hold the
+bytes the mixer, the spell routines and their two writers use, each block at its
+ROM address; put back into an otherwise empty image, all 454 songs and 36
+animations come out as from the ROM. A workspace applies its edited songs and
+spell colours and tiles on that image.
+
 Open:
 
 - Quick view: edited songs, `[battle N:M]` lines and the events of
   `survive`/`defeat`/`protect` endings are not shown; the build's refusals are
   not repeated.
-- Sound reads the ROM (voice groups and tracks are not exported): silent with
-  `--assets`.
 - Numbers the code measured or guessed (`FIXED`, `CLIP`, the banner's `_SHAPE`,
   `ESTIMATE`, `AUTO_OPEN`, `AUTO_CLOSE`, weather) are still in the code, not
   read from the game.

@@ -25,6 +25,7 @@ import re
 import struct
 import sys
 
+from ffta import playdata
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
 from ffta.gfx import spritewrite
@@ -268,6 +269,14 @@ class AssetData:
 
     def _engine(self, *parts):
         return self._at(ENGINE, *parts)
+
+    def play_image(self):
+        """The bytes the sound is read from (ffta.playdata); None for a folder
+        exported without them."""
+        path = self._engine('play.tsv')
+        if not os.path.exists(path):
+            return None
+        return self._once('play', lambda: playdata.image(os.path.dirname(path)))
 
     def _once(self, key, make):
         if key not in self._cache:

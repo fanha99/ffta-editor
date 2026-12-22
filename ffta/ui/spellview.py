@@ -1,5 +1,6 @@
 """An ability's effect, played as ffta/gfx/spells draws it, with the
-workspace's spells/ edits, and its cells at their real size.  The drawn
+workspace's spells/ edits, and its cells at their real size.  It reads the
+workspace's engine/play files (ffta.playdata), not the ROM.  The drawn
 frames are kept in the workspace under build/spells/."""
 import hashlib
 import json
@@ -11,6 +12,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
+from ffta import playdata
 from ffta.core.build import RomBuilder
 from ffta.gfx import spell
 from ffta.gfx.spells import assets, effect
@@ -22,14 +24,25 @@ _running = set()                # threads, kept until they end
 _images = {}                    # spells/ folder -> (stamp, image with edits)
 
 
+def _exported(ws):
+    """The folder of the workspace's play.bin and play.tsv."""
+    ws.need_original()
+    path = ws.find('engine/play.tsv')
+    if not os.path.exists(path):
+        raise OSError('%s is missing: open the workspace with the ROM it was '
+                      'made from to extract it' % path)
+    return os.path.dirname(path)
+
+
 def edited(ws):
-    """The workspace's ROM with its spell colours and tiles applied."""
+    """The exported play image with the workspace's spell colours and tiles
+    applied."""
     folder = ws.at('spells')
     stamp = max((os.stat(os.path.join(d, n)).st_mtime_ns
                  for d, _, names in os.walk(folder) for n in names),
                 default=0)
     if _images.get(folder, (None,))[0] != stamp:
-        builder = RomBuilder(ws.rom)
+        builder = RomBuilder(playdata.image(_exported(ws)), check_sha1=False)
         assets.apply(builder, folder)
         _images[folder] = stamp, builder.result()
     return _images[folder][1]
@@ -37,7 +50,10 @@ def edited(ws):
 
 def _stamp(ws, animation):
     """What the stored frames of a workspace were drawn from."""
-    said = hashlib.sha1(ws.rom)
+    said = hashlib.sha1()
+    for name in ('play.tsv', 'play.bin'):
+        with open(os.path.join(_exported(ws), name), 'rb') as f:
+            said.update(f.read())
     folder = ws.at('spells')
     for d, folders, names in os.walk(folder):
         folders.sort()
@@ -48,7 +64,7 @@ def _stamp(ws, animation):
                 at.st_mtime_ns)).encode())
     # the drawing code; a built program has no sources, only itself
     routines = os.path.dirname(assets.__file__)
-    for code in (spell.__file__, __file__, *sorted(
+    for code in (spell.__file__, playdata.__file__, __file__, *sorted(
             os.path.join(routines, n) for n in
             (os.listdir(routines) if os.path.isdir(routines) else ())
             if n.endswith('.py'))):

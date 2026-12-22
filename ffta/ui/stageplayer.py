@@ -92,7 +92,7 @@ class Sound:
 
 
 class Silence:
-    """The sound of a source that has no ROM: the mixer reads only that."""
+    """The sound of a folder exported without any to play."""
 
     def __init__(self):
         self.mixer = self
@@ -112,8 +112,8 @@ class Silence:
 
 class StagePlayer(QWidget):
     def __init__(self, image, event, language, parent=None):
-        """`image` is a ROM or an assetdata.AssetData (sound only if it has a
-        `rom`), `event` the number of the scene in it."""
+        """`image` is a ROM or an assetdata.AssetData, `event` the number of
+        the scene in it."""
         super().__init__(parent, Qt.Window)
         self.image, self.event_, self.tr_ = image, event, words(language)
         self.presses = []               # frames a button was pressed after
@@ -180,7 +180,7 @@ class StagePlayer(QWidget):
                 self.stage.data, getattr(self.stage.data, 'sheets', SHEETS))
         self.listed, self.waited, self.heard = 0, 0, 0
         if self.sound is None:
-            rom = getattr(self.stage.data, 'rom', None)
+            rom = self.stage.data.play_image()
             self.sound = Silence() if rom is None else Sound(rom)
         self.sound.mixer.stop()
         self.lines.clear()

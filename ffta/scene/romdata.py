@@ -56,6 +56,10 @@ class RomData:
         self.lens = scriptasm.lengths(self.rom)
         self._cache = {}
 
+    def play_image(self):
+        """The bytes the sound is read from: the ROM itself."""
+        return self.rom
+
     def _once(self, key, make):
         if key not in self._cache:
             self._cache[key] = make()
