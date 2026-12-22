@@ -20,5 +20,21 @@ C must not be copied anywhere.
 | `0x081227F8` | scene opcode `camera_on` | ported | assembly, unused branches skimmed |
 | `0x08141890` | unpacks a compressed loader entry | the format is read by our own code | not recorded |
 
+## World map
+
+"Parked" = the decomp has unmatched C for it in `Parked`.
+
+| Address | What it does | What was read |
+|---|---|---|
+| `0x0803197C` | world map state machine | assembly, parts |
+| `0x08044E44`, `0x080450DC`, `0x0804516C` | clan steps and neighbours | assembly |
+| `0x080447B4` | walking task and day | Parked |
+| `0x0804BB5C`, `0x0804BBC0` | route choice | Parked |
+| `0x0804C044` | draws the sprite entries | Parked |
+| `0x080CF9F0` | end of the clan spawn, days left | assembly |
+| `0x08035D00`, `0x08035CAC`, `0x0801360C` | month picture and day digits | assembly |
+| `0x0803701C`, `0x08037428` | icon animation; cursor while walking | assembly |
+| `0x0804BDB0`, `0x0804BDC4`, `0x08141860` | path direction, ArcTan2 | assembly |
+
 Places where the decomp's C gives another result than the game: none found so
 far.
