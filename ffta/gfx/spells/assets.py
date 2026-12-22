@@ -82,7 +82,7 @@ def _palette_entry(rom, at):
     out = []
     for i in range(count):
         block = _pointer(rom, records + 8 * i)
-        index, bank, first, n = rom[records - B + 8 * i + 4:][:4]
+        index, bank, first, n = rom[records - B + 8 * i + 4:records - B + 8 * i + 8]
         if block is None or index > 15 or bank > 1 or not n:
             return None
         shape = _palette_block(rom, block)

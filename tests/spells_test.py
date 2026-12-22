@@ -52,6 +52,9 @@ def exported(rom):
     """Every animation from engine/play is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
     playdata.export(rom, d)
+    size = os.path.getsize(os.path.join(d, 'play.bin'))
+    # an open slice (rom[a:][:4]) once put most of the ROM in it
+    t.check('engine/play.bin holds only what is read', size < 0x600000, size)
     image = playdata.image(d)
     ground = [[(32, 40, 56)] * 240] * 160
 

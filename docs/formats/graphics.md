@@ -342,5 +342,5 @@ readers; `python -m ffta.gfx.banks` draws them.
 - Unknown: tiles of banks `0x0894EB4C` and `0x0894EB58` (no pointer to them);
   the tilemaps at `0x0894F7DC`..`0x0894FFC4`.
 
-`python research/rom_map.py` lists the ROM's unaccounted stretches: 56.9% of
-bytes are accounted for, 36.1% are padding, 7.0% are not (2026-12-22).
+`python research/rom_map.py` lists the ROM's unaccounted stretches: 58.8% of
+bytes are accounted for, 36.1% are padding, 5.2% are not (2026-12-23).

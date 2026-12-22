@@ -9,14 +9,18 @@ known is left out, so an unaccounted stretch may still hold known pointers.
 """
 import bisect
 import json
+import re
 import struct
 import sys
+import tempfile
 
 sys.path.insert(0, __file__.replace('\\', '/').rsplit('/', 2)[0])
 
+from ffta import playdata                                         # noqa: E402
 from ffta.core import arcfmt, ffta_lzss                          # noqa: E402
 from ffta.core.rompath import take_rom                           # noqa: E402
 from ffta.field import bglayer, mapdata, mapfields, terrain      # noqa: E402
+from ffta.gamedata import worldpics                             # noqa: E402
 from ffta.gfx import banks, portraits, screens_assets, sprites   # noqa: E402
 from ffta.gfx import screens_codec, screens_export, icons        # noqa: E402
 from ffta.gfx.spells import assets as spells                     # noqa: E402
@@ -402,6 +406,21 @@ def pointed(rom):
             add(at, end, 'streams found by pointer')
 
 
+def recorded(rom):
+    """The bytes the players (engine/play.bin) and the world map picture export
+    read, so data added there is counted without a line here."""
+    seen = playdata._Recorder(rom)
+    with playdata._recording():
+        for kind, read in (('read by the spell player', playdata._spells),
+                           ('read by the scene effects', playdata._scenes),
+                           ('read by the world map export', lambda r: (
+                               worldpics.export(r, tempfile.mkdtemp())))):
+            seen.used = bytearray(len(rom))
+            read(seen)
+            for run in re.finditer(b'\x01+', bytes(seen.used)):
+                add(run.start(), run.end(), kind)
+
+
 def padding(rom, a, b):
     piece = rom[a - B:b - B]
     return (piece.count(0) + piece.count(0xFF)) / max(1, len(piece))
@@ -423,6 +442,7 @@ def main(argv):
                      ('cutscene scripts', scripts),
                      ('tables in the docs', documented),
                      ('strings', strings),
+                     ('bytes the players read', recorded),
                      ('streams found by pointer', pointed)):
         guard(kind, failed, lambda: fn(rom))
     kinds = {k: merge(v) for k, v in FOUND.items()}
