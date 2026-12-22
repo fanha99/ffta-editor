@@ -131,7 +131,7 @@ def of(data):
     export made before it)."""
     def make():
         rom = data.effect_image()
-        if rom is None or rom[FLASH - 0x08000000:][:8] == b'\xff' * 8:
+        if rom is None or rom[FLASH - 0x08000000:FLASH - 0x08000000 + 8] == b'\xff' * 8:
             return None
         return Gleam(rom)
     return data._once('gleam effect', make)

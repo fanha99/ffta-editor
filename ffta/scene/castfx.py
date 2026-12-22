@@ -99,7 +99,8 @@ def of(data):
     made before it)."""
     def make():
         rom = data.effect_image()
-        if rom is None or rom[CUES + 4 * 46 - 0x08000000:][:4] == b'\xff' * 4:
+        at = CUES + 4 * (CLIPS[0] - 1) - 0x08000000
+        if rom is None or rom[at:at + 4] == b'\xff' * 4:
             return None
         return rom
     return data._once('cast effect', make)
