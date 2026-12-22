@@ -50,7 +50,7 @@ Each ends in something to see or test, compared with mGBA frames.
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
 | 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/clipfx.py`: 48 and 49) | the other `clip*`, `picture`, `notice` | per effect |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/clipfx.py`: 48 and 49; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
 | 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
@@ -71,7 +71,8 @@ and the differences side by side. Measured when each task was written (`animate`
 ## Unknowns
 
 - Not drawn: `clip` other than 45, 46, 48 and 49 (battle animations; many also darken
-  or cover the map, so frames around them differ), `picture` (event 105). Where `weather` drops fall is ours; only their look is the game's.
+  or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
+- Staff roll page 16 waits for A in the game; a preview goes on.
 - A unit of the player's clan is missing from a preview: the game then moves
   `camera_on` off the map (events 112, 122, 139). Ours stays, or looks at the
   encounter's unit of that number after `bind_selected`, on purpose, so the
@@ -95,8 +96,8 @@ and the differences side by side. Measured when each task was written (`animate`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
 - Some standing units still move (event 9).
-- Not done: `select_unit`, `bind_selected` and an `actor_to_spot` of 128 and up name a
-  clan unit the player chose; `reset_view`.
+- Not done: `bind_selected` and an `actor_to_spot` of 128 and up name a clan
+  unit the player chose.
 - `vanish`: the sparks are not drawn (up to 250 pixels differ).
 - `judge_entrance`: the shadow under the blended judge stays ours to see, the
   game's is covered; up to 90 pixels differ while it fades in.

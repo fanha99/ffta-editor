@@ -22,6 +22,7 @@ import sys
 from ffta.battle import actors as battle_actors
 from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
+from ffta.scene import cards
 from ffta.scene import clipfx
 from ffta.scene import preview
 from ffta.scene import romdata
@@ -389,6 +390,8 @@ class Stage:
         self.brightness = 0
         self.music = None
         self.clip = None
+        self.card = None                # `picture`: (frame, page, times)
+        self.blank = False              # `reset_view`: black behind units
         self.clip_target = None         # `clip_actor`
         self.effect = None              # (actor, frame begun, it appears)
         self.entrance = (0, 0)          # `entrance_tile`
@@ -682,6 +685,8 @@ class Stage:
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
         self.effect = None
+        self.card = None
+        self.blank = False
         self.flat_sky = None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
@@ -1273,9 +1278,16 @@ class Stage:
     def _op_mission_banner(self, script, a):
         return self._job(script, 'mission_banner')
 
+    def _op_reset_view(self, script, a):
+        # func_08125938 fills the screen block of a background of the map
+        # with a black tile
+        self.blank = True
+
     def _op_picture(self, script, a):
-        if a[7]:                # delay, fade in, hold, fade out
-            return JOB, _u16(a, 0) + a[2] + _u16(a, 4) + a[6] + 5
+        times = (_u16(a, 0), a[2], _u16(a, 4), a[6])
+        self.card = (self.frame, a[3], times)
+        if a[7]:
+            return JOB, cards.length(*times)
 
     def _op_clip_open(self, script, a):
         return self._job(script, 'clip_open')

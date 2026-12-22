@@ -14,7 +14,9 @@ import testlib as t
 from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
+from ffta.scene import cards
 from ffta.scene import clipfx
+from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
 
@@ -212,6 +214,23 @@ def main():
     t.check('select_unit does not wait',
             ran(s, 'set_flag')[0] == ran(s, 'select_unit')[0]
             and not s.skipped, str(s.skipped))
+    # the game's BLDALPHA on the staff roll of event 105: instruction at
+    # frame 3696, the first step 7 frames on, full 92, out from 348
+    times = 0, 90, 250, 90
+    got = [cards.eva(k, *times) for k in (6, 7, 13, 92, 347, 348, 433, 437)]
+    t.check('a card fades in and out as the game does',
+            got == [0, 1, 2, 16, 16, 15, 0, None]
+            and cards.eva(5 + 90 + 2, 90, 90, 250, 90) == 1, got)
+    s = scene(rom, 'picture 0 0 90 0 250 0 90 1', 'reset_view',
+              'set_flag 9 1', 'end')
+    t.check('picture takes its times and 5 frames, then reset_view blanks',
+            ran(s, 'reset_view')[0] - ran(s, 'picture')[0] == 437
+            and s.blank and not s.skipped, str((ran(s, 'reset_view'),
+                                               s.skipped)))
+    rows, palette = romdata.of(rom).ending_card(0)
+    t.check('the card is a screen of 240x160 with a clear colour',
+            (len(rows), len(rows[0])) == (160, 240) and rows[0][0] == 0
+            and len(palette) == 256)
     for n, appear in clipfx.CLIPS.items():
         s = stage.Stage(rom, scriptasm.loads(
             'place 2 3/4 1 0/2 0\nclip_actor 2\nclip %d\nclip_wait\nend' % n,

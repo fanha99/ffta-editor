@@ -247,6 +247,14 @@ Poses and paths:
   instruction (seen on event 80: the loader and the copy take that long).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
+- `picture delay fade_in n hold fade_out notify` (`0x08123A60`, task
+  `0x0812BD4C`): page `n` of `{offset, size, tilemap}` records at `0x083A832C`
+  (19; tiles at `0x08A1BEDC`, colours bank 8 from `0x0841A480`) on BG3 over
+  everything, BLDALPHA from 0 to 16 and back in linear steps, the screen's
+  darkening off meanwhile. `delay` and `hold` are at least 2; it takes them
+  and both fades + 5 frames. Page 16 then waits for A.
+- `reset_view` (`0x08125938`): fills a background of the map with a black
+  tile; units stay. Event 105, before the staff roll.
 - `select_unit id n` (`0x0812260C`): picks a unit of the player's clan into
   selection `n` (254, 255: the first one fit for it, 254 passing over jobs 4,
   9, 10, 12 and 94) and flags its record `0x400`. No wait, nothing on screen

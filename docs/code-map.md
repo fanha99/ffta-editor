@@ -93,6 +93,8 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `08123A08`, `0812B7F0` | `vanish`: the actor flickers out |
 | `08123968`, `08121DD0` | `clip_actor`: keep the sprite for the next effect |
 | `0812397C`, `08124FD0`, `080D3818` | `clip`: the target by `083A8194`, the effect's routine by `08395320` |
+| `08123A60`, `0812C4E4`, `0812BD4C` | `picture`: a staff roll card blended over the screen |
+| `08125938` | `reset_view`: a background of the map filled black |
 | `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
 | `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |

@@ -12,6 +12,7 @@ read: `play_image` is the exported sound with the edited songs in it.
 import csv
 import json
 import os
+import re
 import shutil
 import tempfile
 import types
@@ -149,6 +150,11 @@ class WsData(assetdata.AssetData):
             self._load_songs(project['music'],
                              project.get('music_voices', {}))
         self._load_spells(changed)
+        for name in changed:            # the staff roll's pages
+            found = re.match(r'screens/ending/credits_(\d+)\.png$', name)
+            if found:
+                self._cache[('card', int(found[1]))] = \
+                    read_indexed(self._ws.at(name))
         if 'stats' in project:
             self._load_stats(changed)
         if 'names' in project and 'names/characters.tsv' in changed:

@@ -326,7 +326,7 @@ class View:
         shade = stageclip.shade(stage)
         if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
             sky = sky[:1] * HEIGHT          # the backdrop alone
-        for y, colour in enumerate(sky[:HEIGHT]):
+        for y, colour in enumerate(() if stage.blank else sky[:HEIGHT]):
             rgb = [(colour >> at & 31) << 3 for at in (0, 5, 10)]
             if shade:
                 rgb = [shade[c] for c in rgb]
@@ -355,17 +355,23 @@ class View:
                     else:
                         painter.drawImage(x, y, image)
 
-        if stage.layers:
+        shown = stage.layers and not stage.blank
+        if shown:
             layer(ground)
         units(True)
-        if stage.layers:
+        if shown:
             layer(props)
         units(False)
         self.effect(painter, stage, cx, cy)
         painter.end()
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
-        return stagebox.paint(faded(screen, *stage.darkness()), stage)
+        eva = stagefx.card_shown(stage)
+        if eva is None:
+            screen = faded(screen, *stage.darkness())
+        else:
+            stagefx.card(screen, stage, eva)
+        return stagebox.paint(screen, stage)
 
 
 class Blended:

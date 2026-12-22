@@ -192,6 +192,8 @@ def apply_edits(ws):
     # the sparks of `clip` 48 and 49 (their colours are greys, which no hue
     # turns)
     repaint(at('spells/tiles/088FAC64.png'), (0, 0, 8, 64), 2)
+    # a page of the staff roll (`picture`)
+    repaint(at('screens/ending/credits_00.png'), (0, 0, 240, 160), 129)
     # two new scenes and a battle that plays one
     os.makedirs(at('scenes'))
     with open(at('scenes/a.json'), 'w') as f:
@@ -355,6 +357,11 @@ def main():
     mine, theirs = clipfx.of(data), clipfx.of(built)
     t.check('a clip has the edited spark tiles, as the build has them',
             mine.vram == theirs.vram and mine.vram != clipfx.Clip(rom).vram)
+
+    mine, theirs = data.ending_card(0), built.ending_card(0)
+    t.check('a picture card has the edited pixels, as the build has them',
+            {n for r in mine[0] for n in r} == {0, 129}
+            and [bytes(r) for r in mine[0]] == [bytes(r) for r in theirs[0]])
 
     song = int(sorted(os.listdir(ws.at('music')))[0][:-4])
     sound = heard(data.play_image(), song)

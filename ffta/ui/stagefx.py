@@ -16,7 +16,7 @@ from array import array
 
 from PySide6.QtGui import QImage
 
-from ffta.scene import boxtext
+from ffta.scene import boxtext, cards
 
 # ---- the banner's data --------------------------------------------------------
 FIRST = 0xE0                    # the tile number the banner's tiles start at
@@ -176,6 +176,33 @@ def _blend(screen, pixels, alpha):
             for s in (0, 8, 16):
                 c = under >> s & 255
                 out |= (c + ((top >> s & 255) - c) * a // 16 & 0xF8) << s
+            screen.setPixel(x, y, out)
+
+
+def card_shown(stage):
+    """Sixteenths of the `picture` card on screen now, or None."""
+    if stage.card is None:
+        return None
+    begin, _, times = stage.card
+    return cards.eva(stage.frame - begin, *times)
+
+
+def card(screen, stage, eva):
+    """Blend the card over `screen`, as BG3 over all of it: `eva` sixteenths
+    of the card and the rest of what is under, 5 bits each."""
+    found = stage.data.ending_card(stage.card[1])
+    if not eva or found is None:
+        return
+    rows, palette = found
+    for y, row in enumerate(rows):
+        for x, number in enumerate(row):
+            if not number:
+                continue
+            under, out = screen.pixel(x, y), 0xFF000000
+            for s, over in zip((16, 8, 0), palette[number]):
+                c = min(31, ((over >> 3) * eva
+                             + (under >> s + 3 & 31) * (16 - eva)) >> 4)
+                out |= (c << 3) << s
             screen.setPixel(x, y, out)
 
 

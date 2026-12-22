@@ -14,7 +14,7 @@ from ffta.core.arcfmt import A7Archive, OffsetArchive
 from ffta.core.build import B, DEF_REC, DEFS, ENC_REC, UNIT
 from ffta.core.ffta_lzss import decompress
 from ffta.field import mapdata, terrain
-from ffta.gfx import portraits, sprites
+from ffta.gfx import portraits, screens_assets, screens_export, sprites
 from ffta.scene import cutscenes as cs
 from ffta.scene import preview, scriptasm
 from ffta.strings import dlgarc, font, textbanks
@@ -59,6 +59,19 @@ class RomData:
     def play_image(self):
         """The bytes the sound is read from: the ROM itself."""
         return self.rom
+
+    def ending_card(self, number):
+        """(rows of colour numbers, palette) of a staff roll page, or
+        None."""
+        def make():
+            found = screens_assets.ending(self.rom)
+            if not 0 <= number < len(found):
+                return None
+            page = found[number]
+            return (screens_export.render_picture(
+                        screens_export.Store(self.rom), page),
+                    screens_export.colours(self.rom, page.pal))
+        return self._once(('card', number), make)
 
     def effect_image(self):
         """The bytes a scene's battle effects are drawn from."""

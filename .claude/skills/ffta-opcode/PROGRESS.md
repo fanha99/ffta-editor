@@ -49,9 +49,20 @@
    map there (112, 122, 139), ours keeps a readable picture. The user may want
    it the other way; it is one line in `_op_camera_on`.
 
+7. `picture` (staff roll cards, `ffta/scene/cards.py`, `stagefx.card`) and
+   `reset_view`. Data is what `screens/ending/` already exports and builds
+   back. Verified on event 105 against mGBA at our frame = game frame + 52:
+   11 frames over two cards, no pixel differs by more than 8; BLDALPHA steps
+   match by frame. Also poked into event 112 (lit scene). Page 16's wait for A
+   is not done. `stage`, `review` and `stage_test.py --boot` passed after it.
+   A workspace's edited page is read in `WsData._load` (the base export is what
+   `AssetData` reads there).
+
 ## Next
 
-- `reset_view` (1 use); `picture`.
+- `clip 47` (98 uses, but all in the looping events 227..233, task
+  `0x0811E934`, has C) and `clip 12`/`13` (events 25..199, `0x0811C018`, has
+  C) are the most used effects left; both are large.
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -87,7 +98,7 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 - `EXPORT` in `ffta/workspace.py` not raised (raise once at merge if a later
   item adds exported data).
 - `python tests/test.py review` takes 3..6 min; `stage` 10 s. `review` last ran
-  after item 5. Do not cut it off with `timeout`: the test itself stays alive
+  after item 7. Do not cut it off with `timeout`: the test itself stays alive
   and keeps `build/test/review` busy.
 - The `ffta-opcode` skill has new notes on frame drift and `assets/`.
 - Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
