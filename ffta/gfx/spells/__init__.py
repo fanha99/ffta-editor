@@ -77,7 +77,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
           **{a: ('greased', 'Greased') for a in (83, 175)},
           **{a: ('plain', 'Plain')
-             for a in (151, 180, 225, 226, 230, 253, 257)}}
+             for a in (79, 82, 109, 151, 172, 176, 180, 225, 226, 230,
+                       253, 257, 261, 280, 285)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

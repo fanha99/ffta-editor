@@ -194,7 +194,7 @@ block is drawn with is decided by code.
 | `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
 | `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
 | `greased.py` | 83 Greased Bolt, 175 Faster | `0x080F3CCC` |
-| `plain.py` | 151, 180, 225, 226, 230, 253, 257: Unspell, Aim: Vitals, Cuisine, Tail Wag, Catnip, Echo Screen, Antidote | `0x080FE7BC`, `0x081007F0`, `0x0810471C`, `0x0810482C`, `0x0810522C`, `0x081064A4`, `0x08106AF4` |
+| `plain.py` | 151, 180, 225, 226, 230, 253, 257: Unspell, Aim: Vitals, Cuisine, Tail Wag, Catnip, Echo Screen, Antidote; 79, 82, 109, 172, 176, 261, 280, 285: Mug, Body Slam, Rush, Cupid, Blackout, Goblin Punch, Suffocate, Knife | `0x080FE7BC`, `0x081007F0`, `0x0810471C`, `0x0810482C`, `0x0810522C`, `0x081064A4`, `0x08106AF4`, `0x080F33A4`, `0x080F3B00`, `0x080F8C38`, `0x080FF76C`, `0x080FFCC0`, `0x08107130`, `0x0810A55C`, `0x0810B0DC` |
 | `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
@@ -359,6 +359,11 @@ Each table has one entry per variant (id - 24):
 - A cell number's `0x40` mirrors it left to right, `0x80` top to bottom. A
   blend step of `0xFFFF` frames sets the weights at once.
 - Object cell: u16 n, n x {u16 attr0, u16 attr1, u16 tile}, positions relative.
+- A palette script with flag 2 starts at colour 256 + first: the objects'
+  palette (176's `0x0894A5F0`).
+- 261, 280, 285 pose with animations `0x54`, `0x5C`, `0x54` that sprite set 31
+  lacks; the player takes sets 88, 93, 95 (Goblin, Antlion, Tonberry). A cast
+  of 280 by a unit without the animation stops there in mGBA.
 - Palette script: {u8 first colour, u8 flags, u8 count, u8 n, u16 delay},
   n x {u8 op, u8 timed, u16 frames, u16 data}. Op 13 waits, 12 adds an RGB
   offset to the saved colours, 4 fades to a colour over the frames (untimed:

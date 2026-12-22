@@ -39,7 +39,9 @@ IO, PRAM, OAM, VRAM, WRAM = 0x400, 0x800, 0xC00, 0x1000, 0x21000
 # halfwords changed in the captured ROM, to take a branch this battle's unit
 # does not: Hunting's third object needs a flag of the target (0x080A8858),
 # the status shots' particles that the status takes (0x080DD670)
-PATCHES = {181: {0x080F47DE: 0x46C0},
+# 280's pose (movs r4, #0x5C) is one the captured caster has no pictures of:
+# the cast stops there, so it takes 0x34
+PATCHES = {181: {0x080F47DE: 0x46C0}, 280: {0x0810A5F0: 0x2434},
            **{a: {0x081055D6: 0x46C0} for a in range(234, 239)}}
 
 
