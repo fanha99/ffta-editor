@@ -186,6 +186,19 @@ drop frames in `frames.tsv`; then give a job or special unit the new set
 "dir": "goblin", "build": true}]`
 ([graphics](formats/graphics.md#writing-unit-sprites)).
 
+### Sprite sheets
+
+```sh
+python -m ffta.gfx.sheets assets/sprites            # or: ... assets/sprites 2 88
+python -m ffta.gfx.sheetimport assets/sprites/002 out.gba
+```
+
+Edit `sheet.png`, keeping its size and colour numbers. The quick view shows an
+edited sheet of `assets/sprites/` at once, without a build. Import writes the
+tiles in place and names what else shares them. It refuses a pixel outside the
+original OAM objects, two colours for one tile pixel, and a changed palette.
+Extracting again overwrites edited sheets.
+
 ### Adding a battle mission
 
 ```sh
@@ -302,6 +315,9 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/sprites/NNN/` | each unit sprite set, one PNG a frame |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/spells/` | spell palettes and tiles |
+| `assets/sprites/NNN/sheet.png`, `sprite.json` | the same set as one sheet: a row an action, every cell the same size with the unit at the same point ([editing](#sprite-sheets)) |
+| `assets/screens/banks/` | the game's piece lists drawn, a `sheet.png` and `bank.json` a bank (export only) |
+| `assets/screens/assembled/`, `spells/assembled/` | further pictures put together from the loose tiles, with a JSON of where each piece is from (export only) |
 | `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
 | `assets/dialogue.txt`, `scripts.txt`, `music/` | dialogue, cutscene scripts, songs as MIDI |
 | `assets/audio/` | 285 samples as WAV, and an index of all 454 songs |

@@ -179,12 +179,13 @@ P('opening/panel_4', [T(0x0896BDEC, 'ffta', at=0x120)],
 P('opening/panel_5', [T(0x0896FC20, 'ffta')], Map(0x0851B88C, 'raw', 17, 221), 4,
   [(0x089982C0, 0, 96)], 'func_0813F9F8')
 OP_OBJ = [(0x089987C0, 0, 112)]
-S('opening/obj_sprites', T(0x0897A064, 'ffta'), 4, 32, (1, 1), OP_OBJ, 7,
+S('opening/obj_sprites', T(0x0897A064, 'ffta'), 4, 32, (1, 1),
+  OP_OBJ + [(0x08998240, 144, 64)], 7,
   'OBJ 0: snowflakes and the walking figures of the opening, in pieces')
 S('opening/obj_words', T(0x08979748, 'ffta', length=0x1120), 4, 16,
   [(4, 2, 15)] * 8 + [(2, 1, 15), (1, 1, 15)] + [(4, 2, 15)] * 7
   + [(2, 2, 15), (4, 1, 15), (4, 1, 15), (2, 1, 15)],
-  OP_OBJ, None, 'OBJ 0x06016440: "It was a day..." and "Presents" captions')
+  OP_OBJ + [(0x089987A0, 240, 15)], None, 'OBJ 0x06016440: "It was a day..." and "Presents" captions')
 
 # ------------------------------------------- the book
 FL_BG = [(0x08998C60, 0, 256)]

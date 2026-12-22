@@ -6,6 +6,7 @@ ffta/ui/stageview.py), beside the mGBA preview of ffta/ui/player.py.
 A press is remembered with its frame, so any earlier frame can be shown again
 by running the scene anew up to it.
 """
+import os
 import sys
 
 from PySide6.QtCore import QElapsedTimer, QTimer, Qt
@@ -14,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QPushButton,
                                QVBoxLayout, QWidget)
 
-from ffta.core.rompath import take_rom
+from ffta.core.rompath import ROOT, take_rom
 from ffta.scene import scriptasm
 from ffta.sound import mixer
 from ffta.scene import stage as scene
@@ -22,6 +23,8 @@ from ffta.ui import stageview
 from ffta.ui.i18n import words
 
 SCALE = 3
+# an edited sheet here shows in the scene, without a build
+SHEETS = os.path.join(ROOT, 'assets', 'sprites')
 FPS = 60
 AUTO = 40               # frames a box waits before it is answered by itself
 AT_MOST = 8             # frames run between two pictures
@@ -152,7 +155,7 @@ class StagePlayer(QWidget):
         """The scene at its start."""
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
-            self.view = stageview.View(self.stage.rom)
+            self.view = stageview.View(self.stage.rom, SHEETS)
         self.listed, self.waited, self.heard = 0, 0, 0
         if self.sound is None:
             self.sound = Sound(self.stage.rom)
@@ -240,7 +243,7 @@ class StagePlayer(QWidget):
         if new:
             self.lines.setCurrentRow(self.lines.count() - 1)
             self.lines.scrollToBottom()
-        self.status.setText(self.told())
+        self.status.setText('\n'.join([self.told(), *self.view.problems]))
 
     def told(self):
         said = [self.tr_('stage_frame', self.stage.frame)]

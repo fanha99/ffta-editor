@@ -1,0 +1,4 @@
+[{"name": "title/advance", "bank": "0x089A0390",
+  "tiles": [{"source": "0x08964838", "codec": "raw", "length": 11640, "vram": "0x06010000"}],
+  "palette": [{"source": "0x089583D8", "first": 0, "count": 256}],
+  "readers": ["func_08136538"], "script": "0x089A031C", "verified": "mgba"}]

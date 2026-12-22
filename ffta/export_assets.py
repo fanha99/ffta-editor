@@ -9,7 +9,7 @@ import os
 from ffta import workspace
 from ffta.sound import audio
 from ffta.field import render_maps
-from ffta.gfx import icons
+from ffta.gfx import assembled, banks, icons, sheets
 from ffta.gfx.screens_gba import write_indexed
 from ffta.strings import font
 
@@ -57,6 +57,15 @@ def export(rom, outdir, check):
     check('asset steps that failed', failed, [])
     check('map pictures',
           render_maps.export(rom, os.path.join(outdir, 'maps')), 162)
+    check('sprite sheets',
+          len(sheets.export(rom, os.path.join(outdir, 'sprites'))), 244)
+    check('assembled screen pictures', assembled.export_screens(
+        rom, os.path.join(outdir, 'screens', 'assembled')) > 0, True)
+    done = banks.export(rom, os.path.join(outdir, 'screens', 'banks'))
+    check('piece banks with no picture',
+          [n for n, count in done.items() if not count], [])
+    check('assembled spell pictures', assembled.export_spells(
+        rom, os.path.join(outdir, 'spells', 'assembled'))[1], 1147)
     items, _ = icons.export(rom, os.path.join(outdir, 'icons'))
     check('item icons', len(items) > 0, True)
     os.makedirs(os.path.join(outdir, 'audio'), exist_ok=True)

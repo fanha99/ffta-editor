@@ -243,3 +243,31 @@ opening pictures, book pages. Whether any picture is missing is unknown.
 Limits: `title/obj_logo_letters` is 0x2C00 bytes and cannot grow into the next
 block. Raw blocks overlap at `0x089569F8`, `0x08960EC0`, `0x08964838`; import
 refuses to edit a shared byte.
+
+## Screen piece lists
+
+Which tiles make a screen's picture is data in the ROM. A **bank** is u32
+offsets from its start (the first is also the table's size), one a picture; a
+picture is a u16 count and that many (attr0, attr1, attr2) as OAM takes them,
+tile numbers counting from where the screen loads its tiles (some screens add a
+base). A **script** beside it is u32 offsets, one an animation or layer, each a
+u16 count and (u16 picture, u16 duration) pairs.
+
+`ffta/gfx/banks_title.json`, `banks_low.json` (menu, world map) and
+`banks_high.json` (title glows, opening) give each bank's tiles, colours and
+readers; `python -m ffta.gfx.banks` draws them.
+
+- No bank records a picture's size: it is what its pieces cover, round an
+  anchor the code (or the opening's table at `0x083A9058`) places.
+- Banks use relative offsets, so one can live anywhere once every literal that
+  names it is changed. Scripts name pictures by number: keep the numbers.
+- "ADVANCE" at `0x089A0390` was replaced by another picture of other pieces and
+  another size (literal `0x081365E0`; seen in mGBA). On the final title screen
+  the word is part of the background instead.
+- Tile loads mostly have a fixed size in the code, so a larger picture needs
+  free VRAM and that number changed; the opening's come from the decompressor.
+- Unknown: tiles of banks `0x0894EB4C` and `0x0894EB58` (no pointer to them);
+  the tilemaps at `0x0894F7DC`..`0x0894FFC4`.
+
+`python research/rom_map.py` lists the ROM's unaccounted stretches: 56.9% of
+bytes are accounted for, 36.1% are padding, 7.0% are not (2026-12-22).

@@ -1,0 +1,646 @@
+[
+ {
+  "name": "opening/walker_blue_umbrella",
+  "bank": "0x089A1458",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998240",
+    "first": 144,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 0 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F794 (palette)"
+  ],
+  "script": "0x089A05EC",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_1 (func_0813F794). Table position x=107 y=141 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/walker_orange",
+  "bank": "0x089A1BD0",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998240",
+    "first": 144,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 1 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F794 (palette)"
+  ],
+  "script": "0x089A0728",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_1 (func_0813F794). Table position x=90 y=125 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/street_lamps",
+  "bank": "0x089A5320",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998240",
+    "first": 144,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 2 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F794 (palette)"
+  ],
+  "script": "0x089A0E80",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_1 (func_0813F794). Table position x=64 y=48 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/car",
+  "bank": "0x089A2218",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998240",
+    "first": 144,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 3 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F794 (palette)"
+  ],
+  "script": "0x089A088C",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_1 (func_0813F794). Table position x=60 y=83 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/car_headlights",
+  "bank": "0x089A3448",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998240",
+    "first": 144,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 4 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F794 (palette)"
+  ],
+  "script": "0x089A0990",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_1 (func_0813F794). Table position x=60 y=83 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/walker_purple_umbrella",
+  "bank": "0x089A4D04",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 5 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)"
+  ],
+  "script": "0x089A0D48",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_4 (func_0813FCF0). Table position x=176 y=101 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/walker_grey_cap",
+  "bank": "0x089A473C",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 6 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)"
+  ],
+  "script": "0x089A0BB4",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_4 (func_0813FCF0). Table position x=234 y=113 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/cyclist",
+  "bank": "0x089A0EBC",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998120",
+    "first": 144,
+    "count": 16
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 7 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F898 (palette)"
+  ],
+  "script": "0x089A04F0",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_2 (func_0813F898). Table position x=82 y=181 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/lamp_post",
+  "bank": "0x089A545C",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998120",
+    "first": 144,
+    "count": 16
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 8 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F898 (palette)"
+  ],
+  "script": "0x089A0E8C",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_2 (func_0813F898). Table position x=81 y=50 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/animal_a",
+  "bank": "0x089A413C",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x089988E0",
+    "first": 144,
+    "count": 16
+   },
+   {
+    "source": "0x08998020",
+    "first": 192,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 9 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F934 (palette)"
+  ],
+  "script": "0x089A0A94",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_3 (func_0813F934). Table position x=185 y=96 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/animal_b",
+  "bank": "0x089A47C0",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x089988E0",
+    "first": 144,
+    "count": 16
+   },
+   {
+    "source": "0x08998020",
+    "first": 192,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 10 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F934 (palette)"
+  ],
+  "script": "0x089A0C0C",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_3 (func_0813F934). Table position x=174 y=114 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/house_foreground",
+  "bank": "0x089A5484",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x089988E0",
+    "first": 144,
+    "count": 16
+   },
+   {
+    "source": "0x08998020",
+    "first": 192,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 11 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F934 (palette)"
+  ],
+  "script": "0x089A0E98",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_3 (func_0813F934). Table position x=136 y=16 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/boy_bust",
+  "bank": "0x089A55A4",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x089988E0",
+    "first": 144,
+    "count": 16
+   },
+   {
+    "source": "0x08998020",
+    "first": 192,
+    "count": 64
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 12 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F934 (palette)"
+  ],
+  "script": "0x089A0EB0",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_3 (func_0813F934). Table position x=122 y=58 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/boy_back",
+  "bank": "0x089A4728",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998380",
+    "first": 144,
+    "count": 48
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 13 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F9F8 (palette)"
+  ],
+  "script": "0x089A0BA8",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_5 (func_0813F9F8). Table position x=121 y=92 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/room_objects",
+  "bank": "0x089A5530",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998380",
+    "first": 144,
+    "count": 48
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 14 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F9F8 (palette)"
+  ],
+  "script": "0x089A0EA4",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_5 (func_0813F9F8). Table position x=57 y=48 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/book_small",
+  "bank": "0x089A1414",
+  "sheet": "opening/obj_sprites",
+  "tile_add": 0,
+  "tiles": [
+   {
+    "source": "0x0897A064",
+    "codec": "ffta",
+    "length": 25664,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x089987C0",
+    "first": 0,
+    "count": 112
+   },
+   {
+    "source": "0x08998380",
+    "first": 144,
+    "count": 48
+   }
+  ],
+  "readers": [
+   "0813D4A0 (slot 15 of table 0x083A9058, 0x1C bytes: bank, script, x, y, ...)",
+   "0813DF5C (script)",
+   "0813D518 -> 0813E030 -> 08001F34 (draw)",
+   "0813F604 / 0813F794 (tiles)",
+   "0813F9F8 (palette)"
+  ],
+  "script": "0x089A05B4",
+  "verified": "mgba",
+  "note": "Opening cinematic, shown with panel_5 (func_0813F9F8). Table position x=41 y=102 (screen origin of the piece offsets, before any scroll attach). Script tracks are layers drawn together."
+ },
+ {
+  "name": "opening/book",
+  "bank": "0x089A5658",
+  "sheet": "opening/book_obj",
+  "tile_add": 0,
+  "bpp": 8,
+  "tiles": [
+   {
+    "source": "0x0897D078",
+    "codec": "raw",
+    "length": 32768,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x08998900",
+    "first": 0,
+    "count": 256
+   }
+  ],
+  "readers": [
+   "08140310 (loads tiles, palette, bank, script)",
+   "080A946C (script step)",
+   "08001F34 (draw at 120,112)"
+  ],
+  "script": "0x089A55B8",
+  "verified": "mgba",
+  "note": "The spinning and opening book. 8bpp: tile numbers count 32-byte units, so each 8x8 cell is +2 (sheet tile = number // 2). Copy length 0x4000 halfwords hardcoded; fills all OBJ VRAM."
+ },
+ {
+  "name": "title/glows",
+  "bank": "0x089A040C",
+  "sheet": "title/obj_text",
+  "tile_add": -8,
+  "tiles": [
+   {
+    "source": "0x08964838",
+    "codec": "raw",
+    "length": 11640,
+    "vram": "0x06010000"
+   }
+  ],
+  "palette": [
+   {
+    "source": "0x08958418",
+    "first": 32,
+    "count": 16
+   }
+  ],
+  "readers": [
+   "081371DC (up to 6 at a time)",
+   "081374DC -> 08001F34 (tile add -8, palette bank add)",
+   "0813777C (palette fade)",
+   "08135D78 / 08135E88 (tiles)"
+  ],
+  "script": "0x089A033C",
+  "verified": "mgba",
+  "note": "Drifting glows of the title intro. Drawn with tile number - 8. Pieces say palette bank 2; on screen banks 10..15, faded from OBJ palette of 083A8C54[variant*2+1] (variant 0 = 0x089583D8, others 0x08958BD8, 0x089587D8)."
+ }
+]

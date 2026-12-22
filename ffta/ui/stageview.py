@@ -17,6 +17,7 @@ higher tile that is not behind the unit (docs/formats/maps.md).
 
 Of the battle animations (`clip*`) only 45 and 46 are drawn; `picture` is not.
 """
+import os
 import struct
 import sys
 from array import array
@@ -25,6 +26,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
+from ffta.gfx import sheets as sheetfile
 from ffta.gfx import sprites
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
@@ -39,10 +41,13 @@ LARGE_SHADOW = (3, 6, 8, 9, 9, 8, 6, 3)
 
 
 class View:
-    """Draws stages of one image; keeps what it has decoded."""
+    """Draws stages of one image; keeps what it has decoded.  A set whose
+    sheet under `sheets` (ffta/gfx/sheets.py) was edited is drawn from it."""
 
-    def __init__(self, rom):
+    def __init__(self, rom, sheets=None):
         self.rom = rom
+        self.folder, self.edited = sheets, {}
+        self.problems = []              # sheets that cannot be used, and why
         self.bases = sprites.bases(rom)
         self.sets = sprites.sprite_sets(rom, self.bases)
         self.maps, self.poses, self.shadows = {}, {}, {}
@@ -145,6 +150,11 @@ class View:
             action &= ~1                # no back view
         if action >= len(actions) or not actions[action]:
             return []
+        sheet = self.sheet(number)
+        if sheet:
+            found = self._from_sheet(sheet, palette, action, facing)
+            if found is not None:
+                return found
         anim = actions[action]
         colours = [0] + [0xFF000000 | r << 16 | g << 8 | b for r, g, b in
                          sprites.palette(rom, *palette)[1:]]
@@ -185,6 +195,46 @@ class View:
                     image = image.mirrored(mirror, flip_y)
                 out.append((image, x, y))
             frames.append((rom[record + 8], out))
+        return frames
+
+    def sheet(self, number):
+        if self.folder and number not in self.edited:
+            try:
+                self.edited[number] = sheetfile.edited(
+                    os.path.join(self.folder, '%03d' % number))
+            except (ValueError, KeyError) as e:     # drawn from the ROM then
+                self.edited[number] = None
+                self.problems.append(str(e))
+        return self.edited.get(number)
+
+    def _from_sheet(self, sheet, palette, action, facing):
+        """[(duration, pieces)] as `_frames` gives, a cell a piece.  The
+        colours are the ROM's: an import keeps the numbers only."""
+        meta, rows, _ = sheet
+        row = next((r for r in meta['rows'] if r['action'] == action), None)
+        if row is None:
+            return None
+        table = [0] + [0xFF000000 | r << 16 | g << 8 | b for r, g, b in
+                       sprites.palette(self.rom, *palette)[1:]]
+        table += [0] * (256 - len(table))
+        width, height = meta['cell']
+        x, y = -meta['anchor'][0], -meta['anchor'][1]
+        if facing & 2:
+            x = -x - width
+        frames = []
+        for frame in row['frames']:
+            pieces = []
+            if frame['cell']:
+                column, line = frame['cell']
+                pixels = array('I', (
+                    table[v] for r in rows[line * height:(line + 1) * height]
+                    for v in r[column * width:(column + 1) * width]))
+                image = QImage(pixels.tobytes(), width, height,
+                               QImage.Format_ARGB32).copy()
+                if facing & 2:
+                    image = image.mirrored(True, False)
+                pieces.append((image, x, y))
+            frames.append((frame['duration'], pieces))
         return frames
 
     def shadow(self, palette, rows):
