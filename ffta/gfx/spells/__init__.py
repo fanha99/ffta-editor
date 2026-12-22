@@ -34,7 +34,9 @@ subdue  Subdue, Drop Weapon, Hunting
 confushot  Confushot to Stopshot
 mogguard  Mog Guard, Mog Shield
 dispel    Dispel, Holy Sign
-sensor    Sensor, Blitz
+sensor    Sensor, Blitz, Mog Peek, Take Aim
+greased   Greased Bolt, Faster
+casting   the casting effect before a spell (no animation id)
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -71,7 +73,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('confushot', 'Confushot') for a in range(234, 239)},
           **{a: ('mogguard', 'MogGuard') for a in (130, 133)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
-          **{a: ('sensor', 'Sensor') for a in (81, 134)}}
+          **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
+          **{a: ('greased', 'Greased') for a in (83, 175)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

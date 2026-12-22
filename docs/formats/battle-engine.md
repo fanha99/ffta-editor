@@ -193,7 +193,8 @@ block is drawn with is decided by code.
 | `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
 | `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
 | `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
-| `sensor.py` | 81 Sensor, 134 Blitz | `0x080F38C4` |
+| `greased.py` | 83 Greased Bolt, 175 Faster | `0x080F3CCC` |
+| `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -268,9 +269,26 @@ routine are not played.
   object (`0x08396D70`); variant 1 (Holy Sign) takes script `0x0894A410` in
   place of `0x089494E0` and object colours `0x088EA2D4`. A rotation script
   (`0x08949528`) turns the colours another script is fading.
-- Sensor's routine also has 112 Mog Peek and 174 Take Aim: after 71 frames
-  and the attacker's pose (`0x080DDF68`) its child `0x080F378C` adds one object
-  (`0x0839ACB8`) and sound `0x0839AD08`; not played.
+- Sensor's routine also has 112 Mog Peek and 174 Take Aim: script
+  `0x08949FC0`, object row 6 from `0x088EA990`, and a child `0x080F378C` that
+  waits 71 frames, starts the attacker's pose and at its second event adds one
+  object (`0x0839ACB8`) with sound `0x0839AD08` ten frames later.
+- Attacker's pose (`0x080DDF68`, command `0x8007`): action 7, animation by the
+  weapon's category + facing (`0x0809836C`; 0x34 none, 0x6C bow). A routine
+  gives two {u8 type, event, repeat, delay}; an event is a frame record with
+  command 8, and a type other than 0 holds the pose `delay` frames there
+  (`0x080DDA94`). Animation n is record (n >> 2) * 2 + (n & 3 in 1, 2) of the
+  set's action table (`0x08021004`). The player takes the captured battle's
+  attacker (sprite set 31, bow, facing 1); another weapon or unit times it
+  otherwise.
+- Casting effect (`casting.py`, `0x080E2398`; not an animation): before a spell
+  as effect id `0x159` (`0x080D3508`) and in `clip 47`. Its word is the u16 at
+  +6 of the spell's record in `0x083947D8`: low byte the effect, bits 8..11 the
+  BG colour row of `0x088EA66C`. Effects 0, 1, 2, 3, 8 share child `0x080E0E98`:
+  casting pose (animation 0x3C + facing), at its first event a 60 frame stop,
+  and two frames later the glow (`0x088F5568`, blend `0x0894D8C8`), particles
+  (table `0x08395A4C`, count `0x08395AA8`) and songs `0x08395ADC`,
+  `0x08395AD4`. `research/casting_compare.py [WORD]` checks it on event 227.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader

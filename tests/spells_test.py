@@ -20,6 +20,7 @@ from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
+from ffta.gfx.spells import casting
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
@@ -60,7 +61,15 @@ def exported(rom):
         return (played.sounds(), played.parts(),
                 [played.compose(f, ground) for f in frames])
 
+    def drawn_casting(source, kind):
+        played = casting.Casting(source, kind)
+        return (played.sounds(), played.parts(),
+                [played.compose(f, ground) for f in played.frames()])
+
     wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
+    t.check('the casting effects play the same from engine/play',
+            all(drawn_casting(rom, k) == drawn_casting(image, k)
+                for k in casting.KINDS))
     t.check('all %d animations play the same from engine/play'
             % len(players.PLAYABLE), not wrong, wrong)
     try:
@@ -215,7 +224,8 @@ def playing(rom):
     lengths.update(dict.fromkeys(range(234, 239), 94))      # status shots
     lengths.update({130: 138, 133: 138})                    # Mog Guard, Shield
     lengths.update({11: 86, 104: 86})                       # Dispel, Holy Sign
-    lengths.update({81: 114, 134: 114})                     # Sensor, Blitz
+    lengths.update({81: 114, 134: 114, 112: 176, 174: 176})  # Sensor's
+    lengths.update({83: 115, 175: 115})                     # Greased, Faster
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
