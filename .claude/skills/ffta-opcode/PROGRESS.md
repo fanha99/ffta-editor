@@ -140,6 +140,12 @@
     looked into). Not ported: `0x080DBB14` on each target. Still measured:
     `castfx.CAST` (14), `STOP` (124).
 
+17. The preview has a clan (work/clan's `ffta/scene/clan.py`, merged from
+    master): `Stage.clan` is New Game's, `find(255)` the flagged unit (Marche
+    when none was), `select_unit` and `bind_selected` ported, `preview.CLAN`
+    includes 8. Over all events `bind_selected` is no longer skipped and
+    `camera_on nobody` is 7. Item 6's `select_unit` no-op is replaced.
+
 ## Next
 
 - By use in story events: `clip` 24..28 (`0x0811CDCC`, no C, events 25, 40,

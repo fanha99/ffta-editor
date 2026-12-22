@@ -75,10 +75,10 @@ and the differences side by side. Measured when each task was written (`animate`
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.
-- A unit of the player's clan is missing from a preview: the game then moves
-  `camera_on` off the map (events 112, 122, 139). Ours stays, or looks at the
-  encounter's unit of that number after `bind_selected`, on purpose, so the
-  scene can still be read; only actors 20..23 are followed off.
+- A preview's clan is New Game's (`clan.py`), not what a story has by then.
+  Where `camera_on` names a unit that is not there the game moves off the map
+  (events 112, 122, 139); ours stays, on purpose, so the scene can still be
+  read; only actors 20..23 are followed off.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.
 - Many path waits are 16 frames longer in the game (`0809B88C`, not
@@ -98,8 +98,8 @@ and the differences side by side. Measured when each task was written (`animate`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
 - Some standing units still move (event 9).
-- Not done: `bind_selected` and an `actor_to_spot` of 128 and up name a clan
-  unit the player chose.
+- `select_unit` walks our actors in the order they were first named, the game
+  its units in the order they were put on the map.
 - `vanish`: the sparks are not drawn (up to 250 pixels differ).
 - `judge_entrance`: the shadow under the blended judge stays ours to see, the
   game's is covered; up to 90 pixels differ while it fades in.

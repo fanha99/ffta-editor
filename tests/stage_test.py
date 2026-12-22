@@ -379,6 +379,14 @@ def main():
     t.check('a fade of music that does not play ends at once',
             took[1] - took[0] == 90 and took[2] - took[1] == 3, str(took))
 
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'select_unit 2 0',
+              'bind_selected 0 128', 'select_unit 255 0', 'end')
+    t.check('the clan: bind_selected gives 128 to the picked unit, 255 names '
+            'the flagged one',
+            not s.skipped and s.find(128) is s.actors[2]
+            and s.find(255) is s.actors[2] and s.clan.flagged().special == 2,
+            str((s.skipped, s.bound)))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',

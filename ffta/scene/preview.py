@@ -73,7 +73,7 @@ def script_bytes(image, address):
 # the first of these a script runs says whether it loads its own map
 NEEDS_MAP = ('message', 'camera', 'camera_on', 'place', 'place5',
              'leave_scene', 'setmap')
-CLAN = (2, 9, 10)       # actor ids of members of the player's clan
+CLAN = (2, 8, 9, 10)       # actor ids of members of the player's clan
 
 
 def clan_places(data, battle, code):

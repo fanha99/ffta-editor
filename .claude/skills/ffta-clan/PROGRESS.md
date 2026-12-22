@@ -15,7 +15,7 @@ Facts: `docs/formats/save.md` "The clan", `docs/formats/scripts.md`
 - Tests: `python tests/test.py roster [--boot]`; `--boot` compares the save of
   a new game, the edited clan and eight `select_unit` cases with mGBA.
 
-## stage.py hook (not done: the scene files belong to the opcode work)
+## stage.py hook (done on work/opcode, 2026-12-23)
 
 In `ffta/scene/stage.py`:
 
