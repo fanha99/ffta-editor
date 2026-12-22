@@ -27,6 +27,7 @@ beastmaster  the Beastmaster's skills
 steal     the Thief's Steal skills
 breaks    Powerbreak and the other breaks
 potion    Potion, Hi-Potion, X-Potion
+veils     the five Veils
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -55,7 +56,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('steal', 'Steal') for a in range(160, 168)},
           **{a: ('breaks', 'Breaks')
              for a in (75, 76, 77, 78, 120, 138, 142, 289)},
-          **{a: ('potion', 'Potion') for a in range(247, 250)}}
+          **{a: ('potion', 'Potion') for a in range(247, 250)},
+          **{a: ('veils', 'Veil') for a in range(146, 151)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 
