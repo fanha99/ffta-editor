@@ -51,10 +51,16 @@ def seen_objects(objects):
 TARGETS = {a: ((16, -8),) for a in range(239, 247)}
 
 
+# the pose fire_capture.py patches in: (animation, its sprite set 31)
+POSES = {280: 0x34}
+
+
 def cast(rom, animation, **kwargs):
     spell = effect(rom, animation, **kwargs)
     if animation in TARGETS:
         spell.targets = TARGETS[animation]
+    if animation in POSES:
+        spell.attack = (spell.attack[0], POSES[animation]) + spell.attack[2:4]
     return spell
 
 

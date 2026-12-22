@@ -316,9 +316,10 @@ class Spell:
 
     def scripts(self, parts, until=0):
         """{frame: [(first colour, [colours], flash or None)]} of the palette
-        scripts, each (address, delay or None for its own).  A rotation of
+        scripts, each (address, delay or None for its own).  Colours from 256
+        on are the objects'.  A rotation of
         colours starts again until frame `until`."""
-        out, pal = {}, list(self.bg_base)
+        out, pal = {}, list(self.bg_base) + list(self.obj_base)
         for script, given in parts:
             first, count, delay, commands = self._commands(script)
             if given is not None:

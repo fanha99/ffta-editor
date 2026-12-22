@@ -29,6 +29,7 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | casting effect, kinds 0, 1, 2, 3, 8 (no animation id; `clip 47`) | `spells/casting.py` | `research/casting_compare.py` with 0x503, 0x000, 0x101, 0x202, 0x308 on event 227: objects, tiles, map, scroll, blend, colours same on all 90 frames; `tests/test.py spells` |
 
 | 151, 180, 225, 226, 230, 253, 257 (7 abilities) | `spells/plain.py` | capture + compare of all seven: tiles and every frame same; `tests/test.py spells` |
+| 79, 82, 109, 172, 176, 261, 280, 285 (8 abilities) | `spells/plain.py` | capture + compare of all eight: tiles and every frame same (280 with its pose patched to 0x34, `PATCHES`: the captured caster has no 0x5C and the cast stops). Poses of 261, 280, 285 are sprite sets 88, 93, 95 (not compared). `Spell.scripts` now takes colours from 256 on from the object palette (176) |
 | casting effect before a spell | `spells.before`, `ui/spellview.py` | plays from `engine/play.bin` the same as from the ROM (`tests/test.py spells`); condition read from `0x080A6A30`, `0x080E2398`; the order was not compared in mGBA |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
