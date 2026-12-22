@@ -194,6 +194,7 @@ block is drawn with is decided by code.
 | `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
 | `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
 | `greased.py` | 83 Greased Bolt, 175 Faster | `0x080F3CCC` |
+| `plain.py` | 151, 180, 225, 226, 230, 253, 257: Unspell, Aim: Vitals, Cuisine, Tail Wag, Catnip, Echo Screen, Antidote | `0x080FE7BC`, `0x081007F0`, `0x0810471C`, `0x0810482C`, `0x0810522C`, `0x081064A4`, `0x08106AF4` |
 | `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
@@ -223,6 +224,13 @@ routine are not played.
 - Raise's light falls from screen y 62 to 86 over 119 frames; its glow is a
   10x10 box on BG3 in palette row 7, which the compare does not check (seen by
   eye). Its circling objects start 49 frames after the glow.
+- Particle object entry: u16 +18 bit `0x20` mirrors the object left to right
+  (180, 230), bit `0x8000` makes it a window mask.
+- The casting effect goes before an animation unless its word is `0x7FFF`, has
+  any of bits 12..15, or names colour row 0xB or 0xD (`0x080A6A30`,
+  `0x080E2398`). The ability page plays it first, at the target's place, for
+  the kinds `casting.py` has (`spells.before`); the loading pause between the
+  two is not shown.
 - The potions' tables are by animation - 247: sequence `0x0839FEBC`, first
   particle object `0x0839FF14`, three more `0x0839FFF8` after the u8 frames of
   `0x083A0004`, two sound events at `0x083A0064`.

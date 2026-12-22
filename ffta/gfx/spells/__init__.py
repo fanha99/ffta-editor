@@ -36,6 +36,7 @@ mogguard  Mog Guard, Mog Shield
 dispel    Dispel, Holy Sign
 sensor    Sensor, Blitz, Mog Peek, Take Aim
 greased   Greased Bolt, Faster
+plain     skills of particle objects, palette scripts and songs only
 casting   the casting effect before a spell (no animation id; `before`)
 
 The part the routines share is ffta/gfx/spell.py.
@@ -74,7 +75,9 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('mogguard', 'MogGuard') for a in (130, 133)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
-          **{a: ('greased', 'Greased') for a in (83, 175)}}
+          **{a: ('greased', 'Greased') for a in (83, 175)},
+          **{a: ('plain', 'Plain')
+             for a in (151, 180, 225, 226, 230, 253, 257)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

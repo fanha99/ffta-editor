@@ -28,6 +28,9 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 83, 175 Greased Bolt, Faster (2 abilities) | `spells/greased.py` | capture + compare of both: tiles and all 115 frames same |
 | casting effect, kinds 0, 1, 2, 3, 8 (no animation id; `clip 47`) | `spells/casting.py` | `research/casting_compare.py` with 0x503, 0x000, 0x101, 0x202, 0x308 on event 227: objects, tiles, map, scroll, blend, colours same on all 90 frames; `tests/test.py spells` |
 
+| 151, 180, 225, 226, 230, 253, 257 (7 abilities) | `spells/plain.py` | capture + compare of all seven: tiles and every frame same; `tests/test.py spells` |
+| casting effect before a spell | `spells.before`, `ui/spellview.py` | plays from `engine/play.bin` the same as from the ROM (`tests/test.py spells`); condition read from `0x080A6A30`, `0x080E2398`; the order was not compared in mGBA |
+
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
 `0x0894BDF8`; the song is not compared.
@@ -53,6 +56,11 @@ Read as assembly for the tile loader: `0x080D758C`, `0x080D7674`, `0x080D7080`,
 The pose (`0x080DDF68`, `0x080DDA94`, `0x0809836C`, `0x080F378C`) has C.
 
 Wrong C (differs from the game): none found.
+
+The seven `plain.py` routines and the pose (`0x080DDC18`, `0x080DDA94`), the
+particle table (`0x080D6098`, `0x080D4DEC`) have C. Object flag `0x20` is
+applied in `0x0801093C` (C not read; the captures of 180 and 230 give the
+mirroring).
 
 ## Not drawn, or left out
 
@@ -84,7 +92,12 @@ Wrong C (differs from the game): none found.
 
 ## In progress / next
 
-Nothing half done. `Frame.wave` is a background's offset per screen line.
+Nothing half done. Next cheap ones: routines that call nothing new beyond
+loader, pose, particle table, palette script and song, one `TABLE` line of
+`plain.py` each where a routine starts everything at once: 172, 176, 261, 280,
+285, 82, 79, 109 (C for all; read each routine's waits). Jump/Life Render (121,
+317), Oblivion/Addle (152, 182: use `0x080D4B64`, an engine sprite object not
+ported, as do Breath and Aim). `Frame.wave` is a background's offset per screen line.
 `song_pcm` now plays ties and tracks that name no voice.
 
 Looked at, not started: Steal 168/263 need both units' places (their task
