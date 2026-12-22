@@ -91,9 +91,10 @@ and the differences side by side. Measured when each task was written (`animate`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
 - Some standing units still move (event 9).
-- Not done: `restore_screen`, `call_51` (effect on the picture not known);
-  `select_unit`, `bind_selected` and an `actor_to_spot` of 128 and up name a
-  clan unit the player chose; `entrance_tile`, `reset_view`.
+- Not done: `select_unit`, `bind_selected` and an `actor_to_spot` of 128 and up name a
+  clan unit the player chose; `reset_view`.
+- `judge_entrance`: the shadow under the blended judge stays ours to see, the
+  game's is covered; up to 90 pixels differ while it fades in.
 - `@%0` (the player's name) is not written in the box; its time is counted.
 - A box that turns itself: its opening and closing frames are measured (within
   2 frames on 48 of 49 boxes of events 101..105, 4 on the other).

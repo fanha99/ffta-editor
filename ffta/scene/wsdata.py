@@ -265,9 +265,10 @@ class WsData(assetdata.AssetData):
             self._cache[OFFERS] = self._merged('battles/offers.tsv')
             table = self._merged('battles/encounters.tsv')
             for row in table.values():
-                row.setdefault('deploy', '')
-                row['deploy'] = ' '.join(
-                    '%d,%d' % t for t in battles.parse_tiles(row['deploy']))
+                for column in ('deploy', 'judge_spot'):
+                    row[column] = ' '.join(
+                        '%d,%d' % t for t in
+                        battles.parse_tiles(row.get(column, '')))
             self._cache[ENCOUNTERS] = table
         spec = None
         if 'new_battles' in project:
@@ -314,7 +315,8 @@ class WsData(assetdata.AssetData):
             new = {'map': enc.get('map', found['map']),
                    'objective': enc.get('objective', found['objective']),
                    'deploy': [tuple(t) for t in enc['deploy']]
-                   if 'deploy' in enc else found['deploy']}
+                   if 'deploy' in enc else found['deploy'],
+                   'judge': found['judge'], 'judge_spot': found['judge_spot']}
             if not 1 <= new['map'] <= self._map_count:
                 raise ValueError('battle %d: there is no map %d'
                                  % (n, new['map']))

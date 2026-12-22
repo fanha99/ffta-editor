@@ -179,6 +179,7 @@ class StagePlayer(QWidget):
             self.view = stageview.View(
                 self.stage.data, getattr(self.stage.data, 'sheets', SHEETS))
         self.listed, self.waited, self.heard = 0, 0, 0
+        self.rung = 0                   # of stage.sounds
         if self.sound is None:
             rom = self.stage.data.play_image()
             self.sound = Silence() if rom is None else Sound(rom)
@@ -205,6 +206,10 @@ class StagePlayer(QWidget):
         for entry in self.stage.seen[self.heard:]:
             self.sound.heed(entry)
         self.heard = len(self.stage.seen)
+        while self.rung < len(self.stage.sounds) \
+                and self.stage.sounds[self.rung][0] <= self.stage.frame:
+            self.sound.mixer.play(self.stage.sounds[self.rung][1])
+            self.rung += 1
         self.sound.frame(audible)
 
     def advance(self, audible=True):

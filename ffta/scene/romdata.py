@@ -129,8 +129,15 @@ class RomData:
             for k in range(count):
                 u = self.rom[units + k * UNIT:units + (k + 1) * UNIT]
                 listed.append(unit_tuple(u))
+            spot = struct.unpack_from('<I', self.rom, at + 0x1C)[0]
+            judge_spot = []
+            if spot:
+                judge_spot = [(self.rom[spot - B + 2 * k],
+                               self.rom[spot - B + 2 * k + 1])
+                              for k in range(self.rom[at + 0x0F])]
             return {'map': self.rom[at + 2], 'objective': self.rom[at + 0x22],
-                    'units': listed, 'deploy': deploy}
+                    'units': listed, 'deploy': deploy,
+                    'judge': self.rom[at + 0x21], 'judge_spot': judge_spot}
         return self._once(('encounter', number), make)
 
     def offer_name(self, offer):

@@ -353,11 +353,14 @@ class AssetData:
         def make():
             row = self._rows('index', 'battles', 'encounters.tsv')[number]
             units = self._once('units', self._units)
-            deploy = [tuple(map(int, spot.split(',')))
-                      for spot in row['deploy'].split()]
+            deploy, judge_spot = [
+                [tuple(map(int, spot.split(',')))
+                 for spot in row[column].split()]
+                for column in ('deploy', 'judge_spot')]
             return {'map': int(row['map']),
                     'objective': int(row['objective']),
-                    'units': units.get(number, []), 'deploy': deploy}
+                    'units': units.get(number, []), 'deploy': deploy,
+                    'judge': int(row['judge']), 'judge_spot': judge_spot}
         return self._once(('encounter', number), make)
 
     def _units(self):

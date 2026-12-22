@@ -281,9 +281,12 @@ class View:
                       for image, x, y in pieces]
             for image, x, y in pieces:
                 left, top = px + x, py + y
+                image = faint(image, solid)
+                if actor.glow:
+                    image = Blended(image, *actor.glow)
                 out.append((self.hidden(clip, unit, left, top, image.width(),
                                         image.height()),
-                            faint(image, solid), left, top))
+                            image, left, top))
         return out
 
     def draw(self, stage):
@@ -319,7 +322,10 @@ class View:
                 if behind == hidden:
                     x = (left - cx + SIZE // 2) % SIZE - SIZE // 2
                     y = (top - cy + SIZE // 2) % SIZE - SIZE // 2
-                    painter.drawImage(x, y, image)
+                    if isinstance(image, Blended):
+                        image.paint(painter, x, y)
+                    else:
+                        painter.drawImage(x, y, image)
 
         if stage.layers:
             layer(ground)
@@ -331,6 +337,39 @@ class View:
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         return stagebox.paint(faded(screen, *stage.darkness()), stage)
+
+
+class Blended:
+    """An object drawn with the console's alpha blend: `eva` sixteenths of it
+    over `evb` sixteenths of what is under it, the two added."""
+
+    def __init__(self, image, eva, evb):
+        self.image, self.eva, self.evb = image, eva, evb
+
+    def width(self):
+        return self.image.width()
+
+    def height(self):
+        return self.image.height()
+
+    def paint(self, painter, left, top):
+        def black(opacity):             # the object's shape, that solid
+            out = faint(self.image, 1)
+            out = out.copy()
+            over = QPainter(out)
+            over.setCompositionMode(QPainter.CompositionMode_SourceIn)
+            over.fillRect(out.rect(), QColor(0, 0, 0, opacity))
+            over.end()
+            return out
+
+        painter.drawImage(left, top, black(255 * (16 - self.evb) // 16))
+        light = self.image.copy()
+        over = QPainter(light)
+        over.drawImage(0, 0, black(255 * (16 - self.eva) // 16))
+        over.end()
+        painter.setCompositionMode(QPainter.CompositionMode_Plus)
+        painter.drawImage(left, top, light)
+        painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
 
 
 def faint(image, solid):
