@@ -15,8 +15,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QPushButton,
                                QVBoxLayout, QWidget)
 
-from ffta.core.rompath import ROOT, take_rom
-from ffta.scene import scriptasm
+from ffta.core.rompath import ROOT
+from ffta.scene import assetdata, scriptasm
 from ffta.sound import mixer
 from ffta.scene import stage as scene
 from ffta.ui import stageview
@@ -91,9 +91,29 @@ class Sound:
             self.out = None
 
 
+class Silence:
+    """The sound of a source that has no ROM: the mixer reads only that."""
+
+    def __init__(self):
+        self.mixer = self
+
+    def stop(self):
+        pass
+
+    def heed(self, entry):
+        pass
+
+    def frame(self, audible):
+        pass
+
+    def close(self):
+        pass
+
+
 class StagePlayer(QWidget):
     def __init__(self, image, event, language, parent=None):
-        """`image` is a ROM, `event` the number of the scene in it."""
+        """`image` is a ROM or an assetdata.AssetData (no sound yet), `event`
+        the number of the scene in it."""
         super().__init__(parent, Qt.Window)
         self.image, self.event_, self.tr_ = image, event, words(language)
         self.presses = []               # frames a button was pressed after
@@ -155,10 +175,11 @@ class StagePlayer(QWidget):
         """The scene at its start."""
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
-            self.view = stageview.View(self.stage.rom, SHEETS)
+            self.view = stageview.View(self.stage.data, SHEETS)
         self.listed, self.waited, self.heard = 0, 0, 0
         if self.sound is None:
-            self.sound = Sound(self.stage.rom)
+            rom = getattr(self.stage.data, 'rom', None)
+            self.sound = Silence() if rom is None else Sound(rom)
         self.sound.mixer.stop()
         self.lines.clear()
 
@@ -283,14 +304,12 @@ def main(argv):
         at = argv.index('--language')
         language = argv[at + 1]
         argv = argv[:at] + argv[at + 2:]
-    rom_path, argv = take_rom(argv)
+    source, argv = assetdata.take_source(argv)
     if len(argv) != 1:
         print(__doc__)
         return 2
-    with open(rom_path, 'rb') as f:
-        rom = f.read()
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    window = StagePlayer(rom, int(argv[0]), language)
+    window = StagePlayer(source, int(argv[0]), language)
     window.show()
     window.setFocus()
     return app.exec()

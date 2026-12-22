@@ -20,7 +20,7 @@ from ffta.field import bglayer, mapdata, mapfields, terrain      # noqa: E402
 from ffta.gfx import banks, portraits, screens_assets, sprites   # noqa: E402
 from ffta.gfx import screens_codec, screens_export, icons        # noqa: E402
 from ffta.gfx.spells import assets as spells                     # noqa: E402
-from ffta.scene import cutscenes, flags, stage                   # noqa: E402
+from ffta.scene import cutscenes, flags, romdata                 # noqa: E402
 from ffta.sound import audio                                     # noqa: E402
 from ffta.strings import messages                                # noqa: E402
 
@@ -332,11 +332,11 @@ def documented(rom):
         at = struct.unpack_from('<I', rom, entry + 4)[0]
         add(at, at + 2 * rom[entry])
     # scripts.md: event directory, then the ROM paths it runs up to
-    add(0x08A19970, stage.PATHS)
-    first = struct.unpack_from('<I', rom, stage.PATHS - B)[0]
-    add(stage.PATHS, stage.PATHS + first)
-    for o in struct.unpack_from('<%dI' % (first // 4), rom, stage.PATHS - B):
-        at = stage.PATHS + o
+    add(0x08A19970, romdata.PATHS)
+    first = struct.unpack_from('<I', rom, romdata.PATHS - B)[0]
+    add(romdata.PATHS, romdata.PATHS + first)
+    for o in struct.unpack_from('<%dI' % (first // 4), rom, romdata.PATHS - B):
+        at = romdata.PATHS + o
         add(at, at + 2 + 2 * struct.unpack_from('<H', rom, at - B)[0])
     # scripts.md: the trigger VM
     archive = flags.SMALL_ARCHIVE - B

@@ -58,7 +58,7 @@ def our_frame(rom, event, frame):
     stage = scene.Stage.of_event(rom, event, tap=40)
     for _ in range(frame):
         stage.step()
-    return stageview.View(stage.rom).draw(stage)
+    return stageview.View(stage.data).draw(stage)
 
 
 def compare(game, ours):

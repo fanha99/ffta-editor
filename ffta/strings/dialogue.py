@@ -99,6 +99,18 @@ BANKED = ('table', 'fixed')        # textbanks.py
 HEAD = re.compile(r'^\[(\w+) (\d+):(\d+) flags=([0-9A-Fa-f]+) comp=([01])\]$')
 
 
+def _plain(rom, at, fmt):
+    """The payload of an uncompressed entry, from offset `at`.  A format 0 one
+    does not end at its first NUL: that may be a parameter, as in @%(00)."""
+    if not fmt:
+        try:
+            return rom[at:at + tc.scan(rom[at:at + 0x4000])[1]]
+        except tc.TextError:
+            pass                                # not a message
+    end = rom.find(b'\xff' if fmt else b'\x00', at, at + 0x4000)
+    return rom[at:end + 1 if end >= 0 else at + 0x4000]
+
+
 def entries(rom):
     """Every unique archive entry, with the payload and where it came from."""
     out = []
@@ -130,10 +142,7 @@ def entries(rom):
                     if comp:
                         payload, used = decompress(rom, e + 2)
                     else:
-                        term = rom.find(b'\xff' if fmt else b'\x00',
-                                        e + 2, e + 2 + 0x4000)
-                        payload = rom[e + 2:(term + 1) if term >= 0
-                                      else e + 2 + 0x4000]
+                        payload = _plain(rom, e + 2, fmt)
                         used = len(payload)
                     out.append({'archive': label, 'bank': bi, 'index': k,
                                 'addr': bb + off, 'flags': flags, 'fmt': fmt,
@@ -155,8 +164,7 @@ def generic_entries(rom):
             if comp:
                 payload, used = decompress(rom, e + 2)
             else:
-                term = rom.find(b'\xff' if fmt else b'\x00', e + 2)
-                payload = rom[e + 2:term + 1]
+                payload = _plain(rom, e + 2, fmt)
                 used = len(payload)
             out.append({'archive': 'battle', 'bank': sub * 10 + slot // LINES + 1,
                         'index': slot % LINES, 'slot': (dlgarc.GENERIC, sub, slot),

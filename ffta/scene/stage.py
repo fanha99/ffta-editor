@@ -18,19 +18,14 @@ import struct
 import sys
 
 from ffta.battle import actors as battle_actors
-from ffta.battle import encounters
-from ffta.core.build import B, DEF_REC, DEFS, ENC_REC, UNIT
 from ffta.core.rompath import take_rom
-from ffta.field import terrain
-from ffta.gfx import portraits, sprites
 from ffta.scene import boxtext
-from ffta.scene import cutscenes as cs
 from ffta.scene import preview
+from ffta.scene import romdata
 from ffta.scene import scriptasm
 
 SUB = 32                # position units in a tile
 SPECIAL_END = 0x80      # actor ids 2 up to here are special units
-SPECIALS_AT = 0x080CB74C        # literal: the special units' records
 NO_SPRITE = 0xFFFF
 SELECTORS = 128         # actors from here up are units of the encounter
 CHILDREN = 16
@@ -152,10 +147,8 @@ CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
 # of the others and ANIMATE_LAG frames (ANIMATE_LAG too when its mode makes it
 # loop, or the set has no such action)
 ANIMATE_LAG = 3
-PATHS = 0x08A19D18      # offsets to the paths `path_move` and `path_load` name
 PATH_LAG = 3            # frames a path command takes besides the way
 CAMERA_SPEEDS = (2, 4, 6, 8)    # pixels a frame, `camera` mode 0
-SINES_AT = 0x08149568       # s16 sines, 256 steps a turn and 64 more
 NOBODY_AT = (-376, 676)     # where `camera_on` takes a unit that is not there
 # animations whose pictures hold the shadow, and the actors without one
 OWN_SHADOW, NO_SHADOW = (0, 3, 4, 32), {0x1F, *range(0x40, 0x47)}
@@ -256,11 +249,12 @@ def eased(sines, start, end, divisor):
 class Stage:
     event = None        # whose text the box shows; set by of_event
 
-    def __init__(self, rom, code, world=None, tap=None):
-        """`code` is one script's bytes.  With `tap` a message is answered
-        by itself after that many frames."""
-        self.rom, self.code = rom, bytes(code)
-        self.lens = scriptasm.lengths(rom)
+    def __init__(self, source, code, world=None, tap=None):
+        """`source` is a ROM image or an assetdata.AssetData; `code` is one
+        script's bytes.  With `tap` a message is answered by itself after that
+        many frames."""
+        self.data, self.code = romdata.of(source), bytes(code)
+        self.lens = self.data.lens
         self.world = world or World()
         self.tap = tap
         self.frame = 0
@@ -274,7 +268,6 @@ class Stage:
         self.ground = None              # whose map is the scene's
         self.map = None
         self.map_since = 0              # the frame it was loaded
-        self.grids = {}                 # map -> terrain
         self.actors = {}                # id -> Actor
         self.extras = []                # units with no id of their own
         self.units = []                 # the encounter's, as listed
@@ -288,25 +281,19 @@ class Stage:
         self.music = None
         self.clip = None
         self.paths = {}                 # slot -> [tile]
-        self.jobs = self.sets = None    # read when first asked for
         self.seen = []                  # (frame, position, name, operands)
         self.skipped = collections.Counter()
         self.estimated = collections.Counter()
 
     @classmethod
-    def of_event(cls, rom, event, **how):
+    def of_event(cls, source, event, **how):
         """The stage the preview image starts: the set up lines
         ffta/scene/preview.py puts before a scene, then the scene."""
-        image = preview.image_of(rom, event)
-        group, script, _ = preview.entry_of(rom, event)
-        address = _address(rom, group, script)
-        # an empty slot has the address of the group table that follows it
-        original = (b'' if address in cs.groups(rom, cs.archive_base(rom))
-                    else preview.script_bytes(rom, address))
-        before = preview.setup(rom, event, original)
-        code = scriptasm.loads('\n'.join(before),
-                               scriptasm.lengths(rom)) + original
-        stage = cls(image, code, **how)
+        data = romdata.of(source)
+        original = data.script(event)
+        before = preview.setup(data, event, original)
+        code = scriptasm.loads('\n'.join(before), data.lens) + original
+        stage = cls(data, code, **how)
         stage.event = event
         return stage
 
@@ -399,7 +386,7 @@ class Stage:
     def _more_pages(self):
         if not self.message or self.event is None:
             return False
-        pages = boxtext.pages(self.rom, self.message, self.event)
+        pages = boxtext.pages(self.data, self.message, self.event)
         return self.page + 1 < len(pages)
 
     def _busy(self, kind):
@@ -526,7 +513,7 @@ class Stage:
         self._branch(script, a, self.world.first_choice)
 
     def _entry_byte(self):
-        return self.rom[DEFS - B + (self.battle or 0) * DEF_REC + 8]
+        return self.data.battle(self.battle or 0)['flags']
 
     def _op_if_battle_bit0(self, script, a):
         self._branch(script, a, self._entry_byte() & 1)
@@ -535,33 +522,30 @@ class Stage:
         self._branch(script, a, not self._entry_byte() & 2)
 
     def _op_if_no_enc22(self, script, a):
-        at = self._encounter_record()
-        self._branch(script, a, at is None or not self.rom[at + 0x22])
+        found = self._encounter()
+        self._branch(script, a, found is None or not found['objective'])
 
     def _op_set_flag(self, script, a):
         self.flags[_u16(a, 0)] = a[2]
 
     # ---- the map and who is on it -------------------------------------------
-    def _encounter_record(self, number=None):
+    def _encounter(self, number=None):
         number = self.encounter if number is None else number
-        if number is None:
-            return None
-        return encounters.table_base(self.rom) - B + number * ENC_REC
+        return None if number is None else self.data.encounter(number)
 
     def _op_set_battle(self, script, a):
         # the operand is an event: the last battle entry that runs it
-        for entry, event, encounter in battle_actors.battle_entries(self.rom):
+        for entry, event, encounter in self.data.battle_entries():
             if event == _u16(a, 0):
                 self.battle, self.encounter = entry, encounter
-                self.ground = _u16(self.rom,
-                                   DEFS - B + entry * DEF_REC + 2)
+                self.ground = self.data.battle(entry)['encounter']
 
     def _op_setmap(self, script, a):
-        at = self._encounter_record(self.ground)
+        found = self._encounter(self.ground)
         if a[0]:
             self.map = a[0]
-        elif at is not None:
-            self.map = self.rom[at + 2]
+        elif found is not None:
+            self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
         # the screen is black until the scene fades in
@@ -572,33 +556,29 @@ class Stage:
         return self._job(script, 'leave_scene')
 
     def _op_load_units(self, script, a):
-        at = self._encounter_record()
-        if at is None:
+        found = self._encounter()
+        if found is None:
             return
-        count = _u16(self.rom, at)
-        units = struct.unpack_from('<I', self.rom, at + 4)[0] - B
         self.units = []
-        for k in range(count):
-            u = self.rom[units + k * UNIT:units + (k + 1) * UNIT]
-            actor = Actor(u[0], u[5] * SUB, u[6] * SUB, u[7])
-            actor.job, actor.since = u[1], self.frame
+        for ident, job, x, y, facing in found['units']:
+            actor = Actor(ident, x * SUB, y * SUB, facing)
+            actor.job, actor.since = job, self.frame
             self.units.append(actor)
-            if u[0] in battle_actors.GENERIC:
+            if ident in battle_actors.GENERIC:
                 self.extras.append(actor)
             else:
-                self.actors[u[0]] = actor
+                self.actors[ident] = actor
 
     _op_spawn_encounter_units = _op_load_units
 
     def unit_job(self, ident):
         """The job of an actor of 128 and up, which is unit `ident - 128` of
         the encounter, or None."""
-        at = self._encounter_record()
+        found = self._encounter()
         number = ident - SELECTORS
-        if at is None or not 0 <= number < _u16(self.rom, at):
+        if found is None or not 0 <= number < len(found['units']):
             return None
-        units = struct.unpack_from('<I', self.rom, at + 4)[0] - B
-        return self.rom[units + number * UNIT + 1]
+        return found['units'][number][1]
 
     def find(self, ident):
         """The actor a script names `ident`, or None.  128 and up name a unit
@@ -691,39 +671,24 @@ class Stage:
 
     def sprite_set(self, actor):
         """(set number, palette bank, own palette) of an actor, or None."""
-        rom = self.rom
         if 1 < actor.id < SPECIAL_END:
-            at = struct.unpack_from('<I', rom, SPECIALS_AT - B)[0] - B \
-                + actor.id * sprites.UNIT_REC
-            number, word = struct.unpack_from('<H2xH', rom, at + 4)
-            bank, own = word & 15, word >> 4 & 0xFF
+            number, bank, own = self.data.special(actor.id)
         else:
-            if self.jobs is None:
-                self.jobs = portraits.job_records(rom)
-            if actor.job is None or actor.job >= len(self.jobs):
+            job = None if actor.job is None else self.data.job(actor.job)
+            if job is None:
                 return None
-            record = self.jobs[actor.job]
-            number = record['sprite']
-            bank, own = record['sprite_palette'] >> 4, 0      # the enemy's
+            number, bank, own = job['sprite'], job['bank'], 0   # the enemy's
         return None if number == NO_SPRITE else (number, bank, own)
 
     def pictures(self, number, action):
-        """[(duration, command, record offset)] of an action of a sprite
-        set; empty when the set has no such action."""
-        if self.sets is None:
-            self.sets = sprites.sprite_sets(self.rom,
-                                            sprites.bases(self.rom))
-        if number >= len(self.sets):
+        """[(command, duration, ...)] of an action of a sprite set; empty
+        when the set has no such action."""
+        if number >= self.data.set_count():
             return []
-        actions = self.sets[number]['actions']
-        if action >= len(actions) or not actions[action]:
+        actions = self.data.actions(number)
+        if action >= len(actions):
             return []
-        anim = actions[action]
-        out = []
-        for f in range(sprites.u16(self.rom, anim)):
-            at = anim - B + 4 + sprites.FRAME_REC * f
-            out.append((self.rom[at + 8], self.rom[at + 9], at))
-        return out
+        return actions[action] or []
 
     def _op_animate(self, script, a):
         actor = self._actor(a[0])
@@ -736,8 +701,8 @@ class Stage:
         actor.pose.prop = prop
         look = self.sprite_set(actor)
         before = 0 if look is None or mode else sum(
-            d for d, _, _ in self.pictures(look[0],
-                                           action_of(n, actor.facing))[:-1])
+            frame[1] for frame in self.pictures(
+                look[0], action_of(n, actor.facing))[:-1])
         return self._job(script, 'animate', before + ANIMATE_LAG)
 
     def _op_set_animation(self, script, a):
@@ -766,9 +731,8 @@ class Stage:
         """The height of a tile, as the game holds an actor's."""
         if self.map is None:
             return 32
-        if self.map not in self.grids:
-            self.grids[self.map] = terrain.grid_of(self.rom, self.map - 1)
-        return self.grids[self.map][(ty % 16 * 16 + tx % 16) * 2] * 16
+        grid = self.data.terrain(self.map)
+        return grid[(ty % 16 * 16 + tx % 16) * 2] * 16
 
     def _height(self, actor):
         return self._ground(*actor.tile) if actor.z is None else actor.z
@@ -892,14 +856,8 @@ class Stage:
         second = self.paths.get(a[0] >> 4, [])
         self.paths[a[1]] = first + second[1:] if first else list(second)
 
-    def _rom_path(self, number):
-        table = PATHS - B
-        at = table + struct.unpack_from('<I', self.rom, table + 4 * number)[0]
-        return [(self.rom[at + 2 + 2 * k], self.rom[at + 3 + 2 * k])
-                for k in range(_u16(self.rom, at))]
-
     def _op_path_load(self, script, a):
-        self.paths[a[2]] = self._rom_path(_u16(a, 0))
+        self.paths[a[2]] = self.data.path(_u16(a, 0))
 
     def _follow(self, script, name, actor, tiles, speed):
         """Walk an actor along `tiles` at `speed` subunits a frame."""
@@ -940,7 +898,7 @@ class Stage:
                             tiles, a[2])
 
     def _op_path_move(self, script, a):
-        tiles = self._rom_path(a[1])
+        tiles = self.data.path(a[1])
         if a[3] >> 4:
             tiles = tiles[::-1]
         return self._follow(script, 'path_move', self._actor(a[0]), tiles,
@@ -951,10 +909,8 @@ class Stage:
         """The height of the tile an actor stands on."""
         if self.map is None:
             return 2
-        if self.map not in self.grids:
-            self.grids[self.map] = terrain.grid_of(self.rom, self.map - 1)
         x, y = actor.tile
-        return self.grids[self.map][(y % 16 * 16 + x % 16) * 2]
+        return self.data.terrain(self.map)[(y % 16 * 16 + x % 16) * 2]
 
     def animation(self, actor):
         """The animation the game has `actor` in: walking is 1, standing 0."""
@@ -1003,8 +959,7 @@ class Stage:
         if mode == 1 and not amount:
             return (TIMER, 0) if extra else None
         if mode == 3:
-            sines = struct.unpack_from('<320h', self.rom, SINES_AT - B)
-            path = eased(sines, start, end, amount)
+            path = eased(self.data.sines(), start, end, amount)
             self.camera = path[-1] if path else start
             wait = JOB, len(path) + 1
         else:
@@ -1138,11 +1093,6 @@ class Stage:
     def _op_to_title(self, script, a):
         self.over = True
         return 'end'
-
-
-def _address(rom, group, script):
-    table = cs.groups(rom, cs.archive_base(rom))[group - 1]
-    return table + struct.unpack_from('<I', rom, table - B + script * 4)[0]
 
 
 def main(argv):

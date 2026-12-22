@@ -11,6 +11,25 @@ reference during development and the final check.
 Shipped scenes (211 non-empty slots) use 109 opcodes and nearly every one mixes
 movement, camera and effects: the player skips what it lacks and lists it.
 
+## Data
+
+The player takes its data through one interface, with two sources:
+`ffta/scene/romdata.py` (a ROM image; what the editor uses) and
+`ffta/scene/assetdata.py` (an exported folder; `--assets FOLDER` on
+`ffta.ui.stageview` and `ffta.ui.stageplayer`). Over events 1..233 both give the
+same pictures (28,965 compared, every 10th frame). `extract_all` writes what no
+other exporter did to `assets/engine/` (opcode lengths, event directory, OAM
+objects, palettes, box and banner tiles, paths, sines, skies, names).
+
+Open:
+
+- The editor's quick view still reads a built ROM: a workspace has no `engine/`,
+  and new scenes, maps and sprite sets are not read from workspace files.
+- Sound reads the ROM (voice groups and tracks are not exported): silent with
+  `--assets`.
+- Numbers the code measured or guessed (`FIXED`, `CLIP`, the banner's `_SHAPE`,
+  `ESTIMATE`, weather) are still in the code, not read from the game.
+
 ## Tasks
 
 Each ends in something to see or test, compared with mGBA frames.

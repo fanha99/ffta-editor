@@ -10,6 +10,7 @@ import os
 import sys
 
 import testlib as t
+from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta.scene import scriptasm
 from ffta.scene import stage
@@ -81,6 +82,30 @@ def window_checks(rom):
     window.seek(before[0])
     t.check('also when sought', shot() == before)
     window.close()
+
+
+def asset_checks(rom):
+    """The player on assets/ gives what it gives on the ROM."""
+    folder = os.path.join(t.ROOT, 'assets')
+    if not os.path.isfile(os.path.join(folder, assetdata.ENGINE,
+                                       'opcodes.tsv')):
+        print('(no assets/engine: python -m ffta.scene.assetdata assets)')
+        return
+    from ffta.ui import stageview
+    sources = rom, assetdata.AssetData(folder)
+    views = [stageview.View(s) for s in sources]
+    wrong = []
+    # walks, a banner, shared scripts, bank 61 text, the props' order
+    for event in (1, 2, 9, 54, 122, 216):
+        a, b = (stage.Stage.of_event(s, event, tap=40) for s in sources)
+        while not a.over and a.frame < 3000:
+            a.step()
+            b.step()
+            if a.frame % 100 == 0 and views[0].draw(a) != views[1].draw(b):
+                wrong.append((event, a.frame))
+                break
+    t.check('scenes drawn from assets/ are those drawn from the ROM',
+            not wrong, wrong)
 
 
 def scene(rom, *lines, **how):
@@ -158,6 +183,7 @@ def main():
     sound_checks(rom)
     if has_qt():
         window_checks(rom)
+        asset_checks(rom)
 
     if '--boot' in sys.argv:
         from research import scene_trace

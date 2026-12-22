@@ -2,7 +2,10 @@
 """The picture of a Stage (ffta/scene/stage.py): the map and who stands on it,
 as the 240x160 screen shows them.
 
-    python -m ffta.ui.stageview EVENT FRAME out.png
+    python -m ffta.ui.stageview EVENT FRAME out.png [--assets FOLDER]
+
+With --assets everything drawn is read from that folder (extract_all writes
+one), not from the ROM.
 
 The screen is the map picture from the camera's position on.  A unit's
 position is 4 pixels under the middle of its tile; its frames place their
@@ -24,10 +27,9 @@ from array import array
 
 from PySide6.QtGui import QColor, QImage, QPainter
 
-from ffta.core.rompath import take_rom
-from ffta.field import mapdata
-from ffta.gfx import sheets as sheetfile
 from ffta.gfx import sprites
+from ffta.gfx import sheets as sheetfile
+from ffta.scene import assetdata, romdata
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -44,18 +46,17 @@ class View:
     """Draws stages of one image; keeps what it has decoded.  A set whose
     sheet under `sheets` (ffta/gfx/sheets.py) was edited is drawn from it."""
 
-    def __init__(self, rom, sheets=None):
-        self.rom = rom
+    def __init__(self, source, sheets=None):
+        """`source` is a ROM image or an assetdata.AssetData."""
+        self.data = romdata.of(source)
         self.folder, self.edited = sheets, {}
         self.problems = []              # sheets that cannot be used, and why
-        self.bases = sprites.bases(rom)
-        self.sets = sprites.sprite_sets(rom, self.bases)
         self.maps, self.poses, self.shadows = {}, {}, {}
 
     # ---- what to draw -------------------------------------------------------
     def _map(self, number):
         if number not in self.maps:
-            data = mapdata.read_map(self.rom, number)
+            data = self.data.map_data(number)
             clear = array('I', [0]) * 8
             layers = []                 # [Motion] of the ground and the props
             for layer in (1, 0):
@@ -63,7 +64,7 @@ class View:
                 pixels = array('I', [0]) * (SIZE * SIZE)
                 cells.draw(pixels, range(4096), cells.frames(0))
                 layers.append(mapview.Motion(cells, pixels))
-            sky = mapdata.sky_colours(self.rom, data['sky'][0])
+            sky = self.data.sky(data['sky'][0])
             self.maps[number] = (layers[0], layers[1], sky,
                                  struct.unpack_from('<2048H', data['clip']))
         return self.maps[number]
@@ -74,15 +75,11 @@ class View:
         if found is None:
             return None
         number, bank, own = found
-        if number >= len(self.sets):
+        if number >= self.data.set_count():
             return None
         if own:
-            table, index = self.bases['special_palettes'], own - 1
-        elif bank <= 2:
-            table, index = self.bases['palettes'], bank
-        else:
-            return None
-        return number, (table, index)
+            return number, (True, own - 1)
+        return (number, (False, bank)) if bank <= 2 else None
 
     def pose(self, stage, actor, number, palette):
         """[(QImage, x, y)], one for each OAM object of the picture an actor
@@ -123,8 +120,7 @@ class View:
 
     def prop(self, stage, pose, facing):
         """The pieces of what some actors hold (func_0809836C, action 13)."""
-        frames = self.frames(scene.PROP_SET,
-                             (self.bases['palettes'], scene.PROP_PALETTE),
+        frames = self.frames(scene.PROP_SET, (False, scene.PROP_PALETTE),
                              1, facing)
         ticks = max(0, stage.frame - pose.begin - 1)
         if frames and pose.kind == 'loop':
@@ -143,9 +139,15 @@ class View:
                                            scene.action_of(n, facing), facing)
         return self.poses[key]
 
+    def _colours(self, palette):
+        """The 16 colours of a sprite palette as ARGB, the first clear."""
+        return [0] + [0xFF000000 | (v & 31) * 255 // 31 << 16
+                      | (v >> 5 & 31) * 255 // 31 << 8
+                      | (v >> 10 & 31) * 255 // 31
+                      for v in self.data.sprite_palette(*palette)[1:]]
+
     def _frames(self, number, palette, action, facing):
-        rom, base = self.rom, sprites.BASE
-        actions = self.sets[number]['actions']
+        actions = self.data.actions(number)
         if action >= len(actions) or not actions[action]:
             action &= ~1                # no back view
         if action >= len(actions) or not actions[action]:
@@ -155,46 +157,30 @@ class View:
             found = self._from_sheet(sheet, palette, action, facing)
             if found is not None:
                 return found
-        anim = actions[action]
-        colours = [0] + [0xFF000000 | r << 16 | g << 8 | b for r, g, b in
-                         sprites.palette(rom, *palette)[1:]]
+        colours = self._colours(palette)
         frames = []
-        for f in range(sprites.u16(rom, anim)):
-            record = anim + 4 + sprites.FRAME_REC * f - base
-            command = rom[record + 9]
+        for command, duration, dx, dy, flip_x, flip_y, picture \
+                in actions[action]:
             if command == sprites.BLANK:
-                frames.append((rom[record + 8], []))
+                frames.append((duration, []))
                 continue
             if command == sprites.EVENT:
                 if frames:              # the picture before stays
-                    frames[-1] = (frames[-1][0] + rom[record + 8],
-                                  frames[-1][1])
+                    frames[-1] = (frames[-1][0] + duration, frames[-1][1])
                 continue
-            tiles, oam = struct.unpack_from('<2I', rom, record)
-            tiles += self.bases['tiles']
-            dx, dy = struct.unpack_from('<2h', rom, record + 0x0C)
-            mirror = bool(rom[record + 0x11]) != bool(facing & 2)
-            flip_y = bool(rom[record + 0x12])
+            mirror = flip_x != bool(facing & 2)
             out = []
-            for x, y, w, h, tile in sprites.frame_sprites(
-                    rom, self.bases['oam'] + oam):
-                y = y - 256 if y >= 128 else y
-                pixels = array('I', [0]) * (w * h)
-                for k in range(w // 8 * (h // 8)):
-                    at = tiles - base + (tile + k) * 32
-                    left, top = k % (w // 8) * 8, k // (w // 8) * 8
-                    for n in range(64):
-                        v = rom[at + n // 2] >> 4 * (n & 1) & 15
-                        pixels[(top + n // 8) * w + left + n % 8] = colours[v]
+            for x, y, w, h, rows in self.data.pieces(number, picture):
+                pixels = array('I', (colours[v] for row in rows for v in row))
                 image = QImage(pixels.tobytes(), w, h,
                                QImage.Format_ARGB32).copy()
                 x, y = x + dx, y + dy
                 if mirror:
                     x = -x - w
-                if rom[record + 0x11] or facing & 2 or flip_y:
+                if flip_x or facing & 2 or flip_y:
                     image = image.mirrored(mirror, flip_y)
                 out.append((image, x, y))
-            frames.append((rom[record + 8], out))
+            frames.append((duration, out))
         return frames
 
     def sheet(self, number):
@@ -202,20 +188,19 @@ class View:
             try:
                 self.edited[number] = sheetfile.edited(
                     os.path.join(self.folder, '%03d' % number))
-            except (ValueError, KeyError) as e:     # drawn from the ROM then
+            except (ValueError, KeyError) as e:     # drawn as the game has it then
                 self.edited[number] = None
                 self.problems.append(str(e))
         return self.edited.get(number)
 
     def _from_sheet(self, sheet, palette, action, facing):
         """[(duration, pieces)] as `_frames` gives, a cell a piece.  The
-        colours are the ROM's: an import keeps the numbers only."""
+        colours are the game's: an import keeps the numbers only."""
         meta, rows, _ = sheet
         row = next((r for r in meta['rows'] if r['action'] == action), None)
         if row is None:
             return None
-        table = [0] + [0xFF000000 | r << 16 | g << 8 | b for r, g, b in
-                       sprites.palette(self.rom, *palette)[1:]]
+        table = self._colours(palette)
         table += [0] * (256 - len(table))
         width, height = meta['cell']
         x, y = -meta['anchor'][0], -meta['anchor'][1]
@@ -239,14 +224,13 @@ class View:
 
     def shadow(self, palette, rows):
         if (palette, rows) not in self.shadows:
-            r, g, b = sprites.palette(self.rom, *palette)[1]
+            colour = self._colours(palette)[1]
             middle = max(rows)
             image = QImage(2 * middle, len(rows), QImage.Format_ARGB32)
             image.fill(0)
             for row, half in enumerate(rows):
                 for column in range(middle - half, middle + half):
-                    image.setPixel(column, row,
-                                   0xFF000000 | r << 16 | g << 8 | b)
+                    image.setPixel(column, row, colour)
             self.shadows[palette, rows] = image
         return self.shadows[palette, rows]
 
@@ -376,16 +360,14 @@ def faded(screen, white, by):
 
 
 def main(argv):
-    rom_path, argv = take_rom(argv)
+    source, argv = assetdata.take_source(argv)
     if len(argv) != 3:
         print(__doc__)
         return 2
-    with open(rom_path, 'rb') as f:
-        rom = f.read()
-    stage = scene.Stage.of_event(rom, int(argv[0]), tap=40)
+    stage = scene.Stage.of_event(source, int(argv[0]), tap=40)
     for _ in range(int(argv[1])):
         stage.step()
-    View(stage.rom).draw(stage).save(argv[2])
+    View(stage.data).draw(stage).save(argv[2])
     return 0
 
 

@@ -15,8 +15,8 @@ Format: docs/formats/scripts.md, "Playing one scene".
 import struct
 import sys
 
-from ffta.battle import actors, encounters
-from ffta.core.build import B, ENC_REC
+from ffta.battle import actors
+from ffta.core.build import B
 from ffta.core.rompath import take_rom
 from ffta.scene import cutscenes as cs
 from ffta.scene import scriptasm
@@ -47,14 +47,14 @@ def battle_events(image):
     return out
 
 
-def battle_for(image, event):
+def battle_for(data, event):
     """The event whose battle the scene belongs to: its own, else the nearest
     one before it in its group, else after it, else the opening's."""
-    group, script, _ = entry_of(image, event)
+    group, script, _ = data.entry(event)
     near = []
-    for other in battle_events(image):
+    for other in data.battle_events():
         try:
-            g, s, _ = entry_of(image, other)
+            g, s, _ = data.entry(other)
         except (ValueError, IndexError):
             continue
         if g == group:
@@ -76,11 +76,11 @@ NEEDS_MAP = ('message', 'camera', 'camera_on', 'place', 'place5',
 CLAN = (2, 9, 10)       # actor ids of members of the player's clan
 
 
-def clan_places(image, battle, code):
+def clan_places(data, battle, code):
     """`place` lines for the clan members the script names that the battle's
     encounter has no unit for, because the player deploys them: one each on
     the deployment tiles."""
-    lengths = scriptasm.lengths(image)
+    lengths = data.lens
     first = {}          # clan member -> the first opcode that names it
     at = 0
     while at < len(code) and code[at] < len(lengths) and lengths[code[at]]:
@@ -89,36 +89,34 @@ def clan_places(image, battle, code):
             if k < len(args) and args[k] in CLAN:
                 first.setdefault(args[k], op)
         at += lengths[op]
-    for _, event, encounter in actors.battle_entries(image):
+    for _, event, encounter in data.battle_entries():
         if event != battle:
             continue
-        here = actors.unit_actors(image, encounter)
+        found = data.encounter(encounter)
+        here = {u[0] for u in found['units']} - set(actors.GENERIC)
         missing = [u for u, op in first.items()
                    if u not in here and op not in actors.PUTS]
-        o = encounters.table_base(image) - B + encounter * ENC_REC
-        spots = struct.unpack_from('<I', image, o + 0x10)[0]
-        count = image[o + 0x0C] if spots else 0
-        return ['place %d %d/%d 0 0/2 0' % (u, image[spots - B + 2 * k],
-                                            image[spots - B + 2 * k + 1])
-                for k, u in enumerate(missing[:count])]
+        return ['place %d %d/%d 0 0/2 0' % (u, x, y)
+                for u, (x, y) in zip(missing, found['deploy'])]
     return []
 
 
-def setup(image, event, code):
-    """The source lines to put before `code`."""
-    lines = scriptasm.dumps(code, scriptasm.lengths(image)).split('\n')
+def setup(data, event, code):
+    """The source lines to put before `code`.  `data` is a romdata.RomData or
+    an assetdata.AssetData."""
+    lines = scriptasm.dumps(code, data.lens).split('\n')
     words = [x.split()[1:] for x in lines if not x.startswith('@')]
     words = [w for w in words if w]
     out = ['set_flag 1408 1', 'set_flag 2 1']
     own = [int(w[1], 0) for w in words if w[0] == 'set_battle']
-    battle = own[0] if own else battle_for(image, event)
+    battle = own[0] if own else battle_for(data, event)
     if not own:
         out.append('set_battle %d' % battle)
     first = next((w[0] for w in words if w[0] in NEEDS_MAP), None)
     fades_in = any(w[:2] == ['brightness', '19'] for w in words)
     if first != 'setmap':
         out += ['setmap scene', 'maptype 1', 'load_units']
-        out += clan_places(image, battle, code)
+        out += clan_places(data, battle, code)
         out.append('brightness 19 60 100')
     elif not fades_in:
         out.append('brightness 19 60 100')
@@ -133,7 +131,8 @@ def image_of(image, event):
     slot = table - B + script * 4
     address = table + struct.unpack_from('<I', image, slot)[0]
     code = script_bytes(image, address)
-    before = setup(image, event, code)
+    from ffta.scene import romdata          # it imports this module
+    before = setup(romdata.RomData(image), event, code)
     body = scriptasm.loads('\n'.join(before), scriptasm.lengths(image)) + code
 
     out = bytearray(image)

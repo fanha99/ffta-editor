@@ -11,6 +11,7 @@ from ffta.sound import audio
 from ffta.field import render_maps
 from ffta.gfx import assembled, banks, icons, sheets
 from ffta.gfx.screens_gba import write_indexed
+from ffta.scene import assetdata
 from ffta.strings import font
 
 FONT_ROW = 32                       # glyphs across the font sheet
@@ -72,3 +73,4 @@ def export(rom, outdir, check):
     check('sound samples', samples(rom, os.path.join(outdir, 'audio')), 285)
     os.makedirs(os.path.join(outdir, 'font'), exist_ok=True)
     font_sheet(rom, os.path.join(outdir, 'font'))
+    assetdata.export(rom, outdir)       # what else the scene player reads

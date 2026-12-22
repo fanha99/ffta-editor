@@ -12,27 +12,15 @@ Both read what the scene has run (`stage.seen`) and `stage.frame`.
 (func_0812803C) is two backgrounds, unfolded and faded over about 170 frames.
 """
 import functools
-import struct
 from array import array
 
 from PySide6.QtGui import QImage
 
-from ffta.core.arcfmt import A7Archive
-from ffta.core.ffta_lzss import decompress
 from ffta.scene import boxtext
-from ffta.strings import font
 
-B = 0x08000000
 # ---- the banner's data --------------------------------------------------------
-TILES = 0x083C11BC              # FFTA LZSS: tiles 0xE0.. of the window
-FIRST = 0xE0
-ICONS = 0x083D3D64              # archive of 16x16 icons
-ICON_PALETTE = 0x08419D60
-PALETTES = {0: 0x0841A280, 1: 0x0841A260}       # kind -> window and name
+FIRST = 0xE0                    # the tile number the banner's tiles start at
 ICON = {0: 6, 1: 15}            # with no mission taken, as in a preview
-ENTRIES, OFFERS, OFFER = 0x08563A70, 0x08564670, 27
-CLANS, MISSIONS = 0x08565F14, 0x0855A64C
-STONE = 0x08419D60 + 15 * 32
 
 # the window's tilemap, rows 6..13 from column 5: tile - 0xE0, 'h' and 'v' flips
 _TITLE = {0: (('25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32'.split(), 8),
@@ -67,13 +55,9 @@ NAME_IN, NAME_OUT, NAME_FADE = 54, 108, 13      # frames after the instruction
 LATE, STAYS = {0: 0, 1: 3}, {0: 0, 1: 19}
 
 
-def _u32(rom, address):
-    return struct.unpack_from('<I', rom, address - B)[0]
-
-
-def _colours(rom, address):
+def _colours(data, name):
     return [(v & 31) << 19 | (v >> 5 & 31) << 11 | (v >> 10 & 31) << 3
-            for v in struct.unpack_from('<16H', rom, address - B)]
+            for v in data.palette(name)]
 
 
 def _cells(kind):
@@ -124,9 +108,9 @@ def _draw(pixels, column, row, data, palette, hflip=False, vflip=False):
 
 
 @functools.lru_cache(maxsize=8)
-def _window(rom, kind):
-    tiles = bytes(decompress(rom, TILES - B)[0])
-    palette = _colours(rom, PALETTES[kind])
+def _window(data, kind):
+    tiles = data.tiles('banner')
+    palette = _colours(data, 'banner%d' % kind)
     pixels = array('I', [0]) * (240 * 160)
     for column, row, tile, hflip, vflip in _cells(kind):
         _draw(pixels, column, row, tiles[tile * 32:tile * 32 + 32], palette,
@@ -136,28 +120,24 @@ def _window(rom, kind):
 
 def _name_data(stage, kind):
     """The text under the title: the clan met, or the mission (none here)."""
-    rom = stage.rom
     if kind == 0 and stage.battle is not None:
-        offer = rom[ENTRIES - B + stage.battle * 12 + 6]
-        at = _u32(rom, CLANS + 4 * rom[OFFERS - B + offer * OFFER])
-    else:
-        at = _u32(rom, MISSIONS)
-    return rom[at - B:at - B + 64]
+        return stage.data.offer_name(stage.data.battle(stage.battle)['offer'])
+    return stage.data.mission_name()
 
 
 def _name(stage, kind):
     """The icon and the name, a 240x160 list of pixels."""
-    rom = stage.rom
+    data = stage.data
     pixels = array('I', [0]) * (240 * 160)
-    icon = bytes(A7Archive(rom, ICONS).decode(ICON[kind]))
-    colours = _colours(rom, ICON_PALETTE)
+    icon = data.tiles('icon%d' % ICON[kind])
+    colours = _colours(data, 'icon')
     for n in range(4):
         _draw(pixels, 8 + n % 2, 10 + n // 2, icon[n * 32:n * 32 + 32],
               colours)
-    colours = _colours(rom, PALETTES[kind])
-    page = boxtext.layout(rom, _name_data(stage, kind))[0]
+    colours = _colours(data, 'banner%d' % kind)
+    page = boxtext.layout(data, _name_data(stage, kind))[0]
     for x, glyph in page.lines[0]:
-        for y, values in enumerate(font.glyph(rom, glyph)):
+        for y, values in enumerate(data.glyph(glyph)):
             for dx, v in enumerate(values):
                 if v and 88 + x + dx < 240:
                     pixels[(80 + y) * 240 + 88 + x + dx] = 0xFF000000 \
@@ -218,14 +198,14 @@ def banner(screen, stage):
         return screen
     frame, _, args = found[0]
     kind = args[0]
-    if kind not in PALETTES:
+    if kind not in ICON:
         return screen
     k = stage.frame - frame - LATE[kind]
     if k > 100:                             # held, then on its way out
         k = max(100, stage.frame - frame - STAYS[kind])
     if not _SHAPE[0][0] < k < _SHAPE[-1][0]:
         return screen
-    _blend(screen, _window(stage.rom, kind), _shape(k))
+    _blend(screen, _window(stage.data, kind), _shape(k))
     a = min(16 * (k - NAME_IN) // NAME_FADE,
             16 * (NAME_OUT + NAME_FADE - k) // NAME_FADE, 16)
     if a > 0:
@@ -274,7 +254,7 @@ def tinted(stage, actor, image):
         return image
     start, end, k, steps = how
     if start == 'stone':
-        return _stone(stage.rom, actor, image)
+        return _stone(stage.data, image)
     if start == end == 100:
         return image
     table = bytearray(256)
@@ -291,10 +271,10 @@ def tinted(stage, actor, image):
                   QImage.Format_ARGB32).copy()
 
 
-def _stone(rom, actor, image):
+def _stone(data, image):
     """Each colour replaced by one of palette 15 as light as it is (the game
     swaps the palette by index, which a finished picture no longer has)."""
-    greys = sorted((c for c in _colours(rom, STONE)[1:]),
+    greys = sorted((c for c in _colours(data, 'stone')[1:]),
                    key=lambda c: (c >> 16) + (c >> 8 & 255) + (c & 255))
     out = image.convertToFormat(QImage.Format_ARGB32)
     for y in range(out.height()):

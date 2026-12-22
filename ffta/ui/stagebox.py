@@ -13,28 +13,13 @@ func_08011D9C and func_080120F0.
 Not drawn: letters appearing one by one, the box opening, the arrow bobbing,
 `@g` icons.
 """
-import functools
-import struct
-
 from PySide6.QtGui import QColor
 
-from ffta.core.arcfmt import A7Archive, OffsetArchive
 from ffta.gfx import portraits
 from ffta.scene import boxtext
-from ffta.strings import font
 
-B = 0x08000000
-WINDOW_TILES = 0x083A94CC       # archive of the box's tiles
-POINTER_TILES = 0x083A93AC      # archive: entry 1 the arrow, 3 the choice dot
-BOX_PALETTE = 0x0841A0C0        # BG palette 11
-ARROW_PALETTE = 0x08419DA0
-CURSOR_PALETTE = 0x08419D60
 LINE = 15                       # pixels from a line to the next in a box
 BLACK, WHITE = 0xFF000000, 0xFFFFFFFF
-
-
-def _u32(rom, address):
-    return struct.unpack_from('<I', rom, address - B)[0]
 
 
 # ---- where it goes -----------------------------------------------------------
@@ -57,13 +42,12 @@ def face_of(stage):
     if job is None:
         job = stage.unit_job(speaker)
     if portraits.CHAR_FIRST <= speaker <= portraits.CHAR_LAST:
-        at = portraits.CHARS - B + speaker * portraits.CHAR_REC
-        return stage.rom[at + 0x0B], stage.rom[at + 0x0C]
+        return stage.data.character(speaker)
     if job is None:
         return None
-    record = portraits.job_records(stage.rom)[job]
+    record = stage.data.job(job)
     # the enemy's colours, as stageview draws a job's sprite
-    return record['portrait'], record['palette_b']
+    return record['portrait'], record['portrait_palette']
 
 
 # ---- painting ----------------------------------------------------------------
@@ -73,14 +57,8 @@ def _colour(value):
         | (b << 3 | b >> 2)
 
 
-def _palette(rom, address):
-    return [_colour(v) for v in struct.unpack_from('<16H', rom, address - B)]
-
-
-@functools.lru_cache(maxsize=4)
-def _archive(rom, address):
-    arc = A7Archive(rom, address)
-    return b''.join(bytes(arc.decode(i)) for i in range(arc.count))
+def _palette(data, name):
+    return [_colour(v) for v in data.palette(name)]
 
 
 def _set(screen, x, y, colour):
@@ -88,10 +66,10 @@ def _set(screen, x, y, colour):
         screen.setPixel(x, y, colour)
 
 
-def _tile(screen, data, number, palette, x, y, hflip=False, vflip=False):
+def _tile(screen, tiles, number, palette, x, y, hflip=False, vflip=False):
     for row in range(8):
         for column in range(8):
-            v = data[number * 32 + row * 4 + column // 2] >> 4 * (column & 1)
+            v = tiles[number * 32 + row * 4 + column // 2] >> 4 * (column & 1)
             if v & 15:
                 _set(screen, x + (7 - column if hflip else column),
                      y + (7 - row if vflip else row), palette[v & 15])
@@ -114,8 +92,8 @@ def _cell(k, r, rows):
     return 0x04, False
 
 
-def _box(screen, rom, column, row, cells, rows, left_round, right_round):
-    data, palette = _archive(rom, WINDOW_TILES), _palette(rom, BOX_PALETTE)
+def _box(screen, data, column, row, cells, rows, left_round, right_round):
+    tiles, palette = data.tiles('window'), _palette(data, 'box')
     for c in range(cells):
         for r in range(rows):
             x, y = (column + c) * 8, (row + r) * 8
@@ -129,11 +107,11 @@ def _box(screen, rom, column, row, cells, rows, left_round, right_round):
                 number, vflip = _cell(99, r, rows)
                 hflip = False
             if number is not None:
-                _tile(screen, data, number, palette, x, y, hflip, vflip)
+                _tile(screen, tiles, number, palette, x, y, hflip, vflip)
 
 
-def _notice(screen, rom, column, row, cells, rows):
-    data, palette = _archive(rom, WINDOW_TILES), _palette(rom, BOX_PALETTE)
+def _notice(screen, data, column, row, cells, rows):
+    tiles, palette = data.tiles('window'), _palette(data, 'box')
     for c in range(cells):
         for r in range(rows):
             across = 0 if c == 0 else 2 if c == cells - 1 else 1
@@ -142,29 +120,25 @@ def _notice(screen, rom, column, row, cells, rows):
                       (0x0F, 0x14, 0x10))[down][across]
             if r == 0 and 1 <= c <= 4:
                 number = 0x49 + c               # the NOTICE label
-            _tile(screen, data, number, palette,
+            _tile(screen, tiles, number, palette,
                   (column + c) * 8, (row + r) * 8)
 
 
-def _text(screen, rom, page, x, y, colours, pitch=16):
+def _text(screen, data, page, x, y, colours, pitch=16):
     """`colours` for the font's levels 1..3."""
     for line, glyphs in enumerate(page.lines):
         for at, glyph in glyphs:
-            for dy, values in enumerate(font.glyph(rom, glyph)):
+            for dy, values in enumerate(data.glyph(glyph)):
                 for dx, v in enumerate(values):
                     if v:
                         _set(screen, x + at + dx, y + pitch * line + dy,
                              colours[v - 1])
 
 
-def _portrait(screen, rom, face, window_y, right):
+def _portrait(screen, data, face, window_y, right):
     number, entry = face
-    rows, _ = portraits.picture(rom, number)
-    colours = A7Archive(rom, portraits.PAL_ARCHIVES[0]).colors(entry)
-    offset = OffsetArchive(rom, portraits.FRAMES).entry_offset(number)
-    sprites = portraits.frame(rom, offset)
-    x0 = min(s['x'] for s in sprites)
-    y0 = min(s['y'] for s in sprites)
+    rows, x0, y0 = data.portrait(number)
+    colours = data.portrait_colours(entry)
     for dy, values in enumerate(rows):
         for dx, v in enumerate(values):
             if v and v < len(colours):
@@ -178,9 +152,9 @@ def paint(screen, stage):
     a 32-bit QImage)."""
     if not stage.message or stage.event is None:
         return screen
-    rom = stage.rom
-    _, _, kind = boxtext.source(rom, stage.message, stage.event)
-    pages = boxtext.pages(rom, stage.message, stage.event)
+    data = stage.data
+    kind = boxtext.source(data, stage.message, stage.event)[3]
+    pages = boxtext.pages(data, stage.message, stage.event)
     if not pages:
         return screen
     page = pages[min(stage.page, len(pages) - 1)]
@@ -189,15 +163,15 @@ def paint(screen, stage):
     if kind == 'centred':
         height = max(6, 2 * lines)
         x, y = (30 - tiles) // 2 * 8, (20 - height) // 2 * 8
-        _text(screen, rom, page, x, y, (BLACK, BLACK, WHITE))
+        _text(screen, data, page, x, y, (BLACK, BLACK, WHITE))
         return screen
-    box = _palette(rom, BOX_PALETTE)
+    box = _palette(data, 'box')
     ink = (box[4], box[5], box[6])
     if kind == 'notice':
         height = max(4, 2 * lines)
-        _notice(screen, rom, 2, 2, 26, height + 2)
-        _text(screen, rom, page, 24, 24, ink)
-        _cursor(screen, rom, page, 24, 24)
+        _notice(screen, data, 2, 2, 26, height + 2)
+        _text(screen, data, page, 24, 24, ink)
+        _cursor(screen, data, page, 24, 24)
         return screen
     across, down = corner_of(stage)
     face = face_of(stage)
@@ -211,29 +185,29 @@ def paint(screen, stage):
     row = (1, (20 - rows) // 2, 20 - rows)[down]
     column = (0, (30 - width - 2) // 2, 30 - width - 2)[across]
     cells = 30 - column if across == 2 else width + 3
-    _box(screen, rom, column, row, cells, rows,
+    _box(screen, data, column, row, cells, rows,
          left_round=across != 0, right_round=across != 2)
     text_column = column + (8 if face and across == 0 else 3)
     x, y = text_column * 8, (row + 1) * 8 + 1
-    _text(screen, rom, page, x, y, ink, LINE)
-    _cursor(screen, rom, page, x, y, LINE)
+    _text(screen, data, page, x, y, ink, LINE)
+    _cursor(screen, data, page, x, y, LINE)
     if face:
-        _portrait(screen, rom, face, row * 8 + 56, across == 2)
+        _portrait(screen, data, face, row * 8 + 56, across == 2)
     if page.arrow and not page.dots:
-        _arrow(screen, rom, column * 8 + (width + 2) * 4 - 4,
+        _arrow(screen, data, column * 8 + (width + 2) * 4 - 4,
                (row + height - 1) * 8 + 10)
     return screen
 
 
-def _arrow(screen, rom, x, y):
-    data, palette = _archive(rom, POINTER_TILES), _palette(rom, ARROW_PALETTE)
-    _tile(screen, data, 2, palette, x, y)
-    _tile(screen, data, 3, palette, x, y + 8)
+def _arrow(screen, data, x, y):
+    tiles, palette = data.tiles('pointer'), _palette(data, 'arrow')
+    _tile(screen, tiles, 2, palette, x, y)
+    _tile(screen, tiles, 3, palette, x, y + 8)
 
 
-def _cursor(screen, rom, page, x, y, pitch=16):
+def _cursor(screen, data, page, x, y, pitch=16):
     """The cursor of a choice, on the second answer."""
     if page.dots:
         at, line = page.dots[-1]
-        _tile(screen, _archive(rom, POINTER_TILES), 6,
-              _palette(rom, CURSOR_PALETTE), x + at + 1, y + pitch * line + 4)
+        _tile(screen, data.tiles('pointer'), 6, _palette(data, 'cursor'),
+              x + at + 1, y + pitch * line + 4)
