@@ -131,13 +131,35 @@ def main(argv):
                                        (control >> 8 & 31) * 0x800))
 
     # frame 0 of the player is the one before the first cell of the burst
-    probe = effect(rom, animation).frames()
+    player = effect(rom, animation)
+    probe = player.frames()
     if any(f.windows for f in probe):
         return windows(animation, rom, frames, out)
-    # the first cell that shows something
+    def particles_of(n):
+        out = [struct.unpack_from('<3H', frames[n]['oam'], 8 * k)
+               for k in range(128)]
+        return seen_objects([o for o in out if o[0] & 0x300 != 0x200 and any(
+            a <= 0x10000 + (o[2] & 0x3FF) * 32 < a + size
+            for a, size in player.loaded)])
+
+    # the first cell that shows something, or with no burst the first object
+    burst = any(f.bg_map for f in probe)
     first = next(t for t, f in enumerate(probe)
-                 if f.bg_map and set(f.bg_map) != {0x3FF})
-    start = next(n for n in sorted(frames) if registers(n) & 0x400
+                 if (f.bg_map and set(f.bg_map) != {0x3FF} if burst
+                     else f.objects))
+    # the map alone can be there before its tiles or its place are
+    start = next(n for n in sorted(frames)
+                 if not burst and particles_of(n)
+                 == seen_objects(probe[first].objects)
+                 and all(player.vram[at:at + size]
+                         == frames[n]['vram'][at:at + size]
+                         for at, size in player.loaded)
+                 or burst and registers(n) & 0x400
+                 and struct.unpack_from('<HH', frames[n]['io'], 0x18)
+                 == probe[first].scroll
+                 and all(player.vram[at:at + size]
+                         == frames[n]['vram'][at:at + size]
+                         for at, size in player.loaded)
                  and seen_map(bg_map(n), probe[first].scroll)
                  == seen_map(probe[first].bg_map, probe[first].scroll)) - first
     palette = struct.unpack_from('<512H', frames[start - 1]['pram'])
@@ -172,7 +194,10 @@ def main(argv):
                 out.append('BG2 scroll')
             if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
                 out.append('blend')
-        elif i and cnt & 0x400 and set(bg_map(start + t)) != {0x3FF}:
+        elif (burst and i and cnt & 0x400
+                and set(bg_map(start + t)) != {0x3FF}
+                # in colours that are all black it adds nothing
+                and any(struct.unpack_from('<15H', g['pram'], 2 * 97))):
             out.append('BG2 off')
         if f.frost and (cnt & 0x8800 != 0x8800 or list(struct.unpack_from(
                 '<1024H', g['vram'], 0x5000)) != f.frost):

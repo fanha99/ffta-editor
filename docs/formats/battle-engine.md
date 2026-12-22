@@ -165,6 +165,15 @@ block is drawn with is decided by code.
 |---|---|---|
 | `cure.py` | 2..4 Cure, Cura, Curaga | `0x080E3C0C`, `0x080E3AC8` |
 | `barrier.py` | 13 Barrier | `0x080E56B0` |
+| `esuna.py` | 5 Esuna | `0x080E4054`, `0x080E3E84` |
+| `raising.py` | 20 Raise | `0x080E72B4`, `0x080E7130` |
+| `bio.py` | 22 Bio | `0x080E7C04`, `0x080E7B04` |
+| `protect.py` | 9, 10 Shell, Protect | `0x080E4A14`, `0x080E4844` |
+| `reflect.py` | 36 Reflect | `0x080E93B4` |
+| `autolife.py` | 8 Auto-Life, 96 Aura | `0x080E4628` |
+| `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
+| `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
+| `flare.py` | 63 Flare | `0x080F01E0` |
 | `holy.py` | 12 Holy | `0x080E54C8` |
 | `water.py` | 16 Water | `0x080E6590`, `0x080E61E4` |
 | `life.py` | 6, 7, 102 Life, Full-Life, Revive | `0x080E41E4` |
@@ -172,6 +181,7 @@ block is drawn with is decided by code.
 | `blind.py` | 19 Blind | `0x080E6FA0` |
 | `astra.py` | 59 Astra | `0x080EF120`, `0x080EEF98` |
 | `poison.py` | 64 Poison | `0x080F0594`, `0x080F03D0` |
+| `sleep.py` | 33 Sleep | `0x080E8B24`, `0x080E8A30` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -192,11 +202,32 @@ objects (attr0 mode 2; flag `0x8000` at +18 of an object entry); its registers
 are compared, its look only by eye. One target, first cast; other variants of a
 routine are not played.
 
+- Shell, Protect, Reflect and Esuna have no burst model. The loader (kind 4)
+  writes a map from {u32 data, u16 tile, u8 row}; data is {u8 wide, high,
+  anchor x, anchor y, mode, flags, runs as a model cell's}. Modes: 1 once, 2
+  across, 3 down, 4 both, 5..7 mirrored right, below, both. Flags without 2
+  are not read. A blank keeps the flip bits.
+- Raise's light falls from screen y 62 to 86 over 119 frames; its glow is a
+  10x10 box on BG3 in palette row 7, which the compare does not check (seen by
+  eye). Its circling objects start 49 frames after the glow.
+- Drain (`0x080E6E10`) is not played: it needs both units, and the screen
+  scrolls from the target to the caster while its objects fly.
+- Esuna's box is on the screen before it is placed, in colours all black; its
+  colours come from a script alone.
+- Sleep's one particle object starts 40 frames after the burst (`LATE`), and
+  the burst's last cell stays until its child ends, frame 101 (`HOLD_TO`).
 - Astra's burst keeps its last cell until the palette script ends; Poison's and
   Blind's scripts stop a frame after the burst; Aero's burst and palette
   rotation run as long as its blend.
-- Palette operations played: 0 (to listed colours), 4, 10 (rotate), 11 (rotate,
-  listed colours coming in), 12, 13.
+- Palette operations played: 0 (to listed colours; untimed: set after the
+  wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 10 (rotate {u8
+  turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+- A turn during a fade moves each colour with its share of the fade (Stop).
+  Ops 0 and 1 work their steps out from the buffer as they start.
+- A loader tile block (kind 3) of 4 bits is copied as it is; only shallower
+  ones have the block's value added.
+- Meteor (`0x080EFD50`) and Judge (`0x080E5978`) are not played: they rotate
+  or scale a background, which the player does not do.
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is
   on BG3, in the same screen block.
 - Life's glow is BG3 at screen `0x06005000`, a 3x3 quarter mirrored (loader

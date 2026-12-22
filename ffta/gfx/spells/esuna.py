@@ -1,0 +1,31 @@
+"""Esuna (animation 5): routine 0x080E4054, which starts the blend, and its
+per-target child 0x080E3E84.
+
+Objects first, then a box of tiles mirrored into four while its colours change.
+"""
+from ffta.gfx.spell import Box
+
+
+class Esuna(Box):
+    ANIMATION = 5
+    SEQUENCE, LOADED = 0x08396884, 5
+    MODEL = 0x088F4680
+    SCRIPTS = ((0x089486D4, 12), (0x08948684, 12 + 7))
+    BLEND, SOUND = 0x0894D690, 0x08396944
+    PARTICLES, COUNT = 0x083968C0, 3
+    START = 12                      # frames from the objects to the box
+
+    def _last(self):
+        end = max(self.objects(self._particles()))
+        return max(end, max(self._scripts())) + 2
+
+    def parts(self):
+        """The box in the fullest colours its script gives it: none are
+        loaded."""
+        loaded = self.bg_base
+        self.bg_base = max((f.bg_palette for f in self.frames() if f.bg_map),
+                           key=lambda p: sum(map(bool, p[96:112])))
+        try:
+            return super().parts()
+        finally:
+            self.bg_base = loaded

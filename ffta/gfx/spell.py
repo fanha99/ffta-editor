@@ -50,6 +50,12 @@ def _channels(colour):
     return [colour & 31, colour >> 5 & 31, colour >> 10 & 31]
 
 
+def _grey(colour):
+    """A colour as the game greys it."""
+    r, g, b = _channels(colour)
+    return _colour([(30 * r + 59 * g + 11 * b) // 100] * 3)
+
+
 def _colour(channels):
     r, g, b = (min(31, max(0, c)) for c in channels)
     return r | g << 5 | b << 10
@@ -86,6 +92,7 @@ class Spell:
         self.rom, self.x, self.y = rom, x, y
         self.vram = bytearray(0x18000)
         self.loaded = []            # (VRAM offset, bytes) of the tiles
+        self.screens = {}           # VRAM offset: source of a kind 4 map
         self.bg_base = list(palette or [0] * 256)
         self.obj_base = [0] * 256
         self._under = (None, None)      # the background last drawn on
@@ -121,12 +128,15 @@ class Spell:
                 t = tiles[block]
                 pixels = unpack_pixels(_stored(self.rom, block, t)[0],
                                        t['bits'], t['pixels'])
-                if value:           # 1-bit blocks name the colour they draw
-                    pixels = [p and p + value - 1 for p in pixels]
+                add = value & 0xFF  # shallow blocks name the colour they draw;
+                if add and t['bits'] < 4:       # 4-bit ones are copied as are
+                    pixels = [p and p + add - 1 for p in pixels]
                 data = bytes(a | b << 4 for a, b in
                              zip(pixels[::2], pixels[1::2]))
                 self.vram[dest - 0x06000000:dest - 0x06000000 + size] = data
                 self.loaded.append((dest - 0x06000000, size))
+            elif kind == 4:         # a map, made when it is asked for
+                self.screens[dest - 0x06000000] = source
 
     # ------------------------------------------------------------ the parts
 
@@ -136,20 +146,9 @@ class Spell:
         hflip, vflip, k = k & 0x40, k & 0x80, k & 0x3F
         at = model + 4 + _at(self.rom, '<H', model + 4 + 2 * k)[0]
         wide, high, ax, ay = _at(self.rom, '<4B', at)
-        at, values = at + 4, []
-        while len(values) < wide * high:
-            word = _at(self.rom, '<H', at)[0]
-            n, at = word & 0x3FFF, at + 2
-            if word & 0xC000:
-                first = _at(self.rom, '<H', at)[0]
-                at += 2
-                values += [first + (i if word & 0x8000 else 0)
-                           for i in range(n)]
-            else:
-                values += _at(self.rom, '<%dH' % n, at)
-                at += 2 * n
+        values = self._runs(at + 4, wide * high)
         entries = [BLANK] * 1024
-        for i, value in enumerate(values[:wide * high]):
+        for i, value in enumerate(values):
             if value != BLANK:
                 r, c = i // wide, i % wide
                 if hflip:
@@ -161,6 +160,54 @@ class Spell:
         ax = wide * 8 - ax if hflip else ax
         ay = high * 8 - ay if vflip else ay
         return entries, ax, ay
+
+    def _runs(self, at, count):
+        """`count` map values, run length coded."""
+        values = []
+        while len(values) < count:
+            word = _at(self.rom, '<H', at)[0]
+            n, at = word & 0x3FFF, at + 2
+            if word & 0xC000:
+                first = _at(self.rom, '<H', at)[0]
+                at += 2
+                values += [first + (i if word & 0x8000 else 0)
+                           for i in range(n)]
+            else:
+                values += _at(self.rom, '<%dH' % n, at)
+                at += 2 * n
+        return values[:count]
+
+    def screen_map(self, offset):
+        """The 32x32 map a kind 4 entry makes at VRAM `offset`: a box of
+        tiles, repeated across (mode 2), down (3), both (4), or mirrored to
+        the right (5), below (6) or both (7)."""
+        data, base, row = _at(self.rom, '<IHB', self.screens[offset])
+        wide, high, _, _, mode, flags = _at(self.rom, '<6B', data)
+        if not 1 <= mode <= 7 or not flags & 2:
+            raise NotImplementedError('map mode %d, flags %d' % (mode, flags))
+        values = self._runs(data + 6, wide * high)
+        entries = [BLANK] * 1024
+
+        def put(x, y, hflip=False, vflip=False):
+            for i, value in enumerate(values):
+                c, r = i % wide, i // wide
+                c = x + (wide - 1 - c if hflip else c)
+                r = y + (high - 1 - r if vflip else r)
+                if c < 32 and r < 32:       # a blank keeps the flip bits
+                    entry = BLANK if value == BLANK else \
+                        (value + base + (row << 12)) & 0xFFFF
+                    entries[r * 32 + c] = entry ^ (
+                        (0x400 if hflip else 0) | (0x800 if vflip else 0))
+
+        if mode >= 5:
+            for vflip in (False, True) if mode != 5 else (False,):
+                for hflip in (False, True) if mode != 6 else (False,):
+                    put(wide * hflip, high * vflip, hflip, vflip)
+        else:
+            for y in range(0, 32 if mode in (3, 4) else 1, high):
+                for x in range(0, 32 if mode in (2, 4) else 1, wide):
+                    put(x, y)
+        return entries
 
     def steps(self, table, index=None):
         """[(cell, frames)] at `table`, or of its sequence `index`."""
@@ -239,8 +286,11 @@ class Spell:
                     out.setdefault(t, []).append((first, [
                         _colour(map(sum, zip(_channels(c), add)))
                         for c in saved], add))
-                elif op == 0 and timed:         # each colour to its own
-                    ends = _at(self.rom, '<%dH' % count, script + offset)
+                elif op in (0, 1) and timed:    # each colour to its own
+                    ends = (_at(self.rom, '<%dH' % count, script + offset)
+                            if op == 0 else     # or to its grey
+                            [_grey(c)
+                             for c in colours])
                     ramps = [[_ramp(a, b, length) for a, b in
                               zip(_channels(c), _channels(d))]
                              for c, d in zip(colours, ends)]
@@ -250,6 +300,11 @@ class Spell:
                             for three in ramps], None))
                     colours = list(ends)
                     t += length
+                elif op == 0:                   # each colour, after a wait
+                    colours = list(_at(self.rom, '<%dH' % count,
+                                       script + offset))
+                    t += length
+                    out.setdefault(t, []).append((first, colours, None))
                 elif op == 4 and not timed:     # one colour, at once
                     colour = _at(self.rom, '<H', script + offset)[0]
                     colours = [colour] * len(colours)
@@ -267,10 +322,12 @@ class Spell:
                     colours = [colour] * len(colours)
                     t += length     # a next ramp is set up as this ends
                 elif op == 10:                  # rotate, a step each `length`
-                    turns = _at(self.rom, '<B', script + offset)[0]
-                    while t + length <= (until or t + turns * length):
+                    turns, up = _at(self.rom, '<2B', script + offset)
+                    end = until or t + turns * length
+                    while t + length <= end:
                         t += length
-                        colours = colours[1:] + colours[:1]
+                        colours = (colours[-1:] + colours[:-1] if up
+                                   else colours[1:] + colours[:1])
                         out.setdefault(t, []).append((first, colours, None))
                 elif op == 11:                  # as 10, new colours coming in
                     n, up = _at(self.rom, '<2B', script + offset)
@@ -556,7 +613,9 @@ class Burst(Strike):
     SCRIPTS, BLEND, SOUND = (), 0, 0
     PARTICLES, COUNT = 0, 1
     START = 0
+    LATE = 0                        # frames the particles start after the burst
     HOLD = False
+    HOLD_TO = 0                     # or its last cell stays to this frame
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None, self.ANIMATION):
@@ -595,11 +654,17 @@ class Burst(Strike):
             last = max(out)
             out.update({t: out[last]
                         for t in range(last + 1, max(self._scripts()) + 1)})
+        if self.HOLD_TO:
+            last = max(out)
+            out.update({t: out[last] for t in range(last + 1, self.HOLD_TO + 1)})
         return out
 
     def _particles(self):
-        return [self.object_entry(self.PARTICLES + 24 * i)
-                for i in range(self.COUNT)]
+        out = [self.object_entry(self.PARTICLES + 24 * i)
+               for i in range(self.COUNT)]
+        for e in out:
+            e['start'] += self.LATE
+        return out
 
     def _scripts(self):
         out = self.scripts([(s, self.START) for s in self.SCRIPTS])
@@ -615,6 +680,36 @@ class Burst(Strike):
 
     def sounds(self):
         return self.song_events(self.SOUND)
+
+
+class Box(Burst):
+    """A routine whose burst is the one box of tiles its loader makes a map of,
+    shown from START until `_last()`."""
+
+    MODEL = 0                       # u8 wide, high, anchor x, anchor y
+    SCREEN = 0x5800                 # the VRAM offset of that map
+
+    def _model(self):
+        return self.MODEL
+
+    def _last(self):
+        """The last frame it shows: here, when blend and scripts are done."""
+        return max(self.START + len(self.blend_values(self.BLEND)[1]) - 1,
+                   max(self._scripts()))
+
+    def _burst_steps(self):
+        return [(0, 1)]
+
+    def _cell(self, k):
+        _, _, ax, ay = _at(self.rom, '<4B', self._model())
+        return self.screen_map(self.SCREEN), ax, ay
+
+    def _burst_frames(self):
+        return {t: 0 for t in range(self.START + 1, self._last() + 1)}
+
+    def _scripts(self):
+        """SCRIPTS are (address, frames before it) here."""
+        return self.scripts(self.SCRIPTS)
 
 
 def boxed(cells, under=(24, 24, 32)):

@@ -169,7 +169,8 @@ def playing(rom):
             all(w and h and all(len(p) == 3 * w * h for p in pictures)
                 for _, (w, h, pictures) in fire.parts()))
     t.check('its song mixes to sound', len(pcm) and max(map(abs, pcm)) > 0)
-    lengths = {2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 59: 63, 64: 65,
+    lengths = {20: 198, 22: 96, 5: 90, 9: 63, 10: 63, 36: 131, 8: 110, 96: 110, 38: 197,
+               313: 197, 41: 65, 63: 127, 2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 33: 103, 59: 63, 64: 65,
                303: 53, 24: 46, 25: 58, 26: 90, 27: 49,
                28: 55, 29: 69, 30: 75, 31: 80, 32: 81}
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

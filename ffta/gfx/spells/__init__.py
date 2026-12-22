@@ -5,6 +5,15 @@ fire    Fire, Fira, Firaga played in Python (one file per routine)
 thunder Thunder, Thundara, Thundaga
 blizzard  Blizzard, Blizzara, Blizzaga
 cure      Cure, Cura, Curaga
+esuna     Esuna
+autolife  Auto-Life, Aura
+silence   Silence
+stop      Stop, Stillness
+flare     Flare
+raising   Raise
+bio       Bio
+protect   Shell, Protect
+reflect   Reflect
 life      Life, Full-Life, Revive
 holy      Holy
 water     Water
@@ -13,6 +22,7 @@ aero      Aero, White Wind
 blind     Blind
 astra     Astra
 poison    Poison
+sleep     Sleep
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -21,12 +31,18 @@ import importlib
 
 # animation id -> (module, class) of the routines that are written
 _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
+          5: ('esuna', 'Esuna'), 8: ('autolife', 'AutoLife'),
+          96: ('autolife', 'AutoLife'),
           **{a: ('life', 'Life') for a in (6, 7, 102)},
+          **{a: ('protect', 'Protect') for a in (9, 10)},
           12: ('holy', 'Holy'),
           13: ('barrier', 'Barrier'),
           16: ('water', 'Water'),
           **{a: ('aero', 'Aero') for a in (17, 303)},
-          19: ('blind', 'Blind'),
+          19: ('blind', 'Blind'), 20: ('raising', 'Raise'), 22: ('bio', 'Bio'), 33: ('sleep', 'Sleep'),
+          36: ('reflect', 'Reflect'), 38: ('stop', 'Stop'),
+          313: ('stop', 'Stop'), 41: ('silence', 'Silence'),
+          63: ('flare', 'Flare'),
           59: ('astra', 'Astra'), 64: ('poison', 'Poison'),
           **{a: ('fire', 'Fire') for a in (24, 25, 26)},
           **{a: ('thunder', 'Thunder') for a in (27, 28, 29)},
