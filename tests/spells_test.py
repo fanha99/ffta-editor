@@ -66,7 +66,13 @@ def exported(rom):
         return (played.sounds(), played.parts(),
                 [played.compose(f, ground) for f in played.frames()])
 
-    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
+    def cast(source, animation):
+        played = players.before(source, animation)
+        return played and (played.sounds(),
+                           [played.compose(f, ground) for f in played.frames()])
+
+    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)
+             or cast(rom, a) != cast(image, a)]
     t.check('the casting effects play the same from engine/play',
             all(drawn_casting(rom, k) == drawn_casting(image, k)
                 for k in casting.KINDS))
