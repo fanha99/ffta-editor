@@ -20,6 +20,7 @@ from ffta.core.build import B
 from ffta.core.png import write_png
 from ffta.field.picmap import read_png
 from ffta.gfx.screens_gba import SIZES, flip, obj_image, rgb, tile
+from ffta.gfx.sprites import SPRITE_INDEX_PTR
 from ffta.gfx.spells import effect
 from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
 from ffta.sound import audio, tracks
@@ -27,6 +28,12 @@ from ffta.sound import audio, tracks
 BLANK = 0x3FF
 FPS = 59.7275
 _RGB = []           # 15-bit colour -> three bytes, filled when first drawn
+
+
+# the unit whose pose a routine waits on: sprite set 31 (a Viera archer),
+# action 7 with a bow (animation 0x6C), facing 1 (0x0809836C)
+ATTACKER = 31, 0x6C + 1
+SWING = 127                             # that pose's song (0x080DDE1C)
 
 
 def _at(rom, fmt, address):
@@ -141,6 +148,41 @@ class Spell:
 
     # ------------------------------------------------------------ the parts
 
+    def pose(self, holds, unit=ATTACKER):
+        """({event: frame}, frames) of an animation of a unit, `unit` its
+        (sprite set, animation), from its first frame: where each event is
+        shown and where it ends.  It stays `holds[event]` frames longer at an
+        event.
+
+        The player has no attacker: it takes the captured battle's."""
+        number, animation = unit
+        index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
+        actions = _at(self.rom, '<I', index + 4 * number)[0]
+        # two records a set of four facings: the front's and the back's
+        # (0x08021004)
+        record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
+        anim = _at(self.rom, '<I', actions + 12 * record)[0]
+        t, events = 0, {}
+        for i in range(_at(self.rom, '<H', anim)[0]):
+            duration, command, value = _at(self.rom, '<3B',
+                                           anim + 4 + 0x14 * i + 8)
+            if command == 8:        # an event frame
+                events[value] = t
+                t += holds.get(value, 0)
+            t += duration
+        return events, t
+
+    def holds(self, entries):
+        """{event: frames} of the two {u8 type, event, repeat, delay} a
+        routine gives the attacker's pose (0x080DDF68): it stays `delay` frames
+        at an event of a type other than 0."""
+        out = {}
+        for i in range(2):
+            kind, event, _, delay = _at(self.rom, '<4B', entries + 4 * i)
+            if kind:
+                out[event] = delay
+        return out
+
     def map_cell(self, model, k, base, row):
         """(32x32 map entries, anchor x, anchor y) of cell k of a BG model;
         0x40 in k mirrors the cell left to right, 0x80 top to bottom."""
@@ -238,6 +280,7 @@ class Spell:
         return dict(resource=resource, x=x, y=y, base=base, palette=palette,
                     priority=priority, start=start,
                     window=bool(mode & 0x8000),     # a mask, not drawn
+                    mirror=bool(mode & 0x20),
                     steps=self.steps(resource + rel, index))
 
     def objects(self, entries, at=None, begin=1):
@@ -250,13 +293,17 @@ class Spell:
             last, n = steps[-1]             # it is taken down a frame later
             for cell, frames in steps[:-1] + [(last, n + 1)]:
                 mode = 0x800 if e['window'] else 0
+                cells = self.object_cell(e['resource'], cell)
+                if e.get('mirror'):     # left to right, about the object
+                    cells = [(a0, a1 ^ 0x1000, n,
+                              -px - SIZES[a0 >> 14, a1 >> 14][0], py)
+                             for a0, a1, n, px, py in cells]
                 pieces = [((a0 & 0xFF00) | mode | (oy + e['y'] + py) & 0xFF,
                            (a1 & 0xFE00) | (ox + e['x'] + px) & 0x1FF,
                            # added: a cell may carry palette bits of its own
                            (e['base'] + n + (e['priority'] << 10)
                             + (e['palette'] << 12)) & 0xFFFF)
-                          for a0, a1, n, px, py
-                          in self.object_cell(e['resource'], cell)]
+                          for a0, a1, n, px, py in cells]
                 for _ in range(frames):
                     out.setdefault(t, []).extend(pieces)
                     t += 1

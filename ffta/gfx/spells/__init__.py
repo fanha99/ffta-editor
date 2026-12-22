@@ -34,7 +34,10 @@ subdue  Subdue, Drop Weapon, Hunting
 confushot  Confushot to Stopshot
 mogguard  Mog Guard, Mog Shield
 dispel    Dispel, Holy Sign
-sensor    Sensor, Blitz
+sensor    Sensor, Blitz, Mog Peek, Take Aim
+greased   Greased Bolt, Faster
+plain     skills of particle objects, palette scripts and songs only
+casting   the casting effect before a spell (no animation id; `before`)
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -71,7 +74,10 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('confushot', 'Confushot') for a in range(234, 239)},
           **{a: ('mogguard', 'MogGuard') for a in (130, 133)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
-          **{a: ('sensor', 'Sensor') for a in (81, 134)}}
+          **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
+          **{a: ('greased', 'Greased') for a in (83, 175)},
+          **{a: ('plain', 'Plain')
+             for a in (151, 180, 225, 226, 230, 253, 257)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 
@@ -82,3 +88,17 @@ def effect(rom, animation, x=120, y=96, palette=None):
     module, name = _FILES[animation]
     made = getattr(importlib.import_module('ffta.gfx.spells.' + module), name)
     return made(rom, animation, x, y, palette)
+
+
+def before(rom, animation, x=120, y=96, palette=None):
+    """The casting effect the battle plays before animation id `animation`
+    (effect 0x159, started at 0x080A6A30), on a caster at (x, y); None for
+    none, or for a kind that is not written."""
+    from ffta.gfx.spells import assets, casting
+    word = assets.read_animations(rom)[animation - 1]['param']
+    # 0x7FFF and bit 15: none; colour rows 0xB and 0xD are other kinds
+    # (0x080E2398)
+    if word == 0x7FFF or word >> 12 or word >> 8 in (0xB, 0xD) \
+            or word & 0xFF not in casting.KINDS:
+        return None
+    return casting.Casting(rom, word, x, y, palette)
