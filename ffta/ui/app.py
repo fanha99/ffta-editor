@@ -618,7 +618,7 @@ class Window(QMainWindow):
             self.stage_player.setAttribute(Qt.WA_DeleteOnClose)
             self.stage_player.show()
             self.stage_player.setFocus()
-        self.run(build, then, 'preview_building')
+        self.run(build, then, 'stage_opening')
 
     def tell(self, text):
         QMessageBox.information(self, 'FFTA Editor', text)

@@ -63,6 +63,18 @@ def exported(rom):
     wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
     t.check('all %d animations play the same from engine/play'
             % len(players.PLAYABLE), not wrong, wrong)
+    try:
+        from ffta.gfx.spellfast import Painter
+    except ImportError:
+        print('(no numpy: the fast drawing is not compared)')
+        return
+    wrong = []
+    for a in players.PLAYABLE:
+        played = players.effect(rom, a)
+        frames, painter = played.frames(), Painter(played)
+        if any(painter.draw(f) != played.compose(f, ground) for f in frames):
+            wrong.append(a)
+    t.check('the editor draws every frame as compose does', not wrong, wrong)
 
 
 def static(rom):

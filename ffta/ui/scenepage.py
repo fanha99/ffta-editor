@@ -262,18 +262,18 @@ class ScenePage(scenedata.Scenes):
         column.addWidget(_note(tr('scene_help')))
 
         buttons = QHBoxLayout()
-        watch = QPushButton(tr('preview_scene'))
-        watch.setToolTip(tr('preview_help'))
-        watch.clicked.connect(
-            lambda *_: QTimer.singleShot(0, lambda: window.watch(name)))
-        window.editors['preview'] = watch
-        buttons.addWidget(watch)
         quick = QPushButton(tr('stage_scene'))
         quick.setToolTip(tr('stage_help_button'))
         quick.clicked.connect(
             lambda *_: QTimer.singleShot(0, lambda: window.watch_own(name)))
         window.editors['quick_view'] = quick
         buttons.addWidget(quick)
+        watch = QPushButton(tr('preview_scene'))
+        watch.setToolTip(tr('preview_help'))
+        watch.clicked.connect(
+            lambda *_: QTimer.singleShot(0, lambda: window.watch(name)))
+        window.editors['preview'] = watch
+        buttons.addWidget(watch)
         buttons.addStretch()
         button = QPushButton(tr('delete'))
         button.clicked.connect(lambda *_: self.delete(window, key))

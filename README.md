@@ -107,5 +107,6 @@ Running from source, command-line tools and ROM format notes are in
 ## Licence
 
 [MIT](LICENSE). The program includes Qt for Python
-([PySide6](https://pyside.org), LGPL-3.0). Final Fantasy Tactics Advance belongs
+([PySide6](https://pyside.org), LGPL-3.0) and
+[NumPy](https://numpy.org) (BSD). Final Fantasy Tactics Advance belongs
 to Square Enix; this project is not affiliated with them.

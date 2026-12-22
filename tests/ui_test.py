@@ -1677,9 +1677,7 @@ def files_only(qt, window, ws, errors):
     was = workspace.Workspace.rom
 
     def rom(self):
-        if not any(f.filename.endswith('spellview.py')     # plays on the ROM
-                   for f in traceback.extract_stack()):
-            read.append(traceback.extract_stack()[-2])
+        read.append(traceback.extract_stack()[-2])
         return was.fget(self)
 
     workspace.Workspace.rom = property(rom)

@@ -42,3 +42,4 @@ put the dll next to the exe.
 Windows may warn about an unrecognized app: the file is not signed.
 
 Qt for Python (PySide6, LGPL-3.0) is included: https://pyside.org
+NumPy (BSD) is included: https://numpy.org

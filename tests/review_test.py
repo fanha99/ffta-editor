@@ -356,9 +356,21 @@ def main():
 
     if app:
         from ffta.ui import spellview, stageplayer
+        from ffta.ui.i18n import words
         shown = drawn(spellview.edited(ws))
         t.check('an edited spell is drawn as the build has it, without the ROM',
                 shown == drawn(image) and shown != drawn(rom))
+        view = spellview.SpellView(ws, 24, words('en'))
+        view.load()
+        end = time.time() + 20
+        while view.timer.isActive() and time.time() < end:
+            app.processEvents()
+        t.check('the ability page plays it to the end and stores nothing',
+                view.frames and view.at > len(view.frames)
+                and not view.timer.isActive()
+                and not os.path.exists(ws.at('build/spells')),
+                view.status.text())
+        view.close()
         window = stageplayer.StagePlayer(data, data.scenes['walk'], 'en')
         window.clock.stop()
         window.auto.setChecked(True)
