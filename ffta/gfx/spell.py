@@ -129,8 +129,8 @@ class Spell:
                 t = tiles[block]
                 pixels = unpack_pixels(_stored(self.rom, block, t)[0],
                                        t['bits'], t['pixels'])
-                add = value & 0xFF  # shallow blocks name the colour they draw;
-                if add and t['bits'] < 4:       # 4-bit ones are copied as are
+                add = value & 0xFF  # 1-bit blocks name the colour they draw;
+                if add and t['bits'] == 1:      # deeper ones are copied as are
                     pixels = [p and p + add - 1 for p in pixels]
                 data = bytes(a | b << 4 for a, b in
                              zip(pixels[::2], pixels[1::2]))

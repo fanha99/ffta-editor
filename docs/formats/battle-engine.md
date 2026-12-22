@@ -191,6 +191,9 @@ block is drawn with is decided by code.
 | `gadgeteer.py` | 239..246 the Gadgeteer's skills | `0x08105930`, `0x08105684`, `0x0810578C` |
 | `subdue.py` | 87 Subdue, 92 Drop Weapon, 181 Hunting | `0x080F4614` |
 | `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
+| `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
+| `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
+| `sensor.py` | 81 Sensor, 134 Blitz | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -258,6 +261,16 @@ routine are not played.
   three palette scripts `0x0839FA78`, one particle object `0x0839FA50`. The
   object and its song start only when the status takes (`0x080DD670`); the
   player draws them, `research/fire_capture.py` patches the test.
+- Mog Guard and Shield tables by variant (ability 0x85 takes the second):
+  loader `0x0839CC74` (count `0x0839CC7C`), picture place `0x0839CC80`, two
+  sound events at `0x0839CC88`; script `0x0894A6E8`, blend `0x0894D9F4`.
+- Dispel and Holy Sign: the ring is BG3 (screen `0x06005000`) inside one window
+  object (`0x08396D70`); variant 1 (Holy Sign) takes script `0x0894A410` in
+  place of `0x089494E0` and object colours `0x088EA2D4`. A rotation script
+  (`0x08949528`) turns the colours another script is fading.
+- Sensor's routine also has 112 Mog Peek and 174 Take Aim: after 71 frames
+  and the attacker's pose (`0x080DDF68`) its child `0x080F378C` adds one object
+  (`0x0839ACB8`) and sound `0x0839AD08`; not played.
 - A particle piece's tile number is added to the object's tile and palette row
   (a cell may carry the next row in it).
 - Gadgeteer tables by animation - 239: the picture's tiles and map two loader
@@ -270,8 +283,9 @@ routine are not played.
   picture scrolls (-1, -1/2) a frame and BG2HOFS of line y gets sine(8y)>>7.
 - A turn during a fade moves each colour with its share of the fade (Stop).
   Ops 0 and 1 work their steps out from the buffer as they start.
-- A loader tile block (kind 3) of 4 bits is copied as it is; only shallower
-  ones have the block's value added.
+- A loader tile block (kind 3) whose header lacks flag 1 is copied as it is,
+  except a 1-bit one, whose value names the colour (`0x080D6F64`,
+  `0x080D6FBC` take no value).
 - Meteor (`0x080EFD50`) and Judge (`0x080E5978`) are not played: they rotate
   or scale a background, which the player does not do.
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is

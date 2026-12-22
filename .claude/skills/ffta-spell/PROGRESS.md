@@ -21,6 +21,9 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 87, 92, 181 Subdue, Drop Weapon, Hunting (3 abilities) | `spells/subdue.py` | capture + compare of all three: tiles and every frame same (181 with its unit test patched out, `PATCHES` of `fire_capture.py`); `compare.png` of 181 looked at |
 | 234..238 status shots, Confushot to Stopshot (5 abilities) | `spells/confushot.py` | capture + compare of all five with the "status takes" test patched: tiles and every frame same; BG rows 6..8 checked on 234 and 237; `compare.png` of 234 looked at; `tests/test.py spells` |
 | 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
+| 130, 133 Mog Guard, Mog Shield (2 abilities) | `spells/mogguard.py` | capture + compare of both: tiles and all 138 frames same; `compare.png` of 130 looked at |
+| 11, 104 Dispel, Holy Sign (2 abilities) | `spells/dispel.py` | capture + compare of both: tiles, BG2, BG3 window, objects, palettes same on all 86 frames; `compare.png` of 104 looked at |
+| 81, 134 Sensor, Blitz (2 abilities) | `spells/sensor.py` | capture + compare of both: tiles and all 114 frames same; `compare.png` of 81 looked at. `load_sequence` now adds a block's value to 1-bit blocks only (2-bit ones are copied: `0x080D6F64`) |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
@@ -39,12 +42,16 @@ Routines these animations rest on that have no file in `vendor/fftadecomp/src`
 
 Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
 `0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7; Subdue: `0x080F4614`, `0x080A8858`;
-status shots: `0x0810533C`) has C.
+status shots: `0x0810533C`; Mog shields: `0x080FB35C`; Dispel: `0x080E4CF4`, `0x080E4B40`; Sensor: `0x080F38C4`, `0x080F378C`) has C.
+Read as assembly for the tile loader: `0x080D758C`, `0x080D7674`, `0x080D7080`,
+`0x080D6F64` (no C read; checked by the captures' tiles).
 
 Wrong C (differs from the game): none found.
 
 ## Not drawn, or left out
 
+- Mog Peek 112 and Take Aim 174 (Sensor's routine) and the other routines that
+  wait on the attacker's pose (`0x080DDF68`): the pose's length is the unit's.
 - Steal ids 168 and 263: six particle objects and a child task `0x080FEBDC`
   (no C in vendor; disassemble) with both units' positions.
 - Unit movement, poses, flashes, hit effects; sound is not compared.
