@@ -28,6 +28,7 @@ from ffta.scene import flyfx
 from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
+from ffta.scene import swipefx
 from ffta.scene import scriptasm
 
 SUB = 32                # position units in a tile
@@ -243,8 +244,8 @@ CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
         10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
         19: 182, 20: 388, 21: 231, 22: 62, 23: 278, 24: 329, 25: 304,
         26: 313, 27: 294, 28: 312, 29: 80, 30: 280, 31: 495, 32: 140, 33: 161,
-        34: 83, 37: 158, 38: 158, 39: 158, 40: 90, 41: 49, 42: 158, 43: 158,
-        44: 158, 45: 24, 46: 24, 47: 424, 48: 57, 49: 66}
+        34: 83, 35: 158, 36: 158, 37: 158, 38: 158, 39: 158, 40: 90, 41: 49,
+        42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424, 48: 57, 49: 66}
 # `animate` waits until the last picture of the action is loaded: the durations
 # of the others and ANIMATE_LAG frames (ANIMATE_LAG too when its mode makes it
 # loop, or the set has no such action)
@@ -401,6 +402,8 @@ class Stage:
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
         self.portal = None              # (`clip` 12 or 13, frame it shows)
+        self.swipe = None               # (`clip` 35..44, first step, camera x)
+        self.black = 0                  # what it left on map and sky
         self.flight = None              # `clip` 14, 15, 18: (actor, frame
                                         # begun, from, to), on the screen
         self.sounds = []                # effects no instruction names
@@ -453,6 +456,13 @@ class Stage:
                 self.portal = None
                 if n == 13:                 # the screen stays black
                     self.fade = (self.frame, 1, 16, 16, False)
+        if self.swipe:
+            n, begin, _ = self.swipe
+            waits = swipefx.of(self.data).waits[n in swipefx.IN]
+            if self.frame == begin - 1 + waits:     # its BLDCNT takes over
+                self.fade = (self.frame, 1, 0, 0, False)
+        if self.swipe and self.frame >= self.swipe[1] + swipefx.LENGTH:
+            self.black, self.swipe = self.curtain(), None
         if self.pan:
             begin, path = self.pan
             k = self.frame - begin
@@ -465,6 +475,16 @@ class Stage:
                 actor.motion = None
                 if move.walk:           # it stays at the walk's last picture
                     actor.pose = Pose(1, self.frame, move.picture, 'still')
+
+    def curtain(self):
+        """Sixteenths of black `clip` 35..44 have on the map and the sky."""
+        if self.swipe:
+            n, begin, _ = self.swipe
+            level = swipefx.of(self.data).level(n in swipefx.IN,
+                                                self.frame - begin)
+            if level is not None:
+                return level
+        return self.black
 
     def darkness(self):
         """(white, 0..16): how far the screen is faded to black, or to
@@ -706,7 +726,7 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
-        self.effect = self.portal = None
+        self.effect = self.portal = self.swipe = None
         self.card = None
         self.blank = False
         self.flat_sky = None
@@ -1221,6 +1241,7 @@ class Stage:
         return self._move_camera(end, a[1], a[2], 1)
 
     def _op_brightness(self, script, a):
+        self.black = 0                  # its own BLDY takes over
         self.brightness = a[2]          # 100: as the picture is, 0: faded
         to = 16 * (100 - min(a[2], 100)) // 100
         # modes 35 and 50 fade from and to white, 19 and 49 black
@@ -1228,6 +1249,7 @@ class Stage:
         return self._job(script, 'brightness', a[1] + 4)
 
     def _op_fade_default(self, script, a):
+        self.black = 0
         self.fade = (self.frame - 1, 16, 16, 0, False)     # in, 1 a frame
         return self._job(script, 'fade_default')
 
@@ -1334,6 +1356,8 @@ class Stage:
                 tick, song = made.songs[a[0]]
                 self.sounds.append((begin + tick, song))
             return
+        if a[0] in swipefx.CLIPS:
+            return self._swipe(a[0])
         if a[0] in flyfx.CLIPS:
             return self._fly(a[0])
         appear = clipfx.CLIPS.get(a[0])
@@ -1350,6 +1374,17 @@ class Stage:
         if made:
             tick, song = made.song
             self.sounds.append((begin + tick, song))
+
+    def _swipe(self, n):
+        """The map leaves or comes back line by line."""
+        made = swipefx.of(self.data)
+        if not made:
+            return
+        begin = self.frame + swipefx.LEAD
+        self.swipe = n, begin, self.camera[0]
+        tick, song = made.song
+        self.sounds.append(
+            (begin - 1 + made.sounds_after[n in swipefx.IN] + tick, song))
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

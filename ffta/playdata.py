@@ -16,6 +16,7 @@ from ffta.gfx.spells import PLAYABLE, assets, effect
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
 from ffta.sound import audio, mixer, tracks
 
 SIZE = 0x1000000
@@ -128,6 +129,7 @@ def _scenes(rom):
     clipfx.record(rom)
     portalfx.record(rom)
     flyfx.record(rom)
+    swipefx.record(rom)
 
 
 def export(rom, folder):

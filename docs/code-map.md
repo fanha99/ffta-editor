@@ -99,6 +99,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080D8A58`, `080D8384`, `080D979C`, `080D8E00` | the window's two backgrounds: the map at the camera, its rows waved |
 | `0811C2E8`, `080DC224`, `080E0608`, `080E064C` | `clip` 14, 15, 18: a unit's picture flies on BG3 to its place |
 | `08122F8C`, `08124480` | `place5`: put a unit on a tile, shown or not |
+| `0811E1F8`, `080D993C`, `080DAB84`, `080D3EC0`, `080D3CB4`, `080DFD8C` | `clip` 35..39, 42..44: the map leaves or comes back line by line (scroll and window by line, BLDY steps, sound events) |
 | `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
 | `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |

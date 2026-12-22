@@ -312,6 +312,19 @@ What the commands do to the picture:
   +size by turns every `period` frames.
 - `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,
   13, 14, 15, 18, 48 and 49: above.
+- `clip` 35..39 and 42..44: `0x0811E1F8` (effects 397..406). Each screen line of
+  the two map layers has its own HOFS: odd lines gain 6 pixels a frame, even
+  lines lose 6, a line waiting 40 frames at the top and bottom down to 0 in the
+  middle (the integer ramp over 80 lines, mirrored). WIN0, a span a line, hides
+  what has passed the 512 pixels of the map buffer. 150 frames. 35..39 start in
+  place, 42..44 start 660 pixels away, their lines hidden until they move, and
+  stop in place. BLDY darkens the map layers, sky and backdrop (not the units,
+  BLDCNT `0xEF`) by the sequence `0x083A7314 + 10 * way` (0 to 16 out, 16 to 0
+  in, 110 frames) after `0x083A7328 + way` frames (40, 10), and stays. Song
+  638 (`0x083A732C`), 0 or 16 frames (`0x08149FB4`) after the lines are set up;
+  they are set up 3 frames after the instruction and move on the next. 38 then
+  fills tiles x 41..45, y 42..43 of layer 0 with the fill tile (`0x08149FB8`,
+  black by then; not ported).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

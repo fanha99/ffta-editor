@@ -83,6 +83,17 @@
     Found on the way: `place5` with a last byte of 0 hides the unit
     (`0x08124480`); ours showed it.
 
+11. `clip` 35..39 and 42..44 (the map leaves or comes back line by line; 22 uses,
+    events 5, 222..226). One routine, `0x0811E1F8`, has C (read right; no
+    disagreement). `ffta/scene/swipefx.py`, facts in docs/formats/scripts.md,
+    data through `engine/play` (no `EXPORT` raise; an older `play.bin` draws
+    nothing). Verified on mGBA: event 222 100% at 10 frames of clip 37 and
+    at 10 of clip 42 (game = ours + 1 there, our drift; clip 42 poked at 0x002F
+    100% with no shift); event 5 98..100% for 37, 38, 39, 42, 43, 44 once
+    the drift of up to 8 frames is taken out. Suite `stage --boot` 72 ok.
+    Not ported: clip 38's erase of a piece of layer 0 (black by then; `clip 40`
+    follows). Sound by number only. Still measured: `swipefx.LEAD` (4), `CLIP`.
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task
@@ -92,8 +103,8 @@
   and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
   only events 227..232 use it.
 - Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
-  and particles over a unit), 37..44 (`0x0811E1F8`, has C), 1..4
-  (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
+  and particles over a unit), 40 (`0x0811E619`) and 41 (`0x0811E7E1`, between
+  the swipes of events 5, 225, 226), 1..4 (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -121,6 +132,8 @@ and "Running a script" name, and those of item 5.
 - `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its
   callee `0801AF08` has C): a window of the two map layers, as had been
   inferred | by reading; event 25's window pixels
+- `080D9528` | the per-line scroll tables of `clip` 35..44 | not read: taken as
+  each layer's scroll, as its caller (which has C) uses them | events 5, 222
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 

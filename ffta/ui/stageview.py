@@ -33,6 +33,7 @@ from ffta.scene import assetdata, romdata
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -384,6 +385,11 @@ class View:
         ground, props, sky, clip = self._map(stage.map)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
+        black = stage.curtain()         # `clip 35..44`
+        if black:
+            table = bytes((v >> 3) - ((v >> 3) * black >> 4) << 3
+                          for v in range(256))
+            shade = shade.translate(table) if shade else table
         if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
             sky = sky[:1] * HEIGHT          # the backdrop alone
 
@@ -402,12 +408,18 @@ class View:
         def layer(motion):
             motion.at(stage.frame - stage.map_since)    # water and lava move
             image = stageclip.shaded(motion.image, shade)
+            if swipe:
+                return swiped(painter, image, swipe, cy)
             for x in (-cx, SIZE - cx):
                 for y in (-cy, SIZE - cy):
                     if x < WIDTH and y < HEIGHT:
                         painter.drawImage(x, y, image)
 
         pieces = self.pieces(stage, clip)
+        swipe = None
+        if stage.swipe and stage.frame >= stage.swipe[1] - 1:
+            n, begin, x = stage.swipe
+            swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin)
 
         def units(hidden):
             for behind, image, left, top in pieces:
@@ -456,6 +468,19 @@ class View:
         else:
             stagefx.card(screen, stage, eva)
         return stagebox.paint(screen, stage)
+
+
+def swiped(painter, image, lines, cy):
+    """The screen's part of a map layer whose line y is scrolled to
+    `lines[y][0]` and shows nothing from `lines[y][1]` to `lines[y][2]`."""
+    for y, (x, left, right) in enumerate(lines):
+        row = (cy + y) % SIZE
+        for start, end in ((0, left), (right, WIDTH)):
+            while start < end:
+                column = (x + start) % SIZE
+                width = min(end - start, SIZE - column)
+                painter.drawImage(start, y, image, column, row, width, 1)
+                start += width
 
 
 def waving(motion, ticks, shade, cx, cy, lines):

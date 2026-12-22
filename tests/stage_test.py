@@ -18,6 +18,7 @@ from ffta.scene import cards
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import portalfx
+from ffta.scene import swipefx
 from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
@@ -290,6 +291,21 @@ def main():
                 and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
                                                     b.songs))
 
+    for n, sound, black in ((37, -1, 16), (42, 15, 0)):
+        s = scene(rom, 'clip %d' % n, 'clip_wait', 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d takes the map line by line, black %d after' % (n, black),
+                s.over and s.frame == began + 158 and s.swipe is None
+                and s.sounds == [(began + swipefx.LEAD + sound, 638)]
+                and s.curtain() == black,
+                str((s.frame - began, s.sounds, s.curtain())))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (swipefx.Swipe(x) for x in (rom, playdata.image(temp)))
+        t.check('the lines read all they need from engine/play',
+                (a.values, a.waits, a.sounds_after, a.song)
+                == (b.values, b.waits, b.sounds_after, b.song))
+
     s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
     s.run(100)
     t.check('a small slide leaves the actor on its tile, as the game does',
@@ -382,6 +398,14 @@ def main():
                 scene_shot.game_frame(rom, 25, 3884 + k),
                 scene_shot.our_frame(rom, 25, 2614 + k))
             t.check('clip 18 flies the unit as the game does, %d' % k,
+                    got >= 0.999, '%.2f%% of the pixels' % (100 * got))
+        # `clip 37` of event 222 takes the map away, `clip 42` brings the
+        # next one (there the game is a frame later than ours)
+        for event_frame, ours in ((321, 321), (521, 520)):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 222, event_frame),
+                scene_shot.our_frame(rom, 222, ours))
+            t.check('the lines of the map slide as the game\'s, %d' % ours,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
