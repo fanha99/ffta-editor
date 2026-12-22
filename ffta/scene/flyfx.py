@@ -60,7 +60,7 @@ def of(data):
     export made before it)."""
     def make():
         rom = data.effect_image()
-        if rom is None or rom[BLEND - 0x08000000:][:8] == b'\xff' * 8:
+        if rom is None or rom[BLEND - 0x08000000:BLEND - 0x08000000 + 8] == b'\xff' * 8:
             return None
         return Flight(rom)
     return data._once('flight effect', make)

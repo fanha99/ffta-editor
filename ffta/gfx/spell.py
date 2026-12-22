@@ -280,6 +280,7 @@ class Spell:
         return dict(resource=resource, x=x, y=y, base=base, palette=palette,
                     priority=priority, start=start,
                     window=bool(mode & 0x8000),     # a mask, not drawn
+                    mirror=bool(mode & 0x20),
                     steps=self.steps(resource + rel, index))
 
     def objects(self, entries, at=None, begin=1):
@@ -292,13 +293,17 @@ class Spell:
             last, n = steps[-1]             # it is taken down a frame later
             for cell, frames in steps[:-1] + [(last, n + 1)]:
                 mode = 0x800 if e['window'] else 0
+                cells = self.object_cell(e['resource'], cell)
+                if e.get('mirror'):     # left to right, about the object
+                    cells = [(a0, a1 ^ 0x1000, n,
+                              -px - SIZES[a0 >> 14, a1 >> 14][0], py)
+                             for a0, a1, n, px, py in cells]
                 pieces = [((a0 & 0xFF00) | mode | (oy + e['y'] + py) & 0xFF,
                            (a1 & 0xFE00) | (ox + e['x'] + px) & 0x1FF,
                            # added: a cell may carry palette bits of its own
                            (e['base'] + n + (e['priority'] << 10)
                             + (e['palette'] << 12)) & 0xFFFF)
-                          for a0, a1, n, px, py
-                          in self.object_cell(e['resource'], cell)]
+                          for a0, a1, n, px, py in cells]
                 for _ in range(frames):
                     out.setdefault(t, []).extend(pieces)
                     t += 1

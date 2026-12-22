@@ -15,7 +15,7 @@ from ffta import playdata
 from ffta.core.build import RomBuilder
 from ffta.gfx import spell
 from ffta.gfx.spellfast import Painter
-from ffta.gfx.spells import assets, effect
+from ffta.gfx.spells import assets, before, effect
 
 ZOOM = 2
 ACROSS = 4                      # cells of a part in one row
@@ -88,7 +88,7 @@ class SpellView(QWidget):
     def __init__(self, ws, animation, tr):
         super().__init__()
         self.ws, self.animation, self.tr_ = ws, animation, tr
-        self.frames, self.painter = [], None
+        self.frames = []
         self.sound, self.image, self.at = None, None, 0
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -120,8 +120,11 @@ class SpellView(QWidget):
         try:
             image = edited(self.ws)
             played = effect(image, self.animation)
-            self.frames = played.frames()
-            self.painter = Painter(played, GROUND)
+            cast = before(image, self.animation)
+            self.frames = [(painter, frame)
+                           for one in (cast, played) if one
+                           for painter in [Painter(one, GROUND)]
+                           for frame in one.frames()]
             parts = played.parts()
         except (Exception, SystemExit) as e:
             self.status.setText(str(e) or type(e).__name__)
@@ -170,7 +173,7 @@ class SpellView(QWidget):
         while self.at < due:
             if self.at < len(self.frames):
                 shown = self.frames[self.at]
-                for song in shown.sounds:
+                for song in shown[1].sounds:
                     self.sound.mixer.play(song)
             elif not self.sound.mixer.players \
                     and self.at >= len(self.frames) + TAIL:
@@ -179,7 +182,8 @@ class SpellView(QWidget):
             self.sound.frame(self.audible.isChecked())
             self.at += 1
         if shown is not None:
-            self.screen_.setPixmap(pixmap(self.painter.draw(shown), 240, 160))
+            painter, frame = shown
+            self.screen_.setPixmap(pixmap(painter.draw(frame), 240, 160))
 
     def close_sound(self):
         if self.sound is not None:

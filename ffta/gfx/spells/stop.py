@@ -31,7 +31,7 @@ class Stop(Esuna):
     def load(self):
         entry = SEQUENCES + 4 * self.of
         self.load_sequence(int.from_bytes(
-            self.rom[entry - 0x08000000:][:4], 'little'), 5)
+            self.rom[entry - 0x08000000:entry - 0x08000000 + 4], 'little'), 5)
 
     def _particles(self):
         table, count = SECOND

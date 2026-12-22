@@ -3,11 +3,13 @@
 
     python -m ffta.gamedata.worldmap <rom> [outdir]   # read and check; assets/worldmap/
     python -m ffta.gamedata.worldmap <rom> dump DIR           # editable TSVs
+                                                              # and pictures
     python -m ffta.gamedata.worldmap <rom> apply DIR OUT.gba  # <rom> is never written
 
 `apply` writes only the values that differ from the ROM, so an unedited dump
 applies to a byte-identical image.  Missing TSVs, rows and columns are left
-alone.  `name` columns are there to read by.
+alone.  `name` columns are there to read by.  DIR also gets the names of the
+places and months as pictures (ffta/gamedata/worldpics.py).
 
 Slots versus locations, tables, routines and rules: docs/formats/game-data.md
 ("World map").
@@ -21,6 +23,7 @@ import sys
 
 from ffta.core.build import RomBuilder
 from ffta.core.literals import pointers_to
+from ffta.gamedata import worldpics, worldscreen
 from ffta.strings.messages import read_bank
 from ffta.strings.text import decode, pointer_table
 
@@ -56,6 +59,20 @@ UNIT_NAMES, MISSION_NAMES = 0x08526680, 0x0855A64C
 NAME_BASE = 717                             # units string of location n
 
 FACILITY_MAX = [5, 5, 1, 1, 1]             # entries in each facility's table
+# the animations of the world map's sprites: {name: (script, piece bank)}
+ANIMS = [('location_icons', 0x08950F4C, 0x08950000),
+         ('feathers', 0x089511A4, 0x08950258),
+         ('buttons', 0x089511F8, 0x0895030C),
+         ('walker_party', 0x08951220, 0x08950320),
+         ('walker_red', 0x089512E0, 0x08950508),
+         ('walker_blue', 0x089513A0, 0x089506F0),
+         ('engage', 0x08951460, 0x089508D8),
+         ('place_burst', 0x08951550, 0x08950D98)]
+# the two panels at the foot of the screen: BG map entries (tile, flips,
+# palette); the code adds the number in the name to each
+HUD = [('funds_plus_132', 0x0895527C, 30), ('date_plus_149', 0x08955250, 22)]
+# y added, a frame, to the icon of a place just put down (func_0803701C)
+DROP, DROP_FRAMES = 0x08391878, 48
 CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
 BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
               'wander', 'go to goal, then wander', 'wander within 1 of home']
@@ -626,6 +643,49 @@ def discount_types(addr):
                  lambda v: ' '.join(map(str, v)))
 
 
+def signed_bytes(addr, count):
+    """A space separated list of `count` signed bytes."""
+    def parse(t):
+        v = [_in(int(x, 0), -128, 127) for x in t.split()]
+        if len(v) != count:
+            raise ValueError('%d values, need %d' % (len(v), count))
+        return v
+    return Field(
+        lambda buf: list(struct.unpack_from('%db' % count, buf, addr - B)),
+        lambda b, v: b.write(addr, struct.pack('%db' % count, *v)), parse,
+        lambda v: ' '.join(map(str, v)))
+
+
+def animations(rom):
+    """(name, animation, step, address of {u16 picture, u16 frames},
+    pictures in the bank) of every step of the world map's scripts."""
+    for name, script, bank in ANIMS:
+        pictures = u32(rom, bank) // 4
+        for k in range(u32(rom, script) // 4):
+            at = script + u32(rom, script + 4 * k)
+            for step in range(u16(rom, at)):
+                yield name, k, step, at + 2 + 4 * step, pictures
+
+
+def piece_list(slot, others):
+    def read(buf):
+        return worldscreen.read_list(buf, worldscreen.address(buf, slot))
+    return Field(read, lambda b, v: worldscreen.write_list(b, slot, others, v),
+                 worldscreen.parse, worldscreen.show)
+
+
+def colours(addr):
+    """16 colours as BGR555 hex words."""
+    def parse(t):
+        v = [_in(int(x, 16), 0, 0xFFFF) for x in t.split()]
+        if len(v) != 16:
+            raise ValueError('%d colours, need 16' % len(v))
+        return v
+    return Field(lambda buf: list(struct.unpack_from('<16H', buf, addr - B)),
+                 lambda b, v: b.write(addr, struct.pack('<16H', *v)), parse,
+                 lambda v: ' '.join('%04X' % c for c in v))
+
+
 def clan_field(rom, loc, goal):
     addr = clan_address(rom, loc)
     shift, width = (13, 8) if goal else (10, 3)
@@ -731,6 +791,28 @@ def tables(rom):
     out['cards'] = (['stage'], [((i,), None, {
         n: nums(CARD_STOCK + CARD_STRIDE * i + o, c, 1, 0, 176)
         for n, o, c in CARD_TIERS}) for i in range(STAGES)])
+    out['anims'] = (['sprite', 'animation', 'step'], [
+        ((name, k, step), None, {'picture': num(a, 2, 0, pictures - 1),
+                                 'frames': num(a + 2, 2)})
+        for name, k, step, a, pictures in animations(rom)])
+    out['hud'] = (['panel'], [((name,), None, {'tiles': nums(a, n, 2)})
+                              for name, a, n in HUD])
+    out['motion'] = (['motion'], [(('place_drop',), None, {
+        'y': signed_bytes(DROP, DROP_FRAMES)})])
+    found = worldscreen.lists(rom, [(name, bank) for name, _, bank in ANIMS])
+    slots = [s for _, _, s in found]
+    out['pieces'] = (['list', 'picture'], [
+        ((name, i), None, {'pieces': piece_list(slot, slots)})
+        for name, i, slot in found])
+    out['palettes'] = (['mode', 'layer', 'row'], [
+        ((mode, layer, row), None, {'colours': colours(
+            worldscreen.palette_address(rom, mode, i, row))})
+        for mode in range(worldscreen.MODES)
+        for i, layer in enumerate(('bg', 'obj')) for row in range(16)])
+    out['digits'] = (['digit'], [
+        ((d,), None, {'width': num(
+            worldscreen.WIDTHS + worldscreen.DIGIT_GLYPH + d, 1, 0, 16)})
+        for d in range(10)])
     return out
 
 
@@ -750,6 +832,7 @@ def dump_tables(rom, outdir):
                     fields[c].show(fields[c].read(rom)) if c in fields else ''
                     for c in cols])
         print('%-12s %3d rows -> %s' % (name, len(rows), path))
+    worldpics.export(rom, outdir)
 
 
 def check_edit(rom, new):
@@ -814,8 +897,15 @@ def apply_tables(builder, indir):
                             changed.append((name, key, col, text))
                 except (ValueError, KeyError, TypeError, struct.error) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
-    if not seen:
-        raise SystemExit('no world map TSV in %s' % indir)
+    pictures = [d for d in ('banners', 'months')
+                if os.path.isdir(os.path.join(indir, d))]
+    if not (seen or pictures
+            or os.path.exists(os.path.join(indir, 'digits.png'))):
+        raise SystemExit('no world map TSV or picture in %s' % indir)
+    try:
+        changed += worldpics.apply(builder, indir)
+    except ValueError as e:
+        raise SystemExit(str(e))
     check_edit(source, bytes(builder.buf))
     return changed
 

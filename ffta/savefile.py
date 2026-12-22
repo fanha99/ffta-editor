@@ -54,7 +54,8 @@ SLOT_NOW, SLOT_DRAWN = 0x1F69, 0x2E54
 MONTH, DAY = 0x2FBA, 0x2FBB
 MISSION, MISSION_STRIDE, MISSION_COUNT = 0x0855AE4C, 0x46, 512
 
-# name: (offset in the 0x108-byte unit record, size)
+# name: (offset in the 0x108-byte unit record, size).  `occupied` is the special
+# unit index (0 empty, 1 generic) and `portrait` the unit's own job.
 UNIT_FIELDS = {
     'name_ref': (0x00, 4), 'occupied': (0x04, 1), 'portrait': (0x05, 1),
     'race': (0x06, 1), 'job': (0x07, 1), 'job2': (0x08, 1),

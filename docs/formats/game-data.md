@@ -559,7 +559,8 @@ set to law 1 turns the world-map Law list into that law on every row.
 ## World map
 
 Decoded by `ffta/gamedata/worldmap.py`, which carries the checks; `dump DIR` /
-`apply DIR OUT` edit ten spreadsheets, writing only changed values.
+`apply DIR OUT` edit thirteen spreadsheets and the
+[name pictures](graphics.md#world-map-words), writing only changed values.
 
 A **slot** (1..30) is a fixed place on the picture; a **location** (1..30,
 Bervenia Palace..Ambervale, units string 717+n) is what the player puts in one.
@@ -580,6 +581,9 @@ treasure codes.
 | `0x08528984` | 96 | location | town discounts, new items, mission cost |
 | `0x08391BBC` / `BD0` / `BE8` / `C08` / `C78` | | | treasure rewards |
 | `0x08563A50` | 1 x 30 | location | wandering-clan weight |
+| `0x0895527C`, `0x08955250` | 2 x 30, 2 x 22 | cell | funds and date panels, BG map entries; code adds 132, 149 |
+| `0x08391878` | s8 x 48 | frame | y added to the icon of a place just put down |
+| eight [scripts](graphics.md#world-map-words) | {u16 picture, u16 frames} | animation, step | the map sprites' animations |
 
 Routines: `func_0803616C` (cursor -> slot), `func_0803AD08` / `func_0803A958`
 (neighbours, treasure), `func_0804BD4C` and `0x0804BC20` (paths),
@@ -603,9 +607,13 @@ standing still does not; day 20 is followed by day 1 of the next month; editing
 chance 100% a wandering clan appears after one day's walk in a new game
 (unedited: none), lasting `clan_lifetime_days` (6 as shipped).
 
+Also **seen** (`research/worldmap_probe.py`): the party moves one path point a
+frame; a wandering clan appears hidden, is shown a day later, stays on an odd
+day and moves on an even one, and loses a day of life a day.
+
 Rules **read from code only** (the instructions are asserted by
-`tests/worldmap_data_check.py`): 5 months of 20 days; clans do not move on odd
-days, behaviour jump table takes 0..5; clans spawn only with at most 3 about;
+`tests/worldmap_data_check.py`): 5 months of 20 days; behaviour jump table takes
+0..5; clans spawn only with at most 3 about;
 shop rank steps at 10 and 20 (`0x02001F6C`), selecting item flags
 0x10 / 0x20 / 0x40; card stock refill gives 10..20 cards with tiers cut at 65,
 90 and 95 percent, from 08035F70 and 08124F68. Town discounts, mission cost,
@@ -615,6 +623,66 @@ The card keeper entry of a town menu is drawn only when story flag `0x5A8` is
 set (0803CE5C), whatever the facility byte says. A new-game save loads at day 0
 with no town placed; `world_save()` in `tests/worldmap_data_boot.py` places
 Cyril, Sprohm and Giza for testing.
+
+### The screen at run time
+
+The world map is game mode 1 (`func_08030200`); its task is `func_0803197C`.
+State is at 0x02002C10 (saved):
+
+| off | contents |
+|---|---|
+| +0x06, +0x08, +0x0C | cursor x (14..224), y (22..330), map scroll (0..192) |
+| +0x8C | location being put down (from variable 0x80) |
+| +0xA4 | battle entry chosen on arrival |
+| +0xB0 | 30 place records (0x02002CC0) |
+| +0x224 | 5 marker records (0x02002E34) |
+| +0x244 | the party's slot (5 bits) |
+| +0x248 | bit 0, bit 1: slots 9 and 28 open |
+
+A new game: cursor 120,216, scroll 156. A new place goes on any empty open slot
+(state at 0x08032B48). The cursor on a slot covers x-4..x+20, y-8..y+16 of the
+slot and is pulled to x+8, y+8 (`func_0803616C`). The map scrolls when the
+cursor leaves screen lines 38..124 (`func_08038B58`).
+
+`ffta/gamedata/worldwalk.py` ports the walk (compared with mGBA frame by
+frame: cursor, scroll, date, place and facing of every figure).
+
+**Walking** (`func_080447B4`, `func_08045260`). Route = fewest paths, then
+fewest points (`func_0804BB5C`). One path at a time, one point a frame,
+position = lower slot + point; the figure faces the direction of the next five
+points, set every fifth frame (`func_08044D90`). Each path walked is one day:
+date (`func_080360F8`), area turf (`func_080CFAD4`), daily step
+(`func_080D2E60`: mission list, clan ageing and spawning, expiry), then what
+waits at the slot (`func_080D17C4`), first of: a wandering clan there; a queued
+story mission; a mission whose battle entry names this location. Nothing else
+starts a battle on a walk. Then dispatch count-downs (`func_080D1C94`).
+
+**Marker records** (6 bytes; wandering clans and missions that stand on the map):
+
+| bits | contents |
+|---|---|
+| 0..2 | figure 1..5, 0 = free |
+| 4..5 | figure's looks: 0, 2 red, 1 blue |
+| 6..9 | behaviour 0..5 |
+| 10..14 | goal slot |
+| 15 | hidden |
+| 16..20 | slot |
+| 21, 22 | to be announced, leaving |
+| 23..30 | battle entry (wandering clan: 225 + location) |
+| 32..40 | mission, 0 = wandering clan |
+| 41..47 | days left (120 = stays) |
+
+**Clan movement** (`func_08044E44`), while the party walks, on even days:
+0 stay; 1 one step towards where the party is stepping; 2 towards the goal,
+then stay; 3 a random neighbour; 4 towards the goal, then 3; 5 a random
+neighbour that is home or beside home. Locked slots are never chosen.
+`func_080447B4` then stops a clan that would walk the same path as the party,
+take another clan's target or a standing clan's slot.
+
+**Between two paths** the party stands 7 frames (6 counted, 1 to plan); the
+day step itself takes the processor a few frames more. While it walks the
+cursor is at the figure + (6, 4), a frame behind, and the map scrolls to keep
+it on lines 62..100 (`func_08037428`, `func_08038B58`).
 
 ## Story flags and variables
 

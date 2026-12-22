@@ -14,6 +14,8 @@ is under "Encounter record" below. Coordinate lists are `(u8 x, u8 y)` pairs in
 
 ### Unit record, 0x30 bytes
 
+Encounter 28 is the clan of a [new game](save.md#the-clan).
+
 Unit lists are packed back to back (gap = `count * 0x30`). A unit holds no encounter id: the link is the encounter's pointer (+0x04) and count (+0x00). The start tiles are the same: pointer +0x10 (also +0x18 for a second side), length at +0x0C+k, in the encounter, not in the units.
 
 | Offset | Field |

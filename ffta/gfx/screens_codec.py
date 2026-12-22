@@ -155,7 +155,7 @@ class Resource:
         for i, old in enumerate(self.entries):
             new = data[pos:pos + len(old)]
             pos += len(old)
-            if new == old and not force:
+            if new == old and not force and i < arc.count:
                 body.append(bytes(arc.entry(i)))
                 continue
             e = bytearray(struct.pack('>H', len(new)) if mode == 3 else b'')

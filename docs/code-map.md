@@ -165,6 +165,11 @@ Decoded with `ffta/gamedata/specials.py`.
 |---|---|---|---|
 | `080C83CC` | finds the live or clan unit with a special index | unit +4 | read |
 | `080C83A4` | first free temporary unit slot (12) | `02002FC4` | read |
+| `0800977C` | New Game: clears the save RAM, makes the clan from encounter 28, money, items | literal `08009858`, save `0x0080` | booted |
+| `0812260C` | `select_unit`: flags a clan unit (254, 255) or saves a battle unit into a selection | unit +0x28 `0x400`, `02002178` | booted (254, 255); read |
+| `08123234` | `bind_selected`: actor id to the saved battle unit | `02002FC4`, `*020159CC` + 0x8D8 | read |
+| `081255C8` | actor id to map object: 255 the flagged clan unit, 128.. bound, else special index | | read |
+| `08124CE8` | binds actor ids 128.. to the battle units flagged `0x8000`, in slot order | `02002FC4` | read |
 | `080C8194` | is this unit special index n | unit +4 | read |
 | `08125578` | resolves a script actor byte: index, scene binding or flagged unit | | read |
 | `08121CB4`, `08121C70` | scene binding for selectors 0x80 and up | | partly |
@@ -265,20 +270,31 @@ Decoded with `ffta/gamedata/worldmap.py`.
 |---|---|---|---|
 | `08030088` | sets up the world-map block; on a new game clears the 30 place records and puts two places down | `08391E40`, `083931B0`, save `0x2C10` | read |
 | `08030044` | put location in a slot: flags, slot (+1), progress cleared | save `0x2CC0` | read |
-| `08030200` | world-map task entry states; on return from a mission, copies the awarded symbol into the placement window | mission +0x12, variable 0x80 | partly |
+| `08030200` | game mode 1: loads the world map and runs its task `0803197C`; on return from a mission, copies the awarded symbol into the placement window | mission +0x12, variable 0x80 | partly |
 | `0803197C` | main state machine (jump table `080319A0`); states 12/13 (`08033364`, `080333E4`) place Bervenia Palace and Ambervale and unlock their slots | save `0x2E58` | partly |
 | `08036330` | slot of a location | save `0x2CC0` | read |
 | `08036350`, `080363C0` | location sitting in a slot, 0 if none or locked | save `0x2CC0`, `0x2E58` | read |
-| `0803616C` | cursor over a slot: which one, and pull the cursor to it | `08391E40` | read |
-| `080366BC` | draws the place name banner (`080366E8` inside it) | `08391DE4`, `08391E02`, `08391A48` | partly |
-| `08036B18` | draws a marker over the current slot | `08391E40`, save `0x2E54` | partly |
 | `08043F64` | new game: current slot = 18 | save `0x2E54`, `0x1F69` | read |
 | `08043F90` | puts the party marker on the current slot | save `0x2E54` | partly |
 | `0804BB10` | neighbour of a slot along a given path | `08391E40` | read |
 | `0804BB5C`, `0804BBC0` | route between two slots: fewest paths, then shortest | `08391E40`, `083931B0`, save `0x2E58` | read |
 | `0804BD4C` | n-th point of a path, optionally from the far end | `083931B0` | read |
-| `080445DC`, `08044E44` | moves clan markers along routes (calls `0804BB5C`); stays put on odd days | 6-byte records, save `0x2E34` | read |
-| `08044B8C` | arriving on a location: chooses the battle entry | window +0xA4 | read |
+| `08037428` | cursor movement; while walking, puts the cursor at the followed figure + (6, 4) | | read (disassembly) |
+| `080445DC` | makes the figure of a marker record | save `0x2E34` | read |
+| `08044E44` | one clan's next step by behaviour; stays on odd days | 6-byte records | read |
+| `080447B4` (with `08044B8C` inside it) | walking task: routes, clan collisions, the day, then what waits at the slot | | read (fftadecomp Parked) |
+| `08045260`, `08044D90` | one frame of a figure's walk; its facing | `083931B0` | read |
+| `080D17C4` | what waits at a slot: clan, story mission, mission of the place | `08563A70`, mission +0x45 | read |
+| `080D1C94` | dispatch count-downs | missions | read |
+| `08031348`, `08038324`, `080314C8` | world map tiles, maps, palettes | `08951588`, `089542A0`, `08954B4C`, `08391960` | read |
+| `08035174`, `0804C044` | per frame: scroll, banner, icons; draws the 64 animated sprite entries | eight scripts | read |
+| `0804C524`, `0804C4D4`, `0804C598` | set a sprite entry (script, animation, place) | | read |
+| `0803701C`, `08036D44` | location icons; the party's and clans' figures | `08391CA4`, `08391878`, place records | read |
+| `0803687C`, `080366BC` | name banner under the cursor / over the party | `083AB42C`, `08391A48` | read |
+| `08035D00`, `08035CAC`, `08035BD4` | month picture, day number, funds digits | `083ACD68`, `0839195A` | read |
+| `08036B18`, `08036CA8` | Engage! popup; dust of a place put down | `083AD154`, `083AEC28` | read |
+| `0803616C` | cursor over a slot; cursor movement | `08391E40` | read |
+| `080360F8`, `08035E04` | next day, month; story stage | save `0x2FBA`, `0x2FBB` | read |
 | `080D2E60` | the daily step (clan ageing and spawning), after a path is walked | | partly |
 | `0803D290` | prints the selected place's name | units strings 717+n | read |
 | `0803D320` | menu list of placed locations | `0839191C`, save `0x2CC0` | read |
@@ -340,7 +356,6 @@ Decoded with `ffta/battle/battles.py`; `research/battles_consumers.py` lists rea
 | `08005318` | extract entries of an 'A7' archive | | read |
 | `080CB980` / `080CB99C` | item icon / its palette | `083C83FC`, `083C7FE8` | read |
 | `080CB9B0`, `080CB9CC` | UI icon set / its palette | `083D3D64`, `083D3D18` | read |
-| `08038324`, `080314C8` | world map graphics / palettes | `08391960` | partly |
 | `08137EC4` area | menu graphics | | partly |
 | `08135D6C` | title screen | `083A8C54` | partly |
 | `08136084` | title screen state machine: a switch on a state byte that runs the New Game / Saved Game / Color Mode menu | | partly |

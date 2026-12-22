@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""ffta/scene/clan.py: the clan of a new game and of a save, the pick of
+`select_unit`, and the starting clan edited in units.tsv.  With --boot both
+are set against the game's memory in the mGBA core.
+
+    python tests/roster_test.py [--boot]
+"""
+import csv
+import os
+import struct
+import subprocess
+import sys
+import tempfile
+
+import testlib as t
+from ffta import export_assets, savefile
+from ffta.battle import unitsheet
+from ffta.core import mgba
+from ffta.core.build import B, RomBuilder, allow_base
+from ffta.scene import assetdata, clan, preview, romdata, scriptasm
+
+STEPS = ('data tables', 'names', 'battle tables', 'units', 'engine data',
+         'editor data')
+# New Game's literal: the address of the record of encounter 28 - 27 records
+NEW_GAME_LITERAL, RECORD_1 = 0x08009858, 0x0854CD7C
+EWRAM = 0x21000                 # in an mGBA state
+FRAMES = 1600
+# actors placed in this order, `select_unit` argument -> the clan slot flagged.
+# Each was seen in the game (--boot)
+PICKS = (((8,), 255, 1), ((8, 2), 255, 0), ((8,), 254, 1), ((9,), 255, None),
+         ((9, 8), 255, None), ((8, 9), 255, 1), ((9, 8), 254, 1),
+         ((2,), 254, 0))
+
+
+def export(rom, folder):
+    for step in STEPS:
+        export_assets.export(rom, folder, only=step)
+    return assetdata.AssetData(folder)
+
+
+def told(found):
+    return [(m.slot, m.special, m.job, m.flags) for m in found.members]
+
+
+def pick(data, units, ident):
+    found = clan.new_game(data)
+    chosen = found.select(ident, [(u, 0) for u in units])
+    assert chosen is found.flagged()
+    return None if chosen is None else chosen.slot
+
+
+def edit_sheet(path, out):
+    """The third member made an archer, and a seventh, a copy of the sixth."""
+    with open(path, encoding='utf-8', newline='') as f:
+        reader = csv.DictReader(f, delimiter='\t')
+        columns, rows = reader.fieldnames, list(reader)
+    mine = [r for r in rows if r['encounter'] == str(clan.NEW_GAME)]
+    mine[2]['job'] = '33'
+    rows.insert(rows.index(mine[-1]) + 1, dict(mine[-1], unit=str(len(mine))))
+    with open(out, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, columns, delimiter='\t', lineterminator='\n')
+        w.writeheader()
+        w.writerows(rows)
+
+
+def started(image):
+    """[(kind, job)] of the units New Game reads in `image`."""
+    record = struct.unpack_from('<I', image, NEW_GAME_LITERAL - B)[0]
+    record += (clan.NEW_GAME - 1) * 0x28 - B
+    count, _, units = struct.unpack_from('<HHI', image, record)
+    return [(image[units - B + 0x30 * i], image[units - B + 0x30 * i + 1])
+            for i in range(count)]
+
+
+def run(path):
+    """The game's memory from 0x02000000, `FRAMES` into a new game."""
+    out = path + '.ram'
+    subprocess.run([sys.executable, __file__, '--ram', path, out],
+                   check=True, cwd=t.ROOT)
+    with open(out, 'rb') as f:
+        return f.read()
+
+
+def dump_ram(path, out):
+    core = mgba.Core(mgba.CORE, path)
+    for frame in range(1, FRAMES + 1):
+        core.keys = mgba.demo_keys(frame) if frame < 780 else 0x3FF
+        core.want = frame == FRAMES
+        core.lib.retro_run()
+    with open(out, 'wb') as f:
+        f.write(core.state()[EWRAM:EWRAM + 0x8000])
+
+
+def scene(rom, data, units, ident):
+    """An image whose New Game places `units` and runs `select_unit`."""
+    lines = ['set_flag 1408 1', 'set_flag 2 1',
+             'set_battle %d' % preview.battle_for(data, 1), 'setmap scene',
+             'maptype 1']
+    lines += ['place %d %d/5 0 0/2 0' % (u, 4 + 2 * k)
+              for k, u in enumerate(units)]
+    lines += ['brightness 19 60 100', 'wait 60', 'select_unit %d 3' % ident]
+    lines += ['wait 250'] * 8
+    body = scriptasm.loads('\n'.join(lines), data.lens)
+    old = preview.setup, preview.script_bytes
+    preview.setup = lambda *a: []
+    preview.script_bytes = lambda *a: body
+    try:
+        return preview.image_of(rom, 1)
+    finally:
+        preview.setup, preview.script_bytes = old
+
+
+def image_file(name, image):
+    path = t.work('roster', name + '.gba')
+    with open(path, 'wb') as f:
+        f.write(image)
+    return path
+
+
+def main():
+    rom = t.rom()
+    boot = '--boot' in sys.argv
+    with tempfile.TemporaryDirectory() as temp:
+        folder = os.path.join(temp, 'assets')
+        data = export(rom, folder)
+        new = clan.new_game(data)
+        t.check('the starting clan: Marche, Montblanc and four others',
+                told(new) == [(0, 2, 2, 0), (1, 8, 42, 0), (2, 1, 2, 0),
+                              (3, 1, 17, 0), (4, 1, 20, 0), (5, 1, 33, 0)]
+                and [m.name for m in new.members[:2]]
+                == ['Marche', 'Montblanc'], told(new))
+        looks = [clan.sprite(data, m) for m in new.members]
+        t.check('the files and the ROM give the same clan and sprites',
+                told(clan.new_game(romdata.RomData(rom))) == told(new)
+                and [clan.sprite(romdata.RomData(rom), m)
+                     for m in new.members] == looks)
+        for units, ident, slot in PICKS:
+            t.check('select_unit %d with %s on the map: slot %s'
+                    % (ident, units, slot), pick(data, units, ident) == slot)
+        other = clan.new_game(data)
+        t.check('an enemy is passed over',
+                other.select(255, [(9, clan.ENEMY), (8, 0)]).special == 8)
+
+        # ---- write back
+        sheet = os.path.join(folder, 'units', 'units.tsv')
+        b = RomBuilder(rom)
+        unitsheet.apply(b, sheet)
+        t.check('an unedited units.tsv changes nothing', b.result() == rom)
+        edited = os.path.join(temp, 'units.tsv')
+        edit_sheet(sheet, edited)
+        built = {}
+        for name in ('in place', 'table moved'):
+            b = RomBuilder(rom)
+            if name == 'table moved':       # as a new battle does
+                b.relocate_table('encounters', wipe=True)
+            unitsheet.apply(b, edited)
+            built[name] = b.result()
+            found = started(built[name])
+            t.check('%s: New Game reads the edited list' % name,
+                    len(found) == 7 and found[2] == (1, 33)
+                    and found[6] == found[5], found)
+        allow_base(built['in place'])
+        again = export(built['in place'], os.path.join(temp, 'again'))
+        changed = clan.new_game(again)
+        t.check('the edit reads back from the files',
+                [m.job for m in changed.members] == [2, 42, 33, 17, 20, 33, 33])
+
+        if boot:
+            save = savefile.newgame(rom, mgba.RUNNER, 3000)
+            saved = clan.from_save(data, save)
+            t.check('a save of a new game holds that clan',
+                    told(saved) == told(new) and saved.name == 'Nutsy'
+                    and all(m.name for m in saved.members), told(saved))
+            ram = run(image_file('edited', built['table moved']))
+            t.check('the game starts with the edited clan',
+                    [(m.special, m.job) for m in
+                     clan.from_ram(data, ram).members]
+                    == [(m.special, m.job) for m in changed.members])
+            base = romdata.RomData(rom)
+            for n, (units, ident, slot) in enumerate(PICKS):
+                ram = run(image_file('pick%d' % n,
+                                     scene(rom, base, units, ident)))
+                flagged = [m.slot for m in clan.from_ram(data, ram).members
+                           if m.flags & clan.SELECTED]
+                t.check('game: select_unit %d with %s' % (ident, units),
+                        flagged == ([] if slot is None else [slot]), flagged)
+    t.finish()
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['--ram']:
+        dump_ram(sys.argv[2], sys.argv[3])
+    else:
+        main()

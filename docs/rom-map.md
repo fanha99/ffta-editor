@@ -24,28 +24,28 @@ Bản ghi dữ liệu giữ một chỉ mục vào bảng chuỗi. Script giữ 
 
 ## Còn bao nhiêu chưa biết
 
-Đo ngày 22/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM và các gói nén chỉ tìm được qua con trỏ cũng đã tính. Cột “Trống ngay trước” của bảng địa chỉ cũng tính lại từ cùng lần đo.
+Đo ngày 23/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 58,3%**: 9.774.861 byte trong 16.777.216.
+- **Đã biết: 58,8%**: 9.861.500 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
-- **Chưa biết: 5,7%**: khoảng 0,91 MB, rải thành nhiều đoạn.
+- **Chưa biết: 5,2%**: khoảng 0,87 MB, rải thành nhiều đoạn.
 
 | Đoạn chưa tính được | Byte | 0x00/0xFF | Ghi chú |
 |---|---|---|---|
-| `0x084EF394–0x0851B88C` | 181.496 | 37% | sau 27 bank text; chưa rõ |
 | `0x089F830E–0x08A1926C` | 135.006 | 12% | trong kho hội thoại; có thể là tin không nén mà script không đếm (chưa kiểm) |
+| `0x08506E7E–0x0851B88C` | 84.494 | 40% | sau 27 bank text; chưa rõ |
 | `0x08985078–0x089951A0` | 65.832 | 33% | giữa đồ họa đoạn mở đầu |
-| `0x088EBF6A–0x088F6CFC` | 44.434 | 29% | sau bản ghi khung sprite |
-| `0x0894844F–0x0894EAE0` | 26.257 | 41% | giữa phép và bảng mảnh giao diện |
 | `0x0841C620–0x08422C04` | 26.084 | 42% | sau ba bộ bảng màu unit; chưa rõ |
-| `0x0899A39C–0x0899F31C` | 20.352 | 80% | phần lớn trống |
+| `0x083AFFFD–0x083B4214` | 16.919 | 2% | chưa rõ |
+| `0x088EF09C–0x088F321E` | 16.770 | 28% | sau bản ghi khung sprite |
 | `0x089F21BA–0x089F5D36` | 15.228 | 17% | trong kho hội thoại |
 | `0x0880441C–0x08807B1C` | 14.080 | 75% | trong vùng tile sprite |
+| `0x085039BE–0x08506C58` | 12.954 | 34% | sau 27 bank text; chưa rõ |
+| `0x08500234–0x085031D0` | 12.188 | 36% | sau 27 bank text; chưa rõ |
 | `0x089F5DB0–0x089F82CA` | 9.498 | 5% | trong kho hội thoại |
+| `0x0894B126–0x0894CF34` | 7.694 | 45% | giữa phép và bảng mảnh giao diện |
+| `0x0899AD00–0x0899C91C` | 7.196 | 86% | phần lớn trống |
 | `0x08431A59–0x08433330` | 6.359 | 0% | gần như một màu tô phẳng khi vẽ thành tile; chưa rõ |
-| `0x0894EFDC–0x08950000` | 4.132 | 51% | chưa rõ |
-| `0x0869A930–0x0869B89C` | 3.948 | 31% | chưa rõ |
-| `0x083A5150–0x083A6068` | 3.864 | 10% | chưa rõ |
 
 Giữa `0x08397218` và `0x08424F4C` có 30 gói nén ('A7' và kiểu nén riêng của game, 84 KB) được con trỏ trỏ tới nhưng chưa rõ chỗ nào dùng.
 
@@ -90,8 +90,11 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Âm thanh | Bảng player | `0x0814BB24` | `0x0814BB48` | 0 |  |  | audio.md |
 | Âm thanh | Bài hát | `0x0814BB48` | `0x0814CF48` | 0 | 640 × 8 | id bài trong script | audio.md |
 | Đồ họa | Sprite đơn vị (con trỏ hành động) | `0x08390E44` | `0x08391224` | 1.040 (91% là 0x00/0xFF) | 248 bộ | job +7, unit đặc biệt +4; tile 0x0869B89C, khung 0x08852E7C, màu 0x08419D60 | graphics.md |
+| Thế giới | Danh sách mảnh bảng tên, bảng màu và vị trí ảnh tháng, tên địa điểm | `0x0839191C` | `0x08391E40` |  | rải trong khối này | main routine của world map | game-data.md |
 | Thế giới | Bản đồ thế giới (bảng địa điểm) | `0x08391E40` | `0x08392098` | 2 (100% là 0x00/0xFF) | 20 × 30 | còn nhiều bảng khác theo ô và địa điểm | game-data.md |
 | Kỹ năng | Bảng hàm của phép | `0x083947D8` | `0x08395398` | 1.756 (43% là 0x00/0xFF) | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
+| Thế giới | Ảnh tên địa điểm (A7) | `0x083AB42C` | ? |  | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
+| Thế giới | Ảnh tên tháng (A7) | `0x083ACD68` | ? |  | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
 | Đồ họa | Chân dung | `0x083E105C` | ? | 926 (6% là 0x00/0xFF) | 103 | unit đặc biệt +0xB | graphics.md |
 | Đồ họa | Bảng màu riêng của unit đặc biệt (3 bộ) | `0x0841A560` | `0x0841C620` | 192 (84% là 0x00/0xFF) | 3 × 87 × 32 byte | unit đặc biệt +8 | graphics.md |
 | Bản đồ | Màu trời (32 dải, 160 dòng) | `0x08425104` | `0x08427A04` | 440 (37% là 0x00/0xFF) | 32 × 326 byte | bản ghi bản đồ +0x54 (ngày), +0x55 (đêm) | maps.md |
@@ -126,6 +129,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Text | Chuỗi tên ngẫu nhiên | `0x085680DC` | `0x08568C30` | 0 | 725 |  | text.md |
 | Text | Chuỗi khác (3) | `0x08569034` | `0x08569104` | 0 | 52 |  | text.md |
 | Bản đồ | Bản đồ | `0x08569104` | `0x0856C8B4` | 0 | 162 × 0x58 | encounter +2 (đánh số từ 1) | maps.md |
+| Thế giới | Bảng hoạt ảnh sprite bản đồ và bảng màu của chúng | `0x08950F4C` | `0x089555B8` |  | icon địa điểm, người đi, nút, lông vũ | walking task | graphics.md |
 | Cốt truyện | Script cutscene | `0x089A5D54` | ? | 92 (75% là 0x00/0xFF) | 62 nhóm | thư mục event | scripts.md |
 | Text | Hội thoại cốt truyện | `0x089C1484` | ? | 0 | 63 bank | script: id tin nhắn; bank từ thư mục event | text.md |
 | Cốt truyện | Thư mục event | `0x08A19970` | ? | 528 (5% là 0x00/0xFF) | 4 B mỗi dòng | mục trận đấu +1; chứa group, script, bank | scripts.md |

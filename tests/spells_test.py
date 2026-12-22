@@ -52,6 +52,9 @@ def exported(rom):
     """Every animation from engine/play is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
     playdata.export(rom, d)
+    size = os.path.getsize(os.path.join(d, 'play.bin'))
+    # an open slice (rom[a:][:4]) once put most of the ROM in it
+    t.check('engine/play.bin holds only what is read', size < 0x600000, size)
     image = playdata.image(d)
     ground = [[(32, 40, 56)] * 240] * 160
 
@@ -66,7 +69,13 @@ def exported(rom):
         return (played.sounds(), played.parts(),
                 [played.compose(f, ground) for f in played.frames()])
 
-    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
+    def cast(source, animation):
+        played = players.before(source, animation)
+        return played and (played.sounds(),
+                           [played.compose(f, ground) for f in played.frames()])
+
+    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)
+             or cast(rom, a) != cast(image, a)]
     t.check('the casting effects play the same from engine/play',
             all(drawn_casting(rom, k) == drawn_casting(image, k)
                 for k in casting.KINDS))
@@ -226,6 +235,8 @@ def playing(rom):
     lengths.update({11: 86, 104: 86})                       # Dispel, Holy Sign
     lengths.update({81: 114, 134: 114, 112: 176, 174: 176})  # Sensor's
     lengths.update({83: 115, 175: 115})                     # Greased, Faster
+    lengths.update({151: 110, 180: 138, 225: 83, 226: 103, 230: 120,
+                    253: 91, 257: 96})                      # plain
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)

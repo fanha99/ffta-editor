@@ -12,7 +12,7 @@ import struct
 from contextlib import contextmanager
 
 from ffta.core.build import B
-from ffta.gfx.spells import PLAYABLE, assets, casting, effect
+from ffta.gfx.spells import PLAYABLE, assets, before, casting, effect
 from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
@@ -66,6 +66,10 @@ def _spells(rom):
         played.frames()
         played.parts()
         played.sounds()
+        cast = before(rom, animation)
+        if cast:
+            cast.frames()
+            cast.sounds()
     for kind in casting.KINDS:
         played = casting.Casting(rom, kind)
         played.frames()

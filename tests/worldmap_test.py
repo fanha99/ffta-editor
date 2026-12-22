@@ -8,7 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-jobs = [('worldmap_data_check.py', t.ROM, t.work('d3', 'check', 'x')[:-2])]
+jobs = [('worldmap_data_check.py', t.ROM, t.work('d3', 'check', 'x')[:-2]),
+        ('worldmap_pics_check.py', t.ROM, t.work('d3', 'pics', 'x')[:-2]),
+        ('worldmap_view_check.py', t.ROM, t.work('d3', 'view', 'x')[:-2])]
 if '--boot' in sys.argv:
     jobs.append(('worldmap_data_boot.py', t.ROM, t.RECOMP))
 

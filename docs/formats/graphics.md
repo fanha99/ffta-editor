@@ -244,6 +244,55 @@ Limits: `title/obj_logo_letters` is 0x2C00 bytes and cannot grow into the next
 block. Raw blocks overlap at `0x089569F8`, `0x08960EC0`, `0x08964838`; import
 refuses to edit a shared byte.
 
+### World map words
+
+Place names and month names are pictures, in `A7` blocks of 64-byte entries
+(two tiles). `world/banners/NN.png` and `world/months/N.png`
+(`ffta/gamedata/worldpics.py`), written back by `worldmap.py apply`; a changed
+block is moved to free space. Booted after an edit (a name, a month:
+every pixel as drawn from the edited files).
+
+| what | where |
+|---|---|
+| place names | `0x083AB42C`, 225 entries; location n has `u8[0x08391DE4+n-1]+5` of them from `u16[0x08391E02+2(n-1)]/2` |
+| their layout | piece list `u32[0x08391A48+4(w-5)]`, w = 5..9 tiles (40..72 x 16); OBJ palette row 0; OBJ tile 0x4C |
+| month names | `0x083ACD68`, 6 entries a month from `u8[0x0839195A+m-1]/2`; piece list `0x083919B0` (48 x 16, palette row 4) |
+| day number | two font glyphs (`func_08035CAC`), piece list `0x083919BE` |
+| funds digits | tiles 0xA9..0xB2 of the panel tiles, blank 0xB3 (`func_08035BD4`) |
+
+The sprites' animation scripts (u32 offsets, each u16 count and
+(u16 picture, u16 frames)) are `world/anims.tsv`: location icons `0x08950F4C`,
+feathers `0x089511A4`, buttons `0x089511F8`, figures `0x08951220` (party),
+`0x089512E0` (red), `0x089513A0` (blue), Engage! `0x08951460`, dust
+`0x08951550`.
+
+### World map screen
+
+At rest (walking screen), back to front; `ffta/gamedata/worldview.py` draws it
+from the exported files.
+
+| what | where |
+|---|---|
+| parchment, island | BG0, BG1 (`screens/worldmap/`), both scrolled by the map scroll; island over parchment 13/8 |
+| funds and date panels | BG3, windows of 10x3 at tile (0,17) and 11x2 at (19,18); `world/hud.tsv` + 132 / 149; char block 2 holds `frame_tiles` at tile 0, `banner_tiles` at 82 |
+| funds | tiles 0xA9+digit (blank 0xB3), palette 13, 8 cells ending at tile (8,18) |
+| month, day | OBJ at (156,145), (224,145); month tiles 94, day tiles 110 |
+| day digits | font glyphs 0x118+d (`world/digits.png`); one digit: the leading "0" is cleared and the block moved up a line |
+| cursor | `feathers` at (cursor x, cursor y - scroll) |
+| places | `location_icons` animation kind+1 (+8 greyed, +16 red) at (slot x, slot y - scroll + 17) |
+| figures | `walker_*` animation = facing (0 at rest) at (x + 8, y - scroll + 11), priority 2 at rest |
+| name banner | tiles 76; x = slot x - (4w + 12), w = width - 5, kept on screen; y = slot y + 10 - scroll, at most 144 |
+| L Law, R Info | `buttons` picture 0 at (4,24), (212,24), OBJ tiles +64, +70 |
+| OAM order | cursor, month, day, banner, buttons, figures, places |
+| colours | BG palettes as in ROM; OBJ one fade step short (value x 31 / 32): the fade copies only BG's last step (`func_08035174`) |
+
+The piece lists of all sprites are `world/pieces.tsv`
+(`x,y,WxH,tile[,pN][,h][,v][,priN]`; a longer list moves to free space), the
+palettes of the three COLOR MODEs (table `0x08391960`) `world/palettes.tsv`,
+the digit widths `world/digits.tsv`.  Booted with a name, month, digits, a
+palette row and a longer piece list edited: every pixel as drawn from the
+edited files.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32
@@ -293,5 +342,5 @@ readers; `python -m ffta.gfx.banks` draws them.
 - Unknown: tiles of banks `0x0894EB4C` and `0x0894EB58` (no pointer to them);
   the tilemaps at `0x0894F7DC`..`0x0894FFC4`.
 
-`python research/rom_map.py` lists the ROM's unaccounted stretches: 56.9% of
-bytes are accounted for, 36.1% are padding, 7.0% are not (2026-12-22).
+`python research/rom_map.py` lists the ROM's unaccounted stretches: 58.8% of
+bytes are accounted for, 36.1% are padding, 5.2% are not (2026-12-23).
