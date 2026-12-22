@@ -185,6 +185,15 @@ block is drawn with is decided by code.
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
+| `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
+| `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
+| `morph.py` | 199..207 the Morpher's morphs | `0x08100E58`, `0x080E3788` |
+| `gadgeteer.py` | 239..246 the Gadgeteer's skills | `0x08105930`, `0x08105684`, `0x0810578C` |
+| `subdue.py` | 87 Subdue, 92 Drop Weapon, 181 Hunting | `0x080F4614` |
+| `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
+| `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
+| `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
+| `sensor.py` | 81 Sensor, 134 Blitz | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -213,12 +222,25 @@ routine are not played.
 - Raise's light falls from screen y 62 to 86 over 119 frames; its glow is a
   10x10 box on BG3 in palette row 7, which the compare does not check (seen by
   eye). Its circling objects start 49 frames after the glow.
+- The potions' tables are by animation - 247: sequence `0x0839FEBC`, first
+  particle object `0x0839FF14`, three more `0x0839FFF8` after the u8 frames of
+  `0x083A0004`, two sound events at `0x083A0064`.
+- The veils' tables are by animation - 146: sequence `0x0839DA88` (4, 3, 3,
+  3, 4 entries), particle objects `0x0839DB7C` (u8 count `0x0839DB90`), BG2
+  model `0x0839DC18`, its tile base `0x0839D8C8`, blend `0x0839DC2C`, song
+  `0x0839DC40`.
+- The morphs' tables are by animation - 199, two of each: facing 0 or 3 /
+  1 or 2 - sequence `0x0839639C` / `0x083963C0`, BG2 model `0x083963F8` /
+  `0x0839641C`, tile base `0x08396440` / `0x08396452`; facings 2 and 3 are
+  mirrored. Blend `0x0894DE6C`, palette script `0x0894CF34`, song event
+  `0x0839646C`. The player draws facing 1.
 - Steal's routine also has ids 168 and 263: six particle objects and a task
   (`0x080FEBDC`) given the positions of both units; not played.
 - The breaks' objects are started one by one (`0x080D5E80`), in the particle
-  resource format, not from a 24-byte table. Their two arcs are 8 pixels below
-  the target in mGBA although the code takes 16 from their y, and on their last
-  frame they swap places in OAM; both are copied from what is seen.
+  resource format, not from a 24-byte table. Their x, y, z are the map's (y is
+  height; screen y = (x + z) / 4 - y / 2, `0x0801C984`), so the arcs' y - 16 is
+  8 pixels down. On their last frame the arcs swap places in OAM: seen in mGBA,
+  cause in the sprite list (`0x080105C4`) not found.
 - Drain (`0x080E6E10`) is not played: it needs both units, and the screen
   scrolls from the target to the caster while its objects fly.
 - Esuna's box is on the screen before it is placed, in colours all black; its
@@ -229,12 +251,41 @@ routine are not played.
   Blind's scripts stop a frame after the burst; Aero's burst and palette
   rotation run as long as its blend.
 - Palette operations played: 0 (to listed colours; untimed: set after the
-  wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 10 (rotate {u8
-  turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+  wait), 1 (to each colour's grey, (30r+59g+11b)/100), 4, 7 timed ({u16
+  colour, u8 much, u8 own}: each channel colour*own/16 + other*much/16),
+  10 (rotate {u8 turns, u8 up}), 11 (rotate, listed colours coming in), 12, 13.
+- Hunting's third object and second song show for a target with a flag
+  (`0x080A8858`, selector 3); the player draws them, and
+  `research/fire_capture.py` patches that test to capture them.
+- The status shots' tables are by animation - 234: BG2 rows 6..8 `0x0839FA64`,
+  three palette scripts `0x0839FA78`, one particle object `0x0839FA50`. The
+  object and its song start only when the status takes (`0x080DD670`); the
+  player draws them, `research/fire_capture.py` patches the test.
+- Mog Guard and Shield tables by variant (ability 0x85 takes the second):
+  loader `0x0839CC74` (count `0x0839CC7C`), picture place `0x0839CC80`, two
+  sound events at `0x0839CC88`; script `0x0894A6E8`, blend `0x0894D9F4`.
+- Dispel and Holy Sign: the ring is BG3 (screen `0x06005000`) inside one window
+  object (`0x08396D70`); variant 1 (Holy Sign) takes script `0x0894A410` in
+  place of `0x089494E0` and object colours `0x088EA2D4`. A rotation script
+  (`0x08949528`) turns the colours another script is fading.
+- Sensor's routine also has 112 Mog Peek and 174 Take Aim: after 71 frames
+  and the attacker's pose (`0x080DDF68`) its child `0x080F378C` adds one object
+  (`0x0839ACB8`) and sound `0x0839AD08`; not played.
+- A particle piece's tile number is added to the object's tile and palette row
+  (a cell may carry the next row in it).
+- Gadgeteer tables by animation - 239: the picture's tiles and map two loader
+  entries each at `0x0839FC08`, its colours `0x0839FD64` (BG row 6), script
+  `0x0839FD8C`, map `0x0839FDAC`; the sparkles' colour row `0x0839FD84` of
+  `0x088E9C70` (skill 6: `0x088EA81C`). Three particle objects at the caster
+  (`0x0839FCC8`), two on each target (`0x0839FD10`), 40 frames apart. The coin
+  is sprite `0x084FE428`, sequence 3..6 by the gadget and the unit; 3 more for
+  values ending 3, 5, 7 (routine phase `0x103`); the player shows 4. The
+  picture scrolls (-1, -1/2) a frame and BG2HOFS of line y gets sine(8y)>>7.
 - A turn during a fade moves each colour with its share of the fade (Stop).
   Ops 0 and 1 work their steps out from the buffer as they start.
-- A loader tile block (kind 3) of 4 bits is copied as it is; only shallower
-  ones have the block's value added.
+- A loader tile block (kind 3) whose header lacks flag 1 is copied as it is,
+  except a 1-bit one, whose value names the colour (`0x080D6F64`,
+  `0x080D6FBC` take no value).
 - Meteor (`0x080EFD50`) and Judge (`0x080E5978`) are not played: they rotate
   or scale a background, which the player does not do.
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is

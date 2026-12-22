@@ -46,6 +46,18 @@ def seen_objects(objects):
     return [o for o in objects if on(o)]
 
 
+# where the target shows from (120, 96) in the captured battle, for routines
+# that draw the caster there first: the battle's camera moves in between
+TARGETS = {a: ((16, -8),) for a in range(239, 247)}
+
+
+def cast(rom, animation, **kwargs):
+    spell = effect(rom, animation, **kwargs)
+    if animation in TARGETS:
+        spell.targets = TARGETS[animation]
+    return spell
+
+
 def screen(data):
     return [[tuple(data[(y * 240 + x) * 3:][:3]) for x in range(240)]
             for y in range(160)]
@@ -131,7 +143,7 @@ def main(argv):
                                        (control >> 8 & 31) * 0x800))
 
     # frame 0 of the player is the one before the first cell of the burst
-    player = effect(rom, animation)
+    player = cast(rom, animation)
     probe = player.frames()
     if any(f.windows for f in probe):
         return windows(animation, rom, frames, out)
@@ -163,7 +175,7 @@ def main(argv):
                  and seen_map(bg_map(n), probe[first].scroll)
                  == seen_map(probe[first].bg_map, probe[first].scroll)) - first
     palette = struct.unpack_from('<512H', frames[start - 1]['pram'])
-    spell = effect(rom, animation, palette=list(palette[:256]))
+    spell = cast(rom, animation, palette=list(palette[:256]))
     mine = spell.frames()
     bad = {}
 

@@ -96,8 +96,13 @@ class Painter:
         palette = np.array(frame.bg_palette, np.int32)
         under, has = np.zeros_like(screen), np.zeros(screen.shape, bool)
         for entries, (hofs, vofs), inside, tall in layers:
+            cols = _COLS + hofs
+            if frame.wave and entries is frame.bg_map:
+                cols = cols + np.array(frame.wave)[:, None]
+            else:
+                cols = cols[None, :]
             numbers = self._map(entries)[
-                np.ix_((_ROWS // tall + vofs) % 256, (_COLS + hofs) % 256)]
+                (_ROWS[:, None] // tall + vofs) % 256, cols % 256]
             sel = numbers != 0
             if inside is not None:
                 sel &= inside.reshape(160, 240)

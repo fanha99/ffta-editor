@@ -36,11 +36,20 @@ PLAYERS = (0x0200F2A0, 0x0200F2E0, 0x0200F320)
 IO, PRAM, OAM, VRAM, WRAM = 0x400, 0x800, 0xC00, 0x1000, 0x21000
 
 
+# halfwords changed in the captured ROM, to take a branch this battle's unit
+# does not: Hunting's third object needs a flag of the target (0x080A8858),
+# the status shots' particles that the status takes (0x080DD670)
+PATCHES = {181: {0x080F47DE: 0x46C0},
+           **{a: {0x081055D6: 0x46C0} for a in range(234, 239)}}
+
+
 def image(animation):
     spec = {'battles': nb.SPEC['battles'][:1]}
     out = bytearray(newbattle.build(t.rom(), spec)[0].result())
     struct.pack_into('<H', out, 0x0855187C - B + 0x1C
                      * spells_test.POTION_ABILITY + 0x14, animation)
+    for address, value in PATCHES.get(animation, {}).items():
+        struct.pack_into('<H', out, address - B, value)
     return bytes(out)
 
 

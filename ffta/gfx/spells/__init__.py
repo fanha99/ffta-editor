@@ -26,6 +26,15 @@ sleep     Sleep
 beastmaster  the Beastmaster's skills
 steal     the Thief's Steal skills
 breaks    Powerbreak and the other breaks
+potion    Potion, Hi-Potion, X-Potion
+veils     the five Veils
+morph     the Morpher's morphs
+gadgeteer  the Gadgeteer's skills
+subdue  Subdue, Drop Weapon, Hunting
+confushot  Confushot to Stopshot
+mogguard  Mog Guard, Mog Shield
+dispel    Dispel, Holy Sign
+sensor    Sensor, Blitz
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -53,7 +62,16 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('beastmaster', 'Beastmaster') for a in range(186, 199)},
           **{a: ('steal', 'Steal') for a in range(160, 168)},
           **{a: ('breaks', 'Breaks')
-             for a in (75, 76, 77, 78, 120, 138, 142, 289)}}
+             for a in (75, 76, 77, 78, 120, 138, 142, 289)},
+          **{a: ('potion', 'Potion') for a in range(247, 250)},
+          **{a: ('veils', 'Veil') for a in range(146, 151)},
+          **{a: ('morph', 'Morph') for a in range(199, 208)},
+          **{a: ('gadgeteer', 'Gadgeteer') for a in range(239, 247)},
+          **{a: ('subdue', 'Subdue') for a in (87, 92, 181)},
+          **{a: ('confushot', 'Confushot') for a in range(234, 239)},
+          **{a: ('mogguard', 'MogGuard') for a in (130, 133)},
+          **{a: ('dispel', 'Dispel') for a in (11, 104)},
+          **{a: ('sensor', 'Sensor') for a in (81, 134)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

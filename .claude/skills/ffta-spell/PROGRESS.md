@@ -15,25 +15,69 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 75..78, 120, 138, 142, 289 breaks (8 abilities) | `spells/breaks.py` | capture + compare of 75, 76, 120, 138, 289: tiles and every frame same; `compare.png` looked at |
 | 160..167 Steal (8 abilities) | `spells/steal.py` | capture + compare of 160, 165, 166, 167: tiles and every frame same; `compare.png` looked at |
 | 186..198 Beastmaster skills (13 abilities) | `spells/beastmaster.py`, `Sparks` in `spell.py` | `fire_capture.py 186` + `fire_compare.py 186`: tiles and all 34 frames same; `compare.png` looked at; `tests/test.py spells` |
+| 247..249 potions (3 abilities) | `spells/potion.py` | capture + compare of 247, 248, 249: tiles and every frame same; `compare.png` of 247 looked at; `tests/test.py spells` |
+| 146..150 Veils (5 abilities) | `spells/veils.py` | capture + compare of all five: tiles and every frame same; `compare.png` of 146 looked at; `tests/test.py spells` |
+| 239..246 Gadgeteer (8 abilities) | `spells/gadgeteer.py` | capture + compare of all eight: tiles and every frame same (437); line wave checked by pixels on 239 (439 of 38400 differ with it, the units; 3500..5000 without); `compare.png` of 239 looked at; `tests/test.py spells`. One target, coin sequence 4 |
+| 87, 92, 181 Subdue, Drop Weapon, Hunting (3 abilities) | `spells/subdue.py` | capture + compare of all three: tiles and every frame same (181 with its unit test patched out, `PATCHES` of `fire_capture.py`); `compare.png` of 181 looked at |
+| 234..238 status shots, Confushot to Stopshot (5 abilities) | `spells/confushot.py` | capture + compare of all five with the "status takes" test patched: tiles and every frame same; BG rows 6..8 checked on 234 and 237; `compare.png` of 234 looked at; `tests/test.py spells` |
+| 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
+| 130, 133 Mog Guard, Mog Shield (2 abilities) | `spells/mogguard.py` | capture + compare of both: tiles and all 138 frames same; `compare.png` of 130 looked at |
+| 11, 104 Dispel, Holy Sign (2 abilities) | `spells/dispel.py` | capture + compare of both: tiles, BG2, BG3 window, objects, palettes same on all 86 frames; `compare.png` of 104 looked at |
+| 81, 134 Sensor, Blitz (2 abilities) | `spells/sensor.py` | capture + compare of both: tiles and all 114 frames same; `compare.png` of 81 looked at. `load_sequence` now adds a block's value to 1-bit blocks only (2-bit ones are copied: `0x080D6F64`) |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
 `0x0894BDF8`; the song is not compared.
 
+## No decomp C
+
+Routines these animations rest on that have no file in `vendor/fftadecomp/src`
+(checked by file name).
+
+| Address | What it does | Read instead | Verified |
+|---|---|---|---|
+| `0x080D791C` | loads one 12-byte loader entry (tiles, palettes, map) | ROM data and assembly (earlier rounds) | every capture's tiles |
+| `0x080E03F8` | starts the loader task for n entries of a sequence | its callers' C; not read itself | captures' tiles |
+| `0x080FEBDC` | task of Steal 168, 263: throws an object between the two units (not ported) | assembly | read only |
+
+Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
+`0x080D8E00`, `0x080D4224` and `0x08147830` for palette operation 7; Subdue: `0x080F4614`, `0x080A8858`;
+status shots: `0x0810533C`; Mog shields: `0x080FB35C`; Dispel: `0x080E4CF4`, `0x080E4B40`; Sensor: `0x080F38C4`, `0x080F378C`) has C.
+Read as assembly for the tile loader: `0x080D758C`, `0x080D7674`, `0x080D7080`,
+`0x080D6F64` (no C read; checked by the captures' tiles).
+
+Wrong C (differs from the game): none found.
+
 ## Not drawn, or left out
 
+- Mog Peek 112 and Take Aim 174 (Sensor's routine) and the other routines that
+  wait on the attacker's pose (`0x080DDF68`): the pose's length is the unit's.
 - Steal ids 168 and 263: six particle objects and a child task `0x080FEBDC`
   (no C in vendor; disassemble) with both units' positions.
 - Unit movement, poses, flashes, hit effects; sound is not compared.
 
 ## In progress / next
 
-Nothing half done.
+Nothing half done. `Frame.wave` is a background's offset per screen line.
+`song_pcm` now plays ties and tracks that name no voice.
 
-Next by number of abilities: Morpher morphs 199..207 (9, `0x08100E58` to
-`0x080E3788`: a loaded picture moved 32 px in 120 frames, kinds 0 and 3 one
-set of tables, others a second); summons 66..73 (8, `0x080F082C`, large);
-Gadgeteer 239..246 (8, `0x08105930`, child tasks); Ultima (6, `0x08115D74`);
-veils 146..150 (5, `0x080FE594`: particles of the 24-byte format plus a
-picture through `0x080D4B64`); potions 247..249 (3, `0x08105D40`: particles and
-sound only, fits `Sparks`).
+Looked at, not started: Steal 168/263 need both units' places (their task
+`0x080FEBDC` throws an object by `0x080D62CC`), which the player does not take.
+Summons: `0x080F082C` calls per-summon tasks (`0x080F1184`, `0x080F1DEC`,
+`0x080F2E40`, `0x080F11A8`, `0x080F11CC`), each a port of its own. Ultima's
+dome is task `0x081160E4` on the target's sprite; not read. New rule: where the C of vendor differs from the game, read
+the recompiled C (`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the
+assembly, do not copy a number from mGBA.
+
+Next by number of abilities: summons 66..73 (8, `0x080F082C`, large);
+Ultima (6, `0x08115D74`); Steal 168, 263.
+
+Ultima, from reading its C only: caster-side pose and `0x080D6098` objects
+`0x083A3DC0` (song `0x083A3E04`, wait 24), then child `0x08115B6C` (with song
+`0x083A3DF4`), when it sets `done` child `0x08115CE4`, then objects
+`0x083A3DA8`; ids `0x13B` and `0x187` are variants.
+
+`spells/breaks.py`: the arcs' 8 pixels are explained (world height -16). Their
+swap of OAM order on the last frame is still copied from mGBA: objects are sorted
+on insert by x + z, then priority (`0x080105C4`, `0x08011058`), nothing found
+that reorders them.
