@@ -21,9 +21,9 @@ import subprocess
 import sys
 
 
+from ffta import export_assets
 from ffta.core.ffta_lzss import decompress
 from ffta.core.lz77 import lz77
-from ffta.core.png import write_png
 from ffta.field.terrain import grid_of
 from ffta.field.bglayer import layer_buffer
 from ffta.strings.text import decode as decode_text, pointer_table
@@ -78,7 +78,7 @@ def main(rom_path):
         return 1
     print("    ok matches the pinned baseline")
 
-    for d in ('terrain', 'tiles', 'palettes', 'blobs', 'maps', 'text'):
+    for d in ('terrain', 'palettes', 'blobs', 'text'):
         os.makedirs(f'assets/{d}', exist_ok=True)
 
     stage(2, "terrain grids  (terrain_offset -> LZ77 -> scatter -> 16x16 cells)")
@@ -114,19 +114,6 @@ def main(rom_path):
         json.dump({'map': i, 'palettes': len(colors) // 16,
                    'colors': [list(c) for c in colors]},
                   open(f'assets/palettes/map{i:03d}.json', 'w'))
-        # the tileset as a picture: 32 tiles across, in the first 16 colours
-        nt, cols = len(tiles) // 32, 32
-        W, H = cols * 8, ((nt + cols - 1) // cols) * 8
-        canvas = [[0] * (W * 3) for _ in range(H)]
-        for t in range(nt):
-            tx, ty = (t % cols) * 8, (t // cols) * 8
-            for py in range(8):
-                for px in range(0, 8, 2):
-                    b = tiles[t*32 + py*4 + px//2]
-                    for k, idx in enumerate((b & 0xF, b >> 4)):
-                        c = colors[idx] if idx < len(colors) else (255, 0, 255)
-                        canvas[ty+py][(tx+px+k)*3:(tx+px+k)*3+3] = c
-        write_png(f'assets/tiles/map{i:03d}_tiles.png', W, H, canvas)
         manifest.append({'map': i, 'tiles': len(tiles) // 32,
                          'tile_type': f'0x{typ:02X}', 'tile_base': tile_base,
                          'palettes': len(colors) // 16,
@@ -154,8 +141,7 @@ def main(rom_path):
     json.dump(blobs, open('assets/blobs/index.json', 'w'), indent=1)
     check("LZ77 blobs", len(blobs), 783)
 
-    stage(5, "BG tilemaps -> PNG")
-    from ffta.field import render_maps  # noqa: F401  (imported for its side effect of rendering)
+    stage(5, "BG tilemaps")
     resolved = total = 0
     for i in range(COUNT):
         m = manifest[i]
@@ -786,6 +772,9 @@ def main(rom_path):
             [sys.executable, '-m', tool, rom_path],
             capture_output=True, text=True)
         check("%s exit code" % tool, run.returncode, 0)
+
+    stage(27, "editable assets and pictures (indexed PNG, clear colour 0)")
+    export_assets.export(rom, 'assets', check)
 
     print("\n" + "=" * 62)
     if failures:

@@ -387,7 +387,7 @@ def dump(rom, outdir):
         colours = 1 << tile['bits']
         greys = [(v * 255 // (colours - 1),) * 3 for v in range(colours)]
         write_indexed(os.path.join(outdir, 'tiles', '%08X.png' % block),
-                      read_picture(rom, block, tile), greys)
+                      read_picture(rom, block, tile), greys, transparent=[0])
         used_by = tile_users.get(block, ())
         rows.append(['0x%08X' % block, tile['bits'], 8 if tile['eight'] else 4,
                      (tile['pixels'] + 63) // 64,

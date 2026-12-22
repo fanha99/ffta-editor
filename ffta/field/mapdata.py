@@ -324,7 +324,7 @@ def _write_tiles(path, tiles, palette):
                 byte = tiles[t * 32 + y * 4 + x // 2]
                 rows[t // TILES_PER_ROW * 8 + y][t % TILES_PER_ROW * 8 + x] = \
                     byte >> 4 if x & 1 else byte & 15
-    gba.write_indexed(path, rows, gba.palette(palette[:32]))
+    gba.write_indexed(path, rows, gba.palette(palette[:32]), transparent=[0])
 
 
 def _read_tiles(path, count):

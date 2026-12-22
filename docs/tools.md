@@ -298,18 +298,17 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 
 | Path | Contents |
 |---|---|
-| `assets/maps/` | 162 battle maps rendered to PNG, correct palettes |
-| `assets/terrain/` | 162 gameplay grids as JSON - 16x16 cells of height + flags |
-| `assets/tiles/` | 162 tilesets |
-| `assets/palettes/` | 162 palette sets, BGR555 converted to RGB |
-| `assets/blobs/` | 783 BIOS-LZ77 blobs, plus an index |
-| `assets/text/` | 3,220 strings in 9 tables, plus the dialogue archives |
-| `assets/encounters/` | 442 encounters, 2,850 placed units with job, level, position, equipment, and each encounter's map |
-| `assets/scripts/` | the cutscene scripts disassembled, dialogue resolved to bank and index |
-| `assets/portraits/` | 103 character portraits, 8bpp, 48x56 to 64x104, all in colour |
-| `assets/sprites/` | 248 unit battle sprite sets, 34,714 frames, as contact sheets |
-| `assets/audio/` | 285 MP2K samples as WAV, and an index of all 454 songs |
-| `assets/manifest.json` | per-map tileset, palette, tile type and tile base |
+| `assets/maps/NNN/` | each map (1..162): `picture.png`, `ground.png`, `props.png`, and the editable tiles, layers, palette, terrain |
+| `assets/sprites/NNN/` | each unit sprite set, one PNG a frame |
+| `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
+| `assets/spells/` | spell palettes and tiles |
+| `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
+| `assets/dialogue.txt`, `scripts.txt`, `music/` | dialogue, cutscene scripts, songs as MIDI |
+| `assets/audio/` | 285 samples as WAV, and an index of all 454 songs |
+| `assets/terrain/`, `palettes/`, `blobs/`, `text/`, `encounters/`, ... | what `extract_all` reads to check the formats, as JSON |
+
+Every PNG is indexed (palette) with its clear colour marked, but the two
+world map previews, which have none.
 
 `related-work.md` covers the other projects in this space - the matching
 decompilation we read for facts, the recompiler we test with, the PC port that

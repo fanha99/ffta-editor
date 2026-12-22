@@ -10,7 +10,6 @@ import json, os, struct, sys
 from ffta.gfx import screens_assets as A
 from ffta.gfx.screens_codec import BASE, Resource
 from ffta.gfx.screens_gba import palette, render_map, tile, to_bgr, write_indexed
-from ffta.core.png import write_png
 
 BACK = (255, 0, 255)
 
@@ -164,7 +163,12 @@ def export(rom, out):
     for name, patches in (('worldmap', False), ('worldmap_all_slots', True)):
         rows = worldmap_preview(store, rom, patches)
         os.makedirs(out + '/preview', exist_ok=True)
-        write_png('%s/preview/%s.png' % (out, name), 256, len(rows), rows)
+        pixels = [[tuple(row[i:i + 3]) for i in range(0, len(row), 3)]
+                  for row in rows]
+        found = sorted({c for row in pixels for c in row})
+        number = {c: i for i, c in enumerate(found)}
+        write_indexed('%s/preview/%s.png' % (out, name),
+                      [bytes(number[c] for c in row) for row in pixels], found)
     with open(out + '/index.json', 'w') as f:
         json.dump(index, f, indent=1)
     return index
