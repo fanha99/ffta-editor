@@ -16,6 +16,7 @@ import testlib as t
 
 from ffta.battle import newbattle
 import newbattle_test as nb
+from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
@@ -44,6 +45,24 @@ def folder(rom, name, edit):
 def turn_fire(rows):
     for row in rows:
         row['hue'] = '180' if str(FIRE) in row['animations'].split() else ''
+
+
+def exported(rom):
+    """Every animation from engine/play is the one from the ROM."""
+    d = os.path.dirname(t.work('spells', 'play', 'x'))
+    playdata.export(rom, d)
+    image = playdata.image(d)
+    ground = [[(32, 40, 56)] * 240] * 160
+
+    def drawn(source, animation):
+        played = players.effect(source, animation)
+        frames = played.frames()
+        return (played.sounds(), played.parts(),
+                [played.compose(f, ground) for f in frames])
+
+    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)]
+    t.check('all %d animations play the same from engine/play'
+            % len(players.PLAYABLE), not wrong, wrong)
 
 
 def static(rom):
@@ -253,6 +272,7 @@ def boot(rom):
 if __name__ == '__main__':
     rom = t.rom()
     static(rom)
+    exported(rom)
     tiles(rom)
     playing(rom)
     if '--boot' in sys.argv:

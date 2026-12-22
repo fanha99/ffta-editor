@@ -32,13 +32,14 @@ if '--boot' in sys.argv:
 
     def on_screen(i):
         rows, pal = read_indexed(os.path.join(OUT, 'items', '%03d.png' % i))
-        dots = [(x, y, bytes(pal[rows[y][x]])) for y in range(16)
+        # compared as the GBA's 5-bit channels: cores widen them differently
+        dots = [(x, y, [v >> 3 for v in pal[rows[y][x]][:3]]) for y in range(16)
                 for x in range(16) if rows[y][x]]
         for oy in range(160 - 15):
             for ox in range(240 - 15):
                 for x, y, c in dots:
                     at = 3 * ((oy + y) * 240 + ox + x)
-                    if screen[at:at + 3] != c:
+                    if [v >> 3 for v in screen[at:at + 3]] != c:
                         break
                 else:
                     return (ox, oy)
