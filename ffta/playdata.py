@@ -13,6 +13,9 @@ from contextlib import contextmanager
 
 from ffta.core.build import B
 from ffta.gfx.spells import PLAYABLE, assets, effect
+from ffta.scene import clipfx
+from ffta.scene import flyfx
+from ffta.scene import portalfx
 from ffta.sound import audio, mixer, tracks
 
 SIZE = 0x1000000
@@ -120,11 +123,19 @@ def _sound(rom):
                 _track(rom, at, seen)
 
 
+def _scenes(rom):
+    """The battle effects a scene plays (ffta.scene.clipfx)."""
+    clipfx.record(rom)
+    portalfx.record(rom)
+    flyfx.record(rom)
+
+
 def export(rom, folder):
     """Returns the number of blocks."""
     recorder = _Recorder(rom)
     with _recording():
         _spells(recorder)
+        _scenes(recorder)
         _sound(recorder)
     blocks = [m.span() for m in re.finditer(rb'\x01+', bytes(recorder.used))]
     os.makedirs(folder, exist_ok=True)

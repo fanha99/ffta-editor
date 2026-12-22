@@ -8,10 +8,17 @@ still frames of ffta/ui/stageview.py against its screen.
 import array
 import os
 import sys
+import tempfile
 
 import testlib as t
 from ffta.scene import assetdata
 from ffta.sound import mixer
+from ffta import playdata
+from ffta.scene import cards
+from ffta.scene import clipfx
+from ffta.scene import flyfx
+from ffta.scene import portalfx
+from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
 
@@ -23,7 +30,8 @@ STILLS = {(1, 100): 0.999, (1, 660): 0.97, (9, 200): 0.98, (73, 200): 0.99,
           (137, 200): 0.98,
           (23, 120): 0.99,      # `units_pose`: the enemies march
           (106, 200): 0.99,     # `actor_to_spot`, both sides marching
-          (101, 1000): 0.99}    # after boxes that `auto_advance` turned
+          (101, 1000): 0.99,    # after boxes that `auto_advance` turned
+          (80, 204): 0.999}     # `clip 48`: a unit coming out of the light
 # loops by design (the last group), so never ends
 LOOPING = range(227, 234)
 
@@ -204,6 +212,89 @@ def main():
             and ran(s, 'set_flag')[0] - ran(s, 'vanish')[0] == 73,
             str((flips, ran(s, 'set_flag'))))
 
+    s = scene(rom, 'select_unit 128 0', 'set_flag 9 1', 'end')
+    t.check('select_unit does not wait',
+            ran(s, 'set_flag')[0] == ran(s, 'select_unit')[0]
+            and not s.skipped, str(s.skipped))
+    # the game's BLDALPHA on the staff roll of event 105: instruction at
+    # frame 3696, the first step 7 frames on, full 92, out from 348
+    times = 0, 90, 250, 90
+    got = [cards.eva(k, *times) for k in (6, 7, 13, 92, 347, 348, 433, 437)]
+    t.check('a card fades in and out as the game does',
+            got == [0, 1, 2, 16, 16, 15, 0, None]
+            and cards.eva(5 + 90 + 2, 90, 90, 250, 90) == 1, got)
+    s = scene(rom, 'picture 0 0 90 0 250 0 90 1', 'reset_view',
+              'set_flag 9 1', 'end')
+    t.check('picture takes its times and 5 frames, then reset_view blanks',
+            ran(s, 'reset_view')[0] - ran(s, 'picture')[0] == 437
+            and s.blank and not s.skipped, str((ran(s, 'reset_view'),
+                                               s.skipped)))
+    rows, palette = romdata.of(rom).ending_card(0)
+    t.check('the card is a screen of 240x160 with a clear colour',
+            (len(rows), len(rows[0])) == (160, 240) and rows[0][0] == 0
+            and len(palette) == 256)
+    for n, appear in clipfx.CLIPS.items():
+        s = stage.Stage(rom, scriptasm.loads(
+            'place 2 3/4 1 0/2 0\nclip_actor 2\nclip %d\nclip_wait\nend' % n,
+            scriptasm.lengths(rom)))
+        seen = []
+        while not s.over and s.frame < 200:
+            s.step()
+            seen.append(s.actors[2].hidden if 2 in s.actors else None)
+        began = ran(s, 'clip')[0]
+        swap = began + clipfx.LEAD[n] + clipfx.SWAP
+        t.check('clip %d %s the unit at frame %d' % (
+            n, 'shows' if appear else 'hides', swap - began),
+            seen[swap - 2] is appear and seen[swap - 1] is not appear
+            and s.sounds == [(began + clipfx.LEAD[n] + 10, 144)],
+            str((seen[swap - 3:swap + 1], s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        images = rom, playdata.image(temp)
+        a, b = (clipfx.Clip(x) for x in images)
+        t.check('a clip reads all it draws from engine/play',
+                all(a.eva(v, k) == b.eva(v, k)
+                    and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
+                    for v in (False, True) for k in range(clipfx.LENGTH[v])))
+
+    for n, who in ((14, 28), (15, 29), (18, 32)):
+        s = scene(rom, 'place5 %d 3/4 1 0' % who, 'clip %d' % n, 'clip_wait',
+                  'show %d' % who, 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d flies unit %d to its place, which shows it' % (n, who),
+                s.over and ran(s, 'show')[0] == began + 179 and s.flight is None
+                and not s.actors[who].hidden
+                and s.sounds == [(began + flyfx.LEAD, 489)],
+                str((s.frame - began, s.sounds, s.flight)))
+    s = scene(rom, 'place5 2 3/4 1 0', 'place5 3 5/4 1 1', 'end')
+    t.check('place5 with a last byte of 0 leaves the unit hidden',
+            s.actors[2].hidden and not s.actors[3].hidden)
+
+    for n, frames in ((12, 132), (13, 72)):
+        s = scene(rom, 'clip %d' % n, 'clip_wait', 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d opens a hole and waits %d frames' % (n, frames),
+                s.over and s.frame == began + frames and s.portal is None
+                and s.sounds == [(began + portalfx.LEAD, (637, 467)[n - 12])]
+                and (s.fade[0] > began) == (n == 13),   # 13 ends black
+                str((s.frame - began, s.sounds, s.fade)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (portalfx.Portal(x) for x in (rom, playdata.image(temp)))
+        sines = romdata.of(rom).sines()
+        t.check('a hole reads all it draws from engine/play',
+                all(a.window(n, k) == b.window(n, k)
+                    and a.wave(k, sines) == b.wave(k, sines)
+                    for n, radii in portalfx.RADII.items()
+                    for k in range(len(radii)))
+                and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
+                                                    b.songs))
+
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'slide_by 2 0 -4 1 8', 'end')
+    s.run(100)
+    t.check('a small slide leaves the actor on its tile, as the game does',
+            s.actors[2].tile == (3, 4), s.actors[2].tile)
+
     def box(*before):
         s = stage.Stage.of_event(rom, 101)
         s.code, s.scripts = scriptasm.loads('\n'.join(
@@ -278,6 +369,20 @@ def main():
                 scene_shot.our_frame(rom, event, frame))
             t.check('event %d frame %d looks as the game' % (event, frame),
                     got >= share, '%.1f%% of the pixels' % (100 * got))
+        # `clip 12` of event 25, 58 frames after the instruction; the
+        # game's frames run 378 later than ours there
+        got, _ = scene_shot.compare(scene_shot.game_frame(rom, 25, 1270),
+                                    scene_shot.our_frame(rom, 25, 892))
+        t.check('clip 12 opens the hole as the game does', got >= 0.999,
+                '%.2f%% of the pixels' % (100 * got))
+        # `clip 18` of event 25 (game 1270 later): the copy half way, and
+        # turning solid
+        for k in (60, 150):
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, 25, 3884 + k),
+                scene_shot.our_frame(rom, 25, 2614 + k))
+            t.check('clip 18 flies the unit as the game does, %d' % k,
+                    got >= 0.999, '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),

@@ -22,6 +22,10 @@ import sys
 from ffta.battle import actors as battle_actors
 from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
+from ffta.scene import cards
+from ffta.scene import clipfx
+from ffta.scene import flyfx
+from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
 from ffta.scene import scriptasm
@@ -61,7 +65,9 @@ class Actor:
 
     @property
     def tile(self):
-        return self.x // SUB, self.y // SUB
+        """The tile under the actor: a position is its tile's middle, so
+        one short of it by less than half a tile is still on it."""
+        return (self.x + SUB // 2) // SUB, (self.y + SUB // 2) // SUB
 
 
 class Pose:
@@ -388,8 +394,15 @@ class Stage:
         self.brightness = 0
         self.music = None
         self.clip = None
+        self.card = None                # `picture`: (frame, page, times)
+        self.blank = False              # `reset_view`: black behind units
+        self.clip_target = None         # `clip_actor`
+        self.effect = None              # (actor, frame begun, it appears)
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
+        self.portal = None              # (`clip` 12 or 13, frame it shows)
+        self.flight = None              # `clip` 14, 15, 18: (actor, frame
+                                        # begun, from, to), on the screen
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -425,6 +438,21 @@ class Stage:
 
     def _advance(self):
         """Move what is on its way to where it is on this frame."""
+        if self.effect:
+            actor, begin, appear = self.effect
+            k = self.frame - begin
+            if k <= clipfx.SWAP:
+                actor.hidden = (k < clipfx.SWAP) == appear
+        if self.flight:
+            actor, begin = self.flight[:2]
+            if self.frame >= begin + flyfx.LENGTH:
+                self.flight, actor.hidden = None, False
+        if self.portal:
+            n, begin = self.portal
+            if self.frame >= begin + len(portalfx.RADII[n]):
+                self.portal = None
+                if n == 13:                 # the screen stays black
+                    self.fade = (self.frame, 1, 16, 16, False)
         if self.pan:
             begin, path = self.pan
             k = self.frame - begin
@@ -441,6 +469,11 @@ class Stage:
     def darkness(self):
         """(white, 0..16): how far the screen is faded to black, or to
         white."""
+        if self.portal and self.portal[0] == 13:
+            made = portalfx.of(self.data)
+            k = self.frame - self.portal[1]
+            if made and k >= 0:     # `clip 13` darkens by its own steps
+                return False, made.fade[min(k + 1, len(made.fade) - 1)]
         begin, frames, start, end, white = self.fade
         k = self.frame - begin
         span = abs(end - start)
@@ -673,6 +706,9 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
+        self.effect = self.portal = None
+        self.card = None
+        self.blank = False
         self.flat_sky = None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
@@ -746,7 +782,11 @@ class Stage:
                         a[4]))
 
     def _op_place5(self, script, a):
-        self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2]))
+        """`place5 actor x/y facing shown` (func_08124480): a last byte of 0
+        leaves the unit hidden, until `show` or an effect."""
+        actor = Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2])
+        actor.hidden = not a[3] & 15
+        self._put(actor)
 
     def _op_spawn_actor(self, script, a):
         """A new actor on the first of three tiles that nobody stands on,
@@ -1224,8 +1264,10 @@ class Stage:
     # `call_51` sends the battle's panel away and `restore_screen` reloads the
     # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
-    # it only notes which unit the next battle animation is about
-    _op_clip_actor = _op_restore
+    # it notes which of the player's clan was picked (func_0812260C): nothing
+    # on screen and no wait.  `bind_selected` stays counted as skipped: it
+    # gives ids 128.. to those units, which only a real game has
+    _op_select_unit = _op_restore
 
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
@@ -1262,9 +1304,16 @@ class Stage:
     def _op_mission_banner(self, script, a):
         return self._job(script, 'mission_banner')
 
+    def _op_reset_view(self, script, a):
+        # func_08125938 fills the screen block of a background of the map
+        # with a black tile
+        self.blank = True
+
     def _op_picture(self, script, a):
-        if a[7]:                # delay, fade in, hold, fade out
-            return JOB, _u16(a, 0) + a[2] + _u16(a, 4) + a[6] + 5
+        times = (_u16(a, 0), a[2], _u16(a, 4), a[6])
+        self.card = (self.frame, a[3], times)
+        if a[7]:
+            return JOB, cards.length(*times)
 
     def _op_clip_open(self, script, a):
         return self._job(script, 'clip_open')
@@ -1272,8 +1321,50 @@ class Stage:
     def _op_clip_close(self, script, a):
         return self._job(script, 'clip_close')
 
+    def _op_clip_actor(self, script, a):
+        self.clip_target = a[0]     # whom the next battle animation is about
+
     def _op_clip(self, script, a):
         self.clip = a[0]
+        if a[0] in portalfx.RADII:
+            made = portalfx.of(self.data)
+            if made:
+                begin = self.frame + portalfx.LEAD
+                self.portal = a[0], begin
+                tick, song = made.songs[a[0]]
+                self.sounds.append((begin + tick, song))
+            return
+        if a[0] in flyfx.CLIPS:
+            return self._fly(a[0])
+        appear = clipfx.CLIPS.get(a[0])
+        if appear is None or self.clip_target is None:
+            return
+        actor = self._actor(self.clip_target)
+        begin = self.frame + clipfx.LEAD[a[0]]
+        self.effect = actor, begin, appear
+        actor.hidden = appear
+        # its task first has the unit stand in animation 1, whose pictures
+        # hold no shadow (func_080DE278), and copies that one
+        actor.pose = Pose(1, self.frame, 1, 'still')
+        made = clipfx.of(self.data)
+        if made:
+            tick, song = made.song
+            self.sounds.append((begin + tick, song))
+
+    def _fly(self, n):
+        """The unit the game's table names flies to where it stands."""
+        made = flyfx.of(self.data)
+        actor = made and self._actor(made.actors[n])
+        if not actor:
+            return
+        begin = self.frame + flyfx.LEAD
+        px, py = self.spot(actor)
+        x, y = made.points[n]
+        cx, cy = self.camera
+        self.flight = (actor, begin, (x - cx, y - cy - flyfx.RISE),
+                       (px - cx, py - cy))
+        tick, song = made.song
+        self.sounds.append((begin + tick, song))
 
     def _op_clip_wait(self, script, a):
         return self._job(script, 'clip_wait', CLIP.get(self.clip))

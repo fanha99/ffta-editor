@@ -233,8 +233,65 @@ Poses and paths:
   colour (event 80). `setmap` brings it back.
 - `clip_actor a` (`0x08123968`): stores the actor's sprite for the next
   `clip`; no wait, nothing drawn by itself.
+- `clip n` (`0x0812397C`, `0x08124FD0`): effect `0x16B + n - 1`, its target by
+  the 4 bytes at `0x083A8194 + 4 * (n - 1)` (first byte 5: the `clip_actor`
+  one). Routine and work size of effect `0x16B + i` at `0x08395320 + 8 * i`.
+- `clip` 48 (unit comes) and 49 (goes): both run `0x0811EA08`, which plays
+  effect 357 or 356 (`0x080E3388`). It puts the unit in animation 1, loads its
+  tiles (entries at `0x083960A8`), copies the unit's tiles to BG3
+  (`0x080DB00C`) and adds BG3 to the screen (BLDCNT `0x3348`, evb 16): eva 0 to
+  16 over 20 frames (script `0x083960F8`), the unit shown or hidden, eva back
+  to 0 (`0x08396102`). Sparks: particle objects from the lists at `0x083960F0`
+  (going, coming; the first from the swap, the second from the start). Song 144
+  (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
+  instruction (seen on event 80: the loader and the copy take that long).
+- `clip` 14, 15 and 18: `0x0811C2E8` (effects 376, 377, 380), a unit flies to
+  its place. The unit is the second byte of its `0x083A8194` record (28, 29,
+  32). Its picture is copied to BG3 (`0x080DB00C`), which scrolls so that the
+  unit's position goes in a straight line of the screen from a point of the map
+  picture (s16 x, y at `0x083A6C18 + 4 * (effect - 0x178)`), 8 px higher, to
+  the unit's own, in 90 frames. BLDCNT `0x3748`, steps at `0x0894DD84`: eva 0
+  to 14 with evb 16 over 40 frames, held 90, to 16 and 0 over 40; the glide
+  starts after the first 40. Then BG3 goes off and the unit is shown. Sound
+  events `0x083A6C10` (song 489). The first step is 8 frames after the
+  instruction (measured). The routine takes 4 off the height of a unit with
+  job `0x51`; not ported.
+- `place5 a x/y facing shown` (`0x08122F8C`, `0x08124480`): a low nibble of
+  the last byte of 0 leaves the unit hidden, until `show` or an effect.
+- `clip` 12 and 13: `0x0811C018` (effects 374, 375), a round window (WIN0,
+  circle at 120, 80 by `0x080D9F60`) that hides the map's layers inside it and
+  shows BG2 and BG3: the map at the camera (`0x080D8384`) with every entry in
+  palette bank 6 (colours `0x088EB4A4`). The rows of BG2 and BG3 wave
+  (`0x080D979C`, four records at `0x083A6BF0`: frame step, line step,
+  amplitude, phase; only the two vertical ones move). 12: radius 0 to 32 over
+  30 frames, 60 held, 30 back, each edge of each line offset by the 20 steps at
+  `0x083A6BDC`; sound events `0x083A6C08`. 13: radius to 145 over 60 frames,
+  edges still, BLDY by the sequence `0x0894DD64` to black, which stays; sound
+  events `0x083A6C00`. The first radius shows 7 frames after the instruction
+  (measured: the loaders). The two maps (`0x0801B630`, `0x0801AF08`) are 32x32
+  tiles of the map's two 64-wide layer buffers from tile
+  `((camera_x & ~7) - 8) / 8`, `((camera_y & ~7) - 48) / 8`; past the
+  picture's edge the game shows the map's fill tile (ours wraps; not reached
+  by a camera inside the map).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
+- `picture delay fade_in n hold fade_out notify` (`0x08123A60`, task
+  `0x0812BD4C`): page `n` of `{offset, size, tilemap}` records at `0x083A832C`
+  (19; tiles at `0x08A1BEDC`, colours bank 8 from `0x0841A480`) on BG3 over
+  everything, BLDALPHA from 0 to 16 and back in linear steps, the screen's
+  darkening off meanwhile. `delay` and `hold` are at least 2; it takes them
+  and both fades + 5 frames. Page 16 then waits for A.
+- `reset_view` (`0x08125938`): fills a background of the map with a black
+  tile; units stay. Event 105, before the staff roll.
+- `select_unit id n` (`0x0812260C`): picks a unit of the player's clan into
+  selection `n` (254, 255: the first one fit for it, 254 passing over jobs 4,
+  9, 10, 12 and 94) and flags its record `0x400`. No wait, nothing on screen
+  (event 111).
+- `bind_selected n a` (`0x08123234`): actor id `a` (128..) now names that
+  unit. `camera_on` (`0x081227F8`) and other lookups resolve ids by
+  `0x081255C8`: 255 the flagged clan unit, 128.. the binding, else a unit id.
+  A unit that is not there still has the camera sent somewhere: a preview,
+  which has no clan, leaves the map (events 112, 122, 139).
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on
   deploy tile `n` of the encounter (from 1), facing the first enemy.
 
@@ -249,9 +306,12 @@ What the commands do to the picture:
   1 px. `camera_on` goes by the actor's tile and that tile's height; for ids
   20..23 not on the map it reads a unit that is not there and leaves the map.
 - Slides take floor(distance / speed) frames and keep their height.
+- The tile under a position is that of position + 16 (the game's x is the
+  tile's middle): a unit slid a few subunits stays on its tile.
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
-- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back.
+- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,
+  13, 14, 15, 18, 48 and 49: above.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

@@ -92,6 +92,15 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `081239DC`, `081239F8`, `0812BA08` | `entrance_tile`, `judge_entrance`: the judge comes down on his spot |
 | `08123A08`, `0812B7F0` | `vanish`: the actor flickers out |
 | `08123968`, `08121DD0` | `clip_actor`: keep the sprite for the next effect |
+| `0812397C`, `08124FD0`, `080D3818` | `clip`: the target by `083A8194`, the effect's routine by `08395320` |
+| `08123A60`, `0812C4E4`, `0812BD4C` | `picture`: a staff roll card blended over the screen |
+| `08125938` | `reset_view`: a background of the map filled black |
+| `0811C018`, `0811BEC0`, `080D9F60` | `clip` 12, 13: a round window onto the map in other colours |
+| `080D8A58`, `080D8384`, `080D979C`, `080D8E00` | the window's two backgrounds: the map at the camera, its rows waved |
+| `0811C2E8`, `080DC224`, `080E0608`, `080E064C` | `clip` 14, 15, 18: a unit's picture flies on BG3 to its place |
+| `08122F8C`, `08124480` | `place5`: put a unit on a tile, shown or not |
+| `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
+| `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |
 | `0809836C`, `08098130` | start an action of a unit sprite; its looks from the unit's state (display flags: 2 loop, 0x100 held) |
 | `08125A5C`, `08125DE8` | the dialogue box task; text speed and flag 594 |

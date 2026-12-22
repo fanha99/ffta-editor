@@ -30,28 +30,113 @@
    (`0x08123968`). Sound 162's timing not checked by ear. Suite
    `stage --boot` ok.
 
+5. `clip` 48 and 49 (a unit comes out of or goes into light; 49 is the most
+   used battle effect, 48 goes with it). `ffta/scene/clipfx.py`, facts in
+   docs/formats/scripts.md. The earlier note was off by one: clip n is effect
+   `0x16B + n - 1` in the table at `0x08395320`, so 49 is `0x0811EA08` ->
+   `0x080E3388`, not `0x0811EA68`. Data: colours and tiles are in `spells/`
+   already (writable), the rest recorded by `playdata._scenes` (no `EXPORT`
+   raise here; an older `play.bin` draws the unit appearing with no light).
+   Verified on mGBA, event 80, whole screen: clip 48 game frames 176..233 =
+   ours 176..233 (58 frames) and clip 49 game 566..632 = ours 403..469 (67),
+   no pixel differs by more than 8. Suites `stage --boot`, `review`, `spells`.
+   Still measured: `clipfx.LEAD` (14, 13: the loader `0x080D791C` and copy
+   `0x080DB00C` tasks), `CLIP[48]`, `CLIP[49]`.
+
+6. `select_unit`: a no-op (read in assembly; nothing on screen, event 111
+   frame 100 100%). `bind_selected` and `camera_on nobody` were read and left
+   as they are on purpose: the game on a preview has no clan and leaves the
+   map there (112, 122, 139), ours keeps a readable picture. The user may want
+   it the other way; it is one line in `_op_camera_on`.
+
+7. `picture` (staff roll cards, `ffta/scene/cards.py`, `stagefx.card`) and
+   `reset_view`. Data is what `screens/ending/` already exports and builds
+   back. Verified on event 105 against mGBA at our frame = game frame + 52:
+   11 frames over two cards, no pixel differs by more than 8; BLDALPHA steps
+   match by frame. Also poked into event 112 (lit scene). Page 16's wait for A
+   is not done. `stage`, `review` and `stage_test.py --boot` passed after it.
+   A workspace's edited page is read in `WsData._load` (the base export is what
+   `AssetData` reads there).
+
+8. `clip` 12 and 13 (a round window onto the map in other colours; events 25,
+   33, 40, 56, 65, 199). `ffta/scene/portalfx.py`, facts in
+   docs/formats/scripts.md. Data through `engine/play` (no `EXPORT` raise; an
+   older `play.bin` draws nothing). Verified on event 25 against mGBA: clip 12
+   game frame 1270 = ours 892 100%; clip 13 (game = ours + 437, water phase
+   matched by hand) 1508..1530 99.7..100%, earlier frames differ only by the
+   water's frame and by the unit after `slide_by` (there before this item,
+   in the design's unknowns). Suites `stage --boot`, `review`, `spells`.
+   Still measured: `portalfx.LEAD` (7).
+
+9. Fixed: a unit slid short of its tile's middle was taken to be on the tile
+   behind, so clipped by the props (`Actor.tile`). Event 25 after its
+   `slide_by`: clip 13's frames 100% where the water's frame agrees.
+
+10. `clip` 14, 15 and 18 (a unit flies from a point of the map to its place;
+    12 uses, events 25, 40, 68 and others). One routine, `0x0811C2E8`, has C.
+    `ffta/scene/flyfx.py`, facts in docs/formats/scripts.md, data through
+    `engine/play` (no `EXPORT` raise). Verified against mGBA: event 25 clip 18
+    (game 3884+k = ours 2614+k) 100% at k 30, 60, 100, 150, 179; event 40
+    clip 15 (3125+k / 2764+k) 99.8% and event 68 clip 14 (800+k / 734+k) 97%,
+    the rest flames and crystal in another phase (seen). Suites `stage --boot`,
+    `spells`. Still measured: `flyfx.LEAD` (8). Job `0x51`'s 4 px not ported.
+    Found on the way: `place5` with a last byte of 0 hides the unit
+    (`0x08124480`); ours showed it.
+
 ## Next
 
-- `bind_selected`, `select_unit`, `camera_on nobody`: clan units the player
-  chose; `reset_view` (1 use); `picture`.
+- `clip 47` (84 runs, but all in the looping events 227..232, task
+  `0x0811E934`, has C): it starts `0x080E2398` (selector `0x159`) then
+  `0x080E9920`, the routine of Stop (`ffta/gfx/spells/stop.py`).
+  Looked at, not done: it also needs the caster's casting effect (`0x080E2398`
+  and its child `0x080E13A8`, no C), so it is much more than Stop's routine;
+  only events 227..232 use it.
+- Then by use: `clip` 22 (6 runs, `0x0811CA70`, has C: a BG2 affine picture
+  and particles over a unit), 37..44 (`0x0811E1F8`, has C), 1..4
+  (`0x0811AF98`), 6..9, 19..21 (`0x0811C861`), 24..28 (`0x0811CDCC`).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
-- `clip 49` (279 lines, the most used battle animation; actor 9, 10, 4, 12, 94
-  then `mark_unit`): looked at, not ported. It whitens the actor, breaks it
-  into sparkles and hides it (event 80: game frame 566+k = ours 403+k, k
-  0..66). `clip n` -> effect id 362 + n, so animation 411, routine
-  `0x0811EA68`: two children, `0x080E2398` (kind 0x159, flag 12) then
-  `0x08105D40` (kind 0x19C; data tables `0x0839FEBC`..). Porting it needs the
-  effect system's particles and its data in `ffta/playdata.py` (the spell
-  agent's area; do after the merge).
+- The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
+  capture the game (BLDCNT, OAM, BG maps by frame) and find which tasks run by
+  looking for their callback addresses in WRAM before reading them.
+
+## No decomp C
+
+Routines the player ports, or takes timing from, with no file in
+`vendor/fftadecomp/src` (address | what it does | read instead | verified).
+Checked over the addresses `stage*.py`, `clipfx.py`, the scene-player design
+and "Running a script" name, and those of item 5.
+
+- `080DB00C` | copies a unit's picture to a background (`clip` 48, 49) |
+  assembly (`research/disasm_range.py`), in part: the copy of the tiles and the
+  tile loop, the map layout only skimmed | event 80, 125 frames as mGBA's
+- `080D791C` | loader task: a list of tile and colour entries, over several
+  frames | assembly, its start only; the entries are played by our own loader,
+  the frames it takes are measured (`clipfx.LEAD`) | the same
+- `0801174C`, `08011CD0` | dialogue box text, two lines at a time (`stagebox`) |
+  earlier work, what was read is not recorded | `scene_shot` on boxes (design)
+- `0812260C` | `select_unit` | assembly | event 111 against mGBA
+- `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
+  branches not needed here only skimmed | events 112, 122, 139 against mGBA
+- `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its
+  callee `0801AF08` has C): a window of the two map layers, as had been
+  inferred | by reading; event 25's window pixels
+- `0809B88C` | path movement; not read, not ported (path waits are 16 frames
+  longer in the game) | - | -
+
+Wrong (vendor C that gives another result than the game): none found. (The old
+note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 
 ## Notes
 
 - `EXPORT` in `ffta/workspace.py` not raised (raise once at merge if a later
   item adds exported data).
-- `python tests/test.py review` takes 4..6 min; `stage` 10 s. `review` last ran
-  after item 2 (the only change to the data readers).
+- `python tests/test.py review` takes 3..6 min; `stage` 10 s. `review` last ran
+  after item 7. Do not cut it off with `timeout`: the test itself stays alive
+  and keeps `build/test/review` busy.
 - The `ffta-opcode` skill has new notes on frame drift and `assets/`.
+- If `review` fails at once with "ws is not empty", an earlier `review_test.py`
+  is still alive and holds `build/test/review`; point `testlib.WORK` elsewhere.
 - Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
   calls) could not write `engine/` with a relative folder.
 - `stage --boot` 48 ok with the event 23 check of item 4 in.

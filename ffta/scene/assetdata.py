@@ -278,6 +278,18 @@ class AssetData:
             return None
         return self._once('play', lambda: playdata.image(os.path.dirname(path)))
 
+    def ending_card(self, number):
+        """(rows of colour numbers, palette) of a staff roll page, None
+        when the export has no such picture."""
+        def make():
+            path = self._at('screens', 'ending', 'credits_%02d.png' % number)
+            return read_indexed(path) if os.path.exists(path) else None
+        return self._once(('card', number), make)
+
+    def effect_image(self):
+        """The bytes a scene's battle effects are drawn from."""
+        return self.play_image()
+
     def _once(self, key, make):
         if key not in self._cache:
             self._cache[key] = make()
