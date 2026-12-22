@@ -161,6 +161,11 @@ Decoded with `ffta/gamedata/specials.py`.
 |---|---|---|---|
 | `080C83CC` | finds the live or clan unit with a special index | unit +4 | read |
 | `080C83A4` | first free temporary unit slot (12) | `02002FC4` | read |
+| `0800977C` | New Game: clears the save RAM, makes the clan from encounter 28, money, items | literal `08009858`, save `0x0080` | booted |
+| `0812260C` | `select_unit`: flags a clan unit (254, 255) or saves a battle unit into a selection | unit +0x28 `0x400`, `02002178` | booted (254, 255); read |
+| `08123234` | `bind_selected`: actor id to the saved battle unit | `02002FC4`, `*020159CC` + 0x8D8 | read |
+| `081255C8` | actor id to map object: 255 the flagged clan unit, 128.. bound, else special index | | read |
+| `08124CE8` | binds actor ids 128.. to the battle units flagged `0x8000`, in slot order | `02002FC4` | read |
 | `080C8194` | is this unit special index n | unit +4 | read |
 | `08125578` | resolves a script actor byte: index, scene binding or flagged unit | | read |
 | `08121CB4`, `08121C70` | scene binding for selectors 0x80 and up | | partly |

@@ -283,12 +283,18 @@ Poses and paths:
   and both fades + 5 frames. Page 16 then waits for A.
 - `reset_view` (`0x08125938`): fills a background of the map with a black
   tile; units stay. Event 105, before the staff roll.
-- `select_unit id n` (`0x0812260C`): picks a unit of the player's clan into
-  selection `n` (254, 255: the first one fit for it, 254 passing over jobs 4,
-  9, 10, 12 and 94) and flags its record `0x400`. No wait, nothing on screen
-  (event 111).
-- `bind_selected n a` (`0x08123234`): actor id `a` (128..) now names that
-  unit. `camera_on` (`0x081227F8`) and other lookups resolve ids by
+- `select_unit id n` (`0x0812260C`), no wait, nothing on screen (event 111):
+  - `id` 254 or 255 (`n` ignored) flags a clan record `0x400`. With unit 2
+    (Marche) on the map: clan slot 0. Else the first unit on the map, in the
+    order they were put there, that is not flagged `0x1000`, `0x2000` or
+    `0x8000` (254 also passes over special units 4, 9, 10, 12 and 94); if
+    that one is not of the clan, nothing is flagged (seen in mGBA,
+    `tests/roster_test.py --boot`).
+  - any other `id` (the scripts use 128..130) saves which of the battle's 12
+    units (`0x02002FC4`) actor `id` is into selection `n` (bytes
+    `0x02002178..A`, saved). Not about the clan.
+- `bind_selected n a` (`0x08123234`): actor id `a` (128..) now names the battle
+  unit saved in selection `n`. `camera_on` (`0x081227F8`) and other lookups resolve ids by
   `0x081255C8`: 255 the flagged clan unit, 128.. the binding, else a unit id.
   A unit that is not there still has the camera sent somewhere: a preview,
   which has no clan, leaves the map (events 112, 122, 139).
