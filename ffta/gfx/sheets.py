@@ -4,9 +4,10 @@ sheet.png and sprite.json.
 
     python -m ffta.gfx.sheets OUTDIR [SET ...]
 
-sheet.png is indexed, colour 0 clear.  A row is an action of the set, a column
-a frame of it, and every cell has the same size with the unit's position at
-the same place (`anchor`), so the cells of a row play as they are.
+sheet.png is indexed, colour 0 clear.  A row is an action of the set, its
+cells that action's pictures in order (a frame showing nothing gets no cell),
+and every cell has the same size with the unit's position at the same place
+(`anchor`).  sprite.json says which cell each frame shows.
 
 sprite.json:
   cell      [width, height]
@@ -121,12 +122,16 @@ def edited(folder):
         return None
     rows, pal = read_indexed(path)
     width, height = meta['cell']
-    want = (max(len(r['frames']) for r in meta['rows']) * width,
-            len(meta['rows']) * height)
+    want = (across(meta) * width, len(meta['rows']) * height)
     if (len(rows[0]), len(rows)) != want:
         raise ValueError('%s: the sheet is %dx%d, it was %dx%d'
                          % ((path, len(rows[0]), len(rows)) + want))
     return meta, rows, pal
+
+
+def across(meta):
+    """The number of columns of a set's sheet."""
+    return max(sum(1 for f in r['frames'] if f['cell']) for r in meta['rows'])
 
 
 def export_set(rom, number, folder, b, colours):
@@ -140,21 +145,23 @@ def export_set(rom, number, folder, b, colours):
     left, top = min(x for x, _ in points), min(y for _, y in points)
     width = max(x for x, _ in points) - left + 1
     height = max(y for _, y in points) - top + 1
-    columns = max(len(frames) for _, frames in rows)
+    columns = max(sum(1 for _, record in frames if drawn.get(record))
+                  for _, frames in rows)
     sheet = [bytearray(columns * width) for _ in range(len(rows) * height)]
 
     meta = []
     for row, (action, frames) in enumerate(rows):
-        cells = []
-        for column, (duration, record) in enumerate(frames):
+        cells, column = [], 0
+        for duration, record in frames:
             cell = {'cell': None, 'duration': duration}
-            if record:
+            if drawn.get(record):
                 for (x, y), v in drawn[record].items():
                     sheet[row * height + y - top][column * width + x - left] = v
                 tiles, oam = struct.unpack_from('<2I', rom, record - sp.BASE)
                 cell['cell'] = [column, row]
                 cell['picture'] = '%08X_%08X' % (b['tiles'] + tiles,
                                                  b['oam'] + oam)
+                column += 1
             cells.append(cell)
         meta.append({'action': action, 'animation': action // 2,
                      'view': 'back' if action & 1 else 'front',

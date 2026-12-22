@@ -66,7 +66,7 @@ def _read(rom, b, folder):
     path = os.path.join(folder, sheets.SHEET)
     rows, pal = read_indexed(path)
     width, height = meta['cell']
-    columns = max(len(r['frames']) for r in meta['rows'])
+    columns = sheets.across(meta)
     want = columns * width, len(meta['rows']) * height
     if (len(rows[0]), len(rows)) != want:
         raise ValueError('%s: the sheet is %dx%d, it must stay %dx%d'
@@ -85,17 +85,21 @@ def _read(rom, b, folder):
     for row, ((_, frames), told) in enumerate(zip(found, meta['rows'])):
         if len(frames) != len(told['frames']):
             raise other
-        for column, ((_, record), cell) in enumerate(zip(frames,
-                                                         told['frames'])):
-            if (record is None) != (cell['cell'] is None):
+        column = 0
+        for (_, record), cell in zip(frames, told['frames']):
+            shown = record is not None and sheets.picture(rom, b, record)
+            if bool(shown) != bool(cell['cell']):
                 raise other
-            if record is None:
+            if not shown:
                 continue
+            if cell['cell'] != [column, row]:
+                raise other
             tiles, oam = struct.unpack_from('<2I', rom, record - sp.BASE)
             if cell['picture'] != '%08X_%08X' % (b['tiles'] + tiles,
                                                  b['oam'] + oam):
                 raise other
             records[column, row] = record
+            column += 1
 
     left, top = -meta['anchor'][0], -meta['anchor'][1]
     colours = [tuple(c) for c in meta['palettes'][0]['colours']]
@@ -250,7 +254,7 @@ def patched(rom, edits):
 def describe(effects):
     """The side effects of plan(), a line a set."""
     return ['set %d also changes: %s' % (number, '; '.join(
-        'action %d frame%s %s' % (action, 's' if len(columns) > 1 else '',
+        'action %d column%s %s' % (action, 's' if len(columns) > 1 else '',
                                   ','.join(map(str, columns)))
         for action, columns in sorted(found.items())))
         for number, found in sorted(effects.items())]

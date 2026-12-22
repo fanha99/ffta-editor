@@ -7,6 +7,7 @@ Extents come from the decoders themselves (every compressed stream they unpack
 is noted) and from the lengths of the formats; a table whose length is not
 known is left out, so an unaccounted stretch may still hold known pointers.
 """
+import bisect
 import json
 import struct
 import sys
@@ -256,7 +257,9 @@ def tables(rom):
             ('strings', 0x085668B0, 0x08566A00),
             ('strings', 0x085680DC, 0x08568C30),
             ('strings', 0x08569034, 0x08569104),
-            ('world map tables', 0x08391E40, 0x08392098)):
+            ('world map tables', 0x08391E40, 0x08392098),
+            # docs/code-map.md, code that runs from RAM
+            ('code and data copied to IWRAM', 0x08A38A2C, 0x08A3991C)):
         add(start, end, kind)
 
 
@@ -268,6 +271,37 @@ def merge(spans):
         else:
             out.append([a, b])
     return out
+
+
+def pointed(rom):
+    """'A7' archives and FFTA streams that a word of the ROM points at and
+    nothing else accounts for; what uses them is not known."""
+    words = struct.unpack('<%dI' % (len(rom) // 4), rom)
+    targets = sorted({w for w in words if B <= w < B + len(rom) and not w & 3})
+    known = merge([s for v in FOUND.values() for s in v])
+    starts = [a for a, _ in known]
+    for at in targets:
+        i = bisect.bisect_right(starts, at) - 1
+        if i >= 0 and at < known[i][1]:
+            continue
+        stop = known[i + 1][0] if i + 1 < len(known) else B + len(rom)
+        o = at - B
+        size = int.from_bytes(rom[o:o + 4], 'big')
+        try:
+            if rom[o:o + 2] == b'A7':
+                arc = arcfmt.A7Archive(rom, at)
+                mode, _, length, book = arc.codebook()
+                end = B + book + length * (2 if mode else 1) if mode <= 2 \
+                    else at + arc.total
+            elif 64 <= size <= 0x20000 and not size % 32:
+                used = ffta_lzss.decompress(rom, o)[1]
+                end = at + used if used < size else at
+            else:
+                continue
+        except (IndexError, ValueError):
+            continue
+        if at < end <= stop:
+            add(at, end, 'streams found by pointer')
 
 
 def padding(rom, a, b):
@@ -287,7 +321,8 @@ def main(argv):
                      ('icons', icon_sets), ('maps', maps),
                      ('spells', spell_data), ('sound', sound),
                      ('story dialogue', dialogue),
-                     ('cutscene scripts', scripts)):
+                     ('cutscene scripts', scripts),
+                     ('streams found by pointer', pointed)):
         guard(kind, failed, lambda: fn(rom))
     kinds = {k: merge(v) for k, v in FOUND.items()}
     known = merge([s for v in kinds.values() for s in v])

@@ -36,10 +36,9 @@ class Set:
             self.meta = json.load(f)
         self.rows, self.pal = read_indexed(os.path.join(folder, sheets.SHEET))
         self.width, self.height = self.meta['cell']
-        self.cells = {(c, r): frame
-                      for r, row in enumerate(self.meta['rows'])
-                      for c, frame in enumerate(row['frames'])
-                      if frame['cell']}
+        self.cells = {tuple(frame['cell']): frame
+                      for row in self.meta['rows']
+                      for frame in row['frames'] if frame['cell']}
 
     def pixels(self, column, row):
         """{(x, y) from the unit's position: colour number} of a cell."""
@@ -97,9 +96,10 @@ def renderer_checks(rom, base, numbers):
                     wrong.append((number, r, facing, 'durations'))
                     continue
                 for c, (_, pieces) in enumerate(frames):
+                    cell = row['frames'][c]['cell']
                     want = {(-x - 1 if facing & 2 else x, y): table[v]
-                            for (x, y), v in (found.pixels(c, r) if (c, r)
-                                              in found.cells else {}).items()}
+                            for (x, y), v in (found.pixels(*cell) if cell
+                                              else {}).items()}
                     compared += 1
                     if composed(pieces) != want:
                         wrong.append((number, r, facing, c))

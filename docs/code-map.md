@@ -11,6 +11,26 @@ copied) or disassembled with `research/disasm.py`.
 A change in behaviour (a new law, a new effect, a new mission rule) means
 changing one of these; a change in content usually does not.
 
+## Code that runs from RAM
+
+Compared byte for byte with IWRAM on mGBA. A pointer or `bl` into these RAM
+addresses is code at the ROM address beside it.
+
+| ROM | Runs at | Bytes | Copied by | What |
+|---|---|---|---|---|
+| `080000FC` | `03000F10` | `0x140` | `0800058C` | interrupt handler; the vector at `03007FFC` points at it |
+| `08144594` | `030034DC` | `0x380` | `0814513C` | the sound library's `SoundMainRAM` |
+| `08A38A2C` | `03005E78` | `0xB0` | `08002768` | code |
+| `08A38ADC` | `03005F28` | `0x248` | `0808F74C` | data the game changes |
+| `08A38D24` | `03006170` | `0xBF8` | `0808F74C` | code, loaded later than the first part |
+| `08005088`, `080050C8` | `03002B70`, `03002A00` | `0x40`, `0x140` | `08004AC0` | link code |
+
+The `08A38A2C..08A3991C` block is one image (RAM = ROM - `08A38A2C` +
+`03005E78`) and ends where the free space starts. 18 entry points are in the
+pointer tables at `0836D4B8` (3) and `0839401C` (15).
+
+The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
+
 ## Missions
 
 | Routine | Does | Data | |

@@ -52,6 +52,13 @@ Text and script:
 
 - script opcodes `0x1D`, `0x30`, `0x51` ([scripts](formats/scripts.md))
 
+ROM areas (`python research/rom_map.py`: 57.4% accounted, 36% padding):
+
+- the largest unaccounted stretches: `084EF394..0851B88C`,
+  `089F830E..08A1926C`, `08985078..089951A0`, `08425142..08433330`
+- 30 'A7' archives and FFTA streams (84 KB, between `08397218` and `08425142`)
+  are reached by a pointer; what uses them is not known
+
 Audio:
 
 - which of the 186 dead song slots were ever songs. The live ones fall in

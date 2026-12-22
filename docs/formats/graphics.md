@@ -253,6 +253,30 @@ tile numbers counting from where the screen loads its tiles (some screens add a
 base). A **script** beside it is u32 offsets, one an animation or layer, each a
 u16 count and (u16 picture, u16 duration) pairs.
 
+`func_080014C8` turns a picture into OAM entries. Its wrappers are
+`func_08001CF0`, `func_08001E18`, `func_08001F34` and `func_08002050` (own
+entry buffer and capacity each: 48, 32, 128, 16).
+
+- arguments: list, x, y, flags, tile base, priority add, palette add, entry
+  buffer, capacity, entries already used; it returns the new number used.
+- tile = (attr2 tile + base) mod 1024; priority and palette row are added too.
+- flags are ORed into attr0 | attr1 << 16, except `0x10000000` (mirror the
+  whole picture left to right) and `0x20000000` (top to bottom): these toggle
+  each piece's own flip and place it at x - px - width (y - py - height).
+  On an affine piece those two bits are part of the matrix number instead.
+- the wrappers take: list, x, y, OBJ mode (attr0 bits 10..11), mosaic, 256
+  colours, mirror left-right, flip top-bottom, tile base, priority add,
+  palette add. The decompilation's `flip_x`, `flip_y` are mosaic (`0x1000`) and
+  256 colours (`0x2000`); the flips are the pair after them (forced one at a
+  time in `func_08001CF0` and `func_08001F34`, seen in mGBA; mosaic only as the
+  OAM bit).
+- `func_080016D4` and its wrappers (`func_08001DAC`, `func_08001ED0`,
+  `func_08001FEC`, `0x08002108`) take no flags.
+- a piece wholly outside 240x160 is left out; the list stops at the capacity.
+- piece sizes come from the table at `0x08149510`, {u16 w, u16 h} by
+  shape x 4 + size. The other attribute bits (affine, mosaic, mode) pass
+  through from the list.
+
 `ffta/gfx/banks_title.json`, `banks_low.json` (menu, world map) and
 `banks_high.json` (title glows, opening) give each bank's tiles, colours and
 readers; `python -m ffta.gfx.banks` draws them.

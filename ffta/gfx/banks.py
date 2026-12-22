@@ -3,9 +3,10 @@
 
     python -m ffta.gfx.banks OUTDIR
 
-sheet.png holds every picture of the bank in cells of one size with the bank's
-anchor at the same place, picture i at column i % 8, row i // 8; bank.json the
-anchor, the cell size and each picture's pieces.  Which tiles and colours go
+sheet.png holds the pictures of the bank that show something, in order, eight
+to a row, in cells of one size with the bank's anchor at the same place;
+bank.json the anchor, the cell size and, for every picture, its cell ([column,
+row], null if it shows nothing) and its pieces.  Which tiles and colours go
 with a bank is in banks_*.json beside this file.
 """
 import glob
@@ -104,23 +105,25 @@ def export_bank(rom, store, entry, folder):
     left, top = min(x for x, _ in points), min(y for _, y in points)
     width = max(x for x, _ in points) - left + 1
     height = max(y for _, y in points) - top + 1
-    across = min(ACROSS, len(drawn))
-    rows = (len(drawn) + across - 1) // across
+    shown = [i for i, pixels in enumerate(drawn) if pixels]
+    across = min(ACROSS, len(shown))
+    rows = (len(shown) + across - 1) // across
     sheet = [bytearray(across * width) for _ in range(rows * height)]
-    for i, pixels in enumerate(drawn):
-        for (x, y), v in pixels.items():
-            sheet[i // across * height + y - top][i % across * width
-                                                  + x - left] = v
+    cells = [None] * len(drawn)
+    for n, i in enumerate(shown):
+        column, row = cells[i] = [n % across, n // across]
+        for (x, y), v in drawn[i].items():
+            sheet[row * height + y - top][column * width + x - left] = v
     write_indexed(os.path.join(folder, 'sheet.png'), sheet, colours,
                   transparent=list(range(0, 256, 16)))
     keys = ('tile', 'x', 'y', 'wide', 'high', 'hflip', 'vflip', 'bank', 'bpp')
     with open(os.path.join(folder, 'bank.json'), 'w', newline='\n') as f:
         json.dump(dict(entry, cell=[width, height], anchor=[-left, -top],
-                       across=across,
+                       across=across, cells=cells,
                        pictures=[[dict(zip(keys, o)) for o in objects]
                                  for objects in found]),
                   f, separators=(',', ':'))
-    return sum(1 for pixels in drawn if pixels)
+    return len(shown)
 
 
 def export(rom, out):
