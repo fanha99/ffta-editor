@@ -118,9 +118,9 @@ and "Running a script" name, and those of item 5.
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA
-- `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | not read:
-  taken from its caller `080D8384` (has C) and the picture | event 25, the
-  window's pixels
+- `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its
+  callee `0801AF08` has C): a window of the two map layers, as had been
+  inferred | by reading; event 25's window pixels
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 

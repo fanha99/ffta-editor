@@ -268,7 +268,11 @@ Poses and paths:
   `0x083A6BDC`; sound events `0x083A6C08`. 13: radius to 145 over 60 frames,
   edges still, BLDY by the sequence `0x0894DD64` to black, which stays; sound
   events `0x083A6C00`. The first radius shows 7 frames after the instruction
-  (measured: the loaders).
+  (measured: the loaders). The two maps (`0x0801B630`, `0x0801AF08`) are 32x32
+  tiles of the map's two 64-wide layer buffers from tile
+  `((camera_x & ~7) - 8) / 8`, `((camera_y & ~7) - 48) / 8`; past the
+  picture's edge the game shows the map's fill tile (ours wraps; not reached
+  by a camera inside the map).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `picture delay fade_in n hold fade_out notify` (`0x08123A60`, task
