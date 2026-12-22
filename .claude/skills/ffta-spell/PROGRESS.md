@@ -25,6 +25,7 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 11, 104 Dispel, Holy Sign (2 abilities) | `spells/dispel.py` | capture + compare of both: tiles, BG2, BG3 window, objects, palettes same on all 86 frames; `compare.png` of 104 looked at |
 | 81, 134 Sensor, Blitz (2 abilities) | `spells/sensor.py` | capture + compare of both: tiles and all 114 frames same; `compare.png` of 81 looked at. `load_sequence` now adds a block's value to 1-bit blocks only (2-bit ones are copied: `0x080D6F64`) |
 | 112, 174 Mog Peek, Take Aim (2 abilities) | `spells/sensor.py`, `Spell.pose` | capture + compare of both: tiles and all 176 frames same; 81 compared again; `compare.png` of 112 looked at; `tests/test.py spells` |
+| 83, 175 Greased Bolt, Faster (2 abilities) | `spells/greased.py` | capture + compare of both: tiles and all 115 frames same |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at

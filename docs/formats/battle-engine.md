@@ -193,6 +193,7 @@ block is drawn with is decided by code.
 | `confushot.py` | 234..238 Confushot, Charmshot, Blindshot, Silenshot, Stopshot | `0x0810533C` |
 | `mogguard.py` | 130 Mog Guard, 133 Mog Shield | `0x080FB35C` |
 | `dispel.py` | 11 Dispel, 104 Holy Sign | `0x080E4CF4`, `0x080E4B40` |
+| `greased.py` | 83 Greased Bolt, 175 Faster | `0x080F3CCC` |
 | `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
