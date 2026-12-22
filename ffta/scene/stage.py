@@ -24,6 +24,7 @@ from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
 from ffta.scene import cards
 from ffta.scene import clipfx
+from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
 from ffta.scene import scriptasm
@@ -396,6 +397,7 @@ class Stage:
         self.effect = None              # (actor, frame begun, it appears)
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
+        self.portal = None              # (`clip` 12 or 13, frame it shows)
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -436,6 +438,12 @@ class Stage:
             k = self.frame - begin
             if k <= clipfx.SWAP:
                 actor.hidden = (k < clipfx.SWAP) == appear
+        if self.portal:
+            n, begin = self.portal
+            if self.frame >= begin + len(portalfx.RADII[n]):
+                self.portal = None
+                if n == 13:                 # the screen stays black
+                    self.fade = (self.frame, 1, 16, 16, False)
         if self.pan:
             begin, path = self.pan
             k = self.frame - begin
@@ -452,6 +460,11 @@ class Stage:
     def darkness(self):
         """(white, 0..16): how far the screen is faded to black, or to
         white."""
+        if self.portal and self.portal[0] == 13:
+            made = portalfx.of(self.data)
+            k = self.frame - self.portal[1]
+            if made and k >= 0:     # `clip 13` darkens by its own steps
+                return False, made.fade[min(k + 1, len(made.fade) - 1)]
         begin, frames, start, end, white = self.fade
         k = self.frame - begin
         span = abs(end - start)
@@ -684,7 +697,7 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
-        self.effect = None
+        self.effect = self.portal = None
         self.card = None
         self.blank = False
         self.flat_sky = None
@@ -1300,6 +1313,14 @@ class Stage:
 
     def _op_clip(self, script, a):
         self.clip = a[0]
+        if a[0] in portalfx.RADII:
+            made = portalfx.of(self.data)
+            if made:
+                begin = self.frame + portalfx.LEAD
+                self.portal = a[0], begin
+                tick, song = made.songs[a[0]]
+                self.sounds.append((begin + tick, song))
+            return
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return

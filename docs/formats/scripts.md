@@ -245,6 +245,17 @@ Poses and paths:
   (going, coming; the first from the swap, the second from the start). Song 144
   (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
   instruction (seen on event 80: the loader and the copy take that long).
+- `clip` 12 and 13: `0x0811C018` (effects 374, 375), a round window (WIN0,
+  circle at 120, 80 by `0x080D9F60`) that hides the map's layers inside it and
+  shows BG2 and BG3: the map at the camera (`0x080D8384`) with every entry in
+  palette bank 6 (colours `0x088EB4A4`). The rows of BG2 and BG3 wave
+  (`0x080D979C`, four records at `0x083A6BF0`: frame step, line step,
+  amplitude, phase; only the two vertical ones move). 12: radius 0 to 32 over
+  30 frames, 60 held, 30 back, each edge of each line offset by the 20 steps at
+  `0x083A6BDC`; sound events `0x083A6C08`. 13: radius to 145 over 60 frames,
+  edges still, BLDY by the sequence `0x0894DD64` to black, which stays; sound
+  events `0x083A6C00`. The first radius shows 7 frames after the instruction
+  (measured: the loaders).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `picture delay fade_in n hold fade_out notify` (`0x08123A60`, task
@@ -280,8 +291,8 @@ What the commands do to the picture:
 - Slides take floor(distance / speed) frames and keep their height.
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
-- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 48
-  and 49: above.
+- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 12,
+  13, 48 and 49: above.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

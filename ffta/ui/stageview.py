@@ -31,6 +31,7 @@ from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
 from ffta.scene import clipfx
+from ffta.scene import portalfx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -43,6 +44,18 @@ SHADOW = (4, 7, 8, 8, 8, 7, 4)
 LARGE_SHADOW = (3, 6, 8, 9, 9, 8, 6, 3)
 
 
+def _layers(data):
+    """[Motion] of the ground and the props of a map."""
+    clear = array('I', [0]) * 8
+    layers = []
+    for layer in (1, 0):
+        cells = mapview._Cells(data, (layer,), blank=clear)
+        pixels = array('I', [0]) * (SIZE * SIZE)
+        cells.draw(pixels, range(4096), cells.frames(0))
+        layers.append(mapview.Motion(cells, pixels))
+    return layers
+
+
 class View:
     """Draws stages of one image; keeps what it has decoded.  A set whose
     sheet under `sheets` (ffta/gfx/sheets.py) was edited is drawn from it."""
@@ -53,22 +66,26 @@ class View:
         self.folder, self.edited = sheets, {}
         self.problems = []              # sheets that cannot be used, and why
         self.maps, self.poses, self.shadows = {}, {}, {}
+        self.recoloured = {}            # map: its layers in a hole's colours
 
     # ---- what to draw -------------------------------------------------------
     def _map(self, number):
         if number not in self.maps:
             data = self.data.map_data(number)
-            clear = array('I', [0]) * 8
-            layers = []                 # [Motion] of the ground and the props
-            for layer in (1, 0):
-                cells = mapview._Cells(data, (layer,), blank=clear)
-                pixels = array('I', [0]) * (SIZE * SIZE)
-                cells.draw(pixels, range(4096), cells.frames(0))
-                layers.append(mapview.Motion(cells, pixels))
+            layers = _layers(data)
             sky = self.data.sky(data['sky'][0])
             self.maps[number] = (layers[0], layers[1], sky,
                                  struct.unpack_from('<2048H', data['clip']))
         return self.maps[number]
+
+    def _recoloured(self, number, colours):
+        """[Motion] of the ground and the props with every palette bank
+        `colours` (entries 1..15)."""
+        if number not in self.recoloured:
+            data = dict(self.data.map_data(number))
+            data['palette'] = struct.pack('<16H', 0, *colours) * 16
+            self.recoloured[number] = _layers(data)
+        return self.recoloured[number]
 
     def look(self, stage, actor):
         """(sprite set, colours) of an actor, or None."""
@@ -290,6 +307,17 @@ class View:
                             image, left, top))
         return out
 
+    def hole(self, stage):
+        """(Portal, frames since it shows) on this frame, or None
+        (ffta.scene.portalfx)."""
+        if not stage.portal or stage.blank:
+            return None
+        n, begin = stage.portal
+        made, k = portalfx.of(self.data), stage.frame - begin
+        if not made or not 0 <= k < len(portalfx.RADII[n]):
+            return None
+        return made, k
+
     def effect(self, painter, stage, cx, cy):
         """The sparks of `clip 48` and `49` and the light they put on their
         unit (ffta.scene.clipfx)."""
@@ -326,11 +354,15 @@ class View:
         shade = stageclip.shade(stage)
         if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
             sky = sky[:1] * HEIGHT          # the backdrop alone
-        for y, colour in enumerate(() if stage.blank else sky[:HEIGHT]):
-            rgb = [(colour >> at & 31) << 3 for at in (0, 5, 10)]
-            if shade:
-                rgb = [shade[c] for c in rgb]
-            painter.fillRect(0, y, WIDTH, 1, QColor(*rgb))
+
+        def backdrop(painter):
+            for y, colour in enumerate(() if stage.blank else sky[:HEIGHT]):
+                rgb = [(colour >> at & 31) << 3 for at in (0, 5, 10)]
+                if shade:
+                    rgb = [shade[c] for c in rgb]
+                painter.fillRect(0, y, WIDTH, 1, QColor(*rgb))
+
+        backdrop(painter)
         dx, dy = stagefx.shake(stage)
         cx = (stage.camera[0] + dx) % SIZE
         cy = (stage.camera[1] + dy) % SIZE
@@ -362,6 +394,25 @@ class View:
         if shown:
             layer(props)
         units(False)
+        hole = self.hole(stage)
+        if hole:                        # `clip 12` and `13`
+            made, k = hole
+            lines = made.wave(k, self.data.sines())
+            waved = [waving(m, stage.frame - stage.map_since, shade,
+                            cx, cy, lines)
+                     for m in self._recoloured(stage.map, made.colours)]
+            inside = QImage(screen.size(), QImage.Format_ARGB32)
+            painter.end()
+            painter = QPainter(inside)
+            backdrop(painter)
+            for behind, image in zip((True, False), waved):
+                if shown:
+                    painter.drawImage(0, 0, image)
+                units(behind)
+            painter.end()
+            painter = QPainter(screen)
+            for y, (left, right) in made.window(stage.portal[0], k).items():
+                painter.drawImage(left, y, inside, left, y, right - left, 1)
         self.effect(painter, stage, cx, cy)
         painter.end()
         # the game turns the fade off for a message
@@ -372,6 +423,23 @@ class View:
         else:
             stagefx.card(screen, stage, eva)
         return stagebox.paint(screen, stage)
+
+
+def waving(motion, ticks, shade, cx, cy, lines):
+    """The screen's part of a map layer at (cx, cy), screen line y read
+    `lines[y]` lines lower."""
+    motion.at(ticks)
+    image = stageclip.shaded(motion.image, shade)
+    out = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
+    out.fill(0)
+    painter = QPainter(out)
+    for y, more in enumerate(lines):
+        row = (cy + y + more) % SIZE
+        for x in (-cx, SIZE - cx):
+            if x < WIDTH:
+                painter.drawImage(x, y, image, 0, row, SIZE, 1)
+    painter.end()
+    return out
 
 
 class Blended:

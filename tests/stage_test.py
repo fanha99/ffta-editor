@@ -16,6 +16,7 @@ from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
 from ffta.scene import clipfx
+from ffta.scene import portalfx
 from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
@@ -255,6 +256,26 @@ def main():
                     and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
                     for v in (False, True) for k in range(clipfx.LENGTH[v])))
 
+    for n, frames in ((12, 132), (13, 72)):
+        s = scene(rom, 'clip %d' % n, 'clip_wait', 'end')
+        began = ran(s, 'clip')[0]
+        t.check('clip %d opens a hole and waits %d frames' % (n, frames),
+                s.over and s.frame == began + frames and s.portal is None
+                and s.sounds == [(began + portalfx.LEAD, (637, 467)[n - 12])]
+                and (s.fade[0] > began) == (n == 13),   # 13 ends black
+                str((s.frame - began, s.sounds, s.fade)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (portalfx.Portal(x) for x in (rom, playdata.image(temp)))
+        sines = romdata.of(rom).sines()
+        t.check('a hole reads all it draws from engine/play',
+                all(a.window(n, k) == b.window(n, k)
+                    and a.wave(k, sines) == b.wave(k, sines)
+                    for n, radii in portalfx.RADII.items()
+                    for k in range(len(radii)))
+                and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
+                                                    b.songs))
+
     def box(*before):
         s = stage.Stage.of_event(rom, 101)
         s.code, s.scripts = scriptasm.loads('\n'.join(
@@ -329,6 +350,12 @@ def main():
                 scene_shot.our_frame(rom, event, frame))
             t.check('event %d frame %d looks as the game' % (event, frame),
                     got >= share, '%.1f%% of the pixels' % (100 * got))
+        # `clip 12` of event 25, 58 frames after the instruction; the
+        # game's frames run 378 later than ours there
+        got, _ = scene_shot.compare(scene_shot.game_frame(rom, 25, 1270),
+                                    scene_shot.our_frame(rom, 25, 892))
+        t.check('clip 12 opens the hole as the game does', got >= 0.999,
+                '%.2f%% of the pixels' % (100 * got))
         # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),

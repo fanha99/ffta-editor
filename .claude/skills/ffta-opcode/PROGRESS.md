@@ -58,11 +58,22 @@
    A workspace's edited page is read in `WsData._load` (the base export is what
    `AssetData` reads there).
 
+8. `clip` 12 and 13 (a round window onto the map in other colours; events 25,
+   33, 40, 56, 65, 199). `ffta/scene/portalfx.py`, facts in
+   docs/formats/scripts.md. Data through `engine/play` (no `EXPORT` raise; an
+   older `play.bin` draws nothing). Verified on event 25 against mGBA: clip 12
+   game frame 1270 = ours 892 100%; clip 13 (game = ours + 437, water phase
+   matched by hand) 1508..1530 99.7..100%, earlier frames differ only by the
+   water's frame and by the unit after `slide_by` (there before this item,
+   in the design's unknowns). Suites `stage --boot`, `review`, `spells`.
+   Still measured: `portalfx.LEAD` (7).
+
 ## Next
 
-- `clip 47` (98 uses, but all in the looping events 227..233, task
-  `0x0811E934`, has C) and `clip 12`/`13` (events 25..199, `0x0811C018`, has
-  C) are the most used effects left; both are large.
+- `clip 47` (84 runs, but all in the looping events 227..232, task
+  `0x0811E934`, has C): it starts `0x080E2398` (selector `0x159`) then
+  `0x080E9920`, the routine of Stop (`ffta/gfx/spells/stop.py`).
+- Then by use: `clip` 18, 22 (6 runs each), 3, 6..9, 37, 42 (4 each).
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -87,6 +98,9 @@ and "Running a script" name, and those of item 5.
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA
+- `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | not read:
+  taken from its caller `080D8384` (has C) and the picture | event 25, the
+  window's pixels
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 
@@ -101,6 +115,8 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
   after item 7. Do not cut it off with `timeout`: the test itself stays alive
   and keeps `build/test/review` busy.
 - The `ffta-opcode` skill has new notes on frame drift and `assets/`.
+- If `review` fails at once with "ws is not empty", an earlier `review_test.py`
+  is still alive and holds `build/test/review`; point `testlib.WORK` elsewhere.
 - Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
   calls) could not write `engine/` with a relative folder.
 - `stage --boot` 48 ok with the event 23 check of item 4 in.
