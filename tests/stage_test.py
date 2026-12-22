@@ -8,10 +8,13 @@ still frames of ffta/ui/stageview.py against its screen.
 import array
 import os
 import sys
+import tempfile
 
 import testlib as t
 from ffta.scene import assetdata
 from ffta.sound import mixer
+from ffta import playdata
+from ffta.scene import clipfx
 from ffta.scene import scriptasm
 from ffta.scene import stage
 
@@ -23,7 +26,8 @@ STILLS = {(1, 100): 0.999, (1, 660): 0.97, (9, 200): 0.98, (73, 200): 0.99,
           (137, 200): 0.98,
           (23, 120): 0.99,      # `units_pose`: the enemies march
           (106, 200): 0.99,     # `actor_to_spot`, both sides marching
-          (101, 1000): 0.99}    # after boxes that `auto_advance` turned
+          (101, 1000): 0.99,    # after boxes that `auto_advance` turned
+          (80, 204): 0.999}     # `clip 48`: a unit coming out of the light
 # loops by design (the last group), so never ends
 LOOPING = range(227, 234)
 
@@ -203,6 +207,30 @@ def main():
             flips == 31 and seen[-1]
             and ran(s, 'set_flag')[0] - ran(s, 'vanish')[0] == 73,
             str((flips, ran(s, 'set_flag'))))
+
+    for n, appear in clipfx.CLIPS.items():
+        s = stage.Stage(rom, scriptasm.loads(
+            'place 2 3/4 1 0/2 0\nclip_actor 2\nclip %d\nclip_wait\nend' % n,
+            scriptasm.lengths(rom)))
+        seen = []
+        while not s.over and s.frame < 200:
+            s.step()
+            seen.append(s.actors[2].hidden if 2 in s.actors else None)
+        began = ran(s, 'clip')[0]
+        swap = began + clipfx.LEAD[n] + clipfx.SWAP
+        t.check('clip %d %s the unit at frame %d' % (
+            n, 'shows' if appear else 'hides', swap - began),
+            seen[swap - 2] is appear and seen[swap - 1] is not appear
+            and s.sounds == [(began + clipfx.LEAD[n] + 10, 144)],
+            str((seen[swap - 3:swap + 1], s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        images = rom, playdata.image(temp)
+        a, b = (clipfx.Clip(x) for x in images)
+        t.check('a clip reads all it draws from engine/play',
+                all(a.eva(v, k) == b.eva(v, k)
+                    and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
+                    for v in (False, True) for k in range(clipfx.LENGTH[v])))
 
     def box(*before):
         s = stage.Stage.of_event(rom, 101)

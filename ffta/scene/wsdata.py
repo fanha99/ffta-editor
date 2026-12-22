@@ -12,16 +12,18 @@ read: `play_image` is the exported sound with the edited songs in it.
 import csv
 import json
 import os
+import shutil
 import tempfile
 import types
 
-from ffta import campaign
+from ffta import campaign, playdata
 from ffta.battle import battles, newbattle, unitsheet
 from ffta.core.build import ENC_COUNT, EVENT_COUNT, UNIT, RomBuilder
 from ffta.field import mapdata
 from ffta.gamedata import names
 from ffta.gfx import ownpal, sheetimport, sheets, spritewrite
 from ffta.gfx import sprites as sp
+from ffta.gfx.spells import assets as spells
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import assetdata, newscene, romdata, scriptasm
 from ffta.sound import midisong
@@ -118,11 +120,35 @@ class WsData(assetdata.AssetData):
                               voices=voices.get(str(int(slot))))
         self._cache['play'] = builder.result()
 
+    def effect_image(self):
+        return self._cache.get('effects') or super().effect_image()
+
+    def _load_spells(self, changed):
+        """Edited colours and tiles of spells/, for the effects a scene's
+        clip draws.  An image apart from the sound's: each builder wants the
+        free space its own."""
+        names = [n for n in changed if n == 'spells/palettes.tsv'
+                 or n.startswith('spells/tiles/')]
+        index = self._engine('play.tsv')
+        if not names or not os.path.exists(index):
+            return
+        # read anew: the cached one may hold the edited songs already
+        builder = RomBuilder(playdata.image(os.path.dirname(index)),
+                             check_sha1=False)
+        with tempfile.TemporaryDirectory() as temp:
+            for name in names:          # only those: all of them is slow
+                out = os.path.join(temp, name)
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                shutil.copyfile(self._ws.at(name), out)
+            spells.apply(builder, os.path.join(temp, 'spells'))
+        self._cache['effects'] = builder.result()
+
     def _load(self, project, status):
         changed = set(status['modified'] + status['added'])
         if 'music' in project:
             self._load_songs(project['music'],
                              project.get('music_voices', {}))
+        self._load_spells(changed)
         if 'stats' in project:
             self._load_stats(changed)
         if 'names' in project and 'names/characters.tsv' in changed:

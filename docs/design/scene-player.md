@@ -50,7 +50,7 @@ Each ends in something to see or test, compared with mGBA frames.
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
 | 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46) | the other `clip*`, `picture`, `notice` | per effect |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/clipfx.py`: 48 and 49) | the other `clip*`, `picture`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
 | 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
@@ -70,7 +70,7 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 45 and 46 (battle animations; many also darken
+- Not drawn: `clip` other than 45, 46, 48 and 49 (battle animations; many also darken
   or cover the map, so frames around them differ), `picture` (event 105). Where `weather` drops fall is ours; only their look is the game's.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.

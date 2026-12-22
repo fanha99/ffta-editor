@@ -30,27 +30,57 @@
    (`0x08123968`). Sound 162's timing not checked by ear. Suite
    `stage --boot` ok.
 
+5. `clip` 48 and 49 (a unit comes out of or goes into light; 49 is the most
+   used battle effect, 48 goes with it). `ffta/scene/clipfx.py`, facts in
+   docs/formats/scripts.md. The earlier note was off by one: clip n is effect
+   `0x16B + n - 1` in the table at `0x08395320`, so 49 is `0x0811EA08` ->
+   `0x080E3388`, not `0x0811EA68`. Data: colours and tiles are in `spells/`
+   already (writable), the rest recorded by `playdata._scenes` (no `EXPORT`
+   raise here; an older `play.bin` draws the unit appearing with no light).
+   Verified on mGBA, event 80, whole screen: clip 48 game frames 176..233 =
+   ours 176..233 (58 frames) and clip 49 game 566..632 = ours 403..469 (67),
+   no pixel differs by more than 8. Suites `stage --boot`, `review`, `spells`.
+   Still measured: `clipfx.LEAD` (14, 13: the loader `0x080D791C` and copy
+   `0x080DB00C` tasks), `CLIP[48]`, `CLIP[49]`.
+
 ## Next
 
 - `bind_selected`, `select_unit`, `camera_on nobody`: clan units the player
   chose; `reset_view` (1 use); `picture`.
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
-- `clip 49` (279 lines, the most used battle animation; actor 9, 10, 4, 12, 94
-  then `mark_unit`): looked at, not ported. It whitens the actor, breaks it
-  into sparkles and hides it (event 80: game frame 566+k = ours 403+k, k
-  0..66). `clip n` -> effect id 362 + n, so animation 411, routine
-  `0x0811EA68`: two children, `0x080E2398` (kind 0x159, flag 12) then
-  `0x08105D40` (kind 0x19C; data tables `0x0839FEBC`..). Porting it needs the
-  effect system's particles and its data in `ffta/playdata.py` (the spell
-  agent's area; do after the merge).
+- The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
+  capture the game (BLDCNT, OAM, BG maps by frame) and find which tasks run by
+  looking for their callback addresses in WRAM before reading them.
+
+## No decomp C
+
+Routines the player ports, or takes timing from, with no file in
+`vendor/fftadecomp/src` (address | what it does | read instead | verified).
+Checked over the addresses `stage*.py`, `clipfx.py`, the scene-player design
+and "Running a script" name, and those of item 5.
+
+- `080DB00C` | copies a unit's picture to a background (`clip` 48, 49) |
+  assembly (`research/disasm_range.py`), in part: the copy of the tiles and the
+  tile loop, the map layout only skimmed | event 80, 125 frames as mGBA's
+- `080D791C` | loader task: a list of tile and colour entries, over several
+  frames | assembly, its start only; the entries are played by our own loader,
+  the frames it takes are measured (`clipfx.LEAD`) | the same
+- `0801174C`, `08011CD0` | dialogue box text, two lines at a time (`stagebox`) |
+  earlier work, what was read is not recorded | `scene_shot` on boxes (design)
+- `0809B88C` | path movement; not read, not ported (path waits are 16 frames
+  longer in the game) | - | -
+
+Wrong (vendor C that gives another result than the game): none found. (The old
+note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 
 ## Notes
 
 - `EXPORT` in `ffta/workspace.py` not raised (raise once at merge if a later
   item adds exported data).
-- `python tests/test.py review` takes 4..6 min; `stage` 10 s. `review` last ran
-  after item 2 (the only change to the data readers).
+- `python tests/test.py review` takes 3..6 min; `stage` 10 s. `review` last ran
+  after item 5. Do not cut it off with `timeout`: the test itself stays alive
+  and keeps `build/test/review` busy.
 - The `ffta-opcode` skill has new notes on frame drift and `assets/`.
 - Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
   calls) could not write `engine/` with a relative folder.

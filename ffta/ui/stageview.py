@@ -30,6 +30,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
 from ffta.scene import assetdata, romdata
+from ffta.scene import clipfx
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -289,6 +290,31 @@ class View:
                             image, left, top))
         return out
 
+    def effect(self, painter, stage, cx, cy):
+        """The sparks of `clip 48` and `49` and the light they put on their
+        unit (ffta.scene.clipfx)."""
+        made = stage.effect and clipfx.of(self.data)
+        if not made:
+            return
+        actor, begin, appear = stage.effect
+        k = stage.frame - begin
+        eva = made.eva(appear, k)
+        look = self.look(stage, actor)
+        if eva is None or look is None:
+            return
+        px, py = stage.spot(actor)
+        x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+        y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+        for left, top, dots in made.sparks(appear, k, x, y):
+            for i, j, rgb in dots:
+                painter.fillRect(left + i, top + j, 1, 1, QColor(*rgb))
+        # (top * eva + under * 16) >> 4, so what is added is cut to 5 bits
+        table = bytes((v >> 3) * eva >> 4 << 3 for v in range(256))
+        painter.setCompositionMode(QPainter.CompositionMode_Plus)
+        for image, dx, dy in self.pose(stage, actor, *look):
+            painter.drawImage(x + dx, y + dy, stageclip.shaded(image, table))
+        painter.setCompositionMode(QPainter.CompositionMode_SourceOver)
+
     def draw(self, stage):
         """The screen as a QImage."""
         screen = QImage(WIDTH, HEIGHT, QImage.Format_ARGB32)
@@ -335,6 +361,7 @@ class View:
         if stage.layers:
             layer(props)
         units(False)
+        self.effect(painter, stage, cx, cy)
         painter.end()
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)

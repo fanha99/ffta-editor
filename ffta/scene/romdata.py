@@ -60,6 +60,10 @@ class RomData:
         """The bytes the sound is read from: the ROM itself."""
         return self.rom
 
+    def effect_image(self):
+        """The bytes a scene's battle effects are drawn from."""
+        return self.rom
+
     def _once(self, key, make):
         if key not in self._cache:
             self._cache[key] = make()

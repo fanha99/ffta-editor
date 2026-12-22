@@ -20,7 +20,7 @@ from ffta.gamedata import specials
 from ffta.gfx import portraits, sheets
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import effect
-from ffta.scene import preview, romdata, stage
+from ffta.scene import clipfx, preview, romdata, stage
 from ffta.sound import mixer
 
 B = 0x08000000
@@ -189,6 +189,9 @@ def apply_edits(ws):
     with open(at('spells/palettes.tsv'), 'w', encoding='utf-8',
               newline='\n') as f:
         f.write('\n'.join(lines))
+    # the sparks of `clip` 48 and 49 (their colours are greys, which no hue
+    # turns)
+    repaint(at('spells/tiles/088FAC64.png'), (0, 0, 8, 64), 2)
     # two new scenes and a battle that plays one
     os.makedirs(at('scenes'))
     with open(at('scenes/a.json'), 'w') as f:
@@ -348,6 +351,10 @@ def main():
             (data.job(116), built.job(116)))
     t.check('the new map is the build\'s',
             data.map_data(163)['layers'] == built.map_data(163)['layers'])
+
+    mine, theirs = clipfx.of(data), clipfx.of(built)
+    t.check('a clip has the edited spark tiles, as the build has them',
+            mine.vram == theirs.vram and mine.vram != clipfx.Clip(rom).vram)
 
     song = int(sorted(os.listdir(ws.at('music')))[0][:-4])
     sound = heard(data.play_image(), song)

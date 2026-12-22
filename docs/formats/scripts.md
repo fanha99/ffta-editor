@@ -233,6 +233,18 @@ Poses and paths:
   colour (event 80). `setmap` brings it back.
 - `clip_actor a` (`0x08123968`): stores the actor's sprite for the next
   `clip`; no wait, nothing drawn by itself.
+- `clip n` (`0x0812397C`, `0x08124FD0`): effect `0x16B + n - 1`, its target by
+  the 4 bytes at `0x083A8194 + 4 * (n - 1)` (first byte 5: the `clip_actor`
+  one). Routine and work size of effect `0x16B + i` at `0x08395320 + 8 * i`.
+- `clip` 48 (unit comes) and 49 (goes): both run `0x0811EA08`, which plays
+  effect 357 or 356 (`0x080E3388`). It puts the unit in animation 1, loads its
+  tiles (entries at `0x083960A8`), copies the unit's tiles to BG3
+  (`0x080DB00C`) and adds BG3 to the screen (BLDCNT `0x3348`, evb 16): eva 0 to
+  16 over 20 frames (script `0x083960F8`), the unit shown or hidden, eva back
+  to 0 (`0x08396102`). Sparks: particle objects from the lists at `0x083960F0`
+  (going, coming; the first from the swap, the second from the start). Song 144
+  (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
+  instruction (seen on event 80: the loader and the copy take that long).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on
@@ -251,7 +263,8 @@ What the commands do to the picture:
 - Slides take floor(distance / speed) frames and keep their height.
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
-- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back.
+- `clip` 45 takes map and sky to half brightness over 20 frames, 46 back. 48
+  and 49: above.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

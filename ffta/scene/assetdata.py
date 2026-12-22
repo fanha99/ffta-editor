@@ -278,6 +278,10 @@ class AssetData:
             return None
         return self._once('play', lambda: playdata.image(os.path.dirname(path)))
 
+    def effect_image(self):
+        """The bytes a scene's battle effects are drawn from."""
+        return self.play_image()
+
     def _once(self, key, make):
         if key not in self._cache:
             self._cache[key] = make()

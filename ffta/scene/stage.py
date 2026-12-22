@@ -22,6 +22,7 @@ import sys
 from ffta.battle import actors as battle_actors
 from ffta.core.rompath import take_rom
 from ffta.scene import boxtext
+from ffta.scene import clipfx
 from ffta.scene import preview
 from ffta.scene import romdata
 from ffta.scene import scriptasm
@@ -388,6 +389,8 @@ class Stage:
         self.brightness = 0
         self.music = None
         self.clip = None
+        self.clip_target = None         # `clip_actor`
+        self.effect = None              # (actor, frame begun, it appears)
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
         self.sounds = []                # effects no instruction names
@@ -425,6 +428,11 @@ class Stage:
 
     def _advance(self):
         """Move what is on its way to where it is on this frame."""
+        if self.effect:
+            actor, begin, appear = self.effect
+            k = self.frame - begin
+            if k <= clipfx.SWAP:
+                actor.hidden = (k < clipfx.SWAP) == appear
         if self.pan:
             begin, path = self.pan
             k = self.frame - begin
@@ -673,6 +681,7 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
+        self.effect = None
         self.flat_sky = None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
@@ -1224,8 +1233,6 @@ class Stage:
     # `call_51` sends the battle's panel away and `restore_screen` reloads the
     # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
-    # it only notes which unit the next battle animation is about
-    _op_clip_actor = _op_restore
 
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
@@ -1272,8 +1279,25 @@ class Stage:
     def _op_clip_close(self, script, a):
         return self._job(script, 'clip_close')
 
+    def _op_clip_actor(self, script, a):
+        self.clip_target = a[0]     # whom the next battle animation is about
+
     def _op_clip(self, script, a):
         self.clip = a[0]
+        appear = clipfx.CLIPS.get(a[0])
+        if appear is None or self.clip_target is None:
+            return
+        actor = self._actor(self.clip_target)
+        begin = self.frame + clipfx.LEAD[a[0]]
+        self.effect = actor, begin, appear
+        actor.hidden = appear
+        # its task first has the unit stand in animation 1, whose pictures
+        # hold no shadow (func_080DE278), and copies that one
+        actor.pose = Pose(1, self.frame, 1, 'still')
+        made = clipfx.of(self.data)
+        if made:
+            tick, song = made.song
+            self.sounds.append((begin + tick, song))
 
     def _op_clip_wait(self, script, a):
         return self._job(script, 'clip_wait', CLIP.get(self.clip))

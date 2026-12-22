@@ -92,6 +92,9 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `081239DC`, `081239F8`, `0812BA08` | `entrance_tile`, `judge_entrance`: the judge comes down on his spot |
 | `08123A08`, `0812B7F0` | `vanish`: the actor flickers out |
 | `08123968`, `08121DD0` | `clip_actor`: keep the sprite for the next effect |
+| `0812397C`, `08124FD0`, `080D3818` | `clip`: the target by `083A8194`, the effect's routine by `08395320` |
+| `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
+| `080DC1E8`, `080DB00C` | copy a unit's picture to a background |
 | `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |
 | `0809836C`, `08098130` | start an action of a unit sprite; its looks from the unit's state (display flags: 2 loop, 0x100 held) |
 | `08125A5C`, `08125DE8` | the dialogue box task; text speed and flag 594 |
