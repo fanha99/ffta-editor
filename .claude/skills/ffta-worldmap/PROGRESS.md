@@ -21,7 +21,9 @@
   equal but 6 of 158, each a frame or two where a path ends.
 - The editor: a button on the World map page opens `ui/worldmapview.py`
   (click walks, right click puts a clan, wheel scrolls, a new game's three
-  places or every place on made-up spots); test `world_map` in `ui-records`,
+  places or every place on made-up spots; right click can also drop a new
+  place, read from `world/motion.tsv`: effect 1 of `0803701C`, not compared
+  with mGBA, its sound 222 at frame 28 not played); test `world_map` in `ui-records`,
   off screen only, `.exe` not rebuilt. A frame takes about 60 ms to draw, so
   a walk skips frames; standing figures do not animate.
 
@@ -41,8 +43,7 @@ files.
 | colours | `world/palettes.tsv` |
 | names, month names, day digits | `world/banners/`, `months/`, `digits.png`, `digits.tsv` |
 | funds and date panels | `world/hud.tsv` |
-
-`world/motion.tsv` (drop of a new place) is not read yet.
+| drop of a new place | `world/motion.tsv` |
 
 ## Unknown or not done
 
@@ -54,14 +55,18 @@ files.
   the drawer's own numbers).
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
-- Appear and leave animations of a marker (`func_08044158`); Engage! and dust
-  are not drawn; the greyed and red place icons (other modes) are not chosen.
+- Marker icons: `0803701C(1)` (called from `08035174`) picks by map entry:
+  bit 1 of its flags set, the picture +16 over the walking one (+0 if its
+  count is 0), else +8; effects 2 (shake), 3 (cycles the three every 8 frames)
+  and 5 (blink) are not ported, nor who sets them.  `08044158` only chooses
+  the mission marker that appears or leaves (needs the mission list).  Engage!
+  and dust are not drawn.
 - A name's piece layout changed in `pieces.tsv` moves where its picture is cut.
 - Most of the 60 states of `func_0803197C`.
 
 ## Next steps
 
-1. Marker appear/leave animations and the greyed and red place icons.
+1. Who sets the icon effects and the other icon pictures.
 2. The foot menu, then the other menus' windows.
 3. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
 

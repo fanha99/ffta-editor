@@ -159,6 +159,11 @@ class World:
             at = (DAY_TILE + number) * 32
             vram[at:at + 32] = data[32 * n:32 * n + 32]
 
+    def drop(self):
+        """Lines a new place's icon sits off its spot, one a frame
+        (effect 1 of 0803701C); the last of them brings it to rest."""
+        return [int(v) for v in self.table('motion')[0]['y'].split()]
+
     def step(self, sprite, animation, tick, loop=True):
         """The picture an animation shows `tick` frames after it was set."""
         steps = self.anims.get((sprite, animation))
@@ -243,8 +248,14 @@ class World:
             # the icon of the walking screen; other modes add 8 or 16
             animation = self.kinds[location] - 1 + 2
             picture = self.step('location_icons', animation, 0, False)
-            add(back, 'location_icons', picture, sx, raw + 17,
-                base('location_icons'), 2)
+            y, priority = raw + 17, 2
+            fall, tick = state.get('drop', (None, 0))     # (location, frame)
+            if location == fall:
+                lines = self.drop()
+                if tick < len(lines):         # in front of everything else
+                    y, priority = y + lines[tick], 0
+            add(back, 'location_icons', picture, sx, y,
+                base('location_icons'), priority)
         return front + back, banner
 
     def backgrounds(self, state):

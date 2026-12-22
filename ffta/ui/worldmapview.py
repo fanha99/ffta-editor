@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
 from ffta.gamedata import worldview, worldwalk
 
 ZOOM = 3
+NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
 FPS = 59.73
 SCROLL_MAX = 192
 
@@ -37,7 +38,7 @@ class Screen(QLabel):
         if event.button() == Qt.LeftButton:
             self.view.walk_to(slot)
         elif event.button() == Qt.RightButton:
-            self.view.toggle_clan(slot)
+            self.view.put(slot)
 
     def wheelEvent(self, event):
         self.view.scroll_by(-16 if event.angleDelta().y() > 0 else 16)
@@ -69,6 +70,7 @@ class WorldMapView(QWidget):
         self.clan = QComboBox()
         for behaviour in (1, 3, 0):
             self.clan.addItem(tr('worldview_clan_%d' % behaviour), behaviour)
+        self.clan.addItem(tr('worldview_place'), NEW_PLACE)
         row.addWidget(self.clan)
         row.addStretch()
         for key, call in (('worldview_restart', self.restart),
@@ -130,8 +132,8 @@ class WorldMapView(QWidget):
         self.state = state
         self.stand()
 
-    def stand(self):
-        """The screen while nobody walks."""
+    def stand(self, follow=True):
+        """The screen while nobody moves; `follow` scrolls to the party."""
         state, slots = self.state, self.world.slots
         x, y = slots[state['party']]
         figures = [{'x': x, 'y': y, 'facing': state.get('facing', 0)}]
@@ -139,8 +141,9 @@ class WorldMapView(QWidget):
                      'kind': m['looks'] + 1, 'hidden': m['hidden']}
                     for m in state['markers']]
         state.update(figures=figures, cursor=(x + 8, y + 8),
-                     cursor_shown=True, buttons=(24, 24),
-                     scroll=max(0, min(SCROLL_MAX, y + 8 - 100)))
+                     cursor_shown=True, buttons=(24, 24))
+        if follow:
+            state['scroll'] = max(0, min(SCROLL_MAX, y + 8 - 100))
         self.show_state(state)
         self.say()
 
@@ -187,6 +190,37 @@ class WorldMapView(QWidget):
                                           self.state['scroll'] + lines))
         self.show_state(self.state)
 
+    def put(self, slot):
+        """What a right click does, as the box above says."""
+        if self.clan.currentData() == NEW_PLACE:
+            self.add_place(slot)
+        else:
+            self.toggle_clan(slot)
+
+    def add_place(self, slot):
+        """The next place not on the map lands on a free spot."""
+        if self.world is None or self.frames is not None:
+            return
+        places = self.state['places']
+        if any(at == slot for at, _ in places.values()):
+            return
+        location = next((n for n, kind in sorted(self.world.kinds.items())
+                         if kind and n not in places), None)
+        if location is None:
+            return
+        places[location] = slot, 1
+        try:
+            length = len(self.world.drop())
+        except Exception as e:          # no motion.tsv, or a broken one
+            self.fail(e)
+            return
+        y = self.world.slots[slot][1]      # bring the spot into view
+        if not 32 <= y - self.state['scroll'] <= 128:
+            self.state['scroll'] = max(0, min(SCROLL_MAX, y - 80))
+        state = dict(self.state)
+        self.walk = None
+        self.run_frames(dict(state, drop=(location, t)) for t in range(length))
+
     def toggle_clan(self, slot):
         if self.world is None or self.frames is not None:
             return
@@ -197,7 +231,7 @@ class WorldMapView(QWidget):
                          'behaviour': self.clan.currentData(), 'goal': slot,
                          'home': slot, 'days': 120, 'hidden': False})
         self.state['markers'] = kept
-        self.stand()
+        self.stand(follow=False)
 
     def walk_to(self, slot):
         if self.world is None or self.frames is not None:
@@ -211,13 +245,15 @@ class WorldMapView(QWidget):
         except Exception as e:
             self.fail(e)
             return
-        self.frames = self.walk.journey(slot)
-        self.done = 0
+        self.run_frames(self.walk.journey(slot))
+
+    def run_frames(self, frames):
+        self.frames, self.done = frames, 0
         self.clock.start()
         self.timer.start()
 
     def step(self, due=None):
-        """Run the walk up to the frame that is due and draw that one."""
+        """Run what moves up to the frame that is due and draw that one."""
         if self.frames is None:
             return
         if due is None:
@@ -232,9 +268,12 @@ class WorldMapView(QWidget):
             if shown:
                 self.show_state(shown)
             return
-        self.timer.stop()                   # arrived
+        self.timer.stop()                   # arrived, or landed
         self.frames = None
         walk = self.walk
+        if walk is None:
+            self.stand(follow=False)
+            return
         self.state.update(
             party=walk.party.slot, facing=walk.party.facing,
             month=walk.month, day=walk.day,

@@ -647,6 +647,15 @@ def world_map(qt, window, ws, errors):
     t.check('a clan stops the walk',
             view.state['markers'] and view.state['party']
             == view.state['markers'][0]['slot'], view.status.text())
+    view.clan.setCurrentIndex(view.clan.count() - 1)
+    view.put(5)
+    view.step(10)
+    falling = view.image
+    view.step(1000)
+    t.check('a new place drops onto a free spot',
+            (5, 1) in view.state['places'].values() and view.frames is None
+            and falling != view.image,
+            (view.state['places'], view.state['scroll']))
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()
