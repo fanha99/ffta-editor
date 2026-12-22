@@ -194,7 +194,7 @@ def export(rom, out, failed=None, only=None):
     `only` names one step of STEPS."""
     def sub(*parts):
         path = os.path.join(out, *parts)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
+        os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
         return path
 
     def folder(*parts):

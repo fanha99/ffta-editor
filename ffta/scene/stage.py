@@ -229,6 +229,9 @@ ESTIMATE = 30
 FIXED = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
          'fade_default': 19, 'mission_banner': 197,
          'recruit': 177}
+# `leave_scene` (action 12 of func_08121A48) plays its sound and ends the sky's
+# gradient; the sky changes SKY_OFF frames on (seen on event 80)
+LEAVE_SFX, SKY_OFF = 162, 3
 # frames of `clip n`, by n
 CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
         10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
@@ -386,6 +389,7 @@ class Stage:
         self.music = None
         self.clip = None
         self.entrance = (0, 0)          # `entrance_tile`
+        self.flat_sky = None            # frame from which it has one colour
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -669,11 +673,14 @@ class Stage:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
         self.map_since = self.frame + 20    # when it has loaded
+        self.flat_sky = None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
         return self._job(script, 'setmap')
 
     def _op_leave_scene(self, script, a):
+        self.flat_sky = self.frame + SKY_OFF
+        self.sounds.append((self.frame, LEAVE_SFX))
         return self._job(script, 'leave_scene')
 
     def _op_load_units(self, script, a):
@@ -1217,6 +1224,8 @@ class Stage:
     # `call_51` sends the battle's panel away and `restore_screen` reloads the
     # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
+    # it only notes which unit the next battle animation is about
+    _op_clip_actor = _op_restore
 
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads

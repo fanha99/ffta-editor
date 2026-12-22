@@ -228,6 +228,11 @@ Poses and paths:
   flips the actor's hidden bit on each of 32 frames, spawning sparks at 0, 10
   and 20, leaves it set and waits for the sparks. Measured: the first flip 25
   frames after the instruction, 73 in all. Needs `clip_open`.
+- `leave_scene` (`0x08122D64`, action 12 of `func_08121A48`): sound 162, and
+  the sky's gradient ends 3 frames later: the whole sky takes its first
+  colour (event 80). `setmap` brings it back.
+- `clip_actor a` (`0x08123968`): stores the actor's sprite for the next
+  `clip`; no wait, nothing drawn by itself.
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on

@@ -70,7 +70,10 @@ Tools never write to the ROM in `rom/`.
 ## 3. Compute and draw
 
 In `stage.py` add `_op_<name>` (state and waits), in `ffta/ui/` the drawing.
-Take timings from the code's formula, not from a table of measurements.
+Take timings from the code's formula, not from a table of measurements. What a
+task does over many frames goes in an object on `actor.motion` with `walk`,
+`paced` and `place(actor, frame)` (`Entrance`, `Vanishing`); a sound no
+instruction names goes in `stage.sounds` as (frame, song).
 
 ## 4. Check
 
@@ -83,6 +86,18 @@ python tests/test.py stage review sheets workspace
 python tests/stage_test.py --boot                     # STILLS against mGBA
 ```
 
+- `scene_shot` uses the same frame number for both. Where the two have drifted
+  apart (boxes, taps), find the game's frame of the instruction with
+  `scene_trace` (a position shows as passed on the frame it ran), ours with
+  `python -m ffta.scene.stage`, and compare game G+k with ours O+k through
+  `scene_shot.game_frames` / `our_frames`.
+- Some instructions never end without what their scene set up: `vanish` hangs
+  without `clip_open`. A trace that stops moving after a poke means that.
+- The folder check of `tests/stage_test.py` needs a full `assets/`
+  (`python -m ffta.extract_all ROM`); `ffta.scene.assetdata` writes only
+  `engine/`.
+- `python tests/test.py review` takes about 6 minutes: needed when a reader of
+  `assetdata`/`wsdata` changed, not for a change of `stage*.py` alone.
 - The mGBA core is in `thirdparty/mGBA/libretro/`. If it is missing, say so:
   not checked.
 - Test an instruction alone with `--poke POS:HEX`: it overwrites bytes of the

@@ -91,6 +91,8 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `08123848`, `080A9548` | `call_51`: hide the battle's view object and panel |
 | `081239DC`, `081239F8`, `0812BA08` | `entrance_tile`, `judge_entrance`: the judge comes down on his spot |
 | `08123A08`, `0812B7F0` | `vanish`: the actor flickers out |
+| `08123968`, `08121DD0` | `clip_actor`: keep the sprite for the next effect |
+| `08122D64`, `08121A48` | `leave_scene`: sound 162, the sky gradient ends |
 | `0809836C`, `08098130` | start an action of a unit sprite; its looks from the unit's state (display flags: 2 loop, 0x100 held) |
 | `08125A5C`, `08125DE8` | the dialogue box task; text speed and flag 594 |
 | `08012950`, `080120F0` | step the letters of a message; its `@` commands, auto wait at `02002174` |

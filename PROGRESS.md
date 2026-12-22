@@ -24,14 +24,18 @@
    20..61: no difference before the flicker, then only spark pixels. Sparks
    not drawn. Suite `stage` ok.
 
-## In progress
-
-(nothing)
+4. `leave_scene`: sound 162 and the sky's gradient ends after 3 frames
+   (verified: event 80 with `0d6b` at 0x004C, 100% of pixels for k 1..60;
+   boot check added on event 23). `clip_actor`: no-op, handler read
+   (`0x08123968`). Sound 162's timing not checked by ear. Suite
+   `stage --boot` ok.
 
 ## Next
 
-4. `clip_actor` (`0x08123968`: only stores the sprite object; 49 lines
-   counted skipped) and the sound 162 of `leave_scene`.
+- `bind_selected`, `select_unit`, `camera_on nobody`: clan units the player
+  chose; `reset_view` (1 use); `picture`.
+- Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
+  fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - `clip 49` (279 lines, the most used battle animation; actor 9, 10, 4, 12, 94
   then `mark_unit`): looked at, not ported. It whitens the actor, breaks it
   into sparkles and hides it (event 80: game frame 566+k = ours 403+k, k
@@ -45,4 +49,9 @@
 
 - `EXPORT` in `ffta/workspace.py` not raised (raise once at merge if a later
   item adds exported data).
-- `python tests/test.py review` takes 6 min; `stage` 10 s.
+- `python tests/test.py review` takes 4..6 min; `stage` 10 s. `review` last ran
+  after item 2 (the only change to the data readers).
+- The `ffta-opcode` skill has new notes on frame drift and `assets/`.
+- Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
+  calls) could not write `engine/` with a relative folder.
+- `stage --boot` 48 ok with the event 23 check of item 4 in.

@@ -298,6 +298,8 @@ class View:
         ground, props, sky, clip = self._map(stage.map)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
+        if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
+            sky = sky[:1] * HEIGHT          # the backdrop alone
         for y, colour in enumerate(sky[:HEIGHT]):
             rgb = [(colour >> at & 31) << 3 for at in (0, 5, 10)]
             if shade:

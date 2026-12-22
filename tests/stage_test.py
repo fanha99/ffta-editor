@@ -92,7 +92,7 @@ def asset_checks(rom):
     folder = os.path.join(t.ROOT, 'assets')
     if not os.path.isfile(os.path.join(folder, assetdata.ENGINE,
                                        'opcodes.tsv')):
-        print('(no assets/engine: python -m ffta.scene.assetdata assets)')
+        print('(no assets/engine: python -m ffta.extract_all ROM)')
         return
     from ffta.ui import stageview
     sources = rom, assetdata.AssetData(folder)
@@ -133,6 +133,10 @@ def main():
     s = scene(rom, 'call_51', 'restore_screen 1', 'set_flag 9 1', 'end')
     t.check('call_51 and restore_screen do not wait',
             ran(s, 'set_flag') == [1] and not s.skipped, s.skipped)
+    s = scene(rom, 'setmap 1', 'leave_scene', 'clip_actor 2', 'end')
+    t.check('leave_scene ends the sky gradient; clip_actor draws nothing',
+            s.flat_sky == ran(s, 'leave_scene')[0] + stage.SKY_OFF
+            and not s.skipped, str((s.flat_sky, s.skipped)))
     s = scene(rom, 'spawn @child', 'wait_all', 'set_flag 9 1', 'end',
               '@child:', 'wait 3', 'end')
     t.check('a child starts on the next frame', ran(s, 'wait') == [2])
@@ -279,6 +283,12 @@ def main():
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
                                     scene_shot.our_frame(hidden, 23, 200))
         t.check('show_bg01 0 hides the map as the game does', got >= 0.99,
+                '%.1f%% of the pixels' % (100 * got))
+        # `leave_scene` there instead: the sky loses its gradient
+        flat = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0D, 0x6B)))])
+        got, _ = scene_shot.compare(scene_shot.game_frame(flat, 23, 200),
+                                    scene_shot.our_frame(flat, 23, 200))
+        t.check('leave_scene flattens the sky as the game does', got >= 0.99,
                 '%.1f%% of the pixels' % (100 * got))
     t.finish()
 
