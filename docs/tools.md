@@ -385,6 +385,7 @@ the ROM each fact came from.
 | `ffta/gfx/spell.py`, `ffta/gfx/spells/*.py` | plays the spell animations written so far: `python -m ffta.gfx.spells play` (PNG sheet, WAV, window) |
 | `ffta/battle/laws.py` | laws, calendar, law cards, judges; `dump` / `apply` |
 | `ffta/gamedata/worldmap.py` | world map tables; `dump` / `apply` |
+| `ffta/gamedata/worldview.py`, `worldwalk.py` | the world map screen and walk from exported files; `python -m ffta.gamedata.worldview ASSETS OUT.png` |
 | `ffta/battle/battles.py` | which battle happens: entries, offers, encounter records (`assets/battles/`) |
 | `ffta/scene/flags.py` | where every story flag and variable is used |
 | `ffta/gfx/icons.py` | item and UI icons as PNG |

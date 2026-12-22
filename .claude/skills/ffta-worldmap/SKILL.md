@@ -37,7 +37,8 @@ unchanged export must build the ROM unchanged. Do not raise `EXPORT` in
 ## 3. Draw and compute
 
 A player reads only the exported files (a workspace), never the ROM:
-`ffta/gamedata/worldview.py`, whose list is in `PROGRESS.md`. Rules of movement and time are code: port them from
+`ffta/gamedata/worldview.py` draws and `worldwalk.py` walks; what they read is
+in `PROGRESS.md`. Rules of movement and time are code: port them from
 step 1, naming the routine.
 
 ## 4. Check

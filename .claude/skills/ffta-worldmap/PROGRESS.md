@@ -11,41 +11,54 @@
 - Placement, walking, day step, clan behaviour, arrival: documented.
 - Seen in mGBA: one path point a frame, one day a path, banners equal the
   block, a clan hidden then shown, still on an odd day, moved on an even one.
+- The screen's piece lists, COLOR MODE palettes, day digits and their widths
+  exported and written back (`pieces.tsv`, `palettes.tsv`, `digits.png`,
+  `digits.tsv`); booted with each edited (every pixel as drawn).
+- The walking screen drawn from the files (`worldview.py`): 8 mGBA frames and
+  2 with edited files match in every pixel.
+- The walk (`worldwalk.py`): a three-path walk (159 frames) and a clan chasing
+  (51) equal in cursor, scroll, date and figures at every frame; pictures
+  equal but 6 of 158, each a frame or two where a path ends.
 
-## What a drawer would read (all from a workspace)
+**The merge must raise `EXPORT` in `ffta/workspace.py`**: `world/` has new
+files.
+
+## What the drawer reads (all from a workspace)
 
 | what | file |
 |---|---|
-| background, island, slot patches | `screens/worldmap/` |
-| sprite pieces and tiles | `screens/banks/worldmap/` (read only), tiles edited through the screen sheets |
+| background, island, slot patches, tile sheets | `screens/worldmap/`, `screens/index.json` |
+| which tiles a sprite set loads, and its tile base | `screens/banks/worldmap/*/bank.json` (read only) |
+| where pieces sit | `world/pieces.tsv` |
 | animation steps | `world/anims.tsv` |
 | slots, links, path points | `world/slots.tsv`, `paths.tsv` |
 | location kind (icon picture) | `world/locations.tsv` |
-| names, month names | `world/banners/`, `world/months/` |
+| colours | `world/palettes.tsv` |
+| names, month names, day digits | `world/banners/`, `months/`, `digits.png`, `digits.tsv` |
 | funds and date panels | `world/hud.tsv` |
-| new-place drop | `world/motion.tsv` |
 
-Layout and speed constants are code, not data: see `game-data.md`; icons at
-(slot x*8, slot y*8 - scroll + 17), figures at (x + 8, y - scroll + 11), banner
-at (slot x*8 - (w*4 + 12), clamped, slot y*8 + 10 - scroll), w in tiles.
+`world/motion.tsv` (drop of a new place) is not read yet.
 
 ## Unknown or not done
 
-- Not booted: an edited name, month, animation or panel.
-- `banks/` is read only: piece lists (where the parts of a sprite go) cannot be
-  edited; animation steps can.
-- The day digits are font glyphs; the menu at the foot and its windows are not
-  traced; the screen's palettes are not written back.
-- Most of the 60 states of `func_0803197C` (menus, dispatch, cards screen).
-- Appear and leave animations of a marker (`func_08044158`); the collision
-  rules and behaviours 2..5 were not watched.
-- Whether a mission's marker (`func_080D0B48`) behaves as a clan's in every way.
+- The menus (town menu, Party / Area List / System) and their windows: not
+  traced, not exported.
+- Walk: clans spawning (`080CF7F4`), area turf, missions, dispatches and what
+  happens on arrival are not ported; a journey ends at its goal or at a clan.
+  Clan behaviours 2..5 are ported from the code, not watched (random ones use
+  the drawer's own numbers).
+- The frames between confirming a destination and the first step (the camera
+  glides to the party) are not ported.
+- Appear and leave animations of a marker (`func_08044158`); Engage! and dust
+  are not drawn; the greyed and red place icons (other modes) are not chosen.
+- A name's piece layout changed in `pieces.tsv` moves where its picture is cut.
+- Most of the 60 states of `func_0803197C`.
 
 ## Next steps
 
-1. Boot an edited name and month (screenshot on mGBA).
-2. A world map view in the editor drawn from the files above.
-3. Port walking and the day step from the routines in `code-map.md`.
+1. A world map view in the editor (`worldview.py`, `worldwalk.py`).
+2. The menus' windows.
+3. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
 
 ## No decomp C
 
@@ -58,3 +71,8 @@ at (slot x*8 - (w*4 + 12), clamped, slot y*8 + 10 - scroll), w in tiles.
 | `080447B4` | walking task and day | fftadecomp Parked | walks in mGBA; collisions not |
 | `0804BB5C`, `0804BBC0` | route choice | fftadecomp Parked | not on its own |
 | `0804C044` | draws the sprite entries | fftadecomp Parked | banners and figures in mGBA |
+| `0803701C` | which icon animation: walking passes 0 | disassembly | icons in mGBA |
+| `08037428` | cursor at the followed figure while walking | disassembly | every frame of a walk |
+| `08044E44`, `080450DC`, `0804516C` | clan steps, neighbours | disassembly | behaviour 1 frame by frame |
+| `0804BDB0`, `0804BDC4`, `08141860` | path direction, ArcTan2 | disassembly | facing frame by frame |
+| `0801360C`, `08035CAC` | day digits drawn | disassembly, fftadecomp | pixels |

@@ -249,7 +249,8 @@ refuses to edit a shared byte.
 Place names and month names are pictures, in `A7` blocks of 64-byte entries
 (two tiles). `world/banners/NN.png` and `world/months/N.png`
 (`ffta/gamedata/worldpics.py`), written back by `worldmap.py apply`; a changed
-block is moved to free space. Not booted after an edit.
+block is moved to free space. Booted after an edit (a name, a month:
+every pixel as drawn from the edited files).
 
 | what | where |
 |---|---|
@@ -288,7 +289,9 @@ from the exported files.
 The piece lists of all sprites are `world/pieces.tsv`
 (`x,y,WxH,tile[,pN][,h][,v][,priN]`; a longer list moves to free space), the
 palettes of the three COLOR MODEs (table `0x08391960`) `world/palettes.tsv`,
-the digit widths `world/digits.tsv`.  Edited ones have not been booted.
+the digit widths `world/digits.tsv`.  Booted with a name, month, digits, a
+palette row and a longer piece list edited: every pixel as drawn from the
+edited files.
 
 ## Screen piece lists
 
