@@ -150,6 +150,66 @@ For a scene that starts a battle (booted):
   them first (the workspace build does this for a `scenes/*.json` scene).
 - No opcode gives an item. A mission's reward does.
 
+### Running a script
+
+A script is a task (callback `0x08121FB8`, interpreter `0x08122ABC`): in one
+frame it runs instructions until one returns something other than `0x110`.
+
+- A child (`spawn`, `spawn_as`) first runs on the next frame. There are 16
+  child slots; two children of one kind below 128 are not both counted.
+- `wait n` and `wait_long n` take n + 1 frames. `wait_all`, `wait_kind` go on
+  the frame after the last child ends.
+- Its position is the u16 at task +0x18, its kind at +0x1A, the next one to run.
+
+Frames a waiting command takes, measured on mGBA over the 233 events
+(`python -m research.scene_trace EVENT`):
+
+| command | frames |
+|---|---|
+| `brightness` | its frames + 4 |
+| `volume`, `fade_alpha`, `change_height` | its frames + 2 |
+| `walk_to`, `walk_by` | route 1: last operand + 1; route 0: way / speed + 1 |
+| `slide_to`, `slide_by` | mode 1: last operand + 2; mode 0: way / speed + 2 |
+| `facing`, `lookat` | 9; a half turn 16 |
+| `camera` | mode 1: amount; 2: way / amount; 0: way / {2,4,6,8}[amount-1]; 3: eased (`func_08128708`) |
+| `picture` | delay + fade in + hold + fade out + 5 |
+| `clip n`, `animate` | by n: tables in `ffta/scene/stage.py` |
+
+`ffta/scene/stage.py` runs a scene by these rules without drawing it
+(`python -m ffta.scene.stage EVENT`). Against the game: 228 of 233 events pass
+every place the root script stops (3 of the other 5 are empty slots), and
+20,262 of 21,031 waits are within 2 frames. `set_battle`'s operand is an
+event.
+
+Poses and paths:
+
+- Animation `n` is action `2n`, or `2n + 1` facing 1 or 2 (2 and 3 mirrored).
+  `animate a n 0` plays once, holds the last picture and waits the other
+  pictures' durations + 3; another mode loops and waits 3.
+  `set_animation a n m` holds picture `m`. `refresh`, a turn, a walk or a path
+  put the actor back to standing.
+- ROM paths: u32 offsets at `0x08A19D18`, each a u16 count and (x, y) bytes.
+  `path_walk a b c`: slot `b & 15`, speed `b >> 4 & 7`, `c` backwards.
+  `path_walk_range a b c`: slots `b & 15` to `b >> 4` in turn, speed `c`.
+  `path_move a p 0 m`: ROM path `p`, speed `m & 15`, `m >> 4` backwards.
+- A path takes about 31 frames a tile at speed 1: wait
+  ceil(31 x tiles / speed) + 3.
+- `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
+  no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
+  and `0x0841A260` (kind 1).
+
+What the commands do to the picture:
+
+- The script goes no further after `event` 3 (into the battle), 6 or 14.
+- `brightness mode frames level`: level 100 is normal; modes 19 and 49 go
+  through black, 35 and 50 through white. `setmap` leaves the screen black until
+  a fade; `fade_default` comes back one level a frame.
+- `camera` modes 0..2 go straight in (frames - 1) steps.
+- A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
+  rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
+- Actors 128 and up are unit (id - 128) of the loaded encounter. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a
+frame ([drawing](maps.md#on-screen-in-a-scene)).
+
 ### Playing one scene
 
 `ffta/scene/preview.py` makes an image whose New Game plays one scene; the

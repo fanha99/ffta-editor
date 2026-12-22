@@ -1,0 +1,308 @@
+"""Effects of a Stage (ffta/scene/stage.py), for ffta/ui/stageview.py: the
+colour changes of `actor_palette` and the window of `mission_banner`.
+
+    tinted(stage, actor, image)     an actor's sprite piece as it is coloured now
+    banner(screen, stage)           the banner on the 240x160 picture
+
+Both read what the scene has run (`stage.seen`) and `stage.frame`.
+
+`actor_palette actor from to frames` (func_0812682C) goes from the colours at
+`from` percent to those at `to`: 0 black, 100 as they are, 200 white.
+`actor_palette_set actor 1 delay` takes OBJ palette 15.  `mission_banner kind`
+(func_0812803C) is two backgrounds, unfolded and faded over about 170 frames.
+"""
+import functools
+import struct
+from array import array
+
+from PySide6.QtGui import QImage
+
+from ffta.core.arcfmt import A7Archive
+from ffta.core.ffta_lzss import decompress
+from ffta.scene import boxtext
+from ffta.strings import font
+
+B = 0x08000000
+# ---- the banner's data --------------------------------------------------------
+TILES = 0x083C11BC              # FFTA LZSS: tiles 0xE0.. of the window
+FIRST = 0xE0
+ICONS = 0x083D3D64              # archive of 16x16 icons
+ICON_PALETTE = 0x08419D60
+PALETTES = {0: 0x0841A280, 1: 0x0841A260}       # kind -> window and name
+ICON = {0: 6, 1: 15}            # with no mission taken, as in a preview
+ENTRIES, OFFERS, OFFER = 0x08563A70, 0x08564670, 27
+CLANS, MISSIONS = 0x08565F14, 0x0855A64C
+STONE = 0x08419D60 + 15 * 32
+
+# the window's tilemap, rows 6..13 from column 5: tile - 0xE0, 'h' and 'v' flips
+_TITLE = {0: (('25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32'.split(), 8),
+              ('33 34 35 36 37 38 39 3a 3b 3c 3d 3e 3f 40'.split(), 8)),
+          1: (('08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16'.split(), 7),
+              ('17 18 19 1a 1b 1c 1d 1e 1f 20 21 22 23 24'.split(), 8))}
+_SWOOSH = ('41 42 43 44 45 46 47 48 49 4a 4b 4c'.split(),
+           '4d 4e 4f 50 51 52'.split())
+
+# frames after the instruction -> how opaque (of 16) each third row is, from
+# screen row 54 to 105; read off the game's screen
+_SHAPE = (
+    (6, (0,) * 18),
+    (14, (5, 7, 7, 9, 7, 5, 5, 10, 14, 14, 9, 7, 3, 3, 5, 4, 3, 0)),
+    (20, (4, 6, 6, 9, 4, 6, 9, 13, 15, 15, 13, 11, 5, 3, 3, 3, 3, 1)),
+    (26, (2, 2, 2, 4, 6, 8, 10, 12, 15, 15, 15, 12, 11, 7, 4, 2, 0, 0)),
+    (32, (1, 4, 6, 9, 10, 12, 14, 16, 16, 16, 16, 14, 12, 9, 7, 4, 2, 0)),
+    (38, (5, 8, 10, 13, 14, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 8, 4)),
+    (44, (10, 12, 14, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12,
+          10)),
+    (50, (16,) * 18),
+    (136, (16,) * 18),
+    (142, (1, 3, 6, 8, 11, 14, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 7, 4)),
+    (150, (0, 0, 0, 3, 6, 7, 10, 12, 15, 16, 15, 13, 10, 8, 5, 2, 0, 0)),
+    (158, (0, 0, 0, 1, 2, 0, 5, 10, 14, 15, 12, 8, 5, 1, 0, 0, 0, 0)),
+    (164, (0, 0, 0, 0, 0, 0, 0, 0, 12, 14, 8, 2, 0, 0, 0, 0, 0, 0)),
+    (170, (0,) * 18),
+)
+SHAPE_TOP = 54
+NAME_IN, NAME_OUT, NAME_FADE = 54, 108, 13      # frames after the instruction
+# the blue one starts 3 frames later and leaves 19 frames later
+LATE, STAYS = {0: 0, 1: 3}, {0: 0, 1: 19}
+
+
+def _u32(rom, address):
+    return struct.unpack_from('<I', rom, address - B)[0]
+
+
+def _colours(rom, address):
+    return [(v & 31) << 19 | (v >> 5 & 31) << 11 | (v >> 10 & 31) << 3
+            for v in struct.unpack_from('<16H', rom, address - B)]
+
+
+def _cells(kind):
+    """[(column, row, tile - 0xE0, hflip, vflip)]"""
+    rows = [
+        '00 01h ' + '02 ' * 16 + '01 00h',
+        '03 04 ' + '05 ' * 16 + '04h 03h',
+    ]
+    cells = []
+
+    def put(column, row, word):
+        cells.append((column, row, int(word.rstrip('hv'), 16), 'h' in word,
+                      'v' in word))
+
+    for r, line in enumerate(rows):
+        for c, word in enumerate(line.split()):
+            put(5 + c, 6 + r, word)
+    for r, (words, start) in enumerate(_TITLE[kind]):
+        row = 8 + r
+        put(6, row, ('06', '07')[r])
+        for c in range(7, 23):
+            put(c, row, words[c - start] if 0 <= c - start < len(words)
+                else '05')
+        put(23, row, ('06h', '07h')[r])
+    for row, left, swoosh in ((10, '07v', ()), (11, '06v', _SWOOSH[0]),
+                              (12, '04v', _SWOOSH[1])):
+        put(6, row, left)
+        put(23, row, left + 'h')
+        for c in range(7, 23):
+            put(c, row, swoosh[c - 11] if 0 <= c - 11 < len(swoosh) else '05')
+    put(5, 12, '03v')
+    put(24, 12, '03vh')
+    for c, word in [(5, '00v'), (6, '01vh'), *((c, '02v') for c in range(7, 23)),
+                    (23, '01v'), (24, '00vh')]:
+        put(c, 13, word)
+    return cells
+
+
+def _draw(pixels, column, row, data, palette, hflip=False, vflip=False):
+    """One 4bpp tile into a 240x160 list of pixels."""
+    for y in range(8):
+        for x in range(8):
+            v = data[y * 4 + x // 2] >> 4 * (x & 1) & 15
+            if v:
+                px = column * 8 + (7 - x if hflip else x)
+                py = row * 8 + (7 - y if vflip else y)
+                pixels[py * 240 + px] = 0xFF000000 | palette[v]
+
+
+@functools.lru_cache(maxsize=8)
+def _window(rom, kind):
+    tiles = bytes(decompress(rom, TILES - B)[0])
+    palette = _colours(rom, PALETTES[kind])
+    pixels = array('I', [0]) * (240 * 160)
+    for column, row, tile, hflip, vflip in _cells(kind):
+        _draw(pixels, column, row, tiles[tile * 32:tile * 32 + 32], palette,
+              hflip, vflip)
+    return pixels
+
+
+def _name_data(stage, kind):
+    """The text under the title: the clan met, or the mission (none here)."""
+    rom = stage.rom
+    if kind == 0 and stage.battle is not None:
+        offer = rom[ENTRIES - B + stage.battle * 12 + 6]
+        at = _u32(rom, CLANS + 4 * rom[OFFERS - B + offer * OFFER])
+    else:
+        at = _u32(rom, MISSIONS)
+    return rom[at - B:at - B + 64]
+
+
+def _name(stage, kind):
+    """The icon and the name, a 240x160 list of pixels."""
+    rom = stage.rom
+    pixels = array('I', [0]) * (240 * 160)
+    icon = bytes(A7Archive(rom, ICONS).decode(ICON[kind]))
+    colours = _colours(rom, ICON_PALETTE)
+    for n in range(4):
+        _draw(pixels, 8 + n % 2, 10 + n // 2, icon[n * 32:n * 32 + 32],
+              colours)
+    colours = _colours(rom, PALETTES[kind])
+    page = boxtext.layout(rom, _name_data(stage, kind))[0]
+    for x, glyph in page.lines[0]:
+        for y, values in enumerate(font.glyph(rom, glyph)):
+            for dx, v in enumerate(values):
+                if v and 88 + x + dx < 240:
+                    pixels[(80 + y) * 240 + 88 + x + dx] = 0xFF000000 \
+                        | colours[v]
+    return pixels
+
+
+def _shape(k):
+    """Opacity of 16 for each screen row, k frames after the instruction."""
+    out = [0] * 160
+    for (a, low), (b, high) in zip(_SHAPE, _SHAPE[1:]):
+        if a <= k < b:
+            found = [(x * (b - k) + y * (k - a)) / (b - a)
+                     for x, y in zip(low, high)]
+            for y in range(48, 112):
+                at = min(max((y - SHAPE_TOP) / 3, 0), len(found) - 1)
+                i = int(at)
+                j = min(i + 1, len(found) - 1)
+                out[y] = round(found[i] + (found[j] - found[i]) * (at - i))
+            break
+    return out
+
+
+def _blend(screen, pixels, alpha):
+    """Mix `pixels` into `screen`; `alpha` of 16 for each row."""
+    for y in range(160):
+        a = alpha[y]
+        if not a:
+            continue
+        for x in range(240):
+            top = pixels[y * 240 + x]
+            if not top:
+                continue
+            under = screen.pixel(x, y)
+            out = 0xFF000000
+            for s in (0, 8, 16):
+                c = under >> s & 255
+                out |= (c + ((top >> s & 255) - c) * a // 16 & 0xF8) << s
+            screen.setPixel(x, y, out)
+
+
+def _last(stage, *names):
+    """[(frame, name, operands)] of the instructions of `names` since the map
+    was loaded, newest first."""
+    out = []
+    for line in reversed(stage.seen):
+        if line[2] == 'setmap':
+            break
+        if line[2] in names:
+            out.append((line[0], line[2], line[3]))
+    return out
+
+
+def banner(screen, stage):
+    """Paint the banner, if one is showing, on `screen`."""
+    found = _last(stage, 'mission_banner')
+    if not found:
+        return screen
+    frame, _, args = found[0]
+    kind = args[0]
+    if kind not in PALETTES:
+        return screen
+    k = stage.frame - frame - LATE[kind]
+    if k > 100:                             # held, then on its way out
+        k = max(100, stage.frame - frame - STAYS[kind])
+    if not _SHAPE[0][0] < k < _SHAPE[-1][0]:
+        return screen
+    _blend(screen, _window(stage.rom, kind), _shape(k))
+    a = min(16 * (k - NAME_IN) // NAME_FADE,
+            16 * (NAME_OUT + NAME_FADE - k) // NAME_FADE, 16)
+    if a > 0:
+        _blend(screen, _name(stage, kind), [a] * 160)
+    return screen
+
+
+# ---- actor colours -------------------------------------------------------------
+def tint(stage, actor):
+    """(from, to, step, steps) of the actor's colours now, or None.  `from`
+    and `to` are percentages, or 'stone'."""
+    for frame, name, args in _last(stage, 'actor_palette',
+                                   'actor_palette_set', 'reset_palette'):
+        if stage.find(args[0]) is not actor or frame < actor.since:
+            continue
+        if name == 'reset_palette':
+            return None
+        k = stage.frame - frame - 1
+        if name == 'actor_palette':
+            steps = max(args[3], 1)
+            return args[1], args[2], min(max(k, 0), steps), steps
+        if args[1] == 1 and k >= args[2]:
+            return 'stone', 'stone', 1, 1
+        return None
+    return None
+
+
+def _scaled(c, percent):
+    """A 5-bit channel at `percent` of its colour."""
+    if percent == 200:
+        return 31
+    return min(31, c * percent // 100)
+
+
+def _between(a, b, k, n):
+    """`k` of `n` steps from `a` to `b`, to the nearest, halves toward `a`."""
+    step = (abs(b - a) * k * 2 + n - 1) // (2 * n)
+    return a + step if b >= a else a - step
+
+
+def tinted(stage, actor, image):
+    """`image`, one of the actor's sprite pieces (or its shadow), in the
+    colours the actor has on this frame."""
+    how = tint(stage, actor)
+    if how is None:
+        return image
+    start, end, k, steps = how
+    if start == 'stone':
+        return _stone(stage.rom, actor, image)
+    if start == end == 100:
+        return image
+    table = bytearray(256)
+    for value in range(256):
+        c = value >> 3
+        a, b = _scaled(c, start), _scaled(c, end)
+        table[value] = _between(a, b, k, steps) << 3
+    out = image.convertToFormat(QImage.Format_ARGB32)
+    data = bytearray(bytes(out.constBits()))
+    alpha = data[3::4]
+    data = data.translate(bytes(table))
+    data[3::4] = alpha
+    return QImage(bytes(data), out.width(), out.height(), out.bytesPerLine(),
+                  QImage.Format_ARGB32).copy()
+
+
+def _stone(rom, actor, image):
+    """Each colour replaced by one of palette 15 as light as it is (the game
+    swaps the palette by index, which a finished picture no longer has)."""
+    greys = sorted((c for c in _colours(rom, STONE)[1:]),
+                   key=lambda c: (c >> 16) + (c >> 8 & 255) + (c & 255))
+    out = image.convertToFormat(QImage.Format_ARGB32)
+    for y in range(out.height()):
+        for x in range(out.width()):
+            p = out.pixel(x, y)
+            if p >> 24:
+                light = (p >> 16 & 255) + (p >> 8 & 255) + (p & 255)
+                out.setPixel(x, y, 0xFF000000
+                             | greys[min(light * len(greys) // 745,
+                                         len(greys) - 1)])
+    return out

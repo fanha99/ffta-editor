@@ -122,7 +122,8 @@ def _colours(palette):
 class _Cells:
     """A map drawn 8x8 cell by cell, so that only what moves is drawn anew."""
 
-    def __init__(self, data, layers):
+    def __init__(self, data, layers, blank=_BLANK):
+        self.blank = blank
         self.colours = _colours(data['palette'])
         self.tiles, self.base = data['tiles'], data['tile_base']
         self.layers = layers
@@ -161,7 +162,7 @@ class _Cells:
             left, top = k % 64 * 8, k // 64 * 8
             for y in range(8):
                 at = (top + y) * SIZE + left
-                pixels[at:at + 8] = _BLANK
+                pixels[at:at + 8] = self.blank
             for layer in self.layers:
                 e = self.entries[layer * 4096 + k]
                 if not e:

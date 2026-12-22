@@ -99,9 +99,9 @@ of them) have no tiles or OAM list.
 
 ### Standing poses
 
-The body is layer 0 of an action. Standing, the action number is the facing
-0..3 (`func_080975DC`), and an action whose low two bits are 2 or 3 is drawn
-mirrored (`func_08021618`). Script ops set the facing: `place`, `place5` (its
+The body is layer 0 of an action. In the game's scenes a unit facing 0..3 is
+drawn with action 0, 1, 1, 0, mirrored for 2 and 3 (read from OAM and VRAM on
+mGBA), and goes through that action's frames. Script ops set the facing: `place`, `place5` (its
 third operand), `walk_to`, `walk_by`, `facing`, `set_facing`.
 
 ### Who uses which set

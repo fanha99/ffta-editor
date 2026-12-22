@@ -26,6 +26,7 @@ from ffta.gamedata import names
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.scene import newscene, preview
 from ffta.ui import player
+from ffta.ui import stageplayer
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
 from ffta.ui.data import FILES, GROWS, Table, users
@@ -605,6 +606,19 @@ class Window(QMainWindow):
             subprocess.Popen(
                 program + [os.path.abspath(path), '--language', self.language],
                 cwd=workspace.ROOT)
+        self.run(build, then, 'preview_building')
+
+    def watch_own(self, scene):
+        """Play one scene with our own player: no emulator, no image on disk."""
+        def build():
+            return preview.workspace_scene(self.ws, scene)
+
+        def then(found):
+            self.stage_player = stageplayer.StagePlayer(*found, self.language,
+                                                        parent=self)
+            self.stage_player.setAttribute(Qt.WA_DeleteOnClose)
+            self.stage_player.show()
+            self.stage_player.setFocus()
         self.run(build, then, 'preview_building')
 
     def tell(self, text):

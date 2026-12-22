@@ -137,6 +137,14 @@ or in front of it (booted, `tests/picture_test.py --boot`). One height unit is
 8 pixels. 112,734 of 119,842 values name
 a tile at its own terrain height.
 
+### On screen in a scene
+
+The screen's corner is at the camera position on the map picture. A unit of
+tile (x, y) and height h is at (256 + 16(x-y), 248 + 8(x+y) - 8(h-2)); its
+frame's pieces, moved by the frame record's offsets, are placed from there. A
+piece is drawn behind layer 0 where a clipping cell under it hides it, else in
+front of both layers. `camera_on` puts the unit at (120, 100) on screen.
+
 ## Drawing order
 
 **Layer 1 is the ground, layer 0 the props**, so layer 1 is drawn first. Colour

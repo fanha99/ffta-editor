@@ -159,6 +159,17 @@ All bank-0 glyphs are named. 155 indices (kanji) are still unnamed; they occur
 only in leftover Japanese. `{0:F6}` `"`, `{0:F1}` `/`, `{1:09}` `*` and `{0:EE}`
 (colon) are identified from context and the font.
 
+### The box of a scene
+
+Window tiles: archive `0x083A94CC`, BG palette `0x0841A0C0`; arrow and choice
+cursor: archive `0x083A93AC`. Font levels 1..3 are palette colours 4..6; lines
+are 15 px apart in a box, 16 in notices and centred text (white, black edge). A
+box is as wide as the message's widest line in tiles, + 2 on the right side,
+text + 8 with a portrait, 27 at most; its height is max(6, 2 x lines) + 2 rows.
+A notice is at (2, 2); bit 7 of its id picks text table slot 1, else 2
+(`0x0836D678`). The arrow shows on pages ending `@p`. A portrait on the left is
+mirrored. `ffta/ui/stagebox.py` draws it.
+
 ### Bank 61: lines of the generic battles
 
 26 u32 offsets from the archive base, each to a u16 message bank; 6,120 messages.

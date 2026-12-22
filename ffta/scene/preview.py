@@ -145,16 +145,21 @@ def image_of(image, event):
     return bytes(out)
 
 
-def workspace_image(ws, scene):
-    """Build a workspace and make the image that plays one of its scenes: an
-    event number, or the name of a new scene."""
+def workspace_scene(ws, scene):
+    """Build a workspace; (the image, the event number) of one of its scenes:
+    an event number, or the name of a new scene."""
     b, _, _ = ws.build()
     if isinstance(scene, str):
         new = getattr(b, 'scenes', {})
         if scene not in new:
             raise ValueError('the build has no scene called %r' % scene)
         scene = new[scene]
-    return image_of(b.result(), scene)
+    return b.result(), scene
+
+
+def workspace_image(ws, scene):
+    """The image that plays a scene of a workspace from New Game."""
+    return image_of(*workspace_scene(ws, scene))
 
 
 def main(argv):

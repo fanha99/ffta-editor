@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""ffta/scene/stage.py: a scene run without drawing.  With --boot, three
+scenes are set against the game's own script positions on the mGBA core, and
+still frames of ffta/ui/stageview.py against its screen.
+
+    python tests/stage_test.py [--boot]
+"""
+import os
+import sys
+
+import testlib as t
+from ffta.scene import scriptasm
+from ffta.scene import stage
+
+# event -> the least share of its waits that must take the game's frames
+EVENTS = {1: 0.9, 9: 0.85, 216: 0.9}
+# (event, frame) where nothing is on its way, faded or boxed -> the least share
+# of the screen's pixels that must be the game's
+STILLS = {(1, 100): 0.999, (1, 660): 0.97, (9, 200): 0.98, (73, 200): 0.99,
+          (137, 200): 0.98}
+# loops by design (the last group), so never ends
+LOOPING = range(227, 234)
+
+
+def has_qt():
+    try:
+        import PySide6                                          # noqa: F401
+    except ImportError:
+        print('(no PySide6: the pictures are not compared)')
+        return False
+    return True
+
+
+def window_checks(rom):
+    """The player window, off screen: a press and going back to a frame."""
+    os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
+    from PySide6.QtWidgets import QApplication
+    from ffta.ui import stageplayer
+    app = QApplication.instance() or QApplication([])
+    window = stageplayer.StagePlayer(rom, 9, 'en')
+    window.clock.stop()
+    window.auto.setChecked(True)
+
+    def shot():
+        picture = window.view.draw(window.stage)    # kept while read
+        return window.stage.frame, bytes(picture.constBits())
+
+    for _ in range(600):
+        window.advance()
+    window.draw()
+    before = shot()
+    t.check('the window answers a box by itself', window.presses
+            and window.lines.count() > 10, window.presses)
+    window.seek(100)
+    t.check('it goes back to an earlier frame', window.stage.frame == 100
+            and window.pause.isChecked(), window.stage.frame)
+    window.again()
+    for _ in range(600):
+        window.advance()
+    t.check('and shows a frame the same a second time', shot() == before)
+    window.seek(before[0])
+    t.check('also when sought', shot() == before)
+    window.close()
+
+
+def scene(rom, *lines, **how):
+    s = stage.Stage(rom, scriptasm.loads('\n'.join(lines),
+                                         scriptasm.lengths(rom)), **how)
+    s.run(1000)
+    return s
+
+
+def ran(s, name):
+    """The frames on which `name` ran."""
+    return [line[0] for line in s.seen if line[2] == name]
+
+
+def main():
+    rom = t.rom()
+
+    s = scene(rom, 'wait 5', 'set_flag 9 1', 'end')
+    t.check('wait n takes n + 1 frames', ran(s, 'set_flag') == [7],
+            ran(s, 'set_flag'))
+    s = scene(rom, 'spawn @child', 'wait_all', 'set_flag 9 1', 'end',
+              '@child:', 'wait 3', 'end')
+    t.check('a child starts on the next frame', ran(s, 'wait') == [2])
+    t.check('wait_all waits for it', ran(s, 'set_flag') == [8],
+            ran(s, 'set_flag'))
+    s = scene(rom, 'set_flag 9 1', 'if_flag 9 @yes', 'set_var 1 1',
+              '@yes:', 'end')
+    t.check('a branch follows the flag',
+            not ran(s, 'set_var') and s.over and not s.error)
+    s = scene(rom, 'message 1 2 128', 'end')
+    t.check('a message waits for a button', not s.over and s.message)
+    s.press()
+    s.run(5)
+    t.check('and a press closes it', s.over and not s.message)
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'walk_to 2 5 4 3 0 1', 'end')
+    t.check('a walk moves the actor and takes 32 frames a tile',
+            s.actors[2].tile == (5, 4) and s.frame == 1 + 65, s.frame)
+
+    s = scene(rom, 'load_units', 'camera_on 20 1 0', 'end')
+    t.check('camera_on nobody leaves the camera', s.camera == (0, 0)
+            and s.over, s.camera)
+    s = stage.Stage.of_event(rom, 47, tap=40)
+    s.run(100000)
+    named = [a for f, p, n, a, sc in s.seen if n == 'camera_on']
+    t.check('128 and up name the encounter\'s units',
+            named and not s.skipped['camera_on nobody'],
+            s.skipped['camera_on nobody'])
+
+    turned, event = 0, 1
+    s = stage.Stage.of_event(rom, event)
+    while not s.over and s.frame < 20000:
+        s.step()
+        if any(x.state == stage.KEY for x in s.scripts):
+            before = s.page
+            s.press()
+            turned += s.page > before
+    t.check('a press turns a page of the box before it closes it',
+            turned > 0 and s.over, turned)
+
+    errors, running = [], []
+    for event in range(1, 234):
+        s = stage.Stage.of_event(rom, event, tap=40)
+        ended = s.run(100000 if event not in LOOPING else 2000)
+        if s.error:
+            errors.append((event, s.error))
+        elif not ended and event not in LOOPING:
+            running.append(event)
+    t.check('no shipped event stops on an error', not errors, errors[:5])
+    t.check('every one ends, the looping ones apart', not running, running[:9])
+
+    if has_qt():
+        window_checks(rom)
+
+    if '--boot' in sys.argv:
+        from research import scene_trace
+        for event, share in EVENTS.items():
+            passed, stops, agree, timed, _ = scene_trace.compare(
+                rom, event, scene_trace.trace(rom, event, frames=8000))
+            t.check('event %d: passes every place the game stops' % event,
+                    passed == stops and stops > 10,
+                    '%d of %d' % (passed, stops))
+            t.check('event %d: its waits take the game\'s frames' % event,
+                    agree >= share * timed, '%d of %d' % (agree, timed))
+    if '--boot' in sys.argv and has_qt():
+        from research import scene_shot
+        for (event, frame), share in STILLS.items():
+            got, _ = scene_shot.compare(
+                scene_shot.game_frame(rom, event, frame),
+                scene_shot.our_frame(rom, event, frame))
+            t.check('event %d frame %d looks as the game' % (event, frame),
+                    got >= share, '%.1f%% of the pixels' % (100 * got))
+    t.finish()
+
+
+if __name__ == '__main__':
+    main()

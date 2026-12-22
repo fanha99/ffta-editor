@@ -86,14 +86,16 @@ class Looks:
     def standing(self, number, palette, own=0, facing=0):
         """Sprite set `number` standing and facing `facing` (0..3), from the
         workspace, in palette `palette`, or in own palette `own` (1-based) if
-        not 0.  As the game does: action `facing`, mirrored for 2 and 3."""
+        not 0.  As the game does: action 0, 1, 1, 0 for facing 0..3 (front,
+        back, back, front), mirrored for 2 and 3."""
         folder = self.ws.at('sprites/%03d' % number)
         sheet = os.path.join(folder, spritewrite.SHEET)
         if not os.path.isfile(sheet):
             return None
         with open(sheet, encoding='utf-8-sig', newline='') as f:
             rows = list(csv.DictReader(f, delimiter='\t'))
-        pose = [r for r in rows if r.get('action') == str(facing & 3)]
+        action = (0, 1, 1, 0)[facing & 3]
+        pose = [r for r in rows if r.get('action') == str(action)]
         if not any(r.get('picture', '-') != '-' for r in pose):
             # a set without that action stands still as its first picture
             pose = [r for r in rows if r.get('picture', '-') != '-'][:1]

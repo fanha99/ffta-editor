@@ -500,6 +500,13 @@ class GameScenes:
                     0, lambda: window.watch(events[0])))
             window.editors['preview'] = watch
             column.addWidget(watch, 0, Qt.AlignLeft)
+            quick = QPushButton(tr('stage_scene'))
+            quick.setToolTip(tr('stage_help_button'))
+            quick.clicked.connect(
+                lambda *_: QTimer.singleShot(
+                    0, lambda: window.watch_own(events[0])))
+            window.editors['quick_view'] = quick
+            column.addWidget(quick, 0, Qt.AlignLeft)
 
         lines = self.lines_of[key]
         shown = QTableWidget(len(lines), 2)
