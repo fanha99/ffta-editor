@@ -10,6 +10,7 @@ their windows are not drawn.  docs/formats/graphics.md ("World map screen").
 """
 import argparse
 import csv
+import functools
 import json
 import os
 import sys
@@ -65,7 +66,7 @@ class World:
         self.sheet_of = {int(t.split()[0], 16): e['name'] for e in index
                          if e['kind'] == 'sheet' for t in e['tiles']}
         self.sheets = {s.name: s for s in A.SHEETS}
-        self._tiles = {}
+        self._tiles, self._pngs = {}, {}
         self.banks = {}
         root = self.at('screens', 'banks', 'worldmap')
         for name in os.listdir(root):
@@ -79,7 +80,11 @@ class World:
         return _tsv(self.at('world', name + '.tsv'))
 
     def png(self, *parts):
-        return read_indexed(self.at(*parts))[0]
+        """The rows of a picture, read once: a World is the files as they
+        were; make another to see them edited."""
+        if parts not in self._pngs:
+            self._pngs[parts] = read_indexed(self.at(*parts))[0]
+        return self._pngs[parts]
 
     def sheet_tiles(self, name):
         """The tile bytes of a sheet, as they are edited in its PNG."""
@@ -339,6 +344,7 @@ def _level(colour, level):
     return sum(((colour >> s & 31) * level // 32) << s for s in (0, 5, 10))
 
 
+@functools.lru_cache(maxsize=None)
 def _blend(top, under):
     return sum(min(31, ((top >> s & 31) * EVA + (under >> s & 31) * EVB) >> 4)
                << s for s in (0, 5, 10))

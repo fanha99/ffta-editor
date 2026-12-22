@@ -1,0 +1,249 @@
+"""The world map in a window: drawn from the workspace's files by
+ffta.gamedata.worldview and walked by worldwalk, with no build."""
+from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtGui import QImage, QPixmap
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
+                               QLayout, QPushButton, QVBoxLayout,
+                               QWidget)
+
+from ffta.gamedata import worldview, worldwalk
+
+ZOOM = 3
+FPS = 59.73
+SCROLL_MAX = 192
+
+
+class Screen(QLabel):
+    """The 240 x 160 picture; tells the view where it was clicked."""
+
+    def __init__(self, view):
+        super().__init__()
+        self.view = view
+        self.setFixedSize(worldview.W * ZOOM, worldview.H * ZOOM)
+        self.setMouseTracking(True)
+
+    def spot(self, event):
+        p = event.position()
+        return int(p.x()) // ZOOM, int(p.y()) // ZOOM + self.view.state['scroll']
+
+    def mouseMoveEvent(self, event):
+        self.view.point(*self.spot(event))
+
+    def mousePressEvent(self, event):
+        x, y = self.spot(event)
+        slot = self.view.world.slot_under(x, y) if self.view.world else 0
+        if not slot:
+            return
+        if event.button() == Qt.LeftButton:
+            self.view.walk_to(slot)
+        elif event.button() == Qt.RightButton:
+            self.view.toggle_clan(slot)
+
+    def wheelEvent(self, event):
+        self.view.scroll_by(-16 if event.angleDelta().y() > 0 else 16)
+
+
+class WorldMapView(QWidget):
+    def __init__(self, workspace, tr, parent=None):
+        super().__init__(parent, Qt.Window)
+        self.ws, self.tr_ = workspace, tr
+        self.world, self.state, self.frames = None, None, None
+        self.walk, self.image = None, None
+        self.setWindowTitle(tr('worldview_title'))
+        column = QVBoxLayout(self)
+        column.setSizeConstraint(QLayout.SetFixedSize)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('worldview_places')))
+        self.places = QComboBox()
+        self.places.addItem(tr('worldview_new_game'), False)
+        self.places.addItem(tr('worldview_every'), True)
+        self.places.activated.connect(lambda *_: self.restart())
+        row.addWidget(self.places)
+        self.locked = QCheckBox(tr('worldview_locked'))
+        self.locked.clicked.connect(lambda *_: self.restart())
+        row.addWidget(self.locked)
+        row.addStretch()
+        column.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr('worldview_clan')))
+        self.clan = QComboBox()
+        for behaviour in (1, 3, 0):
+            self.clan.addItem(tr('worldview_clan_%d' % behaviour), behaviour)
+        row.addWidget(self.clan)
+        row.addStretch()
+        for key, call in (('worldview_restart', self.restart),
+                          ('worldview_reload', self.reload)):
+            button = QPushButton(tr(key))
+            button.clicked.connect(lambda *_, c=call: c())
+            row.addWidget(button)
+        column.addLayout(row)
+        self.screen_ = Screen(self)
+        column.addWidget(self.screen_)
+        self.status = QLabel()
+        column.addWidget(self.status)
+        note = QLabel(tr('worldview_help'))
+        note.setWordWrap(True)
+        note.setFixedWidth(worldview.W * ZOOM)
+        column.addWidget(note)
+        self.clock = QElapsedTimer()
+        self.timer = QTimer(self)
+        self.timer.setInterval(10)
+        self.timer.timeout.connect(lambda: self.step())
+        self.reload()
+
+    # ---- the files and the state -------------------------------------------
+    def fail(self, error):
+        self.timer.stop()
+        self.frames = None
+        self.status.setText(str(error) or type(error).__name__)
+
+    def reload(self):
+        try:
+            self.world = worldview.World(self.ws.path)
+        except Exception as e:          # a file edited into something else
+            self.world = None
+            self.fail(e)
+            return
+        self.restart()
+
+    def restart(self):
+        """A new game's map again, without clans."""
+        if self.world is None:
+            return
+        self.timer.stop()
+        self.frames = None
+        state = worldview.new_state()
+        x, y = state['figures'][0]['x'], state['figures'][0]['y']
+        state['party'] = next((n for n, at in self.world.slots.items()
+                               if at == (x, y)), min(self.world.slots))
+        state['markers'] = []
+        if self.places.currentData():
+            placed = state['places']
+            taken = {slot for slot, _ in placed.values()}
+            free = (n for n in sorted(self.world.slots) if n not in taken)
+            for location in sorted(self.world.kinds):
+                if location not in placed and self.world.kinds[location]:
+                    slot = next(free, None)
+                    if slot:
+                        placed[location] = slot, 1
+        state['open'] = 3 if self.locked.isChecked() else 0
+        self.state = state
+        self.stand()
+
+    def stand(self):
+        """The screen while nobody walks."""
+        state, slots = self.state, self.world.slots
+        x, y = slots[state['party']]
+        figures = [{'x': x, 'y': y, 'facing': state.get('facing', 0)}]
+        figures += [{'x': slots[m['slot']][0], 'y': slots[m['slot']][1],
+                     'kind': m['looks'] + 1, 'hidden': m['hidden']}
+                    for m in state['markers']]
+        state.update(figures=figures, cursor=(x + 8, y + 8),
+                     cursor_shown=True, buttons=(24, 24),
+                     scroll=max(0, min(SCROLL_MAX, y + 8 - 100)))
+        self.show_state(state)
+        self.say()
+
+    def say(self, more=''):
+        text = self.tr_('worldview_at', self.state['month'], self.state['day'],
+                        self.state['party'])
+        self.status.setText(text + ('   ' + more if more else ''))
+
+    def show_state(self, state):
+        try:
+            rows = self.world.draw(state)
+        except Exception as e:
+            self.fail(e)
+            return
+        colours = {}
+        data = bytearray()
+        for row in rows:
+            for c in row:
+                rgb = colours.get(c)
+                if rgb is None:
+                    rgb = colours[c] = bytes(
+                        (c >> s & 31) * 8 + (c >> s & 31) // 4
+                        for s in (0, 5, 10))
+                data += rgb
+        self.image = QImage(bytes(data), worldview.W, worldview.H,
+                            3 * worldview.W, QImage.Format_RGB888).copy()
+        self.screen_.setPixmap(QPixmap.fromImage(self.image).scaled(
+            self.screen_.size()))
+
+    # ---- the player's hand -------------------------------------------------
+    def point(self, x, y):
+        if self.world is None or self.frames is not None \
+                or (x, y) == self.state['cursor']:
+            return
+        self.state['cursor'] = x, y
+        self.show_state(self.state)
+        slot = self.world.slot_under(x, y)
+        self.say(self.tr_('worldview_over', slot) if slot else '')
+
+    def scroll_by(self, lines):
+        if self.world is None or self.frames is not None:
+            return
+        self.state['scroll'] = max(0, min(SCROLL_MAX,
+                                          self.state['scroll'] + lines))
+        self.show_state(self.state)
+
+    def toggle_clan(self, slot):
+        if self.world is None or self.frames is not None:
+            return
+        markers = self.state['markers']
+        kept = [m for m in markers if m['slot'] != slot]
+        if len(kept) == len(markers):
+            kept.append({'slot': slot, 'looks': len(markers) % 3,
+                         'behaviour': self.clan.currentData(), 'goal': slot,
+                         'home': slot, 'days': 120, 'hidden': False})
+        self.state['markers'] = kept
+        self.stand()
+
+    def walk_to(self, slot):
+        if self.world is None or self.frames is not None:
+            return
+        try:
+            self.walk = worldwalk.Walk(self.world, self.state)
+            if not self.walk.route(self.walk.party.slot, slot):
+                if slot != self.state['party']:
+                    self.say(self.tr_('worldview_no_way', slot))
+                return
+        except Exception as e:
+            self.fail(e)
+            return
+        self.frames = self.walk.journey(slot)
+        self.done = 0
+        self.clock.start()
+        self.timer.start()
+
+    def step(self, due=None):
+        """Run the walk up to the frame that is due and draw that one."""
+        if self.frames is None:
+            return
+        if due is None:
+            due = int(self.clock.elapsed() * FPS / 1000) + 1
+        shown = None
+        while self.done < due:
+            frame = next(self.frames, None)
+            if frame is None:
+                break
+            shown, self.done = frame, self.done + 1
+        if self.done >= due:
+            if shown:
+                self.show_state(shown)
+            return
+        self.timer.stop()                   # arrived
+        self.frames = None
+        walk = self.walk
+        self.state.update(
+            party=walk.party.slot, facing=walk.party.facing,
+            month=walk.month, day=walk.day,
+            markers=[dict(f.marker, slot=f.slot) for f in walk.markers])
+        self.stand()
+        if walk.stopped:
+            self.say(self.tr_('worldview_met'))
+
+    def hideEvent(self, event):
+        self.timer.stop()
+        self.frames = None
+        super().hideEvent(event)

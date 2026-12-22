@@ -19,6 +19,11 @@
 - The walk (`worldwalk.py`): a three-path walk (159 frames) and a clan chasing
   (51) equal in cursor, scroll, date and figures at every frame; pictures
   equal but 6 of 158, each a frame or two where a path ends.
+- The editor: a button on the World map page opens `ui/worldmapview.py`
+  (click walks, right click puts a clan, wheel scrolls, a new game's three
+  places or every place on made-up spots); test `world_map` in `ui-records`,
+  off screen only, `.exe` not rebuilt. A frame takes about 60 ms to draw, so
+  a walk skips frames; standing figures do not animate.
 
 **The merge must raise `EXPORT` in `ffta/workspace.py`**: `world/` has new
 files.
@@ -56,8 +61,8 @@ files.
 
 ## Next steps
 
-1. A world map view in the editor (`worldview.py`, `worldwalk.py`).
-2. The menus' windows.
+1. Marker appear/leave animations and the greyed and red place icons.
+2. The foot menu, then the other menus' windows.
 3. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
 
 ## No decomp C
