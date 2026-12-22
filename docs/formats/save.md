@@ -80,8 +80,8 @@ Held missions: 16-byte records from 0x21C8 (u16 id in bits 0..9, status in byte
 previous, next}` (EWRAM pointers) from 0x25C8, list head at 0x28C8. Poking one
 record, node and head makes a mission held (`tests/slots_test.py`, booted).
 
-Unit record (from 0x0080 + i*0x108): +0 name ref, +4 occupied, +5 portrait,
-+6 race, +7 job, +8 second job, +9 level, +0xA exp, +0x18/+0x1A HP/max,
+Unit record (from 0x0080 + i*0x108): +0 name ref, +4 special unit index
+(0 empty, 1 generic), +5 own job, +6 race, +7 job, +8 second job, +9 level, +0xA exp, +0x18/+0x1A HP/max,
 +0x1C/+0x1E MP/max, +0x20 attack, +0x22 defence, +0x24 power, +0x26
 resistance, +0x2A..+0x33 five item ids. The status screen's W.Atk is +0x20
 plus the weapon's attack from the ROM item table (96 + 19 = 115).
@@ -89,6 +89,32 @@ plus the weapon's attack from the ROM item table (96 + 19 = 115).
 +0x35 is the command set of the current job. A job changed by poking +7 and
 +0x35 left an equipment-taught command greyed; change job and equipment through
 the party menu instead.
+
+### The clan
+
+The 24 records at save `0x0080` (RAM `0x02000080`); 12 more for the battle's
+other units at RAM `0x02002FC4`. What a scene needs of one:
+
+| off | contents |
+|---|---|
+| +0x00, +0x106 | name (see above) |
+| +0x04 | special unit index: its sprite and palette come from the special record |
+| +0x07 | job: a generic unit (+4 = 1) is drawn from it, in the low half of job +0x0B (the enemy's colours are the high half) |
+| +0x28 | u16 flags: `0x0400` picked by `select_unit` 254/255, `0x1000` judge, `0x2000` probably guest, `0x8000` enemy |
+
+New Game (`0x0800977C`) makes the clan from **encounter 28**'s unit list
+([unit records](battles.md#unit-record-0x30-bytes)), record i to slot i with
+`func_080C9644`: Marche, Montblanc and four generic units, whose names are
+random. It reaches the list through its own pointer to encounter record 1
+(literal `0x08009858`), which a moved encounter table repoints. So the starting
+clan is edited in `units/units.tsv`, encounter 28 (booted).
+
+Also set there, in code and not exported: 5000 gil, clan level and the eight
+skills 1, items 362 x10, 367 x4, 373 x4, 375 x2; the names offered are
+characters name 2 (Marche) and clan name 0 (`0x08565F14`).
+
+`ffta/scene/clan.py` gives a preview this clan or a save's
+(`python -m ffta.scene.clan ASSETS [--sav SAV]`).
 
 The emulator never writes a save back, so `savefile.py newgame` patches a hook
 (`ffta/savehook.s`) into a temporary ROM: the game's own save routine runs and
