@@ -66,6 +66,7 @@ class Actor:
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
         self.form = None                # sprite set `clip` 40, 41 gave it
+        self.unturned = None            # (`set_facing`'s way, the one before)
 
     @property
     def tile(self):
@@ -875,15 +876,24 @@ class Stage:
         return RUN, 0
 
     def _turn(self, script, actor, facing):
-        quarters = (facing - actor.facing) % 4
-        actor.facing, actor.pose = facing, None
+        old = actor.facing
+        if actor.unturned and actor.unturned[0] == old:
+            old = actor.unturned[1]
+        quarters = (facing - old) % 4
+        actor.facing, actor.pose, actor.unturned = facing, None, None
         return self._job(script, 'facing', (9, 9, 16, 9)[quarters])
 
     def _op_facing(self, script, a):
         return self._turn(script, self._actor(a[0]), a[1])
 
     def _op_set_facing(self, script, a):
-        self._actor(a[0]).facing = a[1]
+        # it turns the picture only (unit +0x1F): `facing` still turns from
+        # the way before (func_08126BFC reads the scene record)
+        actor = self._actor(a[0])
+        way = actor.facing
+        if actor.unturned and actor.unturned[0] == way:
+            way = actor.unturned[1]
+        actor.facing, actor.unturned = a[1], (a[1], way)
 
     def _op_lookat(self, script, a):
         who, at = self._actor(a[0]), self._actor(a[1])

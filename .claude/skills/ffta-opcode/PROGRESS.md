@@ -125,6 +125,12 @@
     other channels (mask 2) are timed as before: not looked into what plays
     there (event 170, mask 15, takes 3 frames; ours 62).
 
+15. `set_facing` (`0x08123080`) writes only the unit's +0x1F; `facing`
+    (`0x08126BFC`) counts its turn from the scene record's way, so after a
+    `set_facing` the 9 or 16 frames follow the older one. Verified: every
+    `facing` of events 1, 5, 9, 25, 33, 40, 65, 93, 101, 216 takes the game's
+    frames (6 of event 1 were 7 long).
+
 ## Next
 
 - `clip 47` (84 runs, but all in the looping events 227..232, task

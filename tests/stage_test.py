@@ -347,6 +347,13 @@ def main():
                 == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
                     b.songs, b.tiles, b.bg_base))
 
+    half = [scene(rom, 'place 2 3/4 1 0/2 0', 'facing 2 0 1', *lines,
+                  'end').frame
+            for lines in (['facing 2 2 1'], ['set_facing 2 2', 'facing 2 0 1'],
+                          ['set_facing 2 2', 'facing 2 2 1'])]
+    t.check('set_facing turns the picture only: facing turns from before it',
+            half[0] - half[1] == 7 and half[2] == half[0], str(half))
+
     took = [scene(rom, *lines, 'end').frame for lines in (
         ['volume 0 90 1'], ['bgm default', 'volume 0 90 1'],
         ['bgm default', 'volume 0 90 1', 'volume 0 90 1'])]
