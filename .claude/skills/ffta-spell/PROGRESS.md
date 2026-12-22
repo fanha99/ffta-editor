@@ -17,6 +17,7 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 186..198 Beastmaster skills (13 abilities) | `spells/beastmaster.py`, `Sparks` in `spell.py` | `fire_capture.py 186` + `fire_compare.py 186`: tiles and all 34 frames same; `compare.png` looked at; `tests/test.py spells` |
 | 247..249 potions (3 abilities) | `spells/potion.py` | capture + compare of 247, 248, 249: tiles and every frame same; `compare.png` of 247 looked at; `tests/test.py spells` |
 | 146..150 Veils (5 abilities) | `spells/veils.py` | capture + compare of all five: tiles and every frame same; `compare.png` of 146 looked at; `tests/test.py spells` |
+| 199..207 Morpher morphs (9 abilities) | `spells/morph.py` | capture + compare of all nine: tiles and every frame same; `compare.png` of 199 looked at; `tests/test.py spells`. Facing 1 only (the battle's unit); the other picture set and mirroring not played |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
@@ -34,12 +35,14 @@ Nothing half done. New rule: where the C of vendor differs from the game, read
 the recompiled C (`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the
 assembly, do not copy a number from mGBA.
 
-Next by number of abilities: Morpher morphs 199..207 (9, `0x08100E58` to
-`0x080E3788`: tables indexed animation + 57 & 0xFF; loader `0x080D7A70`, a BG2
-model through `0x080D4B64` sliding 32 px in 120 frames, blend `0x0894DE6C`,
-script `0x0894CF34`; unit facing 0 and 3 one set of tables, others a second);
-summons 66..73 (8, `0x080F082C`, large); Gadgeteer 239..246 (8, `0x08105930`,
-child tasks `0x08105684`, `0x0810578C`); Ultima (6, `0x08115D74`).
+Next by number of abilities: summons 66..73 (8, `0x080F082C`, large);
+Gadgeteer 239..246 (8, `0x08105930`, child tasks `0x08105684`, `0x0810578C`);
+Ultima (6, `0x08115D74`); Steal 168, 263.
+
+Ultima, from reading its C only: caster-side pose and `0x080D6098` objects
+`0x083A3DC0` (song `0x083A3E04`, wait 24), then child `0x08115B6C` (with song
+`0x083A3DF4`), when it sets `done` child `0x08115CE4`, then objects
+`0x083A3DA8`; ids `0x13B` and `0x187` are variants.
 
 `spells/breaks.py`: the arcs' 8 pixels are explained (world height -16). Their
 swap of OAM order on the last frame is still copied from mGBA: objects are sorted

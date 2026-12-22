@@ -187,6 +187,7 @@ block is drawn with is decided by code.
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
 | `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
+| `morph.py` | 199..207 the Morpher's morphs | `0x08100E58`, `0x080E3788` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -222,6 +223,11 @@ routine are not played.
   3, 4 entries), particle objects `0x0839DB7C` (u8 count `0x0839DB90`), BG2
   model `0x0839DC18`, its tile base `0x0839D8C8`, blend `0x0839DC2C`, song
   `0x0839DC40`.
+- The morphs' tables are by animation - 199, two of each: facing 0 or 3 /
+  1 or 2 - sequence `0x0839639C` / `0x083963C0`, BG2 model `0x083963F8` /
+  `0x0839641C`, tile base `0x08396440` / `0x08396452`; facings 2 and 3 are
+  mirrored. Blend `0x0894DE6C`, palette script `0x0894CF34`, song event
+  `0x0839646C`. The player draws facing 1.
 - Steal's routine also has ids 168 and 263: six particle objects and a task
   (`0x080FEBDC`) given the positions of both units; not played.
 - The breaks' objects are started one by one (`0x080D5E80`), in the particle
