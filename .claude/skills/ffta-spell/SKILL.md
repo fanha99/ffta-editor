@@ -31,7 +31,11 @@ one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 ## 2. Draw it
 
 A new file in `ffta/gfx/spells/`, listed in `_FILES`. Use what `spell.py` has;
-add to it only what another routine would share. Read the ROM only through
+add to it only what another routine would share (`Sparks`: particle objects
+and a song only; `Burst`, `Box`, `Strike`: with a background). Abilities and
+animation ids come from `python -m ffta.gamedata.stats <rom> dump DIR`; which
+job owns an ability is `first_ability..last_ability` of `jobs.tsv`, within the
+job's race. Read the ROM only through
 `self.rom` (`_at`, slices): that is what gets recorded for export.
 
 ## 3. Data and writing back
@@ -65,6 +69,8 @@ python tests/test.py spells             # every animation the same from engine/p
 
 A row in the table of
 [battle engine](../../../docs/formats/battle-engine.md#playing-spells-ours)
-and reference facts under it, routines in `docs/code-map.md`, the spell list in
-`docs/status.md`. No account of attempts. Report: animations done, what was
+and reference facts under it (routine addresses are in that table;
+`docs/code-map.md` only for routines several animations call), the spell list
+in `docs/status.md`. Add the frame count to `lengths` in
+`tests/spells_test.py`. No account of attempts. Report: animations done, what was
 verified and how, what is left.
