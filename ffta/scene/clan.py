@@ -18,9 +18,10 @@ from ffta import savefile
 NEW_GAME = 28                       # the encounter New Game makes the clan of
 GENERIC = 1                         # unit +4: no special record
 MARCHE = 2
-# unit +0x28
-SELECTED, JUDGE, HIDDEN, ENEMY = 0x400, 0x1000, 0x2000, 0x8000
-UNFIT = ENEMY | HIDDEN | JUDGE      # `select_unit` 254, 255 pass these over
+# unit +0x28.  ON_MAP: has a map object (func_0809716C); GUEST: fights beside
+# the clan, not of it (`place` side 2, the story characters of some encounters)
+ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
+UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
 STORY = (4, 9, 10, 12, 94)          # special units 254 passes over as well
 ENGINE_EDITOR = ('engine', 'editor')
@@ -57,10 +58,15 @@ class Clan:
         """The unit actor id 255 names (func_081255C8)."""
         return next((m for m in self.members if m.flags & SELECTED), None)
 
+    def unselect(self):
+        """`maptype 1` forgets who `select_unit` flagged (0x08123F60)."""
+        for member in self.members:
+            member.flags &= ~SELECTED
+
     def select(self, ident, on_map):
         """`select_unit 254 n`, `255 n` (0x0812260C): flag a member and
         return it, or None.  `on_map` is the units on the map, in the order
-        they were put there, each a Member or a (actor id, unit flags).
+        their map objects were made, each a Member or a (actor id, unit flags).
 
         With Marche on the map the clan's first record is flagged, whatever
         the rest; else the first fit unit on the map, if it is a member."""

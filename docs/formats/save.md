@@ -100,7 +100,21 @@ other units at RAM `0x02002FC4`. What a scene needs of one:
 | +0x00, +0x106 | name (see above) |
 | +0x04 | special unit index: its sprite and palette come from the special record |
 | +0x07 | job: a generic unit (+4 = 1) is drawn from it, in the low half of job +0x0B (the enemy's colours are the high half) |
-| +0x28 | u16 flags: `0x0400` picked by `select_unit` 254/255, `0x1000` judge, `0x2000` probably guest, `0x8000` enemy |
+| +0x28 | u16 flags, below |
+
+Flags of +0x28:
+
+| bit | meaning |
+|---|---|
+| `0x0001` | has a map object: set when one is made (`0x0809716C`), cleared for all 36 units when the map is reset (`0x08096C30`) |
+| `0x0400` | picked by `select_unit` 254/255; stays across scenes until a `maptype 1` (`0x08123F60`, which also clears `0x0080`; booted) |
+| `0x1000` | judge (`place` side 3) |
+| `0x2000` | guest: fights beside the clan (the story characters of encounters 31, 34, 37 ...; `place` side 2); `select_unit` passes it over and its equipment is not taken |
+| `0x8000` | enemy (`place` side 1) |
+
+The 12 records at `0x02002FC4` are emptied by every `maptype` 0..6; an
+encounter fills them in list order, and actor 128 + n is bound to the n-th of
+them flagged `0x8000` (`0x08124CE8`).
 
 New Game (`0x0800977C`) makes the clan from **encounter 28**'s unit list
 ([unit records](battles.md#unit-record-0x30-bytes)), record i to slot i with

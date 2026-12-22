@@ -174,7 +174,9 @@ Decoded with `ffta/gamedata/specials.py`.
 | `08125578` | resolves a script actor byte: index, scene binding or flagged unit | | read |
 | `08121CB4`, `08121C70` | scene binding for selectors 0x80 and up | | partly |
 | `08122F58` | script opcode 0x1F: unpacks operands for the placement routine | | read |
-| `081242A0` | places or builds the unit with a given index; judges come from encounter 29 | `0852324C`, `0854D1DC` | read |
+| `081242A0` | `place`: the unit with a given index, else a temporary one from the template (judges from encounter 29); last operand its job, side 1..3 sets `0x8000`, `0x2000`, `0x1000` | `0852324C`, `0854D1DC` | read |
+| `0809716C` | makes a unit's map object: appends it to the object list (the order `select_unit` walks), sets unit +0x28 bit 0 | | read |
+| `08123E00` | `maptype n`: empties the 12 battle records; 1 also clears the clan's `0x400`, `0x80` flags | | booted (1); read |
 | `08125444` | picks a free tile of three and places a unit there | script operands | partly |
 | `08125A5C` | dialogue handler; speaker with no live unit uses the table's portrait | record +0xB, +0xC | partly |
 | `08124BB4`, `081256D4` | build a battle's units from encounter records | `0854CD54` | partly |

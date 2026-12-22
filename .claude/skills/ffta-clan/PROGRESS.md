@@ -53,17 +53,21 @@ clan).
 Tried as a patch on `Stage` over all events: `bind_selected` 14 skipped -> 0,
 `camera_on nobody` 13 -> 7; `actor_to_spot nobody` stays 1.
 
+## Flags of unit +0x28 (done, 2026-12-23)
+
+Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
+
+## For stage.py (sent to the opcode worker)
+
+- `place`'s last operand is the job (when over 1), not a height; an actor of
+  128 and up that nothing bound is that temporary unit.
+- Actor 128 + n of a loaded encounter is its n-th unit flagged `0x8000`
+  (`stage.unit_job` takes the n-th of all units).
+- `_op_maptype`: `if a[0] == 1: self.clan.unselect()`.
+- `select_unit` walks the units in the order their map objects were made.
+
 ## Unknown
 
-- The list order `select_unit` walks is the order units were put on the map
-  (seen with script `place`; the order of deployed units in a battle is not
-  looked at). The patch above takes `actors` then `extras`, not that order.
-- Where the flag `0x400` is cleared.
-- What `0x2000` is (guest is a guess), and bit `0x0001`, set on a unit a script
-  placed.
-- Game binds 128.. to the battle units flagged `0x8000` in slot order
-  (`08124CE8`); `stage.unit_job` takes the k-th unit of the whole encounter.
-  Not checked whether a loaded scene differs.
 - Events 109 and 110: encounter 279 has no deploy tiles, so `actor_to_spot 2 1`
   (109) places nobody; where the game takes the tile is not read.
 - Other `camera_on nobody` left (11, 12: actor 20; 58, 67, 94: actor 22) are

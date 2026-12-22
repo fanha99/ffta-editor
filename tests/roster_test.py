@@ -91,7 +91,7 @@ def dump_ram(path, out):
         f.write(core.state()[EWRAM:EWRAM + 0x8000])
 
 
-def scene(rom, data, units, ident):
+def scene(rom, data, units, ident, then=()):
     """An image whose New Game places `units` and runs `select_unit`."""
     lines = ['set_flag 1408 1', 'set_flag 2 1',
              'set_battle %d' % preview.battle_for(data, 1), 'setmap scene',
@@ -99,7 +99,7 @@ def scene(rom, data, units, ident):
     lines += ['place %d %d/5 0 0/2 0' % (u, 4 + 2 * k)
               for k, u in enumerate(units)]
     lines += ['brightness 19 60 100', 'wait 60', 'select_unit %d 3' % ident]
-    lines += ['wait 250'] * 8
+    lines += ['wait 250'] * 2 + list(then) + ['wait 250'] * 6
     body = scriptasm.loads('\n'.join(lines), data.lens)
     old = preview.setup, preview.script_bytes
     preview.setup = lambda *a: []
@@ -138,6 +138,9 @@ def main():
             t.check('select_unit %d with %s on the map: slot %s'
                     % (ident, units, slot), pick(data, units, ident) == slot)
         other = clan.new_game(data)
+        other.select(255, [(8, 0)])
+        other.unselect()
+        t.check('unselect forgets the pick', other.flagged() is None)
         t.check('an enemy is passed over',
                 other.select(255, [(9, clan.ENEMY), (8, 0)]).special == 8)
 
@@ -184,6 +187,11 @@ def main():
                            if m.flags & clan.SELECTED]
                 t.check('game: select_unit %d with %s' % (ident, units),
                         flagged == ([] if slot is None else [slot]), flagged)
+            ram = run(image_file('forget', scene(rom, base, (8,), 255,
+                                                 ['maptype 1'])))
+            flagged = [m.slot for m in clan.from_ram(data, ram).members
+                       if m.flags & clan.SELECTED]
+            t.check('game: maptype 1 forgets the pick', not flagged, flagged)
     t.finish()
 
 
