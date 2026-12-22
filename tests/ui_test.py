@@ -657,6 +657,33 @@ def edit_and_delete(window, ws, page, errors):
             not page.modified(1) and ws.status()['modified'] == before)
 
 
+def battle_units_page(window, ws, page, errors):
+    """The list of every unit: the same units as the Battles page."""
+    errors.clear()
+    before = ws.status()['modified']
+    units = window.tables['battle_units']
+    ids = units.ids()
+    t.check('every unit of every battle is listed, in order',
+            len(ids) == sum(page.shipped_units.values())
+            and ids == sorted(ids) and 100 in ids)
+    window.show_table('battle_units', 100)
+    window.editors['edit_unit'].click()
+    form = window.editors['unit_form']
+    form.widgets['level'].setValue(77)
+    form.accept()
+    t.check('a unit edited in the list changes its battle',
+            page.state(1)['units'][0]['level'] == '77'
+            and units.modified(100) and not units.modified(101)
+            and not errors, errors)
+    window.show_table('shipped', 1)
+    t.check('and the Battles page sees it',
+            page.unit != 0 or page.state(1)['units'][0]['level'] == '77')
+    while window.undo.canUndo():
+        window.undo.undo()
+    t.check('undo gives the extracted files again',
+            ws.status()['modified'] == before and not units.modified(100))
+
+
 def shipped_page(qt, window, ws, errors):
     """The shipped battles, stored in units.tsv and encounters.tsv."""
     errors.clear()                  # an earlier page leaves its refusals
@@ -740,6 +767,7 @@ def shipped_page(qt, window, ws, errors):
     t.check('and so does undo', ws.status()['modified'] == before)
 
     edit_and_delete(window, ws, page, errors)
+    battle_units_page(window, ws, page, errors)
 
     window.show_table('maps', page.state(30)['map'])
     window.editors['battles'].setCurrentIndex(

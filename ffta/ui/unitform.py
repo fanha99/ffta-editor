@@ -3,8 +3,10 @@
 A unit here is {column: value} with unitsheet.py's columns: numbers, and
 `abilities` as hex."""
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
-                               QFormLayout, QGroupBox, QHBoxLayout, QListWidget,
+                               QFormLayout, QGroupBox, QHBoxLayout, QLabel,
+                               QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton,
                                QSpinBox, QVBoxLayout)
 
@@ -72,6 +74,10 @@ class UnitForm(QDialog):
         for side in (left, middle, right):
             columns.addLayout(side)
 
+        self.preview = QLabel(alignment=Qt.AlignCenter)
+        self.preview.setMinimumSize(96, 96)
+        self.preview.setFrameShape(QLabel.StyledPanel)
+        left.addWidget(self.preview)
         form = group('unit_identity', left)
         self.combo(form, 'kind', 'who', who)
         self.combo(form, 'job', 'job', jobs)
@@ -139,8 +145,29 @@ class UnitForm(QDialog):
 
         self.race = None
         self.fill_race()
+        for column in ('kind', 'job'):
+            self.widgets[column].currentIndexChanged.connect(
+                lambda *_: self.show_sprite())
+        self.widgets['facing'].valueChanged.connect(
+            lambda *_: self.show_sprite())
+        self.show_sprite()
         self.widgets['job'].currentIndexChanged.connect(
             lambda *_: self.fill_race())
+
+    def show_sprite(self):
+        """The standing picture of the unit as chosen: a special unit's own
+        look, or the job's in enemy colours; facing as set."""
+        w = self.widgets
+        picture = self.window_.looks.on_map(
+            self.window_.tables, w['job'].currentData() or 0,
+            w['kind'].currentData() or 0, w['facing'].value())
+        if picture is None:
+            self.preview.setPixmap(QPixmap())
+            self.preview.setText(self.window_.tr_('none'))
+            return
+        self.preview.setPixmap(QPixmap.fromImage(picture).scaled(
+            picture.width() * 2, picture.height() * 2,
+            Qt.KeepAspectRatio, Qt.FastTransformation))
 
     # ---- widgets ------------------------------------------------------------
     def label(self, key):

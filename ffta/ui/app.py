@@ -40,6 +40,7 @@ from ffta.ui.newform import NewForm
 from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
+from ffta.ui.battleunits import BattleUnits
 from ffta.ui.shippedpage import ShippedPage
 from ffta.ui.tilesetpage import TilesetsPage
 from ffta.ui.gamescenes import GameScenes
@@ -48,7 +49,7 @@ from ffta.ui.worldpage import WorldPage
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
-    ('mission_group', ('missions', 'shipped')),
+    ('mission_group', ('missions', 'shipped')),   # battle_units: hidden for now
     ('story', ('game_scenes', 'dialogue')),
     ('characters', ('jobs', 'specials', 'people', 'portraits', 'sprites')),
     ('gear', ('abilities', 'items', 'spells')),
@@ -92,7 +93,8 @@ TABS = {
                  ('rewards', ['reward_item1', 'reward_item2'])),
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
-                        'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped') + tuple(LAWS) + tuple(MEDIA)
+                        'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped',
+                        'battle_units') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 MATCHES = 400               # dialogue lines a search lists at most
 # a mission's `type` -> the mark it wears in the list
@@ -395,6 +397,7 @@ class Window(QMainWindow):
                           maps=MapsPage(ws), shipped=ShippedPage(ws),
                           people=People(ws))
             tables['tilesets'] = TilesetsPage(ws, tables['maps'])
+            tables['battle_units'] = BattleUnits(tables['shipped'])
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
             tables.update((s, LawsPage(ws, s)) for s in LAWS)
             tables['scenes'] = ScenePage(ws, tables['quests'])

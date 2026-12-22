@@ -363,6 +363,12 @@ WORDS = {
     'gil': ('Gil', 'Gil'), 'fee': ('Fee', 'Phí nhận'),
     'map': ('Map', 'Bản đồ'),
     'shipped': ('Battles', 'Trận đấu'),
+    'battle_units': ('Battle units', 'Quân trong trận'),
+    'open_battle': ('Open the battle', 'Mở trận đấu'),
+    'unit_start_tiles': ('Start tiles of this battle (kept in the battle, '
+                         'not in the unit): %s',
+                         'Ô xuất phát của trận này (lưu trong trận, không '
+                         'phải trong quân): %s'),
     'any_unit': ('Unit', 'Quân'),
     'shipped_help': ('Click a tile to move the chosen unit there; click another '
                      'unit to choose it. Blue tiles are where the clan starts.',
