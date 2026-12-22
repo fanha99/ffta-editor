@@ -225,9 +225,10 @@ routine are not played.
 - Steal's routine also has ids 168 and 263: six particle objects and a task
   (`0x080FEBDC`) given the positions of both units; not played.
 - The breaks' objects are started one by one (`0x080D5E80`), in the particle
-  resource format, not from a 24-byte table. Their two arcs are 8 pixels below
-  the target in mGBA although the code takes 16 from their y, and on their last
-  frame they swap places in OAM; both are copied from what is seen.
+  resource format, not from a 24-byte table. Their x, y, z are the map's (y is
+  height; screen y = (x + z) / 4 - y / 2, `0x0801C984`), so the arcs' y - 16 is
+  8 pixels down. On their last frame the arcs swap places in OAM: seen in mGBA,
+  cause in the sprite list (`0x080105C4`) not found.
 - Drain (`0x080E6E10`) is not played: it needs both units, and the screen
   scrolls from the target to the caster while its objects fly.
 - Esuna's box is on the screen before it is placed, in colours all black; its

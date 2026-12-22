@@ -41,5 +41,7 @@ script `0x0894CF34`; unit facing 0 and 3 one set of tables, others a second);
 summons 66..73 (8, `0x080F082C`, large); Gadgeteer 239..246 (8, `0x08105930`,
 child tasks `0x08105684`, `0x0810578C`); Ultima (6, `0x08115D74`).
 
-To fix: `spells/breaks.py` has two values copied from mGBA (arcs 8 below the
-target; arcs swapping draw order on the last frame).
+`spells/breaks.py`: the arcs' 8 pixels are explained (world height -16). Their
+swap of OAM order on the last frame is still copied from mGBA: objects are sorted
+on insert by x + z, then priority (`0x080105C4`, `0x08011058`), nothing found
+that reorders them.

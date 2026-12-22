@@ -15,9 +15,10 @@ FLASHES = 0x0839AA70                        # palette script of each
 SOUND = 0x0839AAC4
 ARC, HIT = 0x084F6130, 0x084FF2AC           # object resources
 PALETTE = 6
-# (resource, sequence, pixels below the target, tile), in OAM order; the two
-# arcs sit 8 below in the game, though the code takes 16 from their y
-OBJECTS = (HIT, 0, 0, 0x359), (ARC, 4, 8, 0x39F), (ARC, 5, 8, 0x39F)
+# (resource, sequence, height above the target, tile), in OAM order.  The
+# routine places them in the map's space, where the screen's y is
+# (x + z) / 4 - height / 2 (0x0801C984): 16 lower is 8 pixels down.
+OBJECTS = (HIT, 0, 0, 0x359), (ARC, 4, -16, 0x39F), (ARC, 5, -16, 0x39F)
 
 
 class Breaks(Sparks):
@@ -38,9 +39,9 @@ class Breaks(Sparks):
 
     def _particles(self):
         out = []
-        for resource, index, below, base in OBJECTS:
+        for resource, index, height, base in OBJECTS:
             steps = resource + _at(self.rom, '<2H', resource)[1]
-            out.append(dict(resource=resource, x=0, y=below, base=base,
+            out.append(dict(resource=resource, x=0, y=-height // 2, base=base,
                             palette=PALETTE, priority=2, start=0,
                             window=False, steps=self.steps(steps, index)))
         return out
@@ -51,6 +52,7 @@ class Breaks(Sparks):
 
     def frames(self):
         out = super().frames()
+        # seen in mGBA, its cause in the sprite list not found
         last = [f for f in out if f.objects][-1]
         half = len(last.objects) // 2       # on their last frame the second
         last.objects = last.objects[half:] + last.objects[:half]    # arc is
