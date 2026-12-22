@@ -490,8 +490,8 @@ class Spell:
 
 
 class Sparks(Spell):
-    """A routine that only loads tiles and colours and starts particle objects
-    and a song: nothing on a background."""
+    """A routine that only loads tiles and colours and starts particle objects,
+    palette scripts and a song: no map of its own."""
 
     IDS = ()                        # the animations that play it
     SEQUENCE, LOADED = 0, 2         # one loader sequence
@@ -513,12 +513,20 @@ class Sparks(Spell):
     def sounds(self):
         return self.song_events(self.SOUND)
 
+    def _scripts(self):
+        """Palette scripts over the whole screen, as Spell.scripts gives."""
+        return {}
+
     def frames(self):
         particles = self.objects(self._particles())
-        sounds, out = self.sounds(), []
-        for t in range(max(particles) + 2):
+        scripts, sounds, out = self._scripts(), self.sounds(), []
+        bg, flash = list(self.bg_base), (0, 0, 0)
+        for t in range(max(max(particles), max(scripts, default=0)) + 2):
             f = Frame()
-            f.bg_palette = list(self.bg_base)
+            for first, colours, add in scripts.get(t, ()):
+                bg[first:first + len(colours)] = colours
+                flash = add or flash
+            f.bg_palette, f.flash = list(bg), flash
             f.obj_palette = list(self.obj_base)
             f.objects = particles.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]

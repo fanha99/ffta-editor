@@ -14,7 +14,7 @@ mGBA's. Give this whole file to a subagent that does the work.
 
 `PLAYABLE` against the ids abilities use (`assets.abilities_by_animation`, or
 `spells/animations.tsv` of an export). Ids that share a routine are one piece of
-work: take routines with the most abilities, and those closest to a finished
+work (`animations.tsv` or `read_animations`, column `code`): take routines with the most abilities, and those closest to a finished
 one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 
 ## 1. Read the routine
@@ -37,6 +37,13 @@ animation ids come from `python -m ffta.gamedata.stats <rom> dump DIR`; which
 job owns an ability is `first_ability..last_ability` of `jobs.tsv`, within the
 job's race. Read the ROM only through
 `self.rom` (`_at`, slices): that is what gets recorded for export.
+
+When `fire_compare.py` stops with `StopIteration`, no game frame has our first
+picture: print our objects beside the OAM of the capture's `trace.pkl.gz`
+(`{'image', 'frames': {n: {'oam', 'vram', ...}}}`) and compare position, tile and
+priority. Objects started one at a time (`0x080D5E80`) are placed and ordered
+by what the capture shows. Capture a second variant for each difference in the
+code between ids.
 
 ## 3. Data and writing back
 

@@ -184,6 +184,7 @@ block is drawn with is decided by code.
 | `sleep.py` | 33 Sleep | `0x080E8B24`, `0x080E8A30` |
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
+| `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -214,6 +215,10 @@ routine are not played.
   eye). Its circling objects start 49 frames after the glow.
 - Steal's routine also has ids 168 and 263: six particle objects and a task
   (`0x080FEBDC`) given the positions of both units; not played.
+- The breaks' objects are started one by one (`0x080D5E80`), in the particle
+  resource format, not from a 24-byte table. Their two arcs are 8 pixels below
+  the target in mGBA although the code takes 16 from their y, and on their last
+  frame they swap places in OAM; both are copied from what is seen.
 - Drain (`0x080E6E10`) is not played: it needs both units, and the screen
   scrolls from the target to the caster while its objects fly.
 - Esuna's box is on the screen before it is placed, in colours all black; its
