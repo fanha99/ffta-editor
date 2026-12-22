@@ -49,10 +49,10 @@ def _value(rom, source):
     return rom[at] >> 4 * high & 15
 
 
-def _shown(rom, sources, wanted):
+def _shown(value, sources, wanted):
     """(colour, source that gives it) with the edits `wanted` made."""
     for source in reversed(sources):
-        v = wanted[source][0] if source in wanted else _value(rom, source)
+        v = wanted[source][0] if source in wanted else value(source)
         if v:
             return v, source
     return 0, None
@@ -167,6 +167,14 @@ def plan(rom, folders):
                                      % (who, x, y))
                 changes.append((who, x, y, places[p], old, v))
 
+    edits = resolve(lambda source: _value(rom, source), changes)
+    return edits, _side_effects(rom, b, edits, read)
+
+
+def resolve(value, changes):
+    """{source: colour} that makes the changes, [(who, x, y, sources, was,
+    now)] with `sources` the tile pixels that lie at the place and `value`
+    giving the colour one holds."""
     wanted = {}                     # source -> (colour, who, x, y)
 
     def want(source, v, who, x, y):
@@ -183,7 +191,7 @@ def plan(rom, folders):
             for source in sources:
                 want(source, 0, who, x, y)
         elif old:                   # the object that shows
-            want(_shown(rom, sources, {})[1], v, who, x, y)
+            want(_shown(value, sources, {})[1], v, who, x, y)
         else:
             later.append((who, x, y, sources, v))
     for who, x, y, sources, v in later:
@@ -194,7 +202,7 @@ def plan(rom, folders):
         want(best, v, who, x, y)
 
     for who, x, y, sources, _, v in changes:
-        got, source = _shown(rom, sources, wanted)
+        got, source = _shown(value, sources, wanted)
         if got != v:
             first = wanted[source]
             raise ValueError(
@@ -202,8 +210,7 @@ def plan(rom, folders):
                 '(colour %d) and %s, pixel %d,%d (colour %d)'
                 % (first[1], first[2], first[3], got, who, x, y, v))
 
-    edits = {s: w[0] for s, w in wanted.items() if w[0] != _value(rom, s)}
-    return edits, _side_effects(rom, b, edits, read)
+    return {s: w[0] for s, w in wanted.items() if w[0] != value(s)}
 
 
 def _side_effects(rom, b, edits, read):

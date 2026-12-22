@@ -186,6 +186,7 @@ t.check('restore brings a file back',
 kept = lines('names/people.tsv')
 for path in (at('names/people.tsv'), at('.ffta/original/names/people.tsv')):
     os.remove(path)
+open(at('.ffta/original.done'), 'w').close()    # as an older export left it
 found = seen.status()
 t.check('a workspace without people.tsv is given it, unedited',
         os.path.isfile(at('names/people.tsv'))

@@ -112,8 +112,8 @@ class Silence:
 
 class StagePlayer(QWidget):
     def __init__(self, image, event, language, parent=None):
-        """`image` is a ROM or an assetdata.AssetData (no sound yet), `event`
-        the number of the scene in it."""
+        """`image` is a ROM or an assetdata.AssetData (sound only if it has a
+        `rom`), `event` the number of the scene in it."""
         super().__init__(parent, Qt.Window)
         self.image, self.event_, self.tr_ = image, event, words(language)
         self.presses = []               # frames a button was pressed after
@@ -175,7 +175,9 @@ class StagePlayer(QWidget):
         """The scene at its start."""
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
-            self.view = stageview.View(self.stage.data, SHEETS)
+            # a workspace's data has its own sheets applied already
+            self.view = stageview.View(
+                self.stage.data, getattr(self.stage.data, 'sheets', SHEETS))
         self.listed, self.waited, self.heard = 0, 0, 0
         if self.sound is None:
             rom = getattr(self.stage.data, 'rom', None)

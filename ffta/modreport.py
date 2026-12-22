@@ -211,7 +211,7 @@ def sheet_changes(was, now):
                 (os.path.join(d, rel) for rel in old.keys() & new.keys() for d in (was, now))}
 
     for rel in sorted(old.keys() | new.keys()):
-        if rel.startswith(workspace.READ_ONLY):
+        if workspace.read_only(rel):
             continue
         a, b = os.path.join(was, rel), os.path.join(now, rel)
         if rel not in old or rel not in new:

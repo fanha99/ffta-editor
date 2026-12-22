@@ -774,7 +774,12 @@ def main(rom_path):
         check("%s exit code" % tool, run.returncode, 0)
 
     stage(27, "editable assets and pictures (indexed PNG, clear colour 0)")
-    export_assets.export(rom, 'assets', check)
+    failed = []
+    counted = export_assets.export(rom, 'assets', failed)
+    check('asset steps that failed', failed, [])
+    for step, want in (('map pictures', 162), ('sprite sheets', 244),
+                       ('piece banks', 32), ('sound samples', 285)):
+        check(step, counted.get(step), want)
 
     print("\n" + "=" * 62)
     if failures:

@@ -41,7 +41,8 @@ class Ai:
                        'check': Sheet(workspace, 'ai_checks', 'check')}
         rules, gates, checks = (self.sheets[k].original
                                 for k in ('rule', 'gate', 'check'))
-        self.statuses = sorted(ai.readers(workspace.rom))
+        self.statuses = [r['status']
+                         for r in data.reference(workspace, 'statuses')]
         self.owners = {('gate', a): _numbers(r['rules'])
                        for a, r in gates.items()}
         self.owners.update((('check', a), _numbers(r['rules']))

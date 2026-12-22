@@ -12,6 +12,7 @@ import struct
 import shutil
 import sys
 import time
+import traceback
 
 import testlib as t
 
@@ -1670,8 +1671,35 @@ def edit_game_scene(qt, window, ws):
     qt.processEvents()
 
 
+def files_only(qt, window, ws, errors):
+    """The window shows the game from the workspace's files, not the ROM."""
+    read = []
+    was = workspace.Workspace.rom
+
+    def rom(self):
+        if not any(f.filename.endswith('spellview.py')     # plays on the ROM
+                   for f in traceback.extract_stack()):
+            read.append(traceback.extract_stack()[-2])
+        return was.fget(self)
+
+    workspace.Workspace.rom = property(rom)
+    try:
+        opened = window.load(ws.path)
+        for name, table in window.tables.items():
+            ids = list(table.ids())
+            window.show_table(name)
+            for i in ids[1:3] + ids[-1:]:
+                window.show_table(name, i)
+                qt.processEvents()
+    finally:
+        workspace.Workspace.rom = was
+    t.check('every page opens without the ROM', opened and not read
+            and not errors, errors or ['%s:%d' % (f.filename, f.lineno)
+                                       for f in read[:5]])
+
+
 PARTS = {
-    'main': (basics, dialogue_groups, new_lines, game_scenes, toolbar),
+    'main': (files_only, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
     'quests': (quests, scene_page, battle_lists),
     'maps': (shipped_page, maps_page, tiles_page, media_page, new_sprites,

@@ -51,12 +51,45 @@ class Sheet(data.Table):
 
 class _Dry:
     """A builder that only lets a field refuse a value."""
-
-    def __init__(self, rom):
-        self.buf = rom
+    buf = bytes(64)         # every field of `_fields` is at address 0
 
     def write(self, address, value):
         pass
+
+
+def _fields(descriptions):
+    """{column: worldmap.Field} of FILES but clan_rules: what worldmap.tables
+    accepts, without the ROM.  `descriptions` are the game's description ids."""
+    num, nums, within = worldmap.num, worldmap.nums, worldmap._in
+
+    def goal(text):
+        if text.startswith('s'):
+            return 0x80 | within(int(text[1:]), 1, worldmap.N)
+        return within(int(text), 0, worldmap.N)
+
+    def clan(parse):
+        return worldmap.Field(None, lambda b, v: None, parse)
+
+    fields = {
+        'type': num(0, 4, 1, 8),
+        'description_id': num(0, 2, min(descriptions), max(descriptions)),
+        'clan_weight': num(0),
+        'attack_interval': num(0),
+        'days_to_respond': num(0, 2),
+        'help_mission': num(0, 2, 0, worldmap.MISSIONS - 1),
+        'safe_percent': nums(0, 31, 1, 0, 100),
+        'discount_item_types': worldmap.discount_types(0),
+        'items_by_freed_areas': nums(0, 30, 2, 0, worldmap.ITEMS - 1),
+        'fee_surcharge_percent_unfreed': num(0, 2),
+        'fee_discount_percent_by_freed': nums(0, 30),
+        'behaviour': clan(lambda t: within(
+            int(t), 0, len(worldmap.BEHAVIOURS) - 1)),
+        'goal': clan(goal),
+        'percent_minus_1': num(0, 1, 0, 100),
+    }
+    fields.update((f, num(0, 1, 0, worldmap.FACILITY_MAX[k]))
+                  for k, f in enumerate(worldmap.FACILITIES))
+    return fields
 
 
 class World:
@@ -68,13 +101,9 @@ class World:
         self.sheets['clan_chance'] = Sheet(workspace, 'clan_chance',
                                            'active_clans')
         self.sheets['clan_rules'] = Sheet(workspace, 'clan_rules', 'rule', str)
-        self.dry = _Dry(workspace.rom)
-        self.fields = {}
-        for name, (_, rows) in worldmap.tables(workspace.rom).items():
-            if name in FILES:
-                for _, _, fields in rows:
-                    for column, field in fields.items():
-                        self.fields.setdefault(column, field)
+        self.dry = _Dry()
+        self.fields = _fields([int(r['description_id']) for r in
+                               self.sheets['locations'].original.values()])
         self.cells = {}         # record -> {column: (sheet, row, column)}
         for n in self.sheets['locations'].original:
             self.cells['place %d' % n] = {
@@ -126,8 +155,7 @@ class World:
         return text
 
     def rules(self):
-        _, rows = worldmap.tables(self.dry.buf)['clan_rules']
-        return {key[0]: fields['value'] for key, _, fields in rows}
+        return {r[0]: worldmap.rule(*r[1:]) for r in worldmap.CLAN_RULES}
 
     def set(self, i, column, text):
         sheet, row, column = self.cells[i][column]

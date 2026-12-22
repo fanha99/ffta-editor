@@ -153,7 +153,9 @@ For a scene that starts a battle (booted):
 ### Running a script
 
 A script is a task (callback `0x08121FB8`, interpreter `0x08122ABC`): in one
-frame it runs instructions until one returns something other than `0x110`.
+frame it runs instructions until one returns something other than `0x110`. The
+opcode table at `0x083A7EE4` has 6 bytes an entry: u16 instruction length, u32
+handler.
 
 - A child (`spawn`, `spawn_as`) first runs on the next frame. There are 16
   child slots; two children of one kind below 128 are not both counted.
@@ -198,6 +200,19 @@ Poses and paths:
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
 
+- `auto_advance n` (u16 at `0x02002174`) acts on the next box when story flag
+  594 is set: it shows 2 frames a letter (a command takes a letter's time, the
+  page ends do not) and each page stays `n` frames after `@a` or `@p`, with no
+  button taken. Opening and closing add about 51 frames. The box then clears the
+  value and the flag.
+- `units_pose group update`: groups by the unit's flags (record +0x2A): 0
+  none of `0x8000`, `0x2000`, `0x1000`; 1 `0x8000` (enemy); 2 `0x2000`; past 2
+  all. With `update` the units march in place (`func_081247B4`, action 10);
+  without, those neither lively, badly hurt nor under a status stop looping
+  (`func_08124850`). A turn, place or walk also stops it.
+- `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on
+  deploy tile `n` of the encounter (from 1), facing the first enemy.
+
 What the commands do to the picture:
 
 - The script goes no further after `event` 3 (into the battle), 6 or 14.
@@ -212,6 +227,8 @@ What the commands do to the picture:
 - `shake axes size period jitter` (`func_0801DE88`): the camera goes to -size and
   +size by turns every `period` frames.
 - `clip` 45 takes map and sky to half brightness over 20 frames, 46 back.
+- `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
+  the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
   under any other it is its own object (tile 296) on the tile's ground. None for
   ids 31 and 64..70, or after `actor_flags id 0 0`.

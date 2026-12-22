@@ -1,5 +1,5 @@
-"""Pictures the window shows: item icons (from the ROM) and what a spell
-animation loads (from the workspace's spells/ folder).  Display only."""
+"""Pictures the window shows: item icons (from the workspace's icons/ folder)
+and what a spell animation loads (from spells/).  Display only."""
 import csv
 import os
 
@@ -7,7 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from ffta.gfx import icons
+from ffta.gfx.screens_gba import read_indexed
 from ffta.gfx.spells import PLAYABLE
 from ffta.ui.spellview import SpellView
 
@@ -20,11 +20,14 @@ def zoomed(picture):
     return picture.scaled(picture.width() * ZOOM, picture.height() * ZOOM)
 
 
-def item_icons(rom):
-    """[QIcon] by item id."""
-    colours = icons.banks(rom)
+def item_icons(workspace):
+    """[QIcon] by item id; empty for an image the icons are not read from."""
     out = []
-    for _, rows in icons.load(rom, icons.ICONS, icons.NIBBLES):
+    while True:
+        path = workspace.find('icons/items/%03d.png' % len(out))
+        if not os.path.isfile(path):
+            return out
+        rows, colours = read_indexed(path)
         image = QImage(16, 16, QImage.Format_ARGB32)
         image.fill(Qt.transparent)
         for y, row in enumerate(rows):
@@ -45,9 +48,8 @@ def _table(path):
 class Animations:
     def __init__(self, workspace):
         self.ws = workspace
-        self.folder = workspace.at('spells')
         self.abilities = {int(r['animation']): r['abilities'] for r in _table(
-            os.path.join(self.folder, 'animations.tsv'))}
+            workspace.find('spells/animations.tsv'))}
 
     def label(self, i):
         names = [n for n in self.abilities.get(i, '').split(', ')
@@ -56,7 +58,7 @@ class Animations:
         return '%d · %s%s' % (i, ', '.join(names[:3]), more)
 
     def _using(self, name, i):
-        return [r for r in _table(os.path.join(self.folder, name))
+        return [r for r in _table(self.ws.find('spells/' + name))
                 if str(i) in (r.get('animations') or '').split()]
 
     def colours(self, i):
@@ -66,7 +68,7 @@ class Animations:
 
     def pictures(self, i):
         """Paths of the tile pictures animation `i` loads."""
-        paths = [os.path.join(self.folder, 'tiles', r['tiles'][2:] + '.png')
+        paths = [self.ws.find('spells/tiles/%s.png' % r['tiles'][2:])
                  for r in self._using('tiles.tsv', i)]
         return [p for p in paths if os.path.isfile(p)]
 

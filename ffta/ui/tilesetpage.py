@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
 
 from ffta.field import mapdata, picmap, tilesets
 from ffta.ui.art import ZOOM
+from ffta.ui.data import reference
 from ffta.ui.i18n import words
 from ffta.ui.pages import _heading, _note
 
@@ -47,12 +48,24 @@ class TilesetsPage:
     def __init__(self, workspace, maps):
         self.workspace, self.maps = workspace, maps
         self.palette = 0
-        self.drawn = {}
+        self.drawn, self.read = {}, {}
+        self.sets = []              # [[maps of each palette]] of each set
+        for r in reference(workspace, 'tilesets'):
+            if int(r['palette']) == 0:
+                self.sets.append([])
+            self.sets[-1].append([int(m) for m in r['maps'].split()])
         self.listed = self._listing()
 
     # ---- which sets there are -----------------------------------------------
     def shipped(self):
-        return tilesets.shipped(self.workspace.rom)
+        return self.sets
+
+    def _map(self, map_id):
+        """Shipped map `map_id` as the game has it: the sets are the game's."""
+        if map_id not in self.read:
+            self.read[map_id] = mapdata.read_dir(os.path.join(
+                self.workspace.original, 'maps', '%03d' % map_id))
+        return self.read[map_id]
 
     def _listing(self):
         root = self.workspace.at(FOLDER)
@@ -136,7 +149,8 @@ class TilesetsPage:
         if self.is_new(i):
             data = tilesets.map_of_picture(picmap.read_png(self.path(i)), area)
             return self.maps.from_tiles(data, self.path(i))
-        data = tilesets.map_of_shipped(self.workspace.rom, i, palette, area)
+        first = self.shipped()[i - 1][palette][0]
+        data = tilesets.empty_map(self._map(first), area)
         return self.maps.from_tiles(data)
 
     # ---- the form -----------------------------------------------------------
@@ -148,11 +162,11 @@ class TilesetsPage:
             return _picture(tiles[row:], colours, banks, tilesets.ACROSS)
         if (i, palette) not in self.drawn:
             maps = self.shipped()[i - 1][palette]
-            rom = self.workspace.rom
-            data = mapdata.read_map(rom, maps[0])
+            data = self._map(maps[0])
             self.drawn[i, palette] = _picture(
                 data['tiles'], data['palette'],
-                tilesets.usual_banks(rom, maps), data['tile_base'])
+                tilesets.banks_of([self._map(m)['layers'] for m in maps]),
+                data['tile_base'])
         return self.drawn[i, palette]
 
     def choose_picture(self, window):

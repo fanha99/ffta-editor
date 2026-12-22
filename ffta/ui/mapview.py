@@ -92,7 +92,8 @@ def _art(workspace, map_id):
 
     def read():
         if map_id <= terrain.COUNT and _shipped(workspace, folder):
-            return mapdata.read_map(workspace.rom, map_id)
+            return mapdata.read_dir(os.path.join(
+                workspace.original, 'maps', os.path.basename(folder)))
         return mapdata.read_dir(folder)
 
     return (folder, art), read

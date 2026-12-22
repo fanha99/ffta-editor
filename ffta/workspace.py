@@ -35,17 +35,11 @@ import tempfile
 import time
 import zipfile
 
-from ffta import campaign, modfile
+from ffta import campaign, export_assets, modfile
+from ffta.export_assets import STEPS, read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
-from ffta.battle import actors, ai, battles, laws, unitsheet
+from ffta.battle import actors
 from ffta.core.build import ROM_SHA1, allow_base
-from ffta.field import mapdata
-from ffta.gamedata import learn, names, stats, worldmap
-from ffta.gfx.spells import assets as spells
-from ffta.gfx import portraits, screens_export, sprites, spritewrite
-from ffta.scene import scriptasm
-from ffta.sound import midisong
-from ffta.strings import dialogue
 
 FORMAT = 1
 
@@ -55,8 +49,8 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens'}
-# extracted for reference: nothing reads them back
-READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json')
+# the format of .ffta/original: raised when the export writes new files
+EXPORT = '3'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
@@ -80,76 +74,19 @@ def _allow(rom):
         raise SystemExit(str(e))
 
 
-# the steps of _extract; each can run by itself
-STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
-         'battle tables', 'units', 'AI rules', 'spell colours', 'dialogue',
-         'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music')
-
-
 def _extract(rom, out, failed=None, only=None):
-    """Write every editable asset of `rom` under `out`.  With a list as
-    `failed`, a step that cannot read the image is noted there as
-    (label, why) instead of stopping the rest.  `only` names one step of
-    STEPS."""
-    def sub(*parts):
-        path = os.path.join(out, *parts)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return path
-
-    def folder(*parts):
-        path = sub(*parts)
-        os.makedirs(path, exist_ok=True)
-        return path
-
-    def scripts():
-        with open(sub('scripts.txt'), 'w', encoding='utf-8',
-                  newline='\n') as f:
-            f.write(scriptasm.dump_archive(rom))
-
-    def maps():
-        for i in range(1, mapdata.COUNT + 1):
-            mapdata.write_dir(mapdata.read_map(rom, i),
-                              folder('maps', '%03d' % i))
-
-    def unit_sprites():
-        count = len(sprites.sprite_sets(rom, sprites.bases(rom)))
-        for i in range(count):
-            if spritewrite.pictures(rom, i):
-                spritewrite.export(rom, i, folder('sprites', '%03d' % i))
-
-    def music():
-        folder('music')
-        for slot in range(50):
-            try:
-                midisong.export_song(rom, slot, sub('music', '%02d.mid' % slot))
-            except ValueError:
-                pass                        # an unused slot
-
-    for label, step in (
-            ('data tables', lambda: stats.dump(rom, folder('stats'))),
-            ('names', lambda: names.dump(rom, folder('names'))),
-            ('learn lists', lambda: learn.dump(rom, sub('learn.tsv'))),
-            ('laws', lambda: laws.dump(rom, folder('laws'))),
-            ('world map', lambda: worldmap.dump_tables(rom, folder('world'))),
-            ('battle tables', lambda: battles.dump(rom, folder('battles'))),
-            ('units', lambda: unitsheet.dump(rom, sub('units', 'units.tsv'))),
-            ('AI rules', lambda: ai.dump(rom, folder('ai'))),
-            ('spell colours', lambda: spells.dump(rom, folder('spells'))),
-            ('dialogue', lambda: dialogue.dump(rom, sub('dialogue.txt'))),
-            ('scripts', scripts),
-            ('portraits', lambda: portraits.export(rom, folder('portraits'))),
-            ('screens', lambda: screens_export.export(rom, folder('screens'))),
-            ('maps', maps), ('unit sprites', unit_sprites), ('music', music)):
-        if only not in (None, label):
-            continue
-        print('extracting %s' % label, flush=True)
-        try:
-            with contextlib.redirect_stdout(io.StringIO()):
-                step()
-        except (Exception, SystemExit) as e:    # the tools exit on bad input
-            if failed is None:
-                raise
-            failed.append((label, str(e) or type(e).__name__))
+    """export_assets.export; on a modded image a step that only makes
+    reference files may fail."""
+    if hashlib.sha1(rom).hexdigest() == ROM_SHA1 or failed is not None:
+        return export_assets.export(rom, out, failed, only)
+    errors = []
+    export_assets.export(rom, out, errors, only)
+    needed = [e for e in errors
+              if STEPS.index(e[0]) <= STEPS.index('music')]
+    if needed:
+        raise SystemExit('cannot extract %s: %s' % needed[0])
+    for label, why in errors:
+        print('warning: no %s from this ROM (%s)' % (label, why))
 
 
 def _files(root):
@@ -243,22 +180,47 @@ class Workspace:
         return self._rom
 
     def need_original(self):
-        """Extract the comparison copy again if it was deleted."""
-        if not os.path.exists(self.at('.ffta/original.done')):
+        """Extract the comparison copy again if it was deleted, and give a
+        workspace of an older export what that one lacks."""
+        done = self.at('.ffta/original.done')
+        try:
+            with open(done) as f:
+                found = f.read().strip()
+        except FileNotFoundError:
             _extract(self.rom, self.original)
-            with open(self.at('.ffta/original.done'), 'w'):
-                pass
-        self._add_new_files()
+        else:
+            if found == EXPORT:
+                return
+            self._upgrade()
+        with open(done, 'w') as f:
+            f.write(EXPORT)
 
-    def _add_new_files(self):
-        """A workspace made before a file joined the extraction gets it."""
-        rel = 'names/people.tsv'
-        source = os.path.join(self.original, *rel.split('/'))
-        if not os.path.exists(source):
-            names.dump(self.rom, os.path.dirname(source), ('people',))
-            if not os.path.exists(self.at(rel)):
-                os.makedirs(os.path.dirname(self.at(rel)), exist_ok=True)
-                shutil.copyfile(source, self.at(rel))
+    def _upgrade(self):
+        """Export again; a file the user has not edited becomes the new one,
+        an edited one stays as it is and keeps its old original."""
+        with tempfile.TemporaryDirectory() as temp:
+            _extract(self.rom, temp)
+            for rel in _files(temp):
+                new = os.path.join(temp, *rel.split('/'))
+                was = os.path.join(self.original, *rel.split('/'))
+                mine = self.at(rel)
+                if not os.path.exists(was):
+                    targets = [was] if os.path.exists(mine) else [was, mine]
+                elif not _same(new, was) and os.path.exists(mine) \
+                        and _same(mine, was):
+                    targets = [was, mine]
+                else:
+                    continue
+                for target in targets:
+                    os.makedirs(os.path.dirname(target), exist_ok=True)
+                    shutil.copyfile(new, target)
+
+    def find(self, rel):
+        """The file to read for `rel`: the workspace's own, else (deleted
+        means unchanged) the one extracted from the ROM."""
+        path = self.at(rel)
+        return path if os.path.exists(path) \
+            else os.path.join(self.original, *rel.split('/'))
 
     def status(self):
         """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
@@ -275,7 +237,7 @@ class Workspace:
             elif not _unchanged(self.at(rel),
                                 os.path.join(self.original, rel),
                                 (now[rel], was[rel])):
-                out['readonly' if rel.startswith(READ_ONLY)
+                out['readonly' if read_only(rel)
                     else 'modified'].append(rel)
         return out
 
@@ -326,11 +288,19 @@ class Workspace:
         # an added set is built whole, by its campaign row
         added = {int(r['set']) for r in
                  self.mod.get('campaign', {}).get('sprites', [])}
+        # a set's single pictures, and its sheet
         sets = {str(int(n)): self.at('sprites/' + n)
                 for n in unit_of('sprites')
-                if n.isdigit() and int(n) not in added}
+                if n.isdigit() and int(n) not in added
+                and any(r.startswith('sprites/%s/' % n)
+                        and not r.endswith('/sheet.png') for r in changed)}
         if sets:
             project['sprite_edits'] = sets
+        drawn = [self.at('sprites/' + n) for n in unit_of('sprites')
+                 if n.isdigit() and int(n) not in added
+                 and 'sprites/%s/sheet.png' % n in changed]
+        if drawn:
+            project['sheets'] = drawn
         songs = {str(int(r[6:-4])): self.at(r) for r in changed
                  if r.startswith('music/') and r.endswith('.mid')}
         if songs:
@@ -415,8 +385,8 @@ def create(rom_path, out):
     with open(os.path.join(out, '.ffta', 'rom.txt'), 'w',
               encoding='utf-8') as f:
         f.write(os.path.abspath(rom_path))
-    with open(os.path.join(out, '.ffta', 'original.done'), 'w'):
-        pass
+    with open(os.path.join(out, '.ffta', 'original.done'), 'w') as f:
+        f.write(EXPORT)
     mod = {'format': FORMAT, 'name': os.path.basename(os.path.abspath(out)),
            'version': '0.1', 'author': '', 'campaign': {}}
     if digest != ROM_SHA1:

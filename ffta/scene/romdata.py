@@ -39,6 +39,12 @@ PALETTES = {
 }
 
 
+def unit_tuple(u):
+    """(kind, job, x, y, facing, side) of a unit record; `side` is its u16 at
+    +0x2A, the flags `units_pose` groups units by."""
+    return u[0], u[1], u[5], u[6], u[7], u[0x2A] | u[0x2B] << 8
+
+
 def of(source):
     """`source` if it answers for the game itself, else the ROM image's."""
     return RomData(source) if isinstance(source, (bytes, bytearray)) else source
@@ -118,7 +124,7 @@ class RomData:
             listed = []
             for k in range(count):
                 u = self.rom[units + k * UNIT:units + (k + 1) * UNIT]
-                listed.append((u[0], u[1], u[5], u[6], u[7]))
+                listed.append(unit_tuple(u))
             return {'map': self.rom[at + 2], 'objective': self.rom[at + 0x22],
                     'units': listed, 'deploy': deploy}
         return self._once(('encounter', number), make)
@@ -211,6 +217,11 @@ class RomData:
                 out.append((x, y, w, h, rows))
             return out
         return self._once(('pieces', picture), make)
+
+    def object_tiles(self, picture):
+        """The first tile of every OAM object of a picture."""
+        return [s[4] for s in sprites.frame_sprites(
+            self.rom, self._bases()['oam'] + picture[1])]
 
     def sprite_palette(self, own, index):
         base = self._bases()['special_palettes' if own else 'palettes']

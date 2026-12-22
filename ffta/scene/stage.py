@@ -2,6 +2,8 @@
 """A scene run in Python, frame by frame, without drawing it.
 
     python -m ffta.scene.stage EVENT [--frames N]
+    python -m ffta.scene.stage --all        what is skipped or estimated,
+                                            over every shipped scene
 
 `Stage` holds what the scene has set up: the map, the actors, the camera, the
 message box, the brightness and the story flags.  `step()` is one frame.
@@ -48,6 +50,7 @@ class Actor:
         self.z = None                   # as the game's, 16 a level; None:
                                         # that of the tile under the actor
         self.job = None                 # of a unit the encounter brought
+        self.side = 0                   # its flags, unit record +0x2A
         self.since = 0                  # the frame it was put on the map
         self.ghost = False              # named by a script, never placed
         self.bare = False               # no shadow apart (`actor_flags`)
@@ -148,6 +151,11 @@ CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
 # loop, or the set has no such action)
 ANIMATE_LAG = 3
 PATH_LAG = 3            # frames a path command takes besides the way
+# `auto_advance n` with this story flag set: the next box turns its own pages.
+# A page shows 2 frames a letter (func_08012950, the slowest speed) and stays n
+# frames (func_080120F0, `@a` and `@p`).  Opening and closing were measured:
+# within 2 frames on the 52 such boxes of events 101..105.
+AUTO_FLAG, AUTO_OPEN, AUTO_LETTER, AUTO_CLOSE = 594, 21, 2, 30
 CAMERA_SPEEDS = (2, 4, 6, 8)    # pixels a frame, `camera` mode 0
 NOBODY_AT = (-376, 676)     # where `camera_on` takes a unit that is not there
 # animations whose pictures hold the shadow, and the actors without one
@@ -160,6 +168,10 @@ PROP_ACTORS, PROP_ANIMATION, PROP_SET, PROP_PALETTE = range(20, 24), 12, 185, 1
 # actors and jobs that go through their standing pictures (func_08124710)
 LIVELY_ACTORS = {0x1E, *range(0x39, 0x40)}
 LIVELY_JOBS = {0x31, 0x32, 0x45, 0x46, 0x47}
+# unit flags of `units_pose` groups 1 and 2 (func_080C8240, func_080C8260);
+# group 0 is who has neither these nor OTHER_SIDE (func_080C8298), and a group
+# past 2 is everyone
+SIDES, OTHER_SIDE = (0, 0x8000, 0x2000), 0x1000
 
 
 def between(start, end, k, n):
@@ -268,6 +280,7 @@ class Stage:
         self.ground = None              # whose map is the scene's
         self.map = None
         self.map_since = 0              # the frame it was loaded
+        self.layers = True              # `show_bg01`: the map is drawn
         self.actors = {}                # id -> Actor
         self.extras = []                # units with no id of their own
         self.units = []                 # the encounter's, as listed
@@ -277,6 +290,8 @@ class Stage:
         self.follow = None              # actor id the camera is on
         self.message = None             # (message, speaker, corner)
         self.page = 0                   # of the message
+        self.auto = 0                   # `auto_advance`: frames a page stays
+        self.turns = None               # of the box: frames of each page
         self.brightness = 0
         self.music = None
         self.clip = None
@@ -348,8 +363,8 @@ class Stage:
     def press(self):
         """A button: the box turns its page, or whatever waits goes on."""
         for script in self.scripts:
-            if script.state != KEY:
-                continue
+            if script.state != KEY or script is self.talking and self.turns:
+                continue                # a box that turns itself takes none
             if script is self.talking and self._more_pages():
                 self.page += 1
                 script.left = 0
@@ -369,6 +384,10 @@ class Stage:
             return
         if script.state == KEY:
             script.left += 1
+            if script is self.talking and self.turns:
+                if script.left >= self.turns[self.page]:
+                    self._turn_page(script)
+                return
             if self.tap is None or script.left < self.tap:
                 return
             self.press()
@@ -382,6 +401,16 @@ class Stage:
         self._execute(script)
 
     talking = None
+
+    def _turn_page(self, script):
+        """The next page of a box that turns itself, or its end."""
+        if self.page + 1 < len(self.turns):
+            self.page += 1
+            script.left = 0
+            return
+        script.state, script.left = JOB, AUTO_CLOSE
+        self.turns, self.auto = None, 0
+        self.flags[AUTO_FLAG] = 0
 
     def _more_pages(self):
         if not self.message or self.event is None:
@@ -560,9 +589,9 @@ class Stage:
         if found is None:
             return
         self.units = []
-        for ident, job, x, y, facing in found['units']:
+        for ident, job, x, y, facing, side in found['units']:
             actor = Actor(ident, x * SUB, y * SUB, facing)
-            actor.job, actor.since = job, self.frame
+            actor.job, actor.side, actor.since = job, side, self.frame
             self.units.append(actor)
             if ident in battle_actors.GENERIC:
                 self.extras.append(actor)
@@ -598,6 +627,8 @@ class Stage:
         actor.job = self.unit_job(actor.id)
         if actor.job is None and before is not None:
             actor.job = before.job
+        if before is not None:          # the same unit, on another tile
+            actor.side = before.side
         actor.since = self.frame
         self.actors[actor.id] = actor
 
@@ -628,6 +659,28 @@ class Stage:
         facing = heading(other.tile[0] - x, other.tile[1] - y, 0) \
             if other else 0
         self._put(Actor(a[0], x * SUB, y * SUB, facing))
+
+    def _op_actor_to_spot(self, script, a):
+        """`actor_to_spot actor n` (func_08124560): a unit that is not on the
+        map appears on the encounter's deploy tile n, counted from 1, facing
+        the first enemy (func_08124238)."""
+        ident, spot = a[0], a[1] - 1
+        actor = self.find(ident)
+        if actor is None or actor.ghost:
+            found = self._encounter()
+            tiles = found['deploy'] if found else []
+            if ident >= SELECTORS or not 0 <= spot < len(tiles):
+                # 128 and up name a unit the player chose: there is none here
+                self.skipped['actor_to_spot nobody'] += 1
+                return
+            x, y = tiles[spot]
+            enemy = next((u for u in [*self.actors.values(), *self.extras]
+                          if u.side & SIDES[1]), None)
+            facing = heading(enemy.tile[0] - x, enemy.tile[1] - y, 0) \
+                if enemy else 0
+            self._put(Actor(ident, x * SUB, y * SUB, facing))
+        elif not self._lively(actor):
+            actor.pose = None
 
     def _op_remove_actor(self, script, a):
         if a[0] == 0:
@@ -717,6 +770,34 @@ class Stage:
         actor = self.find(a[0])
         if actor is not None:
             actor.pose = None
+
+    def _lively(self, actor):
+        """Whether it goes through its standing pictures on its own."""
+        return actor.id in LIVELY_ACTORS or actor.job in LIVELY_JOBS
+
+    def _op_units_pose(self, script, a):
+        """`units_pose group update` (func_081247B4, func_08124850).  With
+        `update` the units of the group march in place, as in a battle; without
+        it those of them that are not lively stop.  A turn, a walk or an
+        animation ends the marching too."""
+        group, update = a[0], a[1]
+        for actor in [*self.extras, *self.actors.values()]:
+            if group < len(SIDES):
+                flags = actor.side & (SIDES[1] | SIDES[2] | OTHER_SIDE)
+                if (flags if group == 0 else not actor.side & SIDES[group]):
+                    continue
+            if update:
+                actor.pose = Pose(0, self.frame, 0, 'loop')
+            elif actor.pose and actor.pose.kind == 'loop' \
+                    and not self._lively(actor):
+                actor.pose = None
+
+    # What the drawing reads from `seen` (ffta/ui/stagefx.py); none waits.
+    def _op_actor_palette(self, script, a):
+        return None
+
+    _op_actor_palette_set = _op_reset_palette = _op_weather = _op_actor_palette
+    _op_shake = _op_shake_off = _op_actor_palette
 
     # ---- moving -------------------------------------------------------------
     def _op_teleport(self, script, a):
@@ -1029,6 +1110,18 @@ class Stage:
     def _op_volume(self, script, a):
         return self._job(script, 'volume', _u16(a, 1) + 2)
 
+    def _op_show_bg01(self, script, a):
+        """Turns BG0 and BG1, the map's two layers, off and on: the sky and
+        the units stay."""
+        self.layers = bool(a[0])
+
+    # They change the clan, the save or what comes after, nothing on screen.
+    def _op_restore(self, script, a):
+        return None
+
+    _op_queue_scene = _op_set_byte_2190 = _op_var13_done = _op_restore
+    _op_set_unit_bit = _op_clear_law_marks = _op_restore
+
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
             return JOB, 4
@@ -1036,7 +1129,13 @@ class Stage:
     # ---- the box ------------------------------------------------------------
     def _say(self, script, message, speaker, corner):
         self.message, self.page = (message, speaker, corner), 0
-        self.talking = script
+        self.talking, self.turns = script, None
+        if self.auto and self.flags.get(AUTO_FLAG) and self.event is not None:
+            pages = boxtext.pages(self.data, self.message, self.event)
+            self.turns = [AUTO_LETTER * page.ticks + self.auto
+                          for page in pages] or None
+            if self.turns:
+                self.turns[0] += AUTO_OPEN
         return KEY, 0
 
     def _op_message(self, script, a):
@@ -1049,8 +1148,11 @@ class Stage:
         return self._say(script, a[0], None, 'notice')
 
     def _op_wait_key(self, script, a):
-        self.talking = script
+        self.talking, self.turns = script, None
         return KEY, 0
+
+    def _op_auto_advance(self, script, a):
+        self.auto = _u16(a, 0)
 
     def _op_mission_banner(self, script, a):
         return self._job(script, 'mission_banner')
@@ -1095,6 +1197,31 @@ class Stage:
         return 'end'
 
 
+def survey(rom):
+    """Print what the shipped scenes use that the player lacks, most used
+    first: instructions, and in how many events."""
+    data = romdata.of(rom)
+    counts = {'estimated': collections.Counter(),
+              'skipped': collections.Counter()}
+    events = collections.defaultdict(list)
+    for event in range(1, 234):
+        if not data.script(event):
+            continue
+        stage = Stage.of_event(data, event, tap=40)
+        stage.run(40000 if event < 227 else 2000)   # 227 up loop for ever
+        for title, total in counts.items():
+            found = getattr(stage, title)
+            total.update(found)
+            for name in found:
+                events[title, name].append(event)
+    for title, total in counts.items():
+        print(title + ':')
+        for name, count in total.most_common():
+            seen = events[title, name]
+            print('  %-20s %5d in %3d events, first %s'
+                  % (name, count, len(seen), ' '.join(map(str, seen[:6]))))
+
+
 def main(argv):
     rom_path, argv = take_rom(argv)
     frames = 20000
@@ -1102,6 +1229,10 @@ def main(argv):
         at = argv.index('--frames')
         frames = int(argv[at + 1])
         del argv[at:at + 2]
+    if argv == ['--all']:
+        with open(rom_path, 'rb') as f:
+            survey(f.read())
+        return 0
     if len(argv) != 1:
         print(__doc__)
         return 2

@@ -156,6 +156,19 @@ def workspace_scene(ws, scene):
     return b.result(), scene
 
 
+def workspace_scene_data(ws, scene):
+    """(what our player reads, the event number) of a scene of a workspace as
+    its files are now, without a build: an event number, or the name of a new
+    scene."""
+    from ffta.scene import wsdata           # it imports romdata, which imports this
+    data = wsdata.WsData(ws)
+    if isinstance(scene, str):
+        if scene not in data.scenes:
+            raise ValueError('there is no new scene called %r' % scene)
+        scene = data.scenes[scene]
+    return data, scene
+
+
 def workspace_image(ws, scene):
     """The image that plays a scene of a workspace from New Game."""
     return image_of(*workspace_scene(ws, scene))

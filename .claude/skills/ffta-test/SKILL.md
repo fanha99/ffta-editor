@@ -22,6 +22,9 @@ python tests/test.py all [--boot]
 | `text`, `scripts` | text codec and script assembler round trips |
 | `labels` | a mid-script insertion, booted with `--boot` |
 | `preview` | the image that plays one scene; with `--boot`, three scenes on screen (1 min) |
+| `stage` | the Python scene player: interpreter, drawing, sound; with `--boot`, frames against mGBA |
+| `review` | the player on a workspace's files: edits seen with no build |
+| `sheets` | sprite sheets and piece banks, sheet edits written back |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
 | `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |
@@ -47,7 +50,9 @@ python tests/test.py all [--boot]
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 
-- Run after an edit: the suite for that tool, without `--boot`.
+- Run after an edit: only the suites that cover the change, without `--boot`.
+  Do not repeat a suite a subagent already passed on the same files. `all` is
+  for an occasional full check, not for every change.
 - `--boot` (about 1 to 3 minutes per suite): when the write path or the offsets
   changed. Frames are compared by hash; PNGs are under `build/test/`.
 - The ROM is the copy in `rom/`; `FFTA_ROM` overrides it.

@@ -2,6 +2,7 @@
 player and as enemy, and the small picture of the menus.  A job with no look of
 its own shows the special units that are of it.  Display only."""
 import csv
+import json
 import os
 
 from PySide6.QtCore import Qt
@@ -9,15 +10,11 @@ from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-from ffta.core.arcfmt import BASE, A7Archive
-from ffta.gfx import ownpal, portraits, spritewrite
-from ffta.gfx import sprites as sp
+from ffta.gfx import portraits, spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.ui.art import zoomed
+from ffta.ui.data import engine, reference
 
-SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
-SMALL_SIZE = 4, 5
-SIGNS = 52                  # from here on they are signs, not people
 MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
 SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
 FACES = 103                 # portraits the workspace has
@@ -61,26 +58,43 @@ class Standing(QImage):
         return 0
 
 
+def _colours(words):
+    """RGB triples of the BGR555 words of a sprite palette."""
+    return [tuple((v >> 5 * k & 31) * 255 // 31 for k in range(3))
+            for v in (int(w, 16) for w in words.split())]
+
+
 class Looks:
     def __init__(self, workspace):
         self.ws = workspace
-        rom = self.rom = workspace.rom
-        self.jobs = portraits.job_records(rom)
-        self.default = portraits.palettes(rom)      # what the PNGs carry
-        self.faces = A7Archive(rom, portraits.PAL_ARCHIVES[0])
-        self.units = sp.bases(rom)['palettes']
-        self.icons = sp.u32(rom, spritewrite.ICON_PTRS[0])
-        self.small = A7Archive(rom, SMALL)
-        self.sets = len(sp.sprite_sets(rom, sp.bases(rom)))
+        self.jobs = [{c: int(v) for c, v in r.items()}
+                     for r in reference(workspace, 'job_looks')]
+        with open(os.path.join(workspace.original, 'engine', 'portraits.json'),
+                  encoding='utf-8') as f:
+            self.faces = json.load(f)['colours']    # by palette entry
+        # (own palette or shared, number) -> colours
+        self.palettes = {
+            (r['table'], int(r['index'])): _colours(r['colours'])
+            for r in engine(workspace, 'sprite_palettes')}
+        self.default = {}
+
+    def usual(self, number):
+        """The colours portrait `number` was extracted with, or None."""
+        if number not in self.default:
+            path = os.path.join(self.ws.original, 'portraits',
+                                'portrait%03d.png' % number)
+            self.default[number] = [tuple(c) for c in read_indexed(path)[1]] \
+                if os.path.isfile(path) else None
+        return self.default[number]
 
     def portrait(self, path, number, entry):
         """The portrait PNG at `path` in the job's palette `entry`.  A picture
         with colours of its own is shown as it is."""
         rows, colours = read_indexed(path)
-        usual = self.default.get(number)
-        if usual is not None and [tuple(c) for c in colours] \
-                == portraits.png_palette(usual) and entry < self.faces.count:
-            colours = portraits.png_palette(self.faces.colors(entry))
+        if [tuple(c) for c in colours] == self.usual(number) \
+                and entry < len(self.faces):
+            colours = portraits.png_palette(
+                [tuple(c) for c in self.faces[entry]])
         return image(rows, colours)
 
     def standing(self, number, palette, own=0, facing=0):
@@ -88,8 +102,8 @@ class Looks:
         workspace, in palette `palette`, or in own palette `own` (1-based) if
         not 0.  As the game does: action 0, 1, 1, 0 for facing 0..3 (front,
         back, back, front), mirrored for 2 and 3."""
-        folder = self.ws.at('sprites/%03d' % number)
-        sheet = os.path.join(folder, spritewrite.SHEET)
+        folder = 'sprites/%03d/' % number
+        sheet = self.ws.find(folder + spritewrite.SHEET)
         if not os.path.isfile(sheet):
             return None
         with open(sheet, encoding='utf-8-sig', newline='') as f:
@@ -99,16 +113,16 @@ class Looks:
         if not any(r.get('picture', '-') != '-' for r in pose):
             # a set without that action stands still as its first picture
             pose = [r for r in rows if r.get('picture', '-') != '-'][:1]
-        if own:
-            colours = sp.palette(self.rom, ownpal.UNIT_TABLES[0], own - 1)
-        else:
-            colours = sp.palette(self.rom, self.units, palette)
+        colours = self.palettes.get(('own', own - 1) if own
+                                    else ('shared', palette))
+        if colours is None:             # no unit of the game has it
+            return None
 
         read, shown, parts = {}, None, []
         for r in pose:
             name = r.get('picture', '-')
             if name != '-':
-                path = os.path.join(folder, name)
+                path = self.ws.find(folder + name)
                 if not os.path.isfile(path):
                     return None
                 if name not in read:
@@ -139,25 +153,12 @@ class Looks:
         return Standing(frames)
 
     def menu(self, number, palette):
-        """The small picture of the menus; None for a set the game lacks."""
-        if number >= self.sets:
+        """The small picture of the menus; None for a set that has none."""
+        path = os.path.join(self.ws.original, 'engine', 'editor', 'menu',
+                            '%03d.png' % number)
+        if not os.path.isfile(path):
             return None
-        entry = self.rom[self.icons - BASE + 2 * number]
-        # entry 0 is the soldier's, and what a set without a picture names
-        if entry >= min(SIGNS, self.small.count) \
-                or entry == 0 and number != self.jobs[2]['sprite']:
-            return None
-        data = self.small.decode(entry)
-        wide, high = SMALL_SIZE
-        if len(data) != wide * high * 32:
-            return None
-        rows = [[0] * (wide * 8) for _ in range(high * 8)]
-        for k in range(wide * high):
-            for p in range(64):
-                byte = data[k * 32 + p // 2]
-                rows[k // wide * 8 + p // 8][k % wide * 8 + p % 8] = \
-                    byte >> 4 if p & 1 else byte & 15
-        return image(rows, sp.palette(self.rom, self.units, palette))
+        return image(read_indexed(path)[0], self.palettes['shared', palette])
 
     def on_map(self, tables, job, kind, facing=0):
         """The standing picture of a unit of job `job` in a battle, for the

@@ -26,11 +26,11 @@ def shipped(rom):
     return [list(v.values()) for v in sets.values()]
 
 
-def usual_banks(rom, maps):
-    """{tile number: the palette the layers of `maps` most often give it}."""
+def banks_of(all_layers):
+    """{tile number: the palette the layer words of some maps most often give
+    it}."""
     seen = collections.defaultdict(collections.Counter)
-    for m in maps:
-        layers = mapdata.read_map(rom, m)['layers']
+    for layers in all_layers:
         for word, in struct.iter_unpack('<H', layers):
             if word:
                 seen[word & 0x3FF][word >> 12] += 1
@@ -66,21 +66,15 @@ def from_picture(rows):
     return bytes(tiles), picmap.palette_bytes(lists), used
 
 
-def _empty(data, area):
+def empty_map(data, area):
     """`data` with nothing drawn and units standing on `area`."""
     ground, grid = picmap.standing(picmap.flat(area))
     return dict(data, layers=bytes(0x4000), terrain=grid,
                 clip=struct.pack('<4096H', *[0] * 2048, *ground))
 
 
-def map_of_shipped(rom, number, palette, area):
-    """An empty map with tile set `number` in its palette `palette`."""
-    maps = shipped(rom)[number - 1][palette]
-    return _empty(mapdata.read_map(rom, maps[0]), area)
-
-
 def map_of_picture(rows, area):
     tiles, palette, _ = from_picture(rows)
-    return _empty({'template': picmap.TEMPLATE, 'tile_base': 0,
-                   'tiles': tiles, 'palette': palette, 'animation': False},
-                  area)
+    return empty_map({'template': picmap.TEMPLATE, 'tile_base': 0,
+                      'tiles': tiles, 'palette': palette, 'animation': False},
+                     area)

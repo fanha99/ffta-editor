@@ -1,7 +1,11 @@
 """The spreadsheets of a workspace as tables the window can edit.  No Qt here.
 
 A cell is written straight to the workspace's TSV, in the layout `dump` gives,
-so a table put back to the ROM's values is the extracted file again."""
+so a table put back to the ROM's values is the extracted file again.
+
+The window reads the game's data from the workspace's files, never from the
+ROM: a file that can be edited through `Workspace.find`, the game's own values
+from .ffta/original."""
 import csv
 import json
 import os
@@ -12,6 +16,37 @@ from ffta.gamedata.specials import END as NEW_FIRST, MAX_INDEX as NEW_LAST
 # table -> the workspace file
 FILES = {t: 'stats/%s.tsv' % t
          for t in ('jobs', 'abilities', 'items', 'specials', 'missions')}
+
+
+def reference(workspace, name):
+    """[{column: text}] of engine/editor/`name`.tsv: what the game has that no
+    file to edit says (ffta/export_assets.editor_data)."""
+    path = os.path.join(workspace.original, 'engine', 'editor', name + '.tsv')
+    with open(path, encoding='utf-8') as f:
+        return list(csv.DictReader(f, delimiter='\t',
+                                   quoting=csv.QUOTE_NONE))
+
+
+def engine(workspace, name):
+    """The rows of engine/`name`.tsv, as ffta/scene/assetdata.py writes it."""
+    path = os.path.join(workspace.original, 'engine', name + '.tsv')
+    with open(path, encoding='utf-8') as f:
+        return list(csv.DictReader(f, delimiter='\t',
+                                   quoting=csv.QUOTE_NONE))
+
+
+def script_lengths(workspace):
+    """[bytes] of each script opcode."""
+    return [int(r['length']) for r in engine(workspace, 'opcodes')]
+
+
+def name_texts(workspace, table):
+    """{string number: text} of names/`table`.tsv, as the workspace has it."""
+    path = workspace.find('names/%s.tsv' % table)
+    with open(path, encoding='utf-8-sig') as f:
+        lines = f.read().split('\n')[1:]
+    return {int(i): text for i, _, text in
+            (line.partition('\t') for line in lines if line)}
 
 
 def _read(path, key='id', number=int):
@@ -42,7 +77,9 @@ class Table:
         self.original_path = os.path.join(workspace.original,
                                           *FILES[name].split('/'))
         self.fields = {f[0]: f for f in stats.TABLES[name][3]}
-        self.rom = workspace.rom
+        self.name_ids = {
+            int(r['id']): r['name_id']
+            for r in reference(workspace, 'name_ids') if r['table'] == name}
         self.original_columns, self.original = _read(self.original_path, self.key)
         self.load()
 
@@ -111,10 +148,8 @@ class Table:
             if source not in sources:
                 raise ValueError('copy: %s' % template)
             row['copy'] = str(source)
-            base, stride = stats.TABLES[self.name][:2]
-            at = base - stats.B + source * stride
-            row['name_id'] = self.get(template, 'name_id') or str(
-                int.from_bytes(self.rom[at:at + 2], 'little'))
+            row['name_id'] = self.get(template, 'name_id') \
+                or self.name_ids[source]
             row['name'] = self.get(template, 'name')
         return i, row
 

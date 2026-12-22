@@ -48,20 +48,27 @@ def add(builder, script_lines, texts, edits=None):
     return add_all(builder, [(script_lines, texts)], edits)[0]
 
 
+def encode(scenes, lens):
+    """[(script_lines, texts)] -> (the bytes of every message, in the order
+    of their numbers in bank BANK; the bytes of every script)."""
+    lines, scripts = [], []
+    for script_lines, texts in scenes:
+        first = len(lines)
+        lines += [dialogue.encode(t if t.endswith(END) else t + END, False)
+                  for t in texts]
+        source = '\n'.join(script_lines).format(*range(first, len(lines)))
+        scripts.append(scriptasm.loads(source, lens))
+    if len(lines) >= 0xF0:
+        raise ValueError('the new scenes hold at most 239 lines')
+    return lines, scripts
+
+
 def add_all(builder, scenes, edits=None):
     """[(script_lines, texts)] -> their event ids.  All scenes go in one
     call: they share one bank of at most 239 lines."""
     rom = builder.src
-    lines, scripts = [], []
-    for script_lines, texts in scenes:
-        first = len(lines)
-        lines += [struct.pack('<H', dialogue.TEXT_FLAGS)
-                  + dialogue.encode(t if t.endswith(END) else t + END, False)
-                  for t in texts]
-        source = '\n'.join(script_lines).format(*range(first, len(lines)))
-        scripts.append(scriptasm.loads(source, scriptasm.lengths(rom)))
-    if len(lines) >= 0xF0:
-        raise ValueError('the new scenes hold at most 239 lines')
+    lines, scripts = encode(scenes, scriptasm.lengths(rom))
+    lines = [struct.pack('<H', dialogue.TEXT_FLAGS) + t for t in lines]
 
     # the archive as it is now: an earlier step may have edited or moved it
     now = bytes(builder.buf)

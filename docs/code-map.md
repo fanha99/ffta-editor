@@ -85,6 +85,11 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 |---|---|
 | `08122ABC` | cutscene script dispatcher (table `083A7EE4`, 114 opcodes) |
 | `0812237C` | loads a script from the archive |
+| `081247B4`, `08124850` | `units_pose`: start a group marching in place / stop it looping |
+| `08124560` | `actor_to_spot`: put a unit on a deploy tile |
+| `0809836C`, `08098130` | start an action of a unit sprite; its looks from the unit's state (display flags: 2 loop, 0x100 held) |
+| `08125A5C`, `08125DE8` | the dialogue box task; text speed and flag 594 |
+| `08012950`, `080120F0` | step the letters of a message; its `@` commands, auto wait at `02002174` |
 | `08123898` | opcode `op_53`: start the encounter named by an identifier |
 | `0801A100` | loads a map (id is one-based) |
 | `0801F1A8`, `0801ED24` | builds the two background layers |

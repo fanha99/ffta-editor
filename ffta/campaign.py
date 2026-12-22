@@ -61,6 +61,7 @@ from ffta.gamedata import learn
 from ffta.gamedata import names
 from ffta.gfx import ownpal
 from ffta.gfx import portraits
+from ffta.gfx import sheetimport
 from ffta.scene import newscene
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
@@ -146,7 +147,8 @@ def _leave(lines):
     return ['remove_actor %d' % a for a in there]
 
 
-def _scenes(b, paths):
+def scene_specs(paths):
+    """([name], [(script lines, texts)]) of the new scenes' files."""
     scenes, called = [], []
     for p in paths:
         spec = json.loads(_read(p))
@@ -161,6 +163,11 @@ def _scenes(b, paths):
         if spec.get('battle'):
             lines += _leave(lines) + newscene.BATTLE + ['end']
         scenes.append((lines, spec.get('text', [])))
+    return called, scenes
+
+
+def _scenes(b, paths):
+    called, scenes = scene_specs(paths)
     b.scenes = dict(zip(called, newscene.add_all(b, scenes, b.story_edits)))
 
 
@@ -198,6 +205,7 @@ def _music(b, table):
 STEPS = (
     ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
     ('sprite_edits', _sprite_edits, 'files'),
+    ('sheets', sheetimport.apply, 'paths'),
     ('music', _music, 'files'),
     ('learn', learn.apply, 'path'),
     ('stats', stats.apply, 'path'),

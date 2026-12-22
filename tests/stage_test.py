@@ -20,7 +20,10 @@ EVENTS = {1: 0.9, 9: 0.85, 216: 0.9}
 # (event, frame) where nothing is on its way, faded or boxed -> the least share
 # of the screen's pixels that must be the game's
 STILLS = {(1, 100): 0.999, (1, 660): 0.97, (9, 200): 0.98, (73, 200): 0.99,
-          (137, 200): 0.98}
+          (137, 200): 0.98,
+          (23, 120): 0.99,      # `units_pose`: the enemies march
+          (106, 200): 0.99,     # `actor_to_spot`, both sides marching
+          (101, 1000): 0.99}    # after boxes that `auto_advance` turned
 # loops by design (the last group), so never ends
 LOOPING = range(227, 234)
 
@@ -144,6 +147,42 @@ def main():
     t.check('a walk moves the actor and takes 32 frames a tile',
             s.actors[2].tile == (5, 4) and s.frame == 1 + 65, s.frame)
 
+    def marching(s):
+        return sorted(a.side >> 12 for a in [*s.actors.values(), *s.extras]
+                      if a.pose and a.pose.kind == 'loop')
+
+    s = scene(rom, 'set_battle 23', 'load_units', 'units_pose 1 1', 'end')
+    units = [*s.actors.values(), *s.extras]
+    enemies = [8] * sum(1 for a in units if a.side & 0x8000)
+    t.check('units_pose sets the enemies marching',
+            enemies and marching(s) == enemies and not s.skipped,
+            (marching(s), len(units)))
+    s = scene(rom, 'set_battle 23', 'load_units', 'units_pose 3 1',
+              'units_pose 1 0', 'end')
+    t.check('and stops them, the others march on',
+            marching(s) == [0] * (len(units) - len(enemies)), marching(s))
+    s = scene(rom, 'set_battle 47', 'load_units', 'actor_to_spot 2 1', 'end')
+    tile = s.data.encounter(s.encounter)['deploy'][0]
+    t.check('actor_to_spot puts an absent unit on a deploy tile',
+            s.actors[2].tile == tile, (s.actors[2].tile, tile))
+    s = scene(rom, 'place 2 3/4 1 0/2 0', 'actor_to_spot 2 1', 'end')
+    t.check('and leaves one that is there', s.actors[2].tile == (3, 4))
+
+    def box(*before):
+        s = stage.Stage.of_event(rom, 101)
+        s.code, s.scripts = scriptasm.loads('\n'.join(
+            [*before, 'message 0 2 128', 'end']), s.lens), [stage.Script(0)]
+        s.run(2000)
+        return s
+
+    s = box('set_flag 594 1', 'auto_advance 120')
+    letters = sum(p.ticks for p in stage.boxtext.pages(
+        s.data, (0, 2, 128), 101))
+    t.check('auto_advance closes a box: 2 frames a letter and its frames',
+            s.over and s.frame == 1 + 51 + 2 * letters + 120
+            and not s.flags[594], (s.frame, letters))
+    t.check('not without flag 594', not box('auto_advance 120').over)
+
     s = scene(rom, 'load_units', 'camera_on 40 1 0', 'end')
     t.check('camera_on nobody leaves the camera', s.camera == (0, 0)
             and s.over, str(s.camera))
@@ -203,6 +242,12 @@ def main():
                 scene_shot.our_frame(rom, event, frame))
             t.check('event %d frame %d looks as the game' % (event, frame),
                     got >= share, '%.1f%% of the pixels' % (100 * got))
+        # `show_bg01 0` in place of a wait: the sky and the units stay
+        hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
+        got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
+                                    scene_shot.our_frame(hidden, 23, 200))
+        t.check('show_bg01 0 hides the map as the game does', got >= 0.99,
+                '%.1f%% of the pixels' % (100 * got))
     t.finish()
 
 

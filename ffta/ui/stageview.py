@@ -321,9 +321,11 @@ class View:
                     y = (top - cy + SIZE // 2) % SIZE - SIZE // 2
                     painter.drawImage(x, y, image)
 
-        layer(ground)
+        if stage.layers:
+            layer(ground)
         units(True)
-        layer(props)
+        if stage.layers:
+            layer(props)
         units(False)
         painter.end()
         # the game turns the fade off for a message

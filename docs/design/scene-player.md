@@ -13,22 +13,26 @@ movement, camera and effects: the player skips what it lacks and lists it.
 
 ## Data
 
-The player takes its data through one interface, with two sources:
-`ffta/scene/romdata.py` (a ROM image; what the editor uses) and
-`ffta/scene/assetdata.py` (an exported folder; `--assets FOLDER` on
-`ffta.ui.stageview` and `ffta.ui.stageplayer`). Over events 1..233 both give the
-same pictures (28,965 compared, every 10th frame). `extract_all` writes what no
-other exporter did to `assets/engine/` (opcode lengths, event directory, OAM
-objects, palettes, box and banner tiles, paths, sines, skies, names).
+The player takes its data through one interface, with three sources:
+`ffta/scene/romdata.py` (a ROM image), `ffta/scene/assetdata.py` (an exported
+folder; `--assets FOLDER` on `ffta.ui.stageview` and `ffta.ui.stageplayer`) and
+`ffta/scene/wsdata.py` (a workspace's edits over its `.ffta/original`, no
+build; what the editor's quick view uses, compared with the built image by
+`tests/review_test.py`). On unedited data ROM and folder give the same pictures
+over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
+lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
+sines, skies, names).
 
 Open:
 
-- The editor's quick view still reads a built ROM: a workspace has no `engine/`,
-  and new scenes, maps and sprite sets are not read from workspace files.
+- Quick view: edited songs, `[battle N:M]` lines and the events of
+  `survive`/`defeat`/`protect` endings are not shown; the build's refusals are
+  not repeated.
 - Sound reads the ROM (voice groups and tracks are not exported): silent with
   `--assets`.
 - Numbers the code measured or guessed (`FIXED`, `CLIP`, the banner's `_SHAPE`,
-  `ESTIMATE`, weather) are still in the code, not read from the game.
+  `ESTIMATE`, `AUTO_OPEN`, `AUTO_CLOSE`, weather) are still in the code, not
+  read from the game.
 
 ## Tasks
 
@@ -62,8 +66,8 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 45 and 46 (battle animations), `picture` (event
-  105). Where `weather` drops fall is ours; only their look is the game's.
+- Not drawn: `clip` other than 45 and 46 (battle animations; many also darken
+  or cover the map, so frames around them differ), `picture` (event 105). Where `weather` drops fall is ours; only their look is the game's.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.
 - Many path waits are 16 frames longer in the game (`0809B88C`, not
@@ -83,6 +87,13 @@ and the differences side by side. Measured when each task was written (`animate`
   icons are not drawn. 6 of the shipped 1,426 messages lead to no text in the
   scene's bank (events 116, 118, 122, 175, 177) and show nothing.
 - Some standing units still move (event 9).
+- Not done: `restore_screen`, `call_51` (effect on the picture not known);
+  `select_unit`, `bind_selected` and an `actor_to_spot` of 128 and up name a
+  clan unit the player chose; `entrance_tile`, `reset_view`.
+- `@%0` (the player's name) is not written in the box; its time is counted.
+- A box that turns itself: its opening and closing frames are measured (within
+  2 frames on 48 of 49 boxes of events 101..105, 4 on the other).
+- One marching unit of event 47 (Marche) is out of step with the game.
 - `lookat` and `change_height` are not confirmed
   ([scripts](../formats/scripts.md#movement-and-dialogue-boxes)).
 - A mid-story scene's starting state is approximated, as today.

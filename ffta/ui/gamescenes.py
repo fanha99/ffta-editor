@@ -6,7 +6,6 @@ added in a form (commands.py), and moved or removed in the list.  A `message`
 line chooses its text, which is written on the Dialogue page; a new message of
 the scene's bank starts with a placeholder.  Each change is one undo step."""
 import os
-import struct
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QColor, QIcon, QUndoCommand
@@ -17,9 +16,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView,
 
 from ffta.battle import battles
 from ffta.scene import cutscenes, newscene, scriptasm
-from ffta.strings import dialogue, dlgarc
-from ffta.strings.messages import entry_slots
+from ffta.strings import dialogue
 from ffta.ui import commands
+from ffta.ui.data import reference, script_lengths
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import _heading, _note, split
 
@@ -37,21 +36,14 @@ def _tile(word):
     return int(x), int(y)
 
 
-def message_keys(rom):
+def message_keys(workspace):
     """A function (bank, index) -> the Dialogue page's key for that message.
     Messages of a bank that share their bytes are listed there once."""
-    base = dlgarc.archive_base(rom)
-    tops = dlgarc.bank_offsets(rom, base)
-    banks = {}
+    same = {(int(r['bank']), int(r['index'])): int(r['first'])
+            for r in reference(workspace, 'message_keys')}
 
     def key(bank, index):
-        if bank not in banks:
-            first, same = {}, {}
-            if bank < len(tops):
-                for k, off in entry_slots(rom, base + tops[bank]):
-                    same[k] = first.setdefault(off, k)
-            banks[bank] = same
-        return 'story %d:%d' % (bank, banks[bank].get(index, index))
+        return 'story %d:%d' % (bank, same.get((bank, index), index))
     return key
 
 
@@ -137,23 +129,16 @@ class GameScenes:
         if self.parsed:
             return
         self.parsed = True
-        rom = self.workspace.rom
-        base = cutscenes.archive_base(rom)
-        gs = cutscenes.groups(rom, base)
-        counts = [struct.unpack_from('<I', rom, g - cutscenes.B)[0] // 4
-                  for g in gs]
-        events = cutscenes.events(rom, n_groups=len(gs), counts=counts)
-        address = {(g, k): a for g, k, a in cutscenes.slots(rom, base)}
-        self.events = {}            # address -> event numbers
-        for e in events:
-            self.events.setdefault(address[e['group'], e['script']],
-                                   []).append(e['event'])
-        self.banks = cutscenes.bank_of_group(rom, events)
-        self.shared_bank = rom[cutscenes.events_base(rom) - cutscenes.B
-                          + cutscenes.SHARED_EVENT * 4 + 2]
-        self.message_key = message_keys(rom)
-        self.address = address
-        self.lens = scriptasm.lengths(rom)
+        self.events = {}            # 'group:script' -> event numbers
+        self.banks = {}             # group -> its dialogue bank
+        for e in reference(self.workspace, 'events'):
+            event, bank = int(e['event']), int(e['bank'])
+            self.events.setdefault(e['block'], []).append(event)
+            self.banks.setdefault(int(e['group']), bank)
+            if event == cutscenes.SHARED_EVENT:
+                self.shared_bank = bank
+        self.message_key = message_keys(self.workspace)
+        self.lens = script_lengths(self.workspace)
         original = os.path.join(self.workspace.original, 'scripts.txt')
         self.shipped_blocks = read_document(original)[1]
         self.original = {k: {'script': '\n'.join(script_lines(b))}
@@ -161,7 +146,7 @@ class GameScenes:
         self._read()
         # event -> the map of the battle it opens
         entries = battles.read_tsv(
-            self.workspace.at('battles/entries.tsv'))
+            self.workspace.find('battles/entries.tsv'))
         self.battle = {}            # event -> encounter
         for entry in entries:
             if int(entry['encounter']):
@@ -221,8 +206,7 @@ class GameScenes:
 
     # ---- what one script is about ------------------------------------------
     def events_of(self, key):
-        group, script = map(int, key.split(':'))
-        return self.events.get(self.address.get((group, script)), [])
+        return self.events.get(key, [])
 
     def battle_of(self, key):
         """The encounter the script's event fights, or None."""

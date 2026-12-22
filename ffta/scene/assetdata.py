@@ -14,6 +14,7 @@ font/, stats/, battles/, units/), so an edit to one of those files shows.
     job_colours.tsv                 the palettes a job is drawn in
     sprite_palettes.tsv             the palettes of the unit sprites
     sprites.json                    the OAM objects of every sprite picture
+                                    and the first tile of each
     portraits.json                  where a portrait sits; portrait palettes
     skies.tsv, paths.tsv, sines.tsv
     palettes.tsv, tiles/*.png       the dialogue box and the mission banner
@@ -155,8 +156,11 @@ def _sprites(data, out):
                         picture[0] + data._bases()['tiles'],
                         picture[1] + data._bases()['oam'])
                     if name not in pictures:
-                        pictures[name] = [p[:4] for p in
-                                          data.pieces(number, picture)]
+                        # x, y, w, h and the first tile, which tells which
+                        # pictures share pixels
+                        tiles = data.object_tiles(picture)
+                        pictures[name] = [[*p[:4], t] for p, t in zip(
+                            data.pieces(number, picture), tiles)]
                     # frames.tsv names the picture of a SHOW frame only
                     if command != spritewrite.SHOW:
                         entry.append([name,
@@ -248,14 +252,19 @@ def export(rom, outdir):
 # ---------------------------------------------------------------- reading
 
 class AssetData:
-    def __init__(self, folder):
-        self.folder = folder
+    def __init__(self, folder, base=None):
+        """A file `folder` lacks is read from `base` (a workspace and its
+        .ffta/original)."""
+        self.folder, self.base = folder, base
         self._cache = {}
         self.lens = [int(r['length'])
                      for r in _table(self._engine('opcodes.tsv'))]
 
     def _at(self, *parts):
-        return os.path.join(self.folder, *parts)
+        path = os.path.join(self.folder, *parts)
+        if self.base and not os.path.exists(path):
+            return os.path.join(self.base, *parts)
+        return path
 
     def _engine(self, *parts):
         return self._at(ENGINE, *parts)
@@ -348,7 +357,8 @@ class AssetData:
             if r['kind'] == '-':                # a deleted unit
                 continue
             out.setdefault(int(r['encounter']), []).append(tuple(
-                int(r[c]) for c in ('kind', 'job', 'x', 'y', 'facing')))
+                int(r[c]) for c in ('kind', 'job', 'x', 'y', 'facing'))
+                + (int(r.get('flags') or '0', 0),))
         return out
 
     def offer_name(self, offer):
@@ -427,7 +437,7 @@ class AssetData:
             objects = self._read_json('sprites.json')[name]
             return [(x, y, w, h, [bytes(line[x - left:x - left + w]) for line
                                   in rows[y - top:y - top + h]])
-                    for x, y, w, h in objects]
+                    for x, y, w, h, *_ in objects]
         return self._once(('pieces', number, name), make)
 
     def sprite_palette(self, own, index):

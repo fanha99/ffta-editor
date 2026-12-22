@@ -7,8 +7,9 @@ import csv
 import json
 import os
 
-from ffta.battle import actors, battles, unitsheet
-from ffta.ui.quests import Game, rom_units
+from ffta.battle import battles, unitsheet
+from ffta.ui.data import reference
+from ffta.ui.quests import Game, shipped_units
 
 UNITS, ENCOUNTERS = 'units/units.tsv', 'battles/encounters.tsv'
 FIELDS = unitsheet.COLUMNS[2:]      # a unit's cells, without its key
@@ -138,7 +139,7 @@ class Shipped:
         self.encounters = _Sheet(workspace, ENCOUNTERS,
                                  lambda r: int(r['index']), csv.QUOTE_NONE)
         self.game = Game(workspace)
-        self.units.fill(rom_units(workspace.rom))
+        self.units.fill(shipped_units(workspace))
         self.shipped_units = {}
         for e, k in self.units.original:
             self.shipped_units[e] = max(self.shipped_units.get(e, 0), k + 1)
@@ -146,7 +147,10 @@ class Shipped:
                                                   self.encounters.original)}
                          for e in sorted(self.shipped_units)
                          if e in self.encounters.original}
-        self.overrides = actors.scene_overrides(workspace.rom)
+        self.overrides = {
+            int(r['encounter']): (set(map(int, r['actors'].split())),
+                                  set(map(int, r['maps'].split())))
+            for r in reference(workspace, 'scene_overrides')}
         self._names()
         self._compare()
 

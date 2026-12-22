@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout,
 from ffta.field import mapdata
 from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
+from ffta.ui.data import engine
 from ffta.ui.i18n import words
 from ffta.ui.mapview import (MapView, animate, map_motion, map_picture,
                              tile_picture)
@@ -96,6 +97,7 @@ class MapsPage(mapsdata.Maps):
         self.scroll, self.scrolled = None, (None, 0, 0)
         self.view, self.bank = 'terrain', 0
         self.tileset = 1
+        self.skies = None              # engine/skies.tsv, when asked
         self.new_widgets = {}           # those of the "New…" form
 
     def places(self):
@@ -401,8 +403,11 @@ class MapsPage(mapsdata.Maps):
         """Sky gradient `number` as a pixmap, the screen's 160 lines shrunk
         or stretched to `height`."""
         image = QImage(1, mapdata.SKY_LINES, QImage.Format_RGB32)
-        for y, v in enumerate(mapdata.sky_colours(self.workspace.rom,
-                                                  number)):
+        if self.skies is None:
+            self.skies = {int(r['sky']): [int(w, 16)
+                                          for w in r['lines'].split()]
+                          for r in engine(self.workspace, 'skies')}
+        for y, v in enumerate(self.skies[number]):
             image.setPixel(0, y, QColor((v & 31) << 3, (v >> 5 & 31) << 3,
                                         (v >> 10 & 31) << 3).rgb())
         return QPixmap.fromImage(image.scaled(width, height))

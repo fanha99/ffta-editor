@@ -8,6 +8,7 @@ import json
 import os
 import re
 
+from ffta.ui.data import script_lengths
 from ffta.scene import scriptasm
 from ffta.strings import textcodec as tc
 
@@ -131,7 +132,7 @@ class Scenes:
     def __init__(self, workspace):
         self.workspace = workspace
         self.folder = workspace.at(FOLDER)
-        self.lens = scriptasm.lengths(workspace.rom)
+        self.lens = script_lengths(workspace)
         self.load()
 
     def _files(self):

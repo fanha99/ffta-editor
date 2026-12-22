@@ -1,7 +1,7 @@
 # Workspace: one folder per mod
 
 ```sh
-python -m ffta.workspace create projects/MyMod         # about a minute, 73 MB
+python -m ffta.workspace create projects/MyMod         # about 90 s, 95 MB
 python -m ffta.workspace status projects/MyMod
 python -m ffta.workspace build  projects/MyMod         # build/mod.gba .bps .ips
 ```
@@ -15,6 +15,13 @@ or the `.fftamod`).
 
 ## Layout
 
+A workspace holds what `extract_all` writes to `assets/`, by the same function
+(`ffta/export_assets.py`): the folder itself is the copy to edit,
+`.ffta/original/` the pristine one. Whatever reads a workspace takes a file
+from the folder, else from `.ffta/original/` (`Workspace.find`). A workspace of
+an older export gets the new files when next opened; files you have not edited
+are replaced by the new export.
+
 | Path | Edit | Format |
 |---|---|---|
 | `mod.json` | name, author; `"campaign"` takes `sprites`, `encounter_maps`, `redrawn_screens`, `music_voices` as in `ffta/campaign.py` | |
@@ -27,6 +34,7 @@ or the `.fftamod`).
 | `spells/` | `palettes.tsv`, `tiles/*.png` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |
+| `sprites/NNN/sheet.png` | the whole set as one picture; keep its size and colour numbers | [tools](tools.md#sprite-sheets) |
 | `tilesets/tNN.png` | pictures added as tile sets; only the maps made from them are built | [writing](formats/writing.md#an-empty-map-from-a-tile-set) |
 | `maps/NNN/` | replaces shipped map NNN | [maps](formats/maps.md) |
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
@@ -35,8 +43,18 @@ or the `.fftamod`).
 | `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |
 
-`spells/animations.tsv`, `screens/preview/` and `screens/index.json` are for
-reference only.
+For reference only: `spells/animations.tsv`, `screens/preview/`,
+`screens/index.json`, `screens/banks/`, `icons/`, `font/`, `audio/`, `engine/`,
+`sprites/NNN/sprite.json` and the `picture.png`, `ground.png`, `props.png` of a
+map.
+
+## What reads it
+
+The window reads the workspace's files, not the ROM: what can be edited from the
+folder (a deleted file from `.ffta/original`), the game's own values from
+`.ffta/original`, including `engine/editor/` (written for the window, read
+only). The ROM is needed to check, build, play, play spells and sound, and to
+make or upgrade a workspace.
 
 ## What counts as a change
 

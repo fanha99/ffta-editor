@@ -7,12 +7,12 @@ not know are kept."""
 import csv
 import json
 import os
-import struct
 
-from ffta.battle import encounters, newbattle, unitsheet
+from ffta.battle import newbattle, unitsheet
 from ffta.field import terrain
 from ffta.strings import textcodec as tc
 from ffta.ui import mapsdata
+from ffta.ui.data import reference
 
 FILE = 'new_battles.json'
 KINDS = {'battles': 'b', 'dispatches': 'd'}
@@ -20,24 +20,16 @@ MARCHE = newbattle.endings.MARCHE
 
 
 def _rows(workspace, rel):
-    path = workspace.at(rel)
-    if not os.path.isfile(path):
-        path = os.path.join(workspace.original, *rel.split('/'))
+    path = workspace.find(rel)
     with open(path, encoding='utf-8-sig', newline='') as f:
         return list(csv.DictReader(f, delimiter='\t'))
 
 
-def rom_units(rom):
-    """{(encounter, unit): cells} of every unit, as unitsheet names them."""
-    base, out = encounters.table_base(rom), {}
-    for e in range(1, encounters.COUNT + 1):
-        at = base + e * encounters.REC - encounters.B
-        count, address = struct.unpack_from('<H2xI', rom, at)
-        for k in range(count):
-            start = address - encounters.B + k * encounters.UNIT
-            out[e, k] = {c: str(v) for c, v in unitsheet.fields(
-                rom[start:start + encounters.UNIT]).items()}
-    return out
+def shipped_units(workspace):
+    """{(encounter, unit): cells} of every unit of the game, with every column
+    of unitsheet (an original units.tsv of an older export lacks some)."""
+    return {(int(r.pop('encounter')), int(r.pop('unit'))): r
+            for r in reference(workspace, 'units')}
 
 
 def tiles_of(text):
@@ -59,7 +51,7 @@ class Game:
                    for r in _rows(ws, 'battles/entries.tsv')}
         self.encounters = {int(r['index']): r
                            for r in _rows(ws, 'battles/encounters.tsv')}
-        self.units, self.unit_cells = {}, rom_units(ws.rom)
+        self.units, self.unit_cells = {}, shipped_units(ws)
         for r in _rows(ws, 'units/units.tsv'):
             e, k = int(r['encounter']), int(r['unit'])
             cells = self.unit_cells.get((e, k)) \
@@ -94,16 +86,14 @@ class Game:
         """16 rows of 16 (height, flags), or None for a map not known."""
         folder = mapsdata.folder_of(self.workspace, map_id)
         path = folder and os.path.join(folder, 'terrain.tsv')
+        if folder and 1 <= map_id <= terrain.COUNT:
+            path = self.workspace.find('maps/%03d/terrain.tsv' % map_id)
         if path and os.path.isfile(path):
             with open(path, encoding='utf-8-sig') as f:
                 rows = [line.split() for line in f if line.strip()]
             return [[tuple(int(v) for v in c.split('/')) for c in row[:16]]
                     for row in rows[:16]]
-        if not 1 <= map_id <= terrain.COUNT:
-            return None
-        grid = terrain.grid_of(self.workspace.rom, map_id - 1)
-        return [[(grid[2 * (16 * y + x)], grid[2 * (16 * y + x) + 1])
-                 for x in range(16)] for y in range(16)]
+        return None
 
     def encounter(self, template):
         """The `encounter` of a new battle copied from mission `template`."""

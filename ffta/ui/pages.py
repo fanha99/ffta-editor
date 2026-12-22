@@ -16,9 +16,10 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
 
 from ffta.gamedata import names
 from ffta.gfx import portraits
+from ffta.gfx.screens_gba import read_indexed
 from ffta.strings import dialogue
-from ffta.strings import dlgarc
 from ffta.strings import textcodec as tc
+from ffta.ui.data import reference
 
 # the codes that close a message; the window keeps them out of the editor
 TAIL = re.compile(r'(?:@a|@c|@0|@p)*$')
@@ -66,6 +67,7 @@ class Dialogue:
     def __init__(self, workspace):
         self.workspace = workspace
         self.path = workspace.at('dialogue.txt')
+        self.banks = None           # engine/editor/banks.tsv, when asked
         original = os.path.join(workspace.original, 'dialogue.txt')
         self.original = {k: {'text': v}
                          for k, v in self._read(original)[1].items()}
@@ -132,12 +134,14 @@ class Dialogue:
     def next_in(self, bank):
         """The number of a line added to story bank `bank`, or None when it
         takes no more."""
-        rom = self.workspace.rom
-        count = dialogue.slot_count(rom, bank)
-        if count is None:
+        if self.banks is None:
+            self.banks = {int(r['bank']): r for r in
+                          reference(self.workspace, 'banks')}
+        if bank not in self.banks or self.banks[bank]['messages'] == '-':
             return None
+        count = int(self.banks[bank]['messages'])
         # several bank numbers may be one bank: what was added to any counts
-        tops = dlgarc.bank_offsets(rom, dlgarc.archive_base(rom))
+        tops = {n: r['top'] for n, r in self.banks.items()}
         for k in self.ids():
             kind, rest = k.split(' ')
             other, index = map(int, rest.split(':'))
@@ -382,17 +386,31 @@ class People:
         return page
 
 
+def _odd(path):
+    """Whether a portrait PNG is there and ends in another colour than the
+    export's palettes do."""
+    try:
+        colours = read_indexed(path)[1]
+    except (OSError, ValueError):
+        return False
+    return tuple(colours[-1]) != tuple(portraits.STRAY)
+
+
 class Portraits:
     name = 'portraits'
     columns = ['png']
     COUNT = 103
 
     def __init__(self, workspace):
-        self.rom = workspace.rom
+        self.workspace = workspace
         self.folder = workspace.at('portraits')
         self.source = os.path.join(workspace.original, 'portraits')
         for folder in (self.folder, self.source):
-            portraits.upgrade(self.rom, folder)
+            # a PNG whose last colour is not the export's may be from an old
+            # export, whose palettes only the ROM still tells
+            if any(_odd(os.path.join(folder, self.file(i)))
+                   for i in range(self.COUNT)):
+                portraits.upgrade(workspace.rom, folder)
         self.original = {i: {'png': self._bytes(self.source, i)}
                          for i in range(self.COUNT)}
         self.load()
@@ -453,7 +471,7 @@ class Portraits:
         with tempfile.TemporaryDirectory() as folder:
             try:
                 shutil.copyfile(path, os.path.join(folder, self.file(i)))
-                portraits.apply(self.rom, folder)
+                portraits.apply(self.workspace.rom, folder)    # as a build
             except (Exception, SystemExit) as e:
                 return str(e) or type(e).__name__
         return ''

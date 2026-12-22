@@ -29,7 +29,7 @@ from ffta.ui import player
 from ffta.ui import stageplayer
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
-from ffta.ui.data import FILES, GROWS, Table, users
+from ffta.ui.data import FILES, GROWS, Table, name_texts, users
 from ffta.ui.i18n import words
 from ffta.ui.jobview import Looks
 from ffta.ui.lawdata import SECTIONS as LAWS
@@ -406,10 +406,9 @@ class Window(QMainWindow):
                                                tables['quests'])
             for kind, strings in (('specials', 'characters'), ('jobs', 'units'),
                                   ('items', 'units'), ('abilities', 'ui')):
-                tables[kind].text_of = {'name_id': dict(
-                    enumerate(names.read(ws.rom, strings)))}
+                tables[kind].text_of = {'name_id': name_texts(ws, strings)}
             tables['specials'].upto = lambda: max(tables['jobs'].ids())
-            icons = item_icons(ws.rom)
+            icons = item_icons(ws)
             animations = Animations(ws)
             looks = Looks(ws)
         except (Exception, SystemExit) as e:
@@ -609,9 +608,9 @@ class Window(QMainWindow):
         self.run(build, then, 'preview_building')
 
     def watch_own(self, scene):
-        """Play one scene with our own player: no emulator, no image on disk."""
+        """Play one scene with our own player: no emulator, no build."""
         def build():
-            return preview.workspace_scene(self.ws, scene)
+            return preview.workspace_scene_data(self.ws, scene)
 
         def then(found):
             self.stage_player = stageplayer.StagePlayer(*found, self.language,

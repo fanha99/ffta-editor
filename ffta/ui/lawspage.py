@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout,
 from ffta.battle import laws
 from ffta.ui import lawdata
 from ffta.ui.art import ZOOM
+from ffta.ui.data import name_texts, reference
 from ffta.ui.i18n import words
 from ffta.ui.pages import _heading, _note
 
@@ -21,12 +22,10 @@ class LawsPage(lawdata.Laws):
 
     def __init__(self, workspace, section):
         super().__init__(workspace, section)
-        rom = workspace.rom
-        ui = laws.strings(rom, laws.UI_NAMES)
-        sets = max(rom[laws.JOB - laws.B + laws.JOB_STRIDE * j + 0x10]
-                   for j in range(laws.JOB_COUNT))
-        self.commands = [ui[laws.u16(rom, laws.COMMAND + 4 * p)[0]]
-                         for p in range(sets + 1)]
+        ui = {i: laws.clean(text)
+              for i, text in name_texts(workspace, 'ui').items()}
+        self.commands = [ui[int(r['name_id'])]
+                         for r in reference(workspace, 'law_commands')]
         self.penalty_names = {k: ui[716 + k] for k in laws.PENALTIES}
 
     def law_name(self, n):

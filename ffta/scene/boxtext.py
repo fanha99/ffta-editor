@@ -7,6 +7,7 @@ from ffta.scene import cutscenes as cs
 from ffta.strings import textcodec
 
 DOT = 0xC65                     # the glyph before an answer of a choice
+PLAYER_NAME = 6                 # letters `@%0` puts in: Marche, as given
 
 
 def source(data, message, event):
@@ -27,8 +28,10 @@ class Page:
         self.widths = [0]
         self.dots = []          # (x, line) of the answers' dots
         self.arrow = False      # @p: the page waits with the arrow shown
+        self.ticks = 0          # letters and commands the game steps through
 
     def put(self, data, glyph):
+        self.ticks += 1
         self.lines[-1].append((self.widths[-1], glyph))
         self.widths[-1] += data.width(glyph)
 
@@ -60,6 +63,12 @@ def layout(data, text):
                     page.widths[-1] -= 2
             elif token[0] == 'ctrl':
                 c = chr(token[1])
+                # a command takes the time of a letter (func_08012950); the
+                # ends of a page do not, a name only its letters
+                if c in 'snc<>S':
+                    page.ticks += 1
+                elif c == '%' and token[2] == 0:
+                    page.ticks += PLAYER_NAME
                 if c == 's':
                     page.widths[-1] += 6
                 elif c == 'n':

@@ -38,8 +38,12 @@ def stamp(folder):
 
 def _sky(workspace, folder):
     """"day night" of a map folder: its own, else its template's."""
+    if not os.path.isfile(os.path.join(folder, 'map.json')):    # deleted
+        folder = os.path.join(workspace.original, 'maps',
+                              os.path.basename(folder))
     meta = mapdata.read_meta(folder)
-    sky = meta.get('sky') or mapdata.sky_of(workspace.rom, meta['template'])
+    sky = meta.get('sky') or mapdata.read_meta(os.path.join(
+        workspace.original, 'maps', '%03d' % meta['template']))['sky']
     return '%d %d' % tuple(sky)
 
 
@@ -100,6 +104,9 @@ class Maps:
     # ---- the terrain --------------------------------------------------------
     def cells(self, i):
         path = os.path.join(self.folder(i), 'terrain.tsv')
+        if not self.is_new(i) and not os.path.isfile(path):     # deleted
+            path = os.path.join(self.workspace.original, 'maps', '%03d' % i,
+                                'terrain.tsv')
         s = os.stat(path)
         key = s.st_mtime_ns, s.st_size
         if path not in self.read or self.read[path][0] != key:
@@ -158,6 +165,7 @@ class Maps:
         rows = ['\t'.join(cells['cell %d %d' % (x, y)] for x in range(16))
                 for y in range(16)]
         path = os.path.join(self.folder(i), 'terrain.tsv')
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, 'w', newline='\n') as f:
             f.write(''.join(r + '\n' for r in rows))
         self.read.pop(path, None)
