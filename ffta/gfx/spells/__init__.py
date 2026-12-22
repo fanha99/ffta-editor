@@ -23,6 +23,9 @@ blind     Blind
 astra     Astra
 poison    Poison
 sleep     Sleep
+beastmaster  the Beastmaster's skills
+steal     the Thief's Steal skills
+breaks    Powerbreak and the other breaks
 
 The part the routines share is ffta/gfx/spell.py.
 """
@@ -46,7 +49,11 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           59: ('astra', 'Astra'), 64: ('poison', 'Poison'),
           **{a: ('fire', 'Fire') for a in (24, 25, 26)},
           **{a: ('thunder', 'Thunder') for a in (27, 28, 29)},
-          **{a: ('blizzard', 'Blizzard') for a in (30, 31, 32)}}
+          **{a: ('blizzard', 'Blizzard') for a in (30, 31, 32)},
+          **{a: ('beastmaster', 'Beastmaster') for a in range(186, 199)},
+          **{a: ('steal', 'Steal') for a in range(160, 168)},
+          **{a: ('breaks', 'Breaks')
+             for a in (75, 76, 77, 78, 120, 138, 142, 289)}}
 PLAYABLE = tuple(sorted(_FILES))
 
 

@@ -204,6 +204,9 @@ def playing(rom):
                313: 197, 41: 65, 63: 127, 2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 33: 103, 59: 63, 64: 65,
                303: 53, 24: 46, 25: 58, 26: 90, 27: 49,
                28: 55, 29: 69, 30: 75, 31: 80, 32: 81}
+    lengths.update(dict.fromkeys(range(186, 199), 34))      # Beastmaster
+    lengths.update({a: 30 if a < 165 else 87 for a in range(160, 168)})   # Steal
+    lengths.update(dict.fromkeys((75, 76, 77, 78, 120, 138, 142, 289), 27))  # breaks
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)

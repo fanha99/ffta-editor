@@ -14,7 +14,7 @@ mGBA's. Give this whole file to a subagent that does the work.
 
 `PLAYABLE` against the ids abilities use (`assets.abilities_by_animation`, or
 `spells/animations.tsv` of an export). Ids that share a routine are one piece of
-work: take routines with the most abilities, and those closest to a finished
+work (`animations.tsv` or `read_animations`, column `code`): take routines with the most abilities, and those closest to a finished
 one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 
 ## 1. Read the routine
@@ -31,8 +31,19 @@ one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 ## 2. Draw it
 
 A new file in `ffta/gfx/spells/`, listed in `_FILES`. Use what `spell.py` has;
-add to it only what another routine would share. Read the ROM only through
+add to it only what another routine would share (`Sparks`: particle objects
+and a song only; `Burst`, `Box`, `Strike`: with a background). Abilities and
+animation ids come from `python -m ffta.gamedata.stats <rom> dump DIR`; which
+job owns an ability is `first_ability..last_ability` of `jobs.tsv`, within the
+job's race. Read the ROM only through
 `self.rom` (`_at`, slices): that is what gets recorded for export.
+
+When `fire_compare.py` stops with `StopIteration`, no game frame has our first
+picture: print our objects beside the OAM of the capture's `trace.pkl.gz`
+(`{'image', 'frames': {n: {'oam', 'vram', ...}}}`) and compare position, tile and
+priority. Objects started one at a time (`0x080D5E80`) are placed and ordered
+by what the capture shows. Capture a second variant for each difference in the
+code between ids.
 
 ## 3. Data and writing back
 
@@ -65,6 +76,8 @@ python tests/test.py spells             # every animation the same from engine/p
 
 A row in the table of
 [battle engine](../../../docs/formats/battle-engine.md#playing-spells-ours)
-and reference facts under it, routines in `docs/code-map.md`, the spell list in
-`docs/status.md`. No account of attempts. Report: animations done, what was
+and reference facts under it (routine addresses are in that table;
+`docs/code-map.md` only for routines several animations call), the spell list
+in `docs/status.md`. Add the frame count to `lengths` in
+`tests/spells_test.py`. No account of attempts. Report: animations done, what was
 verified and how, what is left.

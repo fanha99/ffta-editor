@@ -489,6 +489,57 @@ class Spell:
 
 
 
+class Sparks(Spell):
+    """A routine that only loads tiles and colours and starts particle objects,
+    palette scripts and a song: no map of its own."""
+
+    IDS = ()                        # the animations that play it
+    SEQUENCE, LOADED = 0, 2         # one loader sequence
+    PARTICLES, COUNT = 0, 1
+    SOUND = 0
+
+    def __init__(self, rom, animation=None, x=120, y=96, palette=None):
+        if animation not in (None,) + tuple(self.IDS):
+            raise ValueError('animation %d is not of this routine' % animation)
+        super().__init__(rom, x, y, palette)
+
+    def load(self):
+        self.load_sequence(self.SEQUENCE, self.LOADED)
+
+    def _particles(self):
+        return [self.object_entry(self.PARTICLES + 24 * i)
+                for i in range(self.COUNT)]
+
+    def sounds(self):
+        return self.song_events(self.SOUND)
+
+    def _scripts(self):
+        """Palette scripts over the whole screen, as Spell.scripts gives."""
+        return {}
+
+    def frames(self):
+        particles = self.objects(self._particles())
+        scripts, sounds, out = self._scripts(), self.sounds(), []
+        bg, flash = list(self.bg_base), (0, 0, 0)
+        for t in range(max(max(particles), max(scripts, default=0)) + 2):
+            f = Frame()
+            for first, colours, add in scripts.get(t, ()):
+                bg[first:first + len(colours)] = colours
+                flash = add or flash
+            f.bg_palette, f.flash = list(bg), flash
+            f.obj_palette = list(self.obj_base)
+            f.objects = particles.get(t, [])
+            f.sounds = [s for when, s in sounds if when == t]
+            out.append(f)
+        return out
+
+    def parts(self):
+        return [('particles %d' % (i + 1), boxed(
+            [self.object_dots(e, k)
+             for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
+            for i, e in enumerate(self._particles())]
+
+
 class Strike(Spell):
     """The black magic spells: a main task that loads an opening sequence, then
     a child per target with a BG burst, particle objects, a blend, palette
