@@ -45,7 +45,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | Recruit pools, clan levels and gifts | write from a spreadsheet; shop discount booted, pools and gifts not | `stats.py` | [game data](formats/game-data.md) |
 | Generic battle lines | read and write (a new battle's line booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
-| World map | read and write (facilities, clans booted) | `worldmap.py` | [game data](formats/game-data.md) |
+| World map | read and write (facilities, clans booted); name and month pictures, sprite animations, panel tiles export and write back (round trip, not booted); walking, days and clan movement read, partly seen in mGBA | `worldmap.py`, `worldpics.py` | [game data](formats/game-data.md#world-map) |
 | Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
 | Menu, title, world map pictures | export and write back tile pixels; redraw a tilemapped picture anew (`--remap`) (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
 | Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |

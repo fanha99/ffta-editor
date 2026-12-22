@@ -244,6 +244,27 @@ Limits: `title/obj_logo_letters` is 0x2C00 bytes and cannot grow into the next
 block. Raw blocks overlap at `0x089569F8`, `0x08960EC0`, `0x08964838`; import
 refuses to edit a shared byte.
 
+### World map words
+
+Place names and month names are pictures, in `A7` blocks of 64-byte entries
+(two tiles). `world/banners/NN.png` and `world/months/N.png`
+(`ffta/gamedata/worldpics.py`), written back by `worldmap.py apply`; a changed
+block is moved to free space. Not booted after an edit.
+
+| what | where |
+|---|---|
+| place names | `0x083AB42C`, 225 entries; location n has `u8[0x08391DE4+n-1]+5` of them from `u16[0x08391E02+2(n-1)]/2` |
+| their layout | piece list `u32[0x08391A48+4(w-5)]`, w = 5..9 tiles (40..72 x 16); OBJ palette row 0; OBJ tile 0x4C |
+| month names | `0x083ACD68`, 6 entries a month from `u8[0x0839195A+m-1]/2`; piece list `0x083919B0` (48 x 16, palette row 4) |
+| day number | two font glyphs (`func_08035CAC`), piece list `0x083919BE` |
+| funds digits | tiles 0xA9..0xB2 of the panel tiles, blank 0xB3 (`func_08035BD4`) |
+
+The sprites' animation scripts (u32 offsets, each u16 count and
+(u16 picture, u16 frames)) are `world/anims.tsv`: location icons `0x08950F4C`,
+feathers `0x089511A4`, buttons `0x089511F8`, figures `0x08951220` (party),
+`0x089512E0` (red), `0x089513A0` (blue), Engage! `0x08951460`, dust
+`0x08951550`.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32
