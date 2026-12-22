@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""The world map's name pictures, sprite animations, panel tiles and drop
+movement: an unedited export builds the ROM unchanged, each edit reads back
+from the image and changes nothing else.  No emulator needed.
+
+    python tests/worldmap_pics_check.py <rom> [workdir]
+"""
+import os
+import shutil
+import struct
+import sys
+
+import testlib as t
+from ffta.core.build import RomBuilder
+from ffta.gamedata import worldmap as w
+from ffta.gamedata import worldpics as p
+from ffta.gfx.screens_codec import Resource, literals
+from ffta.gfx.screens_gba import read_indexed, write_indexed
+
+
+def diff(a, b):
+    return {p.B + o for o in t.diff_offsets(a, b)}
+
+
+def build(rom, indir):
+    b = RomBuilder(rom)
+    w.apply_tables(b, indir)
+    return b.result()
+
+
+def moved(rom, image, addr):
+    """Where the pointers to `addr` point in the image."""
+    found = {struct.unpack_from('<I', image, o)[0]
+             for o in literals(rom, addr)}
+    assert len(found) == 1, found
+    return found.pop()
+
+
+def banners(rom, image):
+    """[tile bytes] of the 30 names, read from a built image."""
+    block = Resource(image, moved(rom, image, p.BANNERS), 'a7')
+    return p.banner_data(image, block)
+
+
+def months(rom, image):
+    return p.month_data(image,
+                        Resource(image, moved(rom, image, p.MONTHS), 'a7'))
+
+
+def fresh(work, name, rel):
+    """A folder holding a copy of one exported file; (folder, its path)."""
+    d = os.path.join(work, name)
+    shutil.rmtree(d, ignore_errors=True)
+    path = os.path.join(d, *rel.split('/'))
+    os.makedirs(os.path.dirname(path))
+    shutil.copy(os.path.join(work, 'dump', *rel.split('/')), path)
+    return d, path
+
+
+def repaint(path, width=None):
+    """Draw a mark on a picture, or cut it to `width`; returns its rows."""
+    rows, pal = read_indexed(path)
+    rows = [bytearray(r[:width or len(r)]) for r in rows]
+    for x in range(8, 16):
+        rows[3][x] = 2 if rows[3][x] != 2 else 3
+    write_indexed(path, rows, pal[:16], [0])
+    return rows
+
+
+def refused(rom, d):
+    try:
+        build(rom, d)
+    except SystemExit:
+        return True
+    return False
+
+
+def main(argv):
+    rom = t.rom() if not argv else open(argv[0], 'rb').read()
+    work = argv[1] if len(argv) > 1 else t.work('d3', 'pics', 'x')[:-2]
+    dump = os.path.join(work, 'dump')
+    shutil.rmtree(dump, ignore_errors=True)
+    w.dump_tables(rom, dump)
+    t.check('unedited export with pictures builds the ROM unchanged',
+            build(rom, dump) == rom)
+    old = banners(rom, rom)
+    t.check('the 30 names use the whole block of 225 entries',
+            len(b''.join(old)) == 225 * p.ENTRY)
+
+    # the same width: only the block changes
+    d, path = fresh(work, 'name', 'banners/02.png')
+    rows = repaint(path)
+    image = build(rom, d)
+    got = banners(rom, image)
+    want = p.cut(rows, p.banner_pieces(rom, len(rows[0]) // 8))
+    t.check('a repainted name reads back, the other 29 are unchanged',
+            got[1] == want != old[1] and got[:1] + got[2:] == old[:1] + old[2:])
+    t.check('widths and first entries are as before',
+            image[p.BANNER_WIDTH - p.B:p.BANNER_AT - p.B + 60]
+            == rom[p.BANNER_WIDTH - p.B:p.BANNER_AT - p.B + 60])
+
+    # a narrower name moves every name after it
+    d, path = fresh(work, 'narrow', 'banners/01.png')
+    rows = repaint(path, 40)
+    image = build(rom, d)
+    got = banners(rom, image)
+    t.check('a narrower name sets its width, the other names follow',
+            len(got[0]) == 5 * p.ENTRY and got[1:] == old[1:]
+            and image[p.BANNER_WIDTH - p.B] == 0
+            and got[0] == p.cut(rows, p.banner_pieces(rom, 5)))
+    d, path = fresh(work, 'wide', 'banners/02.png')
+    rows, pal = read_indexed(path)
+    write_indexed(path, [bytearray(r).ljust(72, b'\0') for r in rows],
+                  pal[:16], [0])
+    got = banners(rom, build(rom, d))
+    t.check('a wider name (a block with more entries) reads back',
+            len(got[1]) == 9 * p.ENTRY
+            and got[:1] + got[2:] == old[:1] + old[2:])
+
+    d, path = fresh(work, 'month', 'months/3.png')
+    rows = repaint(path)
+    image = build(rom, d)
+    was, got = months(rom, rom), months(rom, image)
+    t.check('a repainted month reads back, the other 4 are unchanged',
+            got[2] != was[2] and got[:2] + got[3:] == was[:2] + was[3:]
+            and got[2] == p.cut(rows, p._pieces(rom, p.MONTH_PIECES)))
+
+    for name, rel, width in (('tall', 'banners/02.png', 80),
+                             ('month_wide', 'months/1.png', 56)):
+        d, path = fresh(work, name, rel)
+        rows, pal = read_indexed(path)
+        write_indexed(path, [bytearray(r).ljust(width, b'\0') for r in rows],
+                      pal[:16], [0])
+        t.check('refused: %s %d wide' % (rel, width), refused(rom, d))
+
+    # tables: one cell each, checked against the bytes it names
+    name, anim, step, at, count = next(
+        a for a in w.animations(rom) if a[0] == 'walker_party' and a[1] == 1)
+    drop = list(struct.unpack_from('48b', rom, w.DROP - p.B))
+    drop[3] += 1
+    funds = list(struct.unpack_from('<30H', rom, w.HUD[0][1] - p.B))
+    funds[4] ^= 1
+    for table, key, col, text, addr in (
+            ('anims', (name, str(anim), str(step)), 'frames',
+             str(w.u16(rom, at + 2) + 1), at + 2),
+            ('motion', ('place_drop',), 'y', ' '.join(map(str, drop)),
+             w.DROP + 3),
+            ('hud', ('funds_plus_132',), 'tiles', ' '.join(map(str, funds)),
+             w.HUD[0][1] + 8)):
+        d, path = fresh(work, 'table_' + table, table + '.tsv')
+        with open(path, encoding='utf-8') as f:
+            lines = [s.split('\t') for s in f.read().splitlines()]
+        row = next(s for s in lines[1:] if tuple(s[:len(key)]) == key)
+        row[lines[0].index(col)] = text
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(''.join('\t'.join(s) + '\n' for s in lines))
+        got = diff(rom, build(rom, d))
+        t.check('%s %s changes its own byte only' % (table, col),
+                got == {addr}, ' '.join('%08X' % a for a in sorted(got)))
+    t.finish()
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
