@@ -23,7 +23,7 @@ import sys
 
 from ffta.core.build import RomBuilder
 from ffta.core.literals import pointers_to
-from ffta.gamedata import worldpics
+from ffta.gamedata import worldpics, worldscreen
 from ffta.strings.messages import read_bank
 from ffta.strings.text import decode, pointer_table
 
@@ -667,6 +667,25 @@ def animations(rom):
                 yield name, k, step, at + 2 + 4 * step, pictures
 
 
+def piece_list(slot, others):
+    def read(buf):
+        return worldscreen.read_list(buf, worldscreen.address(buf, slot))
+    return Field(read, lambda b, v: worldscreen.write_list(b, slot, others, v),
+                 worldscreen.parse, worldscreen.show)
+
+
+def colours(addr):
+    """16 colours as BGR555 hex words."""
+    def parse(t):
+        v = [_in(int(x, 16), 0, 0xFFFF) for x in t.split()]
+        if len(v) != 16:
+            raise ValueError('%d colours, need 16' % len(v))
+        return v
+    return Field(lambda buf: list(struct.unpack_from('<16H', buf, addr - B)),
+                 lambda b, v: b.write(addr, struct.pack('<16H', *v)), parse,
+                 lambda v: ' '.join('%04X' % c for c in v))
+
+
 def clan_field(rom, loc, goal):
     addr = clan_address(rom, loc)
     shift, width = (13, 8) if goal else (10, 3)
@@ -780,6 +799,20 @@ def tables(rom):
                               for name, a, n in HUD])
     out['motion'] = (['motion'], [(('place_drop',), None, {
         'y': signed_bytes(DROP, DROP_FRAMES)})])
+    found = worldscreen.lists(rom, [(name, bank) for name, _, bank in ANIMS])
+    slots = [s for _, _, s in found]
+    out['pieces'] = (['list', 'picture'], [
+        ((name, i), None, {'pieces': piece_list(slot, slots)})
+        for name, i, slot in found])
+    out['palettes'] = (['mode', 'layer', 'row'], [
+        ((mode, layer, row), None, {'colours': colours(
+            worldscreen.palette_address(rom, mode, i, row))})
+        for mode in range(worldscreen.MODES)
+        for i, layer in enumerate(('bg', 'obj')) for row in range(16)])
+    out['digits'] = (['digit'], [
+        ((d,), None, {'width': num(
+            worldscreen.WIDTHS + worldscreen.DIGIT_GLYPH + d, 1, 0, 16)})
+        for d in range(10)])
     return out
 
 
@@ -866,7 +899,8 @@ def apply_tables(builder, indir):
                     raise SystemExit('%s line %d: %s' % (path, line, e))
     pictures = [d for d in ('banners', 'months')
                 if os.path.isdir(os.path.join(indir, d))]
-    if not seen and not pictures:
+    if not (seen or pictures
+            or os.path.exists(os.path.join(indir, 'digits.png'))):
         raise SystemExit('no world map TSV or picture in %s' % indir)
     try:
         changed += worldpics.apply(builder, indir)

@@ -5,6 +5,11 @@ Both are OBJ tiles in an 'A7' block, not text:
     world/banners/NN.png   name shown under location NN, 40..72 x 16
     world/months/N.png     month N on the date panel, 48 x 16
 
+The day on that panel is two glyphs of the font:
+
+    world/digits.png       the ten glyphs, 16 x 16 each (other text that
+                           shows these digits changes with them)
+
 Indexed PNG, colours 0..15 of one row of the world map's OBJ palette (0 is
 clear; the palette is not written back).  Used by ffta/gamedata/worldmap.py.
 docs/formats/graphics.md ("World map words").
@@ -12,6 +17,7 @@ docs/formats/graphics.md ("World map words").
 import os
 import struct
 
+from ffta.gamedata import worldscreen as ws
 from ffta.gfx.screens_codec import Resource, Writer
 from ffta.gfx.screens_gba import (palette, put_tile, read_indexed, tile,
                                   write_indexed)
@@ -93,6 +99,28 @@ def month_data(rom, block):
     return out
 
 
+def digit_rows(rom):
+    """The ten day glyphs side by side; a glyph is four 8x8 columns of 4bpp:
+    top left, bottom left, top right, bottom right."""
+    rows = [bytearray(160) for _ in range(16)]
+    for d in range(10):
+        at = ws.GLYPHS - B + (ws.DIGIT_GLYPH + d) * ws.GLYPH
+        data = rom[at:at + ws.GLYPH]
+        for n in range(4):
+            for j, line in enumerate(tile(data, n, 4)):
+                x = 16 * d + 8 * (n // 2)
+                rows[8 * (n % 2) + j][x:x + 8] = bytes(line)
+    return rows
+
+
+def digit_data(rows, d):
+    data = bytearray(ws.GLYPH)
+    for n in range(4):
+        x, y = 16 * d + 8 * (n // 2), 8 * (n % 2)
+        put_tile(data, n, 4, [list(rows[y + j][x:x + 8]) for j in range(8)])
+    return bytes(data)
+
+
 def _colours(rom, row):
     o = OBJ_PALETTE - B + 32 * row
     colours = palette(rom[o:o + 32])
@@ -110,6 +138,8 @@ def export(rom, out):
         write_indexed(os.path.join(out, 'banners', '%02d.png' % loc),
                       draw(data, banner_pieces(rom, wide), 8 * wide),
                       _colours(rom, BANNER_ROW), [0])
+    write_indexed(os.path.join(out, 'digits.png'), digit_rows(rom),
+                  _colours(rom, MONTH_ROW), [0])
     block = Resource(rom, MONTHS, 'a7')
     pieces = _pieces(rom, MONTH_PIECES)
     for m, data in enumerate(month_data(rom, block), 1):
@@ -145,7 +175,8 @@ def apply(builder, indir):
             continue
         rows = read_picture(path, widths)
         wide = len(rows[0]) // 8
-        data = cut(rows, banner_pieces(rom, wide))
+        # by the layout as the build has it (world/pieces.tsv)
+        data = cut(rows, banner_pieces(bytes(builder.buf), wide))
         # a shipped picture no piece covers in full keeps its bytes
         if len(data) != len(old[loc - 1]) or data != old[loc - 1]:
             new[loc - 1] = data
@@ -168,7 +199,8 @@ def apply(builder, indir):
 
     block = Resource(rom, MONTHS, 'a7')
     old = month_data(rom, block)
-    pieces = _pieces(rom, MONTH_PIECES)
+    pieces = _pieces(bytes(builder.buf), ws.address(builder.buf,
+                                                    (ws.MONTH_LITERAL, 0)))
     data = bytearray(block.data)
     for m in range(1, MONTH_COUNT + 1):
         path = os.path.join(indir, 'months', '%d.png' % m)
@@ -181,4 +213,18 @@ def apply(builder, indir):
             changed.append(('months', (str(m),), 'png', path))
     block.data = data
     block.store(writer)
+
+    path = os.path.join(indir, 'digits.png')
+    if os.path.exists(path):
+        rows, _ = read_indexed(path)
+        if len(rows) != 16 or len(rows[0]) != 160 or \
+                any(p > 15 for row in rows for p in row):
+            raise ValueError('%s must be 160x16 in colours 0..15' % path)
+        was = digit_rows(rom)
+        for d in range(10):
+            span = slice(16 * d, 16 * d + 16)
+            if any(a[span] != b[span] for a, b in zip(rows, was)):
+                builder.write(ws.GLYPHS + (ws.DIGIT_GLYPH + d) * ws.GLYPH,
+                              digit_data(rows, d))
+                changed.append(('digits', (str(d),), 'png', path))
     return changed

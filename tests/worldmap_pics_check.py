@@ -11,7 +11,7 @@ import struct
 import sys
 
 import testlib as t
-from ffta.core.build import RomBuilder
+from ffta.core.build import ARENA, RomBuilder
 from ffta.gamedata import worldmap as w
 from ffta.gamedata import worldpics as p
 from ffta.gfx.screens_codec import Resource, literals
@@ -65,6 +65,15 @@ def repaint(path, width=None):
         rows[3][x] = 2 if rows[3][x] != 2 else 3
     write_indexed(path, rows, pal[:16], [0])
     return rows
+
+
+def cell(path, key, col, change):
+    with open(path, encoding='utf-8') as f:
+        lines = [s.split('\t') for s in f.read().splitlines()]
+    row = next(s for s in lines[1:] if tuple(s[:len(key)]) == key)
+    row[lines[0].index(col)] = change(row[lines[0].index(col)])
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(''.join('\t'.join(s) + '\n' for s in lines))
 
 
 def refused(rom, d):
@@ -157,6 +166,50 @@ def main(argv):
         got = diff(rom, build(rom, d))
         t.check('%s %s changes its own byte only' % (table, col),
                 got == {addr}, ' '.join('%08X' % a for a in sorted(got)))
+    # the screen's piece lists, palettes and day digits
+    pal = w.worldscreen.palette_address(rom, 0, 1, 4)
+    for table, key, col, change, want in (
+            ('palettes', ('0', 'obj', '4'), 'colours',
+             lambda v: v.replace(v.split()[1], '1234', 1), None),
+            ('pieces', ('month', '0'), 'pieces',
+             lambda v: v.replace('0,', '1,', 1), None),
+            ('digits', ('3',), 'width', lambda v: str(int(v) - 1),
+             {w.worldscreen.WIDTHS + 0x11B})):
+        d, path = fresh(work, 'table_' + table, table + '.tsv')
+        cell(path, key, col, change)
+        image = build(rom, d)
+        got = diff(rom, image)
+        if table == 'palettes':
+            want = {pal + 2, pal + 3}
+        if table == 'pieces':
+            at = w.worldscreen.address(rom, (w.worldscreen.MONTH_LITERAL, 0))
+            want = set(range(at, at + 14))
+        t.check('%s %s changes its own bytes only' % (table, col),
+                got and got <= want, ' '.join('%08X' % a for a in sorted(got)))
+
+    # a list with a piece more moves to free space, and only its slot follows
+    d, path = fresh(work, 'longer', 'pieces.tsv')
+    cell(path, ('walker_party', '1'), 'pieces', lambda v: v + ' 0,0,8x8,1')
+    image = build(rom, d)
+    slot = (0x08950320 + 4, 0x08950320)
+    new = w.worldscreen.address(image, slot)
+    old_list = w.worldscreen.read_list(rom, w.worldscreen.address(rom, slot))
+    t.check('a longer piece list is moved and reads back',
+            new >= ARENA
+            and w.worldscreen.read_list(image, new)
+            == old_list + [(0, 0, 8, 8, 1, 0, 0, 0, 0)]
+            and {a for a in diff(rom, image) if a < new}
+            <= set(range(slot[0], slot[0] + 4)))
+
+    d, path = fresh(work, 'digit', 'digits.png')
+    rows, pal = read_indexed(path)
+    rows = [bytearray(r) for r in rows]
+    rows[0][16 * 4 + 9] = 2
+    write_indexed(path, rows, pal[:16], [0])
+    at = w.worldscreen.GLYPHS + 0x11C * 128
+    got = diff(rom, build(rom, d))
+    t.check('a repainted digit changes its own glyph only',
+            got == {at + 64}, ' '.join('%08X' % a for a in sorted(got)))
     t.finish()
 
 
