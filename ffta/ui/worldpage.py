@@ -2,6 +2,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGridLayout, QLineEdit,
+                               QPushButton,
                                QScrollArea, QTabWidget, QVBoxLayout, QWidget)
 
 from ffta.gamedata import worldmap
@@ -100,6 +101,9 @@ class WorldPage(worlddata.World):
         column = QVBoxLayout(page)
         column.addWidget(_heading(self.title(i, tr).strip() + (
             '   ● ' + tr('modified') if self.modified(i) else '')))
+        look = window.editors['map'] = QPushButton(tr('worldview_open'))
+        look.clicked.connect(lambda *_: window.show_world_map())
+        column.addWidget(look, alignment=Qt.AlignLeft)
         tabs = QTabWidget()
 
         def tab(key):

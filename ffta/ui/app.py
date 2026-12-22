@@ -47,6 +47,7 @@ from ffta.ui.tilesetpage import TilesetsPage
 from ffta.ui.gamescenes import GameScenes
 from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
+from ffta.ui.worldmapview import WorldMapView
 
 # the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
@@ -235,6 +236,7 @@ class Window(QMainWindow):
         self.shown = []
         self.yours, self.picked = False, {}     # which list, what was in it
         self.dialog = None
+        self.world_map = None
         self.undo = QUndoStack(self)
         screen = QApplication.primaryScreen().availableGeometry()
         self.resize(min(1280, screen.width() - 40),
@@ -414,6 +416,7 @@ class Window(QMainWindow):
         except (Exception, SystemExit) as e:
             self.fail(str(e))
             return False
+        self.close_world_map()
         self.ws, self.tables, self.table, self.current = ws, tables, None, None
         self.item_icons, self.animations = icons, animations
         self.looks = looks
@@ -619,6 +622,18 @@ class Window(QMainWindow):
             self.stage_player.show()
             self.stage_player.setFocus()
         self.run(build, then, 'stage_opening')
+
+    def show_world_map(self):
+        """The map of this workspace in its own window, read anew."""
+        self.close_world_map()
+        self.world_map = WorldMapView(self.ws, self.tr_, parent=self)
+        self.world_map.show()
+
+    def close_world_map(self):
+        if self.world_map is not None:
+            self.world_map.close()
+            self.world_map.deleteLater()
+            self.world_map = None
 
     def tell(self, text):
         QMessageBox.information(self, 'FFTA Editor', text)

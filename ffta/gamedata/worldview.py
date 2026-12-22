@@ -10,6 +10,7 @@ their windows are not drawn.  docs/formats/graphics.md ("World map screen").
 """
 import argparse
 import csv
+import functools
 import json
 import os
 import sys
@@ -65,7 +66,7 @@ class World:
         self.sheet_of = {int(t.split()[0], 16): e['name'] for e in index
                          if e['kind'] == 'sheet' for t in e['tiles']}
         self.sheets = {s.name: s for s in A.SHEETS}
-        self._tiles = {}
+        self._tiles, self._pngs = {}, {}
         self.banks = {}
         root = self.at('screens', 'banks', 'worldmap')
         for name in os.listdir(root):
@@ -79,7 +80,11 @@ class World:
         return _tsv(self.at('world', name + '.tsv'))
 
     def png(self, *parts):
-        return read_indexed(self.at(*parts))[0]
+        """The rows of a picture, read once: a World is the files as they
+        were; make another to see them edited."""
+        if parts not in self._pngs:
+            self._pngs[parts] = read_indexed(self.at(*parts))[0]
+        return self._pngs[parts]
 
     def sheet_tiles(self, name):
         """The tile bytes of a sheet, as they are edited in its PNG."""
@@ -153,6 +158,11 @@ class World:
         for n, number in enumerate((0, 2, 1, 3)):
             at = (DAY_TILE + number) * 32
             vram[at:at + 32] = data[32 * n:32 * n + 32]
+
+    def drop(self):
+        """Lines a new place's icon sits off its spot, one a frame
+        (effect 1 of 0803701C); the last of them brings it to rest."""
+        return [int(v) for v in self.table('motion')[0]['y'].split()]
 
     def step(self, sprite, animation, tick, loop=True):
         """The picture an animation shows `tick` frames after it was set."""
@@ -238,8 +248,14 @@ class World:
             # the icon of the walking screen; other modes add 8 or 16
             animation = self.kinds[location] - 1 + 2
             picture = self.step('location_icons', animation, 0, False)
-            add(back, 'location_icons', picture, sx, raw + 17,
-                base('location_icons'), 2)
+            y, priority = raw + 17, 2
+            fall, tick = state.get('drop', (None, 0))     # (location, frame)
+            if location == fall:
+                lines = self.drop()
+                if tick < len(lines):         # in front of everything else
+                    y, priority = y + lines[tick], 0
+            add(back, 'location_icons', picture, sx, y,
+                base('location_icons'), priority)
         return front + back, banner
 
     def backgrounds(self, state):
@@ -339,6 +355,7 @@ def _level(colour, level):
     return sum(((colour >> s & 31) * level // 32) << s for s in (0, 5, 10))
 
 
+@functools.lru_cache(maxsize=None)
 def _blend(top, under):
     return sum(min(31, ((top >> s & 31) * EVA + (under >> s & 31) * EVB) >> 4)
                << s for s in (0, 5, 10))

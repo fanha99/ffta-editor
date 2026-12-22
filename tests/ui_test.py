@@ -622,6 +622,51 @@ def world_page(qt, window, ws, errors):
             and page.get('place 2', 'discount_item_types') == types)
 
 
+def world_map(qt, window, ws, errors):
+    """The World map page's button: the map drawn and walked, off screen."""
+    window.load(ws.path)
+    window.show_table('worldmap', 'place 2')
+    window.editors['map'].click()
+    view = window.world_map
+    t.check('the map opens and draws', view is not None
+            and view.image is not None and view.image.width() == 240,
+            view and view.status.text())
+    first = view.image
+    view.point(*view.world.slots[19])
+    t.check('the cursor over a spot changes the picture', view.image != first)
+    view.walk_to(20)
+    view.step(1)
+    walking = view.frames is not None
+    view.step(10000)
+    t.check('a click walks there and days pass',
+            walking and view.frames is None and view.state['party'] == 20
+            and view.state['day'] > 1, (view.state['party'], view.state['day']))
+    view.toggle_clan(19)
+    view.walk_to(19)
+    view.step(10000)
+    t.check('a clan stops the walk',
+            view.state['markers'] and view.state['party']
+            == view.state['markers'][0]['slot'], view.status.text())
+    view.clan.setCurrentIndex(view.clan.count() - 1)
+    view.put(5)
+    view.step(10)
+    falling = view.image
+    view.step(1000)
+    t.check('a new place drops onto a free spot',
+            (5, 1) in view.state['places'].values() and view.frames is None
+            and falling != view.image,
+            (view.state['places'], view.state['scroll']))
+    view.places.setCurrentIndex(1)
+    view.locked.setChecked(True)
+    view.restart()
+    t.check('every place can be shown', len(view.state['places']) > 25
+            and view.state['open'] == 3 and view.image is not None,
+            len(view.state['places']))
+    t.check('looking at the map edits nothing', not any(ws.status().values())
+            and not errors, errors)
+    window.close_world_map()
+
+
 def edit_and_delete(window, ws, page, errors):
     """The unit form and the deleting of a unit the game has."""
     errors.clear()
@@ -1698,7 +1743,8 @@ def files_only(qt, window, ws, errors):
 
 PARTS = {
     'main': (files_only, basics, dialogue_groups, new_lines, game_scenes, toolbar),
-    'records': (new_units, more_records, people_page, law_page, ai_page, world_page),
+    'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
+                world_map),
     'quests': (quests, scene_page, battle_lists),
     'maps': (shipped_page, maps_page, tiles_page, media_page, new_sprites,
              job_pictures),
