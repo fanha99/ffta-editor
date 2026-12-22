@@ -247,6 +247,15 @@ Poses and paths:
   instruction (seen on event 80: the loader and the copy take that long).
 - `restore_screen n` (`0x081235E4`): n not 0 reloads the battle's graphics, 0
   makes the object at `*0x020159CC` + 0x54 if it is missing. No wait.
+- `select_unit id n` (`0x0812260C`): picks a unit of the player's clan into
+  selection `n` (254, 255: the first one fit for it, 254 passing over jobs 4,
+  9, 10, 12 and 94) and flags its record `0x400`. No wait, nothing on screen
+  (event 111).
+- `bind_selected n a` (`0x08123234`): actor id `a` (128..) now names that
+  unit. `camera_on` (`0x081227F8`) and other lookups resolve ids by
+  `0x081255C8`: 255 the flagged clan unit, 128.. the binding, else a unit id.
+  A unit that is not there still has the camera sent somewhere: a preview,
+  which has no clan, leaves the map (events 112, 122, 139).
 - `actor_to_spot a n` (`func_08124560`): a unit not on the map appears on
   deploy tile `n` of the encounter (from 1), facing the first enemy.
 

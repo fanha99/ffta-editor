@@ -208,6 +208,10 @@ def main():
             and ran(s, 'set_flag')[0] - ran(s, 'vanish')[0] == 73,
             str((flips, ran(s, 'set_flag'))))
 
+    s = scene(rom, 'select_unit 128 0', 'set_flag 9 1', 'end')
+    t.check('select_unit does not wait',
+            ran(s, 'set_flag')[0] == ran(s, 'select_unit')[0]
+            and not s.skipped, str(s.skipped))
     for n, appear in clipfx.CLIPS.items():
         s = stage.Stage(rom, scriptasm.loads(
             'place 2 3/4 1 0/2 0\nclip_actor 2\nclip %d\nclip_wait\nend' % n,

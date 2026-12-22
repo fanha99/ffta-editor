@@ -43,10 +43,15 @@
    Still measured: `clipfx.LEAD` (14, 13: the loader `0x080D791C` and copy
    `0x080DB00C` tasks), `CLIP[48]`, `CLIP[49]`.
 
+6. `select_unit`: a no-op (read in assembly; nothing on screen, event 111
+   frame 100 100%). `bind_selected` and `camera_on nobody` were read and left
+   as they are on purpose: the game on a preview has no clan and leaves the
+   map there (112, 122, 139), ours keeps a readable picture. The user may want
+   it the other way; it is one line in `_op_camera_on`.
+
 ## Next
 
-- `bind_selected`, `select_unit`, `camera_on nobody`: clan units the player
-  chose; `reset_view` (1 use); `picture`.
+- `reset_view` (1 use); `picture`.
 - Still measured: `FIXED` (setmap, leave_scene's wait, clip_open/close,
   fade_default, mission_banner, recruit), `CLIP`, `_SHAPE`, `weather`.
 - The other common `clip*`. How: `0x08395320 + 8 * (n - 1)` is the routine;
@@ -68,6 +73,9 @@ and "Running a script" name, and those of item 5.
   the frames it takes are measured (`clipfx.LEAD`) | the same
 - `0801174C`, `08011CD0` | dialogue box text, two lines at a time (`stagebox`) |
   earlier work, what was read is not recorded | `scene_shot` on boxes (design)
+- `0812260C` | `select_unit` | assembly | event 111 against mGBA
+- `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
+  branches not needed here only skimmed | events 112, 122, 139 against mGBA
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 

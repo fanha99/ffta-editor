@@ -72,6 +72,10 @@ and the differences side by side. Measured when each task was written (`animate`
 
 - Not drawn: `clip` other than 45, 46, 48 and 49 (battle animations; many also darken
   or cover the map, so frames around them differ), `picture` (event 105). Where `weather` drops fall is ours; only their look is the game's.
+- A unit of the player's clan is missing from a preview: the game then moves
+  `camera_on` off the map (events 112, 122, 139). Ours stays, or looks at the
+  encounter's unit of that number after `bind_selected`, on purpose, so the
+  scene can still be read; only actors 20..23 are followed off.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.
 - Many path waits are 16 frames longer in the game (`0809B88C`, not

@@ -1233,6 +1233,10 @@ class Stage:
     # `call_51` sends the battle's panel away and `restore_screen` reloads the
     # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
+    # it notes which of the player's clan was picked (func_0812260C): nothing
+    # on screen and no wait.  `bind_selected` stays counted as skipped: it
+    # gives ids 128.. to those units, which only a real game has
+    _op_select_unit = _op_restore
 
     def _op_maptype(self, script, a):
         if a[0]:                # it waits while the map loads
