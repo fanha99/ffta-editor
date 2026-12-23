@@ -222,6 +222,28 @@
     another map (`recoloured`). Lengths are the measured `_CLIPS`, which the
     game's match. Measured: the `*.lead` numbers, `recolour.sweep`.
 
+## Weather: read, not ported yet
+
+Our drawing (`ffta/ui/stagefx.py` `weather`) is invented. The game's:
+
+- `weather n` sets +0x1CA of *0x020101F0; task `0x080BCDF8`, each frame from
+  `0x080BD06C`: 1 rain `0x080BCB2C`, 2 snow `0x080BCC70` (both have C). Up to 16
+  entries, x y dx dy in 1/256 pixel; stopping lets the live ones finish.
+- Rain: one every 4 frames at (rand % 0x10F, 0), dx -(rand % 0x41 + 128),
+  dy rand % 0x81 + 384; each frame dx -= 12, dy += 23; gone when x < 0 or
+  y > 160.
+- Snow: one every 9 frames at (rand % 241, 0), dx 64 - rand % 129,
+  dy 256 - rand % 129; dx swings by 12 a frame between -512 and 511 (one
+  direction flag for all), dy += 2; gone when x < -32, x > 271 or y > 160.
+- Picture: sprite table `0x08394650`, frame 0 rain, 1 snow (`0x08001F34`),
+  priority 2, unit palette 0. Rain is the 8x8 tile 0x1A9: tile 129 of the block
+  `0x083BBC7C`, which `menu/obj_a` of the screens export already holds and a
+  build writes back. Snow's tile not looked up (event 5 shows snow, 31 rain).
+- To do: read the tiles from that export (no second copy of the block), the
+  constants as `rom` rows of `scene/numbers.tsv`, the drawing, compare with
+  mGBA (the random places follow the game's generator, so compare the motion,
+  not the pixels).
+
 ## Next
 
 - Weapons: the sword of `clip` 29 is drawn (`strike.set`, measured: which
