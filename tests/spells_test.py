@@ -20,7 +20,7 @@ from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
-from ffta.gfx.spells import casting, scene
+from ffta.gfx.spells import casting, numbers, scene
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
@@ -145,9 +145,9 @@ def static(rom):
         path = os.path.join(d, 'numbers.tsv')
         with open(path, encoding='utf-8') as f:
             lines = f.read().split('\n')
-        cells = lines[1].split('\t')
+        cells = lines[line].split('\t')
         cells[0], cells[1] = address or cells[0], value or cells[1]
-        lines[1] = '\t'.join(cells)
+        lines[line] = '\t'.join(cells)
         with open(path, 'w', encoding='utf-8', newline='\n') as f:
             f.write('\n'.join(lines))
         b = RomBuilder(rom)
@@ -155,12 +155,18 @@ def static(rom):
 
     with open(os.path.join(folder(rom, 'numbers', lambda rows: None),
                            'numbers.tsv'), encoding='utf-8') as f:
-        first = f.read().split('\n')[1].split('\t')
-    at = int(first[0], 16) - B
+        table = f.read().split('\n')
+    # a row that may grow: a count may not
+    line = next(i for i, row in enumerate(table[1:], 1)
+                if not row.endswith('count'))
+    first = table[line].split('\t')
+    count = next(row.split('\t') for row in table if row.endswith('count'))
+    held = next(n for n, _, _ in numbers.declared()
+                if n.address == int(first[0], 16))
     other = str(int(first[1]) + 1 if int(first[1]) > 0 else -1 + int(first[1]))
     n, changed = numbered(other)
-    t.check('an edited number changes its instruction and nothing else',
-            n == 1 and list(changed) == [at])
+    t.check('an edited number changes its instructions and nothing else',
+            n == 1 and changed == [a - B for a in held.addresses])
     for label, value, address in (('a number that does not fit', '300', None),
                                   ('an address that is no number', None,
                                    '0x08000000')):
@@ -169,6 +175,19 @@ def static(rom):
             t.check('refused: ' + label, False)
         except SystemExit:
             t.check('refused: ' + label, True)
+
+    d = folder(rom, 'numbers', lambda rows: None)
+    path = os.path.join(d, 'numbers.tsv')
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text.replace('%s\t%s\t' % tuple(count[:2]),
+                             '%s\t%d\t' % (count[0], int(count[1]) + 1)))
+    try:
+        spells.apply(RomBuilder(rom), d)
+        t.check('refused: a count past the shipped one', False)
+    except SystemExit:
+        t.check('refused: a count past the shipped one', True)
 
     refused('a colour that is not RRGGBB',
             lambda rows: rows[0].update(c0='red'))
