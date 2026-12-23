@@ -117,6 +117,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Luật | `0x08528F34` | `0x08529494` | 0 | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
 | Quy tắc | Tuyển quân | `0x08529764` | `0x08529EE4` | 400 (50% là 0x00/0xFF) | 160 × 12 | theo cấp clan | game-data.md |
 | Quy tắc | Job nhân vật gia nhập theo cốt truyện, tên generic đặt sẵn | `0x080D2512` | `0x080D289C` | 0 | hằng số trong mã (5 job, 6 tên) | `story_recruits.tsv`, `named_recruits.tsv` | game-data.md |
+| Quy tắc | Số của clan: seed và bộ sinh số của New Game, tên generic, combo, cặp song sinh, unit mà `select_unit` bỏ qua, cờ truyện | `0x08002808` | `0x0812269E` | 0 | hằng số trong mã (11 đoạn rời, `clanrules.py`) | `clan/rules.tsv` | save.md |
+| Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | `0x080F2E78` | `0x0811A756` | 0 | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
 | Trận đấu | Danh sách unit | `0x0852A4D0` | `0x0854BB30` | 1.516 (24% là 0x00/0xFF) | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | `0x0854BB30` | `0x0854CD7C` | 0 | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
 | Trận đấu | Encounter (bản ghi 1..442) | `0x0854CD7C` | `0x0855128C` | 0 | 442 × 0x28, đánh số từ 1 | con trỏ danh sách unit (+4) và số lượng (+0), map (+2), con trỏ ô xuất phát (+0x10..0x1C), độ dài (+0x0C..0x0F) | battles.md |
