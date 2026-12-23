@@ -8,7 +8,7 @@ from ffta.gfx.spells.numbers import Num
 
 COLOURS = 0x088EA7F0                    # Aura's objects, its sixth row
 SCRIPTS = (((0x089486D4, 0), (0x0894ABA0, 0)),
-           ((0x0894A490, 0), (0x08949DD8, 4)))
+           ((0x0894A490, 0), (0x08949DD8, None)))   # None: LATER
 
 
 class AutoLife(Esuna):
@@ -17,6 +17,7 @@ class AutoLife(Esuna):
     COUNT = Num(0x080E47BC, what='particles count')
     SOUND = 0x08396C08
     START = 0
+    LATER = Num(0x080E4764, what='frames to the second colour script')
     LATE = Num(0x080E4794, what='frames before the objects')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -26,6 +27,10 @@ class AutoLife(Esuna):
         self.ANIMATION, self.aura = animation, animation == 96
         self.SCRIPTS = SCRIPTS[self.aura]
         super().__init__(rom, animation, x, y, palette)
+
+    def _scripts(self):
+        return self.scripts([(a, self.LATER if d is None else d)
+                             for a, d in self.SCRIPTS])
 
     def load(self):
         super().load()

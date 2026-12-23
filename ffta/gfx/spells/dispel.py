@@ -7,6 +7,7 @@ The target's reaction is not drawn.
 """
 from ffta.gfx.spell import (Frame, Spell, _at, _channels, _colour, _ramp,
                             boxed)
+from ffta.gfx.spells.numbers import Own
 
 LOADER, LOADED = 0x08396D34, 5
 PICTURE, BACK = 0x088F548C, 0x088F46CC      # u8 wide, high, x, y
@@ -18,11 +19,11 @@ AFTER = 0x0894AC90              # over the map's colours
 OBJECT = 0x08396D70
 SOUND = 0x08396D9C
 BLEND = 0x0894D69C
-CHILD = 1                       # the frame the child sets itself up on
 
 
 class Dispel(Spell):
     IDS = (11, 104)
+    CHILD = Own('child.dispel', 1, '11, 104: frame the child sets itself up on')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = 11 if animation is None else animation
@@ -82,15 +83,15 @@ class Dispel(Spell):
     def _last_turn(self):
         """The frame of the last turn: what follows is made on it."""
         self._turning()
-        return CHILD + self._turned
+        return self.CHILD + self._turned
 
     def sounds(self):
-        return [(CHILD + t, s) for t, s in self.song_events(SOUND)]
+        return [(self.CHILD + t, s) for t, s in self.song_events(SOUND)]
 
     def frames(self):
         made = self._last_turn()
         off = made + 1
-        scripts = {CHILD + t: list(v) for t, v in self._turning().items()}
+        scripts = {self.CHILD + t: list(v) for t, v in self._turning().items()}
         for t, v in self.scripts([(AFTER, None)]).items():
             scripts.setdefault(made + t, []).extend(v)
         objects = self.objects([self.object_entry(OBJECT)], begin=off)
@@ -109,10 +110,10 @@ class Dispel(Spell):
                 bg[first:first + len(colours)] = colours
                 flash = add or flash
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
-            if t <= CHILD:      # not loaded yet
+            if t <= self.CHILD:      # not loaded yet
                 f.obj_palette[97:112] = [0] * 15
             f.flash = flash
-            if CHILD < t < off:
+            if self.CHILD < t < off:
                 f.bg_map = picture
                 f.scroll = (ax - self.x) & 511, (ay - self.y) & 511
             f.objects = objects.get(t, [])

@@ -32,8 +32,11 @@ _RGB = []           # 15-bit colour -> three bytes, filled when first drawn
 
 # the unit whose pose a routine waits on: sprite set 31 (a Viera archer),
 # action 7 with a bow (animation 0x6C), facing 1 (0x0809836C)
-ATTACKER = 31, 0x6C + 1
-SWING = 127                             # that pose's song (0x080DDE1C)
+# the captured caster: its sprite set and pose
+ATTACKER = (numbers.Own('attacker.set', 31, 'sprite set of the caster drawn'),
+            numbers.Own('attacker.pose', 0x6C + 1, 'the pose it strikes'))
+SWING = numbers.Own('attacker.swing', 127, 'song of that pose (0x080DDE1C)',
+                    most=999)
 
 
 def _at(rom, fmt, address):
@@ -155,14 +158,14 @@ class Spell:
 
     # ------------------------------------------------------------ the parts
 
-    def pose(self, holds, unit=ATTACKER):
+    def pose(self, holds, unit=None):
         """({event: frame}, frames) of an animation of a unit, `unit` its
         (sprite set, animation), from its first frame: where each event is
         shown and where it ends.  It stays `holds[event]` frames longer at an
         event.
 
         The player has no attacker: it takes the captured battle's."""
-        number, animation = unit
+        number, animation = unit or (ATTACKER[0](), ATTACKER[1]())
         index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
         actions = _at(self.rom, '<I', index + 4 * number)[0]
         # two records a set of four facings: the front's and the back's
@@ -334,15 +337,17 @@ class Spell:
             t, saved = 1 + delay, None
             colours = pal[first:first + count]     # as the script leaves them
             for op, timed, length, offset in commands:
+                if timed or op not in (10, 11, 12, 13):
+                    saved = None            # 0x080D4444
                 if op == 13 and not timed:
                     t += length
                 elif op == 12 and not timed:
                     t += length
-                    saved = saved or colours
+                    saved = saved or colours    # adds do not pile up
                     add = _at(self.rom, '<3h', script + offset)
-                    out.setdefault(t, []).append((first, [
-                        _colour(map(sum, zip(_channels(c), add)))
-                        for c in saved], add))
+                    colours = [_colour(map(sum, zip(_channels(c), add)))
+                               for c in saved]
+                    out.setdefault(t, []).append((first, colours, add))
                 elif op in (0, 1, 7) and timed:  # each colour to its own,
                     if op == 0:                 # to its grey, or to a mix
                         ends = _at(self.rom, '<%dH' % count, script + offset)

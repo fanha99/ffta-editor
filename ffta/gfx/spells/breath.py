@@ -5,7 +5,7 @@ player takes the captured battle's facing 1.  Poses and the targets' colours
 (0x08108630) are not drawn.
 """
 from ffta.gfx.spell import Burst, _at
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own
 
 FIRST = 124
 LOADERS = 0x083A1038                # u32 by element * 2 + facing side
@@ -15,7 +15,9 @@ COLOURS = 0x083A1094                # u32: the second script, 16 frames on
 ALWAYS = 0x0894A26C
 BLEND = 0x0894D69C
 SOUNDS = 0x083A10C4                 # by element
-SIDE = 1                            # facing 1 or 2 (0x080DBC88)
+# facing 1 or 2 (0x080DBC88)
+SIDE = Own('caster.side', 1, '124..126: facing of the caster, 1 or 2',
+           least=1, most=2)
 
 
 class Breath(Burst):
@@ -30,7 +32,7 @@ class Breath(Burst):
         if animation not in self.IDS:
             raise ValueError('animation %d is not of this routine' % animation)
         element = animation - FIRST
-        kind = 2 * element + SIDE
+        kind = 2 * element + SIDE()
         self.SEQUENCE = _at(rom, '<I', LOADERS + 4 * kind)[0]
         self.BURST = _at(rom, '<I', SPRITES + 4 * kind)[0]
         self.BASE = _at(rom, '<H', BASES + 2 * kind)[0]

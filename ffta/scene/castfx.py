@@ -23,7 +23,6 @@ from ffta.scene import numbers
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 CLIPS = (47,)
 ANIMATION = 15              # the game's action 0x3C, 4 each
-HOLD = Casting.HOLD
 # effect 409 loads the second of Stop's sequences, that of animation 313: three
 # rings for the one
 STOP_OF = 313

@@ -5,7 +5,7 @@ Life's light comes down on the target while objects play, a glow from the
 loader's map takes its place on BG3, then two objects circle the target.
 """
 from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own
 
 SEQUENCE, LOADED = 0x08397718, 6
 PARTICLES, COUNT = 0x08397760, 2
@@ -17,10 +17,10 @@ GLOWS = 0x0894959C, 0x089495FC      # the glow's
 FLASH = 0x08948684                  # the map's, from the glow on
 BLEND = 0x0894D69C
 SOUND, LAST_SOUND = 0x083977CC, 0x083977DC
-CALL = 1                            # frames to start the child
 
 
 class Raise(Spell):
+    CALL = Own('child.raise', 1, '24: frames to start the child')
     FLASH_AT = Num(0x080E722C, what='flash delay, frames')
     # screen y from, to, over frames
     FALL = (Num(0x080E7370, what='light from, screen y'),
@@ -63,7 +63,7 @@ class Raise(Spell):
         """(frame the glow comes, frame the circling starts)."""
         glow = max(max(self.scripts([(SCRIPTS, 0)])), self.FALL[2] + 1) + 1
         end = max(self.objects(self._particles()))
-        return glow, max(glow + self.WAIT, end) + CALL
+        return glow, max(glow + self.WAIT, end) + self.CALL
 
     def sounds(self):
         _, circle = self._times()

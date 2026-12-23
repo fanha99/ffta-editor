@@ -234,7 +234,7 @@ class Timed(Spell):
         return {k: read(v) for k, v in part.items()}
 
     def _when(self, kind, entries, animation, more=0):
-        events, _ = self.pose(self.holds(entries), (ATTACKER[0], animation))
+        events, _ = self.pose(self.holds(entries), (ATTACKER[0](), animation))
         first, second = (events.get(_at(self.rom, '<4B',
                                         entries + 4 * i)[1], 0)
                          for i in range(2))

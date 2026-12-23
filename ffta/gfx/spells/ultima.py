@@ -73,7 +73,7 @@ class Ultima(Spell):
     def _times(self):
         """(frame the caster's particles are made, the target's task, the
         dome's) from the start of the pose."""
-        events, _ = self.pose(self.holds(POSE), (ATTACKER[0], ATTACKER[1]))
+        events, _ = self.pose(self.holds(POSE), (ATTACKER[0](), ATTACKER[1]()))
         gather = events[_at(self.rom, '<4B', POSE)[1]]
         target = events[3]          # the pose's end of its action
         # 16 frames of the target's fade and the two tasks' starts

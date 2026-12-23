@@ -27,7 +27,6 @@ CLIPS = (24, 25, 26, 27, 28)
 CASTING = 0x402             # casting effect 2 in colours 4, in the code
 ANIMATION = 15              # the game's action 0x3C, 4 each
 KNEEL = 3                   # the units' pose under grey, action 0xC
-HOLD = Casting.HOLD
 
 
 class Grey(Spell):

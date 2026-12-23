@@ -1727,7 +1727,7 @@ class Stage:
         k = self.frame - begin
         if k == self.n.grey_lead - 1:
             caster.pose = Pose(greyfx.ANIMATION, self.frame, 0)
-            caster.pose.held = ready, greyfx.HOLD
+            caster.pose.held = ready, Casting.hold(self.data.effect_image())
         if k == times.window:
             for actor in units:
                 actor.hidden = False
@@ -1742,7 +1742,7 @@ class Stage:
         begin, caster, _, ready = self.cast
         if self.frame == begin + self.n.cast_lead - 1:
             caster.pose = Pose(castfx.ANIMATION, self.frame, 0)
-            caster.pose.held = ready, castfx.HOLD
+            caster.pose.held = ready, Casting.hold(self.data.effect_image())
         if self.frame >= begin + self.n.clip[47]:
             self.cast = None
 

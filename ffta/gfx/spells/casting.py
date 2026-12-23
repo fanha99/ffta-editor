@@ -14,6 +14,7 @@ Frame 0 is the pose's first.  The caster is not drawn: `ready` is the frame it
 stops on and `HOLD` how long, for who draws it.
 """
 from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num, Own, read
 
 KINDS = (0, 1, 2, 3, 8)
 OPENING, OPENED = 0x08395720, 2         # tiles and the glow's map
@@ -25,26 +26,34 @@ MAP = 0x5800
 BLEND = 0x0894D8C8
 TABLES, COUNTS = 0x08395A4C, 0x08395AA8
 SOUNDS, SOUND = 0x08395ADC, 0x08395AD4
-POSE = 0x3C                             # the casting animation, facing 0
-HOLD = 60
-LAG = 2                                 # frames from the event to the glow
-STOP = 0x503                            # Stop's, what `clip 47` casts
 
 
 class Casting(Spell):
-    HOLD = HOLD
+    POSE = Num(0x080E0F56, 0x080E1224, what='casting pose')
+    HOLD = Num(0x080E0F14, what='frames the casting pose stops')
+    LAG = Own('lag.casting', 2, 'frames from the pose\'s event to the glow')
+    STOP = Num(0x0811E9A4, what='what clip 47 casts: effect and colours',
+               code='I', most=0xFFF)
 
-    def __init__(self, rom, casting=STOP, x=120, y=96, palette=None,
-                 caster=(ATTACKER[0], ATTACKER[1] & 3), ready=None):
+    @classmethod
+    def hold(cls, rom):
+        """Frames the pose stops, for who draws the caster."""
+        return read(rom, cls.HOLD)
+
+    def __init__(self, rom, casting=None, x=120, y=96, palette=None,
+                 caster=None, ready=None):
         """`caster` is (sprite set, facing); who knows its caster's pictures
-        may give `ready` instead, the frame of the pose's first event."""
+        may give `ready` instead, the frame of the pose's first event.
+        Without `casting`, Stop's."""
+        if casting is None:
+            casting = read(rom, self.STOP)
         self.kind, self.row = casting & 0xFF, casting >> 8 & 0xF
         if self.kind not in KINDS or casting >> 12:
             raise NotImplementedError('casting effect %X' % casting)
-        self.caster = caster
+        self.caster = caster = caster or (ATTACKER[0](), ATTACKER[1]() & 3)
         super().__init__(rom, x, y, palette)
         if ready is None:
-            events, _ = self.pose({}, (caster[0], POSE + caster[1]))
+            events, _ = self.pose({}, (caster[0], self.POSE + caster[1]))
             ready = min(events.values())
         self.ready = ready
 
@@ -66,18 +75,18 @@ class Casting(Spell):
                 for i in range(_at(self.rom, '<B', COUNTS + self.kind)[0])]
 
     def sounds(self):
-        begin = self.ready + LAG
+        begin = self.ready + self.LAG
         return [(begin + t, s) for at in (SOUNDS + 8 * self.kind, SOUND)
                 for t, s in self.song_events(at)]
 
     def frames(self):
         picture, ax, ay = self._picture()
-        begin = self.ready + LAG
+        begin = self.ready + self.LAG
         objects = self.objects(self._particles(), begin=begin)
         control, alpha = self.blend_values(BLEND)
         alpha = alpha[:-1]      # the glow's tiles are cleared as it ends
         sounds, out = self.sounds(), []
-        end = max(max(objects) + 2, begin + len(alpha) + 1, self.ready + HOLD)
+        end = max(max(objects) + 2, begin + len(alpha) + 1, self.ready + self.HOLD)
         for t in range(end):
             f = Frame()
             if begin <= t < begin + len(alpha):
