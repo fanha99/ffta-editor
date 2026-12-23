@@ -198,6 +198,7 @@ block is drawn with is decided by code.
 | `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `ultima.py` | 23, 116, 136, 159, 183 the Ultima attacks, 315 Omega | `0x08115D74`, `0x08115B6C`, `0x08115CE4`, `0x081160E4` |
 | `shatter.py` | 15 Break | `0x080E5F50` |
+| `guard.py` | 37, 97 Expert Guard | `0x080E9554` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -323,9 +324,12 @@ routine are not played.
   over 80 frames (s16 by kind at `0x08149F60`, `0x08149F66`). The colour fade
   starts from the turned colours and what it writes keeps turning. Then BLDY
   whitens the screen (`0x0894D94C`). Omega takes row 1 of `0x088EABB8`.
-- Scenes (`scene.py`): `clip 29` and `33` are effects 391 and 395, the last
-  variants of `0x08115D74` (only the gathering particles) and `0x080E5F50`
-  (other colours and blend).
+- Scenes (`scene.py`): `clip 29`, `33` and `34` are effects 391, 395 and 396,
+  the last variants of `0x08115D74` (only the gathering particles),
+  `0x080E5F50` (other colours and blend) and `0x080E9554` (no song).
+- A map sprite (`0x080D4B64`, resource flags `0x000C`) has the burst model's
+  format; flags without bit 0 draw it on a background. Its tiles for Expert
+  Guard are the effect system's own (`0x083947B4`, loaded by `0x080D3208`).
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is
   on BG3, in the same screen block.
 - Life's glow is BG3 at screen `0x06005000`, a 3x3 quarter mirrored (loader

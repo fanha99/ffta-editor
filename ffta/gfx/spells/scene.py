@@ -11,8 +11,9 @@ thing shows; the loader's frames and the unit's pose before are the caller's.
 29  effect 391 of Ultima (0x08115D74): only the particles that gather on the
     unit, and their song
 33  effect 395 of Break (0x080E5F50)
+34  effect 396 of Expert Guard (0x080E9554)
 """
-from ffta.gfx.spells import shatter, ultima
+from ffta.gfx.spells import guard, shatter, ultima
 
 
 def effect(rom, clip, x=120, y=96, palette=None):
@@ -21,5 +22,6 @@ def effect(rom, clip, x=120, y=96, palette=None):
     return _CLIPS[clip](rom, None, x, y, palette)
 
 
-_CLIPS = {29: ultima.Gather, 33: shatter.SceneBreak}
+_CLIPS = {29: ultima.Gather, 33: shatter.SceneBreak,
+          34: guard.SceneGuard}
 CLIPS = tuple(_CLIPS)

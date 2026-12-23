@@ -248,6 +248,7 @@ def playing(rom):
                     280: 154, 285: 89})                     # plain
     lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))  # Ultima
     lengths[15] = 145                                       # Break
+    lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
