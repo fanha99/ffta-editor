@@ -108,6 +108,10 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Text | Nội dung 9 bảng chuỗi | `0x0852336C` | `0x08569104` | 240 (92% là 0x00/0xFF) | nằm ngay trước từng bảng con trỏ, từng đoạn rời | bảng con trỏ chuỗi | text.md |
 | Text | Chuỗi "units" | `0x08526680` | `0x08527244` | 0 | 753 | job, vật phẩm (id+123), luật (625+id), địa điểm (717+n) | text.md |
 | Nhân vật | Unit đặc biệt | `0x085273D8` | `0x085278EE` | 0 | 93 × 14 | unit trong trận +0 là id; job, sprite, chân dung nằm trong bản ghi | game-data.md |
+| World map | Danh sách mục menu world map | `0x081499AC` | ? | 0 |  | `world/menus.tsv` | game-data.md |
+| World map | Tiêu đề cửa sổ world map (bảng, hình) | `0x0836D6E4` | ? | 0 |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
+| World map | Chữ của menu thị trấn | `0x085668B0` | `0x08566A00` | 0 |  | `world/words.tsv` | game-data.md |
+| World map | Tilemap cửa sổ Law | `0x08955EB8` | ? | 0 |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
 | Quy tắc | Tuyển quân theo cấp clan | `0x08527E62` | `0x0852824A` | 0 | 100 × 10 |  | game-data.md |
 | Quy tắc | Lịch luật | `0x08528E1C` | `0x08528F34` | 1.080 (48% là 0x00/0xFF) | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | `0x08528F34` | `0x08529494` | 0 | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |

@@ -281,6 +281,7 @@ def tables(rom):
             ('strings', 0x085680DC, 0x08568C30),
             ('strings', 0x08569034, 0x08569104),
             ('world map tables', 0x08391E40, 0x08392098),
+            ('world map tables', 0x08391D44, 0x08391DE4),
             # docs/code-map.md, code that runs from RAM
             ('code and data copied to IWRAM', 0x08A38A2C, 0x08A3991C)):
         add(start, end, kind)

@@ -27,6 +27,10 @@ C must not be copied anywhere.
 | `0x080D241C` | recruit builder | the story recruits' immediates writable (`stats.py`) | assembly |
 | `0x08046200`, `0x08049500`, `0x08046A4C` | clan experience after a mission | ported (`clan.reward`) | assembly |
 | `0x0811CDCC` | `clip` 24..28 | ported (`ffta/scene/greyfx.py`) | assembly |
+| `0x080F4DFC` | Saint Cross group | not ported | not read |
+| `0x080F8E3C` | sword skills | not ported | not read |
+| `0x080F21E8` | summon Ifrit | not ported | not read |
+| `0x081023E8` | task of abilities 210, 212, 214 | not ported | not read |
 | `0x08141890` | unpacks a compressed loader entry | the format is read by our own code | not recorded |
 
 ## World map
@@ -41,6 +45,7 @@ C must not be copied anywhere.
 | `0x0804BB5C`, `0x0804BBC0` | route choice | Parked |
 | `0x0804C044` | draws the sprite entries | Parked |
 | `0x080CF9F0` | end of the clan spawn, days left | assembly |
+| `0x080376AC` | next place to announce | assembly |
 | `0x08035D00`, `0x08035CAC`, `0x0801360C` | month picture and day digits | assembly |
 | `0x0803701C`, `0x08037428` | icon animation; cursor while walking | assembly |
 | `0x0804BDB0`, `0x0804BDC4`, `0x08141860` | path direction, ArcTan2 | assembly |

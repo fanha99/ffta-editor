@@ -50,7 +50,7 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens'}
 # the format of .ffta/original: raised when the export writes new files
-EXPORT = '9'
+EXPORT = '10'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
