@@ -120,9 +120,20 @@ The rest of the record (`func_080C9644` makes it; `ffta/scene/clan.py`
 | +0x40 + i | entry i of the race's learn list: bits 0..6 AP/10 earned, bit 7 usable now |
 | +0xD2 | u16 speed |
 | +0xD6 | u16 JP |
+| +0x102, +0x103 | red and yellow cards the judge handed it |
 | +0xF6..+0xF8 | x, y, facing of the encounter record |
 | +0xFC..+0xFF | movement type, terrain mode, jump, its complement |
 | +0x107 | weapon |
+
+**The Party menu** (`0x08075620` draws a unit): the name (+0), the job's name,
+level, experience, HP, MP, JP and the two card counts as stored; the number "No.
+n" is the record's place + 1 (not for guests or enemies). Reckoned
+(`clan.panel`): move = job +0x28 (+1 with +0x3D = 1) + items +0x16
+(`0x080CA394`); jump = job +0x29 (+1, +2 with +0x3D = 2, 3) + items +0x17 (stored
+at +0xFE, `0x080CA2E8`); evade = job +0x2A + items +0x15, 0..100
+(`0x080CA5C4`); weapon attack, defence, magic power, resistance and speed = the
+record's + items +0x10..+0x14 (`0x080CA520`..`0x080CA580`, at most 999). The
+arrows beside them are battle statuses. Booted: Caroline's screen.
 
 There are no job levels. An ability is **mastered** when its AP/10 reaches the
 entry's; a job unlocks by counts of mastered action abilities
@@ -136,11 +147,17 @@ stored there.
 
 New Game: job, level (3, 4, 3, 3, 2, 2), items, abilities (equipment, then the
 encounter's mask as `0xE4`) and the reaction and support are the unit record's;
-Marche alone gets combo entry 11. **Random**: each of the seven base stats is
-`base + base/20 - r`, `r` in -2\*(base/20)..+2\*(base/20) with the middle likeliest
-(`0x08002838`), then each level adds growth/10, plus 1 in (growth%10) cases of
-10. `clan.new_game` gives those as (low, high). Booted: a new game's six records
-are as said; an item taken off and another put on in the Party menu leaves the
+Marche alone gets combo entry 11. The numbers are rolled, but New Game seeds the
+generator with 1 first (`0x08009798`), so **every new game gives the same clan**:
+`state = state * 0x41C64E6D + 0x3039`, a roll is bits 16..30. Per unit
+(`func_080C9644`): for HP, MP, attack, defence, power, resistance, speed,
+`base + base/20 - r`, `r` in -2\*(base/20)..+2\*(base/20), four rolls
+(`(a + b - c - d) / 2`, `0x08002838`); one roll each for a level of 0 (the
+clan's average) and for random extra levels; then per level, for HP, MP, speed
+and the rest, growth/10 and, when growth%10 is not 0, one roll for one more;
+last the name of a generic unit (1..4 rolls, `clan.draw_name`).
+`clan.new_game` rolls them. Booted: a new game's six records
+and names are as rolled; an item taken off and another put on in the Party menu leaves the
 record and the bag as `savefile.py` does; level, experience, HP, MP, speed, JP,
 a set item, reaction, support and combo written into a save are what the Party
 screen shows.

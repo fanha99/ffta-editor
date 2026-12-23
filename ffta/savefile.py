@@ -75,6 +75,7 @@ UNIT_FIELDS = {
     'item4': (0x30, 2), 'item5': (0x32, 2),
     'name_kind': (0x106, 1), 'speed': (0xD2, 2), 'reaction': (0x3A, 1),
     'support': (0x3B, 1), 'combo': (0x3C, 1), 'jp': (0xD6, 2),
+    'red_cards': (0x102, 1), 'yellow_cards': (0x103, 1),
 }
 # what a field can hold, where its size allows more (docs/formats/save.md)
 UNIT_LIMITS = dict(
