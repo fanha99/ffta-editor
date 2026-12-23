@@ -121,6 +121,25 @@ ROM = {
                        'clip 21: where the camera goes'),
     'orbit.pan': ([(MOV + 2, 0x0811C794)], 0, 1, 255,
                   'clip 21: frames the camera takes'),
+    'grimoire.x': ([(MOV + 1, 0x0811F032), (MOV, 0x0811F050),
+                    (MOV + 3, 0x0811EFE6)], 0, 0, 240,
+                   'clip 51: the book appears at this x'),
+    'grimoire.y': ([(MOV + 1, 0x0811F040), (MOV + 5, 0x0811EFDC)], 0, 0, 160,
+                   'clip 51: and this y'),
+    'grimoire.to_x': ([(MOV + 2, 0x0811F034)], 0, 0, 240,
+                      'clip 51: the book flies to this x'),
+    'grimoire.to_y': ([(MOV + 2, 0x0811F042)], 0, 0, 160,
+                      'clip 51: and this y'),
+    'grimoire.spark_x': ([(ADD, 0x0811F0B4)], 0, 0, 255,
+                         'clip 51: sparks start this far right of the book'),
+    'grimoire.spark_y': ([(ADD, 0x0811F0BC)], 0, 0, 255,
+                         'clip 51: and below it'),
+    'grimoire.trail_x': ([(ADD, 0x0811F17C)], 0, 0, 255,
+                         'clip 51: the trail starts this far right'),
+    'grimoire.trail_y': ([(ADD, 0x0811F184)], 0, 0, 255,
+                         'clip 51: and below'),
+    'grimoire.every': ([(MOV, 0x0811F090), (MOV, 0x0811F174)], 0, 1, 255,
+                       'clip 51: frames between the motes of the trail'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -222,6 +241,7 @@ PLAYER = {
     'swallow.lead': (22, 'clip 23: frames of the loading'),
     'arrival.lead': (15, 'clip 32: frames of the loading'),
     'rays.lead': (26, 'clip 20, 21: frames of the loading'),
+    'grimoire.lead': (34, 'clip 51: frames of the loading'),
 }
 
 
@@ -272,7 +292,11 @@ def _shipped():
         'rays.set': 116, 'rays.after': 36, 'orbit.wait': 26,
         'orbit.radius': 64, 'orbit.out': 44, 'orbit.turn': 2,
         'orbit.across': 240, 'orbit.y': 64, 'orbit.camera.x': 56,
-        'orbit.camera.y': 208, 'orbit.pan': 40})
+        'orbit.camera.y': 208, 'orbit.pan': 40, 'grimoire.x': 171,
+        'grimoire.y': 15, 'grimoire.to_x': 48, 'grimoire.to_y': 110,
+        'grimoire.spark_x': 32, 'grimoire.spark_y': 24,
+        'grimoire.trail_x': 40, 'grimoire.trail_y': 24,
+        'grimoire.every': 8})
     return out
 
 

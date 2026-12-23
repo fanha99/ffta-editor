@@ -392,6 +392,91 @@ class Grid(_Part):
         builder.write(self.address + 6, data)
 
 
+class Model(_Part):
+    """(cell, row, tiles) of a background model: u16 flags, u16 steps at,
+    then the cells, each {u8 wide, high, x, y} and its tile numbers run
+    length coded.  A cell keeps its size and has to pack no longer."""
+
+    def __init__(self, name, address, cells, what):
+        super().__init__(name, address, what)
+        self.cells = cells
+
+    def _stored(self, rom, k):
+        data = self.address + 4
+        at = data + _words(rom, data + 2 * k, 1)[0]
+        wide, high = struct.unpack_from('<2B', rom, at - B)
+        end, count = at - B + 4, 0
+        while count < wide * high:
+            word = struct.unpack_from('<H', rom, end)[0]
+            n = word & 0x3FFF
+            end += 4 if word & 0xC000 else 2 + 2 * n
+            count += n
+        reader = Spell.__new__(Spell)
+        reader.rom = rom
+        return wide, high, reader._runs(at + 4, wide * high), at, \
+            end - (at - B + 4)
+
+    def read(self, rom):
+        out = []
+        for k in range(self.cells):
+            wide, high, values, _, _ = self._stored(rom, k)
+            out += [(k, r, tuple(values[r * wide:(r + 1) * wide]))
+                    for r in range(high)]
+        return out
+
+    def save(self, rom, path):
+        effectfiles._write(path, self.what, ['cell', 'row', 'tiles'],
+                           [(k, r, ' '.join(map(str, v)))
+                            for k, r, v in self.read(rom)])
+
+    def parse(self, path):
+        return [(int(r['cell']), int(r['row']),
+                 tuple(_number(v, 0, 0xFFFF, 'tile')
+                       for v in r['tiles'].split())) for r in _tsv(path)]
+
+    def put(self, builder, values):
+        old = self.read(builder.src)
+        if [(k, r, len(v)) for k, r, v in values] != \
+                [(k, r, len(v)) for k, r, v in old]:
+            raise ValueError('keep the cells, their rows and widths')
+        for k in range(self.cells):
+            new = [v for c, _, line in values if c == k for v in line]
+            _, _, was, at, room = self._stored(builder.src, k)
+            if new == was:
+                continue
+            data = _encode(new)
+            if len(data) > room:
+                raise ValueError('cell %d packs to %d bytes, %d there'
+                                 % (k, len(data), room))
+            builder.write(at + 4, data)
+
+
+class ModelSteps(_Part):
+    """(step, cell, frames) of the animation of a background model."""
+
+    def _found(self, rom):
+        at = self.address + _words(rom, self.address + 2, 1)[0]
+        return [at + 2 + 2 * i for i in range(_words(rom, at, 1)[0])]
+
+    def read(self, rom):
+        return [(i, *struct.unpack_from('<2B', rom, at - B))
+                for i, at in enumerate(self._found(rom))]
+
+    def save(self, rom, path):
+        effectfiles._write(path, self.what, ['step', 'cell', 'frames'],
+                           self.read(rom))
+
+    def parse(self, path):
+        return [(int(r['step']), _number(r['cell'], 0, 255, 'cell'),
+                 _number(r['frames'], 1, 255, 'frames')) for r in _tsv(path)]
+
+    def put(self, builder, values):
+        if len(values) != len(self._found(builder.src)):
+            raise ValueError('keep the number of steps')
+        self._lay(builder, values,
+                  lambda rom: [(at, 'BB', 1) for at in self._found(rom)])
+
+
 class Played(Spell):
     """A Spell on values of parts, not on a ROM: the routines that read
     records are given them as bytes."""

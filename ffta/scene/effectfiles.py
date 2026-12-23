@@ -43,7 +43,8 @@ from ffta.scene import numbers
 
 # the effect modules that have parts
 MODULES = ('ffta.scene.usefx', 'ffta.scene.swallowfx', 'ffta.scene.arrivalfx',
-           'ffta.scene.raysfx')
+           'ffta.scene.raysfx',
+           'ffta.scene.grimoirebook')
 
 FOLDER = 'scene/effects'
 _RANGE = {'B': (0, 0xFF), 'b': (-0x80, 0x7F), 'H': (0, 0xFFFF),

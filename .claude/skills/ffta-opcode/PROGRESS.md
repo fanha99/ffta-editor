@@ -287,3 +287,12 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
   booted: every `rom` row but `swipe.speed`. To boot one, poke its `clip` into
   event 25 at position 0x46 (before the first box; later the box timing drifts)
   and compare `scene_shot` frames at offsets of a few frames.
+
+## clip 51 (work/clip51)
+
+- [x] the book (k 0..445): `grimoirebook.py`, show `grimoirefx.py`, layers put
+  together in `ppu.py`; files `scene/effects/grimoire_book/`. mGBA, every frame
+  0..445 within 0.3% of pixels (event 2 with `19800c` poked at 0x001A).
+- [ ] window shapes (k 445..683), [ ] pages (683..2699), [ ] edit test, docs.
+- Capture: poke `001A:19800c` (straight to `clip_open`; `19810c` is the `clip`
+  alone, sky kept).
