@@ -313,8 +313,17 @@ files (mGBA: every pixel).
 The Area List puts the cursor on the picked row's place (+6, +4), scrolls it
 into lines 38..124 and blinks its icon.
 
-`world/menus.tsv`, `titles.tsv` and `titles/NN.png` are written back by
-`worldmap.py apply`.
+A place's Info window (R, `0803BAE8`), at (4,2), 22 x 14 tiles, the inside in
+palette 10: title 18; the name at x 24 of row 2 with the small icon (animation
+25 + kind) at (38,48); a bar of tiles 0x51, 0x50 on row 4; the town's
+facilities from row 5 (`0803CDAC`: strings `0x085668B0`
+2..6, icons of set 2: pub 1, shop 0, prison 2, card keeper 4 (flag 0x5A8),
+monster bank 3); "Treasure Hunt" (string 7, icon 5 in palette 14) when the
+place's flags have 1 and 4.  The hand is obj_small tiles 0, 1 at (16 + 0..8,
+row y + 4).  The missions a place lists above are not drawn.
+
+`world/menus.tsv`, `words.tsv`, `titles.tsv` and `titles/NN.png` are written
+back by `worldmap.py apply`.
 
 ## Screen piece lists
 

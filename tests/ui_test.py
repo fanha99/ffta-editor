@@ -672,6 +672,16 @@ def world_map(qt, window, ws, errors):
                                          view.world.slots[18][1] + 8),
             '%s %s %s' % (listed, view.state.get('cursor'),
                           view.status.text()))
+    view.restart()
+    view.point(view.world.slots[18][0] + 8, view.world.slots[18][1] + 8)
+    still = view.image
+    view.press('r')
+    info = view.state.get('menu', {}).get('place')
+    shown = view.image
+    view.press('b')
+    t.check('a place shows its Info window and closes it',
+            info == 2 and shown != still and 'menu' not in view.state,
+            '%s' % info)
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()

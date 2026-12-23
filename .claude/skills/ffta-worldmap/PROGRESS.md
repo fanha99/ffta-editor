@@ -33,6 +33,9 @@
 - Foot menu, System menu and Area List (`worldmenu.py`): items and titles
   exported and written back (`menus.tsv`, `titles.tsv`, `titles/`); mGBA:
   every pixel of five states.  In the editor window Space opens the menu.
+- A place's Info window (facilities, card keeper flag, Treasure Hunt), drawn
+  and `words.tsv` written back; mGBA: every pixel of five states.  Key I in the
+  editor window.
 
 **The merge must raise `EXPORT` in `ffta/workspace.py`**: `world/` has new
 files.
@@ -55,7 +58,9 @@ files.
 
 ## Unknown or not done
 
-- Windows not drawn: Info (town menu, `0803BAE8`), Law (`08039424`), the place
+- Windows not drawn: the missions of a place's Info; Law (`08039424`: a 27 x 17
+  window of 7 day rows from the calendar `0x08528E1C` and laws `0x08528F34`,
+  tilemaps `0x08955EB8`, `0x08955F24`, row styles by `0803920C`), the place
   description, System's Save/Load/Options/Back, confirm boxes and messages.
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
@@ -71,7 +76,7 @@ files.
 
 ## Next steps
 
-1. The Info window (town menu), then Law.
+1. The Law window.
 2. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
 
 ## No decomp C

@@ -1,9 +1,13 @@
 """The world map's list menus, drawn from exported files only: the foot menu
-(START, 08043468), its System menu (0804393C) and the Area List (0803D550).
+(START, 08043468), its System menu (0804393C), the Area List (0803D550) and
+a place's Info window (R, 0803BAE8).
 
     state['menu'] = {'kind': 'foot', 'row': 0, 'tick': 0}
     state['flags'] = {0x303}            # story flags that add items
     world.draw(state)                   # a worldview.World
+
+For 'info' the menu also names the 'place' (a location) and may give 'hand',
+the hand's swing 0..8.
 
 What they read: world/menus.tsv (the items), world/titles.tsv and
 world/titles/ (the titles), names/ui.tsv and units.tsv, font/, the frame
@@ -13,12 +17,23 @@ game's code, ported here.  docs/formats/graphics.md ("World map menus").
 import csv
 
 from ffta.gamedata import names
-from ffta.gfx.screens_gba import tile
+from ffta.gfx.screens_gba import read_indexed, tile
 from ffta.scene import boxtext
 
 # (x, y, width in tiles, title of world/titles.tsv)
 WINDOWS = {'foot': (11, 3, 9, 3), 'system': (11, 3, 8, 3),
-           'list': (8, 2, 14, 10)}
+           'list': (8, 2, 14, 10), 'info': (4, 2, 22, 18)}
+# the town menu (0803CDAC): world/facilities.tsv column, words.tsv string,
+# icon of icons/set2.png; then the Treasure Hunt's line (0803CEF8)
+FACILITIES = (('pub', 2, 1), ('shop', 3, 0), ('prison', 4, 2),
+              ('card keeper', 5, 4), ('monster bank', 6, 3))
+TREASURE = (7, 5)
+# the game draws the chest in the icons' second row of colours (BG 14), not
+# the one set2.png gives it
+TREASURE_ROW = 1
+CARD_FLAG = 0x5A8                   # without it there is no card keeper
+INFO_FILL = 10                      # BG palette row of this window's inside
+ICON_COLOURS = 256                  # icon pixels: after the 256 of BG
 # 08043DF4: story flags an item of the foot menu waits for, by its row
 FOOT_FLAGS = {1: 0x303, 2: 0x559}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
@@ -33,6 +48,19 @@ def items(world, state):
     """[(what, text)] of the open menu: `what` is the item's number in its
     table, or for the Area List the location."""
     kind = state['menu']['kind']
+    if kind == 'info':
+        location = state['menu']['place']
+        words = {int(r['id']): r['text'] for r in _rows(world.at('world',
+                                                                 'words.tsv'))}
+        town = next((r for r in world.table('facilities')
+                     if int(r['location']) == location), None)
+        out = [((word, icon), words[word]) for name, word, icon in FACILITIES
+               if town and int(town[name]) and (
+                   name != 'card keeper'
+                   or CARD_FLAG in state.get('flags', ()))]
+        if state['places'][location][1] & 5 == 5:
+            out.append((TREASURE, words[TREASURE[0]]))
+        return out
     if kind == 'list':
         units = world.texts('units')
         return [(n, units[PLACE_NAMES + n]) for n in sorted(state['places'])]
@@ -87,77 +115,140 @@ def pointer_tile(tick):
         tick -= frames
 
 
-def layers(world, state):
-    """(panel, fill, pointer) of the open menu, each {(x, y): colour number}:
-    the opaque frame, title and text; the see-through inside; the hand."""
-    menu = state['menu']
-    left, top, width, title = WINDOWS[menu['kind']]
-    rows = items(world, state)
-    picked = menu.get('row', 0)
-    first = 0
-    if menu['kind'] == 'list':
-        height = 15 if len(rows) >= LIST_ROWS else 3 + 2 * len(rows)
-        first = min(max(menu.get('first', picked - LIST_ROWS + 1), 0), picked)
-        rows = rows[first:first + LIST_ROWS]
-    else:
-        height = 3 + 2 * len(rows)
+class Window:
+    """The pixels of one window: 'panel' is opaque, 'fill' see-through,
+    'pointer' the hand; {(x, y): colour number}."""
 
-    frame = world.sheet_tiles('worldmap/frame_tiles')
-    panel, fill = {}, {}
+    def __init__(self, world, left, top, width, height, fill=FRAME):
+        self.world, self.left, self.top = world, left, top
+        self.width, self.height = width, height
+        self.panel, self.fill, self.pointer = {}, {}, {}
+        self.frame = world.sheet_tiles('worldmap/frame_tiles')
+        # 08016344: the frame
+        for row, corner, edge in ((0, 5, 6), (1, 7, 8), (height - 1, 9, 10)):
+            self.bar(row, corner, edge)
+        # 08016560: the inside, tile 1 of the sheet
+        for row in range(2, height - 1):
+            for column in range(width):
+                self.put(self.fill, self.frame, 1, column, row, fill)
 
-    def put(out, data, number, column, row, palette, hflip=False, dy=0):
+    def put(self, out, data, number, column, row, palette, hflip=False):
         pixels = tile(data, number, 4)
         for j in range(8):
             for i in range(8):
                 v = pixels[j][7 - i if hflip else i]
                 if v:
-                    out[(left + column) * 8 + i,
-                        (top + row) * 8 + j + dy] = palette * 16 + v
+                    out[(self.left + column) * 8 + i,
+                        (self.top + row) * 8 + j] = palette * 16 + v
 
-    # 08016344: the frame
-    for row, corner, edge in ((0, 5, 6), (1, 7, 8), (height - 1, 9, 10)):
-        for column in range(width):
-            end = column in (0, width - 1)
-            put(panel, frame, corner if end else edge, column, row, FRAME,
-                column == width - 1)
-    # 08016560: the inside, tile 1 of the sheet
-    for row in range(2, height - 1):
-        for column in range(width):
-            put(fill, frame, 1, column, row, FRAME)
+    def bar(self, row, end, middle):
+        for column in range(self.width):
+            at_end = column in (0, self.width - 1)
+            self.put(self.panel, self.frame, end if at_end else middle,
+                     column, row, FRAME, column == self.width - 1)
 
-    for r in world.table('titles'):
-        if int(r['title']) == title:
-            picture = world.png('world', 'titles',
-                                '%02d.png' % int(r['picture']))
+    def title(self, number):
+        for r in self.world.table('titles'):
+            if int(r['title']) != number:
+                continue
+            picture = self.world.png('world', 'titles',
+                                     '%02d.png' % int(r['picture']))
             start = 8 * int(r['first'])
             for j in range(8):
                 for i in range(8 * int(r['tiles'])):
                     v = picture[j][start + i]
                     if v:
-                        panel[(left + 1) * 8 + i,
-                              (top + 1) * 8 + j] = FRAME * 16 + v
+                        self.panel[(self.left + 1) * 8 + i,
+                                   (self.top + 1) * 8 + j] = FRAME * 16 + v
 
-    font, data = world.png('font', 'glyphs.png'), Glyphs(world)
-    across = len(font[0]) // 16
-    room = 8 * (width - 2)
-    for n, (_, text) in enumerate(rows):
-        row = 2 + 2 * n
-        for k in range(2):                  # the dot's column
-            put(panel, frame, 11 + k, 0, row + k, BULLET)
-        colour = 16 * (PICKED if first + n == picked else TEXT)
-        for x, glyph in boxtext.layout(data, names.encode(text))[0].lines[0]:
+    def text(self, text, x, row, room, palette):
+        """A line of the font from pixel x of the window, cut at `room`."""
+        font, data = self.world.png('font', 'glyphs.png'), Glyphs(self.world)
+        across = len(font[0]) // 16
+        for at, glyph in boxtext.layout(data, names.encode(text))[0].lines[0]:
             gx, gy = glyph % across * 16, glyph // across * 16
             for j in range(16):
                 for i in range(16):
                     v = font[gy + j][gx + i]
-                    if v and x + i < room:
-                        panel[(left + 1) * 8 + x + i,
-                              (top + row) * 8 + j] = colour + v
+                    if v and at + i < room:
+                        self.panel[self.left * 8 + x + at + i,
+                                   (self.top + row) * 8 + j] = 16 * palette + v
 
-    pointer = {}
-    if rows:
-        hand = world.sheet_tiles('worldmap/obj_small')
-        put(pointer, hand, pointer_tile(menu.get('tick', 0)), 0,
-            2 + 2 * (picked - first), 0, dy=5)
-        pointer = {(x - 1, y): v for (x, y), v in pointer.items()}
-    return panel, fill, pointer
+    def icon(self, number, column, row, recolour=None):
+        """16 x 16 of icons/set2.png, in the picture's own colours."""
+        picture = self.world.png('icons', 'set2.png')
+        gx, gy = number % 16 * 16, number // 16 * 16
+        for j in range(16):
+            for i in range(16):
+                v = picture[gy + j][gx + i]
+                if v & 15:
+                    if recolour is not None:
+                        v = 16 * recolour + (v & 15)
+                    self.panel[(self.left + column) * 8 + i,
+                               (self.top + row) * 8 + j] = ICON_COLOURS + v
+
+    def hand(self, tiles, x, y):
+        """obj_small tiles side by side at screen (x, y), OBJ palette 0."""
+        data = self.world.sheet_tiles('worldmap/obj_small')
+        for n, number in enumerate(tiles):
+            pixels = tile(data, number, 4)
+            for j in range(8):
+                for i in range(8):
+                    if pixels[j][i]:
+                        self.pointer[x + 8 * n + i, y + j] = pixels[j][i]
+
+
+def icon_colours(world):
+    """The colours of icons/set2.png as the screen's BGR555."""
+    colours = read_indexed(world.at('icons', 'set2.png'))[1]
+    return [(r >> 3) | (g >> 3) << 5 | (b >> 3) << 10
+            for r, g, b, *_ in colours]
+
+
+def layers(world, state):
+    """(panel, fill, pointer, colours) of the open menu.  The first three are
+    {(x, y): colour number}: the opaque frame, title and text; the see-through
+    inside; the hand.  `colours` are those numbered past the BG palettes."""
+    menu = state['menu']
+    kind = menu['kind']
+    left, top, width, title = WINDOWS[kind]
+    rows = items(world, state)
+    picked = menu.get('row', 0)
+    first = 0
+    if kind == 'info':
+        height = 14
+    elif kind == 'list':
+        height = 15 if len(rows) >= LIST_ROWS else 3 + 2 * len(rows)
+        first = min(max(menu.get('first', picked - LIST_ROWS + 1), 0), picked)
+        rows = rows[first:first + LIST_ROWS]
+    else:
+        height = 3 + 2 * len(rows)
+    window = Window(world, left, top, width, height,
+                    INFO_FILL if kind == 'info' else FRAME)
+    window.title(title)
+
+    if kind == 'info':
+        place = world.texts('units')[PLACE_NAMES + menu['place']]
+        window.text(place, 24, 2, 8 * (width - 2), TEXT)
+        window.bar(4, 0x51, 0x50)
+        for n, ((_, icon), text) in enumerate(rows):
+            window.icon(icon, 1, 5 + 2 * n,
+                        TREASURE_ROW if icon == TREASURE[1] else None)
+            window.text(text, 24, 5 + 2 * n, 8 * (width - 2),
+                        PICKED if n == picked else TEXT)
+        if rows:
+            window.hand((0, 1), left * 8 - 16 + menu.get('hand', 0),
+                        (top + 5 + 2 * picked) * 8 + 4)
+    else:
+        for n, (_, text) in enumerate(rows):
+            row = 2 + 2 * n
+            for k in range(2):              # the dot's column
+                window.put(window.panel, window.frame, 11 + k, 0, row + k,
+                           BULLET)
+            window.text(text, 8, row, 8 * (width - 1),
+                        PICKED if first + n == picked else TEXT)
+        if rows:
+            window.hand((pointer_tile(menu.get('tick', 0)),), left * 8 - 1,
+                        (top + 2 + 2 * (picked - first)) * 8 + 5)
+    colours = icon_colours(world) if kind == 'info' else []
+    return window.panel, window.fill, window.pointer, colours

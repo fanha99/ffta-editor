@@ -300,6 +300,12 @@ class World:
             if dy != 240:                 # a blink's dark frames
                 add(back, 'location_icons', picture, sx + dx, raw + 17 + dy,
                     base('location_icons'), priority)
+        menu = state.get('menu') or {}
+        if menu.get('kind') == 'info':      # 080372FC: beside the name
+            location = menu['place']
+            add(front, 'location_icons', self.step(
+                'location_icons', self.kinds[location] + 25, 0, False),
+                38, 48, base('location_icons'))
         return front + back, banner
 
     def backgrounds(self, state):
@@ -348,8 +354,11 @@ class World:
         menu = None
         if state.get('menu'):
             # a window is up: no cursor, no banner, the buttons slid off
-            state = worldmenu.point(self, dict(state, cursor_shown=False,
-                                               buttons=(0, 0)))
+            # the R button stays beside a place's Info window
+            state = worldmenu.point(self, dict(
+                state, cursor_shown=False,
+                buttons=(0, 24) if state['menu']['kind'] == 'info'
+                else (0, 0)))
             menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
         vram = self.obj_vram(state, banner)
@@ -376,7 +385,7 @@ class World:
                                 obj[where] = priority, v + row_add
         under, over = self.backgrounds(state)
         panel = self.panels(state)
-        bg = self.palette['bg']
+        bg = self.palette['bg'] + (menu[3] if menu else [])
         obj_colours = [_level(c, OBJ_LEVEL) for c in self.palette['obj']]
         out = []
         for y in range(H):
@@ -385,7 +394,7 @@ class World:
             for x in range(W):
                 o = obj.get((x, y))
                 if menu:
-                    front, fill, pointer = menu
+                    front, fill, pointer, _ = menu
                     if (x, y) in pointer:
                         row.append(obj_colours[pointer[x, y]])
                         continue

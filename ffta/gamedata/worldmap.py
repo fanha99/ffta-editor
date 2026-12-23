@@ -23,6 +23,7 @@ import sys
 
 from ffta.core.build import RomBuilder
 from ffta.core.literals import pointers_to
+from ffta.gamedata import names as names_tsv
 from ffta.gamedata import worldpics, worldscreen
 from ffta.strings.messages import read_bank
 from ffta.strings.text import decode, pointer_table
@@ -77,6 +78,9 @@ CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
 # the list menus of the world map: UI string ids of their items
 MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
 TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
+WORDS = 0x085668B0                             # u32 string per symbol word
+# the town menu's: pub, shop, prison, card keeper, monster bank, treasure hunt
+WORD_IDS = range(2, 8)
 BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
               'wander', 'go to goal, then wander', 'wander within 1 of home']
 CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
@@ -718,6 +722,13 @@ def rule(addr, opcode, scale, lo, hi):
         addr, struct.pack('<H', opcode << 8 | _in(v, lo, hi) * scale)))
 
 
+def word(slot):
+    """A string a pointer names; a new one goes to free space."""
+    return Field(lambda buf: decode(buf, u32(buf, slot)),
+                 lambda b, v: b.set_u32(slot, b.alloc(names_tsv.encode(v))),
+                 str, str)
+
+
 def tables(rom):
     """{file: (key columns, [(key, name or None, {column: Field})])}."""
     names = [decode(rom, p) for p in pointer_table(rom, UNIT_NAMES)]
@@ -815,6 +826,8 @@ def tables(rom):
     out['menus'] = (['menu', 'row'], [
         ((name, k), None, {'ui': num(a + 2 * k, 2, 0, 0x7FFF)})
         for name, a, n in MENUS for k in range(n)])
+    out['words'] = (['id'], [((i,), None, {'text': word(WORDS + 4 * i)})
+                             for i in WORD_IDS])
     out['titles'] = (['title'], [((i,), None, {
         'tiles': num(TITLES + 4 * i, 1, 0, 6),
         'first': num(TITLES + 4 * i + 1),

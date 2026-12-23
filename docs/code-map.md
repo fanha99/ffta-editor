@@ -306,6 +306,7 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `080359E4` | opens window kind k in slot n | | read |
 | `08043468`, `0804393C` | foot menu (kind 1), System menu (kind 2) | `081499AC`, `081499B6` | read |
 | `08043DF4`, `08043ECC` | their item lists | `085567F0`, `0852A13E` | read |
+| `0803BAE8`, `0803CDAC`, `0803CEF8` | a place's Info window (kind 4), its facility rows, the treasure line | `08391D1C`, `085668B0` | read |
 | `0803D550`, `0803D3DC` | Area List window (kind 9) | `0x2CC0` | read |
 | `08016344`, `08016560` | window frame; window inside | frame tiles | read |
 | `08018524` | a window title's tiles | `0836D6E4`, `083D5070` | read |

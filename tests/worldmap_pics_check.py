@@ -216,6 +216,14 @@ def main(argv):
     got = diff(rom, build(rom, d))
     t.check('a menu item changes its own halfword only',
             got == {w.MENUS[0][1]}, ' '.join('%08X' % a for a in sorted(got)))
+    d, path = fresh(work, 'table_words', 'words.tsv')
+    cell(path, ('2',), 'text', lambda v: 'Inn')
+    image = build(rom, d)
+    at = w.u32(image, w.WORDS + 8)
+    t.check('a town word is written anew and read back',
+            at >= ARENA and w.decode(image, at) == 'Inn'
+            and {a for a in diff(rom, image) if a < ARENA}
+            <= set(range(w.WORDS + 8, w.WORDS + 12)))
     d, path = fresh(work, 'title', 'titles/02.png')
     rows, pal = read_indexed(path)
     rows = [bytearray(r) for r in rows]

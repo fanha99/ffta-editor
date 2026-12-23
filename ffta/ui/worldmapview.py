@@ -178,7 +178,8 @@ class WorldMapView(QWidget):
     # ---- the player's hand -------------------------------------------------
     # ---- the list menus ----------------------------------------------------
     KEYS = {Qt.Key_Return: 'a', Qt.Key_Enter: 'a', Qt.Key_Escape: 'b',
-            Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start'}
+            Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start',
+            Qt.Key_I: 'r'}
 
     def keyPressEvent(self, event):
         key = self.KEYS.get(event.key())
@@ -188,8 +189,8 @@ class WorldMapView(QWidget):
             super().keyPressEvent(event)
 
     def press(self, key):
-        """A key of the pad on the map: START opens the menu, A takes the
-        row, B leaves."""
+        """A key of the pad on the map: START opens the menu, R a place's
+        Info, A takes the row, B leaves."""
         if self.world is None or self.frames is not None:
             return
         menu = self.state.get('menu')
@@ -197,6 +198,8 @@ class WorldMapView(QWidget):
             if menu is None:
                 if key == 'start':
                     self.open_menu('foot')
+                elif key == 'r':
+                    self.open_info()
                 return
             rows = worldmenu.items(self.world, self.state)
             if key in ('up', 'down') and rows:
@@ -222,6 +225,16 @@ class WorldMapView(QWidget):
             self.show_state(self.state)
         except Exception as e:
             self.fail(e)
+
+    def open_info(self):
+        """R: the Info window of the place under the cursor."""
+        slot = self.world.slot_under(*self.state['cursor'])
+        location = next((n for n, (at, _) in self.state['places'].items()
+                         if at == slot), None)
+        if location is None:
+            return
+        self.state['menu'] = {'kind': 'info', 'place': location, 'row': 0}
+        self.show_state(self.state)
 
     def open_menu(self, kind):
         self.state['menu'] = {'kind': kind, 'row': 0, 'tick': 0}
