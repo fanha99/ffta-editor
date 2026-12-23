@@ -57,6 +57,11 @@
   nothing sets `dispatch` but a caller (accepting is not ported).
 - The pub's list (`worldmission.pub_board`, 080D0590): mGBA, two held lists,
   order and statuses equal.  The pub screen is not drawn.
+- Taking a mission, a dispatch's score, report and reward, a mission's end
+  (`missionflow.py`; 080D0B48, 080CF310, 080D1E70, 080CF118, 08047870): mGBA
+  as in game-data.md.  Not ported: type 1's map marker, freeing an area,
+  mission 0x17F, reward cards, the modifier at `0201F4F9`; reward pools are
+  rolled at the report, the game rolls them when the mission is listed.
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -90,8 +95,7 @@ files.
   state (`menu['set']`).
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
-- Missions: the 64-entry list's evictions (`080CEF78`), accepting one, the
-  dispatch report and rewards, what a lost one takes back and the pub screen are not ported.  `080D17C4`'s first branch
+- Missions: the 64-entry list's evictions (`080CEF78`) and the pub screen are not ported.  `080D17C4`'s first branch
   (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
   the code, not watched; nor is the fifth clan leaving.
 - The frames between confirming a destination and the first step (the camera

@@ -296,6 +296,16 @@ def main(argv):
         d, path = fresh(work, 'table_windows_bad', 'rules.tsv')
         cell(path, (key,), 'value', lambda v: bad)
         t.check('%s = %s is refused' % (key, bad), refused(rom, d))
+    d, path = fresh(work, 'table_dispatch', 'dispatch_grades.tsv')
+    cell(path, ('2',), 'chance_in_256', lambda v: '255')
+    shutil.copy(os.path.join(work, 'dump', 'rules.tsv'), d)
+    cell(os.path.join(d, 'rules.tsv'), ('dispatch_margin_2',), 'value',
+         lambda v: '12')
+    image = build(rom, d)
+    t.check('a dispatch grade\'s chance and margin are written',
+            diff(rom, image) == {0x08527E4A + 8, 0x080CF4FC}
+            and image[0x52_7E52] == 255 and w.u16(image, 0x080CF4FC) == 0x280C,
+            '%s' % sorted(hex(a) for a in diff(rom, image)))
     d, path = fresh(work, 'table_lawmaps', 'lawmaps.tsv')
     cell(path, ('left', '0', '1'), 'tiles', lambda v: '5019' + v[4:])
     image = build(rom, d)

@@ -5,13 +5,14 @@ mGBA is research/worldmap_compare.py.
 
     python tests/worldmap_view_check.py <rom> [workdir]
 """
+import random
 import shutil
 import sys
 
 import testlib as t
 from ffta import export_assets
 from ffta.gamedata import worldview as v
-from ffta.gamedata import worldmission, worldwalk
+from ffta.gamedata import missionflow, worldmission, worldwalk
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
@@ -45,6 +46,28 @@ def days_of_missions(rom, work):
     t.check('the pub lists the story battle first, then by icon in turn',
             shown[:2] == [3, 79] and 65 not in shown
             and all((i in shown) == (s == 1) for i, s in after), shown)
+
+
+def taken_missions(world):
+    """Mission 128 lost and won by a dispatch of grade 4, as mGBA had it."""
+    def state():
+        return {'missions': [(128, 0)], 'days': {128: 255}, 'funds': 5000,
+                'units': [], 'clan_levels': [[1, 0]] * 9, 'flags': {0x203},
+                'places': {}, 'accepted': {128: {'grade': 4}},
+                'mission_items': [], 'variables': {}}
+
+    lost = state()
+    lost['accepted'][128]['grade'] = 0
+    missionflow.report(world, lost, 128, random.Random(1))
+    t.check('a failed dispatch waits and gives nothing',
+            lost['missions'] == [(128, 3)] and lost['days'] == {128: 20}
+            and lost['funds'] == 5000)
+    won = state()
+    got = missionflow.report(world, won, 128, random.Random(1))
+    t.check('a won one pays with its grade bonus and trains the clan',
+            won['missions'] == [] and won['funds'] == 9200
+            and got['ap'] == 140 and 0x2FF + 128 in won['flags']
+            and won['clan_levels'][2] == [1, 60], '%s %s' % (got, won))
 
 
 def main(argv):
@@ -97,6 +120,8 @@ def main(argv):
     t.check('a frame of the walk draws',
             len(world.draw(frames[len(frames) // 2])) == v.H)
     days_of_missions(rom, work)
+    export_assets.export(rom, work, only='clan rules')
+    taken_missions(v.World(work))
     t.finish()
 
 

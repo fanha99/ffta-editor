@@ -40,8 +40,8 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080D0590` | picks and orders what a pub shows (`worldmission.pub_board`) | mission records, save `0x1F69` through `08036350` | mGBA |
 | `080D1218` | missions a place's Info and town menu list: held, running, at the location, without flag `0x400`; an attacked area's turf battle | `08563A70`, `085653F0` | read |
 | `080D29D4` | adds every mission whose icon value is 3 | mission records | partly |
-| `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | read |
-| `080CF310` | dispatch score of one unit against a mission, gives grade 0..5 | `08527E2A` (nine weight pairs) | read |
+| `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | mGBA (dispatch) |
+| `080CF310` | dispatch score of one unit against a mission, gives grade 0..5 | `08527E2A` (nine weight pairs) | mGBA |
 | `080D1C94` | counts a running dispatch down | mission +0x0E bits 19..29 | read; mGBA |
 | `080D1E70`, `080D0F74` | apply the win or lose effects, set the done flag `0x2FF + id` | mission +0x12 | read |
 | `080CF118`, `0812C030` | return or consume mission items, free the unit | | read |

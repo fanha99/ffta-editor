@@ -55,6 +55,13 @@ REF, REF_STRIDE = 0x08563A70, 12            # +0 location
 LOC_REF = 225                               # record 225 + location
 MISSION, MISSION_STRIDE, MISSIONS = 0x0855AE4C, 0x46, 512
 ENC, ENC_STRIDE = 0x0854CD54, 0x28
+WEIGHTS = 0x08527E2A            # 9 x {divisor, factor}, 080CF310
+WEIGHT_NAMES = ('level', 'hp', 'mp', 'attack', 'defence', 'power',
+                'resistance', 'listed_job', 'other_job')
+ODDS = 0x08527E4A               # 4 bytes per grade, the chance first
+BONUS = 0x08391B60              # 4 bytes per grade from 1: -, gil, AP
+JOB_KEYS = 0x085231F4           # {job, key} per unit job
+POOLS = 0x08529494              # 8 x 20 u16 item ids
 ITEM, ITEM_STRIDE, ITEMS = 0x0851D180, 0x20, 376
 UNIT_NAMES, MISSION_NAMES = 0x08526680, 0x0855A64C
 NAME_BASE = 717                             # units string of location n
@@ -225,6 +232,13 @@ WINDOW_RULES = [
     # 080CF690: with five clans out, one with fewer days left goes
     ('clan_leaving_days', 1, 120, 'five clans out: one under these days goes',
      [(0x080CF76E, 0x26, 0)]),
+    # 080CF310: how far under the score to beat a dispatch still gets a grade
+    ('dispatch_margin_2', 0, 255, 'short by this at most: grade 2',
+     [(0x080CF4FC, 0x28, 0)]),
+    ('dispatch_margin_3', 0, 255, 'short by this at most: grade 3',
+     [(0x080CF502, 0x28, 0)]),
+    ('dispatch_margin_4', 0, 255, 'short by this at most: grade 4, more: 5',
+     [(0x080CF508, 0x28, 0)]),
     # the picked row: first drawn and after a move, in the loops of these menus
     ('picked_palette', 0, 15, 'BG row of the picked line of a menu',
      [(a, 0x22, 0) for a in (
@@ -246,6 +260,8 @@ SCREEN = [
     ('list_width', '14',
      'width of the Area List: its instruction is also the frame row'),
     ('list_palette', '12', 'frame row of the Area List: see list_width'),
+    ('dispatch_job_percent', '120', 'bonus job: score x6, then /5, in shifts'),
+    ('dispatch_skill_percent', '105', 'clan skill high enough: a shift sum'),
     ('law_at', '2', 'Law window x and y: one instruction, hand stays put'),
     ('law_width', '27', 'the Law window: as wide as its map pictures'),
     ('funds_x', '0', 'funds panel: the register also gives other zeros'),
@@ -1111,6 +1127,21 @@ def tables(rom):
         'first': num(TITLES + 4 * i + 1),
         'picture': num(TITLES + 4 * i + 2, 1, 0, worldpics.TITLE_COUNT - 1)})
         for i in range(1, TITLE_COUNT + 1)])
+    # dispatched missions: the score's weights (080CF310), a grade's chance
+    # and bonus (080D0B48, 08047870), jobs' keys, the random reward items
+    out['dispatch_weights'] = (['stat'], [((stat,), None, {
+        'divide_by': num(WEIGHTS + 2 * i, 1, 1), 'times': num(WEIGHTS + 2 * i + 1)})
+        for i, stat in enumerate(WEIGHT_NAMES)])
+    out['dispatch_grades'] = (['grade'], [((g,), None, {
+        'chance_in_256': num(ODDS + 4 * g),
+        'gil_bonus_percent': num(BONUS + 4 * (g - 1) + 1),
+        'ap_bonus_percent': num(BONUS + 4 * (g - 1) + 2)})
+        for g in range(1, 6)])
+    out['job_keys'] = (['job'], [((j,), None, {
+        'key': num(JOB_KEYS + 2 * j + 1, 1, 0, 63)}) for j in range(43)])
+    out['reward_pools'] = (['pool'], [((n,), None, {
+        'items': nums(POOLS + 40 * n, 20, 2, 0, ITEMS - 1)})
+        for n in range(8)])
     out['digits'] = (['digit'], [
         ((d,), None, {'width': num(
             worldscreen.WIDTHS + worldscreen.DIGIT_GLYPH + d, 1, 0, 16)})

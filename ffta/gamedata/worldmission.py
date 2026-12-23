@@ -8,8 +8,8 @@ step's list (080CFCD0) and what a place starts on arrival (080D17C4).
 battles/entries.tsv.  `listed` is [(mission id, status)] in the game's order;
 status 0 is running (a story or place mission, types 4 and 5), 2 offered in a
 pub.  The days of each entry run out in expire (080CF51C) and a dispatched
-unit's count in dispatches (080D1C94); accepting a mission, what a finished
-one does, and the 64-entry limit's evictions are not ported.  docs/formats/game-data.md ("World map").
+unit's count in dispatches (080D1C94); accepting and finishing a mission are
+in missionflow.py.  The 64-entry limit's evictions are not ported.  docs/formats/game-data.md ("World map").
 """
 import os
 
