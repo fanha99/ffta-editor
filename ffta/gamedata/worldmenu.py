@@ -58,7 +58,9 @@ def items(world, state):
             has.append('treasure')
         out = []
         for name in has:
-            word, icon = world.screen['facility_' + name.replace(' ', '_')]
+            key = name.replace(' ', '_')
+            word = world.rules[key + '_word']
+            icon, = world.screen['facility_' + key]
             out.append(((word, icon, name), words[word]))
         return out
     if kind == 'list':

@@ -85,9 +85,8 @@ class Walk:
         self.paths = {int(r['path']): [
             tuple(int(v) for v in p.split(',')) for p in r['points'].split()]
             for r in world.table('paths')}
-        spots = world.screen['locked_spots']
-        self.locked = {slot for bit, slot in zip(spots[::2], spots[1::2])
-                       if not state.get('open', 0) & bit}
+        self.locked = {world.rules['locked_slot_bit%d' % bit]
+                       for bit in (0, 1) if not state.get('open', 0) >> bit & 1}
         self.party = Figure(world, state['party'])
         self.markers = [Figure(world, m['slot'], dict(m))
                         for m in state.get('markers', [])]
@@ -183,7 +182,8 @@ class Walk:
         self.cursor = self.party.x + 6, self.party.y + 4
         frames, step, target = self.scrolling
         position = self.cursor[1] - self.scroll
-        upper, lower = self.world.screen['camera_band']
+        upper, lower = (self.world.rules[k]
+                        for k in ('camera_top', 'camera_bottom'))
         if not upper <= position <= lower:
             distance = upper - position if position < upper else position - lower
             sign = -1 if position < upper else 1
