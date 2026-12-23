@@ -644,6 +644,17 @@ A new game: cursor 120,216, scroll 156. A new place goes on any empty open slot
 slot and is pulled to x+8, y+8 (`func_0803616C`). The map scrolls when the
 cursor leaves screen lines 38..124 (`func_08038B58`).
 
+The day step then lists missions (`080CFCD0`): a mission of rank not 0, not
+listed, not done (flag `0x2FF` + id) unless flags bit 8, of this month or any,
+whose encounter entry's location is on the map and whose three conditions hold
+(a target under `0x600` is a flag, value 0 refuses it set and 1 refuses it
+clear; else a variable at least the value); mission 0x17F waits for flags
+`0x258..0x25C`.  Types 4 and 5 are running (status 0), the rest offered
+(status 2); flags bit 1 puts one first.  Arriving, after a clan, the first
+running type 4 or 5 mission of that location starts (`080D17C4`; id 0x1A
+never).  `worldmission.py`: the list equals mGBA's in order in six saves after
+a walk; the start is from the code, not watched.
+
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.
 

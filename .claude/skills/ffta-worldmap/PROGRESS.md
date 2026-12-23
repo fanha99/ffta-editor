@@ -40,6 +40,9 @@
 - The Law window (L): seven days, scrolling, the recommended law of the picked
   day; `lawmaps.tsv` written back; mGBA: every pixel of five states.  Set 0 in
   the editor window.
+- Missions on offer (`worldmission.py`, from `stats/missions.tsv` and
+  `battles/entries.tsv`): equal to mGBA's list, in order, in six saves; the
+  story mission of a place is named on arrival (not watched).
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -73,11 +76,12 @@ files.
   state (`menu['set']`).
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
-- Missions and dispatches (`080CFCD0`'s list loop, `080D17C4`'s story and
-  place missions, `080D1C94`): not ported; a town's mission lines and the
-  battle a place starts are missing.  Clan behaviours 2..5 are ported from the
-  code, not watched.  Markers leaving when all five records are full
-  (`080CF690`) and `080CF51C` are not ported.
+- Missions: days running out and the 64-entry list's evictions (`080CF51C`,
+  `080CEF78`), dispatches, what a place's Info lists above the facilities
+  (`0803CEF8`) and the pub's board are not ported.  `080D17C4`'s first branch
+  (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
+  the code, not watched.  Markers leaving when all five records are full
+  (`080CF690`) are not ported.
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
 - Engage! and dust are not drawn.
@@ -86,7 +90,7 @@ files.
 
 ## Next steps
 
-1. Missions on the map (the board, their markers, what a place starts).
+1. The missions a place's Info lists; days of the list running out.
 
 ## No decomp C
 

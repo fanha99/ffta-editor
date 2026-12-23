@@ -308,6 +308,8 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `08043DF4`, `08043ECC` | their item lists | `085567F0`, `0852A13E` | read |
 | `0803BAE8`, `0803CDAC`, `0803CEF8` | a place's Info window (kind 4), its facility rows, the treasure line | `08391D1C`, `085668B0` | read |
 | `08039424`, `08038ECC`, `0803920C` | the Law window (kind 5), its day rows | `08528E1C`, `08391D44`.. | read |
+| `080CFCD0` (arg 1) | the day step: clans, then the missions on offer (items `0x020021C8`, list head `0x020028C8`) | `0855AE4C`, `08563A70` | mGBA |
+| `080D17C4` | what starts where the party stands | | read |
 | `0803D550`, `0803D3DC` | Area List window (kind 9) | `0x2CC0` | read |
 | `08016344`, `08016560` | window frame; window inside | frame tiles | read |
 | `08018524` | a window title's tiles | `0836D6E4`, `083D5070` | read |

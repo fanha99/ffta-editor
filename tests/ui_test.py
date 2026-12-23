@@ -698,6 +698,18 @@ def world_map(qt, window, ws, errors):
     menu = view.state.get('menu', {})
     t.check('arriving at a town opens its menu',
             menu.get('kind') == 'town' and menu.get('place') == 3, '%s' % menu)
+    view.restart()
+    view.state['flags'] = {0x580}
+    view.walk_to(19)
+    view.step(10000)
+    listed = view.state.get('missions', [])
+    del view.state['menu']
+    view.walk_to(18)
+    view.step(10000)
+    t.check('the story mission on offer is named on arriving at its place',
+            (2, 0) in listed and '2' in view.status.text()
+            and 'menu' not in view.state,
+            '%s %s' % (listed, view.status.text()))
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()
