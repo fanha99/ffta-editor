@@ -302,6 +302,7 @@ def playing(rom):
     lengths.update({231: 89, 232: 92, 233: 118})            # the elemental shots
     lengths[297] = 73                                       # Devil Gaze
     lengths.update({251: 82})                  # Elixir
+    lengths.update({260: 90})                  # Cureall
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

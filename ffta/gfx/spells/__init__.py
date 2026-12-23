@@ -93,7 +93,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
 _FILES.update({231: ('shot', 'Fireshot'), 232: ('shot', 'Boltshot'),
                233: ('shot', 'Iceshot'),
                297: ('devilgaze', 'DevilGaze'),
-               251: ('elixir', 'Elixir')})
+               251: ('elixir', 'Elixir'),
+               260: ('cureall', 'Cureall')})
 PLAYABLE = tuple(sorted(_FILES))
 
 

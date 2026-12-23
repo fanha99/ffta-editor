@@ -189,6 +189,7 @@ what)`, read by the players, ignored by a build.
 | `shot.py` | 231..233 Fireshot, Boltshot, Iceshot: the attacker's pose, then variant 0 of the spell | `0x080E7F4C`, `0x080E8384`, `0x080E87C0` |
 | `devilgaze.py` | 297 Devil Gaze | `0x0810D470`, `0x0810D34C` |
 | `elixir.py` | 251 Elixir | `0x081060FC` |
+| `cureall.py` | 260 Cureall | `0x08106F38` |
 | `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
 | `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
 | `flare.py` | 63 Flare | `0x080F01E0` |
