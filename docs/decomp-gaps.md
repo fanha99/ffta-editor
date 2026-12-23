@@ -25,7 +25,7 @@ C must not be copied anywhere.
 | `0x0800977C` | New Game: clan, money, items | ported (`ffta/scene/clan.py`) | assembly |
 | `0x081242A0` | scene opcode `place`, the unit it makes | read | assembly |
 | `0x080D241C` | recruit builder | the story recruits' immediates writable (`stats.py`) | assembly |
-| `0x08046200`, `0x08049500` | clan experience after a mission | ported (`clan.reward`) | assembly |
+| `0x08046200`, `0x08049500`, `0x08046A4C` | clan experience after a mission | ported (`clan.reward`) | assembly |
 | `0x08141890` | unpacks a compressed loader entry | the format is read by our own code | not recorded |
 
 ## World map
