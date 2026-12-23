@@ -94,7 +94,8 @@ _FILES.update({231: ('shot', 'Fireshot'), 232: ('shot', 'Boltshot'),
                233: ('shot', 'Iceshot'),
                297: ('devilgaze', 'DevilGaze'),
                251: ('elixir', 'Elixir'),
-               260: ('cureall', 'Cureall')})
+               260: ('cureall', 'Cureall'),
+               65: ('toad', 'Toad')})
 PLAYABLE = tuple(sorted(_FILES))
 
 

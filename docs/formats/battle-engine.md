@@ -190,6 +190,7 @@ what)`, read by the players, ignored by a build.
 | `devilgaze.py` | 297 Devil Gaze | `0x0810D470`, `0x0810D34C` |
 | `elixir.py` | 251 Elixir | `0x081060FC` |
 | `cureall.py` | 260 Cureall | `0x08106F38` |
+| `toad.py` | 65 Toad | `0x080F06A4` |
 | `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
 | `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
 | `flare.py` | 63 Flare | `0x080F01E0` |
