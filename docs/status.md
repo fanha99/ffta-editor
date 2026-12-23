@@ -69,7 +69,6 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Quest boot check | `quest --boot` and `fftamod --boot` fail at "the first half ends where the game can save", also with the direct build; cause not looked into | [scripts](formats/scripts.md#adding-a-scene) |
 | New records, further | new jobs for the player's clan (need new code, out of scope for now), longer learn lists, more than 12 items and shops selling new items (read in the code, not written); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; a workspace on it is refused; the mod report does not say which changed bytes no sheet explains | [game data](formats/game-data.md#reading-a-modded-image) |
 | Own scene player | opcodes and timings ported from the game's code instead of measured tables; battle animations (`clip*` but 12..15, 18..29, 32..50); path timing; shadow of actor 78; the mGBA preview stays beside the quick view | [design](design/scene-player.md) |

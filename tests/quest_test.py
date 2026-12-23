@@ -76,7 +76,8 @@ def boot(out, folder='quest'):
         unit = savefile.UNIT + i * savefile.UNIT_STRIDE
         sav = wm.poke(sav, unit + 0x20, nb.ATTACK.to_bytes(2, 'little'))
         # speed: who moves first is otherwise a matter of the dice
-        sav = wm.poke(sav, unit + 0x28, (999).to_bytes(2, 'little'))
+        sav = wm.poke(sav, unit + savefile.UNIT_FIELDS['speed'][0],
+                      (999).to_bytes(2, 'little'))
 
     def done(d, mission):
         flag = savefile.MISSION_DONE_FLAG + mission
