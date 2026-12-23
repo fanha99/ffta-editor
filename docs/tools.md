@@ -134,7 +134,7 @@ python -m ffta.gfx.spells    dump  "path/to/rom.gba" assets/spells
 python -m ffta.gfx.spells    apply "path/to/rom.gba" assets/spells build/mod.gba
 python -m ffta.sound.midisong  "path/to/rom.gba" export 24 build/song.mid
 python -m ffta.sound.midisong  "path/to/rom.gba" import build/song.mid 24 build/mod.gba --sample 0=voice.wav
-python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
+python -m ffta.savefile  info "path/to/rom.sav" --data mymod
 ```
 
 `stats.py` covers jobs, abilities, items, missions, recruit pools, the story recruits' jobs, clan level
@@ -261,9 +261,9 @@ Slots 0..49 are music; script `bgm` takes the slot number.
 ### A save further into the story
 
 ```sh
-python -m ffta.savefile set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
-python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
-python -m ffta.savefile set new.sav unit.sav --rom "rom.gba" --item 163=1 --unit 5.item1=163 --unit 5.level=12 --ability 5.9=mastered --unit 5.reaction=9
+python -m ffta.savefile set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --data mymod
+python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --data mymod
+python -m ffta.savefile set new.sav unit.sav --data mymod --item 163=1 --unit 5.item1=163 --unit 5.level=12 --ability 5.9=mastered --unit 5.reaction=9
 ```
 
 ### A test scene of your own
@@ -316,6 +316,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/sprites/NNN/` | each unit sprite set, one PNG a frame |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/spells/` | spell palettes and tiles |
+| `assets/scene/` | the scene player's [numbers](design/scene-player.md#numbers) |
 | `assets/sprites/NNN/sheet.png`, `sprite.json` | the same set as one sheet: a row an action, its pictures in order, every cell the same size with the unit at the same point ([editing](#sprite-sheets)) |
 | `assets/screens/banks/` | the game's piece lists drawn, a `sheet.png` and `bank.json` a bank; blank pictures get no cell (export only) |
 | `assets/clan/rules.tsv` | the [clan's numbers](formats/save.md#the-clans-numbers): seed, generic names, flags |

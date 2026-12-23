@@ -14,6 +14,7 @@ object lists and the song are read from the play image (ffta.playdata).
 """
 from ffta.gfx.screens_gba import rgb
 from ffta.gfx.spell import Spell, _at
+from ffta.scene import numbers
 
 SEQUENCE, LOADED = 0x083960A8, 2    # loader entries: colours, tiles
 UP, DOWN = 0x083960F8, 0x08396102   # blend ramps
@@ -22,20 +23,16 @@ SONG = 0x0839610C
 
 # whether the effect brings the unit, by `clip n`
 CLIPS = {48: True, 49: False}
-# frames from the instruction to the first step of UP.  The routine waits for
-# the unit's pictures, then for a loader (func_080D791C, a few frames of work)
-# and the copy (func_080DB00C, a phase a frame); no one number in the code, so
-# as seen on event 80
-LEAD = {48: 14, 49: 13}
-SWAP = 21               # from there to the unit shown or hidden, with DOWN
-# from there to BG3 off: after DOWN for the one coming, after the sparks (which
-# start at the swap) for the one going
-LENGTH = {True: 42, False: 51}
 
 
 class Clip(Spell):
-    def __init__(self, rom):
+    def __init__(self, rom, n=None):
+        self.n = n or numbers.from_rom(rom)
         super().__init__(rom)
+
+    def length(self, appear):
+        """Frames from the first step to BG3 off."""
+        return self.n.clipfx_length[appear]
 
     def load(self):
         self.load_sequence(SEQUENCE, LOADED)
@@ -48,16 +45,17 @@ class Clip(Spell):
     def eva(self, appear, k):
         """The sixteenths of the unit's picture added, `k` frames after the
         first step; None when BG3 is off."""
-        if not 0 <= k < LENGTH[appear]:
+        if not 0 <= k < self.length(appear):
             return None
-        if k < SWAP:
-            return self.up[k]
-        return self.down[min(k - SWAP, len(self.down) - 1)]
+        swap = self.n.clipfx_swap
+        if k < swap:
+            return self.up[min(k, len(self.up) - 1)]
+        return self.down[min(k - swap, len(self.down) - 1)]
 
     def sparks(self, appear, k, x, y):
         """[(x, y, w, h, [(x, y, (r, g, b))])] of the spark objects on frame
         `k`, for a unit at (x, y) of the screen; back to front."""
-        begin = 0 if appear else SWAP
+        begin = 0 if appear else self.n.clipfx_swap
         found = self.objects([self.lists[appear]], (x, y), begin)
         out = []
         for a0, a1, a2 in reversed(found.get(k, ())):
@@ -77,7 +75,7 @@ def of(data):
         rom = data.effect_image()
         if rom is None or rom[SONG - 0x08000000:SONG - 0x08000000 + 8] == b'\xff' * 8:
             return None
-        return Clip(rom)
+        return Clip(rom, numbers.of(data))
     return data._once('clip effect', make)
 
 
@@ -85,5 +83,5 @@ def record(rom):
     """Read all a Clip reads, for ffta.playdata."""
     clip = Clip(rom)
     for appear in CLIPS.values():
-        for k in range(LENGTH[appear]):
+        for k in range(clip.length(appear)):
             clip.sparks(appear, k, 120, 100)

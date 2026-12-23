@@ -30,31 +30,6 @@ _TITLE = {0: (('25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32'.split(), 8),
 _SWOOSH = ('41 42 43 44 45 46 47 48 49 4a 4b 4c'.split(),
            '4d 4e 4f 50 51 52'.split())
 
-# frames after the instruction -> how opaque (of 16) each third row is, from
-# screen row 54 to 105; read off the game's screen
-_SHAPE = (
-    (6, (0,) * 18),
-    (14, (5, 7, 7, 9, 7, 5, 5, 10, 14, 14, 9, 7, 3, 3, 5, 4, 3, 0)),
-    (20, (4, 6, 6, 9, 4, 6, 9, 13, 15, 15, 13, 11, 5, 3, 3, 3, 3, 1)),
-    (26, (2, 2, 2, 4, 6, 8, 10, 12, 15, 15, 15, 12, 11, 7, 4, 2, 0, 0)),
-    (32, (1, 4, 6, 9, 10, 12, 14, 16, 16, 16, 16, 14, 12, 9, 7, 4, 2, 0)),
-    (38, (5, 8, 10, 13, 14, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 8, 4)),
-    (44, (10, 12, 14, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12,
-          10)),
-    (50, (16,) * 18),
-    (136, (16,) * 18),
-    (142, (1, 3, 6, 8, 11, 14, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 7, 4)),
-    (150, (0, 0, 0, 3, 6, 7, 10, 12, 15, 16, 15, 13, 10, 8, 5, 2, 0, 0)),
-    (158, (0, 0, 0, 1, 2, 0, 5, 10, 14, 15, 12, 8, 5, 1, 0, 0, 0, 0)),
-    (164, (0, 0, 0, 0, 0, 0, 0, 0, 12, 14, 8, 2, 0, 0, 0, 0, 0, 0)),
-    (170, (0,) * 18),
-)
-SHAPE_TOP = 54
-NAME_IN, NAME_OUT, NAME_FADE = 54, 108, 13      # frames after the instruction
-# the blue one starts 3 frames later and leaves 19 frames later
-LATE, STAYS = {0: 0, 1: 3}, {0: 0, 1: 19}
-
-
 def _colours(data, name):
     return [(v & 31) << 19 | (v >> 5 & 31) << 11 | (v >> 10 & 31) << 3
             for v in data.palette(name)]
@@ -145,15 +120,15 @@ def _name(stage, kind):
     return pixels
 
 
-def _shape(k):
+def _shape(k, n):
     """Opacity of 16 for each screen row, k frames after the instruction."""
     out = [0] * 160
-    for (a, low), (b, high) in zip(_SHAPE, _SHAPE[1:]):
+    for (a, low), (b, high) in zip(n.banner, n.banner[1:]):
         if a <= k < b:
             found = [(x * (b - k) + y * (k - a)) / (b - a)
                      for x, y in zip(low, high)]
             for y in range(48, 112):
-                at = min(max((y - SHAPE_TOP) / 3, 0), len(found) - 1)
+                at = min(max((y - n.banner_top) / 3, 0), len(found) - 1)
                 i = int(at)
                 j = min(i + 1, len(found) - 1)
                 out[y] = round(found[i] + (found[j] - found[i]) * (at - i))
@@ -227,14 +202,16 @@ def banner(screen, stage):
     kind = args[0]
     if kind not in ICON:
         return screen
-    k = stage.frame - frame - LATE[kind]
+    n = stage.n
+    k = stage.frame - frame - n.banner_late[kind]
     if k > 100:                             # held, then on its way out
-        k = max(100, stage.frame - frame - STAYS[kind])
-    if not _SHAPE[0][0] < k < _SHAPE[-1][0]:
+        k = max(100, stage.frame - frame - n.banner_stays[kind])
+    if not n.banner[0][0] < k < n.banner[-1][0]:
         return screen
-    _blend(screen, _window(stage.data, kind), _shape(k))
-    a = min(16 * (k - NAME_IN) // NAME_FADE,
-            16 * (NAME_OUT + NAME_FADE - k) // NAME_FADE, 16)
+    _blend(screen, _window(stage.data, kind), _shape(k, n))
+    fade = n.banner_name_fade
+    a = min(16 * (k - n.banner_name_in) // fade,
+            16 * (n.banner_name_out + fade - k) // fade, 16)
     if a > 0:
         _blend(screen, _name(stage, kind), [a] * 160)
     return screen
@@ -317,7 +294,6 @@ def _stone(data, image):
 
 # ---- weather, shake, see-through actors ---------------------------------------
 RAIN, SNOW = 1, 2
-DROPS = {RAIN: 14, SNOW: 24}        # how many, as seen on screen
 
 
 def weather(screen, stage):
@@ -328,10 +304,10 @@ def weather(screen, stage):
         return screen
     frame, _, args = found[0]
     kind = args[0]
-    if kind not in DROPS:
+    if kind not in (RAIN, SNOW):
         return screen
     age = stage.frame - frame
-    for i in range(DROPS[kind]):
+    for i in range(stage.n.weather_drops[kind - RAIN]):
         seed = i * 2654435761 & 0xFFFFFFFF      # spreads the drops
         if kind == RAIN:
             y = ((seed >> 8) + age * 5) % 180 - 10

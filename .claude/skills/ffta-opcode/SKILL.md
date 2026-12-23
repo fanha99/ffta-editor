@@ -21,9 +21,9 @@ python -m ffta.scene.stage EVENT      # one scene: every line with its frame, th
 Take the opcodes scripts use most. An opcode that only `ffta/ui/stage*.py`
 reads from `stage.seen` still needs an `_op_` in `stage.py`, or it counts as
 skipped. One that changes nothing on screen gets a no-op there, after reading
-its handler. Also replace numbers that were measured or guessed: `FIXED`,
-`CLIP`, `ESTIMATE`, `PATH_LAG`, `AUTO_OPEN`, `AUTO_CLOSE` in `stage.py`,
-`_SHAPE` and `weather` in `ffta/ui/stagefx.py`.
+its handler. Also replace numbers that were measured or guessed: the `player`
+rows of `ffta/scene/numbers.py`. A new number goes there, not in a module
+constant: `ROM` (instruction immediate, exported and built) or `PLAYER`.
 `docs/design/scene-player.md` lists the known gaps.
 
 ## 1. Read the handler

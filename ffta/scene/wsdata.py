@@ -50,6 +50,11 @@ def _rows(path):
                                       quoting=csv.QUOTE_NONE)]
 
 
+# files the edits of are applied over, with their own checks (WsData._load)
+OVERLAID = ('sprites/', 'maps/', 'portraits/', 'units/', 'dialogue.txt',
+            'scripts.txt')
+
+
 class _Units:
     """The unit lists of unitsheet.py's and newbattle.py's builder, from
     units.tsv."""
@@ -100,7 +105,7 @@ class WsData(assetdata.AssetData):
     def __init__(self, ws):
         with tempfile.TemporaryDirectory() as temp:
             project, status = ws.project(temp)
-            super().__init__(ws.original)
+            super().__init__(ws.path, ws.original)
             self._ws = ws
             self.scenes = {}
             self._paint = {}        # (tile address, high nibble) -> colour
@@ -128,7 +133,8 @@ class WsData(assetdata.AssetData):
         """Edited colours and tiles of spells/, for the effects a scene's
         clip draws.  An image apart from the sound's: each builder wants the
         free space its own."""
-        names = [n for n in changed if n == 'spells/palettes.tsv'
+        names = [n for n in changed
+                 if n in ('spells/palettes.tsv', 'spells/numbers.tsv')
                  or n.startswith('spells/tiles/')]
         index = self._engine('play.tsv')
         if not names or not os.path.exists(index):
@@ -176,10 +182,18 @@ class WsData(assetdata.AssetData):
         if 'portraits' in project:
             self._load_portraits(changed)
 
+    def _at(self, *parts):
+        """What an overlay of _load applies edits to is the extracted copy;
+        every other file is read as the workspace has it."""
+        rel = '/'.join(parts)
+        if rel.startswith(OVERLAID):
+            return self.files.was(rel)
+        return super()._at(*parts)
+
     # ---- spreadsheets --------------------------------------------------------
     def _merged(self, rel, key='index'):
         """{key: row} of the original with the edited cells over it."""
-        out = {int(r[key]): r for r in _rows(self._at(*rel.split('/')))}
+        out = {int(r[key]): r for r in _rows(self.files.was(rel))}
         path = self._ws.at(rel)
         if os.path.isfile(path):
             for row in _rows(path):
@@ -204,7 +218,7 @@ class WsData(assetdata.AssetData):
 
     def _load_names(self):
         was = {int(r['id']): r.get('text', '') for r in _rows(
-            self._at('names', 'characters.tsv'))}
+            self.files.was('names/characters.tsv'))}
         table = self._rows('number', assetdata.ENGINE, 'names.tsv')
         for row in _rows(self._ws.at('names/characters.tsv')):
             i = int(row['id'])

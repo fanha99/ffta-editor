@@ -18,7 +18,9 @@ or the `.fftamod`).
 A workspace holds what `extract_all` writes to `assets/`, by the same function
 (`ffta/export_assets.py`): the folder itself is the copy to edit,
 `.ffta/original/` the pristine one. Whatever reads a workspace takes a file
-from the folder, else from `.ffta/original/` (`Workspace.find`). A workspace of
+from the folder, else from `.ffta/original/`, sheets row by row
+(`ffta/core/files.py`: the scene player, world map screen, spell view and
+`savefile.py --data`; an assets folder reads the same). A workspace of
 an older export gets the new files when next opened; files you have not edited
 are replaced by the new export.
 
@@ -31,6 +33,7 @@ are replaced by the new export.
 | `learn.tsv` | entries of the race learn lists | [game data](formats/game-data.md) |
 | `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |
 | `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one, kind `-` deletes one (not in encounter 29, the judges) | `ffta/battle/unitsheet.py` |
+| `scene/` | `numbers.tsv`: the scene player's numbers; only `rom` rows are built | [design](design/scene-player.md#numbers) |
 | `spells/` | `palettes.tsv`, `tiles/*.png`, `numbers.tsv` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |

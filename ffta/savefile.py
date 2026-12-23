@@ -2,24 +2,27 @@
 """Read, check, edit and create FFTA (US) battery saves.
 
     python -m ffta.savefile check SAV
-    python -m ffta.savefile info  SAV [--rom ROM]
+    python -m ffta.savefile info  SAV [--data DIR]
     python -m ffta.savefile set   SAV OUT [--slot N] [--money N]
                              [--unit I.field=V] [--ability I.E=AP]
                              [--item ID=QTY]
                              [--card I=ID] [--poke OFF=HEX]
                              [--flag N=0|1] [--var N=V] [--date MONTH/DAY]
                              [--place LOC=SLOT] [--here SLOT]
-                             [--done MISSION] [--story MISSION] [--rom ROM]
+                             [--done MISSION] [--story MISSION] [--data DIR]
     python -m ffta.savefile newgame ROM OUT.sav --recomp PATH [--frame N]
 
 To move a save on in the story: --place puts location LOC (1..30) on world map
 slot SLOT, --here moves the party there, --done marks a mission finished and,
-with --rom, applies what winning it does to flags, variables and the clan's
+with --data, applies what winning it does to flags, variables and the clan's
 level and skills (the last only with story flag 515, as in the game).  Nothing checks
 that the result is a state the game could have reached.
 
+--data is a workspace or an exported assets folder: names, missions, clan
+levels and what a unit can carry and learn are read from it, as edited.
+
 --unit's fields are the record's (items, reaction, support and combo need
---rom: they follow the game's rules, and an item comes from the bag);
+--data: they follow the game's rules, and an item comes from the bag);
 --ability is AP in points, or `mastered`, of an entry of the race's learn list.
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
@@ -35,6 +38,7 @@ import sys
 import tempfile
 import zlib
 
+from ffta.core import files as datafiles
 from ffta.core.mgba import command
 
 MAGIC = b'FFTEX000'
@@ -50,16 +54,17 @@ MONEY = 0x1F64
 CARDS, CARD_COUNT = 0x1F3C, 20
 MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
 CLAN_LEVEL = 0x21B4
+SKILLS = ('combat', 'magic', 'smithing', 'craft', 'appraise', 'gather',
+          'negotiate', 'track')
 FLAGS = 0x1F70
 CLOCK = 0x2FBC                                   # u16 hours, u8 min, u8 sec
-ENTRY, ENTRY_STRIDE = 0x08563A70, 12
 MISSION_DONE_FLAG = 0x2FF                        # story flag = this + id
 FLAG_COUNT, VARIABLES = 0x600, 0x2030
 VARIABLE_COUNT = 0x100
 PLACES, PLACE_REC, PLACE_COUNT, SLOTS = 0x2CC0, 12, 30, 30
 SLOT_NOW, SLOT_DRAWN = 0x1F69, 0x2E54
 MONTH, DAY = 0x2FBA, 0x2FBB
-MISSION, MISSION_STRIDE, MISSION_COUNT = 0x0855AE4C, 0x46, 512
+MISSION_COUNT = 512
 
 # name: (offset in the 0x108-byte unit record, size).  `occupied` is the special
 # unit index (0 empty, 1 generic) and `portrait` the unit's own job.
@@ -166,28 +171,26 @@ def read_name(data, off, limit=10):
     return out
 
 
-def rom_names(path):
-    """(job name, item name) functions, from the user's ROM."""
-    from ffta.strings.text import B, decode, pointer_table
-    from ffta.gamedata.abilities import UNIT_NAMES
-    from ffta.gamedata.items import ITEM, ITEM_COUNT, ITEM_STRIDE
-    from ffta.gamedata.jobs import COUNT, JOB, STRIDE
-    with open(path, 'rb') as f:
-        rom = f.read()
-    names = [decode(rom, p) for p in pointer_table(rom, UNIT_NAMES)]
+def names_of(data):
+    """(table, id) -> the name of a job or an item of `data`, a Files."""
+    ids = {(r['table'], int(r['id'])): int(r['name_id']) for r in data.rows(
+        'engine/editor/name_ids.tsv', ('table', 'id'))}
+    text = {int(r['id']): r['text'] for r in data.rows('names/units.tsv')}
+    rows = {}
 
-    def of(base, stride, count, i):
-        if not 0 <= i < count:
-            return '?'
-        n = get(rom, base - B + i * stride, 2)
-        return names[n] if n < len(names) else '?'
+    def of(table, i):
+        if (table, i) in ids:
+            return text.get(ids[table, i], '?')
+        if table not in rows:           # an added one: its sheet's name
+            rows[table] = {int(r['id']): r.get('name') or '?' for r in
+                           data.rows('stats/%s.tsv' % table)}
+        return rows[table].get(i, '?')
 
-    return (lambda i: of(JOB, STRIDE, COUNT, i),
-            lambda i: of(ITEM, ITEM_STRIDE, ITEM_COUNT, i))
+    return of
 
 
-def info(sav, rom=None):
-    job, item = rom_names(rom) if rom else (lambda i: '', lambda i: '')
+def info(sav, data=None):
+    name = names_of(data) if data else (lambda table, i: '')
     for slot, c in sorted(newest(sav).items()):
         print('slot %d  counter %d  header sector %d  quarters %s  crc %08X  %s'
               % (slot, c.counter, c.sector, list(c.map), c.crc,
@@ -206,7 +209,7 @@ def info(sav, rom=None):
             print('  unit %2d @0x%04X  race %d job %3d %-12s lv %2d  '
                   'hp %d/%d mp %d/%d  atk %d def %d pow %d res %d  items %s'
                   % (i, UNIT + i * UNIT_STRIDE, u['race'], u['job'],
-                     job(u['job']), u['level'], u['hp'], u['hp_max'], u['mp'],
+                     name('jobs', u['job']), u['level'], u['hp'], u['hp_max'], u['mp'],
                      u['mp_max'], u['attack'], u['defence'], u['power'],
                      u['resistance'],
                      ' '.join(str(u['item%d' % n]) for n in range(1, 6)
@@ -214,7 +217,8 @@ def info(sav, rom=None):
         bag = [(get(d, ITEMS + 4 * i, 2), d[ITEMS + 4 * i + 2],
                 d[ITEMS + 4 * i + 3]) for i in range(ITEM_SLOTS)]
         print('  inventory (id x owned/equipped): %s' % ', '.join(
-            '%d%s x%d/%d' % (n, ' ' + item(n) if rom else '', q, e)
+            '%d%s x%d/%d' % (n, ' ' + name('items', n) if data else '',
+                                q, e)
             for n, q, e in bag if n))
         cards = [get(d, CARDS + 2 * i, 2) for i in range(CARD_COUNT)]
         print('  law cards: %s' % (' '.join(str(x) for x in cards if x) or '-'))
@@ -257,18 +261,27 @@ def set_variable(d, n, value):
     d[VARIABLES + n] = value
 
 
-def finish_mission(d, rom, ident):
-    """The done flag and, with a ROM, the two effects of winning and the clan
-    experience of the mission."""
+def mission(data, ident):
+    """{column: number} of mission `ident` in stats/missions.tsv."""
+    row = next((r for r in data.rows('stats/missions.tsv')
+                if int(r['id']) == ident), None)
+    if row is None:
+        raise SystemExit('stats/missions.tsv has no mission %d' % ident)
+    return {k: int(v, 0) for k, v in row.items() if k != 'name' and v}
+
+
+def finish_mission(d, data, ident):
+    """The done flag and, with `data` (a workspace or assets folder's Files),
+    the two effects of winning and the clan experience of the mission."""
     if not 1 <= ident < MISSION_COUNT:
         raise SystemExit('missions are 1..%d' % (MISSION_COUNT - 1))
     set_flag(d, MISSION_DONE_FLAG + ident, True)
-    if rom is None:
+    if data is None:
         return
-    rec = MISSION - 0x08000000 + ident * MISSION_STRIDE
-    for k in range(2):
-        target, op, amount = struct.unpack_from('<HBb', rom,
-                                                rec + 0x12 + 4 * k)
+    found = mission(data, ident)
+    for k in ('win1', 'win2'):
+        target, op = found[k + '_target'], found[k + '_op']
+        amount = found[k + '_amount']
         if not target or not op:
             continue
         if target < FLAG_COUNT:
@@ -278,35 +291,36 @@ def finish_mission(d, rom, ident):
         now = d[VARIABLES + n]
         new = {1: now + amount, 2: now - amount, 3: amount & 0xFF}[op]
         set_variable(d, n, min(255, max(0, new)))
-    train_clan(d, rom, rec)
+    train_clan(d, data, found)
 
 
-def train_clan(d, rom, rec):
-    """Add the clan experience of the mission record at `rec`, if the story
-    has come to where the game gives it."""
-    from ffta.gamedata import clanrules, index
+def train_clan(d, data, found):
+    """Add the clan experience of the mission `found`, if the story has come
+    to where the game gives it."""
     from ffta.scene import clan
-    gate = clanrules.value(rom, 'flag_clan_experience')
+    gate = clan.numbers(data)['flag_clan_experience']
     if not d[FLAGS + gate // 8] >> (gate % 8) & 1:
         return
-    levels = index.address(rom, 'clan_levels') - 0x08000000
+    levels = {int(r['id']): bytes(int(r[s], 0) for s in SKILLS)
+              for r in data.rows('stats/clan_levels.tsv')}
     pairs = [(d[CLAN_LEVEL + 2 * i], d[CLAN_LEVEL + 2 * i + 1])
              for i in range(9)]
-    pairs = clan.reward(pairs, rom[rec + 0x2A:rec + 0x33],
-                        lambda n: rom[levels + 10 * n:][:8])
+    gains = bytes(found['exp_' + s] for s in ('clan',) + SKILLS)
+    pairs = clan.reward(pairs, gains, levels.__getitem__)
     for i, pair in enumerate(pairs):
         d[CLAN_LEVEL + 2 * i:CLAN_LEVEL + 2 * i + 2] = bytes(pair)
 
 
-def story_chain(rom, ident):
+def story_chain(data, ident):
     """The missions that must be finished before `ident` is offered, in the
     order to finish them, and the other flags and variables they ask for."""
     order, flags, variables, seen = [], {}, {}, {ident}
 
     def visit(n):
-        rec = MISSION - 0x08000000 + n * MISSION_STRIDE
-        for k in range(3):
-            target, value = struct.unpack_from('<HB', rom, rec + 5 + 3 * k)
+        found = mission(data, n)
+        for k in (1, 2, 3):
+            target = found['cond%d_flag' % k]
+            value = found['cond%d_value' % k]
             before = target - MISSION_DONE_FLAG
             if not target:
                 continue
@@ -325,34 +339,35 @@ def story_chain(rom, ident):
     return order, flags, variables
 
 
-def location_of(rom, ident):
+def location_of(data, ident):
     """The place whose pub and menu a mission needs on the map; 0 = none."""
-    entry = rom[MISSION - 0x08000000 + ident * MISSION_STRIDE + 0x45]
-    return rom[ENTRY - 0x08000000 + entry * ENTRY_STRIDE] if entry else 0
+    entry = mission(data, ident)['encounter_entry']
+    if not entry:
+        return 0
+    return next(int(r['location'], 0) for r in
+                data.rows('battles/entries.tsv', ('index',))
+                if int(r['index']) == entry)
 
 
 def progress(d, args):
-    rom = None
-    if args.rom:
-        with open(args.rom, 'rb') as f:
-            rom = f.read()
+    data = datafiles.of(args.data) if args.data else None
     if args.story is not None:
-        if rom is None or not 1 <= args.story < MISSION_COUNT:
-            raise SystemExit('--story MISSION needs --rom; missions are 1..%d'
+        if data is None or not 1 <= args.story < MISSION_COUNT:
+            raise SystemExit('--story MISSION needs --data; missions are 1..%d'
                              % (MISSION_COUNT - 1))
-        order, flags, variables = story_chain(rom, args.story)
+        order, flags, variables = story_chain(data, args.story)
         for ident in order:
-            finish_mission(d, rom, ident)
+            finish_mission(d, data, ident)
         for n, value in flags.items():
             set_flag(d, n, value)
         for n, value in variables.items():
             set_variable(d, n, max(d[VARIABLES + n], value))
-        need = location_of(rom, args.story)
+        need = location_of(data, args.story)
         if need:
             print('mission %d is offered once location %d is on the map '
                   '(--place %d=SLOT)' % (args.story, need, need))
     for ident in args.done:
-        finish_mission(d, rom, ident)
+        finish_mission(d, data, ident)
     for spec in args.flag:
         n, on = (int(x, 0) for x in pair(spec))
         set_flag(d, n, on)
@@ -384,8 +399,8 @@ def progress(d, args):
 
 def edit_unit(d, args):
     """--unit and --ability.  What the unit carries, has learnt and has set
-    goes through the game's own rules (ffta/scene/clan.py), with --rom."""
-    from ffta.scene import clan, romdata   # they import this module
+    goes through the game's own rules (ffta/scene/clan.py), with --data."""
+    from ffta.scene import assetdata, clan   # they import this module
     rules = None
     # what the unit is and carries, then what it has learnt, then what it sets
     set_last = lambda spec: pair(spec)[0].partition('.')[2] in \
@@ -413,12 +428,11 @@ def edit_unit(d, args):
                 raise SystemExit('%s: %s is %d..%d' % (spec, field, low, high))
             put(d, at + off, size, value)
             continue
-        if not args.rom:
-            raise SystemExit('%s needs --rom: what a unit can carry and learn '
+        if not args.data:
+            raise SystemExit('%s needs --data: what a unit can carry and learn '
                              'is the game\'s' % spec)
         if rules is None:
-            with open(args.rom, 'rb') as f:
-                rules = clan.tables(romdata.RomData(f.read()))
+            rules = clan.tables(assetdata.AssetData(args.data))
         if not unit[4]:
             raise SystemExit('%s: record %s holds no unit' % (spec, index))
         record = clan.read_record(unit, rules)
@@ -618,7 +632,7 @@ def main(argv):
     sub.add_parser('check').add_argument('sav')
     p = sub.add_parser('info')
     p.add_argument('sav')
-    p.add_argument('--rom')
+    p.add_argument('--data')
     p = sub.add_parser('set')
     p.add_argument('sav')
     p.add_argument('out')
@@ -631,7 +645,7 @@ def main(argv):
     p.add_argument('--story', type=int)
     p.add_argument('--here', type=int)
     p.add_argument('--date')
-    p.add_argument('--rom')
+    p.add_argument('--data')
     p = sub.add_parser('newgame')
     p.add_argument('rom')
     p.add_argument('out')
@@ -652,7 +666,7 @@ def main(argv):
     if args.cmd == 'check':
         return check(sav)
     if args.cmd == 'info':
-        info(sav, args.rom)
+        info(sav, datafiles.of(args.data) if args.data else None)
         return check(sav)
     write_new(args.out, edit(sav, args), [args.sav])
     print('-> %s' % args.out)

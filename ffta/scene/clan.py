@@ -10,7 +10,6 @@ The starting clan is encounter 28's unit list (units.tsv; the game's New Game,
 0x0800977C).  Facts: docs/formats/save.md, "The clan".
 """
 import copy
-import csv
 import os
 import sys
 
@@ -217,8 +216,9 @@ def _make_numbers(data):
     if hasattr(data, 'rom'):
         from ffta.gamedata import clanrules
         return clanrules.read(data.rom)
-    found = {r['id']: int(r['value'])
-             for r in _sheet(data, 'clan', 'rules.tsv')}
+    sheets = getattr(data, 'files', data)       # a source, or its Files
+    found = {r['id']: int(r['value'], 0)
+             for r in sheets.rows('clan/rules.tsv')}
     if not found:
         raise ValueError('no clan/rules.tsv: export the assets again')
     return found
@@ -433,39 +433,10 @@ class Clan:
 
 # ---------------------------------------------------------------- the files
 
-def _read(path):
-    """[{column: text}] of a spreadsheet, [] when there is none."""
-    if not os.path.isfile(path):
-        return []
-    with open(path, encoding='utf-8-sig', newline='') as f:
-        return list(csv.DictReader(
-            (x for x in f if not x.startswith('#')), delimiter='\t',
-            quoting=csv.QUOTE_NONE))
-
-
 def _sheet(data, *parts, keys=('id',)):
     """The rows of a spreadsheet of the export, a workspace's edits over
-    them: its rows may be only some, its cells empty; a row with a `copy`
-    column starts as that one, a new last unit as the one before it."""
-    out = {tuple(r.get(k) for k in keys): r for r in _read(data._at(*parts))}
-    ws = getattr(data, '_ws', None)
-    path = ws.at('/'.join(parts)) if ws else None
-    for row in _read(path) if path else []:
-        key = tuple(row.get(k) for k in keys)
-        base = out.get(key)
-        if base is None:
-            if row.get('copy'):
-                base = out.get((row['copy'],), {})
-            elif len(keys) == 2 and str(row[keys[1]]).isdigit():
-                base = out.get((key[0], str(int(key[1]) - 1)), {})
-            else:
-                base = {}
-        cells = {k: v for k, v in row.items() if v not in (None, '')}
-        for k, v in cells.items():
-            if v.lower().startswith(('0x', '-0x')) and k != 'abilities':
-                cells[k] = str(int(v, 0))
-        out[key] = {**base, **cells}
-    return list(out.values())
+    them (ffta.core.files)."""
+    return data.files.rows('/'.join(parts), keys)
 
 
 def _name(data, table, index):

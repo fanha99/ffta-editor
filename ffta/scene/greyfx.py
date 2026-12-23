@@ -18,6 +18,7 @@ numbers are in the code.
 """
 from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.gfx.spells.casting import Casting
+from ffta.scene import numbers
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actor
 GAPS = 0x08149FAC           # u8 x 8, frames after each unit starts
@@ -27,14 +28,13 @@ CASTING = 0x402             # casting effect 2 in colours 4, in the code
 ANIMATION = 15              # the game's action 0x3C, 4 each
 KNEEL = 3                   # the units' pose under grey, action 0xC
 HOLD = Casting.HOLD
-CENTRE, RADIUS = (120, 56), 159
-GROW, DELAY, BACK, FADE = 90, 50, 40, 12
-# frames from the instruction to the casting's first frame, and from its last
-# to the window: tasks load for both; seen on event 25
-CAST, GAP = 14, 7
 
 
 class Grey(Spell):
+    def __init__(self, rom, n=None):
+        self.n = n or numbers.from_rom(rom)
+        super().__init__(rom)
+
     def load(self):
         self.gaps = _at(self.rom, '<8B', GAPS)
         self.song = self.song_events(SOUND)[0]
@@ -48,41 +48,46 @@ class Timeline:
     """What happens when, for a casting with the pose's first event at `ready`
     on `count` units."""
 
-    def __init__(self, gaps, casting, count):
-        self.window = CAST + len(casting) + GAP
+    def __init__(self, gaps, casting, count, n):
+        self.n = n
+        self.window = n.grey_lead + len(casting) + n.grey_gap
         self.starts = []
-        at = self.window + GROW + DELAY
+        at = self.window + n.grey_grow + n.grey_delay
         for i in range(count):
             self.starts.append(at)
             at += gaps[i & 7]
-        self.back = self.window + GROW + DELAY
-        ended = max([self.back + BACK - 1] + self.starts[-1:])
+        self.back = self.window + n.grey_grow + n.grey_delay
+        ended = max([self.back + n.grey_back - 1] + self.starts[-1:])
         self.over = ended + 1           # the window is switched off
-        self.length = max([ended] + [s + FADE for s in self.starts[-1:]]) + 2
-        self.out, self.in_ = _ramp(0, RADIUS, GROW), _ramp(0, RADIUS, BACK)
+        self.length = max([ended] + [s + n.grey_fade for s in self.starts[-1:]]) + 2
+        self.out, self.in_ = (
+            _ramp(0, n.grey_radius, n.grey_grow),
+            _ramp(0, n.grey_radius, n.grey_back))
 
     def circle(self, k):
         """(radius, whether the other colours are inside it) `k` frames after
         the instruction, or None when the map is as it was."""
         if not self.window <= k < self.over:
             return None
-        if k <= self.window + GROW:
+        if k <= self.window + self.n.grey_grow:
             return (self.out[k - self.window - 1] if k > self.window
                     else 0), True
         i = k - self.back
-        return (0 if i < 0 else self.in_[min(i, BACK - 1)]), False
+        return (0 if i < 0 else self.in_[min(i, self.n.grey_back - 1)]), False
 
     def grey(self, i, k):
-        """How grey unit `i` is `k` frames after the instruction, FADE: all."""
+        """How grey unit `i` is `k` frames after the instruction, n.grey_fade: all."""
         if k < self.window:
             return 0
-        return min(max(FADE - (k - self.starts[i] - 1), 0), FADE)
+        fade = self.n.grey_fade
+        return min(max(fade - (k - self.starts[i] - 1), 0), fade)
 
 
-def greyed(c, level):
-    """A colour (r, g, b) of 5 bits, `level` FADEths of the way to its grey."""
+def greyed(c, level, fade):
+    """A colour (r, g, b) of 5 bits, `level` of `fade` of the way to its
+    grey."""
     grey = (30 * c[0] + 59 * c[1] + 11 * c[2]) // 100
-    return tuple(v + (grey - v) * level // FADE for v in c)
+    return tuple(v + (grey - v) * level // fade for v in c)
 
 
 def of(data):
@@ -93,7 +98,7 @@ def of(data):
         at = GAPS - 0x08000000
         if rom is None or rom[at:at + 8] == b'\xff' * 8:
             return None
-        return Grey(rom)
+        return Grey(rom, numbers.of(data))
     return data._once('grey effect', make)
 
 

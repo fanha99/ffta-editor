@@ -47,11 +47,6 @@ from ffta.ui import mapview, stageclip, stagebox, stagefx
 
 WIDTH, HEIGHT = 240, 160
 SIZE = mapview.SIZE             # the map picture, which wraps
-# half widths of the rows of the shadow under a unit (tile 296) and of the
-# wider one (297, 298), from 4 above its position down, in the second colour of
-# its palette
-SHADOW = (4, 7, 8, 8, 8, 7, 4)
-LARGE_SHADOW = (3, 6, 8, 9, 9, 8, 6, 3)
 
 
 def _layers(data):
@@ -307,7 +302,8 @@ class View:
                 pieces = pieces + self.prop(stage, pose, actor.facing)
             shadow = stage.shadow(actor)
             if shadow:                      # an object of its own, under
-                rows = LARGE_SHADOW if stage.large_shadow(actor) else SHADOW
+                rows = stage.n.shadow_large if stage.large_shadow(actor) \
+                    else stage.n.shadow_rows
                 image = stagefx.tinted(stage, actor,
                                        self.shadow(palette, rows))
                 left, top = shadow[0] - image.width() // 2, shadow[1] - 4
@@ -346,7 +342,8 @@ class View:
         data = bytearray(bytes(out.constBits()))     # blue, green, red, alpha
         for i in range(0, len(data), 4):
             r, g, b = greyfx.greyed((data[i + 2] >> 3, data[i + 1] >> 3,
-                                     data[i] >> 3), level)
+                                     data[i] >> 3), level,
+                                    stage.n.grey_fade)
             data[i:i + 3] = b << 3, g << 3, r << 3
         return QImage(bytes(data), out.width(), out.height(), out.width() * 4,
                       QImage.Format_ARGB32).copy()
@@ -358,7 +355,7 @@ class View:
             return None
         n, begin = stage.portal
         made, k = portalfx.of(self.data), stage.frame - begin
-        if not made or not 0 <= k < len(portalfx.RADII[n]):
+        if not made or not 0 <= k < len(made.radii[n]):
             return None
         return made, k
 
@@ -459,7 +456,7 @@ class View:
         if not made:
             return None
         actor, begin = stage.gleam
-        k = stage.frame - begin - gleamfx.SHOWN
+        k = stage.frame - begin - made.shown
         return (made, actor, k) if k >= 0 else None
 
     def gleam(self, screen, stage, cx, cy):
@@ -473,7 +470,7 @@ class View:
         x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
         y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
         matrix = made.matrix(k, x + made.offsets[actor.facing & 3],
-                             y - gleamfx.RISE)
+                             y - stage.n.gleam_rise)
         if not matrix:
             return
         pa, pb, pc, pd, left, top = matrix
@@ -497,14 +494,14 @@ class View:
             return screen
         begin, actor = stage.beam
         k = stage.frame - begin
-        if not 0 <= k < beamfx.LENGTH:
+        if not 0 <= k < stage.n.beam_length:
             return screen
         if self.cast[0] != stage.beam or self.cast[1] != shade:
             px, py = stage.spot(actor)
             made = beamfx.Beam(beamfx.image(self.data),
                                (px - cx + SIZE // 2) % SIZE - SIZE // 2,
                                (py - cy + SIZE // 2) % SIZE - SIZE // 2,
-                               self.map_colours(stage, shade))
+                               self.map_colours(stage, shade), stage.n)
             self.cast = stage.beam, shade, made, made.frames()
         made = self.cast[2]
         eva, look = made.weight(k), self.look(stage, actor)
@@ -523,7 +520,7 @@ class View:
                 under, rgb = screen.pixel(i, j), 0xFF000000
                 for at in (16, 8, 0):
                     c = colour >> at + 3 & 31
-                    c += (31 - c) * beamfx.LIGHT >> 4
+                    c += (31 - c) * stage.n.beam_light >> 4
                     rgb |= min(31, (under >> at + 3 & 31)
                                + (c * eva >> 4)) << at + 3
                 screen.setPixel(i, j, rgb)
@@ -550,7 +547,7 @@ class View:
         if self.cast[0] != stage.cast or self.cast[1] != shade:
             self.cast = stage.cast, shade, castfx.Cast(
                 rom, place(caster), [place(a) for a in targets], ready,
-                self.map_colours(stage, shade))
+                self.map_colours(stage, shade), stage.n)
         out = self.cast[2].compose(stage.frame - begin, pixels(screen))
         return self.composed(screen, out)
 
@@ -581,7 +578,7 @@ class View:
                            (py - cy + SIZE // 2) % SIZE - SIZE // 2,
                            self.map_colours(stage, shade), (0, 0), ready)
             self.cast = stage.seal, shade, made, made.frames()
-        k = stage.frame - begin - greyfx.CAST
+        k = stage.frame - begin - stage.n.grey_lead
         if not 0 <= k < len(self.cast[3]):
             return screen
         return self.composed(screen, self.cast[2].compose(self.cast[3][k],
@@ -658,7 +655,8 @@ class View:
         swipe = None
         if stage.swipe and stage.frame >= stage.swipe[1] - 1:
             n, begin, x = stage.swipe
-            swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin)
+            swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin,
+                                  stage.n)
 
         def units(painter, hidden, pieces):
             for behind, image, left, top in pieces:
@@ -690,7 +688,8 @@ class View:
             # while the circle grows, the map is over the units it greys
             view(painter, *base, self.pieces(stage, clip, stage.seal[2])
                  if inside else pieces)
-            rows = portalfx.circle(*greyfx.CENTRE, radius) if radius else {}
+            rows = portalfx.circle(stage.n.grey_x, stage.n.grey_y,
+                                        radius) if radius else {}
             if rows:
                 image = QImage(screen.size(), QImage.Format_ARGB32)
                 painter.end()

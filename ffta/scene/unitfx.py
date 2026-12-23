@@ -15,8 +15,6 @@ from ffta.gfx.spells import scene
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 CLIPS = scene.CLIPS
 OR_ELSE = 3                 # record kind: the first actor there is
-# seen on events 65 and 93: the loaders take frames of their own
-LEAD = {29: 14, 33: 16, 34: 14}
 POSE = {29: 21}             # the unit's animation before the effect
 EVENT = 2                   # of its pictures: the one the effect starts at
 

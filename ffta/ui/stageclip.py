@@ -13,8 +13,6 @@ Each 5-bit channel goes between c and c >> 1 by the game's integer ramp over
 from PySide6.QtGui import QImage
 
 DARKEN, RESTORE = 45, 46
-FRAMES = 20
-LATE = 2                        # frames from the instruction to step 0
 
 
 def _level(stage):
@@ -27,9 +25,9 @@ def _level(stage):
     return None
 
 
-def _ramp(start, target, step):
-    """The value `step` of FRAMES frames from start to target."""
-    gone = -((FRAMES // 2 - abs(target - start) * step) // FRAMES)
+def _ramp(start, target, step, frames):
+    """The value `step` of `frames` frames from start to target."""
+    gone = -((frames // 2 - abs(target - start) * step) // frames)
     return start + (gone if target > start else -gone)
 
 
@@ -39,14 +37,15 @@ def shade(stage):
     if found is None:
         return None
     effect, since = found
-    step = max(0, min(FRAMES, since - LATE))
-    if (effect == DARKEN and not step) or (effect == RESTORE and step == FRAMES):
+    frames = stage.n.darken_frames
+    step = max(0, min(frames, since - stage.n.darken_late))
+    if (effect == DARKEN and not step) or (effect == RESTORE and step == frames):
         return None
     table = bytearray(256)
     for value in range(256):
         c = value >> 3
         ends = (c, c >> 1) if effect == DARKEN else (c >> 1, c)
-        table[value] = _ramp(*ends, step) << 3
+        table[value] = _ramp(*ends, step, frames) << 3
     return bytes(table)
 
 

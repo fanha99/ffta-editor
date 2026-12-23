@@ -18,18 +18,15 @@ Not ported: the unit effect the child puts on its target (0x080DBB14).
 from ffta.gfx.spell import Frame, _at
 from ffta.gfx.spells.casting import Casting
 from ffta.gfx.spells.stop import CALL, Stop
+from ffta.scene import numbers
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 CLIPS = (47,)
 ANIMATION = 15              # the game's action 0x3C, 4 each
 HOLD = Casting.HOLD
-NEXT = 50                   # frames from one target to the next, in the code
 # effect 409 loads the second of Stop's sequences, that of animation 313: three
 # rings for the one
 STOP_OF = 313
-# frames from the instruction to the casting's first frame and to Stop's: the
-# loaders take frames of their own; seen on event 227
-CAST, STOP = 14, 124
 
 
 def caster_of(rom):
@@ -38,13 +35,14 @@ def caster_of(rom):
 
 
 class Cast:
-    def __init__(self, rom, caster, targets, ready, palette):
+    def __init__(self, rom, caster, targets, ready, palette, n=None):
+        n = n or numbers.from_rom(rom)
         cast = Casting(rom, x=caster[0], y=caster[1], palette=palette,
                        caster=(0, 0), ready=ready)
         # the rings stay at the screen's middle (0x080E9920); the child is at
         # its target
         stop = Stop(rom, STOP_OF, palette=palette)
-        self.frames = {CAST + t: (cast, f)
+        self.frames = {n.cast_lead + t: (cast, f)
                        for t, f in enumerate(cast.frames())}
         frames = stop.frames()
         for f in frames:
@@ -52,7 +50,7 @@ class Cast:
         for i, target in enumerate(targets):
             entries = stop._particles()
             for e in entries:
-                e['start'] += NEXT * i
+                e['start'] += n.cast_next * i
             objects = stop.objects(entries, target)
             while len(frames) <= max(objects):
                 after = Frame()
@@ -64,7 +62,7 @@ class Cast:
         # BG2 is not switched off before the last child has begun: the rings
         # stay, faint, where the spell player ends with one target
         last = max(t for t, f in enumerate(frames) if f.bg_map)
-        for t in range(last + 1, CALL + NEXT * (len(targets) - 1) + 2):
+        for t in range(last + 1, CALL + n.cast_next * (len(targets) - 1) + 2):
             while len(frames) <= t:
                 after = Frame()
                 after.bg_palette = list(stop.bg_base)
@@ -73,7 +71,7 @@ class Cast:
             f, held = frames[t], frames[last]
             f.bg_map, f.scroll, f.blend = held.bg_map, held.scroll, held.blend
             f.bg_palette = f.bg_palette[:96] + held.bg_palette[96:]
-        self.frames.update((STOP + t, (stop, f)) for t, f in enumerate(frames))
+        self.frames.update((n.cast_stop + t, (stop, f)) for t, f in enumerate(frames))
 
     def compose(self, k, background):
         """The screen `k` frames after the instruction over `background`, rows
@@ -82,14 +80,15 @@ class Cast:
         return found and found[0].compose(found[1], background)
 
 
-def sounds(rom, ready, targets):
+def sounds(rom, ready, targets, n=None):
     """[(frame, song id)] from the instruction on."""
+    n = n or numbers.from_rom(rom)
     cast = Casting(rom, caster=(0, 0), ready=ready)
     stop = Stop(rom, STOP_OF)
     own = stop.sounds()         # Stop's, then its child's after CALL frames
-    out = [(CAST + t, s) for t, s in cast.sounds()]
-    out += [(STOP + t, s) for t, s in own if t < CALL]
-    out += [(STOP + NEXT * i + t, s)
+    out = [(n.cast_lead + t, s) for t, s in cast.sounds()]
+    out += [(n.cast_stop + t, s) for t, s in own if t < CALL]
+    out += [(n.cast_stop + n.cast_next * i + t, s)
             for i in range(targets) for t, s in own if t >= CALL]
     return out
 

@@ -14,6 +14,7 @@ The start points, the blend steps and the sound are read from the play image
     Flight(rom)         what the routine draws from; rom a ROM or play image
 """
 from ffta.gfx.spell import Spell, _at, _ramp
+from ffta.scene import numbers
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 POINTS = 0x083A6C18         # s16 x, y of the map picture, by effect - 0x178
@@ -21,17 +22,19 @@ BLEND = 0x0894DD84
 SOUND = 0x083A6C10
 
 CLIPS = (14, 15, 18)
-WAIT, GLIDE = 40, 90        # in the code
-RISE = 8                    # the start is this much higher than its point
-# frames from the instruction to the first step of the blend: a task copies
-# the unit's picture to the background first (func_080DB00C); no one number in
-# the code, seen on event 25
-LEAD = 8
-# from there to the unit shown: WAIT, GLIDE, WAIT, and the steps' task ends
-LENGTH = WAIT + GLIDE + WAIT
 
 
 class Flight(Spell):
+    def __init__(self, rom, n=None):
+        self.n = n or numbers.from_rom(rom)
+        super().__init__(rom)
+
+    @property
+    def length(self):
+        """From the first step to the unit shown: the wait, the flight, the
+        turning solid, and the steps' task ends."""
+        return self.n.fly_wait + self.n.fly_glide + self.n.fly_solid
+
     def load(self):
         self.values = self.blend_values(BLEND)[1]
         self.actors, self.points = {}, {}
@@ -43,10 +46,11 @@ class Flight(Spell):
     def place(self, start, end, k):
         """Where on the screen the unit's position is `k` frames after the
         first step, from `start` to `end`."""
-        step = min(max(k - WAIT + 1, 0), GLIDE)
+        glide = self.n.fly_glide
+        step = min(max(k - self.n.fly_wait + 1, 0), glide)
         if not step:
             return start
-        return tuple(_ramp(a, b, GLIDE)[step - 1] if a != b else a
+        return tuple(_ramp(a, b, glide)[step - 1] if a != b else a
                      for a, b in zip(start, end))
 
     def weights(self, k):
@@ -62,7 +66,7 @@ def of(data):
         rom = data.effect_image()
         if rom is None or rom[BLEND - 0x08000000:BLEND - 0x08000000 + 8] == b'\xff' * 8:
             return None
-        return Flight(rom)
+        return Flight(rom, numbers.of(data))
     return data._once('flight effect', make)
 
 

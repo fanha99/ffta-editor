@@ -1,0 +1,289 @@
+"""The scene player's numbers, in the export's scene/numbers.tsv.
+
+    name    value    where    what
+
+`where` is `rom` for a number the game holds (an instruction's immediate):
+read at export and written back by the build, only over the
+expected instruction, nothing when unchanged.  `player` is a number measured on
+mGBA, or one of our player's own: a build ignores it.  A value is a number or
+several split by spaces.
+
+    of(data)        the numbers of a scene's data source
+    from_rom(rom)   the game's, with the player's as shipped
+    export(rom, folder), apply(builder, folder)
+"""
+import os
+
+from ffta.core.build import B
+from ffta.core import files
+
+FOLDER, FILE = 'scene', 'numbers.tsv'
+
+# high byte of a Thumb instruction with an 8 bit immediate, by register
+MOV, CMP, ADD, SUB = 0x20, 0x28, 0x30, 0x38
+
+# name: (sites [(high byte, address)], added to the immediate, least, most,
+#        what)
+ROM = {
+    'vanish.sfx': ([(MOV, 0x0812B884)], 0, 0, 255,
+                   'sound of vanish'),
+    'vanish.flips': ([(CMP, 0x0812B8F8)], 1, 2, 256,
+                     'frames a vanishing actor flickers'),
+    'judge.drop': ([(ADD, 0x0812BB68)], 0, 1, 255,
+                   'height units the judge comes down'),
+    'judge.sfx': ([(MOV, 0x0812BB82)], 0, 0, 255, 'sound of the judge'),
+    'leave.sfx': ([(MOV, 0x08121B34)], 0, 0, 255, 'sound of leave_scene'),
+    'fly.glide': ([(MOV + 3, 0x0811C41C), (MOV + 3, 0x0811C42E)], 0, 1, 255,
+                  'clip 14 15 18: frames of the flight'),
+    'fly.wait': ([(MOV, 0x0811C4AE)], 0, 1, 255,
+                 'clip 14 15 18: frames it waits before the flight'),
+    'fly.rise': ([(ADD, 0x0811C3D2)], 0, 0, 255,
+                 'clip 14 15 18: the start is this much higher'),
+    'gleam.wait': ([(MOV, 0x0811CB38)], 0, 1, 255,
+                   'clip 22: frames before the light turns'),
+    'gleam.turn': ([(MOV + 3, 0x0811CBB4)], 0, 1, 28,
+                   'clip 22: frames it turns, at most its 28 scales'),
+    'gleam.rise': ([(SUB, 0x0811CAEA)], 0, 0, 255,
+                   'clip 22: above the unit'),
+    'swap.tick': ([(MOV, 0x0811E840)], 0, 1, 255,
+                  'clip 41: frames before the unit changes'),
+    'swap.set': ([(MOV, 0x0811E862)], 0, 0, 255,
+                 'clip 41: the sprite set it changes to'),
+    'swipe.length': ([(MOV, 0x0811E45E)], 0, 1, 255,
+                     'clip 35..44: frames of the lines'),
+    'swipe.speed': ([(ADD, 0x0811E4DE), (ADD, 0x0811E4E8),
+                     (ADD, 0x0811E4F0), (SUB, 0x0811E4FA),
+                     (SUB, 0x0811E504), (SUB, 0x0811E50C)], 0, 1, 255,
+                    'clip 35..44: pixels a frame'),
+    'grey.grow': ([(MOV + 3, 0x0811CF8C)], 0, 1, 255,
+                  'clip 24..28: frames the circle grows'),
+    'grey.radius': ([(MOV + 2, 0x0811CF8A), (MOV + 2, 0x0811D058)], 0, 1, 255,
+                    'clip 24..28: the circle\'s last radius'),
+    'grey.back': ([(MOV + 3, 0x0811D05A)], 0, 1, 255,
+                  'clip 24..28: frames of the second circle'),
+    'grey.delay': ([(MOV, 0x0811D060)], 0, 1, 255,
+                   'clip 24..28: frames between the circles'),
+    'grey.x': ([(MOV + 1, 0x0811CFC2), (MOV + 1, 0x0811D114)], 0, 0, 240,
+               'clip 24..28: the circle\'s centre'),
+    'grey.y': ([(MOV + 2, 0x0811CFC4), (MOV + 2, 0x0811D116)], 0, 0, 160,
+               'clip 24..28: the circle\'s centre'),
+    'beam.light': ([(MOV + 3, 0x080DF4E0)], 0, 0, 16,
+                   'clip 19: sixteenths towards white of the copy'),
+    'beam.copy': ([(MOV, 0x080DF5D4)], 0, 1, 255,
+                  'clip 19: frames the copy stays after the unit is hidden'),
+}
+
+_SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
+    (6, (0,) * 18),
+    (14, (5, 7, 7, 9, 7, 5, 5, 10, 14, 14, 9, 7, 3, 3, 5, 4, 3, 0)),
+    (20, (4, 6, 6, 9, 4, 6, 9, 13, 15, 15, 13, 11, 5, 3, 3, 3, 3, 1)),
+    (26, (2, 2, 2, 4, 6, 8, 10, 12, 15, 15, 15, 12, 11, 7, 4, 2, 0, 0)),
+    (32, (1, 4, 6, 9, 10, 12, 14, 16, 16, 16, 16, 14, 12, 9, 7, 4, 2, 0)),
+    (38, (5, 8, 10, 13, 14, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 8, 4)),
+    (44, (10, 12, 14, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 14, 12,
+          10)),
+    (50, (16,) * 18),
+    (136, (16,) * 18),
+    (142, (1, 3, 6, 8, 11, 14, 16, 16, 16, 16, 16, 16, 16, 14, 12, 9, 7, 4)),
+    (150, (0, 0, 0, 3, 6, 7, 10, 12, 15, 16, 15, 13, 10, 8, 5, 2, 0, 0)),
+    (158, (0, 0, 0, 1, 2, 0, 5, 10, 14, 15, 12, 8, 5, 1, 0, 0, 0, 0)),
+    (164, (0, 0, 0, 0, 0, 0, 0, 0, 12, 14, 8, 2, 0, 0, 0, 0, 0, 0)),
+    (170, (0,) * 18),
+)
+
+_WAITS = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
+          'fade_default': 19, 'mission_banner': 197, 'recruit': 177}
+_CLIPS = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
+          10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
+          19: 182, 20: 388, 21: 231, 22: 62, 23: 278, 24: 329, 25: 304,
+          26: 313, 27: 294, 28: 312, 29: 80, 30: 280, 31: 495, 32: 140,
+          33: 161, 34: 83, 35: 158, 36: 158, 37: 158, 38: 158, 39: 158,
+          40: 90, 41: 49, 42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424,
+          48: 57, 49: 66}
+
+# name: (value, what)
+PLAYER = {
+    'estimate': (30, 'frames of a waiting action with no number of its own'),
+    **{'wait.' + k: (v, 'frames of %s' % k) for k, v in _WAITS.items()},
+    **{'clip.%d' % k: (v, 'frames of clip %d' % k)
+       for k, v in _CLIPS.items()},
+    'animate.lag': (3, 'frames animate takes besides its pictures'),
+    'path.lag': (3, 'frames a path command takes besides the way'),
+    'auto.open': (21, 'auto_advance: a box opening'),
+    'auto.letter': (2, 'auto_advance: frames a letter'),
+    'auto.close': (30, 'auto_advance: a box closing'),
+    'vanish.load': (25, 'vanish: before the flicker'),
+    'vanish.drain': (16, 'vanish: after it'),
+    'judge.lead': (3, 'judge_entrance: before the fall'),
+    'judge.turn': (8, 'judge_entrance: frames of each facing'),
+    'sky.off': (3, 'leave_scene: frames until the sky changes'),
+    'shadow.jobs': ((44, 63, 65), 'jobs with the wider shadow'),
+    'shadow.sets': ((102, 103, 104, 108, 110, 111),
+                    'sprite sets with the wider shadow'),
+    'shadow.rows': ((4, 7, 8, 8, 8, 7, 4), 'half widths of the shadow'),
+    'shadow.large': ((3, 6, 8, 9, 9, 8, 6, 3), 'and of the wider one'),
+    'darken.frames': (20, 'clip 45 46: steps'),
+    'darken.late': (2, 'clip 45 46: frames to step 0'),
+    **{'banner.shape%02d' % i: ((t, *rows), 'mission banner: frame, then how '
+                                'opaque of 16 each third row is from row 54')
+       for i, (t, rows) in enumerate(_SHAPE)},
+    'banner.top': (54, 'mission banner: the screen row of the shape'),
+    'banner.name_in': (54, 'mission banner: frame the name starts'),
+    'banner.name_out': (108, 'mission banner: frame it starts to go'),
+    'banner.name_fade': (13, 'mission banner: frames of each'),
+    'banner.late': ((0, 3), 'mission banner: the start of each kind'),
+    'banner.stays': ((0, 19), 'mission banner: the leaving of each kind'),
+    'weather.drops': ((14, 24), 'drops of rain, flakes of snow'),
+    'player.auto': (40, 'frames the editor\'s player waits to answer a box'),
+    'fly.lead': (8, 'clip 14 15 18: frames before the picture'),
+    'fly.solid': (40, 'clip 14 15 18: frames to turn solid after it'),
+    'gleam.lead': (12, 'clip 22: frames before the pose'),
+    'grey.lead': (14, 'clip 24..28: frames before the casting'),
+    'grey.gap': (7, 'clip 24..28: from the casting to the circle'),
+    'grey.fade': (12, 'clip 24..28: frames a unit takes its colours back'),
+    'portal.lead': (7, 'clip 12 13: frames before the hole'),
+    'portal.peak': (32, 'clip 12: the radius'),
+    'portal.grow': (30, 'clip 12: frames to it and back'),
+    'portal.hold': (60, 'clip 12: frames at it'),
+    'portal.full': (145, 'clip 13: the radius'),
+    'portal.full_grow': (60, 'clip 13: frames to it'),
+    'swipe.lead': (4, 'clip 35..44: frames before the lines'),
+    'swipe.far': (660, 'clip 42..44: how far the lines start'),
+    'swipe.wait': (40, 'clip 35..44: the outer rows\' wait'),
+    'swipe.rows': (80, 'clip 35..44: rows from it to none'),
+    'clipfx.lead': ((14, 13), 'clip 48 49: frames before the sparks'),
+    'clipfx.swap': (21, 'clip 48 49: to the unit shown or hidden'),
+    'clipfx.length': ((51, 42), 'clip 49, 48: frames of the sparks'),
+    'change.lead': ((10, 0), 'clip 40 41: frames before the first change'),
+    'change.shown': ((1, 2), 'clip 40 41: a change to its pictures'),
+    'cast.lead': (14, 'clip 47: frames before the casting'),
+    'cast.stop': (124, 'clip 47: frame Stop begins'),
+    'cast.next': (50, 'clip 47: from one target to the next (in the game\'s '
+                      'code, not written)'),
+    'spell.lead': ((14, 16, 14), 'clip 29 33 34: frames before the effect'),
+    'beam.rays': (26, 'clip 19: the scripts begin'),
+    'beam.shown': (52, 'clip 19: frames of rays'),
+    'beam.whiten': (86, 'clip 19: the white copy begins'),
+    'beam.hide': (104, 'clip 19: the unit is hidden'),
+    'beam.length': (183, 'clip 19: frames of the clip'),
+}
+
+
+class Numbers:
+    """An attribute a number, its name's dot a '_': n.fly_glide.  `clip` and
+    `wait` are {n or action: frames}, `banner` the shape's rows."""
+
+    def __init__(self, values):
+        for name, value in values.items():
+            setattr(self, name.replace('.', '_'), value)
+        self.clip = {int(n[5:]): v for n, v in values.items()
+                     if n.startswith('clip.')}
+        self.wait = {n[5:]: v for n, v in values.items()
+                     if n.startswith('wait.')}
+        self.banner = [(v[0], v[1:]) for n, v in sorted(values.items())
+                       if n.startswith('banner.shape')]
+
+
+def _read(rom, name):
+    """The value of a ROM number, None when its instruction is not the one
+    expected (a modded image)."""
+    sites, bias = ROM[name][:2]
+    found = set()
+    for high, at in sites:
+        if rom[at - B + 1] == high:
+            found.add(rom[at - B] + bias)
+        else:
+            return None
+    return found.pop() if len(found) == 1 else None
+
+
+def _shipped():
+    """Values for what a ROM or an older export does not say."""
+    out = {name: value for name, (value, _) in PLAYER.items()}
+    out.update({
+        'vanish.sfx': 221, 'vanish.flips': 32, 'judge.drop': 80,
+        'judge.sfx': 200, 'leave.sfx': 162, 'fly.glide': 90, 'fly.wait': 40,
+        'fly.rise': 8, 'gleam.wait': 20, 'gleam.turn': 28, 'gleam.rise': 38,
+        'swap.tick': 10, 'swap.set': 43, 'swipe.length': 150,
+        'swipe.speed': 6, 'grey.grow': 90, 'grey.radius': 159,
+        'grey.back': 40, 'grey.delay': 50, 'grey.x': 120, 'grey.y': 56,
+        'beam.light': 8, 'beam.copy': 70})
+    return out
+
+
+def from_rom(rom):
+    values = _shipped()
+    for name in ROM:
+        found = _read(rom, name)
+        if found is not None:
+            values[name] = found
+    return Numbers(values)
+
+
+def _value(text):
+    parts = tuple(int(v, 0) for v in text.split())
+    return parts[0] if len(parts) == 1 else parts
+
+
+def load(found):
+    """The numbers of a Files: its scene/numbers.tsv over the shipped."""
+    values = _shipped()
+    for row in found.rows('%s/%s' % (FOLDER, FILE), ('name',)):
+        name = row['name']
+        if name in values:
+            value = _value(row['value'])
+            if isinstance(values[name], tuple) \
+                    and not isinstance(value, tuple):
+                value = value,
+            if not isinstance(values[name], tuple) \
+                    and isinstance(value, tuple):
+                raise ValueError('%s: %s is one number' % (FILE, name))
+            if isinstance(values[name], tuple) \
+                    and len(value) != len(values[name]):
+                raise ValueError('%s: %s is %d numbers'
+                                 % (FILE, name, len(values[name])))
+            values[name] = value
+    return Numbers(values)
+
+
+def of(data):
+    """The numbers of a RomData, AssetData or WsData."""
+    return data._once('numbers', lambda: load(data.files)
+                      if hasattr(data, 'files') else from_rom(data.rom))
+
+
+def export(rom, folder):
+    """Write folder/numbers.tsv; the number of rows."""
+    rows = [(name, value, 'rom', ROM[name][4]) for name, value in
+            ((n, _read(rom, n)) for n in ROM) if value is not None]
+    rows += [(name, ' '.join(map(str, value))
+              if isinstance(value, tuple) else value, 'player', what)
+             for name, (value, what) in PLAYER.items()]
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, FILE), 'w', encoding='utf-8',
+              newline='\n') as f:
+        f.write('# rom: written into a build.  player: the player\'s only, a '
+                'build ignores it.\n')
+        f.write('name\tvalue\twhere\twhat\n')
+        f.writelines('%s\t%s\t%s\t%s\n' % row for row in rows)
+    return len(rows)
+
+
+def apply(b, folder):
+    """Write the changed `rom` numbers of folder/numbers.tsv."""
+    rom = bytes(b.buf)
+    for row in files.read(os.path.join(folder, FILE)):
+        name, text = row.get('name'), row.get('value')
+        if name not in ROM or not text:
+            continue
+        sites, bias, least, most, _ = ROM[name]
+        was, value = _read(rom, name), int(text, 0)
+        if value == was:
+            continue
+        if was is None:
+            raise SystemExit('%s: %s: the game\'s instruction is not the one '
+                             'expected' % (FILE, name))
+        if not least <= value <= most:
+            raise SystemExit('%s: %s is %d..%d' % (FILE, name, least, most))
+        for high, at in sites:
+            b.write(at, bytes([value - bias]))

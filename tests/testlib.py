@@ -69,7 +69,7 @@ def tool(script, *args):
     else:
         command = ['-m', script]
     p = subprocess.run([sys.executable, *command, *args],
-                       capture_output=True, text=True, errors='replace',
+                       capture_output=True, text=True, encoding='utf-8', errors='replace',
                        cwd=ROOT)
     return p.returncode, p.stdout + p.stderr
 
@@ -132,3 +132,14 @@ def screens(images, keys, frames, save):
 
     with ThreadPoolExecutor(max_workers=min(4, len(images))) as pool:
         return dict(pool.map(one, images.items()))
+
+
+def exported(image, *name):
+    """A folder of the sheets savefile.py reads, exported from `image`."""
+    from ffta import export_assets
+    folder = os.path.dirname(work(*name, 'x'))
+    for step in ('data tables', 'names', 'learn lists', 'battle tables',
+                 'engine data', 'editor data',
+                 'clan rules'):
+        export_assets.export(image, folder, only=step)
+    return folder

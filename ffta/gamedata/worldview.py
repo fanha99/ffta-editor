@@ -12,11 +12,11 @@ import argparse
 import csv
 import functools
 import json
-import os
 import random
 import sys
 
 from ffta.gamedata import worldmenu
+from ffta.core import files
 from ffta.gamedata import worldscreen as ws
 from ffta.gfx import screens_assets as A
 from ffta.gfx.screens_export import sheet_layout
@@ -45,7 +45,8 @@ class World:
     """The exported files the screen is made of."""
 
     def __init__(self, folder):
-        self.folder = folder
+        self.files = files.of(folder)
+        self.folder = self.files.folder
         self.pieces = {(r['list'], int(r['picture'])): ws.parse(r['pieces'])
                        for r in self.table('pieces')}
         self.anims = {}
@@ -70,14 +71,11 @@ class World:
                          if e['kind'] == 'sheet' for t in e['tiles']}
         self.sheets = {s.name: s for s in A.SHEETS}
         # the numbers of the code (written back) and of the drawer alone
-        self.rules = {r['rule']: int(r['value'])
-                      for r in _tsv(self.find('world', 'rules.tsv'))}
-        with open(self.find('world', 'screen.tsv'), encoding='utf-8-sig',
-                  newline='') as f:
-            rows = csv.DictReader((s for s in f if not s.startswith('#')),
-                                  delimiter='\t')
-            self.screen = {r['name']: [int(v) for v in r['values'].split()]
-                           for r in rows}
+        self.rules = {r['rule']: int(r['value']) for r in
+                      self.files.rows('world/rules.tsv', ('rule',))}
+        self.screen = {r['name']: [int(v) for v in r['values'].split()]
+                       for r in
+                       self.files.rows('world/screen.tsv', ('name',))}
         self.effect_frames = {
             'drop': self.rules['drop_frames'] + 1,
             'shake': self.rules['shake_frames'] + 1,
@@ -85,29 +83,21 @@ class World:
             'blink': None, 'cycle': None}
         self._tiles, self._pngs = {}, {}
         self.banks = {}
-        root = self.at('screens', 'banks', 'worldmap')
-        for name in os.listdir(root):
-            with open(os.path.join(root, name, 'bank.json')) as f:
+        for name in self.files.listdir('screens/banks/worldmap'):
+            with open(self.at('screens', 'banks', 'worldmap', name,
+                              'bank.json')) as f:
                 self.banks[name] = json.load(f)
 
     def at(self, *parts):
-        return os.path.join(self.folder, *parts)
-
-    def find(self, *parts):
-        """As Workspace.find: the folder's file, else the one extracted."""
-        path = self.at(*parts)
-        return path if os.path.exists(path) else self.at('.ffta', 'original',
-                                                         *parts)
+        return self.files.find('/'.join(parts))
 
     def table(self, name):
         return _tsv(self.at('world', name + '.tsv'))
 
     def texts(self, table):
         """{id: text} of names/<table>.tsv."""
-        with open(self.at('names', table + '.tsv'), encoding='utf-8-sig',
-                  newline='') as f:
-            return {int(r['id']): r['text'] for r in csv.DictReader(
-                f, delimiter='\t', quoting=csv.QUOTE_NONE)}
+        return {int(r['id']): r.get('text') or '' for r in
+                self.files.rows('names/%s.tsv' % table)}
 
     def png(self, *parts):
         """The rows of a picture, read once: a World is the files as they

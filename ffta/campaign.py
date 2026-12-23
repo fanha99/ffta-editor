@@ -64,6 +64,7 @@ from ffta.gfx import ownpal
 from ffta.gfx import portraits
 from ffta.gfx import sheetimport
 from ffta.scene import newscene
+from ffta.scene import numbers
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
 from ffta.sound import midisong
@@ -213,6 +214,7 @@ STEPS = (
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
     ('ai', ai.apply, 'path'),
+    ('scene', numbers.apply, 'path'),
     ('clan_rules', clanrules.apply, 'path'),
     ('spells', spells.apply, 'path'),
     ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),

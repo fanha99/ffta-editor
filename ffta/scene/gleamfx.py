@@ -19,6 +19,7 @@ import math
 
 from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
+from ffta.scene import numbers
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 SEQUENCE = 0x083A6D04       # loader entries: colours, then 8bpp tiles
@@ -30,19 +31,26 @@ FLASH = 0x08949F18          # palette script, over the map's colours
 SOUNDS = 0x083A6D5C, 0x083A6D54     # with the pose, with the picture
 
 CLIPS = (22,)
-WAIT, TURN = 20, 28         # in the code
 ANGLE = -0x80               # in 256ths of a circle, reached over TURN
-RISE = 0x26                 # above the unit's position
 CENTRE = 32, 48             # the point of the picture it turns about
 ANIMATION = 6               # the game's action 24, 4 each
-# frames from the instruction to the pose: the loader takes frames of its own;
-# seen on event 93
-LEAD = 12
-SHOWN = LEAD + WAIT         # the layer is switched on
-LENGTH = SHOWN + 1 + TURN   # and off
 
 
 class Gleam(Spell):
+    def __init__(self, rom, n=None):
+        self.n = n or numbers.from_rom(rom)
+        super().__init__(rom)
+
+    @property
+    def shown(self):
+        """Frames from the instruction to the layer switched on."""
+        return self.n.gleam_lead + self.n.gleam_wait
+
+    @property
+    def length(self):
+        """And to it off."""
+        return self.shown + 1 + self.n.gleam_turn
+
     def load(self):
         self.load_sequence(SEQUENCE, 1)
         _, self.actor = _at(self.rom, '<2B', CUES + 4 * (CLIPS[0] - 1))
@@ -57,9 +65,9 @@ class Gleam(Spell):
         rel = _at(self.rom, '<H', MODEL + 2)[0]
         self.steps_of = self.steps(MODEL + rel)
         self.cells = [self.cell(k) for k in range(len(self.steps_of))]
-        self.scales = _at(self.rom, '<%dH' % TURN, SCALES)
+        self.scales = _at(self.rom, '<%dH' % self.n.gleam_turn, SCALES)
         self.offsets = _at(self.rom, '<4h', OFFSETS)
-        self.angles = _ramp(0, ANGLE, TURN)
+        self.angles = _ramp(0, ANGLE, self.n.gleam_turn)
         self.values = self.blend_values(BLEND)[1]
         script = self.scripts([(FLASH, None)])
         self.flash = {t: found[-1][2] for t, found in script.items()}
@@ -87,7 +95,7 @@ class Gleam(Spell):
     def matrix(self, k, x, y):
         """(pa, pb, pc, pd, X, Y) of the layer `k` frames after it shows, the
         centre at (x, y) of the screen, or None when it is not drawn yet."""
-        if not 1 <= k <= TURN:
+        if not 1 <= k <= self.n.gleam_turn:
             return None
         scale = self.scales[k - 1]
         angle = (self.angles[k - 1] & 0xFF) / 128 * math.pi
@@ -133,7 +141,7 @@ def of(data):
         rom = data.effect_image()
         if rom is None or rom[FLASH - 0x08000000:FLASH - 0x08000000 + 8] == b'\xff' * 8:
             return None
-        return Gleam(rom)
+        return Gleam(rom, numbers.of(data))
     return data._once('gleam effect', make)
 
 

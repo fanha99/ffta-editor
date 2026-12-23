@@ -64,10 +64,10 @@ only.
 
 `savefile.py set` writes a later point of the story: `--place LOC=SLOT`,
 `--here SLOT`, `--date M/D`, `--flag`, `--var`, and `--done MISSION` (done flag;
-with `--rom`, the mission's two winning effects). Booted: places and flags load
+with `--data DIR`, a workspace or assets folder, the mission's two winning effects). Booted: places and flags load
 and survive a save (`tests/progress_test.py --boot`).
 
-`--story MISSION --rom ROM` moves to the point where that mission is offered:
+`--story MISSION --data DIR` moves to the point where that mission is offered:
 story missions ask for the done flag of the one before (conditions at mission
 +0x05), so it finishes the whole chain with its winning effects (`--story 26`,
 Royal Valley, finishes 35). The mission is listed only once its location (+0 of
