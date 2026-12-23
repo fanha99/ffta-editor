@@ -149,6 +149,23 @@ def refusals(rom, root):
             'address', '0x08390001')
     refused('a list with another value', 'colours.tsv', 'bytes,',
             'colours', 'FF0000 ' * 40)
+    def counted(label, column_text, value, words):
+        d = copy(root, 'bad')
+        path = os.path.join(d, 'spells', 'data', 'tables.tsv')
+        address = next(s.split('\t')[0] for s in lines_of(path)
+                       if column_text in s)
+        edit(path, 'values', value, address=address)
+        try:
+            build(rom, d)
+        except SystemExit as e:
+            t.check(label, words is not None and words in str(e), e)
+        else:
+            t.check(label, words is None, 'built')
+
+    counted('a count past its table', 'cure.CAST_COUNTS+', 200,
+            'counts a table')
+    counted('a smaller count', 'cure.CAST_COUNTS+', 1, None)
+    counted('a changed offset', 'where a model', 2, 'not to be changed')
     refused('a pointer to nothing', 'objects.tsv', 'no record of the data',
             'resource', '0x08000000')
 

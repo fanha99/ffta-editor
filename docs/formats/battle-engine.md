@@ -439,5 +439,8 @@ pointer to something no pointer points at. A tile block that packs longer is
 moved. `blocks.tsv`, `code.tsv`, `from_effects.tsv` and `layout.tsv` are read
 only.
 
-Open: `tables.tsv` (per-routine tables) has no column names; an edited count
-inside it is not checked against its table; no edit of `data/` booted.
+A row of `tables.tsv` names its table and fields in `columns`
+(`spells/tablenames.py`). Offsets of a structure in it are fixed, and a count
+may go down to 1 but not above the shipped (`layout.tsv`).
+
+Open: about 20 rows of `tables.tsv` are "unknown"; no edit of `data/` booted.
