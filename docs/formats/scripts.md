@@ -444,7 +444,9 @@ What the commands do to the picture:
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
   under any other it is its own object (tile 296) on the tile's ground. None for
-  ids 31 and 64..70, or after `actor_flags id 0 0`.
+  ids 31 and 64..70, or after `actor_flags id 0 0`. `place` and `spawn_actor`
+  give ids 77..80 the same flag (`func_081242A0`, `0x081243DA`); `place5` does
+  not.
 - A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
   rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
 - Actors 128 and up: id - 128 is the place among the loaded encounter's units

@@ -112,7 +112,7 @@ and the differences side by side. Measured when each task was written (`animate`
   pictures of a high jump are not drawn, nor jumps over a tile (none shipped).
 - The step rhythm of walks and jumps follows the game's code, not compared
   frame by frame.
-- Shadows: actor 78 (events 3, 4) has none in the game, we draw one; some
+- Shadows: some
   standing units cast a separate one where we have animation 0; which units take
   the wide one is from watching.
 - In events 115, 117 and 168, id 128 is not the encounter's first unit in the

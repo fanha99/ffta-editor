@@ -235,6 +235,13 @@ def main():
             [stage.arc(16, 32, p) for p in (0, 8, 16, 24, 31)]
             == [16, 24, 32, 36, 39])
 
+    s = scene(rom, 'place 76 3/4 1 0/2 0', 'place 77 5/4 1 0/2 0',
+              'place 80 7/4 1 0/2 0', 'place5 78 9/4 1 1', 'end')
+    t.check('`place` gives actors 77 to 80 no shadow apart, `place5` does not',
+            [s.actors[i].bare for i in (76, 77, 80, 78)]
+            == [False, True, True, False],
+            [(i, a.bare) for i, a in s.actors.items()])
+
     def marching(s):
         return sorted(a.side >> 12 for a in [*s.actors.values(), *s.extras]
                       if a.pose and a.pose.kind == 'loop')

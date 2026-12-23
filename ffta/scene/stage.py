@@ -913,8 +913,16 @@ class Stage:
 
     def _op_place(self, script, a):
         """`place actor x/y facing nibbles job` (func_081242A0)."""
-        self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2]),
-                  a[4])
+        self._put(self._bare(Actor(a[0], (a[1] & 15) * SUB,
+                                   (a[1] >> 4) * SUB, a[2])), a[4])
+
+    def _bare(self, actor):
+        """`actor`, without a shadow apart when its id says so: the flag
+        `actor_flags` sets, given by func_081242A0 (`place`, `spawn_actor`;
+        not `place5`)."""
+        first = self.n.shadow_first
+        actor.bare = first <= actor.id < first + self.n.shadow_count
+        return actor
 
     def _op_place5(self, script, a):
         """`place5 actor x/y facing shown` (func_08124480): a last byte of 0
@@ -932,7 +940,7 @@ class Stage:
         other = self.find(a[1])
         facing = heading(other.tile[0] - x, other.tile[1] - y, 0) \
             if other else 0
-        self._put(Actor(a[0], x * SUB, y * SUB, facing))
+        self._put(self._bare(Actor(a[0], x * SUB, y * SUB, facing)))
 
     def _op_actor_to_spot(self, script, a):
         """`actor_to_spot actor n` (func_08124560): a unit that is not on the
