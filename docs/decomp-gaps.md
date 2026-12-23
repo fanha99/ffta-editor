@@ -1,8 +1,8 @@
 # Routines with no C in the decomp
 
 Game routines the tools port, take timing from or looked at, with no file in
-`vendor/fftadecomp/src` (checked by file name, snapshot `fba878c` of
-2026-12-03; the upstream project may have matched them since). Candidates for a
+`vendor/fftadecomp/src` (checked by file name, snapshot `8e836c8` of
+2026-12-22; some have a draft in `src/Parked/`; the upstream project may have matched them since). Candidates for a
 contribution there: write it from the ROM's assembly only. gba-recomp's emitted
 C must not be copied anywhere.
 
@@ -22,7 +22,6 @@ C must not be copied anywhere.
 | `0x080FEBDC` | Steal 168, 263: throws an object between two units | not ported | assembly |
 | `0x0812260C` | scene opcode `select_unit` | ported (draws nothing) | assembly |
 | `0x081227F8` | scene opcode `camera_on` | ported | assembly, unused branches skimmed |
-| `0x0800977C` | New Game: clan, money, items | ported (`ffta/scene/clan.py`) | assembly |
 | `0x081242A0` | scene opcode `place`, the unit it makes | read | assembly |
 | `0x080D241C` | recruit builder | the story recruits' immediates writable (`stats.py`) | assembly |
 | `0x08046200`, `0x08049500`, `0x08046A4C` | clan experience after a mission | ported (`clan.reward`) | assembly |
@@ -41,15 +40,14 @@ C must not be copied anywhere.
 | Address | What it does | What was read |
 |---|---|---|
 | `0x0803197C` | world map state machine | assembly, parts |
-| `0x08044E44`, `0x080450DC`, `0x0804516C` | clan steps and neighbours | assembly |
+| `0x08044E44` | clan steps and neighbours | assembly |
 | `0x080447B4` | walking task and day | Parked |
 | `0x0804BB5C`, `0x0804BBC0` | route choice | Parked |
 | `0x0804C044` | draws the sprite entries | Parked |
 | `0x080CF9F0` | end of the clan spawn, days left | assembly |
-| `0x080376AC` | next place to announce | assembly |
-| `0x08035D00`, `0x08035CAC`, `0x0801360C` | month picture and day digits | assembly |
-| `0x0803701C`, `0x08037428` | icon animation; cursor while walking | assembly |
-| `0x0804BDB0`, `0x0804BDC4`, `0x08141860` | path direction, ArcTan2 | assembly |
+| `0x08141860` | path direction, ArcTan2 | assembly |
+| `0x0811F5E0` | window shapes of `clip` 51 | ported (`ffta/scene/grimoireshapes.py`) | assembly |
+| `0x080DAAC4` | turned square of `clip` 51 | ported | assembly |
 
 Places where the decomp's C gives another result than the game: none found so
 far.
