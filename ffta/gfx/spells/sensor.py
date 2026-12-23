@@ -7,16 +7,14 @@ particle objects and a song.  Mog Peek and Take Aim start a child
 object.  The target's reaction and the attacker are not drawn.
 """
 from ffta.gfx.spell import SWING, Frame, Spell, _at, boxed
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own
 
 LOADER, LOADED = 0x0839AC1C, 5
 PICTURE = 0x088F46F0                    # u8 wide, high, x, y
 MAP = 0x5800
-LIFT = 4                                # the picture above the target
 OBJECTS = 0x0839AC58
 SCRIPT, BLEND = 0x08949D48, 0x0894D69C
 SOUND = 0x0839AD00
-SETUP = 1                               # the frame it all starts on
 
 # 112 and 174
 COLOURS = 0x088EA990                    # its row 1 is object row 6
@@ -28,6 +26,9 @@ ARROW, ARROW_SOUND = 0x0839ACB8, 0x0839AD08
 class Sensor(Spell):
     IDS = (81, 134, 112, 174)
     LATE = (112, 174)
+    SETUP = Own('setup.sensor', 1, '81, 112, 134, 174: frame it starts on')
+    LIFT = Num(0x080F39E8, what='picture above the target', taken=True,
+               least=0)
     COUNT = Num(0x080F3A28, what='particles count')
     POSE_WAIT = Num(0x080F37C4, what='frames after the pose')
     ARROW_DELAY = Num(0x080F3856, what='arrow sound delay')
@@ -48,7 +49,7 @@ class Sensor(Spell):
         """(the frame the pose starts on, the one it shows its second event,
         the one it ends on)."""
         events, length = self.pose(self.holds(POSE))
-        start = SETUP + self.POSE_WAIT + 1
+        start = self.SETUP + self.POSE_WAIT + 1
         return start, start + events[2] + 1, start + length
 
     def _script(self):
@@ -62,18 +63,18 @@ class Sensor(Spell):
         return [self.object_entry(OBJECTS + 24 * i) for i in range(self.COUNT)]
 
     def sounds(self):
-        out = [(SETUP + t, s) for t, s in self.song_events(SOUND)]
+        out = [(self.SETUP + t, s) for t, s in self.song_events(SOUND)]
         if self.late:
             start, ready, _ = self._attack()
-            out.append((ready, SWING))
+            out.append((ready, SWING()))
             out += [(ready + self.ARROW_DELAY + t, s)
                     for t, s in self.song_events(ARROW_SOUND)]
         return out
 
     def frames(self):
         picture, ax, ay = self._picture()
-        objects = self.objects(self._particles(), begin=SETUP + 1)
-        scripts = {SETUP + t: v
+        objects = self.objects(self._particles(), begin=self.SETUP + 1)
+        scripts = {self.SETUP + t: v
                    for t, v in self.scripts([(self._script(), None)]).items()}
         control, alpha = self.blend_values(BLEND)
         sounds = self.sounds()
@@ -90,9 +91,9 @@ class Sensor(Spell):
             for first, colours, _ in scripts.get(t, ()):
                 bg[first:first + len(colours)] = colours
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
-            if SETUP < t <= last:
+            if self.SETUP < t <= last:
                 f.bg_map = picture
-                f.scroll = (ax - self.x) & 511, (ay - self.y + LIFT) & 511
+                f.scroll = (ax - self.x) & 511, (ay - self.y + self.LIFT) & 511
             f.objects = objects.get(t, [])
             if self.late:
                 f.objects = arrow.get(t, []) + f.objects

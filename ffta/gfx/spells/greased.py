@@ -5,17 +5,17 @@ the target, the second 18 frames late, with a song.  The attacker and the
 target's colour script are not drawn.
 """
 from ffta.gfx.spell import SWING, Frame, Spell, _at, boxed
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own
 
 LOADERS, LOADED = 0x0839AE74, 3         # one a variant
 OBJECTS = 0x0839AE7C
 POSE = 0x0839AED4
 SOUND = 0x0839AEDC
-SETUP = 1                               # the frame the pose starts on
 
 
 class Greased(Spell):
     IDS = (83, 175)
+    SETUP = Own('setup.greased', 1, '83, 175: frame the pose starts on')
     COUNT = Num(0x080F3DE8, what='particles count')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -34,11 +34,11 @@ class Greased(Spell):
     def _attack(self):
         """(the frame the pose shows its second event, the one it stops on)."""
         events, _ = self.pose(self.holds(POSE))
-        return SETUP + events[2], SETUP + events[3]
+        return self.SETUP + events[2], self.SETUP + events[3]
 
     def sounds(self):
         ready = self._attack()[0] + 1
-        return [(ready, SWING)] + [(ready + t, s)
+        return [(ready, SWING())] + [(ready + t, s)
                                    for t, s in self.song_events(SOUND)]
 
     def frames(self):

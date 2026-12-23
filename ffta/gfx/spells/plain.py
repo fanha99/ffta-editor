@@ -9,9 +9,9 @@ event of it, then start everything at once.  The attacker and the
 target's reaction are not drawn.
 """
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at, boxed
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own, read as number
 
-SETUP = 1                   # the frame it starts on
+
 
 # animation: loader (sequence, entries), particle objects (table, count),
 # songs (table, events), pose (entries, animation facing 0, swing sound,
@@ -26,13 +26,13 @@ TABLE = {
     82: ((0x0839AD48, 4), (0x0839AD78, Num(0x080F3BEC)), (0x0839ADDC, Num(0x080F3C58)),
          (0x0839ADD4, 0x28, False, 0), (0x0894AD30,)),
     109: ((0x0839C230, 2), (0x0839C248, Num(0x080F8D66)), (0x0839C2AC, Num(0x080F8D8E)),
-          (0x0839C2A4, 0x6C, False, 3), (0x0894ABF0,)),
+          (0x0839C2A4, 0x6C, False, Own('wait.109', 3, '109: starts after, frames')), (0x0894ABF0,)),
     151: ((0x0839DC84, 4), (0x0839DCB4, Num(0x080FE896)), (0x0839DD18, Num(0x080FE8CC)),
           (0x0839DD10, 0x34, False, 0), ()),
     172: ((0x0839E3C0, 2), (0x0839E3D8, 1), (0x0839E420, 1),
-          (0x0839E41C, 0x6C, True, 32), ()),
+          (0x0839E41C, 0x6C, True, Own('wait.172', 32, '172: starts after, frames')), ()),
     176: ((0x0839E540, 3), (0x0839E564, Num(0x080FFE02)), (0x0839E5DC, Num(0x080FFE4C)),
-          (0x0839E5D8, 0x6C, True, 26), (0x0894A5F0, 0x0894AC40)),
+          (0x0839E5D8, 0x6C, True, Own('wait.176', 26, '176: starts after, frames')), (0x0894A5F0, 0x0894AC40)),
     180: ((0x0839E8B8, 3), (0x0839E8DC, Num(0x08100904)), (0x0839E954, Num(0x08100944)),
           (0x0839E950, 0x6C, True, Num(0x081008B4)), (0x0894848C,)),
     225: ((0x0839F5E4, 2), (0x0839F5FC, Num(0x081047AE)), (0x0839F658, Num(0x081047E4)), None, ()),
@@ -41,11 +41,11 @@ TABLE = {
     253: ((0x083A03C0, 3), (0x083A03E4, Num(0x08106536)), (0x083A0440, Num(0x0810656C)), None, ()),
     257: ((0x083A0720, 4), (0x083A0750, Num(0x08106B86)), (0x083A07AC, Num(0x08106BBC)), None, ()),
     261: ((0x083A0A38, 3), (0x083A0A5C, Num(0x08107226)), (0x083A0B34, Num(0x0810725C)),
-          (0x083A0B30, 0x54, False, 0, 0, 88), ()),
+          (0x083A0B30, 0x54, False, 0, 0, Own('caster.261', 88, '261: sprite set of its caster')), ()),
     280: ((0x083A1B9C, 3), (0x083A1BC0, Num(0x0810A656)), (0x083A1C38, Num(0x0810A690)),
-          (0x083A1C34, 0x5C, False, 0, 0, 93), ()),
+          (0x083A1C34, 0x5C, False, 0, 0, Own('caster.280', 93, '280: sprite set of its caster')), ()),
     285: ((0x083A1E48, 2), (0x083A1E60, Num(0x0810B1D2)), (0x083A1E94, Num(0x0810B208)),
-          (0x083A1E8C, 0x54, False, 0, 1, 95), ()),
+          (0x083A1E8C, 0x54, False, 0, 1, Own('caster.285', 95, '285: sprite set of its caster')), ()),
 }
 
 
@@ -62,6 +62,7 @@ def numbers():
 
 
 class Plain(Spell):
+    SETUP = Own('setup.plain', 1, 'frame the skills of objects start on')
     IDS = tuple(TABLE)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -70,7 +71,7 @@ class Plain(Spell):
             raise ValueError('animation %d is not of this routine' % animation)
         (self.loader, self.table, self.songs, self.attack,
          self.colours) = TABLE[animation]
-        read = lambda v: v(rom) if isinstance(v, Num) else v
+        read = lambda v: number(rom, v)
         self.table = tuple(map(read, self.table))
         self.songs = tuple(map(read, self.songs))
         self.attack = self.attack and tuple(map(read, self.attack))
@@ -87,17 +88,17 @@ class Plain(Spell):
         """(frame the pose shows its event, the one the pose stops on, the
         one the objects and songs are made on)."""
         if not self.attack:
-            return None, 0, SETUP
+            return None, 0, self.SETUP
         entries, animation, _, wait, *rest = self.attack
-        entry, unit = (rest + [0, ATTACKER[0]][len(rest):])[:2]
+        entry, unit = (rest + [0, ATTACKER[0]()][len(rest):])[:2]
         number = _at(self.rom, '<4B', entries + 4 * entry)[1]
         events, length = self.pose(self.holds(entries), (unit, animation + 1))
-        ready = SETUP + events[number]
-        return ready, SETUP + length, ready + wait
+        ready = self.SETUP + events[number]
+        return ready, self.SETUP + length, ready + wait
 
     def sounds(self):
         ready, _, begin = self._times()
-        out = [(ready + 1, SWING)] if self.attack and self.attack[2] else []
+        out = [(ready + 1, SWING())] if self.attack and self.attack[2] else []
         table, count = self.songs
         for i in range(count):
             tick, _, _, song, _ = _at(self.rom, '<H2B2H', table + 8 * i)

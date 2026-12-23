@@ -25,6 +25,7 @@ from ffta.gamedata import names
 from ffta.gfx import ownpal, sheetimport, sheets, spritewrite
 from ffta.gfx import sprites as sp
 from ffta.gfx.spells import assets as spells
+from ffta.gfx.spells import numbers as own
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import assetdata, newscene, romdata, scriptasm
 from ffta.sound import midisong
@@ -136,6 +137,7 @@ class WsData(assetdata.AssetData):
         names = [n for n in changed
                  if n in ('spells/palettes.tsv', 'spells/numbers.tsv')
                  or n.startswith('spells/tiles/')]
+        own.use(self._ws.find('spells/player.tsv'))
         index = self._engine('play.tsv')
         if not names or not os.path.exists(index):
             return

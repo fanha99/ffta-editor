@@ -134,3 +134,8 @@ copy a number from mGBA.
 swap of OAM order on the last frame is still copied from mGBA: objects are sorted
 on insert by x + z, then priority (`0x080105C4`, `0x08011058`), nothing found
 that reorders them.
+
+Numbers: `numbers.Num` for what the ROM holds, `numbers.Own` for the player's
+only (`player.tsv`); no new bare constant.  Palette operation 12: the next
+command of another kind starts from the added colours (`0x080D4224`,
+`0x081475A4`; compared on a patched animation 90).

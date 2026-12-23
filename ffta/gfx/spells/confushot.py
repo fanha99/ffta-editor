@@ -6,12 +6,12 @@ when the status takes, one particle object and a second song follow.  The
 attacker's pose and the target's reaction are not drawn.
 """
 from ffta.gfx.spell import Burst, Spell, _at
+from ffta.gfx.spells.numbers import Num
 
 FIRST = 234
 LOADER, LOADED = 0x0839F9C0, 2
 COLOURS = 0x0839FA64        # u32 by shot: rows 6, 7 and 8 of the background
 OBJECTS = 0x088E9C70        # object colours, row 6 from the block's row below
-ROWS = (2, 3, 11, 6, 4)     # literal in the routine, by shot
 SCRIPTS = 0x0839FA78        # three u32 by shot
 PARTICLES = 0x0839FA50      # u32 by shot: one object
 PICTURE, BASE = 0x088EDC04, 0x3CB
@@ -23,6 +23,8 @@ class Confushot(Burst):
     IDS = range(FIRST, FIRST + 5)
     SEQUENCE, LOADED = LOADER, LOADED
     BURST, BASE, BLEND = PICTURE, BASE, BLEND
+    ROWS = tuple(Num(0x08149E38 + i, what='object colour row of a shot',
+                     code='B', least=0, most=15) for i in range(5))
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = FIRST if animation is None else animation
@@ -37,7 +39,7 @@ class Confushot(Burst):
         block = _at(self.rom, '<I', COLOURS + 4 * self.v)[0]
         for row in (6, 7, 8):
             self.load_palette(block, self.bg_base, row * 16 + 1)
-        line = self.colour_rows(OBJECTS)[ROWS[self.v]]
+        line = self.colour_rows(OBJECTS)[self.ROWS[self.v]]
         self.obj_base[6 * 16 + 1:6 * 16 + 1 + len(line)] = line
 
     def _after(self):

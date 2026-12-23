@@ -23,15 +23,17 @@ BLEND = 0x0894D8EC
 CASTER, SPARKLES = 0x0839FCC8, 0x0839FD10   # 3 and 2 particle objects
 COIN = 0x084FE428                       # sprite resource of the coin
 # The coin's sequence is 3..6 by the gadget's luck, the ticks of its sound by it
-TICKS = (58, 82, 270, 270)              # literal in the routine
-SONG = 0x12A
 FIRST_SOUNDS, PICTURE_SOUND = 0x0839FDD0, 0x0839FDE0
 
 
 class Gadgeteer(Spell):
     WAIT = Num(0x08105C66, what='frames from the picture to the sparkles')
     IDS = range(FIRST, FIRST + 8)
-    KIND = 4
+    KIND = 4                                # of the coin: the one drawn
+    TICK = Num(0x08149E56, what='frames to the sound of the coin', code='H',
+               most=0xFFFF)
+    SONG = Num(0x08105BC4, what='song of the coin', shift=1, most=510)
+    APART = Num(0x08105866, what='frames from one target to the next')
     targets = ((0, 0),)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -78,7 +80,7 @@ class Gadgeteer(Spell):
     def sounds(self):
         coin, picture, _ = self._times()
         return (self._events(FIRST_SOUNDS, 2)
-                + [(coin - 1 + TICKS[self.KIND - 3], SONG)]
+                + [(coin - 1 + self.TICK, self.SONG)]
                 + [(picture - 1 + t, s)
                    for t, s in self._events(PICTURE_SOUND, 1)])
 
@@ -86,12 +88,12 @@ class Gadgeteer(Spell):
         coin, picture, sparkles = self._times()
         shown = self.objects(self._entries(CASTER, 3))
         shown.update(self.objects([self._coin()], begin=coin))
-        for dx, dy in self.targets:     # one at a time, 40 frames apart
+        for dx, dy in self.targets:     # one at a time
             for t, pieces in self.objects(
                     self._entries(SPARKLES, 2), (self.x + dx, self.y + dy),
                     sparkles).items():
                 shown.setdefault(t, []).extend(pieces)
-            sparkles += 40
+            sparkles += self.APART
         control, alpha = self.blend_values(BLEND)
         scripts = {picture - 1 + t: line for t, line in
                    self.scripts([(self._word(SCRIPTS), None)]).items()

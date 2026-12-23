@@ -15,7 +15,8 @@ from ffta import playdata
 from ffta.core.build import RomBuilder
 from ffta.gfx import spell
 from ffta.gfx.spellfast import Painter
-from ffta.gfx.spells import assets, before, effect
+from ffta.gfx.spells import assets, before, effect, numbers
+from ffta.sound import playfiles
 
 ZOOM = 2
 ACROSS = 4                      # cells of a part in one row
@@ -57,14 +58,29 @@ def _changes(ws):
     return out
 
 
+def _sounds(ws):
+    """What the stamps of the sound's files, audio/ and the extracted one,
+    say: the image is made anew when one is edited."""
+    out = []
+    for top in (ws.at('audio'), os.path.join(ws.original, 'audio')):
+        for folder, _, names in os.walk(top):
+            for name in names:
+                path = os.path.join(folder, name)
+                made = os.stat(path)
+                out.append((path, made.st_mtime_ns, made.st_size))
+    return tuple(sorted(out))
+
+
 def edited(ws):
-    """The exported play image with the workspace's spell colours and tiles
-    applied."""
+    """The exported play image with the workspace's sound, spell colours,
+    tiles and numbers applied."""
     play, changes = _exported(ws), _changes(ws)
     stamp = (os.stat(os.path.join(play, 'play.bin')).st_mtime_ns,
-             tuple(changes))
+             tuple(changes), _sounds(ws))
     if _images.get(play, (None,))[0] != stamp:
-        image = playdata.image(play)
+        image = bytearray(playdata.image(play))
+        playfiles.overlay(image, ws.at('audio'))    # over the extracted
+        image = bytes(image)
         if changes:             # only those: reading every picture is slow
             builder = RomBuilder(image, check_sha1=False)
             with tempfile.TemporaryDirectory() as temp:
@@ -119,6 +135,7 @@ class SpellView(QWidget):
         """Read the files again (they may have changed), then play."""
         try:
             image = edited(self.ws)
+            numbers.use(self.ws.find('spells/player.tsv'))
             played = effect(image, self.animation)
             cast = before(image, self.animation)
             self.frames = [(painter, frame)

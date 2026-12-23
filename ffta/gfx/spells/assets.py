@@ -435,10 +435,11 @@ def apply(builder, indir):
             drawn = (drawn or 0) + changed
     path = os.path.join(indir, 'palettes.tsv')
     if not os.path.exists(path):
-        if drawn is None:
+        if drawn is None and not os.path.exists(
+                os.path.join(indir, 'player.tsv')):   # the player's only
             raise SystemExit('no palettes.tsv or tiles/ in %s' % indir)
-        builder.log.append(('spells', indir, drawn))
-        return drawn
+        builder.log.append(('spells', indir, drawn or 0))
+        return drawn or 0
     rom = builder.src
     blocks = {p for ps in read_sequences(rom).values() for p in ps}
     path = os.path.join(indir, 'palettes.tsv')

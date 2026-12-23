@@ -5,12 +5,11 @@ A glow on BG2 and objects placed by the screen's middle, then objects and a
 second song at the target.
 """
 from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num
 
 FIRST = 2
 SEQUENCES, LOADED = 0x083965D0, 5       # loader sequences, entries of each
 GLOW, GLOW_MAP = 0x088F4674, 0x08396514  # u8 wide, high, x, y; (-, u32 entry)
-CENTRE = 120, 96                        # where the first objects are placed
-GLOW_AT = 120, 64
 CASTS, CAST_COUNTS = 0x083967C0, 0x083967D8     # object entries, u8 how many
 HITS, HIT_COUNTS = 0x083967CC, 0x083967DB       # the same at the target
 BLENDS = 0x083967E4
@@ -21,6 +20,12 @@ BG2_ROW = 6
 
 
 class Cure(Spell):
+    # where the first objects and the glow are placed
+    CENTRE = (Num(0x080E3CFA, what='first objects, screen x'),
+              Num(0x080E3CFC, what='first objects, screen y'))
+    GLOW_AT = (Num(0x080E3CD6, what='glow, screen x'),
+               Num(0x080E3CCC, what='glow, screen y'))
+
     def __init__(self, rom, animation=FIRST, x=120, y=96, palette=None):
         if not FIRST <= animation < FIRST + 3:
             raise ValueError('animation %d is not of this routine' % animation)
@@ -62,7 +67,7 @@ class Cure(Spell):
     def frames(self):
         glow, ax, ay = self._glow()
         lasts = _at(self.rom, '<B', LASTS + self.v)[0]
-        cast = self.objects(self._entries(CASTS, CAST_COUNTS), CENTRE)
+        cast = self.objects(self._entries(CASTS, CAST_COUNTS), self.CENTRE)
         hit = self.objects(self._entries(HITS, HIT_COUNTS),
                            begin=self._target_at())
         scripts = self.scripts([(SCRIPT, self._byte(DELAYS))])
@@ -81,7 +86,7 @@ class Cure(Spell):
             f.flash = flash
             if 1 <= t <= lasts:
                 f.bg_map = glow
-                f.scroll = (ax - GLOW_AT[0]) & 511, (ay - GLOW_AT[1]) & 511
+                f.scroll = (ax - self.GLOW_AT[0]) & 511, (ay - self.GLOW_AT[1]) & 511
             f.objects = cast.get(t, []) + hit.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)

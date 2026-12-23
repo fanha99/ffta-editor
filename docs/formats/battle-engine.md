@@ -159,19 +159,20 @@ keeps its size and depth; a block that compresses longer moves to free space
 (booted: Fire with other tiles). The tile dump is greys: which palette row a
 block is drawn with is decided by code.
 
-`numbers.tsv` holds numbers of the routines' own instructions (particle and
-song counts, waits, lifts): the address of a `movs` or `subs` immediate, its
-value, the animations that run it. `spells.py apply` writes an edited one back
-into the instruction, and the players read it from the image, so a build and
-the player agree (booted: a count, a script delay, a lift and a countdown of
-animations 90 and 252). A larger count than the shipped one is refused (the tables
-follow each other). A player declares a number as `Num(address, ...)`, a
-number held by several instructions naming all of them. Still constants in the
-Python, no instruction found or only measured: the frames some waits are off by
-(plain.py's pose waits but 180's, `SETUP`), Stop's greying, Sleep's last cell,
-the casting pose's hold, the Gadgeteer's tick ends, and the literals of the
-casting effect, Cure, Dispel, Mog Guard, Esuna's and Auto-Life's script delays
-and Confushot's palette rows.
+`numbers.tsv` holds numbers of the routines (particle and song counts, waits,
+lifts, poses, positions, palette script delays): the address of a `movs` or
+`subs` immediate, or of data of the routine (Confushot's rows at `0x08149E38`,
+the Gadgeteer's tick at `0x08149E56`, Stop's casting word at `0x0811E9A4`), its
+value, the animations that run it. `spells.py apply` writes an edited one back,
+and the players read it from the image, so a build and the player agree (booted:
+a count, a script delay, a lift and a countdown of animations 90 and 252; the
+pose, position, script delay and data ones are read back only). A larger count
+than the shipped one is refused (the tables follow each other). A player
+declares a number as `Num(address, ...)`.
+
+`player.tsv` holds the numbers with no known place in the ROM (the captured
+caster, frames a task takes to start, waits only measured): `Own(name, value,
+what)`, read by the players, ignored by a build.
 
 ### Playing spells (ours)
 

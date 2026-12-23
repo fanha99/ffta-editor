@@ -10,9 +10,9 @@ from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x083986C0
 SECOND = 0x083986CC, 2                  # the child's objects
-CLOCK = 97, 10                          # the clock's colours
+# the script that greys the clock: its colours, a wait, the fade
+GREY = 0x08949224
 TURNS = 0x08949268, 0x0894923C          # each half of them turns
-GREY = 40, 80                           # frames before and of the fade
 
 
 class Stop(Esuna):
@@ -67,8 +67,8 @@ class Stop(Esuna):
         """The clock's two halves turn while the whole of it fades to grey.
         A turn carries each colour's share of the fade along with it."""
         out = super()._scripts()
-        first, count = CLOCK
-        wait, frames = GREY
+        first, count, _, commands = self._commands(GREY)
+        wait, frames = commands[0][2], commands[1][2]
         turns = [self._turns(s) for s in TURNS]
         buffer = [_channels(c) for c in self.bg_base[first:first + count]]
         ramps = None
