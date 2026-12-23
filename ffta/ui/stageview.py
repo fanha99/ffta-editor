@@ -547,7 +547,7 @@ class View:
         if not 0 <= k < show.length:
             return screen
         if self.cast[0] != stage.show or self.cast[1] != shade:
-            px, py = stage.spot(units[0])
+            px, py = stage.spot(units[0]) if units else (cx, cy)
             made = show.player((px - cx + SIZE // 2) % SIZE - SIZE // 2,
                                (py - cy + SIZE // 2) % SIZE - SIZE // 2,
                                self.map_colours(stage, shade))
@@ -798,7 +798,9 @@ class View:
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)
         if eva is None:
-            screen = faded(screen, *stage.darkness())
+            if not (stage.show and getattr(stage.show[1], 'own_light',
+                                           False)):
+                screen = faded(screen, *stage.darkness())
         else:
             stagefx.card(screen, stage, eva)
         return stagebox.paint(screen, stage)

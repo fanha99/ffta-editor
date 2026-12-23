@@ -287,3 +287,52 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
   booted: every `rom` row but `swipe.speed`. To boot one, poke its `clip` into
   event 25 at position 0x46 (before the first box; later the box timing drifts)
   and compare `scene_shot` frames at offsets of a few frames.
+
+## clip 51 (work/clip51)
+
+- [x] the book (k 0..445): `grimoirebook.py`, show `grimoirefx.py`, layers put
+  together in `ppu.py`; files `scene/effects/grimoire_book/`. mGBA, every frame
+  0..445 within 0.3% of pixels (event 2 with `19800c` poked at 0x001A).
+- [x] window shapes (k 445..683): `grimoireshapes.py`, `grimoirewindow.py`; every
+  frame 0..611 within 0.3%. 612..682 the paper flickers 1..2 frames early or
+  late (the game drops frames there while the pages unpack).
+- [ ] pages (k 683..2699; ours shows the paper only). Then: edit test for
+  Model, ModelSteps, Grid8 in `tests/effects_test.py`; `stage --boot` case;
+  scripts.md / code-map / status.md. New module `grimoirepages.py` with `Part`,
+  `NAME`, `PARTS`, added to `grimoirefx._PARTS` and `effectfiles.MODULES`.
+  Read so far (`081204A8`, `0811F95C`, `0811FFD8`, `0811FD74`, `08120398`, all
+  have C):
+  - loader `083A7498`: entries 1..7 tiles (7 is 1-bit, value 1), 8 the BG1 map
+    (`083A7490`: base 285, row 6), colours `083A7450`. OBJ window on, its bits
+    0x2F (no objects).
+  - 5 pages, start k 683, 1083, 1483, 1883, 2284 (about 400 each). Page task F
+    (`0811F95C`): BG1 (additive, BLDCNT 3F42 16 16) with scripts `0894D17C`,
+    then BG2 = map sprite `088F3D90` frame i-1 (tile 0x19C, row 8; 6 cells),
+    4bpp tiles `083A7798[i]` (size u16 `083A77AC`) to VRAM 0, map
+    `083A77B8[i]` of `083A77CC+4*i` (cols, rows) u8, 0x3FF = 0, BG0; scripts
+    `0894D18C`, `083A7770[i]`, `083A7784[i]`, `0894D3B0`; blend `083A775C[i]`;
+    affine object `0850903C` seq i at 120,80 tile 0x37F row 7, scale
+    `083A77E0` (84 s16); ends 20 frames after blend and scripts.
+  - colours at F's pending: line 0 of block `083A7A20[i]` to obj row 6; bg row 6
+    cleared and obj row 7 white at F's start.
+  - then G (`0811FFD8`, seen F+131..134): BG0 size `083A7950[i]` (table 0,
+    0x4000, 0x8000), scroll `083A7928[i]` to `083A793C[i]` over 260 (hofs =
+    -value), BLDCNT 3E41 eva 0, evb 16..6 (60), 6..12 (20) , 12..16 (20 from
+    timer 240). Wipe `0811FD74` (window 0 hides BG0, 80 frames, ragged
+    `083A7888` u8 160, slant s16 `083A7960`, direction `083A7955`) at G's
+    start revealing, again hiding at timer 260 - `083A795A[i]`.
+  - 4 x `08120398`: after `083A7A0C[i][k]` + 80 frames, object `08509094` seq
+    a at (x+64, y) tile 397 and obj-window object `0850939C` seq b+1 tile 310,
+    row 6, priority 1; records `083A796C[i][k]` {u8 a, u8 b, s16 x, s16 y,
+    u16}. The first stays until the next page's pending.
+  - after page 5: blend `0894DF44` (to white), `088F3D90` frame 5 on BG2.
+- Capture: poke `001A:19800c` (straight to `clip_open`; `19810c` is the `clip`
+  alone, sky kept).
+- Compare: capture rgb, IO, PRAM, OAM, VRAM of every frame (the offsets are
+  in `research/fire_capture.py`); `grimoirefx.of(data, 51).player()[0]
+  .compose(k, sky)`, sky the game's frame k=20. Ours k = game frame - 116.
+- ROM areas the clip reads so far: `083A7374..083A73F8`, `083A7504..083A7760`,
+  `088F3A38..088F3D90`, `085087D8`, `085088B4`, `088F66E0`, `088F68CC`,
+  `0894CF90`, `0894CFBC`, `0894D018`, `0894DED0..0894DEE8` (colours and tiles
+  are in `spells/`). No new no-C routine beyond `080DAAC4` (turned square),
+  `0811F5E0`, `080D4A28` (read in assembly).

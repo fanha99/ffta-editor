@@ -1678,7 +1678,7 @@ class Stage:
         """An effect played from its files (ffta.scene.shows)."""
         show = shows.of(self.data, n)
         units = show and [self.find(i) or self._actor(i) for i in show.actors]
-        if not units or not units[0]:
+        if units is None or show.actors and not units[0]:
             return
         units = [u for u in units if u]
         if hasattr(show, 'start'):      # its times hang on the scene
