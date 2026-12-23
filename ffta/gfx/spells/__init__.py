@@ -36,6 +36,7 @@ mogguard  Mog Guard, Mog Shield
 dispel    Dispel, Holy Sign
 sensor    Sensor, Blitz, Mog Peek, Take Aim
 greased   Greased Bolt, Faster
+ultima    the Ultima attacks
 plain     skills of particle objects, palette scripts and songs only
 casting   the casting effect before a spell (no animation id; `before`)
 
@@ -76,6 +77,9 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
           **{a: ('greased', 'Greased') for a in (83, 175)},
+          **{a: ('ultima', 'Ultima') for a in (23, 116, 136, 159, 183, 315)},
+          15: ('shatter', 'Break'),
+          **{a: ('guard', 'Guard') for a in (37, 97)},
           **{a: ('plain', 'Plain')
              for a in (79, 82, 109, 151, 172, 176, 180, 225, 226, 230,
                        253, 257, 261, 280, 285)}}

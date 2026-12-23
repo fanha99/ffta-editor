@@ -76,7 +76,11 @@ def windows(animation, rom, frames, out):
     def io(n, at):
         return struct.unpack_from('<H', frames[n]['io'], at)[0]
 
-    start = next(n for n in sorted(frames) if io(n, 0) & 0x6C00 == 0x6C00) - 1
+    on_at = next(n for n in sorted(frames) if io(n, 0) & 0x6C00 == 0x6C00)
+    # ours may have frames before the windows come on
+    lead = next(t for t, f in enumerate(effect(rom, animation).frames())
+                if f.windows)
+    start = on_at - (lead or 1)
     palette = struct.unpack_from('<512H', frames[start - 1]['pram'])
     spell = effect(rom, animation, palette=list(palette[:256]))
     mine = spell.frames()
@@ -86,10 +90,13 @@ def windows(animation, rom, frames, out):
                 for at, size in spell.loaded)
     # the units beside the target keep moving: a pixel may be over any pose
     # seen before the cast or after it
-    poses = [n for n in sorted(frames) if n == start - 1
+    poses = [n for n in sorted(frames) if n in (start - 1, on_at - 1)
              or start + len(mine) + 8 <= n < start + len(mine) + 80]
     under = list({frames[n]['rgb']: screen(frames[n]['rgb'])
                   for n in poses}.values())
+    step = 1
+    if len(mine) > 120:             # pixels of a long one are sampled
+        step, under = 5, under[:4]
     wrong, total, rows = [], 0, []
     for t, f in enumerate(mine):
         g = frames[start + t]
@@ -104,12 +111,17 @@ def windows(animation, rom, frames, out):
             == seen_objects(f.objects),
             'palette': not t or list(pal[97:128]) == f.bg_palette[97:128],
             'BG3, BG2 on': not f.windows or on[0] and on[1] >= (len(f.windows) > 1),
+            'scroll': all(len(w) < 3 or (io(start + t, 0x18),
+                                        io(start + t, 0x1A)) == w[2]
+                          for w in f.windows),
             'blend': not f.windows or (io(start + t, 0x50),
                                        io(start + t, 0x52)) == f.blend}
         for name, ok in checks.items():
             if not ok:
                 bad.setdefault(name, []).append(t)
-        inside = set().union(*(pixels for _, pixels in f.windows))
+        inside = set().union(*(w[1] for w in f.windows))
+        if t % step and t % 8 != 2:
+            continue
         drawn = [spell.compose(f, b) for b in under]
         game = screen(g['rgb'])
         count = sum(all(any(game[p // 240][p % 240][k] >> 3 != d[3 * p + k] >> 3

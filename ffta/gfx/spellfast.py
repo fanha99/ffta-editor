@@ -86,10 +86,11 @@ class Painter:
         layers = []
         if frame.frost and mask.any():
             layers.append((frame.frost, (0, 0), mask, 1))
-        for entries, inside in frame.windows:
+        for entries, inside, *scroll in frame.windows:
             window = np.zeros(160 * 240, bool)
             window[list(inside)] = True
-            layers.append((entries, (0, 0), window, 1))
+            layers.append((entries, scroll[0] if scroll else (0, 0), window,
+                           1))
         if frame.bg_map:
             layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
@@ -112,4 +113,7 @@ class Painter:
                                  + _CHANNELS[below] * evb) >> 4)
             if inside is not None:
                 under[sel], has[sel] = top, True
+        if frame.bright:
+            channels = _CHANNELS[screen]
+            screen = _join(channels + ((31 - channels) * frame.bright >> 4))
         return _RGB[screen].tobytes()

@@ -20,7 +20,7 @@ from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
-from ffta.gfx.spells import casting
+from ffta.gfx.spells import casting, scene
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
@@ -81,6 +81,13 @@ def exported(rom):
                 for k in casting.KINDS))
     t.check('all %d animations play the same from engine/play'
             % len(players.PLAYABLE), not wrong, wrong)
+    def of_scene(source, clip):
+        played = scene.effect(source, clip)
+        return (played.sounds(),
+                [played.compose(f, ground) for f in played.frames()])
+
+    t.check('the effects of scenes play the same from engine/play',
+            all(of_scene(rom, c) == of_scene(image, c) for c in scene.CLIPS))
     try:
         from ffta.gfx.spellfast import Painter
     except ImportError:
@@ -239,6 +246,9 @@ def playing(rom):
                     253: 91, 257: 96})                      # plain
     lengths.update({79: 148, 82: 80, 109: 104, 172: 154, 176: 147, 261: 124,
                     280: 154, 285: 89})                     # plain
+    lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))  # Ultima
+    lengths[15] = 145                                       # Break
+    lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
