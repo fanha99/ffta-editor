@@ -159,6 +159,13 @@ keeps its size and depth; a block that compresses longer moves to free space
 (booted: Fire with other tiles). The tile dump is greys: which palette row a
 block is drawn with is decided by code.
 
+`numbers.tsv` holds numbers of the routines' own instructions (particle and
+song counts, waits, lifts): the address of a `movs` or `subs` immediate, its
+value, the animations that run it. `spells.py apply` writes an edited one back
+into the instruction, and the players read it from the image, so a build and
+the player agree (booted: a count, a script delay, a lift and a countdown of
+animations 90 and 252). So far only the routines of `timed.py` and `plain.py`.
+
 ### Playing spells (ours)
 
 | File in `ffta/gfx/spells/` | Animations | Routine, per-target child |
