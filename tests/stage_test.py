@@ -223,6 +223,18 @@ def main():
     t.check('a walk moves the actor and takes 32 frames a tile',
             s.actors[2].tile == (5, 4) and s.frame == 1 + 65, s.frame)
 
+    def walked(*before):
+        s = scene(rom, 'place 2 3/4 1 0/2 0', *before, 'path_line 3/4 5/4 0',
+                  'path_walk 2 16 0', 'set_flag 9 1', 'end')
+        return ran(s, 'set_flag')[0] - ran(s, 'path_walk')[0]
+
+    on, off = walked(), walked('move_by 2 -16 0 0')
+    t.check('a path sets off from where the unit stands',
+            off - on == 16, (on, off))
+    t.check('its climb is the game\'s spline',
+            [stage.arc(16, 32, p) for p in (0, 8, 16, 24, 31)]
+            == [16, 24, 32, 36, 39])
+
     def marching(s):
         return sorted(a.side >> 12 for a in [*s.actors.values(), *s.extras]
                       if a.pose and a.pose.kind == 'loop')

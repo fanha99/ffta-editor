@@ -195,8 +195,12 @@ Poses and paths:
   `path_walk a b c`: slot `b & 15`, speed `b >> 4 & 7`, `c` backwards.
   `path_walk_range a b c`: slots `b & 15` to `b >> 4` in turn, speed `c`.
   `path_move a p 0 m`: ROM path `p`, speed `m & 15`, `m >> 4` backwards.
-- A path takes about 31 frames a tile at speed 1: wait
-  ceil(31 x tiles / speed) + 3.
+- A path (`0x0809B88C`) sets off from where the unit stands, along the axis of
+  each step, to the next tile's middle: about 31 frames a tile at speed 1, wait
+  ceil((distance - tiles) / speed) + 3 (distance in 1/32 tiles). A step between
+  heights follows the natural spline through (0, z0), (half a tile, the higher
+  end), (a tile, z1 + 8) and lands on z1. A climb of two levels or more waits 8
+  frames before and after, such a drop 8 before (`path.crouch`).
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).

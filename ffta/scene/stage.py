@@ -278,6 +278,21 @@ LIVELY_JOBS = {0x31, 0x32, 0x45, 0x46, 0x47}
 SIDES, OTHER_SIDE = (0, 0x8000, 0x2000), 0x1000
 
 
+def arc(z0, z1, p):
+    """The height `p` subunits into a step from height `z0` to `z1`
+    (func_0809B218): the natural cubic spline through z0, the higher of the
+    two half way, and half a level over z1."""
+    mid, end = max(z0, z1), z1 + 8
+    half = SUB // 2
+    d1, d2 = (mid - z0) / half, (end - mid) / half
+    m = 6 * (d2 - d1) / (4 * half)          # the curve at the middle knot
+    if p <= half:
+        a, t, slope = z0, p, d1 - m * half / 6
+    else:
+        a, t, slope = end, SUB - p, -(d2 + m * half / 6)
+    return math.floor(a + slope * t + m * t ** 3 / (6 * half))
+
+
 def between(start, end, k, n):
     """Where the game's line from `start` to `end` in `n` steps is after `k`
     of them (func_080076A0, func_080076F4)."""
@@ -1213,26 +1228,56 @@ class Stage:
         self.paths[a[2]] = self.data.path(_u16(a, 0))
 
     def _follow(self, script, name, actor, tiles, speed):
-        """Walk an actor along `tiles` at `speed` subunits a frame."""
+        """Walk an actor along `tiles` at `speed` subunits a frame
+        (func_0809B88C).  It sets off from where the actor stands, along the
+        axis of each step, towards the next tile; a step between heights goes
+        through an arc, and a climb or drop of two levels or more has a crouch
+        before it, a climb one after it too."""
         if len(tiles) < 2:
             return self._job(script, name)
-        actor.x, actor.y = tiles[0][0] * SUB, tiles[0][1] * SUB
-        actor.pose = None
-        # measured: a tile in 31 frames at speed 1, in 15.5 at speed 2
-        frames = math.ceil((SUB - 1) * (len(tiles) - 1) / max(speed, 1))
-        track, steps = [], len(tiles) - 1
+        speed = max(speed, 1)
+        x, y, legs = actor.x, actor.y, []
+        for (ax, ay), (bx, by) in zip(tiles, tiles[1:]):
+            to = (bx * SUB if bx != ax else x, by * SUB if by != ay else y)
+            legs.append((((x, y), to), abs(to[0] - x) + abs(to[1] - y),
+                         (bx - ax, by - ay),
+                         self._ground(ax, ay), self._ground(bx, by)))
+            x, y = to
+        far = sum(leg[1] for leg in legs)
+        # a tile takes 31 frames at speed 1: the frame that ends a step
+        # begins the next one
+        frames = max(1, math.ceil((far - len(legs)) / speed))
+        track, facing = [], actor.facing
+
+        def rest(leg, end):
+            """The crouch at an end of a jump of two levels or more."""
+            (a, b), _, _, z0, z1 = legs[leg][0], *legs[leg][1:]
+            if abs(z1 - z0) > 16 and (not end or z1 > z0):
+                x, y = b if end else a
+                track.extend([(x, y, facing, z1 if end else z0, None)]
+                             * self.n.path_crouch)
+
+        at, done = 0, 0
         for k in range(1, frames + 1):
-            i, part = divmod(min(k * steps, steps * frames - 1), frames)
-            if k == frames:
-                i, part = steps - 1, frames
-            (ax, ay), (bx, by) = tiles[i], tiles[i + 1]
-            actor.facing = heading(bx - ax, by - ay, actor.facing)
-            track.append((between(ax * SUB, bx * SUB, part, frames),
-                          between(ay * SUB, by * SUB, part, frames),
-                          actor.facing, None, None))
-        actor.z = None
+            s = far if k == frames else k * far // frames
+            if k == 1:
+                facing = heading(*legs[0][2], facing)
+                rest(0, False)
+            while at < len(legs) - 1 and s - done >= legs[at][1]:
+                rest(at, True)
+                done, at = done + legs[at][1], at + 1
+                facing = heading(*legs[at][2], facing)
+                rest(at, False)
+            ((ax, ay), (bx, by)), d, _, z0, z1 = legs[at]
+            p = min(s - done, d)
+            z = arc(z0, z1, p) if z0 != z1 and p < SUB else z1
+            track.append((between(ax, bx, p, d), between(ay, by, p, d),
+                          facing, z, None))
+        rest(at, True)
+        track[-1] = track[-1][:3] + (None, None)
+        actor.pose, actor.z = None, None
         self._go(actor, track, paced=True)
-        return JOB, frames + self.n.path_lag
+        return JOB, len(track) + self.n.path_lag
 
     def _op_path_walk(self, script, a):
         tiles = self.paths.get(a[1] & 15, [])
