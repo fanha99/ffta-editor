@@ -170,6 +170,9 @@
     are not drawn). Measured: `unitfx.LEAD`. 29's strike animation (21) is that
     of the sword of the one unit that uses it; the choice by weapon is not
     ported.
+- Since the box fix, scenes with boxes of several pages run longer and nearer
+  the game (event 25 by 80..200 frames): `stage_test.py --boot` frame numbers
+  moved. `--boot` 95 ok, `stage` 65, `review` 35 after item 22.
 
 ## Next
 
