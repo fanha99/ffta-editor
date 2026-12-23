@@ -685,11 +685,24 @@ Numbers of the map's code, in `world/rules.tsv` (written back):
 | frames of an icon dropping in, shaking, shaking when picked (less one) | `0x08032C5C`, `0x08032D2A`, `0x08034158` | `movs r1, #n` |
 | story flag of the menu's Clan and Link rows | `0x08043E84`, `0x08043E88` | literal |
 | story flag of the card keeper (a multiple of 8) | `0x0803CE5C` | `movs r0, #n; lsls #3` |
+| x of the L and R buttons | `0x08031E56` `0x0804C294`; `0x08031E7C` `0x0804C24E` | `movs` |
+| y of both buttons (even; the slide steps by 2) | `0x08031E3C`; `cmp #y-1` `0x08034E0E` `0x0804C268` | `movs`, `cmp` |
+| x of the month name, of the day | `0x0804C2BA`, `0x0804C2DA` | `movs` |
+| camera band of a walk, top and bottom | `0x08038B90`, `0x08038B92` | `movs` |
+| the place's icon, x; y | `0x0803B258` `0x0803B9FA` `0x0803C1C2` `0x0803BF0E`; `0x0803B25A` (y-1) `0x0803B9FC` `0x0803C1C4` `0x0803BF10` | `movs` |
+| blend of island and parchment (0..16) | `0x08030F5A`, `0x08030F62` | `movs` |
+| tile x, y of the land save bit 0, bit 1 opens | `0x08038B08` `0x08038B0A`, `0x08038B34` `0x08038B36` | `movs` |
+| slot closed until save bit 0, bit 1 | `0x0803636C` `0x080363D8` `0x0803650C`, `0x08036380` `0x080363EA` `0x08036508` | `cmp` |
+| word of each line of a town's menu | `0x0803CDDC` `0x0803CE0C` `0x0803CE40` `0x0803CE7E` `0x0803CEB6` `0x0803CFF2` | `ldr [rX, #4*word]` |
 
-`world/screen.tsv` holds the numbers only the drawer reads (window places,
-palette rows, facility words and icons, panel and button places, the hand's
-timing, the walk's camera band): the game's own are instructions spread over
-its code, and a build ignores the file.
+Booted after an edit (mGBA against the drawer): buttons, month, day, blend,
+both patches, the icon's place, the pub's word.  Read back only: camera band
+(walked the same in both), closed slots, the other five words.
+
+`world/screen.tsv` holds the numbers only the drawer reads, and a build
+ignores it: window places (text, icons and hand are placed apart from the
+frame), the two panels (contents and slide placed apart), facility icons and
+palette rows (not mapped), the Area List's rows, the hand's timing (mGBA).
 
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.

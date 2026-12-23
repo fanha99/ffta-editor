@@ -238,6 +238,30 @@ def main(argv):
     cell(path, ('card_keeper_flag',), 'value', lambda v: '9')
     t.check('a card keeper flag that is no multiple of 8 is refused',
             refused(rom, d))
+    d, path = fresh(work, 'table_rules_code', 'rules.tsv')
+    for key, value in (('buttons_y', '40'), ('button_law_x', '20'),
+                       ('place_icon_y', '50'), ('locked_slot_bit1', '27'),
+                       ('pub_word', '3')):
+        cell(path, (key,), 'value', lambda v, value=value: value)
+    image = build(rom, d)
+    half = lambda a: w.u16(image, a)
+    t.check('a number held by several instructions changes all of them',
+            [half(a) for a in (0x08031E3C, 0x08034E0E, 0x0804C268)]
+            == [0x2328, 0x2827, 0x2827]
+            and [half(a) for a in (0x08031E56, 0x0804C294)]
+            == [0x2314, 0x2214]
+            and [half(a) for a in (0x0803B25A, 0x0803B9FC)]
+            == [0x2131, 0x2132]
+            and [half(a) for a in (0x08036380, 0x080363EA, 0x08036508)]
+            == [0x2A1B, 0x2B1B, 0x2C1B]
+            and half(0x0803CDDC) == 0x68C0
+            and len({a & ~1 for a in diff(rom, image)}) == 13,
+            '%s' % sorted(hex(a) for a in diff(rom, image)))
+    for key, bad in (('buttons_y', '25'), ('blend_island', '17'),
+                     ('camera_top', '120'), ('pub_word', '40')):
+        d, path = fresh(work, 'table_rules_bad', 'rules.tsv')
+        cell(path, (key,), 'value', lambda v: bad)
+        t.check('%s = %s is refused' % (key, bad), refused(rom, d))
     d, path = fresh(work, 'table_lawmaps', 'lawmaps.tsv')
     cell(path, ('left', '0', '1'), 'tiles', lambda v: '5019' + v[4:])
     image = build(rom, d)

@@ -259,8 +259,9 @@ class World:
                                              ticks.get('cursor', 0)),
                 cx, (cy - scroll) & 255, base('feathers'))
         if state.get('panels', True):
-            add(front, 'month', 0, *self.screen['month_at'])      # 0804C044
-            add(front, 'day', 0, *self.screen['day_at'])
+            y = self.screen['date_at'][1] * 8 + 1                 # 0804C044
+            add(front, 'month', 0, self.rules['month_x'], y)
+            add(front, 'day', 0, self.rules['day_x'], y)
 
         under = self.slot_under(cx, cy) if shown else 0
         for location, (slot, _) in sorted(state['places'].items()):
@@ -278,7 +279,8 @@ class World:
                 back.append((banner[1], x, min(y, 144), 0, 3, 0))
 
         # 24 when out; they slide up and off while the party walks
-        law_x, info_x, out_y = self.screen['buttons_at']
+        law_x, info_x, out_y = (self.rules[k] for k in
+                                ('button_law_x', 'button_info_x', 'buttons_y'))
         law, info = state.get('buttons', (out_y, out_y))
         add(back, 'buttons', 0, law_x, law, base('button_law'))
         add(back, 'buttons', 0, info_x, info, base('button_info'))
@@ -313,7 +315,8 @@ class World:
             location = menu['place']
             add(front, 'location_icons', self.step(
                 'location_icons', self.kinds[location] + 25, 0, False),
-                *self.screen['place_icon_at'], base('location_icons'))
+                self.rules['place_icon_x'], self.rules['place_icon_y'],
+                base('location_icons'))
         return front + back, banner
 
     def backgrounds(self, state):
@@ -321,9 +324,8 @@ class World:
         under = self.png('screens', 'worldmap', 'background.png')
         over = [bytearray(r) for r in
                 self.png('screens', 'worldmap', 'island.png')]
-        for bit, name, (x, y) in (
-                (1, 'patch_slot9', self.screen['patch_slot9_at']),
-                (2, 'patch_slot28', self.screen['patch_slot28_at'])):
+        for bit, name in ((1, 'patch_slot9'), (2, 'patch_slot28')):
+            x, y = (self.rules['patch_bit%d_%s' % (bit - 1, a)] for a in 'xy')
             if state.get('open', 0) & bit:
                 patch = self.png('screens', 'worldmap', name + '.png')
                 for j, row in enumerate(patch):
@@ -364,7 +366,7 @@ class World:
 
     def draw(self, state):
         """The screen as 160 rows of 240 BGR555 colours."""
-        blend = self.screen['blend']
+        blend = self.rules['blend_island'], self.rules['blend_parchment']
         menu = None
         if state.get('menu'):
             # a window is up: no cursor, no banner, the buttons slid off
@@ -372,8 +374,8 @@ class World:
             kind = state['menu']['kind']
             state = worldmenu.point(self, dict(
                 state, cursor_shown=False, panels=kind != 'law',
-                buttons={'info': (0, self.screen['buttons_at'][2]),
-                         'law': (self.screen['buttons_at'][2], 0)}.get(
+                buttons={'info': (0, self.rules['buttons_y']),
+                         'law': (self.rules['buttons_y'], 0)}.get(
                              kind, (0, 0))))
             menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
@@ -414,7 +416,7 @@ class World:
                     if (x, y) in pointer:
                         row.append(obj_colours[pointer[x, y]])
                         continue
-                    if (x, y) in front:
+                    if (x, y) in front and not (o and o[0] == 0):
                         row.append(bg[front[x, y]])
                         continue
                     if (x, y) in fill and not (o and o[0] <= 1):

@@ -110,37 +110,78 @@ FLAG_RULES = [          # literals: the story flag an item of the menu needs
     ('clan_menu_flag', 0x08043E84, 'story flag the Clan row waits for'),
     ('link_menu_flag', 0x08043E88, 'story flag the Link row waits for')]
 CARD_RULE = 0x0803CE5C  # movs r0, #n; lsls r0, r0, #3: the card keeper's flag
-# numbers only the drawer reads (screen.tsv): a build ignores them
+# one number held by one or more instructions: name, lowest, highest, what,
+# then (address, opcode byte, amount the instruction adds to the number)
+CODE_RULES = [
+    ('button_law_x', 0, 240, 'screen x of the L button',
+     [(0x08031E56, 0x23, 0), (0x0804C294, 0x22, 0)]),
+    ('button_info_x', 0, 240, 'screen x of the R button',
+     [(0x08031E7C, 0x23, 0), (0x0804C24E, 0x22, 0)]),
+    ('buttons_y', 2, 126, 'screen y of both buttons when out (even)',
+     [(0x08031E3C, 0x23, 0), (0x08034E0E, 0x28, -1),
+      (0x0804C268, 0x28, -1)]),
+    ('month_x', 0, 255, 'screen x of the month name',
+     [(0x0804C2BA, 0x21, 0)]),
+    ('day_x', 0, 255, 'screen x of the day number', [(0x0804C2DA, 0x21, 0)]),
+    ('camera_top', 0, 159, 'highest line of the party on a walk',
+     [(0x08038B90, 0x20, 0)]),
+    ('camera_bottom', 0, 159, 'lowest line of the party on a walk',
+     [(0x08038B92, 0x26, 0)]),
+    ('place_icon_x', 0, 255, "x of the place's icon beside its name",
+     [(a, 0x20, 0) for a in (0x0803B258, 0x0803B9FA, 0x0803C1C2,
+                             0x0803BF0E)]),
+    ('place_icon_y', 1, 255, "y of the place's icon beside its name",
+     [(0x0803B25A, 0x21, -1), (0x0803B9FC, 0x21, 0), (0x0803C1C4, 0x21, 0),
+      (0x0803BF10, 0x21, 0)]),
+    ('blend_island', 0, 16, 'blend weight of the island (EVA)',
+     [(0x08030F5A, 0x20, 0)]),
+    ('blend_parchment', 0, 16, 'blend weight of the parchment (EVB)',
+     [(0x08030F62, 0x20, 0)]),
+    ('patch_bit0_x', 0, 28, 'tile x of the land save bit 0 opens',
+     [(0x08038B08, 0x22, 0)]),
+    ('patch_bit0_y', 0, 60, 'tile y of that land', [(0x08038B0A, 0x23, 0)]),
+    ('patch_bit1_x', 0, 29, 'tile x of the land save bit 1 opens',
+     [(0x08038B34, 0x22, 0)]),
+    ('patch_bit1_y', 0, 54, 'tile y of that land', [(0x08038B36, 0x23, 0)]),
+    ('locked_slot_bit0', 1, 30, 'slot closed until save bit 0 is set',
+     [(0x0803636C, 0x2A, 0), (0x080363D8, 0x2B, 0), (0x0803650C, 0x2C, 0)]),
+    ('locked_slot_bit1', 1, 30, 'slot closed until save bit 1 is set',
+     [(0x08036380, 0x2A, 0), (0x080363EA, 0x2B, 0), (0x08036508, 0x2C, 0)])]
+# the word of each line of a town's menu: `ldr rX, [rX, #4 * word]` from the
+# table of word pointers.  name, address, the instruction without the number
+WORD_RULES = [('pub_word', 0x0803CDDC, 0x6800),
+              ('shop_word', 0x0803CE0C, 0x6800),
+              ('prison_word', 0x0803CE40, 0x6800),
+              ('card_keeper_word', 0x0803CE7E, 0x6800),
+              ('monster_bank_word', 0x0803CEB6, 0x6800),
+              ('treasure_word', 0x0803CFF2, 0x6809)]
+# numbers only the drawer reads (screen.tsv): a build ignores them.  Each is
+# held by many instructions that have to move together, or has none found.
+_WINDOW = '; text, icons and hand are placed by other instructions'
 SCREEN = [
-    ('window_foot', '11 3 9 3', 'foot menu: x y width (tiles), title'),
-    ('window_system', '11 3 8 3', 'System menu: x y width, title'),
-    ('window_list', '8 2 14 10', 'Area List: x y width, title'),
-    ('window_info', '4 2 22 18', 'Info of a place: x y width, title'),
-    ('window_town', '4 2 22 3', 'menu of a town: x y width, title'),
-    ('window_law', '2 2 27 0', 'Law: x y width, no title'),
-    ('facility_pub', '2 1', 'town word (words.tsv), icon of icons/set2.png'),
-    ('facility_shop', '3 0', 'town word, icon'),
-    ('facility_prison', '4 2', 'town word, icon'),
-    ('facility_card_keeper', '5 4', 'town word, icon'),
-    ('facility_monster_bank', '6 3', 'town word, icon'),
-    ('facility_treasure', '7 5', 'Treasure Hunt line: word, icon'),
-    ('treasure_icon_row', '1', 'row of the icon colours the chest is in'),
-    ('palette_rows', '12 12 11 13', 'BG rows: frame, text, picked, dot'),
-    ('info_palette_row', '10', 'BG row of the inside of the Info window'),
-    ('list_rows', '6', 'rows the Area List shows'),
+    ('window_foot', '11 3 9 3', 'foot menu: x y width, title' + _WINDOW),
+    ('window_system', '11 3 8 3', 'System menu: x y width, title' + _WINDOW),
+    ('window_list', '8 2 14 10', 'Area List: x y width, title' + _WINDOW),
+    ('window_info', '4 2 22 18', 'Info of a place: x y width, title' + _WINDOW),
+    ('window_town', '4 2 22 3', 'menu of a town: x y width, title' + _WINDOW),
+    ('window_law', '2 2 27 0', 'Law: x y width, no title' + _WINDOW),
+    ('facility_pub', '1', 'icon of icons/set2.png; instruction not found'),
+    ('facility_shop', '0', 'icon; instruction not found'),
+    ('facility_prison', '2', 'icon; instruction not found'),
+    ('facility_card_keeper', '4', 'icon; instruction not found'),
+    ('facility_monster_bank', '3', 'icon; instruction not found'),
+    ('facility_treasure', '5', 'icon of Treasure Hunt; instruction not found'),
+    ('treasure_icon_row', '1', 'colour row of the chest; not found'),
+    ('palette_rows', '12 12 11 13',
+     'BG rows: frame, text, picked, dot; in every window routine'),
+    ('info_palette_row', '10', 'BG row inside the Info window; not mapped'),
+    ('list_rows', '6', 'rows the Area List shows; tested in several places'),
     ('hand_swing', '5 20 6 9 7 6 6 5',
      'the menu hand: tile, frames, ... (timed in mGBA)'),
-    ('blend', '13 8', 'island over parchment: EVA EVB'),
-    ('funds_at', '0 17', 'funds panel: x y in tiles'),
-    ('date_at', '19 18', 'date panel: x y in tiles'),
-    ('buttons_at', '4 212 24', 'L button x, R button x, their y'),
-    ('month_at', '156 145', 'month name: x y'),
-    ('day_at', '224 145', 'day of month: x y'),
-    ('place_icon_at', '38 48', "the place's icon beside its name in Info"),
-    ('patch_slot9_at', '24 8', 'land of save bit 0: x y in tiles'),
-    ('patch_slot28_at', '4 18', 'land of save bit 1: x y in tiles'),
-    ('camera_band', '62 100', 'lines the party is kept between on a walk'),
-    ('locked_spots', '1 9 2 28', 'save bit, the slot it opens, ...'),
+    ('funds_at', '0 17',
+     'funds panel: x y in tiles; contents and slide are placed apart'),
+    ('date_at', '19 18',
+     'date panel: x y in tiles, month and day sit at 8y+1; placed apart'),
 ]
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
@@ -789,6 +830,43 @@ def shifted(addr):
     return Field(read, write)
 
 
+def code_rule(lo, hi, sites, even):
+    """One number that every one of `sites` must hold."""
+    def read(buf):
+        out = set()
+        for addr, opcode, delta in sites:
+            if u16(buf, addr) >> 8 != opcode:
+                raise ValueError('0x%08X is not the expected instruction'
+                                 % addr)
+            out.add((u16(buf, addr) & 0xFF) - delta)
+        if len(out) != 1:
+            raise ValueError('the instructions at %s disagree' % ', '.join(
+                '0x%08X' % a for a, _, _ in sites))
+        return out.pop()
+
+    def write(b, v):
+        _in(v, lo, hi)
+        if even and v % 2:
+            raise ValueError('%d: the slide moves by 2, must be even' % v)
+        for addr, opcode, delta in sites:
+            b.write(addr, struct.pack('<H', opcode << 8 | v + delta))
+    return Field(read, write)
+
+
+def word_rule(addr, base):
+    """The word index in a `ldr rX, [rX, #4 * word]`."""
+    def read(buf):
+        if u16(buf, addr) & ~0x07C0 != base:
+            raise ValueError('0x%08X is not the expected instruction' % addr)
+        return u16(buf, addr) >> 6 & 31
+
+    def write(b, v):
+        if v not in WORD_IDS or v > 31:
+            raise ValueError('%d is not a word of words.tsv below 32' % v)
+        b.write(addr, struct.pack('<H', base | v << 6))
+    return Field(read, write)
+
+
 def rules():
     out = [((name,), what, {'value': rule(addr, 0x21, 1, 0, 254)})
            for name, addr, what in EFFECT_RULES]
@@ -797,6 +875,12 @@ def rules():
     out.append((('card_keeper_flag',),
                 'story flag without which a town has no card keeper',
                 {'value': shifted(CARD_RULE)}))
+    out += [((name,), what, {'value': code_rule(lo, hi, sites,
+                                                name == 'buttons_y')})
+            for name, lo, hi, what, sites in CODE_RULES]
+    out += [((name,), 'word of this line of a town menu',
+             {'value': word_rule(addr, base)})
+            for name, addr, base in WORD_RULES]
     return out
 
 
@@ -977,6 +1061,10 @@ def dump_tables(rom, outdir):
 
 def check_edit(rom, new):
     """Refuse what the game's code could not survive."""
+    band = {name: f['value'] for (name,), _, f in rules()
+            if name.startswith('camera_')}
+    if band['camera_top'].read(new) > band['camera_bottom'].read(new):
+        raise SystemExit('rules.tsv: camera_top is below camera_bottom')
     if at(new, SLOT, SLOT_STRIDE * N) != at(rom, SLOT, SLOT_STRIDE * N):
         links = {}
         for i in range(N):
