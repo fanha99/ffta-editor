@@ -140,7 +140,8 @@ Related spells share a routine, which picks a variant from the id (Fire
 | 0, 1 | raw; compressed (`0x08141890`) |
 | 2 | palettes: {u8 n, -, -, -, ptr n x {ptr block, u8 bank row, u8 BG/OBJ, u8 first row, u8 rows}} |
 | 3 | tiles: ptr {ptr block, u8, u8, u8 VRAM base}; see below |
-| 4, 5 | fill from a tile pattern |
+| 4 | a 32x32 map filled from a tile pattern |
+| 5 | the same for a rotated background: a byte an entry, {ptr pattern, u16 base} |
 
 A palette block is {u8 rows, u8 columns, u16 BGR555...}, uncompressed, copied to
 colours 1.. of a row. `ffta/gfx/spells/assets.py` finds 294 kind-2 entries with 205 blocks
@@ -225,6 +226,10 @@ what)`, read by the players, ignored by a build.
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
+| `speed.py` | 35 Slow, 42 Haste | `0x080E921C`, `0x080E8F3C` |
+| `judge.py` | 14 Judge, 334, 338 Judge Sword | `0x080E5978` |
+| `twister.py` | 273 Twister, 278 Sandstorm | `0x0810973C`, `0x08109664` |
+| `matra.py` | 283 Matra Magic | `0x0810AC28` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
 in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
@@ -417,6 +422,19 @@ compared with the game.
 
 Cure (`cure.py`) has no burst model: a 6x6 block of tiles on BG2, object lists
 around screen point (120, 96) and then at the target, on the same entry format.
+
+- Rotated or scaled BG2 (`0x080D73AC`, `0x080D6E30`): BG mode 1, 256-colour
+  tiles at VRAM `0x0600C000`, a 256x256 map of bytes at `0x06005800`, blank
+  255. Pattern bytes (`0x080D66F0`) are runs as in a text map, each value a
+  byte and runs padded to an even address. The matrix is BgAffineSet's; ours
+  is mGBA's float version (`spell.bg_affine`); the GBA BIOS takes a table and
+  may differ by one in the last place.
+- Matra Magic: BG3 is on inside the object window only. Its two window objects
+  start their steps again until removed (task flag 8, `0x080D61E4`).
+- Twister: BG2's hofs has a sine added per line (`0x080D8E00`: {u8 phase a
+  frame, a line, amplitude, phase}), from the frame after the picture shows.
+- Judge: the picture's script fades from BG palette row 6, which the routine
+  fills white as it starts (`0x080E5A70`).
 
 Open: motion (code), new animations, more tiles per block, the other routines.
 

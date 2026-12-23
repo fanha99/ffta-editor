@@ -43,6 +43,14 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 260 Cureall | `spells/cureall.py` | capture + compare: tiles and every frame same |
 | 65 Toad | `spells/toad.py` | capture + compare: tiles and every frame same; the sprite change not drawn |
 
+| 35, 42 Slow, Haste | `spells/speed.py`; `Frame.affine`, `spell.bg_affine`, `affine_screen` | capture + compare of both: tiles and all 82 frames same, BG2 matrix, byte map and tiles included; `compare.png` of 42 looked at |
+| 283 Matra Magic | `spells/matra.py` | capture + compare: tiles and all 83 frames same (objects, BG3 window, scroll, blend, palettes); `compare.png` looked at |
+| 273, 278 Twister, Sandstorm | `spells/twister.py` | capture + compare of both: tiles and every frame same; the sway compared as the first line's hofs, the other lines by eye in `compare.png` of 273. One target |
+| 14, 334, 338 Judge, Judge Sword | `spells/judge.py` | capture + compare of all three: tiles and all 159 frames same |
+
+Judge's offsets between its parts (BG2 to BG3, flash, bursts) are task steps
+read off the captures, not numbers of the ROM.
+
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
 `0x0894BDF8`; the song is not compared.
@@ -115,20 +123,24 @@ mirroring).
 
 ## In progress / next
 
-Nothing half done. 179 animations are playable; about 160 with a named ability are
+Nothing half done. 187 animations are playable; about 150 with a named ability are
 not (`PLAYABLE` against `assets.abilities_by_animation`). What stops them:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, one task per creature.
 - Steal 168, 263: both units' places; task `0x080FEBDC` (no C).
 - Jump, Life Render (121, 317): child `0x080F9B14` moves the attacker's sprite.
-- Aim legs/arm/armor and others on `0x0800B2A4` engine sprite objects; Judge
-  and Meteor rotate a background; Saint Cross group and sword skills have no C.
+- Aim legs/arm/armor and others on `0x0800B2A4` engine sprite objects; Saint
+  Cross group and sword skills have no C. Meteor (62) and Giga Flare, Explode
+  (21, 312; `0x080E76A4`) rotate a background: `Frame.affine` draws it now.
+- 154..158, 208..214 throw things between two units (`0x080FDB98`,
+  `0x081023E8`); 88, 123 are mostly the target's sprite.
 - 290 (`0x0810B978`): particles and songs are clear from its C (as
   `timed.py`'s 286, two bursts at pose events), but the capture hangs after the
   casting effect with the pose patched to 0x34 or 0x54, so nothing to compare.
-- Next candidates: 35/42 Slow, Haste (affine BG, `0x080D73AC`); 283 Matra Magic
-  (object window on BG3); 210/212/214 (thrown object, task `0x081023E8`, no C).
+- Next candidates: 21/312 (above); 105/131 Air Render, Mog Lance
+  (`0x080F7720`, attacker's pose); 106/327 (`0x080F7B18`); 300/306
+  (`0x0810E8FC`).
 - Single routines not yet read: 84, 118, 140, 155, 169, 170/171, 177, 215,
   228, 229, 251, 252, 262, 264, 267, 279, 324, 335 and groups with their own
   child tasks.
