@@ -26,7 +26,6 @@ import random
 
 from ffta.gamedata import worldmission
 
-LOCKED = ((1, 9), (2, 28))          # open bit, the slot it opens
 PAUSE = 7                           # 6 counted frames and the planning one
 
 
@@ -86,7 +85,8 @@ class Walk:
         self.paths = {int(r['path']): [
             tuple(int(v) for v in p.split(',')) for p in r['points'].split()]
             for r in world.table('paths')}
-        self.locked = {slot for bit, slot in LOCKED
+        spots = world.screen['locked_spots']
+        self.locked = {slot for bit, slot in zip(spots[::2], spots[1::2])
                        if not state.get('open', 0) & bit}
         self.party = Figure(world, state['party'])
         self.markers = [Figure(world, m['slot'], dict(m))
@@ -183,7 +183,7 @@ class Walk:
         self.cursor = self.party.x + 6, self.party.y + 4
         frames, step, target = self.scrolling
         position = self.cursor[1] - self.scroll
-        upper, lower = 62, 100
+        upper, lower = self.world.screen['camera_band']
         if not upper <= position <= lower:
             distance = upper - position if position < upper else position - lower
             sign = -1 if position < upper else 1

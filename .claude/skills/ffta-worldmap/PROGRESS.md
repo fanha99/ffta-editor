@@ -40,6 +40,10 @@
 - The Law window (L): seven days, scrolling, the recommended law of the picked
   day; `lawmaps.tsv` written back; mGBA: every pixel of five states.  Set 0 in
   the editor window.
+- No numbers of the game in the drawer's Python: `rules.tsv` (effect frames,
+  menu and card keeper flags; written back, the Clan row's flag booted, the
+  others read back) and `screen.tsv` (drawer only).  Window places, palette
+  rows and panel places are immediates in the code not yet written.
 - Missions on offer (`worldmission.py`, from `stats/missions.tsv` and
   `battles/entries.tsv`): equal to mGBA's list, in order, in six saves; the
   story mission of a place is named on arrival (not watched).
