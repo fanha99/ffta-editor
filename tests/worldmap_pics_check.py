@@ -262,6 +262,33 @@ def main(argv):
         d, path = fresh(work, 'table_rules_bad', 'rules.tsv')
         cell(path, (key,), 'value', lambda v: bad)
         t.check('%s = %s is refused' % (key, bad), refused(rom, d))
+    d, path = fresh(work, 'table_windows', 'rules.tsv')
+    for key, value in (('foot_x', '6'), ('foot_width', '7'),
+                       ('list_rows', '4'), ('info_width', '21'),
+                       ('date_y', '10')):
+        cell(path, (key,), 'value', lambda v, value=value: value)
+    image = build(rom, d)
+    half = lambda a: w.u16(image, a)
+    t.check('a window moves and resizes through every instruction that '
+            'holds the number',
+            half(0x080434F4) == 0x2306
+            and [half(a) for a in (0x08043504, 0x08043538, 0x0804354E,
+                                   0x08043598, 0x080435FC, 0x08043606)]
+            == [0x2107, 0x2007, 0x2107, 0x2005, 0x2307, 0x2107]
+            and [half(a) for a in (0x0803D33A, 0x0803D3EE, 0x0803D3FC,
+                                   0x0803D434, 0x0803D474, 0x0803D602)]
+            == [0x200B, 0x2903, 0x2004, 0x200B, 0x2108, 0x2C04]
+            and [half(a) for a in (0x0803BC4E, 0x0803BD26, 0x0803D2E6)]
+            == [0x2515, 0x2115, 0x2313]
+            and [half(a) for a in (0x080383F8, 0x08034D68, 0x08034E46)]
+            == [0x210A, 0x280A, 0x200A],
+            '%s' % sorted(hex(a) for a in diff(rom, image)))
+    for key, bad in (('foot_width', '10'), ('info_width', '20'),
+                     ('list_rows', '7'), ('foot_x', '22'),
+                     ('list_y', '15'), ('foot_title', '0')):
+        d, path = fresh(work, 'table_windows_bad', 'rules.tsv')
+        cell(path, (key,), 'value', lambda v: bad)
+        t.check('%s = %s is refused' % (key, bad), refused(rom, d))
     d, path = fresh(work, 'table_lawmaps', 'lawmaps.tsv')
     cell(path, ('left', '0', '1'), 'tiles', lambda v: '5019' + v[4:])
     image = build(rom, d)

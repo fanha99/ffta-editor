@@ -147,6 +147,73 @@ CODE_RULES = [
      [(0x0803636C, 0x2A, 0), (0x080363D8, 0x2B, 0), (0x0803650C, 0x2C, 0)]),
     ('locked_slot_bit1', 1, 30, 'slot closed until save bit 1 is set',
      [(0x08036380, 0x2A, 0), (0x080363EA, 0x2B, 0), (0x08036508, 0x2C, 0)])]
+# the menu windows: place, size and title are the arguments of 0808A268 and
+# what the same routine stores for the frame, the hand and the items
+_X, _Y, _W = 'x of the %s, in tiles', 'y of the %s', 'width of the %s'
+WINDOW_RULES = [
+    # foot menu (08043468)
+    ('foot_x', 0, 26, _X % 'foot menu', [(0x080434F4, 0x23, 0)]),
+    ('foot_y', 0, 5, _Y % 'foot menu',
+     [(0x08043534, 0x21, 0), (0x0804354A, 0x20, 0), (0x08043572, 0x21, 0)]),
+    ('foot_width', 7, 9, _W % 'foot menu',
+     [(0x08043504, 0x21, 0), (0x08043538, 0x20, 0), (0x0804354E, 0x21, 0),
+      (0x08043598, 0x20, -2), (0x080435FC, 0x23, 0), (0x08043606, 0x21, 0)]),
+    ('foot_title', 1, TITLE_COUNT, 'title of the foot menu',
+     [(0x08043624, 0x22, 0)]),
+    ('foot_palette', 0, 15, 'BG row of the frame of the foot menu',
+     [(0x080435EA, 0x25, 0)]),
+    # System menu (0804393C); its x is also its height
+    ('system_y', 0, 9, _Y % 'System menu', [(0x080439C6, 0x25, 0)]),
+    ('system_width', 7, 8, _W % 'System menu',
+     [(0x080439CA, 0x20, 0), (0x08043A1E, 0x20, -2), (0x08043A3A, 0x21, 0),
+      (0x08043A8E, 0x21, 0)]),
+    ('system_title', 1, TITLE_COUNT, 'title of the System menu',
+     [(0x08043AB4, 0x22, 0)]),
+    ('system_palette', 0, 15, 'BG row of the frame of the System menu',
+     [(0x08043A7C, 0x24, 0)]),
+    # Area List (0803D3DC)
+    ('list_x', 0, 16, _X % 'Area List', [(0x0803D426, 0x24, 0)]),
+    ('list_y', 0, 15, _Y % 'Area List', [(0x0803D42A, 0x25, 0)]),
+    ('list_title', 1, TITLE_COUNT, 'title of the Area List',
+     [(0x0803D506, 0x22, 0)]),
+    ('list_rows', 1, 6, 'places the Area List shows at once',
+     [(0x0803D33A, 0x20, 3, 2), (0x0803D3EE, 0x29, -1),
+      (0x0803D3FC, 0x20, 0), (0x0803D434, 0x20, 3, 2),
+      (0x0803D474, 0x21, 0, 2), (0x0803D602, 0x2C, 0)]),
+    # Info of a place (0803BAE8)
+    ('info_x', 0, 22, _X % 'Info window',
+     [(0x0803BC46, 0x20, 0), (0x0803BC56, 0x21, 0), (0x0803BC72, 0x22, 0)]),
+    ('info_y', 0, 6, _Y % 'Info window', [(0x0803BC4A, 0x24, 0)]),
+    ('info_width', 21, 22, _W % 'Info window',   # an item's strip is 20
+     [(0x0803BC4E, 0x25, 0), (0x0803BD26, 0x21, 0), (0x0803D2E6, 0x23, -2)]),
+    ('info_title', 1, TITLE_COUNT, 'title of the Info window',
+     [(0x0803BD44, 0x22, 0), (0x0803BEF4, 0x22, 0)]),
+    ('info_palette', 0, 15, 'BG row of the frame of the Info window',
+     [(0x0803BD0A, 0x23, 0)]),
+    ('info_inner_palette', 0, 15, 'BG row of the inside of the Info window',
+     [(0x0803BD22, 0x21, 0)]),
+    # menu of a town (0803AE80)
+    ('town_x', 0, 22, _X % 'town menu',
+     [(0x0803AFFE, 0x20, 0), (0x0803B010, 0x26, 0)]),
+    ('town_y', 0, 6, _Y % 'town menu', [(0x0803B002, 0x24, 0)]),
+    ('town_width', 21, 22, _W % 'town menu',
+     [(0x0803B006, 0x21, 0), (0x0803B11C, 0x21, 0), (0x0803B226, 0x23, -2)]),
+    ('town_title', 1, TITLE_COUNT, 'title of the town menu',
+     [(0x0803B13A, 0x22, 0)]),
+    ('town_palette', 0, 15, 'BG row of the town menu',
+     [(0x0803B102, 0x24, 0)]),
+    # the two panels (08038324) and their slide (08034C94)
+    ('funds_y', 0, 17, 'tile y of the funds panel',
+     [(0x080383BA, 0x24, 0), (0x08034CB8, 0x28, 0), (0x08034E3E, 0x20, 0)]),
+    ('date_x', 0, 19, 'tile x of the date panel', [(0x080383F4, 0x24, 0)]),
+    ('date_y', 0, 18, 'tile y of the date panel; month and day sit on it',
+     [(0x080383F8, 0x21, 0), (0x08034D68, 0x28, 0), (0x08034E46, 0x20, 0)]),
+    # the picked row: first drawn and after a move, in the loops of these menus
+    ('picked_palette', 0, 15, 'BG row of the picked line of a menu',
+     [(a, 0x22, 0) for a in (
+         0x08040492, 0x0803FBA8, 0x0803FC06,        # foot, System
+         0x08041052, 0x0804072C, 0x0804078A,        # Area List
+         0x080422B8, 0x080424EC, 0x08041328, 0x08041386)])]   # town, Info
 # the word of each line of a town's menu: `ldr rX, [rX, #4 * word]` from the
 # table of word pointers.  name, address, the instruction without the number
 WORD_RULES = [('pub_word', 0x0803CDDC, 0x6800),
@@ -156,15 +223,18 @@ WORD_RULES = [('pub_word', 0x0803CDDC, 0x6800),
               ('monster_bank_word', 0x0803CEB6, 0x6800),
               ('treasure_word', 0x0803CFF2, 0x6809)]
 # numbers only the drawer reads (screen.tsv): a build ignores them.  Each is
-# held by many instructions that have to move together, or has none found.
-_WINDOW = '; text, icons and hand are placed by other instructions'
+# held by an instruction that means something else too, or has none found.
 SCREEN = [
-    ('window_foot', '11 3 9 3', 'foot menu: x y width, title' + _WINDOW),
-    ('window_system', '11 3 8 3', 'System menu: x y width, title' + _WINDOW),
-    ('window_list', '8 2 14 10', 'Area List: x y width, title' + _WINDOW),
-    ('window_info', '4 2 22 18', 'Info of a place: x y width, title' + _WINDOW),
-    ('window_town', '4 2 22 3', 'menu of a town: x y width, title' + _WINDOW),
-    ('window_law', '2 2 27 0', 'Law: x y width, no title' + _WINDOW),
+    ('system_x', '11', 'x of the System menu: the instruction is its height'),
+    ('list_width', '14',
+     'width of the Area List: its instruction is also the frame row'),
+    ('list_palette', '12', 'frame row of the Area List: see list_width'),
+    ('law_at', '2', 'Law window x and y: one instruction, hand stays put'),
+    ('law_width', '27', 'the Law window: as wide as its map pictures'),
+    ('funds_x', '0', 'funds panel: the register also gives other zeros'),
+    ('text_palette', '12',
+     'BG row of titles and text: in the tile numbers of every string'),
+    ('dot_palette', '13', "row of the dots' column; no instruction found"),
     ('facility_pub', '1', 'icon of icons/set2.png; instruction not found'),
     ('facility_shop', '0', 'icon; instruction not found'),
     ('facility_prison', '2', 'icon; instruction not found'),
@@ -172,16 +242,8 @@ SCREEN = [
     ('facility_monster_bank', '3', 'icon; instruction not found'),
     ('facility_treasure', '5', 'icon of Treasure Hunt; instruction not found'),
     ('treasure_icon_row', '1', 'colour row of the chest; not found'),
-    ('palette_rows', '12 12 11 13',
-     'BG rows: frame, text, picked, dot; in every window routine'),
-    ('info_palette_row', '10', 'BG row inside the Info window; not mapped'),
-    ('list_rows', '6', 'rows the Area List shows; tested in several places'),
     ('hand_swing', '5 20 6 9 7 6 6 5',
      'the menu hand: tile, frames, ... (timed in mGBA)'),
-    ('funds_at', '0 17',
-     'funds panel: x y in tiles; contents and slide are placed apart'),
-    ('date_at', '19 18',
-     'date panel: x y in tiles, month and day sit at 8y+1; placed apart'),
 ]
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
@@ -834,22 +896,25 @@ def code_rule(lo, hi, sites, even):
     """One number that every one of `sites` must hold."""
     def read(buf):
         out = set()
-        for addr, opcode, delta in sites:
+        for addr, opcode, delta, *scale in sites:
             if u16(buf, addr) >> 8 != opcode:
                 raise ValueError('0x%08X is not the expected instruction'
                                  % addr)
-            out.add((u16(buf, addr) & 0xFF) - delta)
+            held = (u16(buf, addr) & 0xFF) - delta
+            step = scale[0] if scale else 1
+            out.add(held // step if held % step == 0 else -1 - held)
         if len(out) != 1:
             raise ValueError('the instructions at %s disagree' % ', '.join(
-                '0x%08X' % a for a, _, _ in sites))
+                '0x%08X' % site[0] for site in sites))
         return out.pop()
 
     def write(b, v):
         _in(v, lo, hi)
         if even and v % 2:
             raise ValueError('%d: the slide moves by 2, must be even' % v)
-        for addr, opcode, delta in sites:
-            b.write(addr, struct.pack('<H', opcode << 8 | v + delta))
+        for addr, opcode, delta, *scale in sites:
+            held = v * (scale[0] if scale else 1) + delta
+            b.write(addr, struct.pack('<H', opcode << 8 | held))
     return Field(read, write)
 
 
@@ -877,7 +942,7 @@ def rules():
                 {'value': shifted(CARD_RULE)}))
     out += [((name,), what, {'value': code_rule(lo, hi, sites,
                                                 name == 'buttons_y')})
-            for name, lo, hi, what, sites in CODE_RULES]
+            for name, lo, hi, what, sites in CODE_RULES + WINDOW_RULES]
     out += [((name,), 'word of this line of a town menu',
              {'value': word_rule(addr, base)})
             for name, addr, base in WORD_RULES]
@@ -1065,6 +1130,16 @@ def check_edit(rom, new):
             if name.startswith('camera_')}
     if band['camera_top'].read(new) > band['camera_bottom'].read(new):
         raise SystemExit('rules.tsv: camera_top is below camera_bottom')
+    now = {name: f['value'].read(new) for (name,), _, f in rules()
+           if name.endswith(('_x', '_y', '_width', '_rows'))}
+    for kind, x in (('foot', None), ('system', 11), ('info', None),
+                    ('town', None)):
+        x = now[kind + '_x'] if x is None else x
+        if x + now[kind + '_width'] > 30:
+            raise SystemExit('rules.tsv: the %s window leaves the screen'
+                             % kind)
+    if now['list_y'] + 3 + 2 * now['list_rows'] > 20:
+        raise SystemExit('rules.tsv: the Area List leaves the screen')
     if at(new, SLOT, SLOT_STRIDE * N) != at(rom, SLOT, SLOT_STRIDE * N):
         links = {}
         for i in range(N):

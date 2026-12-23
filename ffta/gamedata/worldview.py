@@ -259,7 +259,7 @@ class World:
                                              ticks.get('cursor', 0)),
                 cx, (cy - scroll) & 255, base('feathers'))
         if state.get('panels', True):
-            y = self.screen['date_at'][1] * 8 + 1                 # 0804C044
+            y = self.rules['date_y'] * 8 + 1                     # 0804C044
             add(front, 'month', 0, self.rules['month_x'], y)
             add(front, 'day', 0, self.rules['day_x'], y)
 
@@ -341,10 +341,11 @@ class World:
             data = self.sheet_tiles(name)
             vram[32 * first:32 * first + len(data)] = data
         cells = {}
-        funds_at = self.screen['funds_at']
+        funds_at = self.screen['funds_x'][0], self.rules['funds_y']
         for panel, (left, top), width in (
                 ('funds_plus_132', funds_at, 10),
-                ('date_plus_149', self.screen['date_at'], 11)):
+                ('date_plus_149',
+                 (self.rules['date_x'], self.rules['date_y']), 11)):
             add = int(panel.rsplit('_', 1)[1])
             for n, entry in enumerate(self.hud[panel]):
                 cells[left + n % width, top + n // width] = entry + add
