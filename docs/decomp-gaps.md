@@ -10,7 +10,7 @@ C must not be copied anywhere.
 |---|---|---|---|
 | `0x0801174C`, `0x08011CD0` | dialogue box text, two lines at a time | ported (`ffta/ui/stagebox.py`) | not recorded |
 | `0x0801B630` | builds the two 32x32 maps of the `clip` 12, 13 window | ported | assembly; callee `0801AF08` has C |
-| `0x0809B88C` | path movement | not ported (path waits are 16 frames longer in the game) | not read |
+| `0x0809B88C` | path movement | ported (path waits within 4 frames of mGBA) | assembly |
 | `0x080D791C` | loader task: one 12-byte entry of tiles, palettes, map | played by our own loader; its frames are measured | assembly, its start |
 | `0x080DB00C` | copies a unit's picture to a background | ported (`clip` 48, 49) | assembly, in part |
 | `0x080E03F8` | starts the loader task for n entries of a sequence | not ported | its callers' C |

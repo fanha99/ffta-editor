@@ -57,11 +57,10 @@ def pictures(rom, number):
     """{(tile address, oam address): [(x, y, w, h, tile)]} of one set."""
     b = sp.bases(rom)
     out = {}
-    for anim in sp.sprite_sets(rom, b)[number]['actions']:
-        if anim is None:
-            continue
+    for _, anim in sp.every(rom, b, number):
         for f, (tiles, oam) in enumerate(sp.frames_of(rom, b, anim)):
-            if rom[anim - B + 4 + 0x14 * f + 9] not in (sp.BLANK, sp.EVENT):
+            if rom[anim - B + 4 + 0x14 * f + 9] not in (sp.BLANK, sp.EVENT) \
+                    and not sp.empty(rom, anim + 4 + 0x14 * f):
                 out[tiles, oam] = sp.frame_sprites(rom, oam)
     return out
 
@@ -110,9 +109,7 @@ def export(rom, number, folder):
 def _export_sheet(rom, number, found, folder):
     b = sp.bases(rom)
     lines = ['\t'.join(COLUMNS)]
-    for a, anim in enumerate(sp.sprite_sets(rom, b)[number]['actions']):
-        if anim is None:
-            continue
+    for a, anim in sp.every(rom, b, number):
         for f, (tiles, oam) in enumerate(sp.frames_of(rom, b, anim)):
             rec = anim - B + 4 + 0x14 * f
             row = [a, f] + [struct.unpack_from('<' + code, rom, rec + at)[0]
@@ -327,7 +324,8 @@ def _sheet(folder):
         for key in COLUMNS:
             if key != 'picture':
                 row[key] = int(row[key])
-        out.setdefault(row['action'], []).append(row)
+        if row['action'] < sp.LAYER:    # a new set has no layers
+            out.setdefault(row['action'], []).append(row)
     for a, rows in out.items():
         rows.sort(key=lambda r: r['frame'])
         if [r['frame'] for r in rows] != list(range(len(rows))):

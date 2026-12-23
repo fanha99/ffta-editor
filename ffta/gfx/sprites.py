@@ -34,6 +34,10 @@ UNIT_FIRST = 2            # 0 is no unit, 1 a generic one: not records
 UNIT_LAST = 0x5E          # Cid as Judgemaster
 FRAME_REC = 0x14
 ACTION_REC = 0x0C
+# An action record is three pointers: the unit's picture and two layers over
+# it (func_08097704; a judge's card, a weapon's second object).  Layer k of
+# action a goes by the key a + LAYER * k.
+LAYER = 1000
 ITEMS, ITEM_REC, ITEM_COUNT = 0x0851D180, 0x20, 376
 FROG_SETS = (0x2A, 0xE6)  # dry, in water: literals in func_0809801C
 BLANK = 6                 # frame command that shows no picture
@@ -135,6 +139,28 @@ def sprite_sets(rom, b):
             acts.append(p if 0x08000000 <= p < 0x09000000 else None)
         sets.append({'addr': start, 'actions': acts})
     return sets
+
+
+def every(rom, b, number):
+    """[(key, address of its frames)] of a set: the actions, then their
+    layers."""
+    found = sprite_sets(rom, b)[number]
+    out = [(a, anim) for a, anim in enumerate(found['actions'])
+           if anim is not None]
+    for k in (1, 2):
+        for a, _ in out[:]:
+            if a >= LAYER:
+                continue
+            p = u32(rom, found['addr'] + ACTION_REC * a + 4 * k)
+            if 0x08000000 <= p < 0x09000000:
+                out.append((a + LAYER * k, p))
+    return out
+
+
+def empty(rom, record):
+    """Whether the frame record at `record` holds no picture: a layer's way
+    to show nothing."""
+    return u32(rom, record + 4) == 0xFFFFFFFF
 
 
 def frames_of(rom, b, anim):

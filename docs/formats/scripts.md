@@ -195,8 +195,12 @@ Poses and paths:
   `path_walk a b c`: slot `b & 15`, speed `b >> 4 & 7`, `c` backwards.
   `path_walk_range a b c`: slots `b & 15` to `b >> 4` in turn, speed `c`.
   `path_move a p 0 m`: ROM path `p`, speed `m & 15`, `m >> 4` backwards.
-- A path takes about 31 frames a tile at speed 1: wait
-  ceil(31 x tiles / speed) + 3.
+- A path (`0x0809B88C`) sets off from where the unit stands, along the axis of
+  each step, to the next tile's middle: about 31 frames a tile at speed 1, wait
+  ceil((distance - tiles) / speed) + 3 (distance in 1/32 tiles). A step between
+  heights follows the natural spline through (0, z0), (half a tile, the higher
+  end), (a tile, z1 + 8) and lands on z1. A climb of two levels or more waits 8
+  frames before and after, such a drop 8 before (`path.crouch`).
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
@@ -382,7 +386,8 @@ What the commands do to the picture:
   pictures begin 16 (33) and 14 (34) frames on (seen on events 65, 93). 29:
   from 14 frames on the unit strikes (game action 7, a sword: animation 21) and
   the particles start at the second event of those pictures; it stands at the
-  picture before the first until the end (seen). The weapon is not drawn.
+  picture before the first until the end (seen). The weapon (set 124 for this
+  unit, animation 1) goes under it and stays up after the clip.
 - `clip` 19 (effect 381, `0x0811C860`; 20, 21 share it, test events only), on
   the unit of the record: rays on BG2 added onto the screen (loader
   `0x083A6C7C`, palette scripts `0x0894C7E4`, `0x0894C818`, `0x0894AC90`, blend
@@ -481,7 +486,9 @@ What the commands do to the picture:
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
   under any other it is its own object (tile 296) on the tile's ground. None for
-  ids 31 and 64..70, or after `actor_flags id 0 0`.
+  ids 31 and 64..70, or after `actor_flags id 0 0`. `place` and `spawn_actor`
+  give ids 77..80 the same flag (`func_081242A0`, `0x081243DA`); `place5` does
+  not.
 - A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
   rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
 - Actors 128 and up: id - 128 is the place among the loaded encounter's units

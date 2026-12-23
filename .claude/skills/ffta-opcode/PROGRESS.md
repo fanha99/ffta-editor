@@ -224,8 +224,9 @@
 
 ## Next
 
-- Weapons are never drawn (the sword of `clip` 29, and probably the card of
-  actor 22 in events 65, 93): the object the game adds to an attack's pose.
+- Weapons: the sword of `clip` 29 is drawn (`strike.set`, measured: which
+  item a scene unit holds is not read). The card of actor 22 (events 65, 93)
+  is the second layer of set 103's animation 5: sprite layers are drawn.
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
@@ -268,8 +269,8 @@ and "Running a script" name, and those of item 5.
 - `080D9528` | the per-line scroll tables of `clip` 35..44 | not read: taken as
   each layer's scroll, as its caller (which has C) uses them | events 5, 222
 - `0811E618` | `clip` 40 | assembly | events 5, 225 against mGBA
-- `0809B88C` | path movement; not read, not ported (path waits are 16 frames
-  longer in the game) | - | -
+- `0809B88C` | path movement | assembly (the walk, climb and jump states) |
+  RAM positions of event 28 frame for frame; path waits of 14 events
 
 Wrong (vendor C that gives another result than the game): none found. (The old
 note that `clip 49` ran `0x0811EA68` was our own indexing error.)

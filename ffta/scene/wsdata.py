@@ -425,6 +425,11 @@ class WsData(assetdata.AssetData):
             return []
         return super().actions(number)
 
+    def layers(self, number, action):
+        if number in self._made or number >= super().set_count():
+            return []
+        return super().layers(number, action)
+
     def pieces(self, number, picture):
         if number in self._made:
             return self._made[number][1][picture]
@@ -561,10 +566,10 @@ class WsData(assetdata.AssetData):
             width, height = meta['cell']
             ax, ay = meta['anchor']
             colours = [tuple(c) for c in meta['palettes'][0]['colours']]
-            actions = assetdata.AssetData.actions(self, number)
+            listed = assetdata.AssetData._listed(self, number)
             frames = {}             # cell -> the frame it shows
             for row in meta['rows']:
-                shown = [f for f in actions[row['action']] if f[0] != sp.EVENT]
+                shown = [f for f in listed[row['action']] if f[0] != sp.EVENT]
                 for frame, cell in zip(shown, row['frames']):
                     if cell['cell']:
                         frames[tuple(cell['cell'])] = frame

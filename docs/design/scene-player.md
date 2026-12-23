@@ -107,11 +107,12 @@ and the differences side by side. Measured when each task was written (`animate`
   read; only actors 20..23 are followed off.
 - Sound is compared by number only, not with mGBA's audio; a battle scene's
   music from before it is not started.
-- Many path waits are 16 frames longer in the game (`0809B88C`, not
-  decompiled).
+- Path waits are within 4 frames of the game's (`path_walk` speed 1 down a
+  level runs 1..2 frames long there, speed 2 a little short); the crouch
+  pictures of a high jump are not drawn, nor jumps over a tile (none shipped).
 - The step rhythm of walks and jumps follows the game's code, not compared
   frame by frame.
-- Shadows: actor 78 (events 3, 4) has none in the game, we draw one; some
+- Shadows: some
   standing units cast a separate one where we have animation 0; which units take
   the wide one is from watching.
 - In events 115, 117 and 168, id 128 is not the encounter's first unit in the

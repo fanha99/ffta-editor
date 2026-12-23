@@ -101,6 +101,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `08122F8C`, `08124480` | `place5`: put a unit on a tile, shown or not |
 | `0811E1F8`, `080D993C`, `080DAB84`, `080D3EC0`, `080D3CB4`, `080DFD8C` | `clip` 35..39, 42..44: the map leaves or comes back line by line (scroll and window by line, BLDY steps, sound events) |
 | `0811EA08`, `080D3508`, `080E3388` | `clip` 48, 49: a unit comes out of or goes into light |
+| `0809B88C`, `0809B470`, `0809B6D0`, `0809B218` | a unit along a path: step kinds, the axis of a step, the arc |
 | `0811EA68`, `080E174C` | `clip` 50: a unit uses a Potion (item icon, particles, then animation 247) |
 | `08120724`, `0811EF58`, `0811F5E0`, `081204A8`, `0811F95C`, `0811FFD8`, `0811FD74`, `08120398` | `clip` 51: the Grimoire cinematic |
 | `0811E934`, `080E9920`, `080E97F4` | `clip` 47: a unit casts, then Stop on every unit of the other side |

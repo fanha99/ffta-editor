@@ -31,9 +31,14 @@ def layers(rom, b, record):
     flip = bool(rom[record - sp.BASE + 0x12])
     out = {}
     for x, y, w, h, tile in sp.frame_sprites(rom, b['oam'] + oam):
-        x, y = x + dx, (y - 256 if y >= 128 else y) + dy
+        y = y - 256 if y >= 128 else y
+        # a frame's flips turn each object about the unit's place; the
+        # offset is added after
         if mirror:
             x = -x - w
+        if flip:
+            y = -y - h
+        x, y = x + dx, y + dy
         for row in range(h):
             for column in range(w):
                 px = w - 1 - column if mirror else column
@@ -78,7 +83,10 @@ def _read(rom, b, folder):
                        'export it again' % (folder, number))
     if not 0 <= number < len(sp.sprite_sets(rom, b)):
         raise other
-    found = sheets.actions(rom, b, number)
+    listed = {r['action'] for r in meta['rows']}
+    # a sheet exported before the layers lacks their rows
+    found = [f for f in sheets.actions(rom, b, number)
+             if f[0] < sp.LAYER or f[0] in listed]
     if [a for a, _ in found] != [r['action'] for r in meta['rows']]:
         raise other
     records = {}

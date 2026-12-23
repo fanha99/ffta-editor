@@ -88,10 +88,16 @@ def renderer_checks(rom, base, numbers):
         for r, row in enumerate(found.meta['rows']):
             back = row['view'] == 'back'
             for facing in (1, 2) if back else (0, 3):
-                if stage.action_of(row['animation'], facing) != row['action']:
+                layer = row.get('layer', 0)
+                if stage.action_of(row['animation'], facing) \
+                        != row['action'] - sp.LAYER * layer:
                     wrong.append((number, r, facing, 'action'))
+                over = None if not layer else view.data.layers(
+                    number, row['action'] - sp.LAYER * layer)[
+                        0 if layer == 1 else -1]
                 frames = view._frames(number, (where[0] == b['special_palettes'],
-                                               where[1]), row['action'], facing)
+                                               where[1]), row['action'], facing,
+                                      over)
                 if [d for d, _ in frames] \
                         != [f['duration'] for f in row['frames']]:
                     wrong.append((number, r, facing, 'durations'))

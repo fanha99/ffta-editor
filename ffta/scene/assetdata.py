@@ -29,6 +29,7 @@ from ffta.core import files
 from ffta import playdata
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
+from ffta.gfx import sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import cutscenes as cs
@@ -49,6 +50,11 @@ def _write(path, header, rows):
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
         f.write(''.join('\t'.join(map(str, r)) + '\n'
                         for r in [header, *rows]))
+
+
+def _offset(text):
+    """A dx or dy of frames.tsv, which keeps the 16 bits unsigned."""
+    return (int(text) + 0x8000 & 0xFFFF) - 0x8000
 
 
 def _table(path):
@@ -147,9 +153,13 @@ def _sprites(data, out):
     pictures = {}
     for number in range(data.set_count()):
         folder = []
-        for action, frames in enumerate(data.actions(number)):
-            if frames is None:
-                continue
+        every = [(a, frames) for a, frames in enumerate(data.actions(number))
+                 if frames is not None]
+        for k in (0, 1):
+            every += [(a + sprites.LAYER * (k + 1), data.layers(number, a)[k])
+                      for a, _ in every[:] if a < sprites.LAYER
+                      and len(data.layers(number, a)) > k]
+        for action, frames in every:
             listed = []
             for command, duration, dx, dy, flip_x, flip_y, picture in frames:
                 entry = [command, duration]
@@ -426,6 +436,20 @@ class AssetData:
         return len(self._read_json('sprites.json')['sets'])
 
     def actions(self, number):
+        count = self._read_json('sprites.json')['sets'][number]['actions']
+        found = self._listed(number)
+        return [found.get(a) for a in range(count)]
+
+    def layers(self, number, action):
+        """[frames] of the layers drawn over an action of a sprite set; none
+        in an export made before them."""
+        found = self._listed(number)
+        return [found[key] for key in (action + sprites.LAYER,
+                                       action + 2 * sprites.LAYER)
+                if key in found]
+
+    def _listed(self, number):
+        """{action or layer key: frames} of a sprite set."""
         def make():
             found = self._read_json('sprites.json')['sets'][number]
             drawn = {}              # (action, frame) -> the line of frames.tsv
@@ -433,7 +457,7 @@ class AssetData:
             if os.path.exists(path):
                 for r in _table(path):
                     drawn[int(r['action']), int(r['frame'])] = r
-            out = [None] * found['actions']
+            out = {}
             for action, listed in found['present']:
                 frames = []
                 for f, (command, duration, *shared) in enumerate(listed):
@@ -446,12 +470,13 @@ class AssetData:
                     if row['picture'] != '-':
                         picture = row['picture'], int(row['x']), int(row['y'])
                     frames.append((int(row['command']), int(row['duration']),
-                                   int(row['dx']), int(row['dy']),
+                                   _offset(row['dx']),
+                                   _offset(row['dy']),
                                    bool(int(row['flip_x'])),
                                    bool(int(row['flip_y'])), picture))
                 out[action] = frames
             return out
-        return self._once(('actions', number), make)
+        return self._once(('listed', number), make)
 
     def pieces(self, number, picture):
         name, left, top = picture
