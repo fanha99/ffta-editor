@@ -118,6 +118,9 @@ looked up by the same animation (`0x08097704`; weapon sets through
 `0x0809836C`). 60 sets use one: the weapons, and the card of set 103's
 animation 5. A layer frame with both picture words `0xFFFFFFFF` shows nothing.
 Exports and sheets list layer k of action a as action `a + 1000 k`.
+A frame's own flips (record +0x11, +0x12) turn each object about the unit's
+place, and `dx`, `dy` are added after (weapon sets use this; checked on the
+sword of `clip` 29).
 
 Sets 112, 117 and 186 are empty; 185 and 187 are weapon-like and nothing read
 names them. A palette nibble of 0..2 indexes the palette table; higher means

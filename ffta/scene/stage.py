@@ -96,6 +96,7 @@ class Pose:
 
     prop = False            # it holds the thing of PROP_SET
     held = None             # (ticks, frames): it stands there that long
+    weapon = None           # (sprite set, palette, animation) swung along
 
     def __init__(self, n, begin, start=0, kind='once'):
         self.n, self.begin, self.start, self.kind = n, begin, start, kind
@@ -1742,7 +1743,9 @@ class Stage:
         begin, unit, n, length, since, ready = self.spell
         if ready is not None and self.frame == since + self._lead(n):
             unit.pose = Pose(unitfx.POSE[n], self.frame, 0)
-            unit.pose.held = ready - 1, self.n.clip[n]
+            unit.pose.held = ready - 1, math.inf    # until `refresh`
+            unit.pose.weapon = (self.n.strike_set, self.n.strike_palette,
+                                unitfx.SWING)
         if self.frame >= begin + length:
             self.spell = None
 

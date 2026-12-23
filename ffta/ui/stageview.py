@@ -121,6 +121,10 @@ class View:
             layers = self.frame_layers(number, palette, 0, actor.facing)
         if not layers[0]:
             return []
+        if move is None and pose and pose.weapon:
+            number, bank, n = pose.weapon
+            layers = self.frame_layers(number, (False, bank), n,
+                                       actor.facing) + layers  # under it
         return [piece for frames in layers
                 for piece in self.shown(stage, move, pose, frames)]
 
@@ -226,8 +230,14 @@ class View:
                 pixels = array('I', (colours[v] for row in rows for v in row))
                 image = QImage(pixels.tobytes(), w, h,
                                QImage.Format_ARGB32).copy()
+                # a frame's flips turn each object about the unit's place,
+                # its offset is added after; facing 2 and 3 mirror the whole
+                if flip_x:
+                    x = -x - w
+                if flip_y:
+                    y = -y - h
                 x, y = x + dx, y + dy
-                if mirror:
+                if facing & 2:
                     x = -x - w
                 if flip_x or facing & 2 or flip_y:
                     image = image.mirrored(mirror, flip_y)

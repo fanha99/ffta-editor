@@ -220,8 +220,9 @@
   needs a poked jump. 6 is a circle onto the recoloured map (as `clip` 12),
   7 copies of the map layers with five window steps (`080D8A58`), 8 a map, a
   script and a white fade (`080D98D4`), 9 two growing ellipses (`080DAC80`).
-- Weapons are never drawn (the sword of `clip` 29, and probably the card of
-  actor 22 in events 65, 93): the object the game adds to an attack's pose.
+- Weapons: the sword of `clip` 29 is drawn (`strike.set`, measured: which
+  item a scene unit holds is not read). The card of actor 22 (events 65, 93)
+  is the second layer of set 103's animation 5: sprite layers are drawn.
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add

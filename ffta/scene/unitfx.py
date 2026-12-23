@@ -6,7 +6,8 @@ from the `clip` instruction.
 LEAD is the loader's frames; `clip 29` then has the unit strike as its weapon
 does (the game's action 7: animation by the weapon's kind, here the sword of
 the one unit the table names) and starts at the second event of those pictures.
-The unit stands at the picture before the first event while the effect runs (as
+The weapon is a sprite set of its own, under the unit, on the same clock
+(func_0809836C); which one is measured (`strike.set`, the sword's).  The unit stands at the picture before the first event while the effect runs (as
 seen; the pose's own stop is 30 frames at its second, func_080DDA94).
 """
 from ffta.gfx.spell import _at
@@ -16,6 +17,7 @@ CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 CLIPS = scene.CLIPS
 OR_ELSE = 3                 # record kind: the first actor there is
 POSE = {29: 21}             # the unit's animation before the effect
+SWING = 1                   # the weapon's animation in action 7
 EVENT = 2                   # of its pictures: the one the effect starts at
 
 

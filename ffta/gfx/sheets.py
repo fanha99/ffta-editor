@@ -72,9 +72,14 @@ def picture(rom, b, record):
     flip = bool(rom[record - sp.BASE + 0x12])
     out = {}
     for x, y, w, h, tile in sp.frame_sprites(rom, b['oam'] + oam):
-        x, y = x + dx, (y - 256 if y >= 128 else y) + dy
+        y = y - 256 if y >= 128 else y
+        # a frame's flips turn each object about the unit's place; the
+        # offset is added after
         if mirror:
             x = -x - w
+        if flip:
+            y = -y - h
+        x, y = x + dx, y + dy
         for row in range(h):
             for column in range(w):
                 px = w - 1 - column if mirror else column

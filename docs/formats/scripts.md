@@ -386,7 +386,8 @@ What the commands do to the picture:
   pictures begin 16 (33) and 14 (34) frames on (seen on events 65, 93). 29:
   from 14 frames on the unit strikes (game action 7, a sword: animation 21) and
   the particles start at the second event of those pictures; it stands at the
-  picture before the first until the end (seen). The weapon is not drawn.
+  picture before the first until the end (seen). The weapon (set 124 for this
+  unit, animation 1) goes under it and stays up after the clip.
 - `clip` 19 (effect 381, `0x0811C860`; 20, 21 share it, test events only), on
   the unit of the record: rays on BG2 added onto the screen (loader
   `0x083A6C7C`, palette scripts `0x0894C7E4`, `0x0894C818`, `0x0894AC90`, blend

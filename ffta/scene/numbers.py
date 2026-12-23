@@ -241,6 +241,8 @@ PLAYER = {
     'item.lead': (39, 'clip 50: frames before the pose'),
     'item.seen': (2, 'clip 50: from the pose\'s event to the item'),
     'item.gap': (14, 'clip 50: from the casting to the Potion'),
+    'strike.set': (124, 'clip 29: the sprite set of the weapon swung'),
+    'strike.palette': (0, 'clip 29: its palette'),
     'beam.rays': (26, 'clip 19: the scripts begin'),
     'beam.shown': (52, 'clip 19: frames of rays'),
     'beam.whiten': (86, 'clip 19: the white copy begins'),
