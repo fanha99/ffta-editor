@@ -16,6 +16,9 @@ import sys
 
 from ffta import savefile
 
+# The numbers that are the game's to change (New Game's seed, the generator,
+# the generic names, the story units and their flags) are clan/rules.tsv of the
+# export: numbers(data).  docs/formats/save.md, "The clan's numbers".
 NEW_GAME = 28                       # the encounter New Game makes the clan of
 GENERIC = 1                         # unit +4: no special record
 MARCHE = 2
@@ -24,28 +27,23 @@ MARCHE = 2
 ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
 UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
-STORY = (4, 9, 10, 12, 94)          # special units 254 passes over as well
 UNITS = 24                          # records of the clan
-# story flag set while the special unit is in the clan (0x08080824 sets it on
-# joining, 0x08086EFC clears it on dismissal); scripts test it after `recruit`
-IN_CLAN_FLAG = {10: 0x258, 9: 0x259, 4: 0x25A, 12: 0x25B, 94: 0x25C}
 ENGINE_EDITOR = ('engine', 'editor')
-NAME_DRAWS = 4                      # tries for a name no unit has
 
 
-def name_pool(race):
+def name_pool(numbers_, race):
     """The ids of names/people.tsv a generic unit of `race` (unit +6, job
     +4) is named from (func_080C9E00)."""
-    if race > 5:
-        return range(500, 725)
-    return range(310, 500) if race == 4 else range(310)
+    who = 'other' if race > 5 else 'viera' if race == 4 else 'human'
+    first = numbers_[who + '_name_first']
+    return range(first, first + numbers_[who + '_name_count'])
 
 
-def draw_name(race, rand, taken=()):
+def draw_name(numbers_, race, rand, taken=()):
     """The name id the game gives a joiner: `rand()` is 0..0x7FFF, `taken`
-    the ids the clan and the battle's units have.  The fourth try stands."""
-    pool = name_pool(race)
-    for _ in range(NAME_DRAWS):
+    the ids the clan and the battle's units have.  The last try stands."""
+    pool = name_pool(numbers_, race)
+    for _ in range(numbers_['name_tries']):
         found = pool[rand() % len(pool)]
         if found not in taken:
             break
@@ -91,27 +89,27 @@ ITEMS_AT, ITEM_SLOTS = 0x2A, 5
 ABILITIES_AT = 0x40                 # one byte per entry of the race's list
 TAUGHT, AP = 0x80, 0x7F             # of that byte: usable now; AP / 10
 GIVEN = 100                         # AP of an ability a unit starts with
-# the learn-list entries 080C9ED8 gives each race's units
-ENTRIES = (0, 142, 77, 95, 85, 88)
 SELECTED_SLOTS = {'reaction': 2, 'support': 3, 'combo': 5}   # entry type
 ACTION = 1
-TWINS = {0x1A: 0x21, 0x21: 0x1A}    # race 4: one ability in two jobs
 BOOTS = 0x1B                        # item type
 ANY_JOB = 0xFF                      # grant: not an ability, +0x3D
 STATS = ('hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance')
 ROLLED = ('hp', 'mp', 'attack', 'defence', 'power', 'resistance', 'speed')
 NEW_GAME_LITERAL = 0x08009858       # encounter record 1, New Game's own pointer
-NEW_GAME_SEED = 1                   # 0x08009798: New Game seeds the generator
 
 
 class Rand:
-    """The game's generator: `next` func_08002804, `spread` func_08002838."""
+    """The game's generator: `next` func_08002804, `spread` func_08002838.
+    Seeded as New Game seeds it unless `seed` says otherwise."""
 
-    def __init__(self, seed=NEW_GAME_SEED):
-        self.state = seed
+    def __init__(self, numbers_, seed=None):
+        self.multiplier = numbers_['rand_multiplier']
+        self.increment = numbers_['rand_increment']
+        self.state = numbers_['new_game_seed'] if seed is None else seed
 
     def next(self):
-        self.state = (self.state * 0x41C64E6D + 0x3039) & 0xFFFFFFFF
+        self.state = (self.state * self.multiplier
+                      + self.increment) & 0xFFFFFFFF
         return self.state >> 16 & 0x7FFF
 
     def spread(self, width):
@@ -124,9 +122,23 @@ class Rand:
 class Tables:
     """What the record's rules read: jobs, items and grants.tsv, learn.tsv."""
 
-    def __init__(self, jobs, items, grants, learn):
+    def __init__(self, jobs, items, grants, learn, numbers_):
         self.jobs, self.items = jobs, items
         self.grants, self._learn = grants, learn
+        self.numbers = numbers_
+
+    def count(self, race):
+        """Entries of a race's learn list, the empty first one included
+        (func_080C9ED8)."""
+        return sum(1 for r, _ in self._learn if r == race)
+
+    def twin(self, race, entry):
+        """The other entry that is the same ability as `entry`, or None."""
+        n = self.numbers
+        a, b = n['twin_entry_a'], n['twin_entry_b']
+        if race != n['twin_race'] or entry not in (a, b):
+            return None
+        return b if entry == a else a
 
     def entry(self, race, entry):
         """(type, AP needed / 10) of an entry of a race's learn list."""
@@ -149,7 +161,7 @@ class Tables:
                 change[-1] if change else None)
 
 
-def _numbers(rows):
+def _by_id(rows):
     return {int(r['id']): {k: int(v) for k, v in r.items()
                            if k != 'name' and str(v).lstrip('-').isdigit()}
             for r in rows if str(r['id']).isdigit()}
@@ -193,12 +205,28 @@ def _make_tables(data):
                 lists[race, i] = (row['type'], row['ap'] // 10)
     else:
         jobs, items, grants = (
-            _numbers(_sheet(data, 'stats', t + '.tsv'))
+            _by_id(_sheet(data, 'stats', t + '.tsv'))
             for t in ('jobs', 'items', 'grants'))
         lists = {(int(r['race']), int(r['entry'])):
                  (int(r['type']), int(r['ap']) // 10)
                  for r in _sheet(data, 'learn.tsv', keys=('race', 'entry'))}
-    return Tables(jobs, items, grants, lists)
+    return Tables(jobs, items, grants, lists, numbers(data))
+
+
+def _make_numbers(data):
+    if hasattr(data, 'rom'):
+        from ffta.gamedata import clanrules
+        return clanrules.read(data.rom)
+    found = {r['id']: int(r['value'])
+             for r in _sheet(data, 'clan', 'rules.tsv')}
+    if not found:
+        raise ValueError('no clan/rules.tsv: export the assets again')
+    return found
+
+
+def numbers(data):
+    """{id: value} of clan/rules.tsv."""
+    return _once(data, '_clan_numbers', lambda: _make_numbers(data))
 
 
 def tables(data):
@@ -255,9 +283,10 @@ def panel(record, tables_, job):
     }
 
 
-def _twin(record, entry):
-    if record['race'] == 4 and entry in TWINS:
-        record['abilities'][TWINS[entry]] = record['abilities'].get(entry, 0)
+def _twin(record, tables_, entry):
+    other = tables_.twin(record['race'], entry)
+    if other is not None:
+        record['abilities'][other] = record['abilities'].get(entry, 0)
 
 
 def _teach(record, tables_, item, job):
@@ -265,7 +294,7 @@ def _teach(record, tables_, item, job):
     entries, change = tables_.teaches(item, job)
     for entry in entries:
         record['abilities'][entry] = record['abilities'].get(entry, 0) | TAUGHT
-        _twin(record, entry)
+        _twin(record, tables_, entry)
     if change is not None:
         record['movement_change'] = change
 
@@ -273,8 +302,9 @@ def _teach(record, tables_, item, job):
 def _taught(record, tables_, entry, job):
     """func_080CD1FC: does anything carried teach `entry`."""
     wanted = {entry}
-    if record['race'] == 4 and entry in TWINS:
-        wanted.add(TWINS[entry])
+    other = tables_.twin(record['race'], entry)
+    if other is not None:
+        wanted.add(other)
     return any(wanted & set(tables_.teaches(item, job)[0])
                for item in record['items'] if item)
 
@@ -288,7 +318,7 @@ def forget(record, tables_, entry, job):
             record[name] = 0
             break
     record['abilities'][entry] = record['abilities'].get(entry, 0) & AP
-    _twin(record, entry)
+    _twin(record, tables_, entry)
 
 
 def equip(record, tables_, job, place, item):
@@ -308,16 +338,15 @@ def equip(record, tables_, job, place, item):
     _teach(record, tables_, item, job)
 
 
-def read_record(unit):
+def read_record(unit, tables_):
     """`record` of a Member from the 0x108 bytes of a unit."""
     out = {name: savefile.get(unit, off, size)
            for name, (off, size) in RECORD.items()}
     out['items'] = [savefile.get(unit, ITEMS_AT + 2 * i, 2)
                     for i in range(ITEM_SLOTS)]
-    race = out['race']
     out['abilities'] = {
         i: unit[ABILITIES_AT + i]
-        for i in range(ENTRIES[race] if race < len(ENTRIES) else 0)
+        for i in range(tables_.count(out['race']))
         if unit[ABILITIES_AT + i]}
     return out
 
@@ -333,9 +362,19 @@ def write_record(unit, record):
 
 
 class Clan:
-    def __init__(self, members, name=''):
+    def __init__(self, members, numbers_, name=''):
         self.members = sorted(members, key=lambda m: m.slot)
-        self.name = name
+        self.numbers, self.name = numbers_, name
+
+    def flag_of(self, special):
+        """The story flag set while special unit `special` is in the clan
+        (scripts test it after `recruit`), or None."""
+        return self.numbers.get('flag_in_clan_%d' % special)
+
+    def story(self):
+        """The special units `select_unit 254` passes over."""
+        return {v for k, v in self.numbers.items()
+                if k.startswith('select_skips_')}
 
     def by_special(self, ident):
         return next((m for m in self.members
@@ -348,7 +387,7 @@ class Clan:
     def join(self, special, job, name=''):
         """An accepted `recruit`: the unit in the first empty record, or None
         when the 24 are taken (func_080802E4).  Set the story flag
-        IN_CLAN_FLAG[special] with it."""
+        flag_of(special) with it."""
         taken = {m.slot for m in self.members}
         slot = next((i for i in range(UNITS) if i not in taken), None)
         if slot is None:
@@ -362,7 +401,7 @@ class Clan:
         """The clan menu's dismissal: the record is emptied.  Returns the
         story flag to clear, or None (func_080868D4)."""
         self.members.remove(member)
-        return IN_CLAN_FLAG.get(member.special)
+        return self.flag_of(member.special)
 
     def unselect(self):
         """`maptype 1` forgets who `select_unit` flagged (0x08123F60)."""
@@ -384,7 +423,8 @@ class Clan:
             chosen = next(
                 (member for member, special, flags in found
                  if not flags & UNFIT
-                 and not (ident == FIRST_FIT_GENERIC and special in STORY)),
+                 and not (ident == FIRST_FIT_GENERIC
+                          and special in self.story())),
                 None)
         if chosen:
             chosen.flags |= SELECTED
@@ -496,7 +536,6 @@ def sprite(data, member):
 
 
 SKILL_TOP = 99                       # clan level and clan skill levels
-CLAN_EXP_FLAG = 0x203                # set by event 18, tested at 0x08049436
 
 
 def reward(clan_levels, gains, level_rows):
@@ -505,7 +544,7 @@ def reward(clan_levels, gains, level_rows):
     `gains` the mission's nine exp_* (+0x2A..0x32); `level_rows(level)` the
     eight skill levels that reaching a clan level gives (clan_levels.tsv).
     Returns the new nine (0x08049500, 0x08046854).  The game does it only
-    while story flag CLAN_EXP_FLAG is set."""
+    while story flag flag_clan_experience is set."""
     out = [list(pair) for pair in clan_levels]
     bonus = [0] * 8
 
@@ -596,16 +635,15 @@ def new_record(data, tables_, row, special, job, job2, rand, average=1):
     for item in record['items']:
         if item:
             _teach(record, tables_, item, job)
-    entries = ENTRIES[record['race']] if record['race'] < len(ENTRIES) else 0
     mask = bytes.fromhex(row['abilities'])
-    for i in range(1, entries):
+    for i in range(1, tables_.count(record['race'])):
         if mask[(i - 1) // 8] >> (i - 1) % 8 & 1:
             record['abilities'][i] = TAUGHT | GIVEN
-            _twin(record, i)
+            _twin(record, tables_, i)
     record['reaction'] = int(row['reaction'])
     record['support'] = int(row['support'])
     if special == MARCHE:
-        record['combo'] = 11
+        record['combo'] = tables_.numbers['marche_combo']
     innate = base.get('innate_ability', 0)
     if innate:
         record['abilities'][innate] = TAUGHT | GIVEN
@@ -620,7 +658,8 @@ def new_game(data):
 def _new_game(data):
     """The clan New Game starts with, names and numbers as the game rolls
     them: it seeds its generator with 1 first, so every new game is the same."""
-    members, rules, rand = [], tables(data), Rand()
+    members, rules = [], tables(data)
+    rand = Rand(rules.numbers)
     taken = []                              # the people ids drawn so far
     for slot, row in enumerate(_units(data, NEW_GAME)):
         kind, job = int(row['kind']), int(row['job'])
@@ -638,13 +677,13 @@ def _new_game(data):
         record = new_record(data, rules, row, kind, job, job2, rand,
                             max(1, average))
         if not name_id:
-            drawn = draw_name(record['race'], rand.next, taken)
+            drawn = draw_name(rules.numbers, record['race'], rand.next, taken)
             taken.append(drawn)
             name = _name(data, 'people', drawn)
         if int(row['name_id']):
             name = _name(data, 'characters', int(row['name_id']))
         members.append(Member(slot, kind, job, job2, flags, name, record))
-    return Clan(members)
+    return Clan(members, rules.numbers)
 
 
 def from_save(data, sav, slot=None):
@@ -666,7 +705,7 @@ def from_save(data, sav, slot=None):
 
 def from_ram(data, ram):
     """The clan of the game's memory from 0x02000000, which a save copies."""
-    members = []
+    members, rules = [], tables(data)
     for i in range(savefile.UNIT_COUNT):
         at = savefile.UNIT + i * savefile.UNIT_STRIDE
         unit = ram[at:at + savefile.UNIT_STRIDE]
@@ -684,8 +723,9 @@ def from_ram(data, ram):
             name = savefile.read_name(ram, savefile.MARCHE_NAME)
         members.append(Member(i, unit[4], unit[7], unit[8],
                               savefile.get(unit, 0x28, 2), name,
-                              read_record(unit)))
-    return Clan(members, savefile.read_name(ram, savefile.CLAN_NAME))
+                              read_record(unit, rules)))
+    return Clan(members, rules.numbers,
+                savefile.read_name(ram, savefile.CLAN_NAME))
 
 
 def main(argv):

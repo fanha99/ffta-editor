@@ -156,6 +156,7 @@ generator with 1 first (`0x08009798`), so **every new game gives the same clan**
 clan's average) and for random extra levels; then per level, for HP, MP, speed
 and the rest, growth/10 and, when growth%10 is not 0, one roll for one more;
 last the name of a generic unit (1..4 rolls, `clan.draw_name`).
+(The numbers of this paragraph are the shipped ones; see below.)
 `clan.new_game` rolls them. Booted: a new game's six records
 and names are as rolled; an item taken off and another put on in the Party menu leaves the
 record and the bag as `savefile.py` does; level, experience, HP, MP, speed, JP,
@@ -175,6 +176,25 @@ Flags of +0x28:
 The 12 records at `0x02002FC4` are emptied by every `maptype` 0..6; an
 encounter fills them in list order, and actor 128 + n is bound to the n-th of
 them flagged `0x8000` (`0x08124CE8`).
+
+#### The clan's numbers
+
+`clan/rules.tsv` (`clanrules.py`, id, value, what) holds the numbers of the
+code that the clan's Python uses: the seed (`0x08009798`), the generator's
+multiplier and increment (`08002804`, `08002838`; the copy at `0x08137A94` is
+another routine's), the three generic name pools and the tries (`080C9E00`),
+Marche's combo (`080CA066`), the race and two entries that are one ability
+(`080CD620`, `080CD1FC`), the units `select_unit` 254 passes over
+(`0x0812268E`), the in-clan flags (`080802E4`, `08086EBC`), the flag of clan
+experience (`0x08049436`) and of no bag counts (`0x080CB086`). The build writes
+only changed rows, into those instructions, and refuses a number an instruction
+cannot make. Booted: a new game with an edited seed, increment, names, combo and
+twin entry is the clan Python makes from the file; the flags and `select_unit`
+rows are read back only. A learn list's length is its rows in `learn.tsv`.
+
+Still in code: ROM addresses and layouts, the encounter New Game uses (28), and
+limits the game checks in many places (level 50, stats 999, clan and skill
+level 99, AP 100 of a given ability).
 
 New Game (`0x0800977C`) makes the clan from **encounter 28**'s unit list
 ([unit records](battles.md#unit-record-0x30-bytes)), record i to slot i with

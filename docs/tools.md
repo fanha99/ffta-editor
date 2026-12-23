@@ -318,6 +318,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/spells/` | spell palettes and tiles |
 | `assets/sprites/NNN/sheet.png`, `sprite.json` | the same set as one sheet: a row an action, its pictures in order, every cell the same size with the unit at the same point ([editing](#sprite-sheets)) |
 | `assets/screens/banks/` | the game's piece lists drawn, a `sheet.png` and `bank.json` a bank; blank pictures get no cell (export only) |
+| `assets/clan/rules.tsv` | the [clan's numbers](formats/save.md#the-clans-numbers): seed, generic names, flags |
 | `assets/engine/` | what the scene player reads that nothing else exports ([data](design/scene-player.md#data)) |
 | `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
 | `assets/dialogue.txt`, `scripts.txt`, `music/` | dialogue, cutscene scripts, songs as MIDI |
