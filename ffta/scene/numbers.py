@@ -140,6 +140,12 @@ ROM = {
                          'clip 51: and below'),
     'grimoire.every': ([(MOV, 0x0811F090), (MOV, 0x0811F174)], 0, 1, 255,
                        'clip 51: frames between the motes of the trail'),
+    'grimoire.hold': ([(MOV, 0x0811F744)], 0, 1, 255,
+                      'clip 51: frames the seal stays when full'),
+    'grimoire.last': ([(MOV, 0x0811F8DE)], 0, 1, 255,
+                      'clip 51: frames from the last shape to the pages'),
+    'grimoire.fade': ([(SUB + 1, 0x0811F336)], 0, 0, 255,
+                      'clip 51: a shape starts to go this long before its end'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -242,6 +248,7 @@ PLAYER = {
     'arrival.lead': (15, 'clip 32: frames of the loading'),
     'rays.lead': (26, 'clip 20, 21: frames of the loading'),
     'grimoire.lead': (34, 'clip 51: frames of the loading'),
+    'grimoire.shapes': (445, 'clip 51: the frame the seal shows'),
 }
 
 
@@ -296,7 +303,8 @@ def _shipped():
         'grimoire.y': 15, 'grimoire.to_x': 48, 'grimoire.to_y': 110,
         'grimoire.spark_x': 32, 'grimoire.spark_y': 24,
         'grimoire.trail_x': 40, 'grimoire.trail_y': 24,
-        'grimoire.every': 8})
+        'grimoire.every': 8, 'grimoire.hold': 20, 'grimoire.last': 12,
+        'grimoire.fade': 11})
     return out
 
 

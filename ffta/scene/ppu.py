@@ -49,6 +49,15 @@ def text_map(entries, wide, chars):
                                                               8 * wide)
 
 
+def byte_map(entries, wide, chars):
+    """The colour numbers of an affine layer: a tile number a byte, `wide`
+    tiles a row, over the 8bpp tiles `chars`."""
+    t = chars[np.asarray(entries, dtype=np.int32)]
+    high = len(entries) // wide
+    return t.reshape(high, wide, 8, 8).swapaxes(1, 2).reshape(8 * high,
+                                                              8 * wide)
+
+
 def scrolled(picture, hofs, vofs):
     """The screen's part of a layer's picture scrolled by its registers."""
     high, wide = picture.shape
@@ -122,6 +131,32 @@ def objects(entries, chars, palette, scales=None):
             np.asarray(palette, dtype=np.int32)[bank - 256 + part[seen]]
         semi[top:bottom, left:right][seen] = mode == 1
     return [(p, s, c) for p, (c, s) in layers.items()], window
+
+
+def lines(rows):
+    """The pixels of a window whose sides a table gives a line, (left, right)
+    each of the 160."""
+    a = np.asarray(rows, dtype=np.int32)
+    left, right = a[:, 0:1], a[:, 1:2]
+    right = np.where((left > right) | (right > WIDE), WIDE, right)
+    return (_X >= left) & (_X < right)
+
+
+def animate(out, born, steps, pieces, base, where):
+    """Put into out[frame] the OAM entries of an object made on frame `born`:
+    `steps` [(cell, frames)], `pieces` {cell: [(attr0, attr1, tile)]} from the
+    object, `base` what its tile numbers count from, `where` (k) its (x, y)
+    `k` frames after `born`."""
+    k = 0
+    for i, (cell, held) in enumerate(steps):
+        # it is taken down a frame after its last picture
+        for _ in range(held + (i == len(steps) - 1)):
+            x, y = where(k)
+            out.setdefault(born + k, []).extend(
+                ((a0 & 0xFF00) | (y + a0) & 0xFF,
+                 (a1 & 0xFE00) | (x + a1) & 0x1FF, (tile + base) & 0xFFFF)
+                for a0, a1, tile in pieces.get(cell, ()))
+            k += 1
 
 
 def inside(left, right, top, bottom):

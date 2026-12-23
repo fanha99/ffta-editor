@@ -293,6 +293,9 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 - [x] the book (k 0..445): `grimoirebook.py`, show `grimoirefx.py`, layers put
   together in `ppu.py`; files `scene/effects/grimoire_book/`. mGBA, every frame
   0..445 within 0.3% of pixels (event 2 with `19800c` poked at 0x001A).
-- [ ] window shapes (k 445..683), [ ] pages (683..2699), [ ] edit test, docs.
+- [x] window shapes (k 445..683): `grimoireshapes.py`, `grimoirewindow.py`; every
+  frame 0..611 within 0.3%. 612..682 the paper flickers 1..2 frames early or
+  late (the game drops frames there while the pages unpack).
+- [ ] pages (683..2699), [ ] edit test, docs.
 - Capture: poke `001A:19800c` (straight to `clip_open`; `19810c` is the `clip`
   alone, sky kept).

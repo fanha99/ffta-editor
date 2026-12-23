@@ -7,7 +7,7 @@ starts a spark at the frames of a table, 0x0811EE48 one of the trail behind
 every few frames.
 """
 from ffta.gfx.spell import _ramp
-from ffta.scene import effectfiles
+from ffta.scene import effectfiles, ppu
 from ffta.scene import effectparts as parts
 
 NAME = 'grimoire_book'
@@ -67,7 +67,7 @@ def _way(ramp_from, to, frames):
     return [ramp_from] + _ramp(ramp_from, to, frames)
 
 
-class Book:
+class Part:
     def __init__(self, clip, found, loaded):
         n = clip.n
         self.found = found
@@ -120,18 +120,9 @@ class Book:
                priority=0):
         frames, dx, dy = motion
         xs, ys = _way(x, x + dx, frames), _way(y, y + dy, frames)
-        k = 0
-        for i, (cell, held) in enumerate(steps):
-            # it is taken down a frame after its last picture
-            for _ in range(held + (i == len(steps) - 1)):
-                at = min(k + 1, frames)
-                px, py = xs[at], ys[at]
-                self.sparks.setdefault(born + k, []).extend(
-                    ((a0 & 0xFF00) | (py + (a0 & 0xFF)) & 0xFF,
-                     (a1 & 0xFE00) | (px + (a1 & 0x1FF)) & 0x1FF,
-                     (tile + base + (priority << 10) + (row << 12)) & 0xFFFF)
-                    for a0, a1, tile in pieces.get(cell, ()))
-                k += 1
+        ppu.animate(self.sparks, born, steps, pieces,
+                    base + (priority << 10) + (row << 12),
+                    lambda k: (xs[min(k + 1, frames)], ys[min(k + 1, frames)]))
 
     def _map(self, cell):
         if self.maps[cell] is None:
@@ -147,7 +138,7 @@ class Book:
 
     def frame(self, clip, k, screen):
         screen.objects += self.sparks.get(k, [])
-        if k < self.start:
+        if not self.start <= k < clip.n.grimoire_shapes:
             return
         screen.blend(self.control, self.weights)     # the sparks outlive it
         if k >= self.gone:
@@ -162,4 +153,4 @@ class Book:
                 break
             at -= held
         screen.text(_LAYER, 0, self._map(cell), 32, 2, -x, -y)
-        screen.window(x, 240, y, 160, 0x3F, 0x37)
+        screen.window(ppu.inside(x, ppu.WIDE, y, ppu.HIGH), 0x3F, 0x37)
