@@ -89,6 +89,12 @@ ROM = {
                       'clip 32: the burst is this far above the unit'),
     'arrival.wait': ([(MOV, 0x0811DD54)], 0, 1, 255,
                      'clip 32: frames of the burst before the units show'),
+    'rays.wait': ([(MOV, 0x0811C5B6)], 0, 1, 255,
+                  'clip 20: frames of the light before the unit changes'),
+    'rays.set': ([(MOV + 1, 0x0811C5DE)], 0, 0, 255,
+                 'clip 20: the sprite set it changes to'),
+    'rays.after': ([(MOV + 1, 0x0811C5E4)], 0, 0, 252,
+                   'clip 20: its action then, 4 an animation'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -186,6 +192,7 @@ PLAYER = {
     'beam.length': (183, 'clip 19: frames of the clip'),
     'swallow.lead': (22, 'clip 23: frames of the loading'),
     'arrival.lead': (15, 'clip 32: frames of the loading'),
+    'rays.lead': (26, 'clip 20, 21: frames of the loading'),
 }
 
 
@@ -230,7 +237,8 @@ def _shipped():
         'beam.light': 8, 'beam.copy': 70, 'swallow.light': 12,
         'swallow.gone': 130, 'swallow.wait': 20, 'swallow.x': 11,
         'swallow.y': 31, 'arrival.drop': 16, 'arrival.fall': 60,
-        'arrival.burst': 10, 'arrival.wait': 60})
+        'arrival.burst': 10, 'arrival.wait': 60, 'rays.wait': 26,
+        'rays.set': 116, 'rays.after': 36})
     return out
 
 

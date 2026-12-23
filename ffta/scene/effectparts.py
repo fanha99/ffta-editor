@@ -438,8 +438,30 @@ class Played(Spell):
         return self.objects(found, at, begin)
 
     def palette_frames(self, script):
-        """Spell.scripts of a Script part's values."""
-        return self.scripts([(self.place(Script.blob(script)), None)])
+        """Spell.scripts of a Script part's values.
+
+        What operation 12 adds stays for a command of another kind after it
+        (seen, `clip 20`'s light), which Spell.scripts starts from the colours
+        before the addition: such a script is run in pieces."""
+        head, commands = script[0], script[1:]
+        _, first, flags, count, (delay,) = head
+        start = first + (256 if flags & 2 else 0)
+        base = self.bg_base, self.obj_base
+        colours = list(self.bg_base) + list(self.obj_base)
+        cuts = [i + 1 for i, (a, b) in enumerate(zip(commands, commands[1:]))
+                if a[1] == 12 and b[1] != 12]
+        out = {}
+        for i, j in zip([0] + cuts, cuts + [len(commands)]):
+            piece = [(-1, first, flags, count, (delay,))] + commands[i:j]
+            self.bg_base, self.obj_base = colours[:256], colours[256:]
+            made = self.scripts([(self.place(Script.blob(piece)), None)])
+            for k, changes in sorted(made.items()):
+                out.setdefault(k, []).extend(changes)
+                for _, new, _ in changes:
+                    colours[start:start + len(new)] = new
+            delay = max(made, default=delay + 1) - 1
+        self.bg_base, self.obj_base = base
+        return out
 
     def weights(self, blend):
         """Spell.blend_values of a Blend part's values."""

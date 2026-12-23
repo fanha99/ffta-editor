@@ -392,6 +392,15 @@ What the commands do to the picture:
   (objects `0x0839562C`, tiles `0x3ED`, `0x3E6`, palette 7). Sounds 373, 343.
   Seen (event 69): the scripts begin 26 frames on, the copy 86, the unit is
   hidden at 104, the clip ends at 183.
+- `clip` 20 (effect 382, `clip 19`'s routine; events 41, 207), the unit of its
+  record (29). After the loader (`0x083A6C7C`, 26 frames) it runs animation 22
+  up to its first event; then rays on BG2 (map `0x088F58EC`, scripts
+  `0x0894C7E4`, `0x0894C818`, `0x0894AC90` which adds to the map's colours).
+  When the scripts end, BG2 goes off and task `0x0811C50C` lets the pose go on
+  to its second event, where it stands; a light on BG3 (map `0x088F469C`,
+  script `0x0894C7A4`), and 26 frames on the unit takes sprite set 116 and
+  action `0x24`, whose pictures play out. 388 frames, all of it from the
+  pictures and the scripts but the loader.
 - `clip` 23 (`0x0811DDF0`, effect 383; events 30, 209), kind 1: both units of
   the record (10, 2). After the loader (`0x083A7248`, 22 frames) the first
   takes action `0x58` (animation 22, song `0x083A72B0`); 20 frames later two

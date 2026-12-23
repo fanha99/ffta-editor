@@ -11,9 +11,10 @@ the units `k` frames after the instruction) and `player(x, y, colours)`: a
 Spell for the unit at (x, y) of the screen, and its frames.
 """
 from ffta.scene import arrivalfx
+from ffta.scene import raysfx
 from ffta.scene import swallowfx
 
-_MODULES = (swallowfx, arrivalfx)
+_MODULES = (swallowfx, arrivalfx, raysfx)
 CLIPS = {n: module for module in _MODULES for n in module.CLIPS}
 
 

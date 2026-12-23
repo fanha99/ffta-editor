@@ -1652,9 +1652,15 @@ class Stage:
         if self.frame >= begin + self.n.beam_length:
             self.beam = None
 
-    def animate_actor(self, actor, n):
-        """`actor` runs animation `n` once, from now."""
+    def animate_actor(self, actor, n, held=None):
+        """`actor` runs animation `n` once, from now, standing `held`
+        (ticks, frames) on the way."""
         actor.pose = Pose(n, self.frame, 0)
+        actor.pose.held = held
+
+    def still_actor(self, actor, n, picture):
+        """`actor` stands at `picture` of animation `n`."""
+        actor.pose = Pose(n, self.frame, picture, 'still')
 
     def _start_show(self, n):
         """An effect played from its files (ffta.scene.shows)."""
@@ -1662,7 +1668,10 @@ class Stage:
         units = show and [self.find(i) or self._actor(i) for i in show.actors]
         if not units or not units[0]:
             return
-        self.show = self.frame, show, [u for u in units if u]
+        units = [u for u in units if u]
+        if hasattr(show, 'start'):      # its times hang on the scene
+            show = show.start(self, units)
+        self.show = self.frame, show, units
         self.sounds += [(self.frame + t, song) for t, song in show.sounds]
         self.clip_length = show.length
 
