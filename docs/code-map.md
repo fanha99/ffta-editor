@@ -37,15 +37,15 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 |---|---|---|---|
 | `080CE4DC` | field getter `(mission, selector 0..64)`; the best index of the record layout | `0855AE4C` | read |
 | `080CFCD0` | builds the list of missions that appear: rank, month, story flags, encounter entry, rolls random rewards | mission records, `08529494` | read |
-| `080D0590` | picks and orders what a pub shows | mission records | read |
-| `080D1218` | second list, filtered by the category of the 12-byte record | `08563A70` | partly |
+| `080D0590` | picks and orders what a pub shows (`worldmission.pub_board`) | mission records, save `0x1F69` through `08036350` | mGBA |
+| `080D1218` | missions a place's Info and town menu list: held, running, at the location, without flag `0x400`; an attacked area's turf battle | `08563A70`, `085653F0` | read |
 | `080D29D4` | adds every mission whose icon value is 3 | mission records | partly |
 | `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | read |
 | `080CF310` | dispatch score of one unit against a mission, gives grade 0..5 | `08527E2A` (nine weight pairs) | read |
-| `080D1C94` | counts a running dispatch down | mission +0x0E bits 19..29 | read |
+| `080D1C94` | counts a running dispatch down | mission +0x0E bits 19..29 | read; mGBA |
 | `080D1E70`, `080D0F74` | apply the win or lose effects, set the done flag `0x2FF + id` | mission +0x12 | read |
 | `080CF118`, `0812C030` | return or consume mission items, free the unit | | read |
-| `080CF51C` | once a day: expiry and the wait before a mission returns | | read |
+| `080CF51C` | once a day: expiry and the wait before a mission returns | | mGBA |
 | `080D0ED4` | drops a mission, keeping the wait time | | read |
 | `080CEECC` | do you hold the items and clan skill level? | | read |
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
@@ -349,7 +349,7 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `080CFA48` | mark area n freed, restart its countdown, set flag `0x59F` when all are | `085653F0` | read |
 | `080D2FD8` | take the freed state off an area, set flag `0x580`+n | save `0x2CB4` | read |
 | `080CF7F4` | maybe spawn a wandering clan, weighted by place | `08563A4C`, `08563A50`, `085644FC`, `08564670` | partly |
-| `080CF690` | ages the five clan records and picks one to remove | save `0x2E34` | partly |
+| `080CF690` | ages the five clan records and picks one to remove | save `0x2E34` | read |
 | `080CC958`, `080CC9A0`, `080CC9F0`, `080CCCF0` | town row lookups: item type in the discount mask, item in the list, n-th item | `08528984` | read |
 | `080CC8D0` | has a town gained items since last visit | variables 14..18 | read |
 | `080CBC14` | shop price with clan and town discount | `0851D180`, `08527E62` | partly |

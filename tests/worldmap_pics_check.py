@@ -265,7 +265,8 @@ def main(argv):
     d, path = fresh(work, 'table_windows', 'rules.tsv')
     for key, value in (('foot_x', '6'), ('foot_width', '7'),
                        ('list_rows', '4'), ('info_width', '21'),
-                       ('date_y', '10')):
+                       ('date_y', '10'), ('mission_icon_1', '18'),
+                       ('days_title', '10'), ('days_column', '16')):
         cell(path, (key,), 'value', lambda v, value=value: value)
     image = build(rom, d)
     half = lambda a: w.u16(image, a)
@@ -283,6 +284,12 @@ def main(argv):
             and [half(a) for a in (0x080383F8, 0x08034D68, 0x08034E46)]
             == [0x210A, 0x280A, 0x200A],
             '%s' % sorted(hex(a) for a in diff(rom, image)))
+    t.check('the held missions\' picture and DAYS title are written',
+            half(0x08041DFA) == 0x2012
+            and {half(a) for a in (0x0803BD72, 0x0803BF34, 0x0803B168)}
+            == {0x220A}
+            and {half(a) for a in (0x0803BD64, 0x0803BF26, 0x0803B15A)}
+            == {0x2210})
     for key, bad in (('foot_width', '10'), ('info_width', '20'),
                      ('list_rows', '7'), ('foot_x', '22'),
                      ('list_y', '15'), ('foot_title', '0')):

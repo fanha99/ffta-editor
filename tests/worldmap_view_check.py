@@ -11,12 +11,40 @@ import sys
 import testlib as t
 from ffta import export_assets
 from ffta.gamedata import worldview as v
-from ffta.gamedata import worldwalk
+from ffta.gamedata import worldmission, worldwalk
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
 def changed(a, b):
     return {(x, y) for y in range(v.H) for x in range(v.W) if a[y][x] != b[y][x]}
+
+
+def days_of_missions(rom, work):
+    """The list after a day, as mGBA had it for the same entries."""
+    export_assets.export(rom, work, only='data tables')
+    export_assets.export(rom, work, only='battle tables')
+    world = v.World(work)
+    listed = [(28, 0), (336, 0), (29, 0), (30, 2), (31, 3), (123, 0),
+              (124, 0), (128, 0)]
+    days = {28: 1, 336: 1, 29: 9, 30: 5, 31: 1}
+    count = {123: 3, 124: 1, 128: 2}
+    listed, days = worldmission.expire(world, listed, days)
+    back = worldmission.dispatches(world, listed, count, set())
+    t.check('a day runs off the list: dropped, or waiting',
+            listed == [(28, 3), (29, 0), (30, 2), (123, 0), (124, 0),
+                       (128, 0)]
+            and days == {28: 20, 29: 8, 30: 4}, '%s %s' % (listed, days))
+    t.check('a day runs off the dispatches that count days',
+            count == {123: 2, 124: 0, 128: 2} and back == [124],
+            '%s %s' % (count, back))
+
+
+    ids = [65, 336, 18, 128, 30, 79, 123, 3, 45, 46]
+    listed = [(i, 0 if i == 65 else 2) for i in ids]
+    shown, after = worldmission.pub_board(world, listed, 5, {2, 3, 5, 8})
+    t.check('the pub lists the story battle first, then by icon in turn',
+            shown[:2] == [3, 79] and 65 not in shown
+            and all((i in shown) == (s == 1) for i, s in after), shown)
 
 
 def main(argv):
@@ -68,6 +96,7 @@ def main(argv):
             and walk.stopped.marker['days'] == 4)
     t.check('a frame of the walk draws',
             len(world.draw(frames[len(frames) // 2])) == v.H)
+    days_of_missions(rom, work)
     t.finish()
 
 

@@ -7,7 +7,8 @@ a place's Info window (R, 0803BAE8).
     world.draw(state)                   # a worldview.World
 
 For 'info' the menu also names the 'place' (a location) and may give 'hand',
-the hand's swing 0..8.
+the hand's swing 0..8.  state['held'], [(mission id, status, days left)],
+gives the missions both windows of a place list (080D1218).
 
 What they read: world/menus.tsv (the items), world/titles.tsv and
 world/titles/ (the titles), names/ui.tsv and units.tsv, font/, the frame
@@ -16,7 +17,7 @@ game's code, ported here.  docs/formats/graphics.md ("World map menus").
 """
 import csv
 
-from ffta.gamedata import names
+from ffta.gamedata import names, worldmission
 from ffta.gfx.screens_gba import read_indexed, tile
 from ffta.scene import boxtext
 
@@ -30,11 +31,18 @@ FOOT_RULES = {1: 'clan_menu_flag', 2: 'link_menu_flag'}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
 PLACE_NAMES = 717                   # units.tsv id of location n's name
 NAME_BASE = 625                     # and of law n's
+PLACE_ROWS = 4                      # rows of a place's window in view
 LAW_ROWS = 7                        # days the Law window lists
 LAW_DAYS = 20                       # days of a calendar set
 # the Law window's map entries count from BG tile 0x56; the tiles are
 # screens/worldmap/banner_tiles, which starts at tile 0x52
 LAW_TILE = 0x56 - 0x52
+
+
+def number(value):
+    """080142DC with two places: the digit glyphs, 0x8118 on."""
+    return b''.join(bytes((0x81, 0x18 + int(d))) for d in '%02d' % value) \
+        + b'\0'
 
 
 def items(world, state):
@@ -54,14 +62,21 @@ def items(world, state):
                if town and int(town[name]) and (
                    name != 'card keeper' or world.rules['card_keeper_flag']
                    in state.get('flags', ()))]
-        if state['places'][location][1] & 5 == 5:
-            has.append('treasure')
         out = []
         for name in has:
             key = name.replace(' ', '_')
             word = world.rules[key + '_word']
             icon, = world.screen['facility_' + key]
             out.append(((word, icon, name), words[word]))
+        for m, days in worldmission.at_place(world, state.get('held', ()),
+                                             location):
+            icon = world.rules.get('mission_icon_%s' % m['icon'],
+                                   world.screen['facility_treasure'][0])
+            out.append(((days, icon, 'mission'), m['name']))
+        if state['places'][location][1] & 5 == 5:
+            word = world.rules['treasure_word']
+            icon, = world.screen['facility_treasure']
+            out.append(((word, icon, 'treasure'), words[word]))
         return out
     if kind == 'list':
         units = world.texts('units')
@@ -252,7 +267,7 @@ class Window:
                      self.colour if palette is None else palette,
                      column == self.width - 1)
 
-    def title(self, number):
+    def title(self, number, column=1):
         for r in self.world.table('titles'):
             if int(r['title']) != number:
                 continue
@@ -263,14 +278,18 @@ class Window:
                 for i in range(8 * int(r['tiles'])):
                     v = picture[j][start + i]
                     if v:
-                        self.panel[(self.left + 1) * 8 + i,
+                        self.panel[(self.left + column) * 8 + i,
                                    (self.top + 1) * 8 + j] = self.text_colour * 16 + v
 
     def text(self, text, x, row, room, palette):
         """A line of the font from pixel x of the window, cut at `room`."""
+        self.write(names.encode(text), x, row, room, palette)
+
+    def write(self, data_bytes, x, row, room, palette):
+        """The same of the game's bytes."""
         font, data = self.world.png('font', 'glyphs.png'), Glyphs(self.world)
         across = len(font[0]) // 16
-        for at, glyph in boxtext.layout(data, names.encode(text))[0].lines[0]:
+        for at, glyph in boxtext.layout(data, data_bytes)[0].lines[0]:
             gx, gy = glyph % across * 16, glyph // across * 16
             for j in range(16):
                 for i in range(16):
@@ -343,15 +362,32 @@ def layers(world, state):
         place = world.texts('units')[PLACE_NAMES + menu['place']]
         window.text(place, 24, 2, 8 * (width - 2), text_row)
         window.bar(4, 0x51, 0x50, window.text_colour)  # tile 0xC050
-        for n, ((_, icon, name), text) in enumerate(rows):
-            window.icon(icon, 1, 5 + 2 * n,
+        first = max(0, picked - PLACE_ROWS + 1)
+        shown = rows[first:first + PLACE_ROWS]
+        if any(w[2] == 'mission' for w, _ in rows):
+            window.title(world.rules['days_title'],
+                         world.rules['days_column'])
+        for n, ((value, icon, name), text) in enumerate(shown):
+            row = 5 + 2 * n
+            colour = picked_row if first + n == picked else text_row
+            window.icon(icon, 1, row,
                         world.screen['treasure_icon_row'][0]
-                        if name == 'treasure' else None)
-            window.text(text, 24, 5 + 2 * n, 8 * (width - 2),
-                        picked_row if n == picked else text_row)
+                        if name == 'treasure' else
+                        None)
+            if name != 'mission':
+                window.text(text, 24, row, 8 * (width - 2), colour)
+                continue
+            window.text(text, 24, row, 120, colour)     # 12 tiles
+            days = (names.encode(world.texts('ui')[0]) if value == worldmission.NO_LIMIT
+                    else number(value))
+            window.write(days, 136, row, 152, colour)
+            small = world.sheet_tiles('worldmap/banner_tiles')
+            for k in range(2):          # the small DAYS after the number
+                window.put(window.panel, small, k, 19 + k, row + 1,
+                           window.colour)
         if rows:
             window.hand((0, 1), left * 8 - 16 + menu.get('hand', 0),
-                        (top + 5 + 2 * picked) * 8 + 4)
+                        (top + 5 + 2 * (picked - first)) * 8 + 4)
     else:
         for n, (_, text) in enumerate(rows):
             row = 2 + 2 * n

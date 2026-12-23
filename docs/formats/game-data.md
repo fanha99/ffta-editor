@@ -710,6 +710,7 @@ instructions (`worldmap.WINDOW_RULES` has the addresses), written together:
 | Info | `0803BAE8`, `0803D290` | x, y, width 21..22, title, frame and inside rows |
 | town menu | `0803AE80` | x, y, width 21..22, title, frame row |
 | panels | `08038324`, slide `08034C94` | funds y; date x, y |
+| held missions, both place windows | `08041BB0`; `0803AE80`, `0803BAE8` | picture per mission `icon` 0..3; DAYS title and column |
 | picked line | loops under `08040388`, `08040F38`, `080421A4`, `080423D4` | BG row |
 
 Widths only shrink: a wider list's text tiles run into the panels' tiles, and
@@ -725,6 +726,27 @@ frame row (one instruction), Law x and y (one instruction, and the hand stays
 at a fixed place) and width (its map pictures), funds x (a shared zero), the
 text row (in the tile numbers of every string), the dot and chest rows and
 facility icons (no instruction found), the hand's timing (mGBA).
+
+A place's Info window and town menu also list the running missions held
+there (`080D1218`): types 4/5, then 2/3, without flag `0x400` (all 4/5
+retail missions have it), with days left (`-` for no limit).  Drawn from
+`state['held']`; mGBA: every pixel but the scroll arrow past four rows.
+
+A day walked also takes one off each entry's days (`080CF51C`): at 0 a
+waiting one (status 3) is dropped, any other waits `wait_after_loss` days or
+is dropped.  A dispatched unit's count (record bits 10..17) drops by
+`done_mode` (`080D1C94`: 1 days, 2/3 battles), and with all five clan records
+taken, the one with fewest days under `clan_leaving_days` leaves
+(`080CF690`).  One day in mGBA: days, status and counts of 9 entries as
+`worldmission.expire` and `dispatches` give them.
+
+**The pub's list** (`080D0590`, `worldmission.pub_board`): from the held list
+in order, entries with status 1 or 2, a `pub` of 0 or the location, and the
+mission's place on the map.  Running ones take room of the 16; first types 3
+and 5 without flag `0x400`; if nothing running has `icon` 2, one that has;
+then icons 1 and 0 in turn.  A type 1 needs a free clan record.  Shown ones
+get status 1; if the list is not full, other 1s go back to 2.  mGBA: order
+and statuses of two lists equal.  The screen itself is not drawn.
 
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.

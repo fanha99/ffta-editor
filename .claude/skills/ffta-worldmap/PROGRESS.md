@@ -47,6 +47,16 @@
 - Missions on offer (`worldmission.py`, from `stats/missions.tsv` and
   `battles/entries.tsv`): equal to mGBA's list, in order, in six saves; the
   story mission of a place is named on arrival (not watched).
+- Missions held at a place, in its Info window and town menu
+  (`worldmission.at_place`, `state['held']`, 080D1218): mGBA every pixel but
+  the scroll arrow.  The turf battle of an attacked area is not listed; the
+  editor window passes no held missions.
+- The list's days, dispatch counts and the fifth clan leaving
+  (`worldmission.expire`, `dispatches`; 080CF51C, 080D1C94, 080CF690): mGBA,
+  one day, 9 entries equal.  `state['days']`, `['dispatch']`, `['returned']`;
+  nothing sets `dispatch` but a caller (accepting is not ported).
+- The pub's list (`worldmission.pub_board`, 080D0590): mGBA, two held lists,
+  order and statuses equal.  The pub screen is not drawn.
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -73,19 +83,17 @@ files.
 
 ## Unknown or not done
 
-- Windows not drawn: the missions of a place's Info, the card page of Law and
+- Windows not drawn: the card page of Law and
   the marks clan law cards give (`080399..`, SELECT), the place description,
   System's Save/Load/Options/Back, confirm boxes and messages.
 - Which calendar set a game is on (save `0x1F6A`) is not set by the drawer's
   state (`menu['set']`).
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
-- Missions: days running out and the 64-entry list's evictions (`080CF51C`,
-  `080CEF78`), dispatches, what a place's Info lists above the facilities
-  (`0803CEF8`) and the pub's board are not ported.  `080D17C4`'s first branch
+- Missions: the 64-entry list's evictions (`080CEF78`), accepting one, the
+  dispatch report and rewards, what a lost one takes back and the pub screen are not ported.  `080D17C4`'s first branch
   (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
-  the code, not watched.  Markers leaving when all five records are full
-  (`080CF690`) are not ported.
+  the code, not watched; nor is the fifth clan leaving.
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
 - Engage! and dust are not drawn.
@@ -94,7 +102,7 @@ files.
 
 ## Next steps
 
-1. The missions a place's Info lists; days of the list running out.
+1. The Law window's card page; the pub screen.
 
 ## No decomp C
 
