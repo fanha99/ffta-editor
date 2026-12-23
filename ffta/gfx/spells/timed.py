@@ -1,0 +1,266 @@
+"""Skills made of the same few things, each started at a fixed frame: a picture
+on BG2 (a box of the loader's map at a place of its own, or a map sprite that
+animates), particle objects, palette scripts, a blend and songs.  Routines
+0x080F5208, 0x080FB75C, 0x08102DC0, 0x0810457C, 0x08105F64, 0x08106C04,
+0x08106DA0, 0x08108D9C, 0x0810B25C, 0x0810C4D4, 0x0810D590, 0x0810E09C,
+0x0811A66C.
+
+The attacker's pose and the target's reaction are not drawn.  Where a routine
+asks what kind the target is (0x080DD580) the answer is the captured unit's,
+yes.
+"""
+from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, boxed
+
+MAP = 0x5800
+
+
+def _part(kind, at=0, **given):
+    return dict(given, kind=kind, at=at)
+
+
+def box(place, lift=0, at=0, hold=False):
+    """`place`: u8, u8, the picture's anchor (0x080D7220).  It goes when
+    its blend and scripts are done, or with `hold` stays to the end."""
+    return _part('box', at, place=place, lift=lift, hold=hold)
+
+def between(entries, animation):
+    """From the first event a routine waits for in the attacker's pose to
+    the second: {u8 type, event, repeat, delay} two at `entries`."""
+    return ('pose', entries, animation)
+
+
+
+def sprite(model, base, row=6, lift=0, at=0):
+    """A map sprite (0x080D4B64)."""
+    return _part('sprite', at, model=model, base=base, row=row, lift=lift)
+
+
+def parts_at(table, count, lift=0, at=0):
+    return _part('particles', at, table=table, count=count, lift=lift)
+
+
+def script(address, delay=None, at=0):
+    return _part('script', at, address=address, delay=delay)
+
+
+def blend(address, at=0):
+    return _part('blend', at, address=address)
+
+
+def sound(table, count=1, at=0):
+    return _part('sound', at, table=table, count=count)
+
+
+# animation: (loader sequence, entries, parts)
+TABLE = {
+    90: (0x0839B2AC, 4, [
+        box(0x088F46F0, -4), script(0x08949F68), script(0x0894A9C8, 30),
+        blend(0x0894D69C), parts_at(0x0839B2DC, 2, -4), sound(0x0839B328)]),
+    135: (0x0839CDD8, 6, [
+        box(0x088F5A80), script(0x0894ABA0, 30), blend(0x0894DA08),
+        parts_at(0x0839CE20, 2), sound(0x0839CEAC, 3),
+        parts_at(0x0839CE50, 3, at='after')]),
+    216: (0x0839F094, 4, [
+        box(0x088F5A94, hold=True), blend(0x0894DA1C), parts_at(0x0839F0C4, 1),
+        script(0x0894848C, 0x50), sound(0x0839F0F4, 2)]),
+    224: (0x0839F4F8, 4, [
+        sprite(0x088F162C, 0x3D6), blend(0x0894DC44),
+        parts_at(0x0839F528, 5), sound(0x0839F5B4, 3)]),
+    250: (0x083A00B8, 6, [
+        parts_at(0x083A0100, 3), sound(0x083A015C, 2),
+        box(0x088F4680, at=19), script(0x08948834, at=19),
+        blend(0x0894D690, at=19)]),
+    258: (0x083A07FC, 5, [
+        parts_at(0x083A0838, 2), sound(0x083A087C, 3),
+        box(0x088F4680, -8, at=17), script(0x08948C7C, 3, at=17),
+        blend(0x0894D6A8, at=17)]),
+    259: (0x083A08CC, 5, [
+        parts_at(0x083A0908, 2), sound(0x083A094C, 3),
+        box(0x088F46AC, at=20), script(0x08948CC4, 2, at=20),
+        blend(0x0894D69C, at=20)]),
+    270: (0x083A11E0, 2, [
+        sprite(0x088ED3F0, 943), blend(0x0894D6B4), sound(0x083A1224)]),
+    286: (0x083A1EC4, 3, [
+        sprite(0x088F1D9C, 0x3CC), blend(0x0894D69C), sound(0x083A1F1C),
+        parts_at(0x083A1EE8, 1, at=between(0x083A1F14, 0x35)),
+        sound(0x083A1F24, at=between(0x083A1F14, 0x35))]),
+    293: (0x083A2400, 3, [
+        sprite(0x088F2BF0, 889), blend(0x0894D690), script(0x0894CC1C),
+        sound(0x083A24DC), parts_at(0x083A2424, 6, at=15),
+        sound(0x083A24E4, at=15)]),
+    298: (0x083A275C, 4, [
+        box(0x088F58BC, -4), script(0x0894CCC0), blend(0x0894D69C),
+        parts_at(0x083A278C, 1), sound(0x083A27B8, 2)]),
+    302: (0x083A29B0, 3, [
+        sprite(0x088F2BF0, 889), blend(0x0894D7E4), script(0x0894CC1C),
+        parts_at(0x083A29D4, 1), sound(0x083A2A00, 2)]),
+    336: (0x083A66C8, 4, [
+        box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, 3),
+        sound(0x083A6754)]),
+}
+
+
+class Timed(Spell):
+    IDS = tuple(TABLE)
+
+    def __init__(self, rom, animation=None, x=120, y=96, palette=None):
+        animation = self.IDS[0] if animation is None else animation
+        if animation not in TABLE:
+            raise ValueError('animation %d is not of this routine' % animation)
+        self.sequence, self.entries, self.given = TABLE[animation]
+        super().__init__(rom, x, y, palette)
+
+    def load(self):
+        self.load_sequence(self.sequence, self.entries)
+        self.given = [dict(p, at=self._between(*p['at'][1:]))
+                      if isinstance(p['at'], tuple) else p for p in self.given]
+
+    def _between(self, entries, animation):
+        events, _ = self.pose(self.holds(entries), (ATTACKER[0], animation))
+        first, second = (events[_at(self.rom, '<4B', entries + 4 * i)[1]]
+                         for i in range(2))
+        return second - first
+
+    def _each(self, kind):
+        return [p for p in self.given if p['kind'] == kind]
+
+    def _objects(self, p):
+        return [self.object_entry(p['table'] + 24 * i)
+                for i in range(p['count'])]
+
+    def _picture(self, p, cell=None):
+        """(map, anchor) of a part; `cell` of a map sprite."""
+        if p['kind'] == 'box':
+            ax, ay = _at(self.rom, '<2B', p['place'] + 2)
+            return self.screen_map(MAP), ax, ay
+        return self.map_cell(p['model'], cell, p['base'], p['row'])
+
+    def _steps(self, p):
+        model = p['model']
+        return self.steps(model + _at(self.rom, '<H', model + 2)[0])
+
+    def _length(self, address, delay):
+        """Frames a palette script takes."""
+        _, _, own, commands = self._commands(address)
+        return 1 + (own if delay is None else delay) + sum(
+            length * (_at(self.rom, '<B', address + offset)[0]
+                      if op in (10, 11) else 1)
+            for op, _, length, offset in commands)
+
+    def _plan(self):
+        """({frame: objects}, {frame: script lines}, {frame: (map, scroll)},
+        [(frame, song)], (BLDCNT, {frame: BLDALPHA}), frames)"""
+        objects, lines, sounds = {}, {}, []
+        ends = [0]
+
+        def after():
+            return max(objects) + 1 if objects else max(ends)
+
+        later = [p for p in self.given if p['at'] == 'after']
+        now = [p for p in self.given if p['at'] != 'after']
+        pictures = [p for p in now if p['kind'] in ('box', 'sprite')]
+        alpha, control, blend_end = {}, 0, 0
+        for p in self._each('blend'):
+            control, values = self.blend_values(p['address'])
+            alpha = {p['at'] + 1 + i: v for i, v in enumerate(values)}
+            blend_end = p['at'] + len(values)
+        script_end = 0
+        for p in self._each('script'):
+            found = self.scripts([(p['address'], p['delay'])])
+            for t, more in found.items():
+                lines.setdefault(p['at'] + t, []).extend(more)
+            # a script runs to the end of its last wait
+            script_end = max(script_end, p['at'] + max(found),
+                             p['at'] + self._length(p['address'],
+                                                    p['delay']))
+        # what the routine waits for before it takes the picture off
+        shown = {}
+        for p in pictures:
+            if p['kind'] == 'sprite':
+                ends_at, t = 0, p['at'] + 1
+                for cell, n in self._steps(p):
+                    for _ in range(n):
+                        shown[t] = p, cell
+                        t += 1
+                off = t - 1             # the sprite takes its map away
+            else:
+                off = max(blend_end, script_end)
+                for k in range(p['at'] + 1, off + 1):
+                    shown[k] = p, None
+            ends.append(off)
+
+        def place(p, begin):
+            for t, pieces in self.objects(
+                    self._objects(p), (self.x, self.y + p['lift']),
+                    begin + 1).items():
+                objects.setdefault(t, []).extend(pieces)
+
+        def songs(p, begin):
+            for i in range(p['count']):
+                tick, _, _, song, _ = _at(self.rom, '<H2B2H',
+                                          p['table'] + 8 * i)
+                sounds.append((begin + tick, song))
+
+        for p in now:
+            if p['kind'] == 'particles':
+                place(p, p['at'])
+            elif p['kind'] == 'sound':
+                songs(p, p['at'])
+        if later:
+            begin = after()
+            for p in later:
+                (place if p['kind'] == 'particles' else songs)(p, begin)
+        last = max(max(objects, default=0) + 1, max(lines, default=0),
+                   blend_end, max(ends))
+        for p in pictures:
+            if p.get('hold'):
+                for k in range(p['at'] + 1, last + 1):
+                    shown[k] = p, None
+        maps = {}
+        for t, (p, cell) in shown.items():
+            entries, ax, ay = self._picture(p, cell)
+            maps[t] = entries, ((ax - self.x) & 511,
+                                (ay - self.y - p['lift']) & 511)
+        return objects, lines, maps, sounds, (control, alpha), last + 1
+
+    def sounds(self):
+        return self._plan()[3]
+
+    def frames(self):
+        objects, lines, maps, sounds, (control, alpha), count = self._plan()
+        colours = list(self.bg_base) + list(self.obj_base)
+        flash, value, out = (0, 0, 0), 0, []
+        for t in range(count):
+            f = Frame()
+            for first, line, change in lines.get(t, ()):
+                colours[first:first + len(line)] = line
+                flash = change or flash
+            f.bg_palette, f.flash = colours[:256], flash
+            f.obj_palette = colours[256:]
+            value = alpha.get(t, value if alpha and t > min(alpha) else
+                              alpha.get(min(alpha, default=0), 0))
+            f.blend = control, value
+            if t in maps:
+                f.bg_map, f.scroll = maps[t]
+            f.objects = objects.get(t, [])
+            f.sounds = [s for when, s in sounds if when == t]
+            out.append(f)
+        return out
+
+    def parts(self):
+        out = []
+        for p in self.given:
+            if p['kind'] == 'box':
+                entries, ax, ay = self._picture(p)
+                out.append(('picture', boxed([self.map_dots(
+                    (entries, ax, ay))])))
+            elif p['kind'] == 'sprite':
+                out.append(('picture', boxed([self.map_dots(
+                    self._picture(p, k)) for k in dict.fromkeys(
+                        c for c, _ in self._steps(p))])))
+            elif p['kind'] == 'particles':
+                for e in self._objects(p):
+                    out.append(('particles %d' % len(out), boxed(
+                        [self.object_dots(e, k) for k in dict.fromkeys(
+                            c & 0x3F for c, _ in e['steps'])])))
+        return out

@@ -82,6 +82,9 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('guard', 'Guard') for a in (37, 97)},
           **{a: ('oblivion', 'Oblivion') for a in (152, 182)},
           **{a: ('breath', 'Breath') for a in (124, 125, 126)},
+          **{a: ('timed', 'Timed')
+             for a in (90, 135, 216, 224, 250, 258, 259, 270, 286, 293,
+                       298, 302, 336)},
           **{a: ('plain', 'Plain')
              for a in (79, 82, 109, 151, 172, 176, 180, 225, 226, 230,
                        253, 257, 261, 280, 285)}}

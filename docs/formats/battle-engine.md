@@ -201,6 +201,7 @@ block is drawn with is decided by code.
 | `guard.py` | 37, 97 Expert Guard | `0x080E9554` |
 | `oblivion.py` | 152 Oblivion, 182 Addle | `0x080FE920` |
 | `breath.py` | 124..126 Fire, Bolt, Ice Breath | `0x081086D0` |
+| `timed.py` | 90, 135, 216, 224, 250, 258, 259, 270, 286, 293, 298, 302, 336 Holy Blade, Mog Aid, Death Sickle, 100{81:07} Wool, Ether, Eye Drops, Bandage, Guard-Off, Karma, Goo, Circle, Zombify, JP Gift | `0x080F5208`, `0x080FB75C`, `0x08102DC0`, `0x0810457C`, `0x08105F64`, `0x08106C04`, `0x08106DA0`, `0x08108D9C`, `0x0810B25C`, `0x0810C4D4`, `0x0810D590`, `0x0810E09C`, `0x0811A66C` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -332,6 +333,9 @@ routine are not played.
 - A map sprite (`0x080D4B64`, resource flags `0x000C`) has the burst model's
   format; flags without bit 0 draw it on a background. Its tiles for Expert
   Guard are the effect system's own (`0x083947B4`, loaded by `0x080D3208`).
+- A map picture placed by `0x080D7220` takes {u8, u8, anchor x, y}. Which wait
+  ends it differs: in `timed.py` it goes after blend and scripts, a map sprite
+  after its own frames.
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is
   on BG3, in the same screen block.
 - Life's glow is BG3 at screen `0x06005000`, a 3x3 quarter mirrored (loader
