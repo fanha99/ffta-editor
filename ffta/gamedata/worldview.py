@@ -372,13 +372,9 @@ class World:
                         out[cx * 8 + i, cy * 8 + j] = p + 16 * (entry >> 12)
         return out
 
-    def _blend(self, top, under):
-        eva, evb = self.screen['blend']
-        return sum(min(31, ((top >> s & 31) * eva + (under >> s & 31) * evb)
-                       >> 4) << s for s in (0, 5, 10))
-
     def draw(self, state):
         """The screen as 160 rows of 240 BGR555 colours."""
+        blend = self.screen['blend']
         menu = None
         if state.get('menu'):
             # a window is up: no cursor, no banner, the buttons slid off
@@ -436,7 +432,7 @@ class World:
                         under_it = (obj_colours[o[1]] if o and o[0] <= 2
                                     else bg[over[line][x]] if over[line][x]
                                     else bg[under[line][x]])
-                        row.append(self._blend(bg[fill[x, y]], under_it))
+                        row.append(_blend(bg[fill[x, y]], under_it, *blend))
                         continue
                 if (x, y) in panel and not (o and o[0] == 0):
                     row.append(bg[panel[x, y]])
@@ -446,7 +442,7 @@ class World:
                     second = (bg[under[line][x]] if under[line][x]
                               else obj_colours[o[1]] if o else None)
                     top = bg[over[line][x]]
-                    row.append(top if second is None else self._blend(top, second))
+                    row.append(top if second is None else _blend(top, second, *blend))
                 elif o:
                     row.append(obj_colours[o[1]])
                 else:
@@ -455,11 +451,16 @@ class World:
         return out
 
 
+@functools.lru_cache(maxsize=None)
+def _blend(top, under, eva, evb):
+    return sum(min(31, ((top >> s & 31) * eva + (under >> s & 31) * evb) >> 4)
+               << s for s in (0, 5, 10))
+
+
 def _level(colour, level):
     return sum(((colour >> s & 31) * level // 32) << s for s in (0, 5, 10))
 
 
-@functools.lru_cache(maxsize=None)
 def new_state():
     """A new game's map: what `savefile.py newgame` then loads."""
     return {'cursor': (120, 216), 'scroll': 116, 'month': 1, 'day': 1,
