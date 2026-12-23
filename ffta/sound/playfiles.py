@@ -112,7 +112,8 @@ def export_samples(rom, folder):
 
 def _sample_bytes(found, row, was=None):
     """Header and data of one row of samples.tsv and its WAV.  `was` is the
-    ROM's sample, which says whose rate counts when the two disagree."""
+    pitch as extracted: when the WAV's rate and pitch disagree, an unchanged
+    pitch gives way to the WAV."""
     address = int(row['address'], 0)
     what = 'audio: sample %s' % _hex(address)
     rate, data = midisong.read_wav(found.find(_wav_name(address)))
@@ -120,18 +121,27 @@ def _sample_bytes(found, row, was=None):
     pitch = _int(row, 'pitch', 1024, 0xFFFFFFFF, what)
     loop = _int(row, 'loop_start', 0, len(data), what)
     if rate != pitch // 1024:
-        if was is not None and pitch == was[0] and rate != was[0] // 1024:
+        if was is None or pitch == was:
             pitch = rate * 1024             # a new recording: its own rate
-        elif was is not None and rate != was[0] // 1024:
+        elif rate != was // 1024:
             raise ValueError('%s: the WAV is at %d Hz and pitch says %d'
                              % (what, rate, pitch // 1024))
     return struct.pack('<4I', looped << 30, pitch, loop, len(data)) + data
 
 
+def _pitches(found):
+    """{address: pitch} of samples.tsv as extracted."""
+    return {int(r['address'], 0): int(r['pitch'], 0)
+            for r in files.read(found.was(TABLES['samples'][0]))}
+
+
 def _load_samples(found):
     rows = _rows(found, 'samples')
-    return [(int(r['address'], 0), _sample_bytes(found, r))
-            for r in rows or ()]
+    if rows is None:
+        return []
+    was = _pitches(found)
+    return [(a, _sample_bytes(found, r, was.get(a)))
+            for r in rows for a in [int(r['address'], 0)]]
 
 
 def _apply_samples(builder, found):
@@ -141,6 +151,7 @@ def _apply_samples(builder, found):
     rom = builder.src
     known = _samples(rom)
     order = sorted(known)
+    pitches = _pitches(found)
     changed = 0
     for row in rows:
         address = int(row['address'], 0)
@@ -148,8 +159,7 @@ def _apply_samples(builder, found):
             raise ValueError('audio: there is no sample at %s; rows cannot be '
                              'added' % _hex(address))
         s = known[address]
-        was = struct.unpack_from('<4I', rom, address - B)
-        new = _sample_bytes(found, row, (was[1],))
+        new = _sample_bytes(found, row, pitches.get(address))
         old = rom[address - B:address - B + 16 + s['length']]
         if new == old:
             continue
@@ -283,19 +293,19 @@ def _apply_voices(builder, found):
     rom = builder.src
     changed = 0
     known = None
-    for at, data in _load_voices(found):
-        old = rom[at - B:at - B + audio.VOICE_REC]
-        if data == old:
-            continue
+    for row in _rows(found, 'voices') or ():
+        group, slot = int(row['group'], 0), int(row['slot'])
+        what = 'audio: voice %s %d' % (_hex(group), slot)
+        at, data = _voice_at(row), _voice_bytes(row, what)
         if known is None:
             known = {'samples': set(_samples(rom)), 'waves': set(_waves(rom)),
                      'groups': set(_groups(rom)), 'keys': _keys_region(rom),
-                     'voices': {g + v['slot'] * audio.VOICE_REC
-                                for g, v in _voices(rom)}}
-        what = 'audio: the voice at %s' % _hex(at)
-        if at not in known['voices']:
+                     'voices': {(g, v['slot']) for g, v in _voices(rom)}}
+        if (group, slot) not in known['voices']:
             raise ValueError('%s: there is no such voice; rows cannot be '
                              'added' % what)
+        if data == rom[at - B:at - B + audio.VOICE_REC]:
+            continue
         _check_voice(rom, data, what, known)
         builder.write(at, data)
         changed += 1
