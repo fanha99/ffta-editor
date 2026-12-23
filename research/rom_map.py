@@ -312,6 +312,10 @@ def tables(rom):
             ('spell player numbers', 0x08149E38, 0x08149E3D),
             ('spell player numbers', 0x08149E56, 0x08149E58),
             ('spell player numbers', 0x08949224, 0x08949238),
+            ('scene effects', 0x083A7374, 0x083A73F8),
+            ('scene effects', 0x083A7504, 0x083A7760),
+            ('scene effects', 0x088F3A38, 0x088F3D90),
+            ('scene effects', 0x0894DED0, 0x0894DEE8),
             # docs/code-map.md, code that runs from RAM
             ('code and data copied to IWRAM', 0x08A38A2C, 0x08A3991C)):
         add(start, end, kind)
