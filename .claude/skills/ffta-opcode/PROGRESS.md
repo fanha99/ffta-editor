@@ -177,8 +177,8 @@
   (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
   its own particle paths (`0x080D6098`), palette and blend scripts and
   sprites; spell-sized ports. 1..11 run only in the test events 188..198.
-- Actor 22's card (events 65, 93) is held up near the end of event 93 (game
-  frame 3300); not looked into.
+- Weapons are never drawn (the sword of `clip` 29, and probably the card of
+  actor 22 in events 65, 93): the object the game adds to an attack's pose.
 - Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
   (`0x0811C861`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
