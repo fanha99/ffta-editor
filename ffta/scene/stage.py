@@ -1658,6 +1658,11 @@ class Stage:
         actor.pose = Pose(n, self.frame, 0)
         actor.pose.held = held
 
+    def pan_to(self, end, frames):
+        """An effect moves the camera."""
+        self.follow = None
+        self._move_camera(end, 1, frames, 0)
+
     def still_actor(self, actor, n, picture):
         """`actor` stands at `picture` of animation `n`."""
         actor.pose = Pose(n, self.frame, picture, 'still')

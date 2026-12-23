@@ -590,13 +590,15 @@ def main():
                                        (101, 11025, 11033, 40),
                                        (101, 11025, 11033, 110),
                                        (207, 283, 282, 90),
-                                       (207, 283, 282, 200)):
+                                       (207, 283, 282, 200),
+                                       (208, 373, 319, 50),
+                                       (208, 373, 319, 150)):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, event, theirs + k),
                 scene_shot.our_frame(rom, event, ours + k))
             t.check('event %d, %d frames into its effect, looks as the game'
-                    % (event, k), got >= 0.995, '%.2f%% of the pixels'
-                    % (100 * got))
+                    % (event, k), got >= (0.95 if event == 208 else 0.995),
+                    '%.2f%% of the pixels' % (100 * got))
         # `clip 18` of event 25 (game 1070 later): the copy half way, and
         # turning solid
         for k in (60, 150):

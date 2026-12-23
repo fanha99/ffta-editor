@@ -95,6 +95,24 @@ ROM = {
                  'clip 20: the sprite set it changes to'),
     'rays.after': ([(MOV + 1, 0x0811C5E4)], 0, 0, 252,
                    'clip 20: its action then, 4 an animation'),
+    'orbit.wait': ([(MOV, 0x0811C6F0)], 1, 1, 255,
+                   'clip 21: frames after the rays before the things show'),
+    'orbit.radius': ([(MOV + 2, 0x0811C75C), (MOV + 1, 0x0811C7F6)], 0, 0,
+                     255, 'clip 21: the circle\'s last radius'),
+    'orbit.out': ([(MOV + 3, 0x0811C75E), (MOV + 3, 0x0811C7FA)], 0, 1, 255,
+                  'clip 21: frames the circle grows, and closes'),
+    'orbit.turn': ([(ADD, 0x0811C696)], 0, 0, 255,
+                   'clip 21: 256ths of a turn a frame'),
+    'orbit.across': ([(MOV + 1, 0x0811C680)], 0, 0, 254,
+                     'clip 21: twice the x of the circle\'s centre'),
+    'orbit.y': ([(ADD + 2, 0x0811C68A)], 0, 0, 160,
+                'clip 21: its y'),
+    'orbit.camera.x': ([(MOV, 0x0811C790)], 0, 0, 255,
+                       'clip 21: where the camera goes'),
+    'orbit.camera.y': ([(MOV + 1, 0x0811C792)], 0, 0, 255,
+                       'clip 21: where the camera goes'),
+    'orbit.pan': ([(MOV + 2, 0x0811C794)], 0, 1, 255,
+                  'clip 21: frames the camera takes'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -238,7 +256,10 @@ def _shipped():
         'swallow.gone': 130, 'swallow.wait': 20, 'swallow.x': 11,
         'swallow.y': 31, 'arrival.drop': 16, 'arrival.fall': 60,
         'arrival.burst': 10, 'arrival.wait': 60, 'rays.wait': 26,
-        'rays.set': 116, 'rays.after': 36})
+        'rays.set': 116, 'rays.after': 36, 'orbit.wait': 26,
+        'orbit.radius': 64, 'orbit.out': 44, 'orbit.turn': 2,
+        'orbit.across': 240, 'orbit.y': 64, 'orbit.camera.x': 56,
+        'orbit.camera.y': 208, 'orbit.pan': 40})
     return out
 
 

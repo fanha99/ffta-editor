@@ -401,6 +401,13 @@ What the commands do to the picture:
   script `0x0894C7A4`), and 26 frames on the unit takes sprite set 116 and
   action `0x24`, whose pictures play out. 388 frames, all of it from the
   pictures and the scripts but the loader.
+- `clip` 21 (effect 383 of the same routine; events 26, 193, 208), unit 32: no
+  pose; rays in the scripts `0x0894A07C`, `0x0894A0B0` from 25 frames on. When
+  they end the unit dissolves as under `clip 19` (window and sparks tiles and
+  palette from the loader, `0x080DF3C8`), and task `0x0811C6B0` runs: 26 frames
+  on, eight objects (`0x08507EE8`) go out from (120, 64) over 44 frames to
+  radius 64, turning 2/256 a frame, while the camera moves to (56, 208) over 40;
+  then they close over 44. 231 frames.
 - `clip` 23 (`0x0811DDF0`, effect 383; events 30, 209), kind 1: both units of
   the record (10, 2). After the loader (`0x083A7248`, 22 frames) the first
   takes action `0x58` (animation 22, song `0x083A72B0`); 20 frames later two

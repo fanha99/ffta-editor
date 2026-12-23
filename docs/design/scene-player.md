@@ -60,7 +60,7 @@ refused when they do not fit) and reading (ROM or files) follow from that.
 `ffta/scene/effectparts.py` has the parts whose records are not one row each
 (object cells and steps, palette scripts, blend weights, maps) and a spell
 player that draws from their values; `ffta/scene/shows.py` lists the effects
-played that way (`clip` 20, 23, 32), which need no line in `stage.py` or
+played that way (`clip` 20, 21, 23, 32), which need no line in `stage.py` or
 `stageview.py` of their own.
 
 ## Tasks
@@ -95,7 +95,7 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 12..15, 18..20, 22..29, 32..49 (battle animations; many also darken
+- Not drawn: `clip` other than 12..15, 18..29, 32..49 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.

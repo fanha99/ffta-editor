@@ -504,28 +504,37 @@ class View:
                                self.map_colours(stage, shade), stage.n)
             self.cast = stage.beam, shade, made, made.frames()
         made = self.cast[2]
-        eva, look = made.weight(k), self.look(stage, actor)
-        if eva and look:
-            cut = made.cut(k)
-            copy = {}
-            for image, dx, dy in self.pose(stage, actor, *look):
-                for j in range(image.height()):
-                    for i in range(image.width()):
-                        colour = image.pixel(i, j)
-                        at = made.x + dx + i, made.y + dy + j
-                        if colour >> 24 and 0 <= at[0] < WIDTH \
-                                and 0 <= at[1] < HEIGHT and at not in cut:
-                            copy[at] = colour
-            for (i, j), colour in copy.items():
-                under, rgb = screen.pixel(i, j), 0xFF000000
-                for at in (16, 8, 0):
-                    c = colour >> at + 3 & 31
-                    c += (31 - c) * stage.n.beam_light >> 4
-                    rgb |= min(31, (under >> at + 3 & 31)
-                               + (c * eva >> 4)) << at + 3
-                screen.setPixel(i, j, rgb)
+        eva = made.weight(k)
+        if eva:
+            self.white_copy(screen, stage, actor, made.x, made.y, eva,
+                            stage.n.beam_light, made.cut(k))
         return self.composed(screen, made.compose(self.cast[3][k],
                                                   pixels(screen)))
+
+    def white_copy(self, screen, stage, actor, x, y, eva, light, cut):
+        """Add onto `screen` the picture of `actor` at (x, y), `light`
+        sixteenths towards white, `eva` sixteenths of it, but for the pixels
+        `cut`."""
+        look = self.look(stage, actor)
+        if not look:
+            return
+        copy = {}
+        for image, dx, dy in self.pose(stage, actor, *look):
+            for j in range(image.height()):
+                for i in range(image.width()):
+                    colour = image.pixel(i, j)
+                    at = x + dx + i, y + dy + j
+                    if colour >> 24 and 0 <= at[0] < WIDTH \
+                            and 0 <= at[1] < HEIGHT and at not in cut:
+                        copy[at] = colour
+        for (i, j), colour in copy.items():
+            under, rgb = screen.pixel(i, j), 0xFF000000
+            for at in (16, 8, 0):
+                c = colour >> at + 3 & 31
+                c += (31 - c) * light >> 4
+                rgb |= min(31, (under >> at + 3 & 31)
+                           + (c * eva >> 4)) << at + 3
+            screen.setPixel(i, j, rgb)
 
     def show(self, screen, stage, cx, cy, shade):
         """`screen` under an effect played from its files
@@ -544,6 +553,10 @@ class View:
             self.cast = stage.show, shade, *made
         if k >= len(self.cast[3]):
             return screen
+        made = self.cast[2]
+        copy = hasattr(made, 'copy') and made.copy(k)
+        if copy:
+            self.white_copy(screen, stage, units[0], made.x, made.y, *copy)
         return self.composed(screen, self.cast[2].compose(self.cast[3][k],
                                                           pixels(screen)))
 
