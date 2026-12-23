@@ -383,7 +383,10 @@ What the commands do to the picture:
   ids 31 and 64..70, or after `actor_flags id 0 0`.
 - A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
   rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
-- Actors 128 and up are unit (id - 128) of the loaded encounter. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a
+- Actors 128 and up: id - 128 is the place among the loaded encounter's units
+  flagged `0x8000` (`func_08124CE8`), or a unit `place` made under that id.
+- `place a x/y facing nibbles job` (`func_081242A0`): the job (above 1) goes to
+  a unit it makes; one already there under that id keeps its own. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a
 frame ([drawing](maps.md#on-screen-in-a-scene)).
 
 ### Playing one scene

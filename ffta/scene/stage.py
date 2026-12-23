@@ -70,6 +70,9 @@ class Actor:
         self.pose = None                # Pose; None: standing still
         self.motion = None              # Motion, while on the way
         self.form = None                # sprite set `clip` 40, 41 gave it
+        self.made = 0                   # its place among the map's objects
+        self.kind = None                # the unit id its sprite goes by,
+                                        # when a script names it otherwise
         self.member = None              # of the clan, when it has no id
         self.unturned = None            # (`set_facing`'s way, the one before)
 
@@ -399,6 +402,7 @@ class Stage:
         self.picked, self.bound = {}, {}    # `select_unit`, `bind_selected`
         self.generic = None             # actor of a member with no id
         self.units = []                 # the encounter's, as listed
+        self.objects_made = 0
         self.camera = (0, 0)
         self.pan = None                 # (frame begun, [camera a frame])
         self.fade = (0, 1, 16, 16, False)   # begun, frames, from, to, white
@@ -576,6 +580,8 @@ class Stage:
             if self.tap is None or script.left < self.tap:
                 return
             self.press()
+            if script.state == KEY:     # its box turned a page
+                return
         if script.state == JOB:
             script.left -= 1
             if script.left > 0:
@@ -783,6 +789,7 @@ class Stage:
         for ident, job, x, y, facing, side in found['units']:
             actor = Actor(ident, x * SUB, y * SUB, facing)
             actor.job, actor.side, actor.since = job, side, self.frame
+            actor.made = self._made()
             self.units.append(actor)
             if ident in battle_actors.GENERIC:
                 self.extras.append(actor)
@@ -792,18 +799,26 @@ class Stage:
     _op_spawn_encounter_units = _op_load_units
 
     def unit_job(self, ident):
-        """The job of an actor of 128 and up, which is unit `ident - 128` of
-        the encounter, or None."""
+        """The job of an actor of 128 and up, which is the encounter's unit
+        `ident - 128` of the other side (func_08124CE8), or None."""
         found = self._encounter()
         number = ident - SELECTORS
-        if found is None or not 0 <= number < len(found['units']):
+        if found is None:
             return None
-        return found['units'][number][1]
+        units = [u for u in found['units'] if u[5] & SIDES[1]]
+        return units[number][1] if 0 <= number < len(units) else None
+
+    def _unit(self, ident):
+        """Where in `units` the loaded unit is that `ident` of 128 and up
+        names, or None."""
+        found = [i for i, u in enumerate(self.units) if u.side & SIDES[1]]
+        number = ident - SELECTORS
+        return found[number] if 0 <= number < len(found) else None
 
     def find(self, ident):
         """The actor a script names `ident`, or None.  128 and up name a unit
-        of the loaded encounter by its place in the list, 255 the unit
-        `select_unit` flagged."""
+        of the other side of the loaded encounter by its place among them,
+        255 the unit `select_unit` flagged."""
         if ident in self.bound:
             return self.bound[ident]
         if ident == CHOSEN:
@@ -815,8 +830,8 @@ class Stage:
                 return self._generic(member)
             ident = member.actor
         found = self.actors.get(ident)
-        if found is None and 0 <= ident - SELECTORS < len(self.units):
-            found = self.units[ident - SELECTORS]
+        if found is None and self._unit(ident) is not None:
+            found = self.units[self._unit(ident)]
         return found
 
     def _generic(self, member):
@@ -826,18 +841,39 @@ class Stage:
             self.generic.ghost = True
         return self.generic
 
-    def _put(self, actor):
-        """An actor a scene places, with the job it is known to have."""
+    def _made(self):
+        """A number for a new object of the map, in the order of creation."""
+        self.objects_made += 1
+        return self.objects_made
+
+    def _put(self, actor, job=0):
+        """An actor a scene places, with the job it is known to have, or the
+        one the instruction gives (above 1)."""
         before = self.find(actor.id)
         if before in self.extras:
             self.extras.remove(before)
-        if 0 <= actor.id - SELECTORS < len(self.units):
-            self.units[actor.id - SELECTORS] = actor
-        actor.job = self.unit_job(actor.id)
+        # the same unit under another name: 128 and up, loaded under its own
+        for name, other in list(self.actors.items()):
+            if other is before and name != actor.id:
+                del self.actors[name]
+        slot = self._unit(actor.id)
+        # the instruction's job is for a unit it makes (func_081242A0)
+        if job > 1 and (before is None or before.ghost) \
+                and actor.id not in self.bound:
+            actor.job = job
+        else:
+            actor.job = self.unit_job(actor.id)
         if actor.job is None and before is not None:
             actor.job = before.job
         if before is not None:          # the same unit, on another tile
             actor.side = before.side
+            actor.made = before.made
+            if before.id != actor.id:       # it still looks as it did
+                actor.kind = before.kind or before.id
+        else:
+            actor.made = self._made()
+        if slot is not None:
+            self.units[slot] = actor
         actor.since = self.frame
         self.actors[actor.id] = actor
 
@@ -855,8 +891,9 @@ class Stage:
         return found
 
     def _op_place(self, script, a):
-        self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2],
-                        a[4]))
+        """`place actor x/y facing nibbles job` (func_081242A0)."""
+        self._put(Actor(a[0], (a[1] & 15) * SUB, (a[1] >> 4) * SUB, a[2]),
+                  a[4])
 
     def _op_place5(self, script, a):
         """`place5 actor x/y facing shown` (func_08124480): a last byte of 0
@@ -951,8 +988,9 @@ class Stage:
         """(set number, palette bank, own palette) of an actor, or None."""
         if actor.member is not None and actor.form is None:
             return clans.sprite(self.data, actor.member)
-        if 1 < actor.id < SPECIAL_END:
-            number, bank, own = self.data.special(actor.id)
+        ident = actor.kind or actor.id
+        if 1 < ident < SPECIAL_END:
+            number, bank, own = self.data.special(ident)
         else:
             job = None if actor.job is None else self.data.job(actor.job)
             if job is None:
@@ -1369,7 +1407,9 @@ class Stage:
         if a[0] >= 254:
             self.clan.select(a[0], [
                 (u.id, u.side)
-                for u in [*self.actors.values(), *self.extras]
+                # in the order the map's objects were made (func_080C7A74)
+                for u in sorted([*self.actors.values(), *self.extras],
+                                key=lambda u: u.made)
                 if not u.ghost])
         else:
             self.picked[a[1]] = self.find(a[0])
@@ -1379,6 +1419,9 @@ class Stage:
             self.bound[a[1]] = self.picked[a[0]]
 
     def _op_maptype(self, script, a):
+        # type 1 takes the flags of `select_unit` off the clan (func_08123E00)
+        if a[0] == 1 and hasattr(self.clan, 'unselect'):
+            self.clan.unselect()
         if a[0]:                # it waits while the map loads
             return JOB, 4
 
