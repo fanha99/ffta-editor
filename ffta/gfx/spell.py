@@ -334,15 +334,17 @@ class Spell:
             t, saved = 1 + delay, None
             colours = pal[first:first + count]     # as the script leaves them
             for op, timed, length, offset in commands:
+                if timed or op not in (10, 11, 12, 13):
+                    saved = None            # 0x080D4444
                 if op == 13 and not timed:
                     t += length
                 elif op == 12 and not timed:
                     t += length
-                    saved = saved or colours
+                    saved = saved or colours    # adds do not pile up
                     add = _at(self.rom, '<3h', script + offset)
-                    out.setdefault(t, []).append((first, [
-                        _colour(map(sum, zip(_channels(c), add)))
-                        for c in saved], add))
+                    colours = [_colour(map(sum, zip(_channels(c), add)))
+                               for c in saved]
+                    out.setdefault(t, []).append((first, colours, add))
                 elif op in (0, 1, 7) and timed:  # each colour to its own,
                     if op == 0:                 # to its grey, or to a mix
                         ends = _at(self.rom, '<%dH' % count, script + offset)
