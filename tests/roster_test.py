@@ -14,6 +14,7 @@ import tempfile
 
 import testlib as t
 from ffta import export_assets, savefile
+from ffta.core import files as datafiles
 from ffta.battle import unitsheet
 from ffta.core import mgba
 from ffta.core.build import B, RomBuilder, allow_base
@@ -123,15 +124,11 @@ class Partial:
     """An export with a workspace's few rows over it, as wsdata.WsData has."""
 
     def __init__(self, data, folder):
-        self._at = data._at
-        self._ws = self
-        self.folder = folder
-
-    def at(self, rel):
-        return os.path.join(self.folder, rel)
+        self.data = data
+        self.files = datafiles.Files(folder, data.files.folder)
 
     def __getattr__(self, name):
-        return getattr(self.__dict__['_at'].__self__, name)
+        return getattr(self.__dict__['data'], name)
 
 
 def partial(data, folder):

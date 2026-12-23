@@ -139,6 +139,7 @@ def exported(image, *name):
     from ffta import export_assets
     folder = os.path.dirname(work(*name, 'x'))
     for step in ('data tables', 'names', 'learn lists', 'battle tables',
-                 'engine data', 'editor data'):
+                 'engine data', 'editor data',
+                 'clan rules'):
         export_assets.export(image, folder, only=step)
     return folder

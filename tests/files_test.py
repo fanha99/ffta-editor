@@ -15,7 +15,7 @@ from ffta.scene import assetdata, clan
 
 STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'battle tables', 'screens', 'piece banks', 'engine data',
-         'editor data')
+         'editor data', 'clan rules')
 
 
 def put(root, rel, header, *rows):
