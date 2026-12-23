@@ -224,6 +224,20 @@ def main(argv):
             at >= ARENA and w.decode(image, at) == 'Inn'
             and {a for a in diff(rom, image) if a < ARENA}
             <= set(range(w.WORDS + 8, w.WORDS + 12)))
+    d, path = fresh(work, 'table_rules', 'rules.tsv')
+    cell(path, ('clan_menu_flag',), 'value', lambda v: '5')
+    cell(path, ('shake_frames',), 'value', lambda v: '40')
+    cell(path, ('card_keeper_flag',), 'value', lambda v: '8')
+    image = build(rom, d)
+    t.check('the numbers of the menu and the effects are written back',
+            diff(rom, image) == {0x08043E84, 0x08043E85, 0x08032D2A,
+                                 0x0803CE5C}
+            and image[0x032D2A:0x032D2C] == b'\x28\x21'
+            and image[0x03CE5C:0x03CE5E] == b'\x01\x20',
+            '%s' % sorted(hex(a) for a in diff(rom, image)))
+    cell(path, ('card_keeper_flag',), 'value', lambda v: '9')
+    t.check('a card keeper flag that is no multiple of 8 is refused',
+            refused(rom, d))
     d, path = fresh(work, 'table_lawmaps', 'lawmaps.tsv')
     cell(path, ('left', '0', '1'), 'tiles', lambda v: '5019' + v[4:])
     image = build(rom, d)

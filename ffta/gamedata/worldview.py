@@ -28,17 +28,13 @@ OBJ_VRAM = 0x06010000
 # the fade that brings the screen up leaves OBJ colours one step short of
 # the palette: the last step (0804BDDC) is copied over for BG only (08035174)
 OBJ_LEVEL = 31
-EVA, EVB = 13, 8                        # island over parchment
 # OBJ tiles the code loads words into: banner, month, day
 BANNER_TILE, MONTH_TILE, DAY_TILE = 76, 94, 110
-# icon effects (0803701C): name, frames until the game drops it.  'drop' after
+# icon effects (0803701C): the frames of each are in world/rules.tsv.  'drop' after
 # a place is put down, 'shake' a place whose treasure hunt opens ('pick': the
 # Area List's choice), 'blink' until a menu ends it; no writer of 'cycle' found
-EFFECT_FRAMES = {'drop': 71, 'shake': 31, 'pick': 121, 'blink': None,
-                 'cycle': None}
 # BG tile of the first tile of each sheet in char block 2 (08031348)
 HUD_SHEETS = (('worldmap/frame_tiles', 0), ('worldmap/banner_tiles', 82))
-FUNDS_AT, DATE_AT = (0, 17), (19, 18)   # windows, in tiles (08038324)
 
 
 def _tsv(path):
@@ -75,6 +71,20 @@ class World:
         self.sheet_of = {int(t.split()[0], 16): e['name'] for e in index
                          if e['kind'] == 'sheet' for t in e['tiles']}
         self.sheets = {s.name: s for s in A.SHEETS}
+        # the numbers of the code (written back) and of the drawer alone
+        self.rules = {r['rule']: int(r['value'])
+                      for r in _tsv(self.find('world', 'rules.tsv'))}
+        with open(self.find('world', 'screen.tsv'), encoding='utf-8-sig',
+                  newline='') as f:
+            rows = csv.DictReader((s for s in f if not s.startswith('#')),
+                                  delimiter='\t')
+            self.screen = {r['name']: [int(v) for v in r['values'].split()]
+                           for r in rows}
+        self.effect_frames = {
+            'drop': self.rules['drop_frames'] + 1,
+            'shake': self.rules['shake_frames'] + 1,
+            'pick': self.rules['pick_frames'] + 1,
+            'blink': None, 'cycle': None}
         self._tiles, self._pngs = {}, {}
         self.banks = {}
         for name in self.files.listdir('screens/banks/worldmap'):
@@ -84,6 +94,12 @@ class World:
 
     def at(self, *parts):
         return self.files.find('/'.join(parts))
+
+    def find(self, *parts):
+        """As Workspace.find: the folder's file, else the one extracted."""
+        path = self.at(*parts)
+        return path if os.path.exists(path) else self.at('.ffta', 'original',
+                                                         *parts)
 
     def table(self, name):
         return _tsv(self.at('world', name + '.tsv'))
@@ -253,8 +269,8 @@ class World:
                                              ticks.get('cursor', 0)),
                 cx, (cy - scroll) & 255, base('feathers'))
         if state.get('panels', True):
-            add(front, 'month', 0, 0x9C, 18 * 8 + 1)      # 0804C044
-            add(front, 'day', 0, 0xE0, 18 * 8 + 1)
+            add(front, 'month', 0, *self.screen['month_at'])      # 0804C044
+            add(front, 'day', 0, *self.screen['day_at'])
 
         under = self.slot_under(cx, cy) if shown else 0
         for location, (slot, _) in sorted(state['places'].items()):
@@ -272,9 +288,10 @@ class World:
                 back.append((banner[1], x, min(y, 144), 0, 3, 0))
 
         # 24 when out; they slide up and off while the party walks
-        law, info = state.get('buttons', (24, 24))
-        add(back, 'buttons', 0, 4, law, base('button_law'))
-        add(back, 'buttons', 0, 212, info, base('button_info'))
+        law_x, info_x, out_y = self.screen['buttons_at']
+        law, info = state.get('buttons', (out_y, out_y))
+        add(back, 'buttons', 0, law_x, law, base('button_law'))
+        add(back, 'buttons', 0, info_x, info, base('button_info'))
 
         for f in state['figures']:                        # 08036D44
             if f.get('hidden'):
@@ -306,7 +323,7 @@ class World:
             location = menu['place']
             add(front, 'location_icons', self.step(
                 'location_icons', self.kinds[location] + 25, 0, False),
-                38, 48, base('location_icons'))
+                *self.screen['place_icon_at'], base('location_icons'))
         return front + back, banner
 
     def backgrounds(self, state):
@@ -314,8 +331,9 @@ class World:
         under = self.png('screens', 'worldmap', 'background.png')
         over = [bytearray(r) for r in
                 self.png('screens', 'worldmap', 'island.png')]
-        for bit, name, x, y in ((1, 'patch_slot9', 24, 8),
-                                (2, 'patch_slot28', 4, 18)):
+        for bit, name, (x, y) in (
+                (1, 'patch_slot9', self.screen['patch_slot9_at']),
+                (2, 'patch_slot28', self.screen['patch_slot28_at'])):
             if state.get('open', 0) & bit:
                 patch = self.png('screens', 'worldmap', name + '.png')
                 for j, row in enumerate(patch):
@@ -331,8 +349,10 @@ class World:
             data = self.sheet_tiles(name)
             vram[32 * first:32 * first + len(data)] = data
         cells = {}
-        for panel, (left, top), width in (('funds_plus_132', FUNDS_AT, 10),
-                                          ('date_plus_149', DATE_AT, 11)):
+        funds_at = self.screen['funds_at']
+        for panel, (left, top), width in (
+                ('funds_plus_132', funds_at, 10),
+                ('date_plus_149', self.screen['date_at'], 11)):
             add = int(panel.rsplit('_', 1)[1])
             for n, entry in enumerate(self.hud[panel]):
                 cells[left + n % width, top + n // width] = entry + add
@@ -340,7 +360,7 @@ class World:
         for k in range(8):
             d = k - (8 - len(funds))
             tile_number = 0xA9 + int(funds[d]) if d >= 0 else 0xB3
-            cells[1 + k, FUNDS_AT[1] + 1] = 0xD000 + tile_number
+            cells[1 + k, funds_at[1] + 1] = 0xD000 + tile_number
         out = {}
         for (cx, cy), entry in cells.items():
             rows = tile(vram, entry & 1023, 4)
@@ -354,6 +374,7 @@ class World:
 
     def draw(self, state):
         """The screen as 160 rows of 240 BGR555 colours."""
+        blend = self.screen['blend']
         menu = None
         if state.get('menu'):
             # a window is up: no cursor, no banner, the buttons slid off
@@ -361,7 +382,9 @@ class World:
             kind = state['menu']['kind']
             state = worldmenu.point(self, dict(
                 state, cursor_shown=False, panels=kind != 'law',
-                buttons={'info': (0, 24), 'law': (24, 0)}.get(kind, (0, 0))))
+                buttons={'info': (0, self.screen['buttons_at'][2]),
+                         'law': (self.screen['buttons_at'][2], 0)}.get(
+                             kind, (0, 0))))
             menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
         vram = self.obj_vram(state, banner)
@@ -409,7 +432,7 @@ class World:
                         under_it = (obj_colours[o[1]] if o and o[0] <= 2
                                     else bg[over[line][x]] if over[line][x]
                                     else bg[under[line][x]])
-                        row.append(_blend(bg[fill[x, y]], under_it))
+                        row.append(_blend(bg[fill[x, y]], under_it, *blend))
                         continue
                 if (x, y) in panel and not (o and o[0] == 0):
                     row.append(bg[panel[x, y]])
@@ -419,7 +442,7 @@ class World:
                     second = (bg[under[line][x]] if under[line][x]
                               else obj_colours[o[1]] if o else None)
                     top = bg[over[line][x]]
-                    row.append(top if second is None else _blend(top, second))
+                    row.append(top if second is None else _blend(top, second, *blend))
                 elif o:
                     row.append(obj_colours[o[1]])
                 else:
@@ -428,14 +451,14 @@ class World:
         return out
 
 
+@functools.lru_cache(maxsize=None)
+def _blend(top, under, eva, evb):
+    return sum(min(31, ((top >> s & 31) * eva + (under >> s & 31) * evb) >> 4)
+               << s for s in (0, 5, 10))
+
+
 def _level(colour, level):
     return sum(((colour >> s & 31) * level // 32) << s for s in (0, 5, 10))
-
-
-@functools.lru_cache(maxsize=None)
-def _blend(top, under):
-    return sum(min(31, ((top >> s & 31) * EVA + (under >> s & 31) * EVB) >> 4)
-               << s for s in (0, 5, 10))
 
 
 def new_state():

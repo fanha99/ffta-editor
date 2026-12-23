@@ -678,6 +678,19 @@ running type 4 or 5 mission of that location starts (`080D17C4`; id 0x1A
 never).  `worldmission.py`: the list equals mGBA's in order in six saves after
 a walk; the start is from the code, not watched.
 
+Numbers of the map's code, in `world/rules.tsv` (written back):
+
+| Rule | Where | Kind |
+|---|---|---|
+| frames of an icon dropping in, shaking, shaking when picked (less one) | `0x08032C5C`, `0x08032D2A`, `0x08034158` | `movs r1, #n` |
+| story flag of the menu's Clan and Link rows | `0x08043E84`, `0x08043E88` | literal |
+| story flag of the card keeper (a multiple of 8) | `0x0803CE5C` | `movs r0, #n; lsls #3` |
+
+`world/screen.tsv` holds the numbers only the drawer reads (window places,
+palette rows, facility words and icons, panel and button places, the hand's
+timing, the walk's camera band): the game's own are instructions spread over
+its code, and a build ignores the file.
+
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.
 

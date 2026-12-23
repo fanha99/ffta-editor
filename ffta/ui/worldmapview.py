@@ -282,7 +282,7 @@ class WorldMapView(QWidget):
         self.walk, self.stay = None, True
         base = dict(self.state)
         self.run_frames(dict(base, effect=('pick', location, t))
-                        for t in range(worldview.EFFECT_FRAMES['pick']))
+                        for t in range(self.world.effect_frames['pick']))
 
     def point(self, x, y):
         if self.world is None or self.frames is not None \
