@@ -179,6 +179,11 @@
 
 ## Next
 
+- `clip` 30, read only: its second child (`0x080E5694` -> `0x080E5310`) is
+  Holy's pillar (`spells/holy.py`); the first (`0x0811D218`) is two shrinking
+  window rings (`greyfx`'s `portalfx.circle` shape) over BG3 map
+  `0x088F46CC` with particles `0x083A6E24`; units 14 -> 81 swap 20 frames
+  into the pillar. Event 98: game frames 2628..2908.
 - `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
   (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
   its own particle paths (`0x080D6098`), palette and blend scripts and
