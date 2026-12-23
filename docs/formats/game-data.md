@@ -261,14 +261,30 @@ All type 1, 2 and 3 missions have a non-zero +0x45; no dispatch does.
 
 Flag `0x2FF + id` marks mission `id` as done.
 
-Only the first experience byte has been traced to the save; the other eight
-are read from their position.
+The nine experience bytes go to the clan's level and skills
+([save](save.md#the-clan)); booted for battles and a dispatch.
 
 Not established: +0x02 bits 6..11 (1..30 on 53 missions, no reader found).
 
 The dispatch result is a grade, not a yes or no: 0 is failure, and 1..5 are
 successes of falling likelihood (`0x08527E4A`, four bytes per grade, the first
-the chance in 256).
+the chance in 256). A held mission is 16 bytes: id (10 bits), days left to
+count (8), status (3), then at +6 the grade; the unit sent has the mission id at
++0x16 and bit 2 of +0x28.
+
+**The result screen** (`0x08046A4C`) takes what happened from byte +0xA9 of the
+world map's state (`[0x03002810]+4`) and keeps a kind in `0x0201F4F3`:
+
+| +0xA9 | from | kind |
+|---|---|---|
+| 0, with +0xAC missions counted down | dispatches (`0x080D1C94`) | 0 |
+| 2 | a story mission's place (`0x080D17C4`, `0x080D1A18`; also `0x0803B5C4`) | 1 |
+| 3 | a wandering clan at the party's slot (`0x080D17C4`) | 2 |
+
+With kind 2 it skips the clan's level and skills (`0x0804946C`). So a dispatch
+trains the clan (booted: Montblanc's dispatch, the clan's 18 bytes and the AP
+he masters, as `savefile.py` computes them); the wandering-clan case is read,
+not booted.
 
 ## New jobs, items and abilities
 

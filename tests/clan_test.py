@@ -320,6 +320,57 @@ def boot_equip():
             ram is not None and unit_and_bag(ram) == unit_and_bag(want))
 
 
+DISPATCH = 123                      # a dispatch counted down in days
+# clan and skill points it is given, and the AP (/10): enough to master
+DISPATCH_GAINS, DISPATCH_AP = (20, 100, 50, 0, 0, 0, 0, 40, 0), 99
+
+
+def boot_dispatch():
+    """Montblanc comes back from a dispatch after a day: the clan's bytes
+    against `savefile.finish_mission`, what he masters against `--ability`."""
+    image = bytearray(rom)
+    at = MISSION - B + DISPATCH * STRIDE
+    image[at + 0x2A:at + 0x33] = bytes(DISPATCH_GAINS)
+    image[at + 0x34] = DISPATCH_AP
+    with open(t.new_game_save(), 'rb') as f:
+        sav = wm.world_save(f.read())
+    unit = savefile.UNIT + savefile.UNIT_STRIDE
+    # held: a day left, grade 1; its list node and the head; Montblanc away
+    record = ((DISPATCH | 1 << 10).to_bytes(3, 'little')
+              + bytes([0xFF, 0, 0, 1, 0]))
+    before = [1, 90, 1, 0, 99, 40] + [1, 0] * 6
+    gate = savefile.FLAGS + clans.CLAN_EXP_FLAG // 8
+    bit = 1 << clans.CLAN_EXP_FLAG % 8
+    for offset, value in (
+            (0x21C8, record + bytes(8)),
+            (0x25C8, (0x020021C8).to_bytes(4, 'little') + bytes(8)),
+            (0x28C8, (0x020025C8).to_bytes(4, 'little')),
+            (unit + 0x16, DISPATCH.to_bytes(2, 'little')),
+            (unit + 0x28, bytes([4])),
+            (savefile.CLAN_LEVEL, bytes(before)),
+            (gate, bytes([savefile.newest(sav)[0].data[gate] | bit]))):
+        sav = wm.poke(sav, offset, value)
+    game = wm.Game(t.RECOMP, os.path.dirname(t.work('clan', 'dispatch', 'x')))
+    path = game.path('dispatch.gba')
+    with open(path, 'wb') as f:
+        f.write(image)
+    keys = wm.TRAVEL_KEYS[:-4] + [(f, wm.A) for f in range(8700, 10500, 200)]
+    ram = game.peek('dispatch', path, sav, keys, 10800)
+    want = bytearray(savefile.newest(sav)[0].data)
+    savefile.finish_mission(want, bytes(image), DISPATCH)
+    args = argparse.Namespace(
+        unit=[], rom=t.ROM,
+        ability=['1.%d=mastered' % n for n in (66, 69, 72)])
+    savefile.edit_unit(want, args)
+    skills = slice(savefile.CLAN_LEVEL, savefile.CLAN_LEVEL + 18)
+    learnt = slice(unit + clans.ABILITIES_AT, unit + 0xD0)
+    t.check('game: a dispatch trains the clan as a battle does',
+            ram is not None and ram[skills] == want[skills],
+            ram and list(ram[skills]))
+    t.check('game: its AP masters what Montblanc carries, as --ability does',
+            ram is not None and ram[learnt] == want[learnt])
+
+
 def boot():
     d = folder()
     change(d, 'clan_levels', None, discount=50)
@@ -349,5 +400,6 @@ if '--boot' in sys.argv:
     boot_story_recruit()
     boot_experience()
     boot_equip()
+    boot_dispatch()
     boot()
 t.finish()
