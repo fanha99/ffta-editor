@@ -404,6 +404,8 @@ class WorldMapView(QWidget):
         self.state.update(places=walk.state['places'],
                           turf=walk.state.get('turf', {}),
                           missions=walk.state.get('missions', []),
+                          days=walk.state.get('days', {}),
+                          dispatch=walk.state.get('dispatch', {}),
                           flags=walk.state.get('flags', set()))
         self.stand()
         if walk.stopped:

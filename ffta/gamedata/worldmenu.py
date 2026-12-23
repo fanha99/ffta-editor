@@ -7,8 +7,9 @@ a place's Info window (R, 0803BAE8).
     world.draw(state)                   # a worldview.World
 
 For 'info' the menu also names the 'place' (a location) and may give 'hand',
-the hand's swing 0..8.  state['held'], [(mission id, status, days left)],
-gives the missions both windows of a place list (080D1218).
+the hand's swing 0..8.  Both windows of a place also list the missions held
+there (080D1218), from state['held'], [(mission id, status, days left)], or
+the walk's state['missions'] and ['days'].
 
 What they read: world/menus.tsv (the items), world/titles.tsv and
 world/titles/ (the titles), names/ui.tsv and units.tsv, font/, the frame
@@ -37,6 +38,16 @@ LAW_DAYS = 20                       # days of a calendar set
 # the Law window's map entries count from BG tile 0x56; the tiles are
 # screens/worldmap/banner_tiles, which starts at tile 0x52
 LAW_TILE = 0x56 - 0x52
+
+
+def held(state):
+    """[(mission id, status, days left)]: state['held'], or the walk's
+    'missions' with their 'days'."""
+    if 'held' in state:
+        return state['held']
+    days = state.get('days', {})
+    return [(i, status, days.get(i, worldmission.NO_LIMIT))
+            for i, status in state.get('missions', ())]
 
 
 def number(value):
@@ -68,8 +79,7 @@ def items(world, state):
             word = world.rules[key + '_word']
             icon, = world.screen['facility_' + key]
             out.append(((word, icon, name), words[word]))
-        for m, days in worldmission.at_place(world, state.get('held', ()),
-                                             location):
+        for m, days in worldmission.at_place(world, held(state), location):
             icon = world.rules.get('mission_icon_%s' % m['icon'],
                                    world.screen['facility_treasure'][0])
             out.append(((days, icon, 'mission'), m['name']))

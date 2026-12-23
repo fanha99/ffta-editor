@@ -12,7 +12,7 @@ import sys
 import testlib as t
 from ffta import export_assets
 from ffta.gamedata import worldview as v
-from ffta.gamedata import missionflow, worldmission, worldwalk
+from ffta.gamedata import missionflow, worldmenu, worldmission, worldwalk
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
@@ -55,6 +55,14 @@ def taken_missions(world):
                 'units': [], 'clan_levels': [[1, 0]] * 9, 'flags': {0x203},
                 'places': {}, 'accepted': {128: {'grade': 4}},
                 'mission_items': [], 'variables': {}}
+
+    walked = {'menu': {'kind': 'info', 'place': 5}, 'places': {5: (18, 1)},
+              'missions': [(65, 0), (78, 0)], 'days': {65: 5}}
+    rows = worldmenu.items(world, walked)
+    t.check('the held missions of a walk are listed at their place',
+            [(w[0], w[2], x) for w, x in rows if w[2] == 'mission']
+            == [(5, 'mission', 'Oasis Frogs'),
+                (0xFF, 'mission', 'Cadoan Watch')], rows)
 
     lost = state()
     lost['accepted'][128]['grade'] = 0
