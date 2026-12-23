@@ -208,6 +208,20 @@ WINDOW_RULES = [
     ('date_x', 0, 19, 'tile x of the date panel', [(0x080383F4, 0x24, 0)]),
     ('date_y', 0, 18, 'tile y of the date panel; month and day sit on it',
      [(0x080383F8, 0x21, 0), (0x08034D68, 0x28, 0), (0x08034E46, 0x20, 0)]),
+    # a mission held at the place, listed by the Info window and town menu
+    # by the `icon` field of the mission (stats/missions.tsv)
+    ('mission_icon_0', 0, 255, 'picture of mission icon 0',
+     [(0x08041E56, 0x20, 0)]),
+    ('mission_icon_1', 0, 255, 'picture of mission icon 1',
+     [(0x08041DFA, 0x20, 0)]),
+    ('mission_icon_2', 0, 255, 'picture of mission icon 2',
+     [(0x08041F06, 0x20, 0)]),
+    ('mission_icon_3', 0, 255, 'picture of mission icon 3',
+     [(0x08041EAE, 0x20, 0)]),
+    ('days_title', 1, TITLE_COUNT - 1, 'title over their days, both windows',
+     [(0x0803BD72, 0x22, 0), (0x0803BF34, 0x22, 0), (0x0803B168, 0x22, 0)]),
+    ('days_column', 0, 17, 'its column in those windows',
+     [(0x0803BD64, 0x22, 0), (0x0803BF26, 0x22, 0), (0x0803B15A, 0x22, 0)]),
     # the picked row: first drawn and after a move, in the loops of these menus
     ('picked_palette', 0, 15, 'BG row of the picked line of a menu',
      [(a, 0x22, 0) for a in (

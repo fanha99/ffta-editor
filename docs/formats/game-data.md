@@ -710,6 +710,7 @@ instructions (`worldmap.WINDOW_RULES` has the addresses), written together:
 | Info | `0803BAE8`, `0803D290` | x, y, width 21..22, title, frame and inside rows |
 | town menu | `0803AE80` | x, y, width 21..22, title, frame row |
 | panels | `08038324`, slide `08034C94` | funds y; date x, y |
+| held missions, both place windows | `08041BB0`; `0803AE80`, `0803BAE8` | picture per mission `icon` 0..3; DAYS title and column |
 | picked line | loops under `08040388`, `08040F38`, `080421A4`, `080423D4` | BG row |
 
 Widths only shrink: a wider list's text tiles run into the panels' tiles, and
@@ -725,6 +726,11 @@ frame row (one instruction), Law x and y (one instruction, and the hand stays
 at a fixed place) and width (its map pictures), funds x (a shared zero), the
 text row (in the tile numbers of every string), the dot and chest rows and
 facility icons (no instruction found), the hand's timing (mGBA).
+
+A place's Info window and town menu also list the running missions held
+there (`080D1218`): types 4/5, then 2/3, without flag `0x400` (all 4/5
+retail missions have it), with days left (`-` for no limit).  Drawn from
+`state['held']`; mGBA: every pixel but the scroll arrow past four rows.
 
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.

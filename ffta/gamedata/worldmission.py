@@ -15,6 +15,10 @@ import os
 STORY_TYPES = (4, 5)
 DONE_FLAG = 0x2FF               # this + id: the mission is done
 REPEATS = 8                     # flags bit: offered again when done
+HIDDEN = 0x400                  # flags bit: not listed at its place
+# 080D1218: ids it leaves out (080D2FB8), the types it lists, in this order
+DUMMIES = range(0x150, 0x167)
+AT_PLACE = ((4, 5), (2, 3))
 FIRST_IN_LIST = 1               # flags bit
 VARIABLE = 0x600                # condition targets from here are variables
 SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set
@@ -70,6 +74,27 @@ def board(world, flags, variables, month, places, listed=()):
             out.insert(0, item)
         else:
             out.append(item)
+    return out
+
+
+def at_place(world, held, location):
+    """What a place's Info window and town menu list (080D1218): of `held`,
+    [(mission id, status, days left)] in the game's order, the running
+    missions of `location` as [(row of missions.tsv, days)].  The turf
+    battle of an attacked area is not ported."""
+    if not held:
+        return []
+    missions, entries = table(world)
+    out = []
+    for types in AT_PLACE:
+        for ident, status, days in held:
+            m = missions[ident]
+            entry = int(m['encounter_entry'])
+            if (status == 0 and ident not in DUMMIES
+                    and not int(m['flags']) & HIDDEN
+                    and int(m['type']) in types
+                    and entry and entries[entry] == location):
+                out.append((m, days))
     return out
 
 
