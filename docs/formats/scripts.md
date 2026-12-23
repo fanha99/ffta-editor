@@ -204,6 +204,10 @@ Poses and paths:
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
+- `setmap` (`0x08122D20`) asks the loader and waits for it: 13..16 frames in
+  mGBA, by the map (14 for 18 of 24 maps tried) and by what was on screen (map
+  152: 14 in event 2, 16 in event 199). No number of the game holds it; the
+  player waits `wait.setmap` (15).
 - `mission_banner` (task `0x0812803C`): a count of 128 (`0x081283CE`) starts
   60 frames in; A, newly pressed, ends it once it is 95 or less (`0x081284A8`);
   71 frames follow. 259 frames without A, 164 at the least (mGBA: 170, 179,
