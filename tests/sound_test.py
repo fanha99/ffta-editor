@@ -65,17 +65,6 @@ def unedited(rom, root):
     wrong = [i for i in range(len(rom)) if used[i] and image[i] != rom[i]]
     t.check('the image has the ROM\'s byte at all %d the sound reads'
             % sum(used), not wrong, ['%08X' % (B + i) for i in wrong[:5]])
-    with open(os.path.join(engine, 'play.bin'), 'rb') as f:
-        held = f.read()
-    left, at = 0, 0
-    with open(os.path.join(engine, 'play.tsv'), encoding='utf-8') as f:
-        next(f)
-        for line in f:
-            address, length = line.split('\t')
-            o, n = int(address, 16) - B, int(length)
-            left += sum(used[o:o + n])
-            at += n
-    t.check('play.bin holds no sound byte', not left and at == len(held), left)
     b, _ = campaign.build(rom, {'audio': os.path.join(root, 'audio')})
     t.check('unedited files build the ROM', b.result() == rom)
 

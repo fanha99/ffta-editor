@@ -1,6 +1,6 @@
 """An ability's effect, played as ffta/gfx/spells draws it, with the
 workspace's spells/ edits, and its cells at their real size.  It reads the
-workspace's engine/play files (ffta.playdata), not the ROM.  Each frame is
+workspace's spells/ and audio/ files (ffta.playdata), not the ROM.  Each frame is
 drawn as it is shown and the sound mixed with it; nothing is stored."""
 import os
 import shutil
@@ -15,7 +15,7 @@ from ffta import playdata
 from ffta.core.build import RomBuilder
 from ffta.gfx import spell
 from ffta.gfx.spellfast import Painter
-from ffta.gfx.spells import assets, before, effect
+from ffta.gfx.spells import assets, before, effect, playfiles
 
 ZOOM = 2
 ACROSS = 4                      # cells of a part in one row
@@ -25,23 +25,24 @@ _images = {}                    # play folder -> (stamp, image with edits)
 
 
 def _exported(ws):
-    """The folder of the workspace's play.bin and play.tsv."""
+    """The folder the players' image is read by: the workspace's engine/."""
     ws.need_original()
-    path = ws.find('engine/play.tsv')
+    path = ws.find(playdata.INDEX)
     if not os.path.exists(path):
         raise OSError('%s is missing: open the workspace with the ROM it was '
                       'made from to extract it' % path)
-    return os.path.dirname(path)
+    return ws.at('engine')
 
 
 def _changes(ws):
     """[(path in spells/, stamp)] of the files that differ from the export."""
     folder, out = ws.at('spells'), []
     names = ['palettes.tsv', 'numbers.tsv']
-    tiles = os.path.join(folder, 'tiles')
-    if os.path.isdir(tiles):
-        names += ['tiles/' + n for n in sorted(os.listdir(tiles))
-                  if n.lower().endswith('.png')]
+    for part, ext in (('tiles', '.png'), ('data', '.tsv')):
+        found = os.path.join(folder, part)
+        if os.path.isdir(found):
+            names += ['%s/%s' % (part, n) for n in sorted(os.listdir(found))
+                      if n.lower().endswith(ext)]
     for name in names:
         mine = os.path.join(folder, name)
         if not os.path.exists(mine):
@@ -61,14 +62,16 @@ def edited(ws):
     """The exported play image with the workspace's spell colours and tiles
     applied."""
     play, changes = _exported(ws), _changes(ws)
-    stamp = (os.stat(os.path.join(play, 'play.bin')).st_mtime_ns,
+    stamp = (os.stat(ws.find(playdata.INDEX)).st_mtime_ns,
              tuple(changes))
     if _images.get(play, (None,))[0] != stamp:
         image = playdata.image(play)
         if changes:             # only those: reading every picture is slow
             builder = RomBuilder(image, check_sha1=False)
             with tempfile.TemporaryDirectory() as temp:
-                for name, _ in changes:
+                names = ['spells/' + name for name, _ in changes]
+                for name in playfiles.wanted(names):
+                    name = name[len('spells/'):]
                     out = os.path.join(temp, name)
                     os.makedirs(os.path.dirname(out), exist_ok=True)
                     shutil.copyfile(os.path.join(ws.at('spells'), name), out)

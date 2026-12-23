@@ -36,7 +36,10 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
 
 # what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
-              'screens/banks/', 'icons/', 'font/', 'engine/')
+              'screens/banks/', 'icons/', 'font/', 'engine/',
+             'spells/data/layout.tsv', 'spells/data/blocks.tsv',
+             'spells/data/code.tsv', 'spells/data/from_effects.tsv',
+             'scene/data/layout.tsv')
 
 
 def read_only(rel):

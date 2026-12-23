@@ -24,7 +24,7 @@ from ffta.field import mapdata
 from ffta.gamedata import names
 from ffta.gfx import ownpal, sheetimport, sheets, spritewrite
 from ffta.gfx import sprites as sp
-from ffta.gfx.spells import assets as spells
+from ffta.gfx.spells import assets as spells, playfiles
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import assetdata, newscene, romdata, scriptasm
 from ffta.sound import midisong
@@ -130,24 +130,28 @@ class WsData(assetdata.AssetData):
         return self._cache.get('effects') or super().effect_image()
 
     def _load_spells(self, changed):
-        """Edited colours and tiles of spells/, for the effects a scene's
-        clip draws.  An image apart from the sound's: each builder wants the
-        free space its own."""
+        """Edited colours, tiles and data of spells/ and scene/data/, for the
+        effects a scene's clip draws.  An image apart from the sound's: each
+        builder wants the free space its own."""
         names = [n for n in changed
                  if n in ('spells/palettes.tsv', 'spells/numbers.tsv')
-                 or n.startswith('spells/tiles/')]
-        index = self._engine('play.tsv')
-        if not names or not os.path.exists(index):
+                 or n.startswith(('spells/tiles/', 'spells/data/',
+                                  'scene/data/'))]
+        if not names or not os.path.exists(self._at(playdata.INDEX)):
             return
         # read anew: the cached one may hold the edited songs already
-        builder = RomBuilder(playdata.image(os.path.dirname(index)),
+        builder = RomBuilder(playdata.image(self._engine()),
                              check_sha1=False)
         with tempfile.TemporaryDirectory() as temp:
-            for name in names:          # only those: all of them is slow
+            # only those: all of them is slow
+            for name in playfiles.wanted(names):
                 out = os.path.join(temp, name)
                 os.makedirs(os.path.dirname(out), exist_ok=True)
                 shutil.copyfile(self._ws.at(name), out)
-            spells.apply(builder, os.path.join(temp, 'spells'))
+            if any(n.startswith('spells/') for n in names):
+                spells.apply(builder, os.path.join(temp, 'spells'))
+            playfiles.apply(builder, os.path.join(temp, 'scene',
+                                                  playfiles.DATA))
         self._cache['effects'] = builder.result()
 
     def _load(self, project, status):

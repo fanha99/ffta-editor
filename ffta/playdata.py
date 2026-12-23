@@ -1,19 +1,19 @@
-"""What plays spells and sound, taken out of the ROM: the bytes the spell and
-scene effects use in engine/play.bin and play.tsv, each block at its address,
-and the sound as the files of audio/ (ffta.sound.playfiles).  `image` puts
-both into an image of the ROM's size, 0xFF everywhere else, so the players and
-the spell and music writers work on it as on a ROM.
+"""What plays spells, scene effects and sound, as files a person can edit, and
+the image the players and the writers read, made of them: the folders spells/
+and scene/ (ffta.gfx.spells.playfiles) and audio/ (ffta.sound.playfiles) of an
+export, put into an image of the ROM's size, 0xFF everywhere else.
 
     export(rom, folder)     folder is the exported engine/
     image(folder)           bytes
 """
 import os
-import re
 import struct
+import sys
 from contextlib import contextmanager
 
-from ffta.core.build import B
-from ffta.gfx.spells import PLAYABLE, assets, before, casting, effect, scene
+from ffta.core import files
+from ffta.gfx.spells import (PLAYABLE, assets, before, casting, effect,
+                             playfiles as spellfiles, scene)
 from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
@@ -27,6 +27,8 @@ from ffta.scene import unitfx
 from ffta.sound import playfiles
 
 SIZE = 0x1000000
+# a file every export with the players' data has
+INDEX = 'spells/%s/%s' % (spellfiles.DATA, spellfiles.LAYOUT)
 
 
 class _Recorder(bytes):
@@ -35,6 +37,8 @@ class _Recorder(bytes):
     def __init__(self, rom):
         super().__init__()
         self.used = bytearray(len(rom))
+        self.plain = bytes(rom)         # for what only looks for records
+        self.log = []                   # (offset, format, function) read
 
     def __getitem__(self, key):
         if isinstance(key, slice):
@@ -54,6 +58,13 @@ def _recording():
     def unpack_from(fmt, buffer, offset=0):
         if isinstance(buffer, _Recorder):
             buffer[offset:offset + struct.calcsize(fmt)]
+            caller = sys._getframe(1)
+            while caller.f_code.co_name in ('_at', '<genexpr>', '<listcomp>',
+                                            '<dictcomp>', '<lambda>'):
+                caller = caller.f_back
+            buffer.log.append((offset, fmt, '%s.%s' % (
+                caller.f_globals['__name__'].rsplit('.', 1)[-1],
+                caller.f_code.co_name)))
         return real(fmt, buffer, offset)
 
     struct.unpack_from = unpack_from
@@ -106,45 +117,34 @@ def _scenes(rom):
     unitfx.record(rom)
 
 
-def _sound_folder(folder):
-    """audio/ beside engine/; inside a folder of another name."""
+def _root(folder):
+    """The export a folder is engine/ of; a folder of another name holds the
+    others itself."""
     folder = os.path.abspath(folder)
     if os.path.basename(folder) == 'engine':
         folder = os.path.dirname(folder)
-    return os.path.join(folder, 'audio')
+    return folder
 
 
 def export(rom, folder):
-    """Returns the number of blocks."""
+    """Returns the number of records."""
     recorder = _Recorder(rom)
     with _recording():
         _spells(recorder)
+        spell_bytes = bytes(recorder.used)
         _scenes(recorder)
-    playfiles.export(rom, _sound_folder(folder))
-    blocks = [m.span() for m in re.finditer(rb'\x01+', bytes(recorder.used))]
+    root = _root(folder)
     os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, 'play.bin'), 'wb') as f:
-        for start, end in blocks:
-            f.write(rom[start:end])
-    with open(os.path.join(folder, 'play.tsv'), 'w', encoding='utf-8',
-              newline='\n') as f:
-        f.write('address\tlength\n')
-        for start, end in blocks:
-            f.write('0x%08X\t%d\n' % (B + start, end - start))
-    return len(blocks)
+    playfiles.export(rom, os.path.join(root, 'audio'))
+    return spellfiles.export(rom, root, recorder, spell_bytes)
 
 
 def image(folder):
+    """The spells and scene effects as extracted (their edits are written on
+    top, by the writers a build uses), the sound with the folder's edits."""
     out = bytearray(b'\xff') * SIZE
-    with open(os.path.join(folder, 'play.bin'), 'rb') as f:
-        data = f.read()
-    at = 0
-    with open(os.path.join(folder, 'play.tsv'), encoding='utf-8') as f:
-        next(f)
-        for line in f:
-            address, length = line.split('\t')
-            o, n = int(address, 16) - B, int(length)
-            out[o:o + n] = data[at:at + n]
-            at += n
-    playfiles.overlay(out, _sound_folder(folder))
+    root = _root(folder)
+    was = os.path.join(root, *files.ORIGINAL)
+    spellfiles.overlay(out, was if os.path.isdir(was) else root)
+    playfiles.overlay(out, os.path.join(root, 'audio'))
     return bytes(out)
