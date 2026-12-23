@@ -8,6 +8,7 @@ targets' own reaction and the status text are not drawn.
 """
 from ffta.gfx.spell import Frame, Spell, _at, boxed
 from ffta.gfx.spells.holy import SINES
+from ffta.gfx.spells.numbers import Num
 
 FIRST = 239
 LOADER, LOADED = 0x0839FBD8, 4          # object colours and tiles
@@ -25,10 +26,10 @@ COIN = 0x084FE428                       # sprite resource of the coin
 TICKS = (58, 82, 270, 270)              # literal in the routine
 SONG = 0x12A
 FIRST_SOUNDS, PICTURE_SOUND = 0x0839FDD0, 0x0839FDE0
-WAIT = 0x78                             # picture's start to the sparkles'
 
 
 class Gadgeteer(Spell):
+    WAIT = Num(0x08105C66, what='frames from the picture to the sparkles')
     IDS = range(FIRST, FIRST + 8)
     KIND = 4
     targets = ((0, 0),)
@@ -72,7 +73,7 @@ class Gadgeteer(Spell):
                    for e in self._entries(CASTER, 3))
         coin = last + 3             # its end is seen, then the coin is made
         picture = coin + sum(n for _, n in self._coin()['steps']) + 5
-        return coin, picture, picture + WAIT + 2
+        return coin, picture, picture + self.WAIT + 2
 
     def sounds(self):
         coin, picture, _ = self._times()

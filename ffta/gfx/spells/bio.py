@@ -2,9 +2,10 @@
 0x080E7B04.  Six groups of particle objects and a song, nothing else.
 """
 from ffta.gfx.spell import Frame, Spell, boxed
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08397A50
-PARTICLES, COUNT = 0x08397A68, 6
+PARTICLES = 0x08397A68
 SOUND = 0x08397B0C
 
 
@@ -12,7 +13,8 @@ class Bio(Spell):
     """Silence is the same with other tables."""
 
     ANIMATION = 22
-    SEQUENCE, PARTICLES, COUNT = SEQUENCE, PARTICLES, COUNT
+    SEQUENCE, PARTICLES = SEQUENCE, PARTICLES
+    COUNT = Num(0x080E7B4C, what='particles count')
     SOUND = SOUND
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):

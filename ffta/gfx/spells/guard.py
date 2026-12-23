@@ -4,6 +4,7 @@ script) over the target, one particle object, a flash of the map's colours and
 a song.  Its variant for scenes (effect 396, `clip 34`) is silent.
 """
 from ffta.gfx.spell import Burst
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x083947B4               # the effect system's common tiles
 MODEL = 0x088ED5BC                  # a map sprite: one cell
@@ -19,7 +20,9 @@ class Guard(Burst):
     IDS = (37, 97)
     SEQUENCE, LOADED = SEQUENCE, 3
     BURST, BASE, ROW = MODEL, 0x240, ROW
-    PARTICLES, COUNT = PARTICLES, 1
+    PARTICLES = PARTICLES
+    COUNT = Num(0x080E96D6, what='particles count')
+    LIFT = Num(0x080E9690, least=0, what='picture lift, pixels')
     SOUND = SOUND
     BLEND = BLEND
 
@@ -34,7 +37,7 @@ class Guard(Burst):
         self.obj_base[ROW * 16 + 1:ROW * 16 + 1 + len(colours)] = colours
 
     def _lift(self):
-        return -8                   # the picture is 8 lines above
+        return self.LIFT
 
     def _commands(self, script):
         start, count, delay, commands = super()._commands(script)

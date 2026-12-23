@@ -5,6 +5,7 @@ Life's light comes down on the target while objects play, a glow from the
 loader's map takes its place on BG3, then two objects circle the target.
 """
 from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE, LOADED = 0x08397718, 6
 PARTICLES, COUNT = 0x08397760, 2
@@ -13,16 +14,21 @@ GLOW, SCREEN = 0x088F54A0, 0x5000   # its anchor, the map the loader makes
 OBJECTS = 0x084F6130, 0x34D, 7      # resource, tile, palette of the circling
 SCRIPTS = 0x08949574                # the light's colours
 GLOWS = 0x0894959C, 0x089495FC      # the glow's
-FLASH, FLASH_AT = 0x08948684, 30    # the map's, from the glow on
+FLASH = 0x08948684                  # the map's, from the glow on
 BLEND = 0x0894D69C
 SOUND, LAST_SOUND = 0x083977CC, 0x083977DC
-FALL = 62, 86, 119                  # screen y from, to, over frames
-LIFT = 10                           # the glow above the target
-WAIT = 49                           # frames of glow before the circling
 CALL = 1                            # frames to start the child
 
 
 class Raise(Spell):
+    FLASH_AT = Num(0x080E722C, what='flash delay, frames')
+    # screen y from, to, over frames
+    FALL = (Num(0x080E7370, what='light from, screen y'),
+            Num(0x080E7372, what='light to, screen y'),
+            Num(0x080E7374, what='light over, frames'))
+    LIFT = Num(0x080E7484, taken=True, least=0, what='glow lift, pixels')
+    WAIT = Num(0x080E74B6, what='frames of glow before the circling')
+
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None, 20):
             raise ValueError('animation %d is not of this routine' % animation)
@@ -55,9 +61,9 @@ class Raise(Spell):
 
     def _times(self):
         """(frame the glow comes, frame the circling starts)."""
-        glow = max(max(self.scripts([(SCRIPTS, 0)])), FALL[2] + 1) + 1
+        glow = max(max(self.scripts([(SCRIPTS, 0)])), self.FALL[2] + 1) + 1
         end = max(self.objects(self._particles()))
-        return glow, max(glow + WAIT, end) + CALL
+        return glow, max(glow + self.WAIT, end) + CALL
 
     def sounds(self):
         _, circle = self._times()
@@ -68,14 +74,14 @@ class Raise(Spell):
         burst, circle = self._times()
         first = self.scripts([(SCRIPTS, 0)])
         later = self.scripts([(s, burst - 1) for s in GLOWS])
-        flash = self.scripts([(FLASH, burst - 1 + FLASH_AT)])
+        flash = self.scripts([(FLASH, burst - 1 + self.FLASH_AT)])
         particles = self.objects(self._particles())
         for t, line in self.objects(self._circling(), begin=circle).items():
             particles[t] = particles.get(t, []) + line
         sounds = self.sounds()
         control, alpha = self.blend_values(BLEND)
         loop = [c for c, n in self._light() for _ in range(n)]
-        height = [FALL[0]] + _ramp(*FALL)
+        height = [self.FALL[0]] + _ramp(*self.FALL)
         glow, gx, gy = self._glow()
         ends = max(max(later), max(flash))
         bg, add, out = list(self.bg_base), (0, 0, 0), []
@@ -94,7 +100,7 @@ class Raise(Spell):
                 f.scroll = (ax - self.x) & 511, (ay - y) & 511
             elif burst <= t <= ends:
                 f.bg_map, f.layer = glow, 3
-                f.scroll = (gx - self.x) & 511, (gy - self.y + LIFT) & 511
+                f.scroll = (gx - self.x) & 511, (gy - self.y + self.LIFT) & 511
             f.objects = particles.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)

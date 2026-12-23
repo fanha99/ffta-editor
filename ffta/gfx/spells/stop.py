@@ -6,10 +6,10 @@ child's objects play at the target half way through.
 """
 from ffta.gfx.spell import _at, _channels, _colour, _grey, _ramp
 from ffta.gfx.spells.esuna import Esuna
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x083986C0
 SECOND = 0x083986CC, 2                  # the child's objects
-CALL = 150                              # frames to them
 CLOCK = 97, 10                          # the clock's colours
 TURNS = 0x08949268, 0x0894923C          # each half of them turns
 GREY = 40, 80                           # frames before and of the fade
@@ -17,7 +17,9 @@ GREY = 40, 80                           # frames before and of the fade
 
 class Stop(Esuna):
     MODEL = 0x088F4F6C
-    SCRIPTS = ((0x0894AC90, 0x87),)     # the map's; the clock's are below
+    # the map's; the clock's are below
+    SCRIPTS = ((0x0894AC90, Num(0x080E9A72, what='map script delay')),)
+    CALL = Num(0x080E9A84, what='frames to the second objects')
     BLEND, SOUND = 0x0894D754, 0x08398710
     START = 0
 
@@ -37,12 +39,12 @@ class Stop(Esuna):
         table, count = SECOND
         out = [self.object_entry(table + 24 * i) for i in range(count)]
         for e in out:
-            e['start'] += CALL
+            e['start'] += self.CALL
         return out
 
     def sounds(self):
         later = self.song_events(0x08398718)
-        return super().sounds() + [(CALL + t, s) for t, s in later]
+        return super().sounds() + [(self.CALL + t, s) for t, s in later]
 
     def _last(self):
         return max(len(self.blend_values(self.BLEND)[1]),

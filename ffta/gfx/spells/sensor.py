@@ -7,12 +7,13 @@ particle objects and a song.  Mog Peek and Take Aim start a child
 object.  The target's reaction and the attacker are not drawn.
 """
 from ffta.gfx.spell import SWING, Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num
 
 LOADER, LOADED = 0x0839AC1C, 5
 PICTURE = 0x088F46F0                    # u8 wide, high, x, y
 MAP = 0x5800
 LIFT = 4                                # the picture above the target
-OBJECTS, COUNT = 0x0839AC58, 4
+OBJECTS = 0x0839AC58
 SCRIPT, BLEND = 0x08949D48, 0x0894D69C
 SOUND = 0x0839AD00
 SETUP = 1                               # the frame it all starts on
@@ -20,14 +21,16 @@ SETUP = 1                               # the frame it all starts on
 # 112 and 174
 COLOURS = 0x088EA990                    # its row 1 is object row 6
 LATE_SCRIPT = 0x08949FC0                # in place of SCRIPT
-POSE, POSE_WAIT = 0x0839ACF8, 71        # the child's countdown
+POSE = 0x0839ACF8
 ARROW, ARROW_SOUND = 0x0839ACB8, 0x0839AD08
-ARROW_DELAY = 10                        # of the sound
 
 
 class Sensor(Spell):
     IDS = (81, 134, 112, 174)
     LATE = (112, 174)
+    COUNT = Num(0x080F3A28, what='particles count')
+    POSE_WAIT = Num(0x080F37C4, what='frames after the pose')
+    ARROW_DELAY = Num(0x080F3856, what='arrow sound delay')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None,) + self.IDS:
@@ -45,7 +48,7 @@ class Sensor(Spell):
         """(the frame the pose starts on, the one it shows its second event,
         the one it ends on)."""
         events, length = self.pose(self.holds(POSE))
-        start = SETUP + POSE_WAIT + 1
+        start = SETUP + self.POSE_WAIT + 1
         return start, start + events[2] + 1, start + length
 
     def _script(self):
@@ -56,14 +59,14 @@ class Sensor(Spell):
         return self.screen_map(MAP), ax, ay
 
     def _particles(self):
-        return [self.object_entry(OBJECTS + 24 * i) for i in range(COUNT)]
+        return [self.object_entry(OBJECTS + 24 * i) for i in range(self.COUNT)]
 
     def sounds(self):
         out = [(SETUP + t, s) for t, s in self.song_events(SOUND)]
         if self.late:
             start, ready, _ = self._attack()
             out.append((ready, SWING))
-            out += [(ready + ARROW_DELAY + t, s)
+            out += [(ready + self.ARROW_DELAY + t, s)
                     for t, s in self.song_events(ARROW_SOUND)]
         return out
 

@@ -2,6 +2,7 @@
 fills from the bottom: two backgrounds of one colour each, cut out by the two
 windows line by line.  BG3 is the body, BG2 the surface, an ellipse."""
 from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x0839735C               # palettes, tiles, then the two maps
 LOADED = 4
@@ -12,7 +13,6 @@ BLEND = 0x0894D7A8
 SCRIPT = 0x08949538
 SOUND = 0x083973D0
 SPANS = 0x0894DF50                  # u16 count, {u8 first, past last} a line
-FILL = 40                           # frames the ball takes to fill
 
 
 def _ellipse(x, y, wide, high):
@@ -44,6 +44,7 @@ def _ellipse(x, y, wide, high):
 
 
 class Water(Spell):
+    FILL = Num(0x080E630A, what='frames the ball takes to fill')
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None, 16):
             raise ValueError('animation %d is not of this routine' % animation)
@@ -95,7 +96,7 @@ class Water(Spell):
 
     def frames(self):
         count = len(self._spans())
-        lines = _ramp(count, 0, FILL)
+        lines = _ramp(count, 0, self.FILL)
         drops = self.objects(self._drops())
         scripts = self.scripts([(SCRIPT, None)])
         control, alpha = self.blend_values(BLEND)
@@ -114,8 +115,8 @@ class Water(Spell):
             if 1 < t <= len(alpha):
                 k = t - 2
                 # the last step fills the ball and draws no new surface
-                ripple = lines[min(k, FILL - 2)] if k < FILL else None
-                body, surface = self._water(lines[min(k, FILL - 1)], ripple)
+                ripple = lines[min(k, self.FILL - 2)] if k < self.FILL else None
+                body, surface = self._water(lines[min(k, self.FILL - 1)], ripple)
                 f.windows = [(body_map, body)]
                 if surface:
                     f.windows.append((surface_map, surface))

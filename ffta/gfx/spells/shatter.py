@@ -4,15 +4,17 @@ Its variant for scenes (effect 395, `clip 33`) takes other colours and another
 blend.  The target's own reaction is not drawn.
 """
 from ffta.gfx.spell import Box, _at
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08397280
 PLACE = 0x088F46F0                  # u8, u8, then the picture's anchor
-PARTICLES, COUNT = 0x083972BC, 4
+PARTICLES = 0x083972BC
 SOUND = 0x0839731C
 TURNING, MAP_COLOURS = 0x0894968C, 0x0894AC40
 SCENE_TURNING, SCENE_COLOURS = 0x0894C6BC, 0x08949DD8
 BLEND, SCENE_BLEND = 0x0894D7CC, 0x0894DD30
-LATER = 100                         # frames before the map's colours change
+# frames before the map's colours change
+LATER = Num(0x080E611E, what='frames before the map colours change')
 # the scene variant's object rows 6 and 7: (colour block, its row)
 SCENE_ROWS = (0x088E9C70, 5), (0x088EA4C4, 1)
 
@@ -21,7 +23,8 @@ class Break(Box):
     ANIMATION = 15
     SEQUENCE, LOADED = SEQUENCE, 5
     MODEL = PLACE
-    PARTICLES, COUNT = PARTICLES, COUNT
+    PARTICLES = PARTICLES
+    COUNT = Num(0x080E60BC, what='particles count')
     SOUND = SOUND
     BLEND = BLEND
     SCRIPTS = (TURNING, 0), (MAP_COLOURS, LATER)

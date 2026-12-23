@@ -5,6 +5,7 @@ player takes the captured battle's facing 1.  Poses and the targets' colours
 (0x08108630) are not drawn.
 """
 from ffta.gfx.spell import Burst, _at
+from ffta.gfx.spells.numbers import Num
 
 FIRST = 124
 LOADERS = 0x083A1038                # u32 by element * 2 + facing side
@@ -22,6 +23,7 @@ class Breath(Burst):
     ROW = 6
     BLEND = BLEND
     COUNT = 0
+    LATER = Num(0x08108882, what='second script delay')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = FIRST if animation is None else animation
@@ -40,7 +42,7 @@ class Breath(Burst):
         self.load_sequence(self.SEQUENCE, 2)
 
     def _scripts(self):
-        return self.scripts([(ALWAYS, None), (self.SCRIPT, 16)])
+        return self.scripts([(ALWAYS, None), (self.SCRIPT, self.LATER)])
 
     def _particles(self):
         return []
