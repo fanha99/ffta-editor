@@ -50,7 +50,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080CEECC` | do you hold the items and clan skill level? | | read |
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
 | `080CEC78` | fee after the location discount | `08528984` | partly |
-| `08046200`, `08049500` | show and apply clan experience (save `0x21B4` level, `0x21B5` points) | mission +0x2A | partly |
+| `08046200`, `08049500`, `08046854` | show and apply clan experience: level and points byte pairs at save `0x21B4`, the clan's then the eight skills'; 100 points a level, at most 99; a new clan level adds its row's skill levels (`clan.reward`; `savefile.py set --done` applies it) | mission +0x2A..0x32, `08527E62` | read |
 | `08047870` | gil and AP reward with their percentage bonus | mission +0x33, +0x34 | partly |
 | `08018EB4`, `080192C0`, `080194E4`, `08019574` | fill item, reward and card names into mission text | | read |
 | `08013C20` | picks the message for a mission text code | `084A002C`, `084AADFC` (mission descriptions, split at 200) | partly |
@@ -153,7 +153,7 @@ Decoded with `ffta/gamedata/specials.py`.
 | `080CB808`, `080CB868`, `080CB928` | portrait size, pixels, sprite layout | record +0xB, `083E105C`, `08417F88` | read |
 | `080CA0BC` | points a unit at its name; index 2 is the typed name | `085516D0`, save `02001F1C` | read |
 | `080CA0F8` | name pointer back to an index; scans 107 named and 725 random entries | `085516D0`, `085680DC` | read |
-| `080C9E00` | gives a random unused name | `085680DC` | read |
+| `080C9E00` | gives a random unused name of the unit's race (`clan.draw_name`; booted: pools) | `085680DC` | booted; read |
 | `080CEA80` | at a state reset, rerolls names of units whose record has name 0 | record +0 | partly |
 | `080C92F0` | unit's job field, own job redirecting to current job | unit +5, +7 | read |
 | `080C9F88` | sets up the unit's ability record, including the second command set | unit +5..+8 | partly |
@@ -169,13 +169,16 @@ Decoded with `ffta/gamedata/specials.py`.
 | `0800977C` | New Game: clears the save RAM, makes the clan from encounter 28, money, items | literal `08009858`, save `0x0080` | booted |
 | `0812260C` | `select_unit`: flags a clan unit (254, 255) or saves a battle unit into a selection | unit +0x28 `0x400`, `02002178` | booted (254, 255); read |
 | `08123234` | `bind_selected`: actor id to the saved battle unit | `02002FC4`, `*020159CC` + 0x8D8 | read |
+| `08124560` | `actor_to_spot`: a unit with no map object goes on deploy tile n of the encounter (`0800A018`); with a null list (279) the tile is read from address 0 | encounter +0x10 | read |
 | `081255C8` | actor id to map object: 255 the flagged clan unit, 128.. bound, else special index | | read |
 | `08124CE8` | binds actor ids 128.. to the battle units flagged `0x8000`, in slot order | `02002FC4` | read |
 | `080C8194` | is this unit special index n | unit +4 | read |
 | `08125578` | resolves a script actor byte: index, scene binding or flagged unit | | read |
 | `08121CB4`, `08121C70` | scene binding for selectors 0x80 and up | | partly |
 | `08122F58` | script opcode 0x1F: unpacks operands for the placement routine | | read |
-| `081242A0` | places or builds the unit with a given index; judges come from encounter 29 | `0852324C`, `0854D1DC` | read |
+| `081242A0` | `place`: the unit with a given index, else a temporary one from the template (judges from encounter 29); last operand its job, side 1..3 sets `0x8000`, `0x2000`, `0x1000` | `0852324C`, `0854D1DC` | read |
+| `0809716C` | makes a unit's map object: appends it to the object list (the order `select_unit` walks), sets unit +0x28 bit 0 | | read |
+| `08123E00` | `maptype n`: empties the 12 battle records; 1 also clears the clan's `0x400`, `0x80` flags | | booted (1); read |
 | `08125444` | picks a free tile of three and places a unit there | script operands | partly |
 | `08125A5C` | dialogue handler; speaker with no live unit uses the table's portrait | record +0xB, +0xC | partly |
 | `08124BB4`, `081256D4` | build a battle's units from encounter records | `0854CD54` | partly |
@@ -187,15 +190,16 @@ Decoded with `ffta/gamedata/specials.py`.
 
 | Routine | Does | Data | |
 |---|---|---|---|
-| `080D241C` | builds a recruit for a mission: pool, weighted pick, coded characters | `08529764` | read |
-| `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | partly |
-| `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | partly |
-| `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | partly |
-| `080802E4` | accepting a new member: copies the unit into the clan, sets flag 0x258..0x25C | flags | partly |
-| `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | partly |
+| `080D241C` | builds a recruit for a mission: pool, weighted pick, coded characters | `08529764` | booted (Ritz); read |
+| `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | read |
+| `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | read |
+| `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | booted (Ritz); read |
+| `080802E4` | accepting a new member: copies the unit into the first empty clan record (`0803600C`), sets flag 0x258..0x25C | flags | booted (story recruit); read |
+| `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | read |
+| `080D2F2C` | sets flag 0x5A7 while the clan has 5 units or fewer | unit +4 | read |
 | `080C8EBC` | second command-set choices; differs for enemies and indices 9, 10, 0x5E | unit +4 | partly |
 | `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
-| `08009CE0` | sets story flags 0x256 / 0x257 when the first clan unit or index 8 is down | unit state | guessed |
+| `08009CE0` | battle: flag 0x256 when the clan's first unit is down (returns 1), 0x257 when index 8 is | unit state | read |
 
 ## Status, turns, AI
 

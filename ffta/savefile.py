@@ -13,7 +13,8 @@
 
 To move a save on in the story: --place puts location LOC (1..30) on world map
 slot SLOT, --here moves the party there, --done marks a mission finished and,
-with --rom, applies what winning it does to flags and variables.  Nothing checks
+with --rom, applies what winning it does to flags, variables and the clan's
+level and skills.  Nothing checks
 that the result is a state the game could have reached.
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
@@ -243,7 +244,8 @@ def set_variable(d, n, value):
 
 
 def finish_mission(d, rom, ident):
-    """The done flag and, with a ROM, the two effects of winning."""
+    """The done flag and, with a ROM, the two effects of winning and the clan
+    experience of the mission."""
     if not 1 <= ident < MISSION_COUNT:
         raise SystemExit('missions are 1..%d' % (MISSION_COUNT - 1))
     set_flag(d, MISSION_DONE_FLAG + ident, True)
@@ -262,6 +264,20 @@ def finish_mission(d, rom, ident):
         now = d[VARIABLES + n]
         new = {1: now + amount, 2: now - amount, 3: amount & 0xFF}[op]
         set_variable(d, n, min(255, max(0, new)))
+    train_clan(d, rom, rec)
+
+
+def train_clan(d, rom, rec):
+    """Add the clan experience of the mission record at `rec`."""
+    from ffta.gamedata import index
+    from ffta.scene import clan
+    levels = index.address(rom, 'clan_levels') - 0x08000000
+    pairs = [(d[CLAN_LEVEL + 2 * i], d[CLAN_LEVEL + 2 * i + 1])
+             for i in range(9)]
+    pairs = clan.reward(pairs, rom[rec + 0x2A:rec + 0x33],
+                        lambda n: rom[levels + 10 * n:][:8])
+    for i, pair in enumerate(pairs):
+        d[CLAN_LEVEL + 2 * i:CLAN_LEVEL + 2 * i + 2] = bytes(pair)
 
 
 def story_chain(rom, ident):
