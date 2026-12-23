@@ -47,6 +47,10 @@ def once_done(entries, animation, more=0):
     """As `pose`, the pose started when all before it is over."""
     return ('done', entries, animation, more)
 
+def then(frames):
+    """`frames` after all before it is over."""
+    return ('then', frames)
+
 def parts_at(table, count, lift=0, at=0):
     return _part('particles', at, table=table, count=count, lift=lift)
 
@@ -131,6 +135,37 @@ TABLE = {
     304: (0x083A2A38, 4, [
         sprite(0x088F2DFC, 881), blend(0x0894D69C), script(0x0894CEC0),
         script(0x08948684, 60), parts_at(0x083A2A68, 8), sound(0x083A2B50)]),
+    86: (0x0839B04C, 2, [
+        script(0x0894848C), sound(0x0839B07C),
+        parts_at(0x0839B064, 1, at=then(10)), sound(0x0839B084, at=then(10))]),
+    118: (0x0839C464, 2, [
+        parts_at(0x0839C47C, 1), sound(0x0839C4A8, 2)]),
+    140: (0x0839D0B4, 3, [
+        parts_at(0x0839D0D8, 5), sound(0x0839D168)]),
+    169: (0x0839E20C, 3, [
+        parts_at(0x0839E230, 2), sound(0x0839E274)]),
+    177: (0x0839E60C, 3, [
+        parts_at(0x0839E630, 3), sound(0x0839E690), script(0x0894B1F0),
+        sprite(0x088F06B0, 0x320, at=24), blend(0x0894DAA0, at=24),
+        sound(0x0839E698, at=24)]),
+    215: (0x0839F014, 2, [
+        parts_at(0x0839F02C, 1), script(0x08949DD8), sound(0x0839F05C)]),
+    217: (0x0839F11C, 2, [
+        parts_at(0x0839F134, 4), script(0x08949DD8), sound(0x0839F1A8)]),
+    228: (0x0839F7E4, 3, [
+        parts_at(0x0839F808, 5), sound(0x0839F880, 2),
+        sound(0x0839F890, at=50)]),
+    252: (0x083A02C0, 6, [
+        parts_at(0x083A0308, 4), sound(0x083A0390, 2),
+        box(0x088F469C, at=20), script(0x08948C38, at=20),
+        blend(0x0894D690, at=20)]),
+    271: (0x083A1254, 3, [
+        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C),
+        parts_at(0x083A1278, 1), script(0x0894AB50, 9), sound(0x083A12A4)]),
+    274: (0x083A1858, 2, [
+        parts_at(0x083A1870, 3), sound(0x083A18D0, 3)]),
+    288: (0x083A2000, 5, [
+        parts_at(0x083A203C, 3), sound(0x083A20B8)]),
     336: (0x083A66C8, 4, [
         box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, 3),
         sound(0x083A6754)]),
@@ -150,7 +185,8 @@ class Timed(Spell):
     def load(self):
         self.load_sequence(self.sequence, self.entries)
         self.given = [dict(p, at=self._when(*p['at']))
-                      if isinstance(p['at'], tuple) and p['at'][0] != 'done'
+                      if isinstance(p['at'], tuple)
+                      and p['at'][0] in ('pose', 'ready')
                       else p for p in self.given]
 
     def _when(self, kind, entries, animation, more=0):
@@ -255,12 +291,13 @@ class Timed(Spell):
             elif p['kind'] == 'sound':
                 songs(p, p['at'])
         if later:
-            done = max(max(objects) + 1, max(ends), script_end)
+            done = max(max(objects, default=0) + 1, max(ends), script_end)
             for p in later:
                 if p['at'] == 'after':
                     begin = after()
                 else:           # a pose first: its event and `more`
-                    begin = done + self._when(*p['at']) + 1
+                    begin = done + (p['at'][1] if p['at'][0] == 'then'
+                                    else self._when(*p['at']) + 1)
                 (place if p['kind'] == 'particles' else songs)(p, begin)
         last = max(max(objects, default=0) + 1, max(lines, default=0),
                    blend_end, max(ends))
