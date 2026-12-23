@@ -46,7 +46,6 @@ SLOT_SIZE = {0: 0x2FC4, 1: 0x2FC4, 2: 0x3CA8}
 UNIT, UNIT_STRIDE, UNIT_COUNT = 0x80, 0x108, 24
 ITEMS, ITEM_SLOTS = 0x1940, 361
 ITEM_FIELDS = ['item1', 'item2', 'item3', 'item4', 'item5']
-NO_BAG_FLAG = 0x3E                  # story flag: equipping leaves the bag alone
 MONEY = 0x1F64
 CARDS, CARD_COUNT = 0x1F3C, 20
 MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
@@ -285,9 +284,10 @@ def finish_mission(d, rom, ident):
 def train_clan(d, rom, rec):
     """Add the clan experience of the mission record at `rec`, if the story
     has come to where the game gives it."""
-    from ffta.gamedata import index
+    from ffta.gamedata import clanrules, index
     from ffta.scene import clan
-    if not d[FLAGS + clan.CLAN_EXP_FLAG // 8] >> (clan.CLAN_EXP_FLAG % 8) & 1:
+    gate = clanrules.value(rom, 'flag_clan_experience')
+    if not d[FLAGS + gate // 8] >> (gate % 8) & 1:
         return
     levels = index.address(rom, 'clan_levels') - 0x08000000
     pairs = [(d[CLAN_LEVEL + 2 * i], d[CLAN_LEVEL + 2 * i + 1])
@@ -421,7 +421,7 @@ def edit_unit(d, args):
                 rules = clan.tables(romdata.RomData(f.read()))
         if not unit[4]:
             raise SystemExit('%s: record %s holds no unit' % (spec, index))
-        record = clan.read_record(unit)
+        record = clan.read_record(unit, rules)
         job = unit[7]
         try:
             if ability:
@@ -450,9 +450,9 @@ def set_ability(record, rules, entry, value, job):
     """AP (in game points, a multiple of 10) of learn-list entry `entry`, or
     'mastered', as the result of a mission stores it (0x08049064)."""
     from ffta.scene import clan
-    if not 1 <= entry < clan.ENTRIES[record['race']]:
+    if not 1 <= entry < rules.count(record['race']):
         raise ValueError('abilities of this unit are 1..%d'
-                         % (clan.ENTRIES[record['race']] - 1))
+                         % (rules.count(record['race']) - 1))
     need = rules.entry(record['race'], entry)[1]
     if value == 'mastered':
         steps = need
@@ -464,10 +464,10 @@ def set_ability(record, rules, entry, value, job):
     old = record['abilities'].get(entry, 0)
     if steps >= need:
         record['abilities'][entry] = clan.TAUGHT | steps
-        clan._twin(record, entry)
+        clan._twin(record, rules, entry)
         return
     record['abilities'][entry] = old & clan.TAUGHT | steps
-    clan._twin(record, entry)
+    clan._twin(record, rules, entry)
     clan.forget(record, rules, entry, job)
 
 
@@ -481,8 +481,9 @@ def set_item(d, record, rules, unit, place, item, job):
     if item and item not in rules.items:
         raise ValueError('there is no item %d' % item)
     bag = {get(d, ITEMS + 4 * i, 2): ITEMS + 4 * i for i in range(ITEM_SLOTS)}
+    no_bag = rules.numbers['flag_no_bag']
     counted = not (get(unit, 0x28, 2) & (clan.ENEMY | clan.GUEST)
-                   or d[FLAGS + NO_BAG_FLAG // 8] >> NO_BAG_FLAG % 8 & 1)
+                   or d[FLAGS + no_bag // 8] >> no_bag % 8 & 1)
     if counted and item:
         at = bag.get(item)
         if at is None or d[at + 2] <= d[at + 3]:

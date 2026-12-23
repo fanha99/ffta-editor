@@ -20,7 +20,7 @@ import newbattle_test as nb
 from ffta import savefile
 from ffta.battle import newbattle
 from ffta.core import mgba
-from ffta.gamedata import stats
+from ffta.gamedata import clanrules, stats
 from ffta.gamedata.missions import MISSION, STRIDE
 from ffta.scene import clan as clans, preview, romdata, scriptasm
 import worldmap_data_boot as wm
@@ -121,8 +121,10 @@ def record_edits():
         except SystemExit as e:
             return str(e)
 
+    rules = clans.tables(romdata.RomData(t.rom()))
+
     def told():
-        return clans.read_record(data[at:at + savefile.UNIT_STRIDE])
+        return clans.read_record(data[at:at + savefile.UNIT_STRIDE], rules)
 
     edit(['0.item1=1'])
     t.check('equipping teaches and counts the item',
@@ -242,7 +244,7 @@ def boot_experience():
                         nb.ATTACK.to_bytes(2, 'little'))
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('clan', 'exp', 'x')))
     flag = savefile.MISSION_DONE_FLAG + nb.FIRST
-    gate = clans.CLAN_EXP_FLAG
+    gate = clanrules.value(rom, 'flag_clan_experience')
 
     def done(d):
         return d[savefile.FLAGS + flag // 8] >> (flag % 8) & 1
@@ -339,8 +341,9 @@ def boot_dispatch():
     record = ((DISPATCH | 1 << 10).to_bytes(3, 'little')
               + bytes([0xFF, 0, 0, 1, 0]))
     before = [1, 90, 1, 0, 99, 40] + [1, 0] * 6
-    gate = savefile.FLAGS + clans.CLAN_EXP_FLAG // 8
-    bit = 1 << clans.CLAN_EXP_FLAG % 8
+    flag = clanrules.value(rom, 'flag_clan_experience')
+    gate = savefile.FLAGS + flag // 8
+    bit = 1 << flag % 8
     for offset, value in (
             (0x21C8, record + bytes(8)),
             (0x25C8, (0x020021C8).to_bytes(4, 'little') + bytes(8)),
