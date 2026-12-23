@@ -41,9 +41,9 @@
   day; `lawmaps.tsv` written back; mGBA: every pixel of five states.  Set 0 in
   the editor window.
 - No numbers of the game in the drawer's Python: `rules.tsv` (written back,
-  table and booted checks in game-data.md) and `screen.tsv` (drawer only:
-  windows, panels, facility icons, palette rows, list rows, hand swing).
-  Open: map those (geometry is `func_0808A268`'s arguments).
+  table and booted checks in game-data.md) and `screen.tsv` (drawer only, why
+  is in game-data.md).  Drawer gaps: panel tiles overwritten by a long list's
+  text, panel cells cleared by an opening window, scroll arrows.
 - Missions on offer (`worldmission.py`, from `stats/missions.tsv` and
   `battles/entries.tsv`): equal to mGBA's list, in order, in six saves; the
   story mission of a place is named on arrival (not watched).

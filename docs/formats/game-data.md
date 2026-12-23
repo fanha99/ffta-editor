@@ -699,10 +699,32 @@ Booted after an edit (mGBA against the drawer): buttons, month, day, blend,
 both patches, the icon's place, the pub's word, the camera band (the walk's
 scroll moves with it).  Read back only: closed slots, the other five words.
 
+Windows and panels, also `world/rules.tsv`.  A value is in several
+instructions (`worldmap.WINDOW_RULES` has the addresses), written together:
+
+| Window | Routine | Written |
+|---|---|---|
+| foot menu | `08043468` | x, y, width 7..9, title, frame row |
+| System menu | `0804393C` | y, width 7..8, title, frame row |
+| Area List | `0803D3DC`, `0803D550` | x, y, title, rows 1..6 |
+| Info | `0803BAE8`, `0803D290` | x, y, width 21..22, title, frame and inside rows |
+| town menu | `0803AE80` | x, y, width 21..22, title, frame row |
+| panels | `08038324`, slide `08034C94` | funds y; date x, y |
+| picked line | loops under `08040388`, `08040F38`, `080421A4`, `080423D4` | BG row |
+
+Widths only shrink: a wider list's text tiles run into the panels' tiles, and
+an item strip is 20 cells.  Booted with every window and both panels moved
+(mGBA against the drawer): Info, town and Law match every pixel; the others
+differ only where the drawer leaves out what the game does: a long list's
+text overwrites funds panel tiles, an opening window clears panel cells beside
+it, and the scroll arrows.
+
 `world/screen.tsv` holds the numbers only the drawer reads, and a build
-ignores it: window places (text, icons and hand are placed apart from the
-frame), the two panels (contents and slide placed apart), facility icons and
-palette rows (not mapped), the Area List's rows, the hand's timing (mGBA).
+ignores it: System x (its instruction is also its height), Area List width and
+frame row (one instruction), Law x and y (one instruction, and the hand stays
+at a fixed place) and width (its map pictures), funds x (a shared zero), the
+text row (in the tile numbers of every string), the dot and chest rows and
+facility icons (no instruction found), the hand's timing (mGBA).
 
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.

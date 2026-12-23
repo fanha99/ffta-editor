@@ -20,7 +20,7 @@ from ffta.gamedata import names
 from ffta.gfx.screens_gba import read_indexed, tile
 from ffta.scene import boxtext
 
-# window places, rows and palettes are world/screen.tsv
+# window places, sizes, titles and palette rows: world/rules.tsv, screen.tsv
 PLACE_WINDOWS = ('info', 'town')
 # the town menu (0803CDAC): world/facilities.tsv columns, in the list's order
 FACILITIES = ('pub', 'shop', 'prison', 'card keeper', 'monster bank')
@@ -118,8 +118,20 @@ def law_maps(world):
             for r in _rows(world.at('world', 'lawmaps.tsv'))}
 
 
+def geometry(world, kind):
+    """(left, top, width, title, frame row) of a list window: rules.tsv,
+    and screen.tsv for what a build cannot write."""
+    out = []
+    for part in ('x', 'y', 'width', 'title', 'palette'):
+        name = kind + '_' + part
+        out.append(world.rules[name] if name in world.rules
+                   else world.screen[name][0])
+    return out
+
+
 def law_window(world, menu):
-    left, top, width, _ = world.screen['window_law']
+    left = top = world.screen['law_at'][0]
+    width, = world.screen['law_width']
     window = Window(world, left, top, width, 3 + 2 * LAW_ROWS, frame=False)
     maps = law_maps(world)
     picked = menu.get('row', 0)
@@ -189,12 +201,13 @@ class Window:
     """The pixels of one window: 'panel' is opaque, 'fill' see-through,
     'pointer' the hand; {(x, y): colour number}."""
 
-    def __init__(self, world, left, top, width, height, fill=None,
+    def __init__(self, world, left, top, width, height, colour=0, fill=None,
                  frame=True):
         self.world, self.left, self.top = world, left, top
         self.width, self.height = width, height
         self.panel, self.fill, self.pointer = {}, {}, {}
-        self.colour, self.text_colour = world.screen['palette_rows'][:2]
+        self.colour = colour
+        self.text_colour, = world.screen['text_palette']
         fill = self.colour if fill is None else fill
         self.frame = world.sheet_tiles('worldmap/frame_tiles')
         if not frame:
@@ -231,11 +244,13 @@ class Window:
                                    (self.top + row) * 8 + j] = \
                             (e >> 12) * 16 + v
 
-    def bar(self, row, end, middle):
+    def bar(self, row, end, middle, palette=None):
         for column in range(self.width):
             at_end = column in (0, self.width - 1)
             self.put(self.panel, self.frame, end if at_end else middle,
-                     column, row, self.colour, column == self.width - 1)
+                     column, row,
+                     self.colour if palette is None else palette,
+                     column == self.width - 1)
 
     def title(self, number):
         for r in self.world.table('titles'):
@@ -249,7 +264,7 @@ class Window:
                     v = picture[j][start + i]
                     if v:
                         self.panel[(self.left + 1) * 8 + i,
-                                   (self.top + 1) * 8 + j] = self.colour * 16 + v
+                                   (self.top + 1) * 8 + j] = self.text_colour * 16 + v
 
     def text(self, text, x, row, room, palette):
         """A line of the font from pixel x of the window, cut at `room`."""
@@ -303,9 +318,11 @@ def layers(world, state):
     kind = menu['kind']
     if kind == 'law':
         return law_window(world, menu)
-    left, top, width, title = world.screen['window_' + kind]
-    _, text_row, picked_row, dot_row = world.screen['palette_rows']
-    list_rows = world.screen['list_rows'][0]
+    left, top, width, title, colour = geometry(world, kind)
+    text_row, = world.screen['text_palette']
+    dot_row, = world.screen['dot_palette']
+    picked_row = world.rules['picked_palette']
+    list_rows = world.rules['list_rows']
     rows = items(world, state)
     picked = menu.get('row', 0)
     first = 0
@@ -317,15 +334,15 @@ def layers(world, state):
         rows = rows[first:first + list_rows]
     else:
         height = 3 + 2 * len(rows)
-    window = Window(world, left, top, width, height,
-                    world.screen['info_palette_row'][0]
+    window = Window(world, left, top, width, height, colour,
+                    world.rules['info_inner_palette']
                     if kind == 'info' else None)
     window.title(title)
 
     if kind in PLACE_WINDOWS:
         place = world.texts('units')[PLACE_NAMES + menu['place']]
         window.text(place, 24, 2, 8 * (width - 2), text_row)
-        window.bar(4, 0x51, 0x50)
+        window.bar(4, 0x51, 0x50, window.text_colour)  # tile 0xC050
         for n, ((_, icon, name), text) in enumerate(rows):
             window.icon(icon, 1, 5 + 2 * n,
                         world.screen['treasure_icon_row'][0]
@@ -341,7 +358,7 @@ def layers(world, state):
             for k in range(2):              # the dot's column
                 window.put(window.panel, window.frame, 11 + k, 0, row + k,
                            dot_row)
-            window.text(text, 8, row, 8 * (width - 1),
+            window.text(text, 8, row, 8 * (width - 2),
                         picked_row if first + n == picked else text_row)
         if rows:
             window.hand((pointer_tile(world.screen['hand_swing'],
