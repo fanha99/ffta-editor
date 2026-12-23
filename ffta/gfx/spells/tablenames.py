@@ -44,6 +44,7 @@ _REACHED = {
 _TABLES = {
     'PIECES': 'two particle objects (24 bytes each), as bytes',
     'SONG': 'a sound: frame, -, -, song, -',
+    'POSES': 'the attacker\'s two {type, event, repeat, delay}',
     'SONGS': 'a sound or song of each variant',
     'SOUND': 'a sound: frame, -, -, song, -',
     'SOUNDS': 'sound of each variant',
