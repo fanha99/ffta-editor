@@ -120,6 +120,23 @@ A song's tracks are stored back to back, then its header on a 4-byte boundary;
 446 songs fit exactly, and the other 8 have a spare `B1`, padding, or (402, 443)
 a track no header points at.
 
+## The play image's sound bytes
+
+What `engine/play` took for sound (`playdata._sound`), 2,236,956 bytes, none of
+them read by the spell or scene effects:
+
+| Kind | Bytes | Editable export before |
+|---|---|---|
+| sample data | 1,987,587 | `audio/sample_*.wav`, read only |
+| track events | 223,989 | none exact: `music/NN.mid` is one pass of slots 0..49 |
+| song headers (454) | 10,072 | none |
+| voice groups (499 voices) | 5,988 | none |
+| sample headers (285) | 4,560 | none |
+| song table (6 of the 8 bytes a slot) | 3,840 | none |
+| key tables, and the 8 bytes after them | 788 | none |
+| GB waves (8) | 128 | none |
+| header the unused slots point at | 4 | none |
+
 ## Writing a song
 
 `ffta/sound/midisong.py <rom> import SONG.mid SLOT OUT.gba` converts a MIDI file to
