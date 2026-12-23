@@ -67,6 +67,14 @@ ROM = {
                'clip 24..28: the circle\'s centre'),
     'grey.y': ([(MOV + 2, 0x0811CFC4), (MOV + 2, 0x0811D116)], 0, 0, 160,
                'clip 24..28: the circle\'s centre'),
+    'item.lift': ([(MOV, 0x080E1836)], 0, 0, 255,
+                  'clip 50: how far over the unit the item stands'),
+    'item.hold': ([(MOV + 2, 0x080E18DE)], 0, 1, 255,
+                  'clip 50: frames the pose holds'),
+    'item.wait': ([(MOV, 0x080E191E)], 0, 1, 255,
+                  'clip 50: from the item to the burst'),
+    'item.after': ([(MOV, 0x080E1992)], 0, 1, 255,
+                   'clip 50: from the burst to the item gone'),
     'beam.light': ([(MOV + 3, 0x080DF4E0)], 0, 0, 16,
                    'clip 19: sixteenths towards white of the copy'),
     'beam.copy': ([(MOV, 0x080DF5D4)], 0, 1, 255,
@@ -161,6 +169,8 @@ PLAYER = {
     'cast.next': (50, 'clip 47: from one target to the next (in the game\'s '
                       'code, not written)'),
     'spell.lead': ((14, 16, 14), 'clip 29 33 34: frames before the effect'),
+    'item.lead': (39, 'clip 50: frames before the pose'),
+    'item.gap': (14, 'clip 50: from the casting to the Potion'),
     'beam.rays': (26, 'clip 19: the scripts begin'),
     'beam.shown': (52, 'clip 19: frames of rays'),
     'beam.whiten': (86, 'clip 19: the white copy begins'),
@@ -207,7 +217,8 @@ def _shipped():
         'swap.tick': 10, 'swap.set': 43, 'swipe.length': 150,
         'swipe.speed': 6, 'grey.grow': 90, 'grey.radius': 159,
         'grey.back': 40, 'grey.delay': 50, 'grey.x': 120, 'grey.y': 56,
-        'beam.light': 8, 'beam.copy': 70})
+        'beam.light': 8, 'beam.copy': 70, 'item.lift': 32,
+        'item.hold': 53, 'item.wait': 30, 'item.after': 6})
     return out
 
 
