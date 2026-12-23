@@ -197,6 +197,7 @@ block is drawn with is decided by code.
 | `plain.py` | 151, 180, 225, 226, 230, 253, 257: Unspell, Aim: Vitals, Cuisine, Tail Wag, Catnip, Echo Screen, Antidote; 79, 82, 109, 172, 176, 261, 280, 285: Mug, Body Slam, Rush, Cupid, Blackout, Goblin Punch, Suffocate, Knife | `0x080FE7BC`, `0x081007F0`, `0x0810471C`, `0x0810482C`, `0x0810522C`, `0x081064A4`, `0x08106AF4`, `0x080F33A4`, `0x080F3B00`, `0x080F8C38`, `0x080FF76C`, `0x080FFCC0`, `0x08107130`, `0x0810A55C`, `0x0810B0DC` |
 | `sensor.py` | 81 Sensor, 134 Blitz, 112 Mog Peek, 174 Take Aim | `0x080F38C4` |
 | `ultima.py` | 23, 116, 136, 159, 183 the Ultima attacks, 315 Omega | `0x08115D74`, `0x08115B6C`, `0x08115CE4`, `0x081160E4` |
+| `shatter.py` | 15 Break | `0x080E5F50` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
@@ -322,6 +323,9 @@ routine are not played.
   over 80 frames (s16 by kind at `0x08149F60`, `0x08149F66`). The colour fade
   starts from the turned colours and what it writes keeps turning. Then BLDY
   whitens the screen (`0x0894D94C`). Omega takes row 1 of `0x088EABB8`.
+- Scenes (`scene.py`): `clip 29` and `33` are effects 391 and 395, the last
+  variants of `0x08115D74` (only the gathering particles) and `0x080E5F50`
+  (other colours and blend).
 - Barrier's first burst rises 24 pixels over 120 frames on BG2; the second is
   on BG3, in the same screen block.
 - Life's glow is BG3 at screen `0x06005000`, a 3x3 quarter mirrored (loader

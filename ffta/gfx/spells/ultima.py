@@ -184,3 +184,27 @@ class Ultima(Spell):
             [self.object_dots(e, k)
              for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
             for i, e in enumerate(map(self._particle, (GATHER, FALL)))]
+
+
+class Gather(Ultima):
+    """The casting alone, as `clip 29` plays it (effect 391): the particles on
+    the unit and their song."""
+
+    def sounds(self):
+        return self.song_events(GATHER_SOUND)
+
+    def frames(self):
+        particles, sounds, out = self.objects([self._particle(GATHER)]), \
+            self.sounds(), []
+        for t in range(max(particles) + 2):
+            f = Frame()
+            f.bg_palette = list(self.bg_base)
+            f.obj_palette = list(self.obj_base)
+            f.objects = particles.get(t, [])
+            f.sounds = [s for when, s in sounds if when == t]
+            out.append(f)
+        return out
+
+    def parts(self):
+        return super().parts()[:1]
+
