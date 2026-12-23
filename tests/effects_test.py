@@ -90,6 +90,44 @@ def records(rom, base, parts):
     own['head'].save(rom, file('head'))
 
 
+def grimoire(rom, base, found):
+    """A background model, its animation and an affine map, by those of
+    `clip 51`."""
+    folder = os.path.join(base, *effectfiles.FOLDER.split('/'))
+    wanted = {('grimoire_pages', 'sprite'): None,
+              ('grimoire_pages', 'sprite_steps'): None,
+              ('grimoire_shapes', 'seal'): None}
+    for name, part in wanted:
+        own = {p.name: p for p in found[name]}[part]
+        rows = own.read(rom)
+        if part == 'sprite':        # every tile of the first cell one on
+            rows = [(c, r, tuple(v + (c == 0) for v in line))
+                    for c, r, line in rows]
+        elif part == 'seal':
+            rows = [(r, tuple(v + (v != 0xFF) for v in line))
+                    for r, line in rows]
+        else:
+            rows[0] = (*rows[0][:2], rows[0][2] + 1)
+        wanted[name, part] = own, rows
+        path = os.path.join(folder, name, part + '.tsv')
+        with open(path, encoding='utf-8') as f:
+            head = f.read().split('\n')[:2]
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write('\n'.join(head + [
+                '\t'.join(' '.join(map(str, v)) if isinstance(v, tuple)
+                          else str(v) for v in row) for row in rows]) + '\n')
+    b = build.RomBuilder(rom)
+    count = effectfiles.apply(b, folder, {
+        n: found[n] for n, _ in wanted})
+    image = bytes(b.result())
+    t.check('a background model, its steps and an affine map are written '
+            'and read back', count == 3 and all(
+                own.read(image) == rows for own, rows in wanted.values()),
+            count)
+    for (name, part), (own, _) in wanted.items():
+        own.save(rom, os.path.join(folder, name, part + '.tsv'))
+
+
 def main():
     rom = t.rom()
     found = dict(effectfiles.effects(), **SAMPLE)
@@ -147,6 +185,7 @@ def main():
     t.check('a missing row is refused', refused)
     os.remove(picture)
     records(rom, base, found['swallow'])
+    grimoire(rom, base, found)
     data._cache = {}
     t.check('an export without a part is not drawn',
             effectfiles.load(data, 'sample', SAMPLE['sample']) is None)
