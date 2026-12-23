@@ -21,7 +21,7 @@ from ffta.core.png import write_png
 from ffta.field.picmap import read_png
 from ffta.gfx.screens_gba import SIZES, flip, obj_image, rgb, tile
 from ffta.gfx.sprites import SPRITE_INDEX_PTR
-from ffta.gfx.spells import effect
+from ffta.gfx.spells import effect, numbers
 from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
 from ffta.sound import audio, tracks
 
@@ -99,6 +99,10 @@ class Spell:
     `sounds()` and `parts()` (its cells, for looking at)."""
 
     def __init__(self, rom, x=120, y=96, palette=None):
+        for name in dir(type(self)):            # the routine's numbers
+            value = getattr(type(self), name)
+            if numbers.has(value):
+                setattr(self, name, numbers.read(rom, value))
         self.rom, self.x, self.y = rom, x, y
         self.vram = bytearray(0x18000)
         self.loaded = []            # (VRAM offset, bytes) of the tiles

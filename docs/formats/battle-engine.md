@@ -164,7 +164,14 @@ song counts, waits, lifts): the address of a `movs` or `subs` immediate, its
 value, the animations that run it. `spells.py apply` writes an edited one back
 into the instruction, and the players read it from the image, so a build and
 the player agree (booted: a count, a script delay, a lift and a countdown of
-animations 90 and 252). So far only the routines of `timed.py` and `plain.py`.
+animations 90 and 252). A larger count than the shipped one is refused (the tables
+follow each other). A player declares a number as `Num(address, ...)`, a
+number held by several instructions naming all of them. Still constants in the
+Python, no instruction found or only measured: the frames some waits are off by
+(plain.py's pose waits but 180's, `SETUP`), Stop's greying, Sleep's last cell,
+the casting pose's hold, the Gadgeteer's tick ends, and the literals of the
+casting effect, Cure, Dispel, Mog Guard, Esuna's and Auto-Life's script delays
+and Confushot's palette rows.
 
 ### Playing spells (ours)
 

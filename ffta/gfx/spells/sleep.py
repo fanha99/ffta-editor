@@ -2,6 +2,7 @@
 0x080E8A30.  One particle object, then the burst when the child is done.
 """
 from ffta.gfx.spell import Burst
+from ffta.gfx.spells.numbers import Num
 
 
 class Sleep(Burst):
@@ -11,5 +12,6 @@ class Sleep(Burst):
     SCRIPTS = (0x08949784, 0x08949798, 0x089497AC, 0x0894AB00)
     BLEND, SOUND = 0x0894D7E4, 0x083982B4
     PARTICLES = 0x08398288
-    LATE = 40
+    LATE = Num(0x080E8C32, what='frames before the burst particles')
+    COUNT = Num(0x080E8A8A, what='particles count')
     HOLD_TO = 101               # until its child ends (particles and song)

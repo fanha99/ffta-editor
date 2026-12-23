@@ -5,6 +5,7 @@ target that passes 0x080DD580, as the captured one does.  The attacker's pose
 and the target's reaction are not drawn.
 """
 from ffta.gfx.spell import Burst
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x0839DD80, 0x0839DDA4  # Oblivion's, Addle's
 SPRITE = 0x088EF09C
@@ -19,7 +20,8 @@ class Oblivion(Burst):
     BURST, BASE, ROW = SPRITE, 0x3B9, 6
     BLEND = BLEND
     SOUND = SOUND
-    PARTICLES, COUNT = PARTICLES, 1
+    PARTICLES = PARTICLES
+    COUNT = Num(0x080FEAE2, what='particles count')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None,) + self.IDS:

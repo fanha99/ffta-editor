@@ -1,6 +1,7 @@
 """Life, Full-Life, Revive (6, 7, 102): routine 0x080E41E4.  A light comes
 down on the target on BG2, two objects circle it, and a glow on BG3 bursts."""
 from ffta.gfx.spell import BLANK, Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x08396A24          # u32 per variant; Revive takes Life's
 LOADED = 0x08396A2C             # u8 entries
@@ -13,8 +14,6 @@ OBJECTS = 0x084F6130, 0x39F, 6  # resource, tile, palette
 EXTRA = 0x088EA7F0              # Revive's object colours
 BLEND = 0x0894D69C
 SCRIPTS = 0x08948D48, 0x08948D70, 0x0894A458, 0x0894ABA0
-FALL, COUNTDOWN = 71, 65        # steps of the way down, frames of it used
-RISE = 40, 16                   # above the target: from, to
 
 
 def _line(start, target, steps):
@@ -34,6 +33,12 @@ def _line(start, target, steps):
 
 
 class Life(Spell):
+    # steps of the way down, frames of it used; above the target: from, to
+    FALL = Num(0x080E4324, what='steps of the way down')
+    COUNTDOWN = Num(0x080E43F0, what='frames of the way down')
+    RISE = (Num(0x080E4320, taken=True, what='light from, pixels above'),
+            Num(0x080E4322, taken=True, what='light to, pixels above'))
+
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = 6 if animation is None else animation
         if animation not in (6, 7, 102):
@@ -87,7 +92,7 @@ class Life(Spell):
         return [self.song_events(at + 8 * i)[0] for i in range(2)]
 
     def frames(self):
-        called = 1 + COUNTDOWN              # particles and objects start
+        called = 1 + self.COUNTDOWN              # particles and objects start
         first = self.scripts([(SCRIPTS[0], 0)])
         burst = max(first) + 1              # the light goes, the glow comes
         second = self.scripts([(SCRIPTS[2 if self.kind == 2 else 1],
@@ -100,7 +105,7 @@ class Life(Spell):
         sounds = self.sounds()
         control, alpha = self.blend_values(BLEND)
         loop = [c for c, n in self._light() for _ in range(n)]
-        height = _line(self.y - RISE[0], self.y - RISE[1], FALL)
+        height = _line(self.y - self.RISE[0], self.y - self.RISE[1], self.FALL)
         glow, gx, gy = self._glow()
         scripts = (first, second, third)
         last = max(max(particles), *(max(s) for s in scripts))
@@ -116,7 +121,7 @@ class Life(Spell):
             f.blend = 0x3B4C, alpha[-1]     # the routine's own targets
             if 0 < t < burst:
                 f.bg_map, ax, ay = self._cell(loop[(t - 1) % len(loop)])
-                y = height[min(t - 1, COUNTDOWN)]
+                y = height[min(t - 1, self.COUNTDOWN)]
                 f.scroll = (ax - self.x) & 511, (ay - y) & 511
             elif burst <= t <= max(last, burst):
                 f.bg_map, f.layer = glow, 3

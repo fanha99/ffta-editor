@@ -4,6 +4,7 @@ per-target child 0x080E3E84.
 Objects first, then a box of tiles mirrored into four while its colours change.
 """
 from ffta.gfx.spell import Box
+from ffta.gfx.spells.numbers import Num
 
 
 class Esuna(Box):
@@ -12,8 +13,9 @@ class Esuna(Box):
     MODEL = 0x088F4680
     SCRIPTS = ((0x089486D4, 12), (0x08948684, 12 + 7))
     BLEND, SOUND = 0x0894D690, 0x08396944
-    PARTICLES, COUNT = 0x083968C0, 3
-    START = 12                      # frames from the objects to the box
+    PARTICLES = 0x083968C0
+    COUNT = Num(0x080E3EFA, what='particles count')
+    START = Num(0x080E3F64, what='frames from the objects to the box')
 
     def _last(self):
         end = max(self.objects(self._particles()))

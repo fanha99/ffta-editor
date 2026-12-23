@@ -6,6 +6,7 @@ own song.  Drop Weapon loads two other object colour rows.  The attacker's
 movement and the target's reaction are not drawn.
 """
 from ffta.gfx.spell import Sparks, _at
+from ffta.gfx.spells.numbers import Num
 
 LOADER = 0x0839B0C4, 4
 COLOURS = 0x088EA7F0, 0x088E9C70    # Drop Weapon's object rows 6 and 7
@@ -17,7 +18,8 @@ SOUND, SECOND = 0x0839B180, 0x0839B188
 class Subdue(Sparks):
     IDS = (87, 92, 181)
     SEQUENCE, LOADED = LOADER
-    PARTICLES, COUNT, SOUND = OBJECTS, 2, SOUND
+    PARTICLES, SOUND = OBJECTS, SOUND
+    COUNT = Num(0x080F4788, what='particles count')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         self.animation = 87 if animation is None else animation

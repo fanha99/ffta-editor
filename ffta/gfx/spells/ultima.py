@@ -10,6 +10,7 @@ flash and the darkening are not drawn.
 """
 from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, _ramp, boxed
 from ffta.gfx.spells.water import _ellipse
+from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x083A3D6C               # palettes, plasma and disc tiles, objects
 LOADED = 4
@@ -50,6 +51,7 @@ def _pixels(lines):
 
 
 class Ultima(Spell):
+    WHITE = Num(0x08116384, what='frames of whitening')
     IDS = (23, 116, 136, 159, 183, OMEGA)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -102,7 +104,7 @@ class Ultima(Spell):
         alpha_control, alpha = self.blend_values(BLENDS[0])
         white_control, white = self.blend_values(BLENDS[1])
         whiten = dome + len(alpha)          # the second blend starts
-        done = whiten + 11
+        done = whiten + self.WHITE
         last_white = whiten + len(white)
         particles = self.objects([self._particle(GATHER)])
         for t, pieces in self.objects([self._particle(FALL)],

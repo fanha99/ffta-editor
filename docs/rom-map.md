@@ -119,7 +119,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Job nhân vật gia nhập theo cốt truyện, tên generic đặt sẵn | `0x080D2512` | `0x080D289C` | 0 | hằng số trong mã (5 job, 6 tên) | `story_recruits.tsv`, `named_recruits.tsv` | game-data.md |
 | Quy tắc | Số của clan: seed và bộ sinh số của New Game, tên generic, combo, cặp song sinh, unit mà `select_unit` bỏ qua, cờ truyện | `0x08002808` | `0x0812269E` | 0 | hằng số trong mã (11 đoạn rời, `clanrules.py`) | `clan/rules.tsv` | save.md |
 | Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | `0x080F2E78` | `0x0811A756` | 0 | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
-| World map | Số của màn world map: khung hình rơi/rung/chọn, cờ mở dòng Clan và Link, cờ giữ thẻ | `0x08032C5C` | `0x08043E8B` | 0 | hằng số trong mã (6 lệnh/literal rời) | `world/rules.tsv` | game-data.md |
+| World map | Số của màn world map: khung hình, cờ menu, chỗ đặt nút/ngày tháng/biểu tượng, độ pha màu, camera, mảng đất, chữ menu thị trấn | `0x08030F5A` | `0x0804C2DB` | 0 | hằng số trong mã (lệnh/literal rời) | `world/rules.tsv` | game-data.md |
 | Cảnh | Số của scene player: âm thanh, số khung hình và khoảng cách của các hiệu ứng `clip` | `0x080DF4E0` | `0x0812BB84` | 0 | hằng số trong mã (32 lệnh rời) | `scene/numbers.tsv` | scripts.md |
 | Trận đấu | Danh sách unit | `0x0852A4D0` | `0x0854BB30` | 1.516 (24% là 0x00/0xFF) | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | `0x0854BB30` | `0x0854CD7C` | 0 | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
