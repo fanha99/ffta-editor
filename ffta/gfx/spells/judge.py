@@ -7,7 +7,7 @@ The target's reaction is not drawn.  The answer to "is the target shown"
 (0x080DD580) is the captured unit's, yes.
 """
 from ffta.gfx.spell import Frame, Spell, _at, _ramp, bg_affine, boxed
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spells.numbers import Num, Own
 
 JUDGE = 14
 ANIMATIONS = (14, 334, 338)
@@ -31,6 +31,11 @@ class Judge(Spell):
     DROP = Num(0x080E5D34, what='objects, pixels down')
     LAND = Num(0x080E5D5E, what='picture, pixels down')
     DROP_TIME = Num(0x080E5D3A, 0x080E5D64, what='frames down')
+    # the task's steps, seen in mGBA
+    LIFT_LAG = Own('lag.judge_lift', 1, '14, 334, 338: frames from the '
+                   'picture\'s turn to its lift')
+    FLASH_LEAD = Own('lead.judge_flash', 1, '14, 334, 338: frames the flash '
+                     'comes before the landing')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = JUDGE if animation is None else animation
@@ -82,10 +87,11 @@ class Judge(Spell):
         move = [(v, v) for v in rise] + list(zip(
             _ramp(-self.RISE, down, self.DROP_TIME),
             _ramp(-self.RISE, low, self.DROP_TIME)))
-        drop = {fall + 1 + i: pair for i, pair in enumerate(move)}
-        at = fall + 1 + len(move)
+        lift = fall + self.LIFT_LAG
+        drop = {lift + i: pair for i, pair in enumerate(move)}
+        at = lift + len(move)
         landed = at - 1
-        flash = self._script(2, landed - 1)
+        flash = self._script(2, landed - self.FLASH_LEAD)
         burst = landed + shown - self.WAIT      # the count of the growth
         falling = self.objects(self._entries(FALLING, 3))
         particles = {}
