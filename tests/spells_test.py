@@ -248,6 +248,7 @@ def playing(rom):
                     280: 154, 285: 89})                     # plain
     lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))  # Ultima
     lengths.update({152: 77, 182: 77})
+    lengths.update(dict.fromkeys((124, 125, 126), 56))
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

@@ -200,6 +200,7 @@ block is drawn with is decided by code.
 | `shatter.py` | 15 Break | `0x080E5F50` |
 | `guard.py` | 37, 97 Expert Guard | `0x080E9554` |
 | `oblivion.py` | 152 Oblivion, 182 Addle | `0x080FE920` |
+| `breath.py` | 124..126 Fire, Bolt, Ice Breath | `0x081086D0` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
