@@ -20,6 +20,7 @@ from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import boxtext
 from ffta.scene import clipfx
+from ffta.scene import beamfx
 from ffta.scene import greyfx
 from ffta.strings import textcodec
 from ffta.scene import flyfx
@@ -399,6 +400,22 @@ def main():
                 and a.sounds() == b.sounds()
                 and all(a.compose(f, None) == b.compose(g, None) for f, g
                         in zip(a.frames()[::20], b.frames()[::20])))
+
+    s = scene(rom, 'place 28 3/4 1 0/2 0', 'clip 19', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 19: rays out of unit 28, then it dissolves and is hidden',
+            s.over and s.beam is None and s.actors[28].hidden
+            and s.frame - began == beamfx.LENGTH
+            and [song for _, song in s.sounds][-2:] == [373, 343],
+            str((s.frame - began, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (beamfx.Beam(x, palette=[0] * 256)
+                for x in (rom, playdata.image(temp)))
+        t.check('the rays and the dissolve are whole in engine/play',
+                all(a.compose(f) == b.compose(g) for f, g
+                    in zip(a.frames()[::12], b.frames()[::12]))
+                and a.cut(beamfx.HIDE + 20) == b.cut(beamfx.HIDE + 20) != set())
 
     t.check('the player is Marche in a box',
             boxtext.player_name(romdata.of(rom)) == textcodec.loads('Marche'))

@@ -173,17 +173,26 @@
 - Since the box fix, scenes with boxes of several pages run longer and nearer
   the game (event 25 by 80..200 frames): `stage_test.py --boot` frame numbers
   moved. `--boot` 95 ok, `stage` 65, `review` 35 after item 22.
+23. `clip` 19: `ffta/scene/beamfx.py` (rays, then the unit dissolves). mGBA,
+    event 69: the frames looked at differ only in idle units and torches.
+    Measured: `RAYS`, `WHITEN`, `HIDE`, `LENGTH`.
 
 ## Next
 
+- `clip` 30, read only: its second child (`0x080E5694` -> `0x080E5310`) is
+  Holy's pillar (`spells/holy.py`); the first (`0x0811D218`) is two shrinking
+  window rings (`greyfx`'s `portalfx.circle` shape) over BG3 map
+  `0x088F46CC` with particles `0x083A6E24`; units 14 -> 81 swap 20 frames
+  into the pillar. Event 98: game frames 2628..2908.
 - `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
   (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
   its own particle paths (`0x080D6098`), palette and blend scripts and
   sprites; spell-sized ports. 1..11 run only in the test events 188..198.
 - Weapons are never drawn (the sword of `clip` 29, and probably the card of
   actor 22 in events 65, 93): the object the game adds to an attack's pose.
-- Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
-  (`0x0811C861`).
+- Then: `clip` 1..4 (`0x0811AF98`), 6..9; 20, 21 share
+  `beamfx`'s routine but have other blends and children (`0x0811C50C`,
+  `0x0811C6B0`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
