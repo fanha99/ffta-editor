@@ -81,10 +81,28 @@ Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
 
 `clan.reward`, applied by `savefile.py set --done`, only with story flag 515.
 Booted (`clan --boot`): five battles won, the clan's 18 bytes against the rule
-(no level, level-up with its row, 99, clan at 99, flag clear). Not booted: a
-dispatch's result (the same screen's state machine, `0x08046A4C`; its state 29
-skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`missions.tsv` `exp_*`) and the level rows
+(no level, level-up with its row, 99, clan at 99, flag clear), and a dispatch
+(game-data.md, the result screen; only a wandering clan skips the clan part,
+read). Mission gains (`missions.tsv` `exp_*`) and the level rows
 (`clan_levels.tsv`) were already writable.
+
+## The whole record (done, 2026-12-23)
+
+`save.md` "The clan". `Member.record`, `clan.tables(data)` (jobs, items,
+grants.tsv, learn.tsv), `mastered`, `usable`, `mastered_by_job`, `equip`;
+`savefile.py set --unit/--ability --rom`. `jobs.tsv` gained `redirect` and
+`innate_ability`.
+
+- Not enforced by `savefile.py`: whether a job may wear an item (`080CB5A8`,
+  `080CABA8`), which jobs a unit has unlocked.
+- Changing `job` in a save does not redo the commands (+0x35) or the equipment's
+  bits: the game's job-change routine is not ported.
+- Ability mastering from a mission's AP is booted (dispatch).
+
+## Party menu (data only, 2026-12-23)
+
+`save.md`; `clan.panel(record, tables, job)`. Drawing the screen is not ported.
+Not looked at: the clan grid's order, the Equip and abilities lists' routines.
 
 ## Unknown
 
@@ -93,9 +111,8 @@ skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`mi
   it is what a preview can do; not looked at in mGBA.
 - Other `camera_on nobody` left (11, 12: actor 20; 58, 67, 94: actor 22) are
   not about the clan.
-- A new game's generic names are random (`080C9E00`; `clan.draw_name` has the
-  rule): `new_game` leaves them empty, as the game's rolls before them are not
-  ported.
+- (none about New Game: it seeds the generator with 1, so `new_game` gives the
+  game's own names and numbers; booted.)
 
 ## No decomp C
 
@@ -106,7 +123,10 @@ skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`mi
 | `081242A0` | `place` | disassembly | read |
 | `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
 | `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
+| `080D17C4` (C exists) and `0803B5C4`: result kinds | +0xA9 writers | disassembly | read; kind 0 booted |
 | `08049500`, `08046200`, `08046A4C` | clan experience after a mission | disassembly (`08046854` has C and agrees) | mGBA, `clan --boot` (battles) |
 
-Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
+Vendor C read and agreeing with use: `08002838`, `08075620`, `0800977C`,
+`080C9F88`, `080CA268`, `080CCF44`,
+`080CD1FC`, `080CAF78`, `080CAB24`, `080C92F0`, `080C9B8C`, `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.

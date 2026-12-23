@@ -263,6 +263,7 @@ Slots 0..49 are music; script `bgm` takes the slot number.
 ```sh
 python -m ffta.savefile set new.sav later.sav --place 2=18 --here 18 --date 1/1 --done 3 --rom "rom.gba"
 python -m ffta.savefile set new.sav story.sav --story 4 --place 12=21 --rom "rom.gba"
+python -m ffta.savefile set new.sav unit.sav --rom "rom.gba" --item 163=1 --unit 5.item1=163 --unit 5.level=12 --ability 5.9=mastered --unit 5.reaction=9
 ```
 
 ### A test scene of your own

@@ -197,6 +197,8 @@ Decoded with `ffta/gamedata/specials.py`.
 | `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | booted (Ritz); read |
 | `080802E4` | accepting a new member: copies the unit into the first empty clan record (`0803600C`), sets flag 0x258..0x25C | flags | booted (story recruit); read |
 | `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | read |
+| `08075620`, `080CA394`, `080CA5C4`, `080CA520`..`080CA580` | the Party menu's unit panel and the numbers it reckons | unit record, job, items | booted; read |
+| `0800977C`, `08002824`, `08002838` | New Game seeds the generator with 1 before it makes the clan | `030034B0` | booted |
 | `080D2F2C` | sets flag 0x5A7 while the clan has 5 units or fewer | unit +4 | read |
 | `080C8EBC` | second command-set choices; differs for enemies and indices 9, 10, 0x5E | unit +4 | partly |
 | `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
@@ -365,7 +367,7 @@ Decoded with `ffta/battle/battles.py`; `research/battles_consumers.py` lists rea
 | `080B91DC`, `0802BA40`, `08075574` | deploy limit | encounter +0x20 | read |
 | `08009E9C`, `0809A7B8` | win test by objective; defeat test | encounter +0x22, +0x24 | read |
 | `080338E4`, `0803E3B4` | marker dialogue menu; its cost | `08564670` | read |
-| `08046A4C`, `080330DE`, `0804834E` | marker result: money, lose effects, story flag | `08564670` | partly |
+| `08046A4C`, `080330DE`, `0804834E` | the result screen: what happened is world-map state +0xA9; money, lose effects, story flag, the clan's experience (not for a wandering clan) | `08564670` | partly |
 | `080354AC` | window kind and message index for an offer | | partly |
 
 ## Card stock, icons, screen graphics

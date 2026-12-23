@@ -20,7 +20,8 @@ from ffta.core.build import B, RomBuilder, allow_base
 from ffta.gamedata import names, stats
 from ffta.scene import assetdata, clan, preview, romdata, scriptasm
 
-STEPS = ('data tables', 'names', 'battle tables', 'units', 'engine data',
+STEPS = ('data tables', 'names', 'learn lists', 'battle tables', 'units',
+         'engine data',
          'editor data')
 # New Game's literal: the address of the record of encounter 28 - 27 records
 NEW_GAME_LITERAL, RECORD_1 = 0x08009858, 0x0854CD7C
@@ -118,6 +119,32 @@ def image_file(name, image):
     return path
 
 
+class Partial:
+    """An export with a workspace's few rows over it, as wsdata.WsData has."""
+
+    def __init__(self, data, folder):
+        self._at = data._at
+        self._ws = self
+        self.folder = folder
+
+    def at(self, rel):
+        return os.path.join(self.folder, rel)
+
+    def __getattr__(self, name):
+        return getattr(self.__dict__['_at'].__self__, name)
+
+
+def partial(data, folder):
+    for rel, rows in (('units/units.tsv', ['encounter\tunit\tjob\tlevel',
+                                           '28\t5\t0x21\t', '28\t6\t20\t']),
+                      ('stats/items.tsv', ['id\tattack', '162\t40'])):
+        path = os.path.join(folder, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(rows) + '\n')
+    return Partial(data, folder)
+
+
 def main():
     rom = t.rom()
     boot = '--boot' in sys.argv
@@ -135,6 +162,36 @@ def main():
                 told(clan.new_game(romdata.RomData(rom))) == told(new)
                 and [clan.sprite(romdata.RomData(rom), m)
                      for m in new.members] == looks)
+        rules = clan.tables(data)
+        from_rom = clan.new_game(romdata.RomData(rom))
+        t.check('the files and the ROM give the same record of each unit',
+                [m.record for m in from_rom.members]
+                == [m.record for m in new.members])
+        marche = new.members[0].record
+        t.check('New Game: the numbers the seed rolls, what the equipment '
+                'teaches and the mask',
+                marche['level'] == 3 and marche['items'][:3] == [1, 288, 253]
+                and marche['abilities'] == {1: 0x80, 10: 0x80, 11: 0xE4}
+                and marche['combo'] == 11 and marche['hp'] == 59
+                and [m.name for m in new.members[2:]]
+                == ['Emet', 'Monid', 'Mackenroe', 'Caroline'],
+                marche)
+        archer = new.members[5]
+        t.check('the Party menu\'s numbers: the job and what is carried',
+                clan.panel(archer.record, rules, archer.job)
+                == {'move': 4, 'jump': 2, 'evade': 50, 'attack': 115,
+                    'defence': 96, 'power': 83, 'resistance': 88,
+                    'speed': 116},
+                clan.panel(archer.record, rules, archer.job))
+        t.check('a job is mastered ability by ability, not levelled',
+                clan.mastered_by_job(marche, rules)[2] == (0, 8))
+        few = partial(data, os.path.join(temp, 'ws'))
+        found = clan.new_game(few)
+        t.check('a workspace\'s few rows and cells go over the export\'s',
+                [m.job for m in found.members] == [2, 42, 2, 17, 20, 33, 20]
+                and clan.panel(found.members[5].record, clan.tables(few),
+                               33)['attack']
+                == found.members[5].record['attack'] + 40, told(found))
         for units, ident, slot in PICKS:
             t.check('select_unit %d with %s on the map: slot %s'
                     % (ident, units, slot), pick(data, units, ident) == slot)
@@ -188,6 +245,11 @@ def main():
         allow_base(built['in place'])
         again = export(built['in place'], os.path.join(temp, 'again'))
         changed = clan.new_game(again)
+        for name, image in built.items():       # as the ROM preview reads it
+            found = clan.new_game(romdata.RomData(image))
+            t.check('%s: the built image gives the same clan' % name,
+                    [(m.job, m.record) for m in found.members]
+                    == [(m.job, m.record) for m in changed.members])
         t.check('the edit reads back from the files',
                 [m.job for m in changed.members] == [2, 42, 33, 17, 20, 33, 33])
 
@@ -197,6 +259,10 @@ def main():
             t.check('a save of a new game holds that clan',
                     told(saved) == told(new) and saved.name == 'Nutsy'
                     and all(m.name for m in saved.members), told(saved))
+            t.check('game: each record and name is what New Game says',
+                    [(m.name, m.record) for m in saved.members]
+                    == [(m.name, m.record) for m in new.members],
+                    [(m.name, m.record) for m in saved.members])
             races = {r['id']: r['race'] for r in stats.rows(rom, 'jobs')}
             people = names.read(rom, 'people')
             drawn = [(m.name, m.job) for m in saved.members
@@ -206,10 +272,11 @@ def main():
                                         clan.name_pool(races[j])]
                                   for n, j in drawn), drawn)
             ram = run(image_file('edited', built['table moved']))
+            seen = clan.from_ram(data, ram).members
             t.check('the game starts with the edited clan',
-                    [(m.special, m.job) for m in
-                     clan.from_ram(data, ram).members]
-                    == [(m.special, m.job) for m in changed.members])
+                    [(m.special, m.job, m.record) for m in seen]
+                    == [(m.special, m.job, m.record) for m in changed.members],
+                    [(m.special, m.job, m.record) for m in seen])
             base = romdata.RomData(rom)
             for n, (units, ident, slot) in enumerate(PICKS):
                 ram = run(image_file('pick%d' % n,

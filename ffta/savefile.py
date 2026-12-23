@@ -4,7 +4,8 @@
     python -m ffta.savefile check SAV
     python -m ffta.savefile info  SAV [--rom ROM]
     python -m ffta.savefile set   SAV OUT [--slot N] [--money N]
-                             [--unit I.field=V] [--item ID=QTY]
+                             [--unit I.field=V] [--ability I.E=AP]
+                             [--item ID=QTY]
                              [--card I=ID] [--poke OFF=HEX]
                              [--flag N=0|1] [--var N=V] [--date MONTH/DAY]
                              [--place LOC=SLOT] [--here SLOT]
@@ -16,6 +17,10 @@ slot SLOT, --here moves the party there, --done marks a mission finished and,
 with --rom, applies what winning it does to flags, variables and the clan's
 level and skills (the last only with story flag 515, as in the game).  Nothing checks
 that the result is a state the game could have reached.
+
+--unit's fields are the record's (items, reaction, support and combo need
+--rom: they follow the game's rules, and an item comes from the bag);
+--ability is AP in points, or `mastered`, of an entry of the race's learn list.
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
 fails its checksum.  `set` never writes over its input.
@@ -40,6 +45,8 @@ SLOT_SIZE = {0: 0x2FC4, 1: 0x2FC4, 2: 0x3CA8}
 
 UNIT, UNIT_STRIDE, UNIT_COUNT = 0x80, 0x108, 24
 ITEMS, ITEM_SLOTS = 0x1940, 361
+ITEM_FIELDS = ['item1', 'item2', 'item3', 'item4', 'item5']
+NO_BAG_FLAG = 0x3E                  # story flag: equipping leaves the bag alone
 MONEY = 0x1F64
 CARDS, CARD_COUNT = 0x1F3C, 20
 MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
@@ -58,7 +65,7 @@ MISSION, MISSION_STRIDE, MISSION_COUNT = 0x0855AE4C, 0x46, 512
 # name: (offset in the 0x108-byte unit record, size).  `occupied` is the special
 # unit index (0 empty, 1 generic) and `portrait` the unit's own job.
 UNIT_FIELDS = {
-    'name_ref': (0x00, 4), 'occupied': (0x04, 1), 'portrait': (0x05, 1),
+    'name_ref': (0x00, 4), 'occupied': (0x04, 1), 'own_job': (0x05, 1),
     'race': (0x06, 1), 'job': (0x07, 1), 'job2': (0x08, 1),
     'level': (0x09, 1), 'exp': (0x0A, 1),
     'hp': (0x18, 2), 'hp_max': (0x1A, 2), 'mp': (0x1C, 2), 'mp_max': (0x1E, 2),
@@ -66,8 +73,16 @@ UNIT_FIELDS = {
     'resistance': (0x26, 2),
     'item1': (0x2A, 2), 'item2': (0x2C, 2), 'item3': (0x2E, 2),
     'item4': (0x30, 2), 'item5': (0x32, 2),
-    'name_kind': (0x106, 1),
+    'name_kind': (0x106, 1), 'speed': (0xD2, 2), 'reaction': (0x3A, 1),
+    'support': (0x3B, 1), 'combo': (0x3C, 1), 'jp': (0xD6, 2),
+    'red_cards': (0x102, 1), 'yellow_cards': (0x103, 1),
 }
+# what a field can hold, where its size allows more (docs/formats/save.md)
+UNIT_LIMITS = dict(
+    level=(1, 50), exp=(0, 99), job=(1, 115), job2=(0, 115), race=(1, 23),
+    name_kind=(0, 2),
+    **{n: (0, 999) for n in ('hp', 'hp_max', 'mp', 'mp_max', 'attack',
+                             'defence', 'power', 'resistance', 'speed')})
 
 
 class Copy(object):
@@ -367,6 +382,118 @@ def progress(d, args):
         d[MONTH], d[DAY] = int(month), int(day)
 
 
+def edit_unit(d, args):
+    """--unit and --ability.  What the unit carries, has learnt and has set
+    goes through the game's own rules (ffta/scene/clan.py), with --rom."""
+    from ffta.scene import clan, romdata   # they import this module
+    rules = None
+    # what the unit is and carries, then what it has learnt, then what it sets
+    set_last = lambda spec: pair(spec)[0].partition('.')[2] in \
+        clan.SELECTED_SLOTS
+    edits = [(spec, False) for spec in args.unit if not set_last(spec)]
+    edits += [(spec, True) for spec in args.ability]
+    edits += [(spec, False) for spec in args.unit if set_last(spec)]
+    for spec, ability in edits:
+        key, value = pair(spec)
+        index, _, field = key.partition('.')
+        if not index.isdigit() or int(index) >= UNIT_COUNT:
+            raise SystemExit('%s: units are 0..%d' % (spec, UNIT_COUNT - 1))
+        at = UNIT + int(index) * UNIT_STRIDE
+        unit = bytearray(d[at:at + UNIT_STRIDE])
+        ruled = (ability or field in clan.SELECTED_SLOTS
+                 or field in ITEM_FIELDS)
+        if not ruled:
+            if field not in UNIT_FIELDS:
+                raise SystemExit('--unit %s: fields are %s'
+                                 % (spec, ', '.join(UNIT_FIELDS)))
+            off, size = UNIT_FIELDS[field]
+            value = int(value, 0)
+            low, high = UNIT_LIMITS.get(field, (0, (1 << 8 * size) - 1))
+            if not low <= value <= high:
+                raise SystemExit('%s: %s is %d..%d' % (spec, field, low, high))
+            put(d, at + off, size, value)
+            continue
+        if not args.rom:
+            raise SystemExit('%s needs --rom: what a unit can carry and learn '
+                             'is the game\'s' % spec)
+        if rules is None:
+            with open(args.rom, 'rb') as f:
+                rules = clan.tables(romdata.RomData(f.read()))
+        if not unit[4]:
+            raise SystemExit('%s: record %s holds no unit' % (spec, index))
+        record = clan.read_record(unit)
+        job = unit[7]
+        try:
+            if ability:
+                set_ability(record, rules, int(field, 0), value, job)
+            elif field in clan.SELECTED_SLOTS:
+                entry = int(value, 0)
+                if entry:
+                    kind = rules.entry(record['race'], entry)[0]
+                    if kind != clan.SELECTED_SLOTS[field]:
+                        raise ValueError('entry %d is not a %s ability'
+                                         % (entry, field))
+                    if not clan.usable(record, rules, entry):
+                        raise ValueError('the unit does not have entry %d'
+                                         % entry)
+                record[field] = entry
+            else:
+                set_item(d, record, rules, unit, ITEM_FIELDS.index(field),
+                         int(value, 0), job)
+        except ValueError as e:
+            raise SystemExit('%s: %s' % (spec, e))
+        clan.write_record(unit, record)
+        d[at:at + UNIT_STRIDE] = unit
+
+
+def set_ability(record, rules, entry, value, job):
+    """AP (in game points, a multiple of 10) of learn-list entry `entry`, or
+    'mastered', as the result of a mission stores it (0x08049064)."""
+    from ffta.scene import clan
+    if not 1 <= entry < clan.ENTRIES[record['race']]:
+        raise ValueError('abilities of this unit are 1..%d'
+                         % (clan.ENTRIES[record['race']] - 1))
+    need = rules.entry(record['race'], entry)[1]
+    if value == 'mastered':
+        steps = need
+    else:
+        points = int(value, 0)
+        if points % 10 or not 0 <= points <= need * 10:
+            raise ValueError('AP is 0..%d in tens, or mastered' % (need * 10))
+        steps = points // 10
+    old = record['abilities'].get(entry, 0)
+    if steps >= need:
+        record['abilities'][entry] = clan.TAUGHT | steps
+        clan._twin(record, entry)
+        return
+    record['abilities'][entry] = old & clan.TAUGHT | steps
+    clan._twin(record, entry)
+    clan.forget(record, rules, entry, job)
+
+
+def set_item(d, record, rules, unit, place, item, job):
+    """Item `item` into one of the five places, with the bag's counts as the
+    game keeps them (func_080CAF78, func_080CAB24)."""
+    from ffta.scene import clan
+    old = record['items'][place]
+    if item == old:
+        return
+    if item and item not in rules.items:
+        raise ValueError('there is no item %d' % item)
+    bag = {get(d, ITEMS + 4 * i, 2): ITEMS + 4 * i for i in range(ITEM_SLOTS)}
+    counted = not (get(unit, 0x28, 2) & (clan.ENEMY | clan.GUEST)
+                   or d[FLAGS + NO_BAG_FLAG // 8] >> NO_BAG_FLAG % 8 & 1)
+    if counted and item:
+        at = bag.get(item)
+        if at is None or d[at + 2] <= d[at + 3]:
+            raise ValueError('the bag holds no spare item %d (--item %d=N)'
+                             % (item, item))
+        d[at + 3] += 1
+    if counted and old in bag and d[bag[old] + 3]:
+        d[bag[old] + 3] -= 1
+    clan.equip(record, rules, job, place, item)
+
+
 def edit(sav, args):
     found = newest(sav)
     c = found.get(args.slot)
@@ -376,14 +503,6 @@ def edit(sav, args):
     d = c.data
     if args.money is not None:
         put(d, MONEY, 4, args.money)
-    for spec in args.unit:
-        key, value = pair(spec)
-        index, _, field = key.partition('.')
-        if field not in UNIT_FIELDS or not 0 <= int(index) < UNIT_COUNT:
-            raise SystemExit('--unit %s: fields are %s'
-                             % (spec, ', '.join(UNIT_FIELDS)))
-        off, size = UNIT_FIELDS[field]
-        put(d, UNIT + int(index) * UNIT_STRIDE + off, size, int(value, 0))
     for spec in args.item:
         ident, qty = (int(x, 0) for x in pair(spec))
         slots = [ITEMS + 4 * i for i in range(ITEM_SLOTS)]
@@ -394,6 +513,7 @@ def edit(sav, args):
             raise SystemExit('inventory is full')
         put(d, at, 2, ident)
         put(d, at + 2, 1, qty)
+    edit_unit(d, args)
     for spec in args.card:
         index, ident = (int(x, 0) for x in pair(spec))
         if not 0 <= index < CARD_COUNT:
@@ -503,7 +623,7 @@ def main(argv):
     p.add_argument('out')
     p.add_argument('--slot', type=int, default=0, choices=(0, 1, 2))
     p.add_argument('--money', type=int)
-    for name in ('--unit', '--item', '--card', '--poke', '--flag', '--var',
+    for name in ('--unit', '--ability', '--item', '--card', '--poke', '--flag', '--var',
                  '--place'):
         p.add_argument(name, action='append', default=[])
     p.add_argument('--done', action='append', default=[], type=int)
