@@ -392,6 +392,20 @@ What the commands do to the picture:
   (objects `0x0839562C`, tiles `0x3ED`, `0x3E6`, palette 7). Sounds 373, 343.
   Seen (event 69): the scripts begin 26 frames on, the copy 86, the unit is
   hidden at 104, the clip ends at 183.
+- `clip` 23 (`0x0811DDF0`, effect 383; events 30, 209), kind 1: both units of
+  the record (10, 2). After the loader (`0x083A7248`, 22 frames) the first
+  takes action `0x58` (animation 22, song `0x083A72B0`); 20 frames later two
+  spark objects (`0x083A7278`, pictures `0x084F29F8` sequences 0, 1) at 11
+  right and 31 above the unit; 12 later a light on BG2 there (map `0x088F4E9C`,
+  script `0x0894C93C`, blend `0x0894D69C`); 130 later both units are gone. The
+  task ends with the script: 278 frames.
+- `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
+  the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
+  light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above
+  the place over 60 frames with six sparks (`0x083A7170`); when both are done,
+  a burst on BG2 10 above it (map `0x088F46F0`, blend `0x0894D690`, script
+  `0x0894CB14`, one object `0x083A7200`), and 60 frames on the units show. 140
+  frames.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

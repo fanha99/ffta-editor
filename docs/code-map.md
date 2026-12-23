@@ -104,6 +104,8 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `0811E934`, `080E9920`, `080E97F4` | `clip` 47: a unit casts, then Stop on every unit of the other side |
 | `0811CA70`, `080D4A28`, `080D4B64`, `080E0608`, `080E064C` | `clip` 22: an affine picture on BG2 turns and shrinks over a unit's head |
 | `0811C860`, `080DF31C` | `clip` 19..21: rays out of a unit; the dissolve of a unit into sparks (`080DF31C`, no C) |
+| `0811DDF0`, `080D6098`, `080D4DEC`, `080DBEB4` | `clip` 23: sparks and a light by a unit, two units go; `080DBEB4` hides or shows a unit |
+| `0811DBCC`, `080D7220`, `080D7468`, `080E0608` | `clip` 32: a light comes down on BG3, bursts, two units show |
 | `0811CDCC`, `0811CD4C`, `0811EB28`, `0811EC30`, `0811CC9C`, `081477DC`, `080D9F60` | `clip` 24..28: a casting, a circle onto the recoloured map, the other side greyed |
 | `0811E618`, `0811E7E0`, `080D449C`, `0809A2D8`, `080975DC` | `clip` 40, 41: units take other sprite sets under a burst or a white flash (palette script) |
 | `080DC1E8`, `080DB00C` | copy a unit's picture to a background |

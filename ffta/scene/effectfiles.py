@@ -42,7 +42,7 @@ from ffta.gfx.spells import assets
 from ffta.scene import numbers
 
 # the effect modules that have parts
-MODULES = ('ffta.scene.swallowfx',)
+MODULES = ('ffta.scene.swallowfx', 'ffta.scene.arrivalfx')
 
 FOLDER = 'scene/effects'
 _RANGE = {'B': (0, 0xFF), 'b': (-0x80, 0x7F), 'H': (0, 0xFFFF),

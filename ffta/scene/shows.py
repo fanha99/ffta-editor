@@ -10,9 +10,10 @@ of the clip), `sounds` [(frame, song)], `act(stage, units, k)` (what it does to
 the units `k` frames after the instruction) and `player(x, y, colours)`: a
 Spell for the unit at (x, y) of the screen, and its frames.
 """
+from ffta.scene import arrivalfx
 from ffta.scene import swallowfx
 
-_MODULES = (swallowfx,)
+_MODULES = (swallowfx, arrivalfx)
 CLIPS = {n: module for module in _MODULES for n in module.CLIPS}
 
 

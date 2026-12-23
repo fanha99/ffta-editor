@@ -81,6 +81,14 @@ ROM = {
                   'clip 23: the light is this far right of the unit'),
     'swallow.y': ([(SUB + 1, 0x0811DEB4), (SUB + 1, 0x0811DF12)], 0, 0, 255,
                   'clip 23: and this far above it'),
+    'arrival.drop': ([(SUB + 1, 0x0811DC4A), (SUB + 1, 0x0811DC9E)], 0, 0,
+                     255, 'clip 32: the light starts this far above'),
+    'arrival.fall': ([(MOV + 3, 0x0811DCA8)], 0, 1, 255,
+                     'clip 32: frames it comes down'),
+    'arrival.burst': ([(SUB + 1, 0x0811DD0C)], 0, 0, 255,
+                      'clip 32: the burst is this far above the unit'),
+    'arrival.wait': ([(MOV, 0x0811DD54)], 0, 1, 255,
+                     'clip 32: frames of the burst before the units show'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -177,6 +185,7 @@ PLAYER = {
     'beam.hide': (104, 'clip 19: the unit is hidden'),
     'beam.length': (183, 'clip 19: frames of the clip'),
     'swallow.lead': (22, 'clip 23: frames of the loading'),
+    'arrival.lead': (15, 'clip 32: frames of the loading'),
 }
 
 
@@ -220,7 +229,8 @@ def _shipped():
         'grey.back': 40, 'grey.delay': 50, 'grey.x': 120, 'grey.y': 56,
         'beam.light': 8, 'beam.copy': 70, 'swallow.light': 12,
         'swallow.gone': 130, 'swallow.wait': 20, 'swallow.x': 11,
-        'swallow.y': 31})
+        'swallow.y': 31, 'arrival.drop': 16, 'arrival.fall': 60,
+        'arrival.burst': 10, 'arrival.wait': 60})
     return out
 
 
