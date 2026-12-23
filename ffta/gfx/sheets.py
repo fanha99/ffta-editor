@@ -90,9 +90,7 @@ def picture(rom, b, record):
 def actions(rom, b, number):
     """[(action, [[duration, record or None for a blank]])] of a set."""
     out = []
-    for action, anim in enumerate(sp.sprite_sets(rom, b)[number]['actions']):
-        if anim is None:
-            continue
+    for action, anim in sp.every(rom, b, number):
         frames = []
         for f in range(sp.u16(rom, anim)):
             record = anim + 4 + sp.FRAME_REC * f
@@ -102,7 +100,8 @@ def actions(rom, b, number):
                     frames[-1][0] += duration
                 continue
             frames.append([duration,
-                           None if command == sp.BLANK else record])
+                           None if command == sp.BLANK
+                           or sp.empty(rom, record) else record])
         if frames:
             out.append((action, frames))
     return out
@@ -163,9 +162,10 @@ def export_set(rom, number, folder, b, colours):
                                                  b['oam'] + oam)
                 column += 1
             cells.append(cell)
-        meta.append({'action': action, 'animation': action // 2,
-                     'view': 'back' if action & 1 else 'front',
-                     'frames': cells})
+        layer, plain = divmod(action, sp.LAYER)
+        meta.append({'action': action, 'animation': plain // 2,
+                     'view': 'back' if plain & 1 else 'front',
+                     'frames': cells, **({'layer': layer} if layer else {})})
 
     shown = []
     for who, (table, index) in colours.get(number) \

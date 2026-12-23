@@ -206,25 +206,36 @@ class RomData:
         """For each action of a sprite set None or its frames, (command,
         duration, dx, dy, flip x, flip y, picture or None)."""
         def make():
-            out = []
-            for anim in self._sets()[number]['actions']:
-                if not anim:
-                    out.append(None)
-                    continue
-                frames = []
-                for f in range(sprites.u16(self.rom, anim)):
-                    at = anim - B + 4 + sprites.FRAME_REC * f
-                    duration, command = self.rom[at + 8], self.rom[at + 9]
-                    dx, dy = struct.unpack_from('<2h', self.rom, at + 0x0C)
-                    picture = None
-                    if command not in (sprites.BLANK, sprites.EVENT):
-                        picture = struct.unpack_from('<2I', self.rom, at)
-                    frames.append((command, duration, dx, dy,
-                                   bool(self.rom[at + 0x11]),
-                                   bool(self.rom[at + 0x12]), picture))
-                out.append(frames)
-            return out
+            return [None if anim is None else self._frames(anim)
+                    for anim in self._sets()[number]['actions']]
         return self._once(('actions', number), make)
+
+    def layers(self, number, action):
+        """[frames] of the layers drawn over an action of a sprite set."""
+        def make():
+            return {key: self._frames(anim) for key, anim
+                    in sprites.every(self.rom, self._bases(), number)
+                    if key >= sprites.LAYER}
+        found = self._once(('layers', number), make)
+        return [found[key] for key in (action + sprites.LAYER,
+                                       action + 2 * sprites.LAYER)
+                if key in found]
+
+    def _frames(self, anim):
+        frames = []
+        for f in range(sprites.u16(self.rom, anim)):
+            at = anim - B + 4 + sprites.FRAME_REC * f
+            duration, command = self.rom[at + 8], self.rom[at + 9]
+            dx, dy = struct.unpack_from('<2h', self.rom, at + 0x0C)
+            picture = None
+            if command not in (sprites.BLANK, sprites.EVENT) \
+                    and not sprites.empty(self.rom, anim + 4
+                                          + sprites.FRAME_REC * f):
+                picture = struct.unpack_from('<2I', self.rom, at)
+            frames.append((command, duration, dx, dy,
+                           bool(self.rom[at + 0x11]),
+                           bool(self.rom[at + 0x12]), picture))
+        return frames
 
     def pieces(self, number, picture):
         """[(x, y, w, h, rows of colour numbers)], a piece an OAM object."""

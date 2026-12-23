@@ -78,7 +78,10 @@ def _read(rom, b, folder):
                        'export it again' % (folder, number))
     if not 0 <= number < len(sp.sprite_sets(rom, b)):
         raise other
-    found = sheets.actions(rom, b, number)
+    listed = {r['action'] for r in meta['rows']}
+    # a sheet exported before the layers lacks their rows
+    found = [f for f in sheets.actions(rom, b, number)
+             if f[0] < sp.LAYER or f[0] in listed]
     if [a for a, _ in found] != [r['action'] for r in meta['rows']]:
         raise other
     records = {}

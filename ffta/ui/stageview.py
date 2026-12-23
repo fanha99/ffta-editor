@@ -115,10 +115,17 @@ class View:
                 or actor.job in scene.LIVELY_JOBS):
             pose = scene.Pose(0, actor.since, 0, 'loop')
         n = 1 if move is not None and move.walk else pose.n if pose else 0
-        frames = self.frames(number, palette, n, actor.facing)
-        if not frames:                  # the set has no such animation
+        layers = self.frame_layers(number, palette, n, actor.facing)
+        if not layers[0]:               # the set has no such animation
             move = pose = None
-            frames = self.frames(number, palette, 0, actor.facing)
+            layers = self.frame_layers(number, palette, 0, actor.facing)
+        if not layers[0]:
+            return []
+        return [piece for frames in layers
+                for piece in self.shown(stage, move, pose, frames)]
+
+    def shown(self, stage, move, pose, frames):
+        """The pieces of the frame of `frames` an actor shows now."""
         if not frames:
             return []
         if move is not None and move.walk and move.picture is not None:
@@ -162,10 +169,25 @@ class View:
 
     def frames(self, number, palette, n, facing):
         """[(duration, pieces)] of animation `n` of a sprite set."""
+        return self.frame_layers(number, palette, n, facing)[0]
+
+    def frame_layers(self, number, palette, n, facing):
+        """The frames of animation `n` and of each layer drawn over it
+        (func_08097704)."""
         key = number, palette, n, facing
         if key not in self.poses:
-            self.poses[key] = self._frames(number, palette,
-                                           scene.action_of(n, facing), facing)
+            action = scene.action_of(n, facing)
+            actions = self.data.actions(number)
+            if action >= len(actions) or not actions[action]:
+                action &= ~1            # no back view
+            self.poses[key] = [self._frames(number, palette, action, facing)]
+            if self.poses[key][0]:
+                self.poses[key] += [
+                    self._frames(number, palette,
+                                 action + sprites.LAYER * (k + 1), facing,
+                                 records)
+                    for k, records
+                    in enumerate(self.data.layers(number, action))]
         return self.poses[key]
 
     def _colours(self, palette):
@@ -175,12 +197,12 @@ class View:
                       | (v >> 10 & 31) * 255 // 31
                       for v in self.data.sprite_palette(*palette)[1:]]
 
-    def _frames(self, number, palette, action, facing):
-        actions = self.data.actions(number)
-        if action >= len(actions) or not actions[action]:
-            action &= ~1                # no back view
-        if action >= len(actions) or not actions[action]:
-            return []
+    def _frames(self, number, palette, action, facing, records=None):
+        if records is None:
+            actions = self.data.actions(number)
+            if action >= len(actions) or not actions[action]:
+                return []
+            records = actions[action]
         sheet = self.sheet(number)
         if sheet:
             found = self._from_sheet(sheet, palette, action, facing)
@@ -189,8 +211,9 @@ class View:
         colours = self._colours(palette)
         frames = []
         for command, duration, dx, dy, flip_x, flip_y, picture \
-                in actions[action]:
-            if command == sprites.BLANK:
+                in records:
+            if command == sprites.BLANK or (command != sprites.EVENT
+                                             and picture is None):
                 frames.append((duration, []))
                 continue
             if command == sprites.EVENT:
