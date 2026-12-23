@@ -81,6 +81,11 @@ def same(rom, mine, theirs):
 
 
 def main():
+    was = '# note\nname\tvalue\na\t1\nb\t2\n'
+    now = was.replace('b\t2', 'b\t9')
+    part = modfile._rows_diff(was, now)
+    t.check('a sheet with a # line above its header keeps a changed value',
+            part is not None and modfile._rows_merge(was, part) == now, part)
     folder = t.work('fftamod', 'x')[:-2]
     shutil.rmtree(folder, ignore_errors=True)
     at = lambda *p: os.path.join(folder, *p)

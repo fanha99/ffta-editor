@@ -32,8 +32,19 @@ def _read(path):
 
 # ------------------------------------------------------------- spreadsheets
 
+def _notes(text):
+    """The `#` lines above a sheet's header."""
+    out = []
+    for line in text.split('\n'):
+        if not line.startswith('#'):
+            break
+        out.append(line)
+    return ''.join(line + '\n' for line in out)
+
+
 def _table(text):
-    lines = [line.split('\t') for line in text.split('\n') if line]
+    lines = [line.split('\t') for line in
+             text[len(_notes(text)):].split('\n') if line]
     return lines[0], [dict(zip(lines[0], line)) for line in lines[1:]]
 
 
@@ -65,7 +76,7 @@ def _rows_diff(was, now):
         base = by_key.get(_key(r, key))
         if base is None or any(r.get(c, '') != base.get(c, '') for c in every):
             out.append(r)
-    return _text(new_header, out) if out else None
+    return _notes(now) + _text(new_header, out) if out else None
 
 
 def _rows_merge(was, part):
@@ -80,7 +91,7 @@ def _rows_merge(was, part):
             rows[at[k]] = dict(rows[at[k]], **r)
         else:
             rows.append(r)
-    return _text(header, rows)
+    return _notes(was) + _text(header, rows)
 
 
 # -------------------------------------------------------------- text blocks
