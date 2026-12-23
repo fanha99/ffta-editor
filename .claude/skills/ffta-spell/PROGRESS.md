@@ -31,6 +31,12 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 151, 180, 225, 226, 230, 253, 257 (7 abilities) | `spells/plain.py` | capture + compare of all seven: tiles and every frame same; `tests/test.py spells` |
 | 79, 82, 109, 172, 176, 261, 280, 285 (8 abilities) | `spells/plain.py` | capture + compare of all eight: tiles and every frame same (280 with its pose patched to 0x34, `PATCHES`: the captured caster has no 0x5C and the cast stops). Poses of 261, 280, 285 are sprite sets 88, 93, 95 (not compared). `Spell.scripts` now takes colours from 256 on from the object palette (176) |
 | casting effect before a spell | `spells.before`, `ui/spellview.py` | plays from `engine/play.bin` the same as from the ROM (`tests/test.py spells`); condition read from `0x080A6A30`, `0x080E2398`; the order was not compared in mGBA |
+| 23, 116, 136, 159, 183, 315 Ultima, Omega (6 abilities) | `spells/ultima.py`; `Frame.windows` scroll, `Frame.bright` | captures of 23, 183, 315: tiles same; objects, palettes, layers, blend same on all 272 frames; window pixels differ by the target unit, not drawn |
+| 15, 37, 97 Break, Expert Guard | `spells/shatter.py`, `spells/guard.py` | 15 and 37: tiles and every frame same; 97 not captured (same code) |
+| `clip` 29, 33, 34 of scenes (no animation id) | `spells/scene.py` | `engine/play.bin` plays them as the ROM; compared in events 65, 93 (particles; map of 33, 34); opcode wired them (`work/opcode` b55769b) and found no difference |
+| 152, 182 Oblivion, Addle | `spells/oblivion.py` | tiles and every frame same (77) |
+| 124..126 breaths (3 abilities) | `spells/breath.py` | tiles and all 56 frames same, the caster's pose patched (`PATCHES`); facing 1 only |
+| 74, 90, 111, 132, 135, 216, 224, 250, 254..256, 258, 259, 270, 286, 293, 298, 302, 304, 336 (20 animations) | `spells/timed.py` | capture + compare of all 20: tiles and every frame same (132: the game shows one frame twice) |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
@@ -47,6 +53,11 @@ Routines these animations rest on that have no file in `vendor/fftadecomp/src`
 | `0x080E03F8` | starts the loader task for n entries of a sequence | its callers' C; not read itself | captures' tiles |
 | `0x080E2398` | casting effect: loads, then the child of its kind (`clip 47`, effect id `0x159`) | assembly | `casting_compare.py` |
 | `0x080E13A8` | casting child of kinds 7, 9, 11, 13, 17 (not ported; `clip 47` does not use it) | not read | - |
+| `0x080F4DFC` | Saint Cross group (not ported) | not read | - |
+| `0x080F8E3C` | sword skills (not ported) | not read | - |
+| `0x080F21E8` | summon Ifrit (not ported) | not read | - |
+| `0x080D4A28` | helper of `0x080D49FC` (BG2 at a place) | assembly; its effect from the captures | windows/map compares |
+| `0x081023E8` | task of 210, 212, 214 (not ported) | not read | - |
 | `0x080FEBDC` | task of Steal 168, 263: throws an object between the two units (not ported) | assembly | read only |
 
 Every routine ported this round (`0x08105930`, `0x08105684`, `0x0810578C`,
@@ -99,26 +110,25 @@ mirroring).
 
 ## In progress / next
 
-Nothing half done. Jump/Life Render (121, 317), Oblivion/Addle (152, 182: use
-`0x080D4B64`, a wrapper of the engine's sprite objects `0x0800B2A4` /
-`0x0800B394`, not ported, as do Breath and Aim). `Frame.wave` is a background's offset per screen line.
-`song_pcm` now plays ties and tracks that name no voice.
+Nothing half done. 157 animations are playable; 182 with a named ability are
+not (`PLAYABLE` against `assets.abilities_by_animation`). What stops them:
 
-Looked at, not started: Steal 168/263 need both units' places (their task
-`0x080FEBDC` throws an object by `0x080D62CC`), which the player does not take.
-Summons: `0x080F082C` calls per-summon tasks (`0x080F1184`, `0x080F1DEC`,
-`0x080F2E40`, `0x080F11A8`, `0x080F11CC`), each a port of its own. Ultima's
-dome is task `0x081160E4` on the target's sprite; not read. New rule: where the C of vendor differs from the game, read
-the recompiled C (`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the
-assembly, do not copy a number from mGBA.
+- Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
+  zoom, per-line windows, one task per creature.
+- Steal 168, 263: both units' places; task `0x080FEBDC` (no C).
+- Jump, Life Render (121, 317): child `0x080F9B14` moves the attacker's sprite.
+- Aim legs/arm/armor and others on `0x0800B2A4` engine sprite objects; Judge
+  and Meteor rotate a background; Saint Cross group and sword skills have no C.
+- 290 (`0x0810B978`): particles and songs are clear from its C (as
+  `timed.py`'s 286, two bursts at pose events), but the capture hangs after the
+  casting effect with the pose patched to 0x34 or 0x54, so nothing to compare.
+- Single routines not yet read: 65, 84, 118, 140, 155, 169, 170/171, 177, 215,
+  228, 229, 251, 252, 262, 264, 267, 279, 324, 335 and groups with their own
+  child tasks.
 
-Next by number of abilities: summons 66..73 (8, `0x080F082C`, large);
-Ultima (6, `0x08115D74`); Steal 168, 263.
-
-Ultima, from reading its C only: caster-side pose and `0x080D6098` objects
-`0x083A3DC0` (song `0x083A3E04`, wait 24), then child `0x08115B6C` (with song
-`0x083A3DF4`), when it sets `done` child `0x08115CE4`, then objects
-`0x083A3DA8`; ids `0x13B` and `0x187` are variants.
+Where the C of vendor differs from the game, read the recompiled C
+(`E:\BGA\target\emit\*.c`, `L_080Exxxx_t:`; read only) or the assembly, do not
+copy a number from mGBA.
 
 `spells/breaks.py`: the arcs' 8 pixels are explained (world height -16). Their
 swap of OAM order on the last frame is still copied from mGBA: objects are sorted
