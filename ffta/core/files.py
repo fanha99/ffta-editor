@@ -1,7 +1,7 @@
 """A data file as the workspace has it: every feature reads through this.
 
     found = files.of(folder)        # a workspace, or an assets folder
-    found.find('engine/play.bin')   # the root's file, else .ffta/original's
+    found.find('stats/jobs.tsv')    # the root's file, else .ffta/original's
     found.listdir('screens/banks/worldmap')     # names in either
     found.rows('stats/jobs.tsv', keys=('id',))  # edited rows over the original
     found.was('dialogue.txt')       # as extracted: what an edit is told from

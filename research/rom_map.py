@@ -442,7 +442,7 @@ def pointed(rom):
 
 
 def recorded(rom):
-    """The bytes the players (engine/play.bin) and the world map picture export
+    """The bytes the players (spells/, scene/data/) and the world map picture export
     read, so data added there is counted without a line here."""
     seen = playdata._Recorder(rom)
     with playdata._recording():
