@@ -296,6 +296,7 @@ PLAYER = {
     'ritual.lag': (1, 'clip 30: frames dropped as the unit changes'),
     'recolour.lead': (6, 'clip 6: frames of the loading'),
     'recolour.sweep': (15, 'clip 7: frames of the loading'),
+    'whiteout.lead': (10, 'clip 8: frames of the loading'),
     'depart.lead': (36, 'clip 31: frames of the loading'),
     'depart.tint': ((12, 12, 20), 'clip 31: the flash: sixteenths towards a '
                     'level, of its own, the level'),

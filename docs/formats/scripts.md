@@ -439,6 +439,11 @@ What the commands do to the picture:
   frames five window objects (`0x083A6A24`) wipe upwards while window 0 rises
   to lines 128, 96, 64, 32, 0 at its frames 39..87 (tables `0x08149F88`,
   `0x08149F8D`). 106 frames.
+- `clip` 8 (`0x0811B764`; events 26, 34, 59, 69, 193): a light (map
+  `0x088F4D34`, 30 by 5 tiles) on BG2, each of its lines on four of the screen
+  (`0x083A6ACC`), added over everything while its colours rise and turn white
+  (script `0x0894C770`); then BLDY 16: the screen stays white until a script
+  sets the brightness. 257 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above
