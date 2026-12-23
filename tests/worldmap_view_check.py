@@ -5,13 +5,14 @@ mGBA is research/worldmap_compare.py.
 
     python tests/worldmap_view_check.py <rom> [workdir]
 """
+import random
 import shutil
 import sys
 
 import testlib as t
 from ffta import export_assets
 from ffta.gamedata import worldview as v
-from ffta.gamedata import worldmission, worldwalk
+from ffta.gamedata import missionflow, worldmenu, worldmission, worldwalk
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 
@@ -45,6 +46,49 @@ def days_of_missions(rom, work):
     t.check('the pub lists the story battle first, then by icon in turn',
             shown[:2] == [3, 79] and 65 not in shown
             and all((i in shown) == (s == 1) for i, s in after), shown)
+
+
+def taken_missions(rom, work, world):
+    """Mission 128 lost and won by a dispatch of grade 4, as mGBA had it."""
+    def state():
+        return {'missions': [(128, 0)], 'days': {128: 255}, 'funds': 5000,
+                'units': [], 'clan_levels': [[1, 0]] * 9, 'flags': {0x203},
+                'places': {}, 'accepted': {128: {'grade': 4}},
+                'mission_items': [], 'variables': {}}
+
+    walked = {'menu': {'kind': 'info', 'place': 5}, 'places': {5: (18, 1)},
+              'missions': [(65, 0), (78, 0)], 'days': {65: 5}}
+    rows = worldmenu.items(world, walked)
+    t.check('the held missions of a walk are listed at their place',
+            [(w[0], w[2], x) for w, x in rows if w[2] == 'mission']
+            == [(5, 'mission', 'Oasis Frogs'),
+                (0xFF, 'mission', 'Cadoan Watch')], rows)
+
+    for step in ('laws', 'engine data', 'dialogue', 'font', 'names'):
+        export_assets.export(rom, work, only=step)
+    law = {'kind': 'law', 'set': 0, 'row': 0, 'first': 0, 'day': 1}
+    first = worldmenu.help_pages(world, worldmenu.law_message(world, law))
+    other = worldmenu.law_message(world, dict(law, column=1))
+    town = worldmenu.help_pages(world, worldmenu.place_message(world, 2))
+    t.check('the HELP of a law has its pages, a place one',
+            len(first) > 1 and worldmenu.help_pages(world, other)
+            and len(town) == 1
+            and worldmenu.law_message(world, law) - world.rules['law_help']
+            == other - world.rules['law_recommend_help'],
+            (len(first), other, len(town)))
+
+    lost = state()
+    lost['accepted'][128]['grade'] = 0
+    missionflow.report(world, lost, 128, random.Random(1))
+    t.check('a failed dispatch waits and gives nothing',
+            lost['missions'] == [(128, 3)] and lost['days'] == {128: 20}
+            and lost['funds'] == 5000)
+    won = state()
+    got = missionflow.report(world, won, 128, random.Random(1))
+    t.check('a won one pays with its grade bonus and trains the clan',
+            won['missions'] == [] and won['funds'] == 9200
+            and got['ap'] == 140 and 0x2FF + 128 in won['flags']
+            and won['clan_levels'][2] == [1, 60], '%s %s' % (got, won))
 
 
 def main(argv):
@@ -97,6 +141,8 @@ def main(argv):
     t.check('a frame of the walk draws',
             len(world.draw(frames[len(frames) // 2])) == v.H)
     days_of_missions(rom, work)
+    export_assets.export(rom, work, only='clan rules')
+    taken_missions(rom, work, v.World(work))
     t.finish()
 
 

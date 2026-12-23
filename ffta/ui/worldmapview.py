@@ -179,7 +179,8 @@ class WorldMapView(QWidget):
     # ---- the list menus ----------------------------------------------------
     KEYS = {Qt.Key_Return: 'a', Qt.Key_Enter: 'a', Qt.Key_Escape: 'b',
             Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start',
-            Qt.Key_I: 'r', Qt.Key_L: 'l'}
+            Qt.Key_Left: 'left', Qt.Key_Right: 'right',
+            Qt.Key_I: 'r', Qt.Key_L: 'l', Qt.Key_S: 'select'}
 
     def keyPressEvent(self, event):
         key = self.KEYS.get(event.key())
@@ -195,6 +196,11 @@ class WorldMapView(QWidget):
             return
         menu = self.state.get('menu')
         try:
+            if menu is not None and (menu['kind'] == 'help'
+                                     or menu.get('help') is not None):
+                if key in ('a', 'b'):
+                    self.turn_help()
+                return
             if menu is None:
                 if key == 'start':
                     self.open_menu('foot')
@@ -202,6 +208,16 @@ class WorldMapView(QWidget):
                     self.open_info()
                 elif key == 'l':
                     self.open_law()
+                elif key == 'select':
+                    self.open_help()
+                return
+            if menu['kind'] == 'law' and key in ('left', 'right', 'select'):
+                if key == 'select':
+                    self.state['menu'] = dict(menu, help=0)
+                else:
+                    self.state['menu'] = dict(menu,
+                                              column=int(key == 'right'))
+                self.show_state(self.state)
                 return
             rows = worldmenu.items(self.world, self.state)
             if menu['kind'] == 'law' and key in ('up', 'down'):
@@ -245,6 +261,31 @@ class WorldMapView(QWidget):
         if location is None:
             return
         self.state['menu'] = {'kind': 'info', 'place': location, 'row': 0}
+        self.show_state(self.state)
+
+    def open_help(self):
+        """SELECT: the HELP box of the place under the cursor."""
+        slot = self.world.slot_under(*self.state['cursor'])
+        location = next((n for n, (at, _) in self.state['places'].items()
+                         if at == slot), None)
+        message = location and worldmenu.place_message(self.world, location)
+        if not message:
+            return
+        self.state['menu'] = {'kind': 'help', 'message': message, 'page': 0}
+        self.show_state(self.state)
+
+    def turn_help(self):
+        """A or B in a HELP box: the next page, after the last one close."""
+        menu = self.state['menu']
+        here = 'page' if menu['kind'] == 'help' else 'help'
+        message = menu['message'] if menu['kind'] == 'help' else \
+            worldmenu.law_message(self.world, menu)
+        if menu[here] + 1 < len(worldmenu.help_pages(self.world, message)):
+            self.state['menu'] = dict(menu, **{here: menu[here] + 1})
+        elif menu['kind'] == 'help':
+            del self.state['menu']
+        else:
+            self.state['menu'] = dict(menu, help=None)
         self.show_state(self.state)
 
     def open_law(self):
@@ -404,6 +445,8 @@ class WorldMapView(QWidget):
         self.state.update(places=walk.state['places'],
                           turf=walk.state.get('turf', {}),
                           missions=walk.state.get('missions', []),
+                          days=walk.state.get('days', {}),
+                          dispatch=walk.state.get('dispatch', {}),
                           flags=walk.state.get('flags', set()))
         self.stand()
         if walk.stopped:

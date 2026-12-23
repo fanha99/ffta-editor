@@ -691,7 +691,25 @@ def world_map(qt, window, ws, errors):
             menu.get('kind') == 'law' and (menu.get('row'),
                                            menu.get('first')) == (6, 2),
             '%s' % menu)
+    view.press('right')
+    view.press('select')
+    helped = view.state['menu']
+    for _ in range(9):
+        view.press('a')
+    after = view.state['menu']
     view.press('b')
+    view.restart()
+    view.point(view.world.slots[18][0] + 8, view.world.slots[18][1] + 8)
+    still = view.image
+    view.press('select')
+    kind = view.state.get('menu', {}).get('kind')
+    shown = view.image
+    view.press('a')
+    t.check('SELECT shows the HELP of a law and of a place',
+            helped.get('help') == 0 and helped.get('column') == 1
+            and after.get('help') is None and kind == 'help'
+            and shown != still and 'menu' not in view.state,
+            '%s %s %s' % (helped, after, kind))
     view.restart()
     view.walk_to(19)
     view.step(10000)

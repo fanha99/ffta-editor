@@ -748,6 +748,21 @@ then icons 1 and 0 in turn.  A type 1 needs a free clan record.  Shown ones
 get status 1; if the list is not full, other 1s go back to 2.  mGBA: order
 and statuses of two lists equal.  The screen itself is not drawn.
 
+**Taking and ending a mission** (`ffta/gamedata/missionflow.py`).  Accepting
+(`080D0B48`) takes the fee (with the town's discount or surcharge), sets
+status 0, `days_limit`, `done_amount`, moves the entry to the end and, for a
+dispatch, rolls the grade.  The unit's score (`080CF310`): level, max HP, max
+MP, attack, defence, power and resistance by `world/dispatch_weights.tsv`
+(divide, then times), the job group's weight, x1.2 for `bonus_job`, x1.05 for
+the clan skill, plus the best attack of four carried items; above
+`dispatch_score` is grade 1, short by up to 9/29/49 is 2/3/4
+(`rules.tsv`), else 5.  `dispatch_grades.tsv` has each grade's chance in 256
+and gil and AP bonus; `job_keys.tsv` and `reward_pools.tsv` the rest.  Ending
+(`080D1E70`): done flag on a win, the win or lose effects, items back, then
+`wait_after_win`/`_loss` days.  mGBA: score exact for Caroline on 128, 270 and
+216 (with the job and skill bonuses), fee, list, gil, clan experience and AP
+equal after a dispatch won at grade 4 and one lost.
+
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.
 
