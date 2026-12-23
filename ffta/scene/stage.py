@@ -28,6 +28,7 @@ from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
 from ffta.scene import beamfx
+from ffta.scene import shows
 from ffta.scene import greyfx
 from ffta.scene import numbers
 from ffta.gfx.spells.casting import Casting
@@ -424,6 +425,7 @@ class Stage:
         self.spell = None               # `clip` 29, 33, 34: (frame its
                                         # pictures begin, unit, n, frames)
         self.beam = None                # `clip` 19: (frame of it, unit)
+        self.show = None                # ffta.scene.shows: (frame, Show, units)
         self.cast = None                # `clip` 47: (frame of it, caster,
                                         # targets, pose's first event)
         self.sounds = []                # effects no instruction names
@@ -478,6 +480,8 @@ class Stage:
             self._spelling()
         if self.beam:
             self._beaming()
+        if self.show:
+            self._showing()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.of(self.data).length:
@@ -1498,6 +1502,8 @@ class Stage:
             return self._seal(a[0])
         if a[0] in beamfx.CLIPS:
             return self._beam()
+        if a[0] in shows.CLIPS:
+            return self._start_show(a[0])
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1645,6 +1651,26 @@ class Stage:
             unit.hidden = True
         if self.frame >= begin + self.n.beam_length:
             self.beam = None
+
+    def animate_actor(self, actor, n):
+        """`actor` runs animation `n` once, from now."""
+        actor.pose = Pose(n, self.frame, 0)
+
+    def _start_show(self, n):
+        """An effect played from its files (ffta.scene.shows)."""
+        show = shows.of(self.data, n)
+        units = show and [self.find(i) or self._actor(i) for i in show.actors]
+        if not units or not units[0]:
+            return
+        self.show = self.frame, show, [u for u in units if u]
+        self.sounds += [(self.frame + t, song) for t, song in show.sounds]
+        self.clip_length = show.length
+
+    def _showing(self):
+        begin, show, units = self.show
+        show.act(self, units, self.frame - begin)
+        if self.frame >= begin + show.length:
+            self.show = None
 
     def _spelling(self):
         begin, unit, n, length, since, ready = self.spell

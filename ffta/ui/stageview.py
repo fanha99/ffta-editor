@@ -527,6 +527,26 @@ class View:
         return self.composed(screen, made.compose(self.cast[3][k],
                                                   pixels(screen)))
 
+    def show(self, screen, stage, cx, cy, shade):
+        """`screen` under an effect played from its files
+        (ffta.scene.shows)."""
+        if not stage.show:
+            return screen
+        begin, show, units = stage.show
+        k = stage.frame - begin
+        if not 0 <= k < show.length:
+            return screen
+        if self.cast[0] != stage.show or self.cast[1] != shade:
+            px, py = stage.spot(units[0])
+            made = show.player((px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                               (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                               self.map_colours(stage, shade))
+            self.cast = stage.show, shade, *made
+        if k >= len(self.cast[3]):
+            return screen
+        return self.composed(screen, self.cast[2].compose(self.cast[3][k],
+                                                          pixels(screen)))
+
     def casting(self, screen, stage, cx, cy, shade):
         """`screen` under the casting effect and Stop of `clip 47`
         (ffta.scene.castfx), or the casting of `clip 24..28`."""
@@ -728,6 +748,7 @@ class View:
         self.gleam(screen, stage, cx, cy)
         screen = self.casting(screen, stage, cx, cy, shade)
         screen = self.beam(screen, stage, cx, cy, shade)
+        screen = self.show(screen, stage, cx, cy, shade)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)

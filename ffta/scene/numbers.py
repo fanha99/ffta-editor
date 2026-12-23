@@ -71,6 +71,16 @@ ROM = {
                    'clip 19: sixteenths towards white of the copy'),
     'beam.copy': ([(MOV, 0x080DF5D4)], 0, 1, 255,
                   'clip 19: frames the copy stays after the unit is hidden'),
+    'swallow.light': ([(MOV, 0x0811DEE4)], 0, 1, 255,
+                      'clip 23: frames from the sparks to the light'),
+    'swallow.gone': ([(MOV, 0x0811DF38)], 0, 1, 255,
+                     'clip 23: frames of the light before the units go'),
+    'swallow.wait': ([(MOV, 0x0811DE8C)], 0, 1, 255,
+                     'clip 23: frames of the pose before the sparks'),
+    'swallow.x': ([(ADD, 0x0811DEAC), (ADD + 3, 0x0811DF0A)], 0, 0, 255,
+                  'clip 23: the light is this far right of the unit'),
+    'swallow.y': ([(SUB + 1, 0x0811DEB4), (SUB + 1, 0x0811DF12)], 0, 0, 255,
+                  'clip 23: and this far above it'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -166,6 +176,7 @@ PLAYER = {
     'beam.whiten': (86, 'clip 19: the white copy begins'),
     'beam.hide': (104, 'clip 19: the unit is hidden'),
     'beam.length': (183, 'clip 19: frames of the clip'),
+    'swallow.lead': (22, 'clip 23: frames of the loading'),
 }
 
 
@@ -207,7 +218,9 @@ def _shipped():
         'swap.tick': 10, 'swap.set': 43, 'swipe.length': 150,
         'swipe.speed': 6, 'grey.grow': 90, 'grey.radius': 159,
         'grey.back': 40, 'grey.delay': 50, 'grey.x': 120, 'grey.y': 56,
-        'beam.light': 8, 'beam.copy': 70})
+        'beam.light': 8, 'beam.copy': 70, 'swallow.light': 12,
+        'swallow.gone': 130, 'swallow.wait': 20, 'swallow.x': 11,
+        'swallow.y': 31})
     return out
 
 

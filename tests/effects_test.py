@@ -25,6 +25,71 @@ def edit(path, old, new):
         f.write(text.replace(old, new, 1))
 
 
+def records(rom, base, parts):
+    """The parts whose records are not one fixed row each
+    (ffta/scene/effectparts.py), by those of `clip 23`."""
+    folder = os.path.join(base, *effectfiles.FOLDER.split('/'))
+    own = {p.name: p for p in parts}
+
+    def file(name):
+        return os.path.join(folder, 'swallow', name + '.tsv')
+
+    def built():
+        b = build.RomBuilder(rom)
+        count = effectfiles.apply(b, folder, {'swallow': parts})
+        return count, bytes(b.result())
+
+    edits = {'pictures': lambda r: (*r[:2], r[2], r[3], r[4] ^ 1),
+             'steps': lambda r: (*r[:3], r[3] + 1),
+             'script': lambda r: (*r[:4], (r[4][0], r[4][1] ^ 1, *r[4][2:])),
+             'blend': lambda r: (*r[:2], r[2] ^ 1, r[3])}
+    want = {}
+    for name, change in edits.items():
+        rows = own[name].read(rom)
+        at = 1 if name == 'script' else 0
+        rows[at] = change(rows[at])
+        want[name] = rows
+    # every tile one on, so the map stays one run
+    want['map'] = [(r, tuple(v + 1 for v in line))
+                   for r, line in own['map'].read(rom)]
+    for name, rows in want.items():
+        own[name].save(rom, file(name))
+        with open(file(name), encoding='utf-8') as f:
+            head = f.read().split('\n')[:2]
+        hexed = name in ('pictures', 'script')
+        lines = []
+        for row in rows:
+            if name == 'map':
+                row = row[0], ' '.join(map(str, row[1]))
+            elif name == 'script':
+                row = *row[:4], ' '.join('0x%04X' % w for w in row[4])
+            lines.append('\t'.join(map(str, row)))
+        with open(file(name), 'w', encoding='utf-8') as f:
+            f.write('\n'.join(head + lines) + '\n')
+    count, image = built()
+    t.check('cells, steps, script, weights and map are written and read back',
+            count == len(want) and all(own[n].read(image) == want[n]
+                                        for n in want), count)
+    own['map'].save(rom, file('map'))
+    edit(file('map'), '\n0\t0 1 ', '\n0\t0 7 ')
+    try:
+        built()
+        refused = False
+    except SystemExit:
+        refused = True
+    t.check('a map that packs longer is refused', refused)
+    for name in want:
+        own[name].save(rom, file(name))
+    edit(file('head'), '\n0\t16\t', '\n0\t15\t')
+    try:
+        built()
+        refused = False
+    except SystemExit:
+        refused = True
+    t.check('a record the loader reads is refused', refused)
+    own['head'].save(rom, file('head'))
+
+
 def main():
     rom = t.rom()
     found = dict(effectfiles.effects(), **SAMPLE)
@@ -81,6 +146,7 @@ def main():
         refused = True
     t.check('a missing row is refused', refused)
     os.remove(picture)
+    records(rom, base, found['swallow'])
     data._cache = {}
     t.check('an export without a part is not drawn',
             effectfiles.load(data, 'sample', SAMPLE['sample']) is None)
