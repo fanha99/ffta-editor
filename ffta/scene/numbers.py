@@ -85,6 +85,8 @@ ROM = {
                     'clip 9: frames before the hole opens'),
     'ripple.rise': ([(MOV + 2, 0x0811B9F2)], 0, 0, 255,
                     'clip 9: lines the hole rises'),
+    'shatter.song_wait': ([(MOV + 3, 0x0811B0D0)], 0, 0, 255,
+                          'clip 1..4: from the pictures to the sound'),
     'vanish.sfx': ([(MOV, 0x0812B884)], 0, 0, 255,
                    'sound of vanish'),
     'vanish.flips': ([(CMP, 0x0812B8F8)], 1, 2, 256,
@@ -314,6 +316,7 @@ PLAYER = {
     'recolour.sweep': (15, 'clip 7: frames of the loading'),
     'whiteout.lead': (10, 'clip 8: frames of the loading'),
     'ripple.lead': (8, 'clip 9: frames of the loading'),
+    'shatter.lead': (17, 'clip 1..4: frames of the loading'),
     'depart.lead': (36, 'clip 31: frames of the loading'),
     'depart.tint': ((12, 12, 20), 'clip 31: the flash: sixteenths towards a '
                     'level, of its own, the level'),

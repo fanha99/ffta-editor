@@ -76,23 +76,39 @@ class View:
         self.cast = None, None, None    # `clip 47`: its frames, made once
 
     # ---- what to draw -------------------------------------------------------
-    def _map(self, number):
-        if number not in self.maps:
-            data = self.data.map_data(number)
+    def _data(self, number, cleared):
+        """A map's data with the rectangles `cleared` of its props layer
+        (left, top, right, bottom in cells) empty."""
+        data = self.data.map_data(number)
+        if not cleared:
+            return data
+        data = dict(data)
+        cells = bytearray(data['layers'])
+        for left, top, right, bottom in cleared:
+            for y in range(top, min(bottom, 64)):
+                for x in range(left, min(right, 64)):
+                    cells[(y * 64 + x) * 2:(y * 64 + x) * 2 + 2] = bytes(2)
+        data['layers'] = bytes(cells)
+        return data
+
+    def _map(self, number, cleared=()):
+        if (number, cleared) not in self.maps:
+            data = self._data(number, cleared)
             layers = _layers(data)
             sky = self.data.sky(data['sky'][0])
-            self.maps[number] = (layers[0], layers[1], sky,
-                                 struct.unpack_from('<2048H', data['clip']))
-        return self.maps[number]
+            self.maps[number, cleared] = (
+                layers[0], layers[1], sky,
+                struct.unpack_from('<2048H', data['clip']))
+        return self.maps[number, cleared]
 
-    def _recoloured(self, number, colours):
+    def _recoloured(self, number, colours, cleared=()):
         """[Motion] of the ground and the props with every palette bank
         `colours` (entries 1..15)."""
-        if number not in self.recoloured:
-            data = dict(self.data.map_data(number))
+        if (number, cleared) not in self.recoloured:
+            data = dict(self._data(number, cleared))
             data['palette'] = struct.pack('<16H', 0, *colours) * 16
-            self.recoloured[number] = _layers(data)
-        return self.recoloured[number]
+            self.recoloured[number, cleared] = _layers(data)
+        return self.recoloured[number, cleared]
 
     def look(self, stage, actor):
         """(sprite set, colours) of an actor, or None."""
@@ -716,7 +732,8 @@ class View:
         """The map's 256 colours, as `clip 45` left them."""
         data = self.data.map_data(stage.map)['palette']
         colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
-        colours = (colours + [0] * 256)[:256]
+        # bit 15 is not shown, and a picture's colour is matched without it
+        colours = [c & 0x7FFF for c in colours + [0] * 256][:256]
         if stage.recoloured:
             colours = [0, *portalfx.of(self.data).colours] * 16
         if shade:
@@ -738,7 +755,7 @@ class View:
         screen.fill(0xFF000000)
         if stage.map is None:
             return screen
-        ground, props, sky, clip = self._map(stage.map)
+        ground, props, sky, clip = self._map(stage.map, stage.cleared)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
         black = stage.curtain()         # `clip 35..44`
@@ -817,8 +834,8 @@ class View:
         opened = self.opened(stage)     # `clip 6` and `7`
         usual = ground, props
         if stage.recoloured:
-            ground, props = self._recoloured(stage.map,
-                                             portalfx.of(self.data).colours)
+            ground, props = self._recoloured(
+                stage.map, portalfx.of(self.data).colours, stage.cleared)
         circle = self.circle(stage)     # `clip 24..28`
         if opened:
             rows, dots = opened
@@ -828,7 +845,7 @@ class View:
             painter = QPainter(image)
             backdrop(painter)
             view(painter, *(usual if stage.recoloured else self._recoloured(
-                stage.map, portalfx.of(self.data).colours)))
+                stage.map, portalfx.of(self.data).colours, stage.cleared)))
             painter.end()
             painter = QPainter(screen)
             for y, (left, right) in rows.items():
@@ -838,8 +855,8 @@ class View:
                     painter.drawImage(x, y, image, x, y, 1, 1)
         elif circle:
             made, radius, inside = circle
-            base, other = (ground, props), self._recoloured(stage.map,
-                                                            made.colours)
+            base, other = (ground, props), self._recoloured(
+                stage.map, made.colours, stage.cleared)
             if not inside:
                 base, other = other, base
             # while the circle grows, the map is over the units it greys
@@ -865,7 +882,8 @@ class View:
             lines = made.wave(k, self.data.sines())
             waved = [waving(m, stage.frame - stage.map_since, shade,
                             cx, cy, lines)
-                     for m in self._recoloured(stage.map, made.colours)]
+                     for m in self._recoloured(stage.map, made.colours,
+                                                stage.cleared)]
             inside = QImage(screen.size(), QImage.Format_ARGB32)
             painter.end()
             painter = QPainter(inside)

@@ -17,12 +17,13 @@ from ffta.scene import raysfx
 from ffta.scene import recolourfx
 from ffta.scene import ripplefx
 from ffta.scene import ritualfx
+from ffta.scene import shatterfx
 from ffta.scene import swallowfx
 from ffta.scene import whiteoutfx
 
 _MODULES = (swallowfx, arrivalfx, raysfx, ritualfx, departfx,
             grimoirefx, recolourfx, whiteoutfx,
-            ripplefx)
+            ripplefx, shatterfx)
 CLIPS = {n: module for module in _MODULES for n in module.CLIPS}
 
 

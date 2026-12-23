@@ -432,6 +432,13 @@ What the commands do to the picture:
   shrinking; then a light (map `0x088F53DC`, blend `0x0894DDBC`) 24 above it
   and bursts (`0x083A6FD4`, `0x083A6FEC`, `0x083A7004`), the second of which
   cuts the unit away. 495 frames.
+- `clip` 1..4 (`0x0811AF98`; events 26, 34, 41, 69, 188..191, 193..196): a
+  crystal of the map goes (points `0x083A69A4`, cells of the props layer
+  `0x083A69B8`). After the loader (17 frames) a white layer on BG2 shows
+  inside its picture's pieces, window objects (`0x08507828`, sequence from
+  `0x083A69B4`), its weight rising over 60 frames; then the cells are cleared,
+  the map flashes (`0x08949F18`) and the weight falls over 28 among sparks
+  (`0x083A68C8`). 126 frames.
 - `clip` 6 (`0x0811B2A0`; events 26, 34, 41, 59, 69, 193): the map in the
   colours of `clip` 12 inside a circle at (120, 80) growing to 145 over 60
   frames, after 6 frames of loading; the map keeps them. 70 frames.

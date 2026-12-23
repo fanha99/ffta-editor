@@ -212,14 +212,18 @@
     (`effectparts.load_valued`); Holy's second part and `clip 21`'s dissolve
     records are reused. Event 100's preview stalls in the game before the clip.
 
+28. `clip` 1..4 (`shatterfx.py`), 6 and 7 (`recolourfx.py`), 8
+    (`whiteoutfx.py`), 9 (`ripplefx.py`). Previews of events 188..193 reach
+    them, no poke needed. mGBA (game frame = ours): 188 373=332, 189 341=285,
+    190 691=638 (clip 3) 848=795 (9), 191 197=196, 193 1002=960 (6),
+    1372=1330 (7), 1543=1501 (8); every frame 95.6% and up, what differs being
+    torches and the crystals of events that have not lost them yet. The crystal
+    stays gone on the stage (`cleared`), the other colours until `clip` 7 or
+    another map (`recoloured`). Lengths are the measured `_CLIPS`, which the
+    game's match. Measured: the `*.lead` numbers, `recolour.sweep`.
+
 ## Next
 
-- `clip` 6..9 (`0x0811B2A0`, `B3B0`, `B764`, `B888`; all C): not ported. 6..8
-  are in events 26, 34, 41, 59, 69, 9 in 41, 1..4 in 26, 34, 41, 69: all
-  behind branches a preview does not take (`if_var13`, unit tests), so a check
-  needs a poked jump. 6 is a circle onto the recoloured map (as `clip` 12),
-  7 copies of the map layers with five window steps (`080D8A58`), 8 a map, a
-  script and a white fade (`080D98D4`), 9 two growing ellipses (`080DAC80`).
 - Weapons are never drawn (the sword of `clip` 29, and probably the card of
   actor 22 in events 65, 93): the object the game adds to an attack's pose.
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take

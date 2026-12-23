@@ -413,6 +413,7 @@ class Stage:
         self.entrance = (0, 0)          # `entrance_tile`
         self.flat_sky = None            # frame from which it has one colour
         self.recoloured = False         # the map, by `clip 6`
+        self.cleared = ()               # cells of its props, by `clip 1..4`
         self.portal = None              # (`clip` 12 or 13, frame it shows)
         self.swipe = None               # (`clip` 35..44, first step, camera x)
         self.black = 0                  # what it left on map and sky
@@ -779,6 +780,7 @@ class Stage:
         self.blank = False
         self.flat_sky = None
         self.recoloured = False
+        self.cleared = ()
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
         return self._job(script, 'setmap')

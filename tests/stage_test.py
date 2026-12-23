@@ -600,7 +600,9 @@ def main():
                                        (193, 1002, 960, 40),
                                        (193, 1372, 1330, 64),
                                        (193, 1543, 1501, 160),
-                                       (190, 848, 795, 24)):
+                                       (190, 848, 795, 24),
+                                       (188, 373, 332, 50),
+                                       (191, 197, 196, 84)):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, event, theirs + k),
                 scene_shot.our_frame(rom, event, ours + k))
@@ -608,7 +610,8 @@ def main():
                     % (event, k),
                     got >= {98: 0.98, 207: 0.99, 208: 0.95,
                              217: 0.98, 193: 0.95,
-                             190: 0.95}.get(event, 0.995),
+                             190: 0.95,
+                             188: 0.95, 191: 0.95}.get(event, 0.995),
                     '%.2f%% of the pixels' % (100 * got))
         # `clip 18` of event 25 (game 1070 later): the copy half way, and
         # turning solid
