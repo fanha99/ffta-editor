@@ -146,13 +146,25 @@
     includes 8. Over all events `bind_selected` is no longer skipped and
     `camera_on nobody` is 7. Item 6's `select_unit` no-op is replaced.
 
+18. `clip` 24..28 (one routine, `0x0811CDCC`, no C; events 25, 40, 65, 96,
+    98): `ffta/scene/greyfx.py`, facts in docs/formats/scripts.md, data through
+    `engine/play` (no `EXPORT` raise; an older `play.bin` draws nothing). The
+    length is computed (casting, gaps), not in `CLIP`. Verified on mGBA: event
+    25 100% of pixels except the water's phase and the frames a unit stands up;
+    events 40 and 98 95.6..99.9%. Suite `stage`. Still measured: `greyfx.CAST`
+    (14), `GAP` (7).
+
+19. From work/clan: `place`'s last operand is the job; 128+n is the n-th unit
+    flagged `0x8000`; `maptype 1` calls `clan.unselect()` (guarded until
+    work/clan lands). A turned page of a box no longer lets its script go on.
+
 ## Next
 
-- By use in story events: `clip` 24..28 (`0x0811CDCC`, no C, events 25, 40,
-  65, 96, 98) and 29..34 (C exists, each a particle effect of its own,
-  events 65, 67, 93, 100, 101). 1..11 run only in the test events 188..198.
+- By use in story events: `clip` 29..34 (C exists, each a particle effect of
+  its own, events 65, 67, 93, 100, 101). 1..11 run only in the test events
+  188..198.
 - Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
-  (`0x0811C861`), 24..28 (`0x0811CDCC`).
+  (`0x0811C861`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
@@ -184,6 +196,9 @@ and "Running a script" name, and those of item 5.
 - `080DBB14` | effect of `clip` 47's Stop child on a target (not ported) | not
   read | -
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
+- `0811CDCC` | `clip` 24..28 | assembly; its helpers have C | events 25, 40,
+  98 against mGBA
+- `081242A0` | `place` | assembly | event 98 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA
 - `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its
