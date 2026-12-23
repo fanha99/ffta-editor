@@ -199,6 +199,7 @@ block is drawn with is decided by code.
 | `ultima.py` | 23, 116, 136, 159, 183 the Ultima attacks, 315 Omega | `0x08115D74`, `0x08115B6C`, `0x08115CE4`, `0x081160E4` |
 | `shatter.py` | 15 Break | `0x080E5F50` |
 | `guard.py` | 37, 97 Expert Guard | `0x080E9554` |
+| `oblivion.py` | 152 Oblivion, 182 Addle | `0x080FE920` |
 | `fire.py` | 24..26 Fire, Fira, Firaga | `0x080E7F4C`, `0x080E7D20` |
 | `thunder.py` | 27..29 Thunder family | `0x080E8384`, `0x080E8158` |
 | `blizzard.py` | 30..32 Blizzard family | `0x080E87C0`, `0x080E8590` |
