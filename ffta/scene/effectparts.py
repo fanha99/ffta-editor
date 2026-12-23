@@ -98,8 +98,8 @@ def particles(name, address, count):
          ('start', 'H')), count, 'objects: where, which pictures, from when')
 
 
-def songs(address, count):
-    return effectfiles.Table('sounds', address,
+def songs(address, count, name='sounds'):
+    return effectfiles.Table(name, address,
                              (('tick', 'H'), ('_a', 'B'), ('_b', 'B'),
                               ('song', 'H'), ('_c', 'H')), count, 'sounds')
 
@@ -112,6 +112,15 @@ def spell_data(data, found):
     colours = [effectfiles.spell_colours(data, block)[first:first + rows]
                for block, _, _, first, rows in found['colouring']]
     return tiles, colours
+
+
+def load_valued(spell, blocks):
+    """Spell.load_tiles of a loader that names colours: a 1-bit block is drawn
+    in the colour its record gives."""
+    values = [value & 0xFF for _, value in spell.found['loads']]
+    Played.load_tiles(spell, [
+        [p and add for p in pixels] if add and max(pixels) == 1 else pixels
+        for pixels, add in zip(blocks, values)])
 
 
 class _Part:
@@ -643,3 +652,19 @@ class Played(Spell):
 
     def object_cell(self, resource, k):
         return self.cells[resource].get(k, [])
+
+
+def picture(spell, offset, rows):
+    """[[palette index a pixel] a line] of the layer whose map is at VRAM
+    `offset`, the lines `rows` of it, 240 wide."""
+    entries, out = spell.screen_map(offset), []
+    for row in rows:
+        line = []
+        for x in range(240):
+            entry = entries[(row >> 3 & 31) * 32 + (x >> 3)]
+            px = 7 - (x & 7) if entry & 0x400 else x & 7
+            py = 7 - (row & 7) if entry & 0x800 else row & 7
+            byte = spell.vram[0x8000 + (entry & 0x3FF) * 32 + py * 4 + px // 2]
+            line.append(byte >> (4 * (px & 1)) & 15)
+        out.append(line)
+    return out

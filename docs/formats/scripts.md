@@ -415,6 +415,47 @@ What the commands do to the picture:
   right and 31 above the unit; 12 later a light on BG2 there (map `0x088F4E9C`,
   script `0x0894C93C`, blend `0x0894D69C`); 130 later both units are gone. The
   task ends with the script: 278 frames.
+- `clip` 30 (`0x0811D4A0`; events 98, 215), kind 1: the second unit of the
+  record (14, 81) replaces the first. After the loader (`0x083A6DC4`, 42
+  frames) the first takes action 60 and stands at its pose's event; 20 frames
+  later (`0x0811D218`) two window discs (radius 24 and 16, closing over 28) cut
+  a white ring out of BG3 32 above the unit, with a burst (`0x083A6E24`, blend
+  `0x0894D690`); 10 after it ends, the second part of Holy's pillar
+  (`0x080E5310`), screen fixed; 20 into it the units are swapped (the game
+  drops a frame there). 280 frames.
+- `clip` 31 (`0x0811DA64`; events 100, 217, 218), kind 1: the record's unit
+  (81) goes. After the loader (`0x083A6EB4`, 36 frames) rays turn on BG3 (model
+  `0x088F1B54`, 60 frames, script `0x0894C9B0`) with the map flashing and the
+  unit's flash (`0x080DBB14`); the dissolve (`0x080DFA70`, `clip 21`'s window
+  and sparks at tiles `0x372`, `0x36B`) puts the unit on BG3; 25 frames on it
+  rises 16 and whitens 8/16 over 150 among sparks (`0x083A6F2C`), its shadow
+  shrinking; then a light (map `0x088F53DC`, blend `0x0894DDBC`) 24 above it
+  and bursts (`0x083A6FD4`, `0x083A6FEC`, `0x083A7004`), the second of which
+  cuts the unit away. 495 frames.
+- `clip` 1..4 (`0x0811AF98`; events 26, 34, 41, 69, 188..191, 193..196): a
+  crystal of the map goes (points `0x083A69A4`, cells of the props layer
+  `0x083A69B8`). After the loader (17 frames) a white layer on BG2 shows
+  inside its picture's pieces, window objects (`0x08507828`, sequence from
+  `0x083A69B4`), its weight rising over 60 frames; then the cells are cleared,
+  the map flashes (`0x08949F18`) and the weight falls over 28 among sparks
+  (`0x083A68C8`). 126 frames.
+- `clip` 6 (`0x0811B2A0`; events 26, 34, 41, 59, 69, 193): the map in the
+  colours of `clip` 12 inside a circle at (120, 80) growing to 145 over 60
+  frames, after 6 frames of loading; the map keeps them. 70 frames.
+- `clip` 7 (`0x0811B3B0`; same events): the map's own colours back. After 15
+  frames five window objects (`0x083A6A24`) wipe upwards while window 0 rises
+  to lines 128, 96, 64, 32, 0 at its frames 39..87 (tables `0x08149F88`,
+  `0x08149F8D`). 106 frames.
+- `clip` 8 (`0x0811B764`; events 26, 34, 59, 69, 193): a light (map
+  `0x088F4D34`, 30 by 5 tiles) on BG2, each of its lines on four of the screen
+  (`0x083A6ACC`), added over everything while its colours rise and turn white
+  (script `0x0894C770`); then BLDY 16: the screen stays white until a script
+  sets the brightness. 257 frames.
+- `clip` 9 (`0x0811B888`; events 41, 190, 194..196): a ring of colour
+  `0x396D` about the map point (208, 264), twice as wide as high, between two
+  windows (outer to 120 over 40 frames, the hole 8 frames later to 120 over
+  32, rising 5); after 20 frames it and the units fade over 20 (blend
+  `0x0894DDAC`), and the units are hidden. 55 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above

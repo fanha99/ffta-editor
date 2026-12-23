@@ -124,6 +124,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Cảnh | Số của scene player: âm thanh, số khung hình và khoảng cách của các hiệu ứng `clip` | `0x080DF4E0` | `0x0812BB84` | 0 | hằng số trong mã (32 lệnh rời) | `scene/numbers.tsv` | scripts.md |
 | Cảnh | Dữ liệu các hiệu ứng `clip` 20, 21, 23, 32, 50 (bảng nạp, vật thể, script palette, blend; nhiều đoạn rời) | `0x0839562C` | `0x0894DDDA` | 0 | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Cảnh | Đoạn phim Grimoire (`clip` 51): bảng nạp, mô hình sách, hình vẽ, màu, script (nhiều đoạn rời) | `0x083A7374` | `0x0894DF60` | 0 | nhiều đoạn rời | `scene/effects/` | scripts.md |
+| Cảnh | Dữ liệu các hiệu ứng `clip` 1..4, 6..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | `0x083A685C` | `0x0894CB02` | 0 | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Trận đấu | Danh sách unit | `0x0852A4D0` | `0x0854BB30` | 1.516 (24% là 0x00/0xFF) | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | `0x0854BB30` | `0x0854CD7C` | 0 | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
 | Trận đấu | Encounter (bản ghi 1..442) | `0x0854CD7C` | `0x0855128C` | 0 | 442 × 0x28, đánh số từ 1 | con trỏ danh sách unit (+4) và số lượng (+0), map (+2), con trỏ ô xuất phát (+0x10..0x1C), độ dài (+0x0C..0x0F) | battles.md |
