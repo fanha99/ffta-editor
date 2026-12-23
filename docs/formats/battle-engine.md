@@ -186,6 +186,7 @@ what)`, read by the players, ignored by a build.
 | `protect.py` | 9, 10 Shell, Protect | `0x080E4A14`, `0x080E4844` |
 | `reflect.py` | 36 Reflect | `0x080E93B4` |
 | `autolife.py` | 8 Auto-Life, 96 Aura | `0x080E4628` |
+| `shot.py` | 231..233 Fireshot, Boltshot, Iceshot: the attacker's pose, then variant 0 of the spell | `0x080E7F4C`, `0x080E8384`, `0x080E87C0` |
 | `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
 | `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
 | `flare.py` | 63 Flare | `0x080F01E0` |
