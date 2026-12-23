@@ -8,6 +8,7 @@
 --boot also boots images in the emulator (minutes).  Full output of each suite
 is kept in build/test/<name>.log.
 """
+import os
 import subprocess
 import sys
 import time
@@ -91,6 +92,10 @@ def main():
         print(__doc__)
         print('suites: %s' % ' '.join([*SUITES, *GROUPS]))
         return 2
+    # a failing check's detail can be in Vietnamese: the suites and this
+    # print it, whatever the console's code page
+    os.environ['PYTHONUTF8'] = '1'
+    sys.stdout.reconfigure(errors='replace')
     bad = 0
     with ThreadPoolExecutor(max_workers=4) as pool:
         for name, code, out, log, secs in pool.map(run, names):

@@ -12,7 +12,6 @@ import argparse
 import csv
 import functools
 import json
-import os
 import random
 import sys
 
@@ -72,14 +71,11 @@ class World:
                          if e['kind'] == 'sheet' for t in e['tiles']}
         self.sheets = {s.name: s for s in A.SHEETS}
         # the numbers of the code (written back) and of the drawer alone
-        self.rules = {r['rule']: int(r['value'])
-                      for r in _tsv(self.find('world', 'rules.tsv'))}
-        with open(self.find('world', 'screen.tsv'), encoding='utf-8-sig',
-                  newline='') as f:
-            rows = csv.DictReader((s for s in f if not s.startswith('#')),
-                                  delimiter='\t')
-            self.screen = {r['name']: [int(v) for v in r['values'].split()]
-                           for r in rows}
+        self.rules = {r['rule']: int(r['value']) for r in
+                      self.files.rows('world/rules.tsv', ('rule',))}
+        self.screen = {r['name']: [int(v) for v in r['values'].split()]
+                       for r in
+                       self.files.rows('world/screen.tsv', ('name',))}
         self.effect_frames = {
             'drop': self.rules['drop_frames'] + 1,
             'shake': self.rules['shake_frames'] + 1,
@@ -94,12 +90,6 @@ class World:
 
     def at(self, *parts):
         return self.files.find('/'.join(parts))
-
-    def find(self, *parts):
-        """As Workspace.find: the folder's file, else the one extracted."""
-        path = self.at(*parts)
-        return path if os.path.exists(path) else self.at('.ffta', 'original',
-                                                         *parts)
 
     def table(self, name):
         return _tsv(self.at('world', name + '.tsv'))

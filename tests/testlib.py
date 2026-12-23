@@ -69,7 +69,7 @@ def tool(script, *args):
     else:
         command = ['-m', script]
     p = subprocess.run([sys.executable, *command, *args],
-                       capture_output=True, text=True, errors='replace',
+                       capture_output=True, text=True, encoding='utf-8', errors='replace',
                        cwd=ROOT)
     return p.returncode, p.stdout + p.stderr
 
