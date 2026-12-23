@@ -10,7 +10,6 @@ status 0 is running (a story or place mission, types 4 and 5), 2 offered in a
 pub.  Not ported: days running out, the 64-entry limit's evictions, and what
 a finished or taken mission does.  docs/formats/game-data.md ("World map").
 """
-import csv
 import os
 
 STORY_TYPES = (4, 5)
@@ -21,21 +20,15 @@ VARIABLE = 0x600                # condition targets from here are variables
 SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set
 
 
-def _rows(world, *path):
-    with open(world.at(*path), encoding='utf-8-sig', newline='') as f:
-        return list(csv.DictReader(f, delimiter='\t',
-                                   quoting=csv.QUOTE_NONE))
-
-
 SHEETS = (('stats', 'missions.tsv'), ('battles', 'entries.tsv'))
 
 
 def table(world):
     """(missions by id, {entry: location}) as numbers."""
-    missions = {int(r['id']): r for r in _rows(world, 'stats',
-                                               'missions.tsv')}
-    places = {int(r['index']): int(r['location'])
-              for r in _rows(world, 'battles', 'entries.tsv')}
+    missions = {int(r['id']): r
+                for r in world.files.rows('stats/missions.tsv')}
+    places = {int(r['index']): int(r['location'], 0) for r in
+              world.files.rows('battles/entries.tsv', ('index',))}
     return missions, places
 
 

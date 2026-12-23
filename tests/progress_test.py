@@ -8,13 +8,14 @@ differ, and the game must still hold the places and flags when it saves.
 Cyril's pub must offer the story mission asked for with --story, and not
 before its location is on the map.
 """
-import struct
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
 from ffta import savefile
+from ffta.core import files
+from ffta.gamedata import stats
 import worldmap_data_boot as wm
 
 MISSION = 3
@@ -44,6 +45,8 @@ def flag(data, n):
 
 def main():
     rom = t.rom()
+    assets = t.exported(rom, 'progress', 'assets')
+    data = files.of(assets)
     path = t.new_game_save()
     sav = edited(path, *ARGS)
     d = newest(sav)
@@ -53,10 +56,10 @@ def main():
             and d[savefile.SLOT_NOW] == 18 and d[savefile.DAY] == 1
             and flag(d, 0x5A8) and d[savefile.VARIABLES + 40] == 7)
 
-    d = newest(edited(path, '--done', str(MISSION), '--rom', t.ROM))
-    rec = savefile.MISSION - 0x08000000 + MISSION * savefile.MISSION_STRIDE
-    effects = [struct.unpack_from('<HBb', rom, rec + 0x12 + 4 * k)
-               for k in range(2)]
+    d = newest(edited(path, '--done', str(MISSION), '--data', assets))
+    rec = next(r for r in stats.rows(rom, 'missions') if r['id'] == MISSION)
+    effects = [tuple(rec[k + c] for c in ('_target', '_op', '_amount'))
+               for k in ('win1', 'win2')]
     effects = [(a, op, n) for a, op, n in effects if a and op]
     base = newest(open(path, 'rb').read())
     done = flag(d, savefile.MISSION_DONE_FLAG + MISSION)
@@ -70,8 +73,8 @@ def main():
     t.check('a finished mission has its flag and its winning effects',
             done and effects and applied, str(effects))
 
-    order = savefile.story_chain(rom, 4)[0]
-    d = newest(edited(path, '--story', '4', '--rom', t.ROM))
+    order = savefile.story_chain(data, 4)[0]
+    d = newest(edited(path, '--story', '4', '--data', assets))
     t.check('--story finishes what comes before the mission, not the mission',
             order == [2, 316, 3]
             and all(flag(d, savefile.MISSION_DONE_FLAG + n) for n in order)
@@ -96,10 +99,10 @@ def main():
                 and flag(held, 0x5A8) and held[savefile.VARIABLES + 40] == 7)
 
         def pub(name, *args):
-            data = edited(path, '--story', '4', '--rom', t.ROM, *args)
-            return name, wm.world_save(data)
+            data_ = edited(path, '--story', '4', '--data', assets, *args)
+            return name, wm.world_save(data_)
 
-        need = savefile.location_of(rom, 4)
+        need = savefile.location_of(data, 4)
         saves = [pub('unplaced'), pub('placed', '--place', '%d=21' % need)]
         with ThreadPoolExecutor(2) as pool:
             seen = dict(pool.map(lambda s: (s[0], game.frame(

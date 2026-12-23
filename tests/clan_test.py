@@ -18,6 +18,7 @@ import testlib as t
 
 import newbattle_test as nb
 from ffta import savefile
+from ffta.core import files
 from ffta.battle import newbattle
 from ffta.core import mgba
 from ffta.gamedata import stats
@@ -108,6 +109,7 @@ def static():
 
 def record_edits():
     """savefile.py's unit edits against the game's rules, on made-up bytes."""
+    assets = t.exported(rom, 'clan', 'sheets')
     data = bytearray(savefile.SLOT_SIZE[0])
     at = savefile.UNIT
     data[at + 4], data[at + 6], data[at + 7] = 1, 1, 2     # a human soldier
@@ -115,7 +117,7 @@ def record_edits():
 
     def edit(unit=(), ability=()):
         args = argparse.Namespace(unit=list(unit), ability=list(ability),
-                                  rom=t.ROM)
+                                  data=assets)
         try:
             savefile.edit_unit(data, args)
         except SystemExit as e:
@@ -269,7 +271,8 @@ def boot_experience():
             f.write(image)
         ram = nb.won(game, name.replace(' ', ''), path, sav, nb.keys(), 24000,
                      nb.FIGHT, done)
-        savefile.finish_mission(data, bytes(image), nb.FIRST)
+        savefile.finish_mission(data, files.of(
+            t.exported(bytes(image), 'clan', name.replace(' ', ''))), nb.FIRST)
         return (name, ram is not None and bool(done(ram)),
                 ram and pairs(ram), pairs(data))
 
@@ -290,7 +293,8 @@ EQUIP_AT = 9300
 
 def equipped(start, keys):
     """(the unit's record, the bag) of a save edited as the menu would."""
-    args = argparse.Namespace(unit=keys, ability=[], rom=t.ROM)
+    args = argparse.Namespace(unit=keys, ability=[],
+                              data=t.exported(rom, 'clan', 'sheets'))
     data = bytearray(savefile.newest(start)[0].data)
     savefile.edit_unit(data, args)
     return data
@@ -357,9 +361,10 @@ def boot_dispatch():
     keys = wm.TRAVEL_KEYS[:-4] + [(f, wm.A) for f in range(8700, 10500, 200)]
     ram = game.peek('dispatch', path, sav, keys, 10800)
     want = bytearray(savefile.newest(sav)[0].data)
-    savefile.finish_mission(want, bytes(image), DISPATCH)
+    savefile.finish_mission(want, files.of(
+        t.exported(bytes(image), 'clan', 'dispatched')), DISPATCH)
     args = argparse.Namespace(
-        unit=[], rom=t.ROM,
+        unit=[], data=t.exported(rom, 'clan', 'sheets'),
         ability=['1.%d=mastered' % n for n in (66, 69, 72)])
     savefile.edit_unit(want, args)
     skills = slice(savefile.CLAN_LEVEL, savefile.CLAN_LEVEL + 18)

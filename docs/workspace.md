@@ -18,7 +18,9 @@ or the `.fftamod`).
 A workspace holds what `extract_all` writes to `assets/`, by the same function
 (`ffta/export_assets.py`): the folder itself is the copy to edit,
 `.ffta/original/` the pristine one. Whatever reads a workspace takes a file
-from the folder, else from `.ffta/original/` (`Workspace.find`). A workspace of
+from the folder, else from `.ffta/original/`, sheets row by row
+(`ffta/core/files.py`: the scene player, world map screen, spell view and
+`savefile.py --data`; an assets folder reads the same). A workspace of
 an older export gets the new files when next opened; files you have not edited
 are replaced by the new export.
 

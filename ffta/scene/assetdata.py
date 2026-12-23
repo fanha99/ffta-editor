@@ -25,6 +25,7 @@ import re
 import struct
 import sys
 
+from ffta.core import files
 from ffta import playdata
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
@@ -256,16 +257,14 @@ class AssetData:
     def __init__(self, folder, base=None):
         """A file `folder` lacks is read from `base` (a workspace and its
         .ffta/original)."""
-        self.folder, self.base = folder, base
+        self.files = files.Files(folder, base)
+        self.folder, self.base = folder, self.files.original
         self._cache = {}
         self.lens = [int(r['length'])
                      for r in _table(self._engine('opcodes.tsv'))]
 
     def _at(self, *parts):
-        path = os.path.join(self.folder, *parts)
-        if self.base and not os.path.exists(path):
-            return os.path.join(self.base, *parts)
-        return path
+        return self.files.find('/'.join(parts))
 
     def _engine(self, *parts):
         return self._at(ENGINE, *parts)
@@ -298,7 +297,9 @@ class AssetData:
     def _rows(self, key, *parts):
         """{int of column `key`: row} of a TSV file."""
         return self._once((key, parts), lambda: {
-            int(r[key]): r for r in _table(self._at(*parts))
+            int(r[key]): r
+            for r in (self.files.rows('/'.join(parts), (key,))
+                      if self.files.original else _table(self._at(*parts)))
             if r[key].isdigit()})
 
     def _by(self, name, make):

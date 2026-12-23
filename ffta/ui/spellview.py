@@ -37,7 +37,7 @@ def _exported(ws):
 def _changes(ws):
     """[(path in spells/, stamp)] of the files that differ from the export."""
     folder, out = ws.at('spells'), []
-    names = ['palettes.tsv']
+    names = ['palettes.tsv', 'numbers.tsv']
     tiles = os.path.join(folder, 'tiles')
     if os.path.isdir(tiles):
         names += ['tiles/' + n for n in sorted(os.listdir(tiles))

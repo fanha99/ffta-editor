@@ -132,3 +132,13 @@ def screens(images, keys, frames, save):
 
     with ThreadPoolExecutor(max_workers=min(4, len(images))) as pool:
         return dict(pool.map(one, images.items()))
+
+
+def exported(image, *name):
+    """A folder of the sheets savefile.py reads, exported from `image`."""
+    from ffta import export_assets
+    folder = os.path.dirname(work(*name, 'x'))
+    for step in ('data tables', 'names', 'learn lists', 'battle tables',
+                 'engine data', 'editor data'):
+        export_assets.export(image, folder, only=step)
+    return folder

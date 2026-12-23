@@ -41,6 +41,7 @@ ICON_COLOURS = 256                  # icon pixels: after the 256 of BG
 FOOT_FLAGS = {1: 0x303, 2: 0x559}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
 PLACE_NAMES = 717                   # units.tsv id of location n's name
+NAME_BASE = 625                     # and of law n's
 LAW_ROWS = 7                        # days the Law window lists
 LAW_DAYS = 20                       # days of a calendar set
 # the Law window's map entries count from BG tile 0x56; the tiles are
@@ -96,6 +97,7 @@ def law_rows(world, menu):
     laws = {int(r['id']): r
             for r in _rows(world.at('laws', 'law_table.tsv'))}
     first = menu.get('first', 0)
+    names = world.texts('units')            # law n's name is id 625 + n
     today = menu.get('active', 1)           # days under today's mark
     out = []
     for i in range(LAW_ROWS):
@@ -112,7 +114,9 @@ def law_rows(world, menu):
         elif kind > 1 and not after:
             kind += 4
         other = laws.get(int(law['recommended']))
-        out.append((kind, law['name'], other['name'] if other else ''))
+        named = [names[NAME_BASE + int(x['id'])] if x and int(x['id']) else ''
+                 for x in (law, other)]
+        out.append((kind, *named))
     return out
 
 
