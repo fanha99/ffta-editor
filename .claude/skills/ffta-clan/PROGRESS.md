@@ -85,8 +85,9 @@ battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
 
 ## Unknown
 
-- Events 109 and 110: encounter 279 has no deploy tiles, so `actor_to_spot 2 1`
-  (109) places nobody; where the game takes the tile is not read.
+- Event 109's `actor_to_spot 2 1`: encounter 279's deploy pointer is 0, so the
+  game reads the tile from address 0 (BIOS, no real tile; `08124560`). Skipping
+  it is what a preview can do; not looked at in mGBA.
 - Other `camera_on nobody` left (11, 12: actor 20; 58, 67, 94: actor 22) are
   not about the clan.
 - A new game's generic names are random (`080C9E00`; `clan.draw_name` has the
@@ -102,3 +103,7 @@ battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
 
 Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.
+| `081242A0` | `place` | disassembly | read |
+| `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
+| `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
+| `08049500`, `08046200` | clan experience after a mission | disassembly (`08046854` has C and agrees) | read |

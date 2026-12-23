@@ -168,6 +168,7 @@ Decoded with `ffta/gamedata/specials.py`.
 | `0800977C` | New Game: clears the save RAM, makes the clan from encounter 28, money, items | literal `08009858`, save `0x0080` | booted |
 | `0812260C` | `select_unit`: flags a clan unit (254, 255) or saves a battle unit into a selection | unit +0x28 `0x400`, `02002178` | booted (254, 255); read |
 | `08123234` | `bind_selected`: actor id to the saved battle unit | `02002FC4`, `*020159CC` + 0x8D8 | read |
+| `08124560` | `actor_to_spot`: a unit with no map object goes on deploy tile n of the encounter (`0800A018`); with a null list (279) the tile is read from address 0 | encounter +0x10 | read |
 | `081255C8` | actor id to map object: 255 the flagged clan unit, 128.. bound, else special index | | read |
 | `08124CE8` | binds actor ids 128.. to the battle units flagged `0x8000`, in slot order | `02002FC4` | read |
 | `080C8194` | is this unit special index n | unit +4 | read |
@@ -188,16 +189,16 @@ Decoded with `ffta/gamedata/specials.py`.
 
 | Routine | Does | Data | |
 |---|---|---|---|
-| `080D241C` | builds a recruit for a mission: pool, weighted pick, coded characters | `08529764` | read |
-| `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | partly |
-| `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | partly |
-| `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | partly |
+| `080D241C` | builds a recruit for a mission: pool, weighted pick, coded characters | `08529764` | booted (Ritz); read |
+| `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | read |
+| `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | read |
+| `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | booted (Ritz); read |
 | `080802E4` | accepting a new member: copies the unit into the first empty clan record (`0803600C`), sets flag 0x258..0x25C | flags | booted (story recruit); read |
 | `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | read |
 | `080D2F2C` | sets flag 0x5A7 while the clan has 5 units or fewer | unit +4 | read |
 | `080C8EBC` | second command-set choices; differs for enemies and indices 9, 10, 0x5E | unit +4 | partly |
 | `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
-| `08009CE0` | sets story flags 0x256 / 0x257 when the first clan unit or index 8 is down | unit state | guessed |
+| `08009CE0` | battle: flag 0x256 when the clan's first unit is down (returns 1), 0x257 when index 8 is | unit state | read |
 
 ## Status, turns, AI
 
