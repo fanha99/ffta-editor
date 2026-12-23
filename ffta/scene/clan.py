@@ -18,12 +18,37 @@ from ffta import savefile
 NEW_GAME = 28                       # the encounter New Game makes the clan of
 GENERIC = 1                         # unit +4: no special record
 MARCHE = 2
-# unit +0x28
-SELECTED, JUDGE, HIDDEN, ENEMY = 0x400, 0x1000, 0x2000, 0x8000
-UNFIT = ENEMY | HIDDEN | JUDGE      # `select_unit` 254, 255 pass these over
+# unit +0x28.  ON_MAP: has a map object (func_0809716C); GUEST: fights beside
+# the clan, not of it (`place` side 2, the story characters of some encounters)
+ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
+UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
 STORY = (4, 9, 10, 12, 94)          # special units 254 passes over as well
+UNITS = 24                          # records of the clan
+# story flag set while the special unit is in the clan (0x08080824 sets it on
+# joining, 0x08086EFC clears it on dismissal); scripts test it after `recruit`
+IN_CLAN_FLAG = {10: 0x258, 9: 0x259, 4: 0x25A, 12: 0x25B, 94: 0x25C}
 ENGINE_EDITOR = ('engine', 'editor')
+NAME_DRAWS = 4                      # tries for a name no unit has
+
+
+def name_pool(race):
+    """The ids of names/people.tsv a generic unit of `race` (unit +6, job
+    +4) is named from (func_080C9E00)."""
+    if race > 5:
+        return range(500, 725)
+    return range(310, 500) if race == 4 else range(310)
+
+
+def draw_name(race, rand, taken=()):
+    """The name id the game gives a joiner: `rand()` is 0..0x7FFF, `taken`
+    the ids the clan and the battle's units have.  The fourth try stands."""
+    pool = name_pool(race)
+    for _ in range(NAME_DRAWS):
+        found = pool[rand() % len(pool)]
+        if found not in taken:
+            break
+    return found
 
 
 class Member:
@@ -57,10 +82,34 @@ class Clan:
         """The unit actor id 255 names (func_081255C8)."""
         return next((m for m in self.members if m.flags & SELECTED), None)
 
+    def join(self, special, job, name=''):
+        """An accepted `recruit`: the unit in the first empty record, or None
+        when the 24 are taken (func_080802E4).  Set the story flag
+        IN_CLAN_FLAG[special] with it."""
+        taken = {m.slot for m in self.members}
+        slot = next((i for i in range(UNITS) if i not in taken), None)
+        if slot is None:
+            return None
+        member = Member(slot, special, job, name=name)
+        self.members.append(member)
+        self.members.sort(key=lambda m: m.slot)
+        return member
+
+    def dismiss(self, member):
+        """The clan menu's dismissal: the record is emptied.  Returns the
+        story flag to clear, or None (func_080868D4)."""
+        self.members.remove(member)
+        return IN_CLAN_FLAG.get(member.special)
+
+    def unselect(self):
+        """`maptype 1` forgets who `select_unit` flagged (0x08123F60)."""
+        for member in self.members:
+            member.flags &= ~SELECTED
+
     def select(self, ident, on_map):
         """`select_unit 254 n`, `255 n` (0x0812260C): flag a member and
         return it, or None.  `on_map` is the units on the map, in the order
-        they were put there, each a Member or a (actor id, unit flags).
+        their map objects were made, each a Member or a (actor id, unit flags).
 
         With Marche on the map the clan's first record is flagged, whatever
         the rest; else the first fit unit on the map, if it is a member."""
@@ -141,6 +190,40 @@ def sprite(data, member):
             return None
         number, bank, own = job['sprite'], player_bank(data, member.job), 0
     return None if number == 0xFFFF else (number, bank, own)
+
+
+SKILL_TOP = 99                       # clan level and clan skill levels
+
+
+def reward(clan_levels, gains, level_rows):
+    """What a won mission does to the clan's level and eight skills.
+    `clan_levels` is nine [level, points], the clan's first (save 0x21B4);
+    `gains` the mission's nine exp_* (+0x2A..0x32); `level_rows(level)` the
+    eight skill levels that reaching a clan level gives (clan_levels.tsv).
+    Returns the new nine (0x08049500, 0x08046854)."""
+    out = [list(pair) for pair in clan_levels]
+    bonus = [0] * 8
+
+    def trained(pair, gain):
+        level, points = pair[0], (pair[1] + gain) & 0xFF
+        if points > 99:
+            level, points = level + 1, points % 100
+        return [level, points]
+
+    if out[0][0] < SKILL_TOP:
+        after = trained(out[0], gains[0])
+        if after[0] > out[0][0]:
+            bonus = level_rows(after[0])
+        out[0] = after
+    for i in range(8):
+        level, points = out[i + 1]
+        if level >= SKILL_TOP:
+            out[i + 1] = [level, 0]
+            continue
+        level, points = trained(out[i + 1], gains[i + 1])
+        level = (level + bonus[i]) & 0xFF
+        out[i + 1] = [SKILL_TOP, 0] if level >= SKILL_TOP else [level, points]
+    return out
 
 
 def new_game(data):

@@ -53,23 +53,46 @@ clan).
 Tried as a patch on `Stage` over all events: `bind_selected` 14 skipped -> 0,
 `camera_on nobody` 13 -> 7; `actor_to_spot nobody` stays 1.
 
+## Flags of unit +0x28 (done, 2026-12-23)
+
+Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
+
+## For stage.py (sent to the opcode worker)
+
+- `place`'s last operand is the job (when over 1), not a height; an actor of
+  128 and up that nothing bound is that temporary unit.
+- Actor 128 + n of a loaded encounter is its n-th unit flagged `0x8000`
+  (`stage.unit_job` takes the n-th of all units).
+- `_op_maptype`: `if a[0] == 1: self.clan.unselect()`.
+- `select_unit` walks the units in the order their map objects were made.
+
+## Joining, dismissing, recruits (done, 2026-12-23)
+
+- `Clan.join(special, job)` / `Clan.dismiss(member)`, `clan.IN_CLAN_FLAG`.
+- `stats.py`: `story_recruits.tsv` (job, booted), `named_recruits.tsv` (name,
+  read back), in the `stats` folder (old workspaces lack them).
+- Test: `python tests/test.py clan [--boot]`.
+- For stage.py: on an accepted `recruit n`,
+  `if self.clan.join(n, job): self.flags[clans.IN_CLAN_FLAG[n]] = 1`
+  (job: `story_recruits.tsv`, unit n).
+- Not ported: the recruit's abilities and equipment (immediates).
+
+## Clan experience and level (done, 2026-12-23)
+
+`clan.reward`, applied by `savefile.py set --done` (read, not compared with a
+battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
+(`clan_levels.tsv`) were already writable.
+
 ## Unknown
 
-- The list order `select_unit` walks is the order units were put on the map
-  (seen with script `place`; the order of deployed units in a battle is not
-  looked at). The patch above takes `actors` then `extras`, not that order.
-- Where the flag `0x400` is cleared.
-- What `0x2000` is (guest is a guess), and bit `0x0001`, set on a unit a script
-  placed.
-- Game binds 128.. to the battle units flagged `0x8000` in slot order
-  (`08124CE8`); `stage.unit_job` takes the k-th unit of the whole encounter.
-  Not checked whether a loaded scene differs.
-- Events 109 and 110: encounter 279 has no deploy tiles, so `actor_to_spot 2 1`
-  (109) places nobody; where the game takes the tile is not read.
+- Event 109's `actor_to_spot 2 1`: encounter 279's deploy pointer is 0, so the
+  game reads the tile from address 0 (BIOS, no real tile; `08124560`). Skipping
+  it is what a preview can do; not looked at in mGBA.
 - Other `camera_on nobody` left (11, 12: actor 20; 58, 67, 94: actor 22) are
   not about the clan.
-- A new game's generic names are random (`080C9E00`): `new_game` leaves them
-  empty.
+- A new game's generic names are random (`080C9E00`; `clan.draw_name` has the
+  rule): `new_game` leaves them empty, as the game's rolls before them are not
+  ported.
 
 ## No decomp C
 
@@ -77,6 +100,10 @@ Tried as a patch on `Stage` over all events: `bind_selected` 14 skipped -> 0,
 |---|---|---|---|
 | `0x0812260C` | `select_unit` handler | disassembly | mGBA, `roster --boot`, 254/255; other ids read only |
 | `0x0800977C` | New Game: clan, money, items | disassembly | mGBA: the clan in memory and in the save |
+| `081242A0` | `place` | disassembly | read |
+| `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
+| `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
+| `08049500`, `08046200` | clan experience after a mission | disassembly (`08046854` has C and agrees) | read |
 
 Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.

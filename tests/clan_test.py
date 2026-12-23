@@ -9,16 +9,20 @@ in Cyril.  Recruit pools and clan skill gifts are not booted.
 import csv
 import os
 import shutil
+import subprocess
 import sys
 
 import testlib as t
 
+from ffta.core import mgba
 from ffta.gamedata import stats
+from ffta.scene import clan as clans, preview, romdata, scriptasm
 import worldmap_data_boot as wm
 from ffta.core.build import B, RomBuilder
 
 rom = t.rom()
-TABLES = ('recruits', 'clan_levels', 'clan_gifts')
+TABLES = ('recruits', 'clan_levels', 'clan_gifts', 'story_recruits',
+          'named_recruits')
 
 
 def folder():
@@ -70,7 +74,7 @@ def static():
     change(d, 'clan_levels', 1, discount=30)
     change(d, 'clan_gifts', 0, item=1, count=5, need_magic=7)
     image = applied(d)
-    rows = {n: stats.rows(image, n) for n in TABLES}
+    rows = {n: stats.rows(image, n) for n in TABLES[:3]}
     t.check('edited cells read back',
             rows['recruits'][3]['weight'] == 24
             and rows['clan_levels'][1]['discount'] == 30
@@ -96,6 +100,73 @@ def static():
             refused('clan_gifts', 0, need_track=100))
 
 
+def code_tables():
+    """The recruits written as code: one immediate each."""
+    found = {r['id']: r for r in stats.code_rows(rom, 'story_recruits')}
+    t.check('the five story recruits and their jobs',
+            [(r['unit'], r['job']) for r in found.values()]
+            == [(10, 84), (9, 83), (4, 28), (12, 35), (94, 115)], found)
+    jobs = {r['id']: r for r in stats.rows(rom, 'jobs')}
+    other = next(i for i, r in jobs.items()
+                 if i != 28 and r['race'] == jobs[28]['race'])
+    d = folder()
+    change(d, 'story_recruits', 154, job=other)
+    change(d, 'named_recruits', 138, name_id=27)
+    image = applied(d)
+    t.check('an edited job and name read back, two bytes change',
+            stats.code_rows(image, 'story_recruits')[2]['job'] == other
+            and stats.code_rows(image, 'named_recruits')[0]['name_id'] == 27
+            and len(list(t.diff_offsets(rom, image))) == 2,
+            list(t.diff_offsets(rom, image)))
+    t.check('a job of another race is refused',
+            refused('story_recruits', 154, job=2))
+    t.check('a name past the table is refused',
+            refused('named_recruits', 138, name_id=200))
+
+
+# A alone once New Game is past (mgba.demo_keys until then), to take the offer
+def recruit_ram(path, out):
+    core = mgba.Core(mgba.CORE, path)
+    for frame in range(1, 6001):
+        if frame < 780:
+            core.keys = mgba.demo_keys(frame)
+        else:
+            core.keys = 0x3FE if frame % 40 < 3 else 0x3FF
+        core.want = False
+        core.lib.retro_run()
+    with open(out, 'wb') as f:
+        f.write(core.state()[0x21000:0x29000])
+
+
+def boot_story_recruit():
+    """Ritz offered by a scene with an edited job, and taken."""
+    d = folder()
+    change(d, 'story_recruits', 154, job=33)
+    data = romdata.RomData(rom)
+    lines = ['set_flag 1408 1', 'set_flag 2 1',
+             'set_battle %d' % preview.battle_for(data, 1), 'setmap scene',
+             'maptype 1', 'brightness 19 60 100', 'wait 60', 'recruit 4']
+    body = scriptasm.loads('\n'.join(lines + ['wait 250'] * 8), data.lens)
+    old = preview.setup, preview.script_bytes
+    preview.setup = lambda *a: []
+    preview.script_bytes = lambda *a: body
+    try:
+        image = preview.image_of(applied(d), 1)
+    finally:
+        preview.setup, preview.script_bytes = old
+    path, out = t.work('clan', 'recruit.gba'), t.work('clan', 'recruit.ram')
+    with open(path, 'wb') as f:
+        f.write(image)
+    subprocess.run([sys.executable, __file__, '--ram', path, out],
+                   check=True, cwd=t.ROOT)
+    with open(out, 'rb') as f:
+        ram = f.read()
+    joined = [(m.slot, m.special, m.job)
+              for m in clans.from_ram(data, ram).members if m.special == 4]
+    t.check('game: Ritz joins in the first free slot with the edited job',
+            joined == [(6, 4, 33)], joined)
+
+
 def boot():
     d = folder()
     change(d, 'clan_levels', None, discount=50)
@@ -115,7 +186,12 @@ def boot():
             seen['original'] != seen['discount'])
 
 
+if sys.argv[1:2] == ['--ram']:
+    recruit_ram(sys.argv[2], sys.argv[3])
+    sys.exit()
 static()
+code_tables()
 if '--boot' in sys.argv:
+    boot_story_recruit()
     boot()
 t.finish()
