@@ -50,7 +50,7 @@ Each ends in something to see or test, compared with mGBA frames.
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
 | 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `castfx.py`: 47; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `greyfx.py`: 24..28; `unitfx.py`: 29, 33, 34; `castfx.py`: 47; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
 | 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
@@ -70,7 +70,7 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 12..15, 18, 35..46, 48 and 49 (battle animations; many also darken
+- Not drawn: `clip` other than 12..15, 18, 22, 24..29, 33..49 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.

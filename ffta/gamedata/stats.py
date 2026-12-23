@@ -6,7 +6,7 @@ to a spreadsheet and back.
     python -m ffta.gamedata.stats <rom> apply DIR OUT.gba
 
 `dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv, missions.tsv,
-specials.tsv, recruits.tsv, clan_levels.tsv, clan_gifts.tsv and grants.tsv
+specials.tsv, recruits.tsv, story_recruits.tsv, named_recruits.tsv, clan_levels.tsv, clan_gifts.tsv and grants.tsv
 (which jobs learn which learn-list entry from an item's `grant`), one row per
 record.  Edit any
 cell and `apply`.  Only the bits of fields that differ from the ROM are
@@ -26,6 +26,11 @@ mission's `recruit_pool` is the id of its first row.  `weight` is a chance in
 100; the rest of the 100 is that nobody joins, so a pool's weights may not
 exceed 100, and the running totals are recomputed.  A joiner's level is the
 clan average + `level_plus_3` - 3.
+
+story_recruits.tsv and named_recruits.tsv are immediates in the recruit code:
+the job Ezel, Babus, Ritz, Shara and Cid join with (`job`, of the same race;
+their level and weight stay recruits.tsv's, row `id`) and the fixed name of
+the named generic recruits (`name_id`, a characters name; `id` is the type).
 
 abilities.tsv: an added column `copy` takes another ability's whole record
 first; cells you changed in the row are written over it.
@@ -60,6 +65,7 @@ from ffta.gamedata.missions import STRIDE as MISSION_STRIDE
 from ffta.gamedata.specials import END as SPECIAL_END, FIRST as SPECIAL_FIRST, LITERALS
 from ffta.gamedata.specials import MAX_INDEX, PORTRAIT_PALETTES, REC as SPECIAL_STRIDE
 from ffta.gamedata.specials import TABLE as SPECIAL, read_names
+from ffta.gamedata.specials import NAME_COUNT, NAMED_GENERICS, STORY_RECRUITS, movs
 from ffta.gfx.sprites import bases, sprite_sets
 from ffta.strings.text import decode, pointer_table
 
@@ -175,6 +181,70 @@ TABLES = {
                    None),
     'grants': (GRANT, GRANT_STRIDE, GRANTS, GRANT_FIELDS, None),
 }
+
+
+# recruits the game writes as code, not as records (specials.py).  table ->
+# (column, [(id, address of its 'movs r0,#value', what else the row says)])
+CODE_TABLES = {
+    'story_recruits': ('job', [(pool, job, {'unit': unit})
+                               for pool, unit, job, *_ in STORY_RECRUITS]),
+    'named_recruits': ('name_id', [(kind, at, {})
+                                   for kind, at in NAMED_GENERICS.items()]),
+}
+
+
+def code_rows(rom, table):
+    """[{id, name, [unit], column}] of a CODE_TABLES table; a place whose
+    instruction is not the one expected (a modded image) is left out."""
+    column, places = CODE_TABLES[table]
+    out, names = [], read_names(rom)
+    for ident, at, more in places:
+        value = movs(rom, at)
+        if value is None:
+            continue
+        row = {'id': ident}
+        row.update((k, movs(rom, a)) for k, a in more.items())
+        who = value
+        if table == 'story_recruits':
+            base = index.address(rom, 'specials') - B
+            who = rom[base + row['unit'] * SPECIAL_STRIDE]
+        row['name'] = names[who] if who < len(names) else ''
+        row[column] = value
+        out.append(row)
+    return out
+
+
+def _apply_code(builder, table, path):
+    """Write the changed immediates of one CODE_TABLES file."""
+    column, places = CODE_TABLES[table]
+    at_of = {ident: at for ident, at, _ in places}
+    jobs = index.address(builder.src, 'jobs') - B
+    race = lambda job: builder.src[jobs + job * JOB_STRIDE + 4]
+    total = 0
+    with open(path, encoding='utf-8-sig', newline='') as f:
+        for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
+            try:
+                at = at_of[int(row['id'])]
+                value, old = int(row[column], 0), movs(builder.src, at)
+                if old is None:
+                    raise ValueError('this image writes the recruit another '
+                                     'way')
+                if value == old:
+                    continue
+                if column == 'job' and not (0 < value < JOB_COUNT
+                                            and race(value) == race(old)):
+                    raise ValueError('job: one of 1..%d of the race of job %d'
+                                     % (JOB_COUNT - 1, old))
+                if column == 'name_id' and not 0 < value < NAME_COUNT:
+                    raise ValueError('name_id: a characters name, 1..%d'
+                                     % (NAME_COUNT - 1))
+                builder.set_u8(at, value)
+                builder.log.append(('stat', table, int(row['id']), column,
+                                    value))
+                total += 1
+            except (ValueError, KeyError, TypeError) as e:
+                raise SystemExit('%s line %d: %s' % (path, line, e))
+    return total
 
 
 def _span(bit, width):
@@ -309,6 +379,7 @@ def edit(builder, table, index, **values):
 
 def dump(rom, outdir):
     os.makedirs(outdir, exist_ok=True)
+    _dump_code(rom, outdir)
     for table, spec in TABLES.items():
         path = os.path.join(outdir, table + '.tsv')
         cols = (['id', 'name'] + ['type'] * (table == 'recruits')
@@ -336,6 +407,20 @@ def dump(rom, outdir):
         print('%-10s %4d rows, %2d editable columns -> %s'
               % (table, len(found),
                  len(spec[3]), path))
+
+
+def _dump_code(rom, outdir):
+    for table, (column, places) in CODE_TABLES.items():
+        path = os.path.join(outdir, table + '.tsv')
+        cols = (['id', 'name'] + ['unit'] * (table == 'story_recruits')
+                + [column])
+        found = code_rows(rom, table)
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            w = csv.DictWriter(f, cols, delimiter='\t', lineterminator='\n')
+            w.writeheader()
+            w.writerows(found)
+        print('%-10s %4d rows,  1 editable columns -> %s'
+              % (table, len(found), path))
 
 
 def _changed(rom, table, index, values):
@@ -601,6 +686,11 @@ def apply(builder, indir):
                 raise SystemExit('items.tsv: %s' % e)
             total += len(items)
     _balance_pools(builder, recruits)
+    for table in CODE_TABLES:
+        path = os.path.join(indir, table + '.tsv')
+        if os.path.exists(path):
+            seen += 1
+            total += _apply_code(builder, table, path)
     if new:
         if sorted(new) != list(range(SPECIAL_END, SPECIAL_END + len(new))):
             raise SystemExit('specials.tsv: new ids run from %d without a gap'
@@ -612,7 +702,8 @@ def apply(builder, indir):
         total += len(new) * len(SPECIAL_FIELDS)
     if not seen:
         raise SystemExit('no %s in %s'
-                         % (' or '.join(t + '.tsv' for t in TABLES), indir))
+                         % (' or '.join(t + '.tsv' for t in [*TABLES, *CODE_TABLES]),
+                            indir))
     return total
 
 

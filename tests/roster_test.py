@@ -17,6 +17,7 @@ from ffta import export_assets, savefile
 from ffta.battle import unitsheet
 from ffta.core import mgba
 from ffta.core.build import B, RomBuilder, allow_base
+from ffta.gamedata import names, stats
 from ffta.scene import assetdata, clan, preview, romdata, scriptasm
 
 STEPS = ('data tables', 'names', 'battle tables', 'units', 'engine data',
@@ -91,7 +92,7 @@ def dump_ram(path, out):
         f.write(core.state()[EWRAM:EWRAM + 0x8000])
 
 
-def scene(rom, data, units, ident):
+def scene(rom, data, units, ident, then=()):
     """An image whose New Game places `units` and runs `select_unit`."""
     lines = ['set_flag 1408 1', 'set_flag 2 1',
              'set_battle %d' % preview.battle_for(data, 1), 'setmap scene',
@@ -99,7 +100,7 @@ def scene(rom, data, units, ident):
     lines += ['place %d %d/5 0 0/2 0' % (u, 4 + 2 * k)
               for k, u in enumerate(units)]
     lines += ['brightness 19 60 100', 'wait 60', 'select_unit %d 3' % ident]
-    lines += ['wait 250'] * 8
+    lines += ['wait 250'] * 2 + list(then) + ['wait 250'] * 6
     body = scriptasm.loads('\n'.join(lines), data.lens)
     old = preview.setup, preview.script_bytes
     preview.setup = lambda *a: []
@@ -138,8 +139,33 @@ def main():
             t.check('select_unit %d with %s on the map: slot %s'
                     % (ident, units, slot), pick(data, units, ident) == slot)
         other = clan.new_game(data)
+        other.select(255, [(8, 0)])
+        other.unselect()
+        t.check('unselect forgets the pick', other.flagged() is None)
         t.check('an enemy is passed over',
                 other.select(255, [(9, clan.ENEMY), (8, 0)]).special == 8)
+
+        joined = other.join(4, 28)
+        t.check('a recruit takes the first empty record',
+                joined.slot == 6 and other.by_special(4) is joined)
+        t.check('dismissing empties it and names the flag',
+                other.dismiss(joined) == clan.IN_CLAN_FLAG[4]
+                and other.by_special(4) is None)
+
+        rolls = iter([7, 7, 8])
+        t.check('a name is drawn from the race\'s pool, taken ones again',
+                clan.draw_name(4, lambda: next(rolls), {317}) == 318
+                and clan.draw_name(1, lambda: 317) == 7
+                and clan.draw_name(6, lambda: 230) == 505)
+
+        start = [[1, 90], [1, 0], [99, 40]] + [[1, 0]] * 6
+        rows = {2: [3, 0, 0, 0, 0, 0, 0, 0]}
+        after = clan.reward(start, [20, 100, 50] + [5] * 6, rows.get)
+        t.check('clan experience: 100 points a level, a new clan level adds '
+                'its row, 99 is the top',
+                after[:4] == [[2, 10], [5, 0], [99, 0], [1, 5]], after)
+        t.check('a clan at level 99 keeps no points',
+                clan.reward([[99, 37]] * 9, [5] * 9, rows.get)[0] == [99, 0])
 
         # ---- write back
         sheet = os.path.join(folder, 'units', 'units.tsv')
@@ -171,6 +197,14 @@ def main():
             t.check('a save of a new game holds that clan',
                     told(saved) == told(new) and saved.name == 'Nutsy'
                     and all(m.name for m in saved.members), told(saved))
+            races = {r['id']: r['race'] for r in stats.rows(rom, 'jobs')}
+            people = names.read(rom, 'people')
+            drawn = [(m.name, m.job) for m in saved.members
+                     if m.special == clan.GENERIC]
+            t.check('game: each generic name is of its race\'s pool',
+                    drawn and all(n in [people[i] for i in
+                                        clan.name_pool(races[j])]
+                                  for n, j in drawn), drawn)
             ram = run(image_file('edited', built['table moved']))
             t.check('the game starts with the edited clan',
                     [(m.special, m.job) for m in
@@ -184,6 +218,11 @@ def main():
                            if m.flags & clan.SELECTED]
                 t.check('game: select_unit %d with %s' % (ident, units),
                         flagged == ([] if slot is None else [slot]), flagged)
+            ram = run(image_file('forget', scene(rom, base, (8,), 255,
+                                                 ['maptype 1'])))
+            flagged = [m.slot for m in clan.from_ram(data, ram).members
+                       if m.flags & clan.SELECTED]
+            t.check('game: maptype 1 forgets the pick', not flagged, flagged)
     t.finish()
 
 

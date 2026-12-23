@@ -353,7 +353,10 @@ See [battle engine](battle-engine.md).
 
 Save `0x21B4`: nine `{u8 level, u8 experience}`: the clan, then Combat, Magic,
 Smithing, Craft, Appraise, Gather, Negotiate, Track. A mission adds record
-+0x2A..+0x32 to them; 100 experience is a level, 99 the cap.
++0x2A..+0x32 to them; 100 experience is a level (one a mission), 99 the cap. A
+pair at 99 has its experience zeroed. Nothing is added until story flag `0x203`
+is set (event 18; `0x08049436`). The rule is `clan.reward` (booted: five won
+battles).
 
 **Clan level** (`0x08527E62`, 100 x 10 bytes, indexed by level):
 
@@ -494,8 +497,12 @@ Five special units are written into the code, not the table:
 | 156 | 0x0C | Shara | 0x23 Sniper | 0x25B | 0x26D | none |
 | 158 | 0x5E | Cid | 0x73 Judgemaster | 0x25C | 0x26E | 0x183 |
 
-Their abilities and equipment are immediates too. Recruitment also fails if the
-party already holds that index. Flags 0x258..0x25C are set when the unit is added
+Their abilities and equipment are immediates too; their level and weight are
+the table's (rows 150..158), their job is the code's. `stats.py` writes the job
+(`story_recruits.tsv`, booted: Ritz joins as an Archer) and the names of the
+named generics (`named_recruits.tsv`, read back). An accepted joiner takes the
+first empty of the clan's 24 records. Recruitment also fails if the party already
+holds that index. Flags 0x258..0x25C are set when the unit is added
 (`0x08080824`) and cleared when it is dismissed (`0x08086EFC`), so they read as
 "in the clan". Mission 0x17F is hidden once any of the five is set (`0x080CFEF8`).
 0x26A..0x26E are set by the join scripts above.
