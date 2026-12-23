@@ -21,10 +21,12 @@ def used(entry):
 
 # without _hashlib and _ssl Python needs no OpenSSL; its own SHA-1 is built in
 a = Analysis([os.path.join(SPECPATH, 'entry.py')], pathex=[ROOT],
-             # the spell routines are imported by name
+             # the spell routines and the scene effects are imported by name
              hiddenimports=[
-                 'ffta.gfx.spells.' + n[:-3]
-                 for n in os.listdir(os.path.join(ROOT, 'ffta', 'gfx', 'spells'))
+                 'ffta.%s.%s' % (package, n[:-3])
+                 for package in ('gfx.spells', 'scene')
+                 for n in os.listdir(os.path.join(ROOT, 'ffta',
+                                                  *package.split('.')))
                  if n.endswith('.py') and not n.startswith('__')],
              excludes=['_hashlib', '_ssl', 'ssl', 'tkinter'])
 exe = EXE(PYZ(a.pure), a.scripts, [e for e in a.binaries if used(e)],

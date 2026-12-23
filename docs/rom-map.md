@@ -26,26 +26,26 @@ Bản ghi dữ liệu giữ một chỉ mục vào bảng chuỗi. Script giữ 
 
 Đo ngày 23/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 58,8%**: 9.864.676 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 9.995.295 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
-- **Chưa biết: 5,1%**: khoảng 0,86 MB, rải thành nhiều đoạn.
+- **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
 | Đoạn chưa tính được | Byte | 0x00/0xFF | Ghi chú |
 |---|---|---|---|
 | `0x089F830E–0x08A1926C` | 135.006 | 12% | trong kho hội thoại; có thể là tin không nén mà script không đếm (chưa kiểm) |
-| `0x08506E7E–0x0851B88C` | 84.494 | 40% | sau 27 bank text; chưa rõ |
 | `0x08985078–0x089951A0` | 65.832 | 33% | giữa đồ họa đoạn mở đầu |
 | `0x0841C620–0x08422C04` | 26.084 | 42% | sau ba bộ bảng màu unit; chưa rõ |
-| `0x083AFFFD–0x083B4214` | 16.919 | 2% | chưa rõ |
-| `0x088EF09C–0x088F321E` | 16.770 | 28% | sau bản ghi khung sprite |
+| `0x0899A39C–0x0899F31C` | 20.352 | 80% | phần lớn trống |
 | `0x089F21BA–0x089F5D36` | 15.228 | 17% | trong kho hội thoại |
 | `0x0880441C–0x08807B1C` | 14.080 | 75% | trong vùng tile sprite |
-| `0x085039BE–0x08506C58` | 12.954 | 34% | sau 27 bank text; chưa rõ |
-| `0x08500234–0x085031D0` | 12.188 | 36% | sau 27 bank text; chưa rõ |
+| `0x085042C4–0x08506C58` | 10.644 | 34% | sau 27 bank text; chưa rõ |
 | `0x089F5DB0–0x089F82CA` | 9.498 | 5% | trong kho hội thoại |
-| `0x0894B126–0x0894CF34` | 7.694 | 45% | giữa phép và bảng mảnh giao diện |
-| `0x0899AD00–0x0899C91C` | 7.196 | 86% | phần lớn trống |
 | `0x08431A59–0x08433330` | 6.359 | 0% | gần như một màu tô phẳng khi vẽ thành tile; chưa rõ |
+| `0x0894B268–0x0894C6BC` | 5.204 | 47% | giữa phép và bảng mảnh giao diện |
+| `0x084F6FD8–0x084F8050` | 4.216 | 42% | chưa rõ |
+| `0x0894EFDC–0x08950000` | 4.132 | 51% | trước bảng mảnh bản đồ thế giới |
+| `0x0869A930–0x0869B89C` | 3.948 | 31% | giữa map và tile sprite |
+| `0x083A5188–0x083A6030` | 3.752 | 10% | chưa rõ |
 
 Giữa `0x08397218` và `0x08424F4C` có 30 gói nén ('A7' và kiểu nén riêng của game, 84 KB) được con trỏ trỏ tới nhưng chưa rõ chỗ nào dùng.
 
