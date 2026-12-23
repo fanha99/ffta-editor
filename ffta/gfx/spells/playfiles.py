@@ -561,9 +561,15 @@ def overlay(image, root):
     # scenes' own files
     shown = {int(r['address'], 0): int(r['value'])
              for r in files.read(os.path.join(spells, 'numbers.tsv'))}
+    declared_numbers = {num.address: num for num, _, _ in numbers.declared()}
     for row in files.read(os.path.join(data, CODE)):
-        value = abs(shown[int(row['number'], 0)])
-        put(int(row['address'], 0), bytes([value & 0xFF, int(row['opcode'])]))
+        num = declared_numbers[int(row['number'], 0)]
+        value = shown[num.address]
+        if num.code:            # data, not an instruction
+            put(int(row['address'], 0), struct.pack('<' + num.code, value))
+        else:
+            put(int(row['address'], 0),
+                bytes([abs(value) >> num.shift & 0xFF, int(row['opcode'])]))
     for row in files.read(os.path.join(root, 'scene', scene_numbers.FILE)):
         found = scene_numbers.ROM.get(row['name'])
         if found and row.get('value'):
