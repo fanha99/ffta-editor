@@ -24,7 +24,31 @@ ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
 UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
 STORY = (4, 9, 10, 12, 94)          # special units 254 passes over as well
+UNITS = 24                          # records of the clan
+# story flag set while the special unit is in the clan (0x08080824 sets it on
+# joining, 0x08086EFC clears it on dismissal); scripts test it after `recruit`
+IN_CLAN_FLAG = {10: 0x258, 9: 0x259, 4: 0x25A, 12: 0x25B, 94: 0x25C}
 ENGINE_EDITOR = ('engine', 'editor')
+NAME_DRAWS = 4                      # tries for a name no unit has
+
+
+def name_pool(race):
+    """The ids of names/people.tsv a generic unit of `race` (unit +6, job
+    +4) is named from (func_080C9E00)."""
+    if race > 5:
+        return range(500, 725)
+    return range(310, 500) if race == 4 else range(310)
+
+
+def draw_name(race, rand, taken=()):
+    """The name id the game gives a joiner: `rand()` is 0..0x7FFF, `taken`
+    the ids the clan and the battle's units have.  The fourth try stands."""
+    pool = name_pool(race)
+    for _ in range(NAME_DRAWS):
+        found = pool[rand() % len(pool)]
+        if found not in taken:
+            break
+    return found
 
 
 class Member:
@@ -57,6 +81,25 @@ class Clan:
     def flagged(self):
         """The unit actor id 255 names (func_081255C8)."""
         return next((m for m in self.members if m.flags & SELECTED), None)
+
+    def join(self, special, job, name=''):
+        """An accepted `recruit`: the unit in the first empty record, or None
+        when the 24 are taken (func_080802E4).  Set the story flag
+        IN_CLAN_FLAG[special] with it."""
+        taken = {m.slot for m in self.members}
+        slot = next((i for i in range(UNITS) if i not in taken), None)
+        if slot is None:
+            return None
+        member = Member(slot, special, job, name=name)
+        self.members.append(member)
+        self.members.sort(key=lambda m: m.slot)
+        return member
+
+    def dismiss(self, member):
+        """The clan menu's dismissal: the record is emptied.  Returns the
+        story flag to clear, or None (func_080868D4)."""
+        self.members.remove(member)
+        return IN_CLAN_FLAG.get(member.special)
 
     def unselect(self):
         """`maptype 1` forgets who `select_unit` flagged (0x08123F60)."""

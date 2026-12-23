@@ -17,6 +17,7 @@ from ffta import export_assets, savefile
 from ffta.battle import unitsheet
 from ffta.core import mgba
 from ffta.core.build import B, RomBuilder, allow_base
+from ffta.gamedata import names, stats
 from ffta.scene import assetdata, clan, preview, romdata, scriptasm
 
 STEPS = ('data tables', 'names', 'battle tables', 'units', 'engine data',
@@ -144,6 +145,19 @@ def main():
         t.check('an enemy is passed over',
                 other.select(255, [(9, clan.ENEMY), (8, 0)]).special == 8)
 
+        joined = other.join(4, 28)
+        t.check('a recruit takes the first empty record',
+                joined.slot == 6 and other.by_special(4) is joined)
+        t.check('dismissing empties it and names the flag',
+                other.dismiss(joined) == clan.IN_CLAN_FLAG[4]
+                and other.by_special(4) is None)
+
+        rolls = iter([7, 7, 8])
+        t.check('a name is drawn from the race\'s pool, taken ones again',
+                clan.draw_name(4, lambda: next(rolls), {317}) == 318
+                and clan.draw_name(1, lambda: 317) == 7
+                and clan.draw_name(6, lambda: 230) == 505)
+
         # ---- write back
         sheet = os.path.join(folder, 'units', 'units.tsv')
         b = RomBuilder(rom)
@@ -174,6 +188,14 @@ def main():
             t.check('a save of a new game holds that clan',
                     told(saved) == told(new) and saved.name == 'Nutsy'
                     and all(m.name for m in saved.members), told(saved))
+            races = {r['id']: r['race'] for r in stats.rows(rom, 'jobs')}
+            people = names.read(rom, 'people')
+            drawn = [(m.name, m.job) for m in saved.members
+                     if m.special == clan.GENERIC]
+            t.check('game: each generic name is of its race\'s pool',
+                    drawn and all(n in [people[i] for i in
+                                        clan.name_pool(races[j])]
+                                  for n, j in drawn), drawn)
             ram = run(image_file('edited', built['table moved']))
             t.check('the game starts with the edited clan',
                     [(m.special, m.job) for m in

@@ -50,7 +50,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080CEECC` | do you hold the items and clan skill level? | | read |
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
 | `080CEC78` | fee after the location discount | `08528984` | partly |
-| `08046200`, `08049500` | show and apply clan experience (save `0x21B4` level, `0x21B5` points) | mission +0x2A | partly |
+| `08046200`, `08049500`, `08046854` | show and apply clan experience: level and points byte pairs at save `0x21B4`, the clan's then the eight skills'; 100 points a level, at most 99; a new clan level adds its row's skill levels | mission +0x2A..0x32, `08527E62` | read |
 | `08047870` | gil and AP reward with their percentage bonus | mission +0x33, +0x34 | partly |
 | `08018EB4`, `080192C0`, `080194E4`, `08019574` | fill item, reward and card names into mission text | | read |
 | `08013C20` | picks the message for a mission text code | `084A002C`, `084AADFC` (mission descriptions, split at 200) | partly |
@@ -152,7 +152,7 @@ Decoded with `ffta/gamedata/specials.py`.
 | `080CB808`, `080CB868`, `080CB928` | portrait size, pixels, sprite layout | record +0xB, `083E105C`, `08417F88` | read |
 | `080CA0BC` | points a unit at its name; index 2 is the typed name | `085516D0`, save `02001F1C` | read |
 | `080CA0F8` | name pointer back to an index; scans 107 named and 725 random entries | `085516D0`, `085680DC` | read |
-| `080C9E00` | gives a random unused name | `085680DC` | read |
+| `080C9E00` | gives a random unused name of the unit's race (`clan.draw_name`; booted: pools) | `085680DC` | booted; read |
 | `080CEA80` | at a state reset, rerolls names of units whose record has name 0 | record +0 | partly |
 | `080C92F0` | unit's job field, own job redirecting to current job | unit +5, +7 | read |
 | `080C9F88` | sets up the unit's ability record, including the second command set | unit +5..+8 | partly |
@@ -192,8 +192,9 @@ Decoded with `ffta/gamedata/specials.py`.
 | `080D2380` | recruit pool from the mission's two items | `08521214` +0x0E | partly |
 | `080D2300` | recruit chance bonus from the same items | `08521214` +0x0D | partly |
 | `08122160` | scripted re-offer: maps a character index to a mission id and builds the recruit | flags, mission ids 0x179..0x190 | partly |
-| `080802E4` | accepting a new member: copies the unit into the clan, sets flag 0x258..0x25C | flags | partly |
-| `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | partly |
+| `080802E4` | accepting a new member: copies the unit into the first empty clan record (`0803600C`), sets flag 0x258..0x25C | flags | booted (story recruit); read |
+| `080868D4` | clan menu; dismissing clears the same flag and wipes the unit | flags | read |
+| `080D2F2C` | sets flag 0x5A7 while the clan has 5 units or fewer | unit +4 | read |
 | `080C8EBC` | second command-set choices; differs for enemies and indices 9, 10, 0x5E | unit +4 | partly |
 | `0812C97C` | an effect check with exceptions for indices 4 and 12 by recruit flag | flags 0x25A, 0x25B | partly |
 | `08009CE0` | sets story flags 0x256 / 0x257 when the first clan unit or index 8 is down | unit state | guessed |

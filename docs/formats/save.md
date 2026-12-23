@@ -53,7 +53,7 @@ only.
 | 0x2030 | story variables, bytes (080C95A8/C0) | read |
 | 0x2182 | u8, which kind of place the save is from | partly |
 | 0x21A0 | clan name | checked |
-| 0x21B4 | clan level, +1 points | checked (level) |
+| 0x21B4 | clan level, +1 points; then a level and points pair for each of the eight skills | checked (level) |
 | 0x21C8 | mission data used when building the list | partly |
 | 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
 | 0x2CC0 | 30 locations x 12 bytes (ffta/gamedata/worldmap.py) | not checked here |

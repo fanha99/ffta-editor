@@ -137,7 +137,7 @@ python -m ffta.sound.midisong  "path/to/rom.gba" import build/song.mid 24 build/
 python -m ffta.savefile  info "path/to/rom.sav" --rom "path/to/rom.gba"
 ```
 
-`stats.py` covers jobs, abilities, items, missions, recruit pools, clan level
+`stats.py` covers jobs, abilities, items, missions, recruit pools, the story recruits' jobs, clan level
 rewards and clan skill gifts. A row past the last one with a `copy` column adds a job,
 ability or item. `ai.py` changes when the computer picks an ability
 for one of its effects; `spells/assets.py` recolours spell animations and redraws their tiles (which animation

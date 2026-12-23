@@ -66,14 +66,26 @@ Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
 - `_op_maptype`: `if a[0] == 1: self.clan.unselect()`.
 - `select_unit` walks the units in the order their map objects were made.
 
+## Joining, dismissing, recruits (done, 2026-12-23)
+
+- `Clan.join(special, job)` / `Clan.dismiss(member)`, `clan.IN_CLAN_FLAG`.
+- `stats.py`: `story_recruits.tsv` (job, booted), `named_recruits.tsv` (name,
+  read back), in the `stats` folder (old workspaces lack them).
+- Test: `python tests/test.py clan [--boot]`.
+- For stage.py: on an accepted `recruit n`,
+  `if self.clan.join(n, job): self.flags[clans.IN_CLAN_FLAG[n]] = 1`
+  (job: `story_recruits.tsv`, unit n).
+- Not ported: the recruit's abilities and equipment (immediates).
+
 ## Unknown
 
 - Events 109 and 110: encounter 279 has no deploy tiles, so `actor_to_spot 2 1`
   (109) places nobody; where the game takes the tile is not read.
 - Other `camera_on nobody` left (11, 12: actor 20; 58, 67, 94: actor 22) are
   not about the clan.
-- A new game's generic names are random (`080C9E00`): `new_game` leaves them
-  empty.
+- A new game's generic names are random (`080C9E00`; `clan.draw_name` has the
+  rule): `new_game` leaves them empty, as the game's rolls before them are not
+  ported.
 
 ## No decomp C
 
