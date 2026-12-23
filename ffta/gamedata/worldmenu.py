@@ -31,7 +31,6 @@ FOOT_RULES = {1: 'clan_menu_flag', 2: 'link_menu_flag'}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
 PLACE_NAMES = 717                   # units.tsv id of location n's name
 NAME_BASE = 625                     # and of law n's
-NO_LIMIT = 0xFF                     # days left of a mission without a limit
 PLACE_ROWS = 4                      # rows of a place's window in view
 LAW_ROWS = 7                        # days the Law window lists
 LAW_DAYS = 20                       # days of a calendar set
@@ -379,7 +378,7 @@ def layers(world, state):
                 window.text(text, 24, row, 8 * (width - 2), colour)
                 continue
             window.text(text, 24, row, 120, colour)     # 12 tiles
-            days = (names.encode(world.texts('ui')[0]) if value == NO_LIMIT
+            days = (names.encode(world.texts('ui')[0]) if value == worldmission.NO_LIMIT
                     else number(value))
             window.write(days, 136, row, 152, colour)
             small = world.sheet_tiles('worldmap/banner_tiles')

@@ -51,6 +51,10 @@
   (`worldmission.at_place`, `state['held']`, 080D1218): mGBA every pixel but
   the scroll arrow.  The turf battle of an attacked area is not listed; the
   editor window passes no held missions.
+- The list's days, dispatch counts and the fifth clan leaving
+  (`worldmission.expire`, `dispatches`; 080CF51C, 080D1C94, 080CF690): mGBA,
+  one day, 9 entries equal.  `state['days']`, `['dispatch']`, `['returned']`;
+  nothing sets `dispatch` but a caller (accepting is not ported).
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -84,12 +88,10 @@ files.
   state (`menu['set']`).
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
-- Missions: days running out and the 64-entry list's evictions (`080CF51C`,
-  `080CEF78`), dispatches
-  and the pub's board are not ported.  `080D17C4`'s first branch
+- Missions: the 64-entry list's evictions (`080CEF78`), accepting one, the
+  dispatch report and rewards, what a lost one takes back and the pub's board are not ported.  `080D17C4`'s first branch
   (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
-  the code, not watched.  Markers leaving when all five records are full
-  (`080CF690`) are not ported.
+  the code, not watched; nor is the fifth clan leaving.
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
 - Engage! and dust are not drawn.
@@ -98,8 +100,7 @@ files.
 
 ## Next steps
 
-1. Days of the list running out, dispatch count-downs, the pub's board, the
-   Law window's card page.
+1. The pub's board, the Law window's card page.
 
 ## No decomp C
 

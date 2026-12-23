@@ -732,6 +732,14 @@ there (`080D1218`): types 4/5, then 2/3, without flag `0x400` (all 4/5
 retail missions have it), with days left (`-` for no limit).  Drawn from
 `state['held']`; mGBA: every pixel but the scroll arrow past four rows.
 
+A day walked also takes one off each entry's days (`080CF51C`): at 0 a
+waiting one (status 3) is dropped, any other waits `wait_after_loss` days or
+is dropped.  A dispatched unit's count (record bits 10..17) drops by
+`done_mode` (`080D1C94`: 1 days, 2/3 battles), and with all five clan records
+taken, the one with fewest days under `clan_leaving_days` leaves
+(`080CF690`).  One day in mGBA: days, status and counts of 9 entries as
+`worldmission.expire` and `dispatches` give them.
+
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.
 

@@ -222,6 +222,9 @@ WINDOW_RULES = [
      [(0x0803BD72, 0x22, 0), (0x0803BF34, 0x22, 0), (0x0803B168, 0x22, 0)]),
     ('days_column', 0, 17, 'its column in those windows',
      [(0x0803BD64, 0x22, 0), (0x0803BF26, 0x22, 0), (0x0803B15A, 0x22, 0)]),
+    # 080CF690: with five clans out, one with fewer days left goes
+    ('clan_leaving_days', 1, 120, 'five clans out: one under these days goes',
+     [(0x080CF76E, 0x26, 0)]),
     # the picked row: first drawn and after a move, in the loops of these menus
     ('picked_palette', 0, 15, 'BG row of the picked line of a menu',
      [(a, 0x22, 0) for a in (

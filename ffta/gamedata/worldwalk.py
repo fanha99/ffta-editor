@@ -393,10 +393,20 @@ class Walk:
             self.day = 1
             self.month = self.month + 1 if self.month <= 4 else 1
         self.turf()
-        self.state['missions'] = worldmission.board(
-            self.world, set(self.state.get('flags', ())),
-            self.state.get('variables', {}), self.month,
-            set(self.state['places']), self.state.get('missions', ()))
+        flags = set(self.state.get('flags', ()))
+        listed, days = worldmission.expire(
+            self.world, self.state.get('missions', ()),
+            self.state.get('days', {}))
+        old = {i for i, _ in listed}
+        listed = worldmission.board(
+            self.world, flags, self.state.get('variables', {}), self.month,
+            set(self.state['places']), listed)
+        for i, _ in listed:
+            if i not in old:
+                days[i] = worldmission.days_of(self.world, i)
+        self.state['missions'], self.state['days'] = listed, days
+        self.state['returned'] = worldmission.dispatches(
+            self.world, listed, self.state.setdefault('dispatch', {}), flags)
         stood = {self.party.slot} | {f.slot for f in self.markers
                                      if not f.marker['hidden']}
         for f in self.markers:              # one hidden clan is shown a day
@@ -411,6 +421,11 @@ class Walk:
                 m['days'] -= 1
             if m['days'] == 0:
                 self.markers.remove(f)
+        if len(self.markers) == 5:          # all records taken: one leaves
+            old = [f for f in self.markers if not f.marker['hidden']
+                   and f.marker['days'] < self.world.rules['clan_leaving_days']]
+            if old:
+                self.markers.remove(min(old, key=lambda f: f.marker['days']))
         self.spawn()
 
     def journey(self, goal):
