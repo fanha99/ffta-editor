@@ -383,6 +383,15 @@ What the commands do to the picture:
   from 14 frames on the unit strikes (game action 7, a sword: animation 21) and
   the particles start at the second event of those pictures; it stands at the
   picture before the first until the end (seen). The weapon is not drawn.
+- `clip` 19 (effect 381, `0x0811C860`; 20, 21 share it, test events only), on
+  the unit of the record: rays on BG2 added onto the screen (loader
+  `0x083A6C7C`, palette scripts `0x0894C7E4`, `0x0894C818`, `0x0894AC90`, blend
+  `0x0894D69C`), then the dissolve task `0x080DF31C`: a copy of the unit
+  brightened 8/16 towards white is added onto it (weights `0x0839565C`), the
+  unit is hidden, a window object cuts the copy from below and sparks rise
+  (objects `0x0839562C`, tiles `0x3ED`, `0x3E6`, palette 7). Sounds 373, 343.
+  Seen (event 69): the scripts begin 26 frames on, the copy 86, the unit is
+  hidden at 104, the clip ends at 183.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

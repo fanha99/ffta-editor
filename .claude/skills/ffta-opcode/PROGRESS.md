@@ -173,6 +173,9 @@
 - Since the box fix, scenes with boxes of several pages run longer and nearer
   the game (event 25 by 80..200 frames): `stage_test.py --boot` frame numbers
   moved. `--boot` 95 ok, `stage` 65, `review` 35 after item 22.
+23. `clip` 19: `ffta/scene/beamfx.py` (rays, then the unit dissolves). mGBA,
+    event 69: the frames looked at differ only in idle units and torches.
+    Measured: `RAYS`, `WHITEN`, `HIDE`, `LENGTH`.
 
 ## Next
 
@@ -182,8 +185,9 @@
   sprites; spell-sized ports. 1..11 run only in the test events 188..198.
 - Weapons are never drawn (the sword of `clip` 29, and probably the card of
   actor 22 in events 65, 93): the object the game adds to an attack's pose.
-- Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
-  (`0x0811C861`).
+- Then: `clip` 1..4 (`0x0811AF98`), 6..9; 20, 21 share
+  `beamfx`'s routine but have other blends and children (`0x0811C50C`,
+  `0x0811C6B0`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add

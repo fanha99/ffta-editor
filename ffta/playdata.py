@@ -18,6 +18,7 @@ from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import beamfx
 from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
@@ -152,6 +153,7 @@ def _scenes(rom):
     changefx.record(rom)
     gleamfx.record(rom)
     castfx.record(rom)
+    beamfx.record(rom)
     greyfx.record(rom)
     unitfx.record(rom)
 

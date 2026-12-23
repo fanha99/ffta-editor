@@ -27,6 +27,7 @@ from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import beamfx
 from ffta.scene import greyfx
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import portalfx
@@ -436,6 +437,7 @@ class Stage:
         self.clip_length = None         # of `clip n` computed, not CLIP's
         self.spell = None               # `clip` 29, 33, 34: (frame its
                                         # pictures begin, unit, n, frames)
+        self.beam = None                # `clip` 19: (frame of it, unit)
         self.cast = None                # `clip` 47: (frame of it, caster,
                                         # targets, pose's first event)
         self.sounds = []                # effects no instruction names
@@ -488,6 +490,8 @@ class Stage:
             self._sealing()
         if self.spell:
             self._spelling()
+        if self.beam:
+            self._beaming()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -1506,6 +1510,8 @@ class Stage:
             return self._spell(a[0])
         if a[0] in greyfx.CLIPS:
             return self._seal(a[0])
+        if a[0] in beamfx.CLIPS:
+            return self._beam()
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1629,6 +1635,26 @@ class Stage:
         self.sounds += [(begin + t, song) for t, song in effect.sounds()]
         self.spell = (begin, unit, n, len(effect.frames()), self.frame,
                       ready)
+
+    def _beam(self):
+        """Rays out of the unit the game's table names, then it dissolves."""
+        rom = beamfx.image(self.data)
+        if not rom:
+            return
+        ident = beamfx.record_of(rom)
+        unit = self.find(ident)
+        if unit is None:
+            unit = self._actor(ident)
+        self.sounds += [(self.frame + t, song) for t, song in
+                        beamfx.Beam(rom, palette=[0] * 256).sounds()]
+        self.beam, self.clip_length = (self.frame, unit), beamfx.LENGTH
+
+    def _beaming(self):
+        begin, unit = self.beam
+        if self.frame == begin + beamfx.HIDE:
+            unit.hidden = True
+        if self.frame >= begin + beamfx.LENGTH:
+            self.beam = None
 
     def _spelling(self):
         begin, unit, n, length, since, ready = self.spell

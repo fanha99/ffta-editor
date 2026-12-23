@@ -34,6 +34,7 @@ from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import beamfx
 from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
@@ -489,6 +490,46 @@ class View:
                                  + (colour >> bit & 31) * eva) >> 4) << at + 3
                         for at, bit in ((16, 0), (8, 5), (0, 10))))
 
+    def beam(self, screen, stage, cx, cy, shade):
+        """`screen` under the rays and the dissolve of `clip 19`
+        (ffta.scene.beamfx)."""
+        if not stage.beam:
+            return screen
+        begin, actor = stage.beam
+        k = stage.frame - begin
+        if not 0 <= k < beamfx.LENGTH:
+            return screen
+        if self.cast[0] != stage.beam or self.cast[1] != shade:
+            px, py = stage.spot(actor)
+            made = beamfx.Beam(beamfx.image(self.data),
+                               (px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                               (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                               self.map_colours(stage, shade))
+            self.cast = stage.beam, shade, made, made.frames()
+        made = self.cast[2]
+        eva, look = made.weight(k), self.look(stage, actor)
+        if eva and look:
+            cut = made.cut(k)
+            copy = {}
+            for image, dx, dy in self.pose(stage, actor, *look):
+                for j in range(image.height()):
+                    for i in range(image.width()):
+                        colour = image.pixel(i, j)
+                        at = made.x + dx + i, made.y + dy + j
+                        if colour >> 24 and 0 <= at[0] < WIDTH \
+                                and 0 <= at[1] < HEIGHT and at not in cut:
+                            copy[at] = colour
+            for (i, j), colour in copy.items():
+                under, rgb = screen.pixel(i, j), 0xFF000000
+                for at in (16, 8, 0):
+                    c = colour >> at + 3 & 31
+                    c += (31 - c) * beamfx.LIGHT >> 4
+                    rgb |= min(31, (under >> at + 3 & 31)
+                               + (c * eva >> 4)) << at + 3
+                screen.setPixel(i, j, rgb)
+        return self.composed(screen, made.compose(self.cast[3][k],
+                                                  pixels(screen)))
+
     def casting(self, screen, stage, cx, cy, shade):
         """`screen` under the casting effect and Stop of `clip 47`
         (ffta.scene.castfx), or the casting of `clip 24..28`."""
@@ -687,6 +728,7 @@ class View:
         painter.end()
         self.gleam(screen, stage, cx, cy)
         screen = self.casting(screen, stage, cx, cy, shade)
+        screen = self.beam(screen, stage, cx, cy, shade)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)
