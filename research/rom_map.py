@@ -316,6 +316,13 @@ def tables(rom):
             ('scene effects', 0x083A7504, 0x083A7760),
             ('scene effects', 0x088F3A38, 0x088F3D90),
             ('scene effects', 0x0894DED0, 0x0894DEE8),
+            ('scene effects', 0x083A7440, 0x083A7A34),
+            ('scene effects', 0x085087D8, 0x085088B4),
+            ('scene effects', 0x0850903C, 0x0851B88C),
+            ('scene effects', 0x088EBF6C, 0x088EC71C),
+            ('scene effects', 0x088F3D90, 0x088F6B00),
+            ('scene effects', 0x0894CF90, 0x0894DED0),
+            ('scene effects', 0x0894DEE8, 0x0894DF60),
             # docs/code-map.md, code that runs from RAM
             ('code and data copied to IWRAM', 0x08A38A2C, 0x08A3991C)):
         add(start, end, kind)
