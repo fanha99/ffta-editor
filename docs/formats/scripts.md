@@ -415,6 +415,14 @@ What the commands do to the picture:
   right and 31 above the unit; 12 later a light on BG2 there (map `0x088F4E9C`,
   script `0x0894C93C`, blend `0x0894D69C`); 130 later both units are gone. The
   task ends with the script: 278 frames.
+- `clip` 30 (`0x0811D4A0`; events 98, 215), kind 1: the second unit of the
+  record (14, 81) replaces the first. After the loader (`0x083A6DC4`, 42
+  frames) the first takes action 60 and stands at its pose's event; 20 frames
+  later (`0x0811D218`) two window discs (radius 24 and 16, closing over 28) cut
+  a white ring out of BG3 32 above the unit, with a burst (`0x083A6E24`, blend
+  `0x0894D690`); 10 after it ends, the second part of Holy's pillar
+  (`0x080E5310`), screen fixed; 20 into it the units are swapped (the game
+  drops a frame there). 280 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above

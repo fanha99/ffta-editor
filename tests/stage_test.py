@@ -592,7 +592,9 @@ def main():
                                        (207, 283, 282, 90),
                                        (207, 283, 282, 200),
                                        (208, 373, 319, 50),
-                                       (208, 373, 319, 150)):
+                                       (208, 373, 319, 150),
+                                       (98, 2628, 1927, 92),
+                                       (98, 2628, 1927, 172)):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, event, theirs + k),
                 scene_shot.our_frame(rom, event, ours + k))

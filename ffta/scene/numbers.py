@@ -25,6 +25,24 @@ MOV, CMP, ADD, SUB = 0x20, 0x28, 0x30, 0x38
 # name: (sites [(high byte, address)], added to the immediate, least, most,
 #        what)
 ROM = {
+    'ritual.above': ([(SUB, 0x0811D264)], 0, 0, 255,
+                     'clip 30: the rings are this far above the unit'),
+    'ritual.pose': ([(MOV + 1, 0x0811D26A), (MOV + 1, 0x0811D5A4)], 0, 0, 255,
+                    'clip 30: the units\' action'),
+    'ritual.wait': ([(MOV, 0x0811D288)], 0, 1, 255,
+                    'clip 30: from the pose\'s event to the rings'),
+    'ritual.outer': ([(MOV + 1, 0x0811D37E)], 0, 0, 255,
+                     'clip 30: outer radius'),
+    'ritual.inner': ([(MOV + 1, 0x0811D38C)], 0, 0, 255,
+                     'clip 30: inner radius'),
+    'ritual.shrink': ([(MOV + 3, 0x0811D382), (MOV + 3, 0x0811D390)], 0, 1,
+                      255, 'clip 30: frames the rings close'),
+    'ritual.pillar': ([(MOV, 0x0811D53C)], 0, 1, 255,
+                      'clip 30: from the rings to the pillar'),
+    'ritual.swap': ([(MOV, 0x0811D570)], 0, 1, 255,
+                    'clip 30: from the pillar to the other unit'),
+    'ritual.tail': ([(MOV, 0x0811D5CE)], 0, 1, 255,
+                    'clip 30: frames after the pillar'),
     'vanish.sfx': ([(MOV, 0x0812B884)], 0, 0, 255,
                    'sound of vanish'),
     'vanish.flips': ([(CMP, 0x0812B8F8)], 1, 2, 256,
@@ -247,6 +265,9 @@ PLAYER = {
     'swallow.lead': (22, 'clip 23: frames of the loading'),
     'arrival.lead': (15, 'clip 32: frames of the loading'),
     'rays.lead': (26, 'clip 20, 21: frames of the loading'),
+    'ritual.lead': (42, 'clip 30: frames of the loading'),
+    'ritual.teardown': (6, 'clip 30: a part\'s end to the next step'),
+    'ritual.lag': (1, 'clip 30: frames dropped as the unit changes'),
     'grimoire.lead': (34, 'clip 51: frames of the loading'),
     'grimoire.shapes': (445, 'clip 51: the frame the seal shows'),
 }
@@ -304,7 +325,10 @@ def _shipped():
         'grimoire.spark_x': 32, 'grimoire.spark_y': 24,
         'grimoire.trail_x': 40, 'grimoire.trail_y': 24,
         'grimoire.every': 8, 'grimoire.hold': 20, 'grimoire.last': 12,
-        'grimoire.fade': 11})
+        'grimoire.fade': 11,
+        'ritual.above': 32, 'ritual.pose': 60, 'ritual.wait': 20,
+        'ritual.outer': 24, 'ritual.inner': 16, 'ritual.shrink': 28,
+        'ritual.pillar': 10, 'ritual.swap': 20, 'ritual.tail': 40})
     return out
 
 

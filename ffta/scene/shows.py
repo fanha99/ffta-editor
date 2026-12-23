@@ -13,9 +13,10 @@ Spell for the unit at (x, y) of the screen, and its frames.
 from ffta.scene import arrivalfx
 from ffta.scene import grimoirefx
 from ffta.scene import raysfx
+from ffta.scene import ritualfx
 from ffta.scene import swallowfx
 
-_MODULES = (swallowfx, arrivalfx, raysfx, grimoirefx)
+_MODULES = (swallowfx, arrivalfx, raysfx, ritualfx, grimoirefx)
 CLIPS = {n: module for module in _MODULES for n in module.CLIPS}
 
 

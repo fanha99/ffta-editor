@@ -44,6 +44,7 @@ from ffta.scene import numbers
 # the effect modules that have parts
 MODULES = ('ffta.scene.usefx', 'ffta.scene.swallowfx', 'ffta.scene.arrivalfx',
            'ffta.scene.raysfx',
+           'ffta.scene.ritualfx',
            'ffta.scene.grimoirebook',
            'ffta.scene.grimoireshapes')
 

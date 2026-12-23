@@ -109,6 +109,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `0811C50C`, `080DE4B0`, `080DDA94`, `08097478` | `clip` 20: a light over a unit that takes another sprite set; a task waiting for an event of a pose, and holding it there |
 | `0811C6B0`, `0811C644`, `0801BB0C` | `clip` 21: eight objects circle out and in; `0801BB0C` moves the camera |
 | `0811DDF0`, `080D6098`, `080D4DEC`, `080DBEB4` | `clip` 23: sparks and a light by a unit, two units go; `080DBEB4` hides or shows a unit |
+| `0811D4A0`, `0811D218`, `080DAB84`, `080DAC40`, `080E5694`, `080E5310` | `clip` 30: white rings (two window discs), then Holy's pillar, one unit for another |
 | `0811DBCC`, `080D7220`, `080D7468`, `080E0608` | `clip` 32: a light comes down on BG3, bursts, two units show |
 | `0811CDCC`, `0811CD4C`, `0811EB28`, `0811EC30`, `0811CC9C`, `081477DC`, `080D9F60` | `clip` 24..28: a casting, a circle onto the recoloured map, the other side greyed |
 | `0811E618`, `0811E7E0`, `080D449C`, `0809A2D8`, `080975DC` | `clip` 40, 41: units take other sprite sets under a burst or a white flash (palette script) |
