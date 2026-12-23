@@ -30,10 +30,22 @@ def between(entries, animation):
 
 
 
-def sprite(model, base, row=6, lift=0, at=0):
-    """A map sprite (0x080D4B64)."""
-    return _part('sprite', at, model=model, base=base, row=row, lift=lift)
+def sprite(model, base, row=6, lift=0, at=0, wait=None):
+    """A map sprite (0x080D4B64).  Its map goes with its last step, later if
+    the routine waits for it before ending the blend ('blend', a frame) or
+    for the palette scripts too ('script')."""
+    return _part('sprite', at, model=model, base=base, row=row, lift=lift,
+                 wait=wait)
 
+
+def pose(entries, animation, more=0):
+    """`more` frames after the first event of a pose started as the routine
+    begins."""
+    return ('ready', entries, animation, more)
+
+def once_done(entries, animation, more=0):
+    """As `pose`, the pose started when all before it is over."""
+    return ('done', entries, animation, more)
 
 def parts_at(table, count, lift=0, at=0):
     return _part('particles', at, table=table, count=count, lift=lift)
@@ -64,7 +76,7 @@ TABLE = {
         box(0x088F5A94, hold=True), blend(0x0894DA1C), parts_at(0x0839F0C4, 1),
         script(0x0894848C, 0x50), sound(0x0839F0F4, 2)]),
     224: (0x0839F4F8, 4, [
-        sprite(0x088F162C, 0x3D6), blend(0x0894DC44),
+        sprite(0x088F162C, 0x3D6, wait='blend'), blend(0x0894DC44),
         parts_at(0x0839F528, 5), sound(0x0839F5B4, 3)]),
     250: (0x083A00B8, 6, [
         parts_at(0x083A0100, 3), sound(0x083A015C, 2),
@@ -94,6 +106,31 @@ TABLE = {
     302: (0x083A29B0, 3, [
         sprite(0x088F2BF0, 889), blend(0x0894D7E4), script(0x0894CC1C),
         parts_at(0x083A29D4, 1), sound(0x083A2A00, 2)]),
+    74: (0x0839A94C, 4, [
+        parts_at(0x0839A97C, 5), script(0x0894ABA0), sound(0x0839AA10, 2)]),
+    111: (0x0839C168, 5, [
+        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839C1A4, 1),
+        script(0x0894AAB0, 15), sound(0x0839C208),
+        parts_at(0x0839C1BC, 2, at=once_done(0x0839C200, 0x6D, 4)),
+        sound(0x0839C210, at=once_done(0x0839C200, 0x6D, 4))]),
+    132: (0x0839CCD0, 4, [
+        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839CD00, 1),
+        script(0x0894AAB0, 15), sound(0x0839CD78),
+        parts_at(0x0839CD18, 3, at=once_done(0x0839CD74, 0x6D)),
+        sound(0x0839CD80, 3, at=once_done(0x0839CD74, 0x6D))]),
+    254: (0x083A0488, 4, [
+        parts_at(0x083A04B8, 2), sound(0x083A04FC, 3),
+        sprite(0x088ED3F0, 0x3AF, at=30), blend(0x0894D6B4, at=30)]),
+    255: (0x083A054C, 5, [
+        parts_at(0x083A0588, 3), sound(0x083A05E4, 2),
+        sprite(0x088ED4A4, 0x3DD, at=20), blend(0x0894D6C4, at=20)]),
+    256: (0x083A0634, 6, [
+        parts_at(0x083A067C, 3), sound(0x083A06D8, 3),
+        box(0x088F46C0, -12, at=15), script(0x08948D00, at=15),
+        blend(0x0894D69C, at=15)]),
+    304: (0x083A2A38, 4, [
+        sprite(0x088F2DFC, 881), blend(0x0894D69C), script(0x0894CEC0),
+        script(0x08948684, 60), parts_at(0x083A2A68, 8), sound(0x083A2B50)]),
     336: (0x083A66C8, 4, [
         box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, 3),
         sound(0x083A6754)]),
@@ -112,14 +149,16 @@ class Timed(Spell):
 
     def load(self):
         self.load_sequence(self.sequence, self.entries)
-        self.given = [dict(p, at=self._between(*p['at'][1:]))
-                      if isinstance(p['at'], tuple) else p for p in self.given]
+        self.given = [dict(p, at=self._when(*p['at']))
+                      if isinstance(p['at'], tuple) and p['at'][0] != 'done'
+                      else p for p in self.given]
 
-    def _between(self, entries, animation):
+    def _when(self, kind, entries, animation, more=0):
         events, _ = self.pose(self.holds(entries), (ATTACKER[0], animation))
-        first, second = (events[_at(self.rom, '<4B', entries + 4 * i)[1]]
+        first, second = (events.get(_at(self.rom, '<4B',
+                                        entries + 4 * i)[1], 0)
                          for i in range(2))
-        return second - first
+        return second - first if kind == 'pose' else first + more
 
     def _each(self, kind):
         return [p for p in self.given if p['kind'] == kind]
@@ -156,8 +195,11 @@ class Timed(Spell):
         def after():
             return max(objects) + 1 if objects else max(ends)
 
-        later = [p for p in self.given if p['at'] == 'after']
-        now = [p for p in self.given if p['at'] != 'after']
+        def waits(p):
+            return p['at'] == 'after' or isinstance(p['at'], tuple)
+
+        later = [p for p in self.given if waits(p)]
+        now = [p for p in self.given if not waits(p)]
         pictures = [p for p in now if p['kind'] in ('box', 'sprite')]
         alpha, control, blend_end = {}, 0, 0
         for p in self._each('blend'):
@@ -182,7 +224,13 @@ class Timed(Spell):
                     for _ in range(n):
                         shown[t] = p, cell
                         t += 1
-                off = t - 1             # the sprite takes its map away
+                off = t - 1
+                if p['wait'] == 'blend':
+                    off = t
+                elif p['wait'] == 'script':
+                    off = max(off, blend_end - 1, script_end)
+                for k in range(t, off + 1):
+                    shown[k] = shown[t - 1]
             else:
                 off = max(blend_end, script_end)
                 for k in range(p['at'] + 1, off + 1):
@@ -207,8 +255,12 @@ class Timed(Spell):
             elif p['kind'] == 'sound':
                 songs(p, p['at'])
         if later:
-            begin = after()
+            done = max(max(objects) + 1, max(ends), script_end)
             for p in later:
+                if p['at'] == 'after':
+                    begin = after()
+                else:           # a pose first: its event and `more`
+                    begin = done + self._when(*p['at']) + 1
                 (place if p['kind'] == 'particles' else songs)(p, begin)
         last = max(max(objects, default=0) + 1, max(lines, default=0),
                    blend_end, max(ends))
