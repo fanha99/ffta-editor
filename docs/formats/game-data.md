@@ -353,7 +353,10 @@ See [battle engine](battle-engine.md).
 
 Save `0x21B4`: nine `{u8 level, u8 experience}`: the clan, then Combat, Magic,
 Smithing, Craft, Appraise, Gather, Negotiate, Track. A mission adds record
-+0x2A..+0x32 to them; 100 experience is a level, 99 the cap.
++0x2A..+0x32 to them; 100 experience is a level (one a mission), 99 the cap. A
+pair at 99 has its experience zeroed. Nothing is added until story flag `0x203`
+is set (event 18; `0x08049436`). The rule is `clan.reward` (booted: five won
+battles).
 
 **Clan level** (`0x08527E62`, 100 x 10 bytes, indexed by level):
 

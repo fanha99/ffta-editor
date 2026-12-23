@@ -193,6 +193,7 @@ def sprite(data, member):
 
 
 SKILL_TOP = 99                       # clan level and clan skill levels
+CLAN_EXP_FLAG = 0x203                # set by event 18, tested at 0x08049436
 
 
 def reward(clan_levels, gains, level_rows):
@@ -200,7 +201,8 @@ def reward(clan_levels, gains, level_rows):
     `clan_levels` is nine [level, points], the clan's first (save 0x21B4);
     `gains` the mission's nine exp_* (+0x2A..0x32); `level_rows(level)` the
     eight skill levels that reaching a clan level gives (clan_levels.tsv).
-    Returns the new nine (0x08049500, 0x08046854)."""
+    Returns the new nine (0x08049500, 0x08046854).  The game does it only
+    while story flag CLAN_EXP_FLAG is set."""
     out = [list(pair) for pair in clan_levels]
     bonus = [0] * 8
 
@@ -215,6 +217,8 @@ def reward(clan_levels, gains, level_rows):
         if after[0] > out[0][0]:
             bonus = level_rows(after[0])
         out[0] = after
+    else:
+        out[0] = [out[0][0], 0]
     for i in range(8):
         level, points = out[i + 1]
         if level >= SKILL_TOP:
