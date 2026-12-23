@@ -29,6 +29,7 @@ from ffta.core.build import B, RomBuilder
 from ffta.core.find_callers import thumb_bl_graph
 from ffta.core.lz77 import compress, lz77
 from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.gfx.spells import numbers
 from ffta.gamedata.stats import UI_NAMES
 
 ANIMATIONS, COUNT = 0x083947D8, 341       # {u32 code, u16 work size, u16 ?}
@@ -396,6 +397,7 @@ def dump(rom, outdir):
                                        for n in used.get(i, ())}))])
     tsv('tiles.tsv', ['tiles', 'bits', 'depth', 'count', 'animations',
                       'abilities'], rows)
+    numbers.dump(rom, outdir)
     print('%d animations, %d palettes, %d tile blocks -> %s'
           % (COUNT, len(blocks), len(tiles), outdir))
 
@@ -420,10 +422,17 @@ def apply_tiles(builder, folder):
 
 
 def apply(builder, indir):
-    """Write the changed cells of DIR/palettes.tsv and the changed pictures of
-    DIR/tiles.  Returns how many colours plus pictures."""
+    """Write the changed cells of DIR/palettes.tsv, the changed pictures of
+    DIR/tiles and the changed values of DIR/numbers.tsv.  Returns how many
+    colours plus pictures plus numbers."""
     folder = os.path.join(indir, 'tiles')
     drawn = apply_tiles(builder, folder) if os.path.isdir(folder) else None
+    path = os.path.join(indir, 'numbers.tsv')
+    if os.path.exists(path):
+        changed = numbers.apply(builder, path)
+        if changed:
+            builder.log.append(('spells', path, changed))
+            drawn = (drawn or 0) + changed
     path = os.path.join(indir, 'palettes.tsv')
     if not os.path.exists(path):
         if drawn is None:
