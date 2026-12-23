@@ -252,6 +252,7 @@ def playing(rom):
     lengths.update({90: 77, 135: 126, 216: 97, 224: 145, 250: 74, 258: 102, 259: 86, 270: 54, 286: 112, 293: 111, 298: 89, 302: 59, 336: 62})
     lengths.update({74: 106, 111: 124, 132: 172, 254: 104, 255: 90, 256: 110, 304: 99})
     lengths.update({86: 63, 118: 24, 140: 85, 169: 45, 177: 64, 215: 53, 217: 75, 228: 61, 252: 172, 271: 49, 274: 38, 288: 41})
+    lengths.update({108: 49, 178: 49, 282: 49})
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

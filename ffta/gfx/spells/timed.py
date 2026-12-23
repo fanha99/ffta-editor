@@ -30,12 +30,12 @@ def between(entries, animation):
 
 
 
-def sprite(model, base, row=6, lift=0, at=0, wait=None):
+def sprite(model, base, row=6, lift=0, at=0, wait=None, dx=0):
     """A map sprite (0x080D4B64).  Its map goes with its last step, later if
     the routine waits for it before ending the blend ('blend', a frame) or
     for the palette scripts too ('script')."""
     return _part('sprite', at, model=model, base=base, row=row, lift=lift,
-                 wait=wait)
+                 wait=wait, dx=dx)
 
 
 def pose(entries, animation, more=0):
@@ -55,8 +55,9 @@ def parts_at(table, count, lift=0, at=0):
     return _part('particles', at, table=table, count=count, lift=lift)
 
 
-def script(address, delay=None, at=0):
-    return _part('script', at, address=address, delay=delay)
+def script(address, delay=None, at=0, held=True):
+    """Without `held` the picture does not wait for the script."""
+    return _part('script', at, address=address, delay=delay, held=held)
 
 
 def blend(address, at=0):
@@ -166,6 +167,18 @@ TABLE = {
         parts_at(0x083A1870, 3), sound(0x083A18D0, 3)]),
     288: (0x083A2000, 5, [
         parts_at(0x083A203C, 3), sound(0x083A20B8)]),
+    108: (0x0839BF2C, 6, [
+        box(0x088F469C, -4), script(0x0894A0FC),
+        script(0x0894AAB0, 10, held=False), blend(0x0894D69C),
+        parts_at(0x0839BF74, 3), sound(0x0839BFE0)]),
+    178: (0x0839E6D0, 3, [
+        parts_at(0x0839E6F4, 2), sound(0x0839E774),
+        parts_at(0x0839E754, 1, at=then(0)),
+        sound(0x0839E784, at=then(0))]),
+    282: (0x0839BF2C, 6, [
+        box(0x088F469C, -4), script(0x0894A0FC),
+        script(0x0894AAB0, 10, held=False), blend(0x0894D69C),
+        parts_at(0x0839BF74, 3), sound(0x0839BFE0)]),
     336: (0x083A66C8, 4, [
         box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, 3),
         sound(0x083A6754)]),
@@ -247,6 +260,8 @@ class Timed(Spell):
             found = self.scripts([(p['address'], p['delay'])])
             for t, more in found.items():
                 lines.setdefault(p['at'] + t, []).extend(more)
+            if not p['held']:
+                continue
             # a script runs to the end of its last wait
             script_end = max(script_end, p['at'] + max(found),
                              p['at'] + self._length(p['address'],
@@ -308,7 +323,7 @@ class Timed(Spell):
         maps = {}
         for t, (p, cell) in shown.items():
             entries, ax, ay = self._picture(p, cell)
-            maps[t] = entries, ((ax - self.x) & 511,
+            maps[t] = entries, ((ax - self.x - p.get('dx', 0)) & 511,
                                 (ay - self.y - p['lift']) & 511)
         return objects, lines, maps, sounds, (control, alpha), last + 1
 
