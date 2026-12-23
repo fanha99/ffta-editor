@@ -43,6 +43,22 @@ ROM = {
                     'clip 30: from the pillar to the other unit'),
     'ritual.tail': ([(MOV, 0x0811D5CE)], 0, 1, 255,
                     'clip 30: frames after the pillar'),
+    'depart.wait': ([(MOV, 0x0811D782)], 0, 1, 255,
+                    'clip 31: from the dissolve\'s start to the sparks'),
+    'depart.white': ([(MOV + 3, 0x0811D808)], 0, 0, 16,
+                     'clip 31: sixteenths the unit whitens'),
+    'depart.whiten': ([(MOV + 2, 0x0811D806)], 0, 1, 255,
+                      'clip 31: frames it whitens'),
+    'depart.up': ([(SUB + 2, 0x0811D81A)], 0, 0, 255,
+                  'clip 31: pixels it rises'),
+    'depart.rise': ([(MOV + 3, 0x0811D820)], 0, 1, 255,
+                    'clip 31: frames it rises'),
+    'depart.map_y': ([(SUB + 1, 0x0811D8F4)], 0, 0, 255,
+                     'clip 31: the light is this far above'),
+    'depart.first_y': ([(SUB + 1, 0x0811D916)], 0, 0, 255,
+                       'clip 31: and its first burst'),
+    'depart.second_y': ([(SUB + 1, 0x0811D984), (SUB + 1, 0x0811D9E2)], 0, 0,
+                        255, 'clip 31: and the others'),
     'vanish.sfx': ([(MOV, 0x0812B884)], 0, 0, 255,
                    'sound of vanish'),
     'vanish.flips': ([(CMP, 0x0812B8F8)], 1, 2, 256,
@@ -268,6 +284,18 @@ PLAYER = {
     'ritual.lead': (42, 'clip 30: frames of the loading'),
     'ritual.teardown': (6, 'clip 30: a part\'s end to the next step'),
     'ritual.lag': (1, 'clip 30: frames dropped as the unit changes'),
+    'depart.lead': (36, 'clip 31: frames of the loading'),
+    'depart.tint': ((12, 12, 20), 'clip 31: the flash: sixteenths towards a '
+                    'level, of its own, the level'),
+    'depart.copy': (4, 'clip 31: from the rays to the dissolving'),
+    'depart.light': (4, 'clip 31: from the sparks\' end to the light'),
+    'depart.turn': (2, 'clip 31: from a burst\'s end to the next'),
+    **{'depart.shadow%d' % i: (rows, 'clip 31: half widths of the shadow, '
+                               'step %d' % i)
+       for i, rows in enumerate(((2, 5, 7, 7, 7, 5, 2),
+                                 (0, 3, 5, 5, 5, 3, 0),
+                                 (0, 0, 2, 3, 2, 0, 0),
+                                 (0, 0, 0, 1, 0, 0, 0)), 1)},
     'grimoire.lead': (34, 'clip 51: frames of the loading'),
     'grimoire.shapes': (445, 'clip 51: the frame the seal shows'),
 }
@@ -328,7 +356,10 @@ def _shipped():
         'grimoire.fade': 11,
         'ritual.above': 32, 'ritual.pose': 60, 'ritual.wait': 20,
         'ritual.outer': 24, 'ritual.inner': 16, 'ritual.shrink': 28,
-        'ritual.pillar': 10, 'ritual.swap': 20, 'ritual.tail': 40})
+        'ritual.pillar': 10, 'ritual.swap': 20, 'ritual.tail': 40,
+        'depart.wait': 25, 'depart.white': 8, 'depart.whiten': 150,
+        'depart.up': 16, 'depart.rise': 150, 'depart.map_y': 24,
+        'depart.first_y': 36, 'depart.second_y': 24})
     return out
 
 

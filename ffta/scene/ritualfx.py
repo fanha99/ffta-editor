@@ -32,15 +32,6 @@ PARTS = (
 )
 
 
-def _load_tiles(spell, blocks):
-    """The loader's tiles; a 1-bit block is drawn in the colour its record
-    names."""
-    values = [value & 0xFF for _, value in spell.found['loads']]
-    parts.Played.load_tiles(spell, [
-        [p and add for p in pixels] if add and max(pixels) == 1 else pixels
-        for pixels, add in zip(blocks, values)])
-
-
 class Ring(parts.Played):
     """The first part on the unit at (x, y) of the screen: {frame of the
     clip: ...} from frame `begin` on."""
@@ -51,7 +42,7 @@ class Ring(parts.Played):
 
     def load(self):
         tiles, colours = self.loaded_data
-        _load_tiles(self, tiles)
+        parts.load_valued(self, tiles)
         self.load_colours(colours)
         self.use_cells(_BURST, self.found['pictures'])
         (base, row), = self.found['layout']
@@ -100,7 +91,7 @@ class Pillar(holy.Holy):
 
     def load(self):
         tiles, colours = self.loaded_data
-        _load_tiles(self, tiles)
+        parts.load_valued(self, tiles)
         self.load_colours(colours)
 
     def made(self, lag_at=0, lag=0):

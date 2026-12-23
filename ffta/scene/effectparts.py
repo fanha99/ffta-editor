@@ -114,6 +114,15 @@ def spell_data(data, found):
     return tiles, colours
 
 
+def load_valued(spell, blocks):
+    """Spell.load_tiles of a loader that names colours: a 1-bit block is drawn
+    in the colour its record gives."""
+    values = [value & 0xFF for _, value in spell.found['loads']]
+    Played.load_tiles(spell, [
+        [p and add for p in pixels] if add and max(pixels) == 1 else pixels
+        for pixels, add in zip(blocks, values)])
+
+
 class _Part:
     ext = 'tsv'
 

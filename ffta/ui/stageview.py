@@ -316,9 +316,11 @@ class View:
                                    stagefx.tinted(stage, actor, image)), x, y)
                       for image, x, y in pieces]
             add = self.flash(stage, actor)
+            table = self.mixed(stage, actor)
             if add:
                 table = bytes(min(31, (v >> 3) + add) << 3
                               for v in range(256))
+            if table:
                 pieces = [(stageclip.shaded(image, table), x, y)
                           for image, x, y in pieces]
             for image, x, y in pieces:
@@ -401,6 +403,24 @@ class View:
             return 0
         made = changefx.of(self.data)
         return made.added(stage.frame - stage.change[1])[0]
+
+    def mixed(self, stage, actor):
+        """The colour table an effect's file has on `actor` now, or None."""
+        if not stage.show:
+            return None
+        begin, show, units = stage.show
+        if not hasattr(show, 'tint') or not units or units[0] is not actor:
+            return None
+        mix = show.tint(stage.frame - begin)
+        if not mix:
+            return None
+        level, steps, much, own, other = mix
+        out = []
+        for v in range(256):
+            c = v >> 3
+            peak = min(31, (c * own + other * much) // 16)
+            out.append(c + int((peak - c) * level / steps) << 3)
+        return bytes(out)
 
     def bursts(self, painter, stage, cx, cy):
         """The light over the units of `clip 40` (ffta.scene.changefx)."""
@@ -537,6 +557,35 @@ class View:
                            + (c * eva >> 4)) << at + 3
             screen.setPixel(i, j, rgb)
 
+    def risen(self, screen, stage, actor, x, y, dy, light, cut, rows):
+        """The picture of `actor` at (x, y) as `clip 31` shows it: `dy` pixels
+        up, its channels `light` of the way to white, but for the pixels
+        `cut`; under it the shadow of half widths `rows`."""
+        look = self.look(stage, actor)
+        if not look:
+            return
+        shadow = rows and stage.shadow(actor)
+        if shadow:
+            image = self.shadow(look[1], rows)
+            spot = stage.spot(actor)
+            painter = QPainter(screen)
+            painter.drawImage(x + shadow[0] - spot[0] - image.width() // 2,
+                              y + shadow[1] - spot[1] - 4, image)
+            painter.end()
+        for image, dx, up in self.pose(stage, actor, *look):
+            for j in range(image.height()):
+                for i in range(image.width()):
+                    colour = image.pixel(i, j)
+                    at = x + dx + i, y + up + j - dy
+                    if colour >> 24 and 0 <= at[0] < WIDTH \
+                            and 0 <= at[1] < HEIGHT and at not in cut:
+                        rgb = 0xFF000000
+                        for shift in (16, 8, 0):
+                            c = colour >> shift + 3 & 31
+                            c += int((31 - c) * light)
+                            rgb |= (c << 3 | c >> 2) << shift
+                        screen.setPixel(*at, rgb)
+
     def show(self, screen, stage, cx, cy, shade):
         """`screen` under an effect played from its files
         (ffta.scene.shows)."""
@@ -555,6 +604,9 @@ class View:
         if k >= len(self.cast[3]):
             return screen
         made = self.cast[2]
+        risen = hasattr(made, 'risen') and made.risen(k)
+        if risen:
+            self.risen(screen, stage, units[0], made.x, made.y, *risen)
         copy = hasattr(made, 'copy') and made.copy(k)
         if copy:
             self.white_copy(screen, stage, units[0], made.x, made.y, *copy)

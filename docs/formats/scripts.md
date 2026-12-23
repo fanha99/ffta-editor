@@ -423,6 +423,15 @@ What the commands do to the picture:
   `0x0894D690`); 10 after it ends, the second part of Holy's pillar
   (`0x080E5310`), screen fixed; 20 into it the units are swapped (the game
   drops a frame there). 280 frames.
+- `clip` 31 (`0x0811DA64`; events 100, 217, 218), kind 1: the record's unit
+  (81) goes. After the loader (`0x083A6EB4`, 36 frames) rays turn on BG3 (model
+  `0x088F1B54`, 60 frames, script `0x0894C9B0`) with the map flashing and the
+  unit's flash (`0x080DBB14`); the dissolve (`0x080DFA70`, `clip 21`'s window
+  and sparks at tiles `0x372`, `0x36B`) puts the unit on BG3; 25 frames on it
+  rises 16 and whitens 8/16 over 150 among sparks (`0x083A6F2C`), its shadow
+  shrinking; then a light (map `0x088F53DC`, blend `0x0894DDBC`) 24 above it
+  and bursts (`0x083A6FD4`, `0x083A6FEC`, `0x083A7004`), the second of which
+  cuts the unit away. 495 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above
