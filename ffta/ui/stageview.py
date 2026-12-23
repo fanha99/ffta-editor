@@ -362,6 +362,16 @@ class View:
             return None
         return made, k
 
+    def opened(self, stage):
+        """Where the map shows its other colours than the rest of it on
+        this frame (ffta.scene.recolourfx), or None."""
+        if not stage.show or stage.blank:
+            return None
+        begin, show, _ = stage.show
+        if not hasattr(show, 'opened'):
+            return None
+        return show.opened(stage.frame - begin)
+
     def circle(self, stage):
         """(Portal for its colours, radius, whether they are inside) of
         `clip 24..28` on this frame, or None (ffta.scene.greyfx)."""
@@ -706,6 +716,8 @@ class View:
         data = self.data.map_data(stage.map)['palette']
         colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
         colours = (colours + [0] * 256)[:256]
+        if stage.recoloured:
+            colours = [0, *portalfx.of(self.data).colours] * 16
         if shade:
             colours = [sum((shade[(c >> at & 31) << 3] >> 3) << at
                            for at in (0, 5, 10)) for c in colours]
@@ -795,8 +807,29 @@ class View:
                 layer(painter, props)
             units(painter, False, pieces)
 
+        opened = self.opened(stage)     # `clip 6` and `7`
+        usual = ground, props
+        if stage.recoloured:
+            ground, props = self._recoloured(stage.map,
+                                             portalfx.of(self.data).colours)
         circle = self.circle(stage)     # `clip 24..28`
-        if circle:
+        if opened:
+            rows, dots = opened
+            view(painter, ground, props)
+            image = QImage(screen.size(), QImage.Format_ARGB32)
+            painter.end()
+            painter = QPainter(image)
+            backdrop(painter)
+            view(painter, *(usual if stage.recoloured else self._recoloured(
+                stage.map, portalfx.of(self.data).colours)))
+            painter.end()
+            painter = QPainter(screen)
+            for y, (left, right) in rows.items():
+                painter.drawImage(left, y, image, left, y, right - left, 1)
+            for x, y in dots:
+                if 0 <= x < WIDTH and 0 <= y < HEIGHT:
+                    painter.drawImage(x, y, image, x, y, 1, 1)
+        elif circle:
             made, radius, inside = circle
             base, other = (ground, props), self._recoloured(stage.map,
                                                             made.colours)

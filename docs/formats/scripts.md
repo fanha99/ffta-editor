@@ -432,6 +432,13 @@ What the commands do to the picture:
   shrinking; then a light (map `0x088F53DC`, blend `0x0894DDBC`) 24 above it
   and bursts (`0x083A6FD4`, `0x083A6FEC`, `0x083A7004`), the second of which
   cuts the unit away. 495 frames.
+- `clip` 6 (`0x0811B2A0`; events 26, 34, 41, 59, 69, 193): the map in the
+  colours of `clip` 12 inside a circle at (120, 80) growing to 145 over 60
+  frames, after 6 frames of loading; the map keeps them. 70 frames.
+- `clip` 7 (`0x0811B3B0`; same events): the map's own colours back. After 15
+  frames five window objects (`0x083A6A24`) wipe upwards while window 0 rises
+  to lines 128, 96, 64, 32, 0 at its frames 39..87 (tables `0x08149F88`,
+  `0x08149F8D`). 106 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above

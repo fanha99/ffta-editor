@@ -98,8 +98,8 @@ def particles(name, address, count):
          ('start', 'H')), count, 'objects: where, which pictures, from when')
 
 
-def songs(address, count):
-    return effectfiles.Table('sounds', address,
+def songs(address, count, name='sounds'):
+    return effectfiles.Table(name, address,
                              (('tick', 'H'), ('_a', 'B'), ('_b', 'B'),
                               ('song', 'H'), ('_c', 'H')), count, 'sounds')
 
