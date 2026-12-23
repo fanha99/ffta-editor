@@ -89,9 +89,10 @@ class Clip:
         self.writes.append((frame, at, bytes(data)))
         self._vram = None
 
-    def script(self, values, start):
-        """A palette script started on frame `start`."""
-        self.scripts.append((start, values))
+    def script(self, values, start, late=()):
+        """A palette script started on frame `start`; `late` the frames from
+        each of which on its colours show a frame later."""
+        self.scripts.append((start, values, late))
         self._events = None
 
     def duration(self, values):
@@ -135,13 +136,14 @@ class Clip:
         events = {}
         for frame, at, line in self.loads:
             events.setdefault(frame, []).append((at, line))
-        for start, values in sorted(self.scripts, key=lambda s: s[0]):
+        for start, values, late in sorted(self.scripts, key=lambda s: s[0]):
             colours = self._apply(list(self.start), events, start)
             tools = _Tools({})
             tools.bg_base, tools.obj_base = colours[:256], colours[256:]
             for t, changes in tools.palette_frames(values).items():
                 for first, new, _ in changes:
-                    events.setdefault(start + t, []).append((first, new))
+                    at = start + t + sum(start + t >= f for f in late)
+                    events.setdefault(at, []).append((first, new))
         return events
 
     @staticmethod

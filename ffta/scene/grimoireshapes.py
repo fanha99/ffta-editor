@@ -61,7 +61,7 @@ class Part:
         self.scales = [s for s, in found['scale']]
         self.paper_at = self.shown + 1 + len(self.scales) + n.grimoire_hold
         self.sines = clip.sines
-        clip.script(found['glow'], self.paper_at - 1)
+        clip.script(found['glow'], self.paper_at - 1, n.grimoire_late)
         self.control, self.weights = clip.weights(found['seal_blend'])
         wide, _, x, y, _, _ = found['seal_head'][0]
         (base, _), = found['seal_layout']

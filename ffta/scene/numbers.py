@@ -272,6 +272,9 @@ PLAYER = {
     'rays.lead': (26, 'clip 20, 21: frames of the loading'),
     'grimoire.lead': (34, 'clip 51: frames of the loading'),
     'grimoire.shapes': (445, 'clip 51: the frame the seal shows'),
+    'grimoire.late': ((612, 650), 'clip 51: the paper\'s colours show a '
+                      'frame later from these frames on (the game drops '
+                      'frames)'),
     'grimoire.page': (684, 'clip 51: the frame the first title shows'),
     'grimoire.scroll': (260, 'clip 51: frames a drawing crosses (the game '
                         'holds it shifted)'),
