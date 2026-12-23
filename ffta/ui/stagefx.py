@@ -12,6 +12,7 @@ Both read what the scene has run (`stage.seen`) and `stage.frame`.
 (func_0812803C) is two backgrounds, unfolded and faded over about 170 frames.
 """
 import functools
+import random
 from array import array
 
 from PySide6.QtGui import QImage
@@ -294,32 +295,96 @@ def _stone(data, image):
 
 # ---- weather, shake, see-through actors ---------------------------------------
 RAIN, SNOW = 1, 2
+DROPS = 16                      # the task's entries
+
+
+def _fall(state, kind, spawn, n, rand):
+    """One frame of the game's rain (func_080BCB2C) or snow (func_080BCC70):
+    x, y, dx, dy in 1/256 pixel."""
+    drops = state['drops']
+    for d in drops:
+        if kind == RAIN:
+            d[0] += d[2]
+            d[1] += d[3]
+            d[2] -= n.rain_slow
+            d[3] += n.rain_fall
+        else:
+            d[2] += -n.snow_swing if state['left'] else n.snow_swing
+            if state['left'] and d[2] <= -n.snow_most:
+                state['left'] = False
+            elif not state['left'] and d[2] >= n.snow_most:
+                state['left'] = True
+            d[3] += n.snow_fall
+            d[0] += d[2]
+            d[1] += d[3]
+    if kind == RAIN:
+        drops[:] = [d for d in drops
+                    if d[0] >= 0 and d[1] >> 8 <= n.rain_bottom]
+    else:
+        drops[:] = [d for d in drops
+                    if -n.snow_edge <= d[0] >> 8 <= 239 + n.snow_edge
+                    and d[1] >> 8 <= n.snow_bottom]
+    if not spawn:
+        return
+    if state['wait'] > 0:
+        state['wait'] -= 1
+        return
+    state['wait'] = n.rain_every if kind == RAIN else n.snow_every
+    if len(drops) >= DROPS:
+        return
+    # the places are the game's generator's; ours are another's
+    if kind == RAIN:
+        drops.append([rand.randrange(n.rain_across) << 8, 0,
+                      -(rand.randrange(n.rain_dx_range) + n.rain_dx),
+                      rand.randrange(n.rain_dy_range) + n.rain_dy])
+    else:
+        drops.append([rand.randrange(n.snow_across) << 8, 0,
+                      n.snow_dx - rand.randrange(n.snow_dx_range),
+                      n.snow_dy - rand.randrange(n.snow_dy_range)])
+
+
+def _sky(stage):
+    """(kind, drops) falling now; the task of 0x080BCDF8 run frame by frame
+    from the first `weather`, carried on from the last picture drawn."""
+    asked = [(frame, args[0])
+             for frame, _, args in reversed(_last(stage, 'weather'))]
+    if not asked:
+        return 0, ()
+    state = getattr(stage, 'falling', None)
+    if state is None or state['frame'] > stage.frame:
+        state = stage.falling = {
+            'frame': asked[0][0], 'kind': 0, 'drops': [], 'wait': 0,
+            'left': False, 'rand': random.Random(1)}
+    while state['frame'] < stage.frame:
+        state['frame'] += 1
+        want = next((k for f, k in reversed(asked) if f < state['frame']), 0)
+        kind = state['kind']
+        if not kind:
+            if want in (RAIN, SNOW):
+                state['kind'] = want
+            continue
+        _fall(state, kind, kind == want, stage.n, state['rand'])
+        if kind != want and not state['drops']:
+            state.update(kind=0, wait=0)
+    return state['kind'], state['drops']
 
 
 def weather(screen, stage):
-    """Rain or snow over the 240x160 picture.  What falls and where is ours:
-    only its look is the game's."""
-    found = _last(stage, 'weather')
-    if not found:
+    """Rain or snow over the 240x160 picture: an 8x8 object a drop, its
+    corner 4 pixels up and left of the drop (table 0x08394650)."""
+    kind, drops = _sky(stage)
+    if not drops:
         return screen
-    frame, _, args = found[0]
-    kind = args[0]
-    if kind not in (RAIN, SNOW):
-        return screen
-    age = stage.frame - frame
-    for i in range(stage.n.weather_drops[kind - RAIN]):
-        seed = i * 2654435761 & 0xFFFFFFFF      # spreads the drops
-        if kind == RAIN:
-            y = ((seed >> 8) + age * 5) % 180 - 10
-            x = ((seed >> 20) - age * 2) % 250 - 5
-            dots = [(x - k // 2, y + k) for k in range(8)]
-        else:
-            y = ((seed >> 8) + age // (2 + (seed & 1))) % 170 - 5
-            x = ((seed >> 20) + (age // 16 + i) % 3) % 244 - 2
-            dots = [(x, y), (x + 1, y), (x, y + 1), (x + 1, y + 1)]
-        for px, py in dots:
-            if 0 <= px < screen.width() and 0 <= py < screen.height():
-                screen.setPixel(px, py, 0xFFE8F0F8)
+    tile = stage.data.weather_tiles()[kind - RAIN]
+    colours = _colours(stage.data, 'cursor')
+    for d in drops:
+        left, top = (d[0] >> 8) - 4, (d[1] >> 8) - 4
+        for y in range(8):
+            for x in range(8):
+                if (tile[y][x] and 0 <= left + x < screen.width()
+                        and 0 <= top + y < screen.height()):
+                    screen.setPixel(left + x, top + y,
+                                    0xFF000000 | colours[tile[y][x]])
     return screen
 
 

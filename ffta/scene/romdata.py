@@ -32,6 +32,7 @@ BANNER_ICONS = (6, 15)          # the icons the mission banner shows
 # name -> address of the archive of tiles, or of the FFTA LZSS stream
 TILE_ARCHIVES = {'window': 0x083A94CC, 'pointer': 0x083A93AC}
 BANNER_TILES = 0x083C11BC
+WEATHER_TILES = 0x083BBC7C      # the screens export's menu/obj_a
 PALETTES = {
     'box': 0x0841A0C0, 'arrow': 0x08419DA0, 'cursor': 0x08419D60,
     'banner0': 0x0841A280, 'banner1': 0x0841A260, 'icon': 0x08419D60,
@@ -338,6 +339,16 @@ class RomData:
             arc = A7Archive(self.rom, TILE_ARCHIVES[name])
             return b''.join(bytes(arc.decode(i)) for i in range(arc.count))
         return self._once(('tiles', name), make)
+
+    def weather_tiles(self):
+        """The 8x8 pictures of a rain drop and a snow flake, rows of colour
+        numbers: tiles 129 and 130 of the menu's object block."""
+        def make():
+            block = decompress(self.rom, WEATHER_TILES - B)[0]
+            return [[[block[t * 32 + y * 4 + x // 2] >> (x & 1) * 4 & 15
+                      for x in range(8)] for y in range(8)]
+                    for t in (129, 130)]
+        return self._once('weather tiles', make)
 
     def palette(self, name):
         return self._words(PALETTES[name], 16)

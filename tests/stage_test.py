@@ -176,6 +176,16 @@ def number_checks(rom):
         t.check('the player reads the numbers of an exported folder',
                 (found.judge_drop, found.estimate, found.judge_sfx)
                 == (40, 7, 200))
+        # a number with no shipped value is dropped on the way in
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+        found, ours = numbers.load(files.Files(temp)), numbers.from_rom(rom)
+        missing = [name for name in numbers.ROM
+                   if getattr(found, name.replace('.', '_'), None)
+                   != getattr(ours, name.replace('.', '_'))
+                   or name not in numbers._shipped()]
+        t.check('every number of the ROM has a shipped value and is read from '
+                'a folder', not missing, missing)
 
 
 def scene(rom, *lines, **how):

@@ -29,7 +29,7 @@ from ffta.core import files
 from ffta import playdata
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
-from ffta.gfx import sprites
+from ffta.gfx import screens_assets, screens_export, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import cutscenes as cs
@@ -568,10 +568,26 @@ class AssetData:
             self._engine('tiles', name + '.png'),
             self._read_json('tiles', 'count.json')[name]))
 
+    def weather_tiles(self):
+        def make():
+            return weather_tiles(self._at('screens', 'menu', 'obj_a.png'))
+        return self._once('weather tiles', make)
+
     def palette(self, name):
         table = self._by('palettes.tsv', lambda rows: {
             r['name']: _unwords(r['colours']) for r in rows})
         return table[name]
+
+
+def weather_tiles(path):
+    """The drop's and the flake's pictures out of the screens export's
+    menu/obj_a."""
+    sheet = next(s for s in screens_assets.SHEETS if s.name == 'menu/obj_a')
+    rows = read_indexed(path)[0]
+    places = screens_export.sheet_layout(sheet, 136)[0]
+    return [[[v & 15 for v in rows[y * 8 + j][x * 8:x * 8 + 8]]
+             for j in range(8)]
+            for x, y, _ in (places[129], places[130])]
 
 
 def take_source(argv):

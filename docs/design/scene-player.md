@@ -97,7 +97,7 @@ and the differences side by side. Measured when each task was written (`animate`
 ## Unknowns
 
 - Not drawn: `clip` other than 12..15, 18..50 (battle animations; many also darken
-  or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
+  or cover the map, so frames around them differ). `weather` drops move as the game's; their places come from another random generator.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `scene/data/`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.

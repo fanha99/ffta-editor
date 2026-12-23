@@ -167,6 +167,9 @@ class WsData(assetdata.AssetData):
             if found:
                 self._cache[('card', int(found[1]))] = \
                     read_indexed(self._ws.at(name))
+        if 'screens/menu/obj_a.png' in changed:
+            self._cache['weather tiles'] = assetdata.weather_tiles(
+                self._ws.at('screens/menu/obj_a.png'))
         if 'stats' in project:
             self._load_stats(changed)
         if 'names' in project and 'names/characters.tsv' in changed:

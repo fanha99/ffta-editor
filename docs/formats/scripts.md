@@ -204,6 +204,12 @@ Poses and paths:
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
+- `weather n` (+0x1CA of `*0x020101F0`; task `0x080BCDF8`, from `0x080BD06C`):
+  1 rain (`0x080BCB2C`), 2 snow (`0x080BCC70`), 16 drops at most, x y dx dy in
+  1/256 pixel; 0 lets the live ones finish.  Rain: one each 4 frames, down and
+  left, faster downward.  Snow: one each 9 frames, swinging from side to side.
+  Each is the 8x8 object of tile 129 or 130 of the block `0x083BBC7C`
+  (`menu/obj_a`), unit palette 0.
 - `setmap` (`0x08122D20`) asks the loader and waits for it: 13..16 frames in
   mGBA, by the map (14 for 18 of 24 maps tried) and by what was on screen (map
   152: 14 in event 2, 16 in event 199). No number of the game holds it; the
