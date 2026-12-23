@@ -10,6 +10,7 @@ asks what kind the target is (0x080DD580) the answer is the captured unit's,
 yes.
 """
 from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num
 
 MAP = 0x5800
 
@@ -71,118 +72,136 @@ def sound(table, count=1, at=0):
 # animation: (loader sequence, entries, parts)
 TABLE = {
     90: (0x0839B2AC, 4, [
-        box(0x088F46F0, -4), script(0x08949F68), script(0x0894A9C8, 30),
-        blend(0x0894D69C), parts_at(0x0839B2DC, 2, -4), sound(0x0839B328)]),
+        box(0x088F46F0, Num(0x080F532A)), script(0x08949F68), script(0x0894A9C8, Num(0x080F534C)),
+        blend(0x0894D69C), parts_at(0x0839B2DC, Num(0x080F536A), Num(0x080F5364)), sound(0x0839B328, count=Num(0x080F5388))]),
     135: (0x0839CDD8, 6, [
-        box(0x088F5A80), script(0x0894ABA0, 30), blend(0x0894DA08),
-        parts_at(0x0839CE20, 2), sound(0x0839CEAC, 3),
-        parts_at(0x0839CE50, 3, at='after')]),
+        box(0x088F5A80), script(0x0894ABA0, Num(0x080FB822)), blend(0x0894DA08),
+        parts_at(0x0839CE20, Num(0x080FB804)), sound(0x0839CEAC, Num(0x080FB84E)),
+        parts_at(0x0839CE50, Num(0x080FB888), at='after')]),
     216: (0x0839F094, 4, [
-        box(0x088F5A94, hold=True), blend(0x0894DA1C), parts_at(0x0839F0C4, 1),
-        script(0x0894848C, 0x50), sound(0x0839F0F4, 2)]),
+        box(0x088F5A94, hold=True), blend(0x0894DA1C), parts_at(0x0839F0C4, Num(0x08102F18)),
+        script(0x0894848C, Num(0x08102F36)), sound(0x0839F0F4, Num(0x08102F50))]),
     224: (0x0839F4F8, 4, [
         sprite(0x088F162C, 0x3D6, wait='blend'), blend(0x0894DC44),
-        parts_at(0x0839F528, 5), sound(0x0839F5B4, 3)]),
+        parts_at(0x0839F528, Num(0x0810465C)), sound(0x0839F5B4, Num(0x0810467A))]),
     250: (0x083A00B8, 6, [
-        parts_at(0x083A0100, 3), sound(0x083A015C, 2),
-        box(0x088F4680, at=19), script(0x08948834, at=19),
-        blend(0x0894D690, at=19)]),
+        parts_at(0x083A0100, Num(0x08106006)), sound(0x083A015C, Num(0x0810603C)),
+        box(0x088F4680, at=Num(0x08106048)), script(0x08948834, at=Num(0x08106048)),
+        blend(0x0894D690, at=Num(0x08106048))]),
     258: (0x083A07FC, 5, [
-        parts_at(0x083A0838, 2), sound(0x083A087C, 3),
-        box(0x088F4680, -8, at=17), script(0x08948C7C, 3, at=17),
-        blend(0x0894D6A8, at=17)]),
+        parts_at(0x083A0838, Num(0x08106CA6)), sound(0x083A087C, Num(0x08106CDC)),
+        box(0x088F4680, Num(0x08106D16), at=Num(0x08106CE8)), script(0x08948C7C, Num(0x08106D2C), at=Num(0x08106CE8)),
+        blend(0x0894D6A8, at=Num(0x08106CE8))]),
     259: (0x083A08CC, 5, [
-        parts_at(0x083A0908, 2), sound(0x083A094C, 3),
-        box(0x088F46AC, at=20), script(0x08948CC4, 2, at=20),
-        blend(0x0894D69C, at=20)]),
+        parts_at(0x083A0908, Num(0x08106E42)), sound(0x083A094C, Num(0x08106E78)),
+        box(0x088F46AC, at=Num(0x08106E84)), script(0x08948CC4, Num(0x08106EC4), at=Num(0x08106E84)),
+        blend(0x0894D69C, at=Num(0x08106E84))]),
     270: (0x083A11E0, 2, [
-        sprite(0x088ED3F0, 943), blend(0x0894D6B4), sound(0x083A1224)]),
+        sprite(0x088ED3F0, 943), blend(0x0894D6B4), sound(0x083A1224, count=Num(0x08108F0C))]),
     286: (0x083A1EC4, 3, [
-        sprite(0x088F1D9C, 0x3CC), blend(0x0894D69C), sound(0x083A1F1C),
-        parts_at(0x083A1EE8, 1, at=between(0x083A1F14, 0x35)),
-        sound(0x083A1F24, at=between(0x083A1F14, 0x35))]),
+        sprite(0x088F1D9C, 0x3CC), blend(0x0894D69C), sound(0x083A1F1C, count=Num(0x0810B37C)),
+        parts_at(0x083A1EE8, Num(0x0810B3D2), at=between(0x083A1F14, 0x35)),
+        sound(0x083A1F24, at=between(0x083A1F14, 0x35), count=Num(0x0810B408))]),
     293: (0x083A2400, 3, [
         sprite(0x088F2BF0, 889), blend(0x0894D690), script(0x0894CC1C),
-        sound(0x083A24DC), parts_at(0x083A2424, 6, at=15),
-        sound(0x083A24E4, at=15)]),
+        sound(0x083A24DC, count=Num(0x0810C62E)), parts_at(0x083A2424, Num(0x0810C670), at=Num(0x0810C63A)),
+        sound(0x083A24E4, at=Num(0x0810C63A), count=Num(0x0810C68E))]),
     298: (0x083A275C, 4, [
-        box(0x088F58BC, -4), script(0x0894CCC0), blend(0x0894D69C),
-        parts_at(0x083A278C, 1), sound(0x083A27B8, 2)]),
+        box(0x088F58BC, Num(0x0810D642)), script(0x0894CCC0), blend(0x0894D69C),
+        parts_at(0x083A278C, Num(0x0810D670)), sound(0x083A27B8, Num(0x0810D6A6))]),
     302: (0x083A29B0, 3, [
         sprite(0x088F2BF0, 889), blend(0x0894D7E4), script(0x0894CC1C),
-        parts_at(0x083A29D4, 1), sound(0x083A2A00, 2)]),
+        parts_at(0x083A29D4, Num(0x0810E192)), sound(0x083A2A00, Num(0x0810E1B0))]),
     74: (0x0839A94C, 4, [
-        parts_at(0x0839A97C, 5), script(0x0894ABA0), sound(0x0839AA10, 2)]),
+        parts_at(0x0839A97C, Num(0x080F2F58)), script(0x0894ABA0), sound(0x0839AA10, Num(0x080F2F98))]),
     111: (0x0839C168, 5, [
-        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839C1A4, 1),
-        script(0x0894AAB0, 15), sound(0x0839C208),
-        parts_at(0x0839C1BC, 2, at=once_done(0x0839C200, 0x6D, 4)),
-        sound(0x0839C210, at=once_done(0x0839C200, 0x6D, 4))]),
+        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839C1A4, Num(0x080F8A7C)),
+        script(0x0894AAB0, Num(0x080F8A9C)), sound(0x0839C208, count=Num(0x080F8AAA)),
+        parts_at(0x0839C1BC, Num(0x080F8BB2), at=once_done(0x0839C200, 0x6D, Num(0x080F8B62))),
+        sound(0x0839C210, at=once_done(0x0839C200, 0x6D, Num(0x080F8B62)), count=Num(0x080F8BEC))]),
     132: (0x0839CCD0, 4, [
-        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839CD00, 1),
-        script(0x0894AAB0, 15), sound(0x0839CD78),
-        parts_at(0x0839CD18, 3, at=once_done(0x0839CD74, 0x6D)),
-        sound(0x0839CD80, 3, at=once_done(0x0839CD74, 0x6D))]),
+        sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C), parts_at(0x0839CD00, Num(0x080FB5B8)),
+        script(0x0894AAB0, Num(0x080FB5D6)), sound(0x0839CD78, count=Num(0x080FB5E2)),
+        parts_at(0x0839CD18, Num(0x080FB6D2), at=once_done(0x0839CD74, 0x6D)),
+        sound(0x0839CD80, Num(0x080FB708), at=once_done(0x0839CD74, 0x6D))]),
     254: (0x083A0488, 4, [
-        parts_at(0x083A04B8, 2), sound(0x083A04FC, 3),
-        sprite(0x088ED3F0, 0x3AF, at=30), blend(0x0894D6B4, at=30)]),
+        parts_at(0x083A04B8, Num(0x08106656)), sound(0x083A04FC, Num(0x0810668C)),
+        sprite(0x088ED3F0, 0x3AF, at=Num(0x08106698)), blend(0x0894D6B4, at=Num(0x08106698))]),
     255: (0x083A054C, 5, [
-        parts_at(0x083A0588, 3), sound(0x083A05E4, 2),
-        sprite(0x088ED4A4, 0x3DD, at=20), blend(0x0894D6C4, at=20)]),
+        parts_at(0x083A0588, Num(0x0810681A)), sound(0x083A05E4, Num(0x08106850)),
+        sprite(0x088ED4A4, 0x3DD, at=Num(0x0810685C)), blend(0x0894D6C4, at=Num(0x0810685C))]),
     256: (0x083A0634, 6, [
-        parts_at(0x083A067C, 3), sound(0x083A06D8, 3),
-        box(0x088F46C0, -12, at=15), script(0x08948D00, at=15),
-        blend(0x0894D69C, at=15)]),
+        parts_at(0x083A067C, Num(0x081069DE)), sound(0x083A06D8, Num(0x08106A14)),
+        box(0x088F46C0, Num(0x08106A4E), at=Num(0x08106A20)), script(0x08948D00, at=Num(0x08106A20)),
+        blend(0x0894D69C, at=Num(0x08106A20))]),
     304: (0x083A2A38, 4, [
         sprite(0x088F2DFC, 881), blend(0x0894D69C), script(0x0894CEC0),
-        script(0x08948684, 60), parts_at(0x083A2A68, 8), sound(0x083A2B50)]),
+        script(0x08948684, Num(0x0810E34A)), parts_at(0x083A2A68, Num(0x0810E35A)), sound(0x083A2B50, count=Num(0x0810E378))]),
     86: (0x0839B04C, 2, [
-        script(0x0894848C), sound(0x0839B07C),
-        parts_at(0x0839B064, 1, at=then(10)), sound(0x0839B084, at=then(10))]),
+        script(0x0894848C), sound(0x0839B07C, count=Num(0x080F4534)),
+        parts_at(0x0839B064, Num(0x080F45BE), at=then(Num(0x080F4570))), sound(0x0839B084, at=then(Num(0x080F4570)), count=Num(0x080F45DC))]),
     118: (0x0839C464, 2, [
-        parts_at(0x0839C47C, 1), sound(0x0839C4A8, 2)]),
+        parts_at(0x0839C47C, Num(0x080F948C)), sound(0x0839C4A8, Num(0x080F94AA))]),
     140: (0x0839D0B4, 3, [
-        parts_at(0x0839D0D8, 5), sound(0x0839D168)]),
+        parts_at(0x0839D0D8, Num(0x080FBFC2)), sound(0x0839D168, count=Num(0x080FC002))]),
     169: (0x0839E20C, 3, [
-        parts_at(0x0839E230, 2), sound(0x0839E274)]),
+        parts_at(0x0839E230, Num(0x080FF22C)), sound(0x0839E274, count=Num(0x080FF24A))]),
     177: (0x0839E60C, 3, [
-        parts_at(0x0839E630, 3), sound(0x0839E690), script(0x0894B1F0),
-        sprite(0x088F06B0, 0x320, at=24), blend(0x0894DAA0, at=24),
-        sound(0x0839E698, at=24)]),
+        parts_at(0x0839E630, Num(0x080FFFF0)), sound(0x0839E690, count=Num(0x08100012)), script(0x0894B1F0),
+        sprite(0x088F06B0, 0x320, at=Num(0x08100028)), blend(0x0894DAA0, at=Num(0x08100028)),
+        sound(0x0839E698, at=Num(0x08100028), count=Num(0x08100090))]),
     215: (0x0839F014, 2, [
-        parts_at(0x0839F02C, 1), script(0x08949DD8), sound(0x0839F05C)]),
+        parts_at(0x0839F02C, Num(0x08102D06)), script(0x08949DD8), sound(0x0839F05C, count=Num(0x08102D5C))]),
     217: (0x0839F11C, 2, [
-        parts_at(0x0839F134, 4), script(0x08949DD8), sound(0x0839F1A8)]),
+        parts_at(0x0839F134, Num(0x081030EE)), script(0x08949DD8), sound(0x0839F1A8, count=Num(0x08103132))]),
     228: (0x0839F7E4, 3, [
-        parts_at(0x0839F808, 5), sound(0x0839F880, 2),
-        sound(0x0839F890, at=50)]),
+        parts_at(0x0839F808, Num(0x081050E6)), sound(0x0839F880, Num(0x0810511C)),
+        sound(0x0839F890, at=Num(0x08105106), count=Num(0x08105138))]),
     252: (0x083A02C0, 6, [
-        parts_at(0x083A0308, 4), sound(0x083A0390, 2),
-        box(0x088F469C, at=20), script(0x08948C38, at=20),
-        blend(0x0894D690, at=20)]),
+        parts_at(0x083A0308, Num(0x08106372)), sound(0x083A0390, Num(0x081063CA)),
+        box(0x088F469C, at=Num(0x081063E8)), script(0x08948C38, at=Num(0x081063E8)),
+        blend(0x0894D690, at=Num(0x081063E8))]),
     271: (0x083A1254, 3, [
         sprite(0x088EF398, 0x3BF, wait='script'), blend(0x0894D90C),
-        parts_at(0x083A1278, 1), script(0x0894AB50, 9), sound(0x083A12A4)]),
+        parts_at(0x083A1278, Num(0x08109100)), script(0x0894AB50, Num(0x08109120)), sound(0x083A12A4, count=Num(0x0810912E))]),
     274: (0x083A1858, 2, [
-        parts_at(0x083A1870, 3), sound(0x083A18D0, 3)]),
+        parts_at(0x083A1870, Num(0x08109AC6)), sound(0x083A18D0, Num(0x08109B02))]),
     288: (0x083A2000, 5, [
-        parts_at(0x083A203C, 3), sound(0x083A20B8)]),
+        parts_at(0x083A203C, Num(0x0810B882)), sound(0x083A20B8, count=Num(0x0810B8AA))]),
     108: (0x0839BF2C, 6, [
-        box(0x088F469C, -4), script(0x0894A0FC),
-        script(0x0894AAB0, 10, held=False), blend(0x0894D69C),
-        parts_at(0x0839BF74, 3), sound(0x0839BFE0)]),
+        box(0x088F469C, Num(0x080F84C2)), script(0x0894A0FC),
+        script(0x0894AAB0, Num(0x080F84E2), held=False), blend(0x0894D69C),
+        parts_at(0x0839BF74, Num(0x080F84FC)), sound(0x0839BFE0, count=Num(0x080F851A))]),
     178: (0x0839E6D0, 3, [
-        parts_at(0x0839E6F4, 2), sound(0x0839E774),
-        parts_at(0x0839E754, 1, at=then(0)),
-        sound(0x0839E784, at=then(0))]),
+        parts_at(0x0839E6F4, Num(0x08100332)), sound(0x0839E774),
+        parts_at(0x0839E754, Num(0x081003FC), at=then(0)),
+        sound(0x0839E784, at=then(0), count=Num(0x08100444))]),
     282: (0x0839BF2C, 6, [
-        box(0x088F469C, -4), script(0x0894A0FC),
-        script(0x0894AAB0, 10, held=False), blend(0x0894D69C),
-        parts_at(0x0839BF74, 3), sound(0x0839BFE0)]),
+        box(0x088F469C, Num(0x080F84C2)), script(0x0894A0FC),
+        script(0x0894AAB0, Num(0x080F84E2), held=False), blend(0x0894D69C),
+        parts_at(0x0839BF74, Num(0x080F84FC)), sound(0x0839BFE0, count=Num(0x080F851A))]),
     336: (0x083A66C8, 4, [
-        box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, 3),
-        sound(0x083A6754)]),
+        box(0x088F66D4), blend(0x0894DE80), parts_at(0x083A66F8, Num(0x0811A720)),
+        sound(0x083A6754, count=Num(0x0811A756))]),
 }
+
+
+def numbers():
+    """[(Num, animation, what it is)] of TABLE."""
+    out = []
+    for animation, (_, _, parts) in TABLE.items():
+        for p in parts:
+            for key, what in (('count', 'count'), ('lift', 'lift, pixels'),
+                              ('delay', 'delay, frames'),
+                              ('at', 'starts after, frames')):
+                value = p.get(key)
+                if isinstance(value, tuple):
+                    value = next((v for v in value if isinstance(v, Num)),
+                                 None)
+                if isinstance(value, Num):
+                    out.append((value, animation,
+                                '%s %s' % (p['kind'], what)))
+    return out
 
 
 class Timed(Spell):
@@ -197,10 +216,22 @@ class Timed(Spell):
 
     def load(self):
         self.load_sequence(self.sequence, self.entries)
+        self.given = [self._numbers(p) for p in self.given]
         self.given = [dict(p, at=self._when(*p['at']))
                       if isinstance(p['at'], tuple)
                       and p['at'][0] in ('pose', 'ready')
                       else p for p in self.given]
+
+    def _numbers(self, part):
+        """The part with its numbers read from the image."""
+        def read(value):
+            if isinstance(value, Num):
+                return value(self.rom)
+            if isinstance(value, tuple):
+                return tuple(map(read, value))
+            return value
+
+        return {k: read(v) for k, v in part.items()}
 
     def _when(self, kind, entries, animation, more=0):
         events, _ = self.pose(self.holds(entries), (ATTACKER[0], animation))

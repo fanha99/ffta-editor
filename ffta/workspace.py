@@ -47,6 +47,7 @@ FORMAT = 1
 WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'scene': 'scene',
          'spells': 'spells', 'battles': 'battles', 'units': 'units/units.tsv',
+         'clan_rules': 'clan/rules.tsv',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens'}

@@ -68,12 +68,12 @@ Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
 
 ## Joining, dismissing, recruits (done, 2026-12-23)
 
-- `Clan.join(special, job)` / `Clan.dismiss(member)`, `clan.IN_CLAN_FLAG`.
+- `Clan.join(special, job)` / `Clan.dismiss(member)`, `Clan.flag_of(unit)`.
 - `stats.py`: `story_recruits.tsv` (job, booted), `named_recruits.tsv` (name,
   read back), in the `stats` folder (old workspaces lack them).
 - Test: `python tests/test.py clan [--boot]`.
 - For stage.py: on an accepted `recruit n`,
-  `if self.clan.join(n, job): self.flags[clans.IN_CLAN_FLAG[n]] = 1`
+  `if self.clan.join(n, job): self.flags[self.clan.flag_of(n)] = 1`
   (job: `story_recruits.tsv`, unit n).
 - Not ported: the recruit's abilities and equipment (immediates).
 
@@ -103,6 +103,16 @@ grants.tsv, learn.tsv), `mastered`, `usable`, `mastered_by_job`, `equip`;
 
 `save.md`; `clan.panel(record, tables, job)`. Drawing the screen is not ported.
 Not looked at: the clan grid's order, the Equip and abilities lists' routines.
+
+## Numbers in files (done, 2026-12-23)
+
+- `clan/rules.tsv` (`ffta/gamedata/clanrules.py`); `clan.numbers(data)` reads it,
+  `Tables.numbers` and `Clan.numbers` carry it. Test: `roster --boot`.
+- Left in code: encounter 28, level 50, stats 999, skill level 99, AP 100, the
+  unit ids beside the in-clan flags. New Game's gil, items and clan levels are
+  not exported (no Python uses them).
+- `savefile.train_clan` reads its flag from the ROM it already reads; switch it
+  to `clan.numbers` with the rest of that reader.
 
 ## Unknown
 

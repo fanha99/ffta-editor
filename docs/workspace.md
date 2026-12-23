@@ -34,7 +34,7 @@ are replaced by the new export.
 | `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |
 | `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one, kind `-` deletes one (not in encounter 29, the judges) | `ffta/battle/unitsheet.py` |
 | `scene/` | `numbers.tsv`: the scene player's numbers; only `rom` rows are built | [design](design/scene-player.md#numbers) |
-| `spells/` | `palettes.tsv`, `tiles/*.png` | [battle engine](formats/battle-engine.md) |
+| `spells/` | `palettes.tsv`, `tiles/*.png`, `numbers.tsv` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |
 | `sprites/NNN/sheet.png` | the whole set as one picture; keep its size and colour numbers | [tools](tools.md#sprite-sheets) |

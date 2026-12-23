@@ -11,7 +11,7 @@ from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta import playdata
 from ffta.core.arcfmt import BASE, A7Archive
 from ffta.field import mapdata, render_maps, tilesets
-from ffta.gamedata import learn, names, stats, worldmap
+from ffta.gamedata import clanrules, learn, names, stats, worldmap
 from ffta.gfx import banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
@@ -30,7 +30,7 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'dialogue', 'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music',
          'map pictures', 'sprite sheets', 'piece banks', 'item icons',
          'sound samples', 'font', 'engine data', 'editor data',
-         'play data')
+         'play data', 'clan rules')
 
 # what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
@@ -257,6 +257,7 @@ def export(rom, out, failed=None, only=None):
         'engine data': lambda: assetdata.export(rom, folder()),
         'editor data': lambda: editor_data(rom, folder()),
         'play data': lambda: playdata.export(rom, folder('engine')),
+        'clan rules': lambda: clanrules.dump(rom, sub('clan', 'rules.tsv')),
     }
     counted = {}
     for label in STEPS:

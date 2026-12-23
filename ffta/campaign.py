@@ -57,6 +57,7 @@ from ffta.battle import laws
 from ffta.field import mapdata
 from ffta.battle import newbattle
 from ffta.battle import unitsheet
+from ffta.gamedata import clanrules
 from ffta.gamedata import learn
 from ffta.gamedata import names
 from ffta.gfx import ownpal
@@ -214,6 +215,7 @@ STEPS = (
     ('worldmap', worldmap.apply_tables, 'path'),
     ('ai', ai.apply, 'path'),
     ('scene', numbers.apply, 'path'),
+    ('clan_rules', clanrules.apply, 'path'),
     ('spells', spells.apply, 'path'),
     ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),
     ('units', unitsheet.apply, 'path'),

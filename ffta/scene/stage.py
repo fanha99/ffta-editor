@@ -1758,8 +1758,8 @@ class Stage:
         """The offer is accepted (A, the first answer): unit `a[0]` joins."""
         job = clans.story_job(self.data, a[0])
         if job is not None and self.clan.join(a[0], job) \
-                and a[0] in clans.IN_CLAN_FLAG:
-            self.flags[clans.IN_CLAN_FLAG[a[0]]] = 1
+                and self.clan.flag_of(a[0]):
+            self.flags[self.clan.flag_of(a[0])] = 1
         return self._job(script, 'recruit')
 
     def _op_event(self, script, a):

@@ -140,6 +140,36 @@ def static(rom):
             return t.check('refused: ' + label, True)
         return t.check('refused: ' + label, False)
 
+    def numbered(value, address=None):
+        d = folder(rom, 'numbers', lambda rows: None)
+        path = os.path.join(d, 'numbers.tsv')
+        with open(path, encoding='utf-8') as f:
+            lines = f.read().split('\n')
+        cells = lines[1].split('\t')
+        cells[0], cells[1] = address or cells[0], value or cells[1]
+        lines[1] = '\t'.join(cells)
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(lines))
+        b = RomBuilder(rom)
+        return spells.apply(b, d), t.diff_offsets(rom, b.result()[:len(rom)])
+
+    with open(os.path.join(folder(rom, 'numbers', lambda rows: None),
+                           'numbers.tsv'), encoding='utf-8') as f:
+        first = f.read().split('\n')[1].split('\t')
+    at = int(first[0], 16) - B
+    other = str(int(first[1]) + 1 if int(first[1]) > 0 else -1 + int(first[1]))
+    n, changed = numbered(other)
+    t.check('an edited number changes its instruction and nothing else',
+            n == 1 and list(changed) == [at])
+    for label, value, address in (('a number that does not fit', '300', None),
+                                  ('an address that is no number', None,
+                                   '0x08000000')):
+        try:
+            numbered(value, address)
+            t.check('refused: ' + label, False)
+        except SystemExit:
+            t.check('refused: ' + label, True)
+
     refused('a colour that is not RRGGBB',
             lambda rows: rows[0].update(c0='red'))
     refused('an address that is no palette',

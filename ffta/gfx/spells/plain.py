@@ -9,6 +9,7 @@ event of it, then start everything at once.  The attacker and the
 target's reaction are not drawn.
 """
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at, boxed
+from ffta.gfx.spells.numbers import Num
 
 SETUP = 1                   # the frame it starts on
 
@@ -20,32 +21,44 @@ SETUP = 1                   # the frame it starts on
 # captured caster has no such animation).  172 and 79 have other objects for a target that
 # is not shown (0x080DD580); that is left out
 TABLE = {
-    79: ((0x0839AAFC, 3), (0x0839AB20, 2), (0x0839AB6C, 2),
+    79: ((0x0839AAFC, 3), (0x0839AB20, Num(0x080F34B2)), (0x0839AB6C, Num(0x080F34D0)),
          (0x0839AB64, 0x6C, True, 0), ()),
-    82: ((0x0839AD48, 4), (0x0839AD78, 3), (0x0839ADDC, 2),
+    82: ((0x0839AD48, 4), (0x0839AD78, Num(0x080F3BEC)), (0x0839ADDC, Num(0x080F3C58)),
          (0x0839ADD4, 0x28, False, 0), (0x0894AD30,)),
-    109: ((0x0839C230, 2), (0x0839C248, 3), (0x0839C2AC, 3),
+    109: ((0x0839C230, 2), (0x0839C248, Num(0x080F8D66)), (0x0839C2AC, Num(0x080F8D8E)),
           (0x0839C2A4, 0x6C, False, 3), (0x0894ABF0,)),
-    151: ((0x0839DC84, 4), (0x0839DCB4, 3), (0x0839DD18, 1),
+    151: ((0x0839DC84, 4), (0x0839DCB4, Num(0x080FE896)), (0x0839DD18, Num(0x080FE8CC)),
           (0x0839DD10, 0x34, False, 0), ()),
     172: ((0x0839E3C0, 2), (0x0839E3D8, 1), (0x0839E420, 1),
           (0x0839E41C, 0x6C, True, 32), ()),
-    176: ((0x0839E540, 3), (0x0839E564, 4), (0x0839E5DC, 1),
+    176: ((0x0839E540, 3), (0x0839E564, Num(0x080FFE02)), (0x0839E5DC, Num(0x080FFE4C)),
           (0x0839E5D8, 0x6C, True, 26), (0x0894A5F0, 0x0894AC40)),
-    180: ((0x0839E8B8, 3), (0x0839E8DC, 4), (0x0839E954, 3),
-          (0x0839E950, 0x6C, True, 20), (0x0894848C,)),
-    225: ((0x0839F5E4, 2), (0x0839F5FC, 3), (0x0839F658, 2), None, ()),
-    226: ((0x0839F690, 3), (0x0839F6B4, 2), (0x0839F6F8, 2), None, ()),
-    230: ((0x0839F8C0, 3), (0x0839F8E4, 7), (0x0839F9A0, 2), None, ()),
-    253: ((0x083A03C0, 3), (0x083A03E4, 3), (0x083A0440, 3), None, ()),
-    257: ((0x083A0720, 4), (0x083A0750, 3), (0x083A07AC, 3), None, ()),
-    261: ((0x083A0A38, 3), (0x083A0A5C, 8), (0x083A0B34, 8),
+    180: ((0x0839E8B8, 3), (0x0839E8DC, Num(0x08100904)), (0x0839E954, Num(0x08100944)),
+          (0x0839E950, 0x6C, True, Num(0x081008B4)), (0x0894848C,)),
+    225: ((0x0839F5E4, 2), (0x0839F5FC, Num(0x081047AE)), (0x0839F658, Num(0x081047E4)), None, ()),
+    226: ((0x0839F690, 3), (0x0839F6B4, Num(0x081048BE)), (0x0839F6F8, Num(0x081048F4)), None, ()),
+    230: ((0x0839F8C0, 3), (0x0839F8E4, Num(0x081052BE)), (0x0839F9A0, Num(0x081052F4)), None, ()),
+    253: ((0x083A03C0, 3), (0x083A03E4, Num(0x08106536)), (0x083A0440, Num(0x0810656C)), None, ()),
+    257: ((0x083A0720, 4), (0x083A0750, Num(0x08106B86)), (0x083A07AC, Num(0x08106BBC)), None, ()),
+    261: ((0x083A0A38, 3), (0x083A0A5C, Num(0x08107226)), (0x083A0B34, Num(0x0810725C)),
           (0x083A0B30, 0x54, False, 0, 0, 88), ()),
-    280: ((0x083A1B9C, 3), (0x083A1BC0, 4), (0x083A1C38, 2),
+    280: ((0x083A1B9C, 3), (0x083A1BC0, Num(0x0810A656)), (0x083A1C38, Num(0x0810A690)),
           (0x083A1C34, 0x5C, False, 0, 0, 93), ()),
-    285: ((0x083A1E48, 2), (0x083A1E60, 1), (0x083A1E94, 1),
+    285: ((0x083A1E48, 2), (0x083A1E60, Num(0x0810B1D2)), (0x083A1E94, Num(0x0810B208)),
           (0x083A1E8C, 0x54, False, 0, 1, 95), ()),
 }
+
+
+def numbers():
+    """[(Num, animation, what it is)] of TABLE."""
+    out = []
+    for animation, (_, table, songs, attack, _) in TABLE.items():
+        for value, what in ((table[1], 'particles count'),
+                            (songs[1], 'sound count'),
+                            (attack and attack[3], 'starts after, frames')):
+            if isinstance(value, Num):
+                out.append((value, animation, what))
+    return out
 
 
 class Plain(Spell):
@@ -57,6 +70,10 @@ class Plain(Spell):
             raise ValueError('animation %d is not of this routine' % animation)
         (self.loader, self.table, self.songs, self.attack,
          self.colours) = TABLE[animation]
+        read = lambda v: v(rom) if isinstance(v, Num) else v
+        self.table = tuple(map(read, self.table))
+        self.songs = tuple(map(read, self.songs))
+        self.attack = self.attack and tuple(map(read, self.attack))
         super().__init__(rom, x, y, palette)
 
     def load(self):

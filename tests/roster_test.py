@@ -17,12 +17,12 @@ from ffta import export_assets, savefile
 from ffta.battle import unitsheet
 from ffta.core import mgba
 from ffta.core.build import B, RomBuilder, allow_base
-from ffta.gamedata import names, stats
+from ffta.gamedata import clanrules, names, stats
 from ffta.scene import assetdata, clan, preview, romdata, scriptasm
 
 STEPS = ('data tables', 'names', 'learn lists', 'battle tables', 'units',
          'engine data',
-         'editor data')
+         'editor data', 'clan rules')
 # New Game's literal: the address of the record of encounter 28 - 27 records
 NEW_GAME_LITERAL, RECORD_1 = 0x08009858, 0x0854CD7C
 EWRAM = 0x21000                 # in an mGBA state
@@ -145,6 +145,81 @@ def partial(data, folder):
     return Partial(data, folder)
 
 
+# clan/rules.tsv edits: every kind of instruction is written
+EDITS = {'new_game_seed': 7, 'rand_increment': 12347, 'name_tries': 6,
+         'human_name_first': 5, 'human_name_count': 304,
+         'viera_name_first': 312, 'marche_combo': 12, 'twin_entry_a': 27,
+         'select_skips_1': 93, 'flag_in_clan_10': 608,
+         'flag_in_clan_9': 0x260, 'flag_no_bag': 63}
+
+
+def edit_rules(path, out, edits):
+    with open(path, encoding='utf-8', newline='') as f:
+        lines = f.read().split('\n')
+    for i, line in enumerate(lines):
+        cells = line.split('\t')
+        if cells[0] in edits:
+            cells[1] = str(edits[cells[0]])
+            lines[i] = '\t'.join(cells)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with open(out, 'w', encoding='utf-8', newline='') as f:
+        f.write('\n'.join(lines))
+
+
+def rules_checks(rom, data, temp, run_game):
+    """clan/rules.tsv: read, written back, and what the clan makes of it."""
+    sheet = os.path.join(data.folder if hasattr(data, 'folder')
+                         else os.path.join(temp, 'assets'), 'clan', 'rules.tsv')
+    b = RomBuilder(rom)
+    t.check('an unedited clan/rules.tsv changes nothing',
+            clanrules.apply(b, sheet) == 0 and b.result() == rom)
+    edited = os.path.join(temp, 'rules_ws', 'clan', 'rules.tsv')
+    edit_rules(sheet, edited, EDITS)
+    b = RomBuilder(rom)
+    clanrules.apply(b, edited)
+    image = b.result()
+    found = clanrules.read(image)
+    t.check('the edited rules read back from the image',
+            found == dict(clanrules.read(rom), **EDITS),
+            {k: v for k, v in found.items() if EDITS.get(k, v) != v})
+    ws = Partial(data, os.path.join(temp, 'rules_ws'))
+    mine, built = clan.new_game(ws), clan.new_game(romdata.RomData(image))
+
+    def whole(c):
+        return [(m.name, m.record) for m in c.members]
+
+    t.check('a workspace\'s rules give the clan the built image gives',
+            whole(mine) == whole(built)
+            and whole(mine) != whole(clan.new_game(data))
+            and mine.members[0].record['combo'] == 12
+            and mine.flag_of(10) == 608, whole(mine))
+    for name, value, why in (('flag_in_clan_10', 601, 'can make'),
+                             ('new_game_seed', 256, '0..255'),
+                             ('other_name_count', 255, 'names end past')):
+        bad = os.path.join(temp, 'bad', 'rules.tsv')
+        edit_rules(sheet, bad, {name: value})
+        try:
+            clanrules.apply(RomBuilder(rom), bad)
+            told_ = ''
+        except ValueError as e:
+            told_ = str(e)
+        t.check('refused: %s = %d' % (name, value), why in told_, told_)
+    if run_game:
+        ram = run_game(image_file('rules', image))
+        seen = clan.from_ram(data, ram)
+        t.check('game: New Game with edited rules gives the records the files '
+                'say', [m.record for m in seen.members]
+                == [m.record for m in mine.members], whole(seen))
+        # in memory a name is a pointer to its text
+        at = dict(zip(names._pointers(image, 'people'),
+                      names.read(image, 'people')))
+        drawn = [(m.name, at.get(savefile.get(ram, savefile.UNIT + m.slot
+                  * savefile.UNIT_STRIDE, 4))) for m in mine.members
+                 if m.special == clan.GENERIC]
+        t.check('game: and the generic names', drawn
+                and all(a == b for a, b in drawn), drawn)
+
+
 def main():
     rom = t.rom()
     boot = '--boot' in sys.argv
@@ -206,14 +281,15 @@ def main():
         t.check('a recruit takes the first empty record',
                 joined.slot == 6 and other.by_special(4) is joined)
         t.check('dismissing empties it and names the flag',
-                other.dismiss(joined) == clan.IN_CLAN_FLAG[4]
+                other.dismiss(joined) == 602
                 and other.by_special(4) is None)
 
         rolls = iter([7, 7, 8])
+        n = clan.numbers(data)
         t.check('a name is drawn from the race\'s pool, taken ones again',
-                clan.draw_name(4, lambda: next(rolls), {317}) == 318
-                and clan.draw_name(1, lambda: 317) == 7
-                and clan.draw_name(6, lambda: 230) == 505)
+                clan.draw_name(n, 4, lambda: next(rolls), {317}) == 318
+                and clan.draw_name(n, 1, lambda: 317) == 7
+                and clan.draw_name(n, 6, lambda: 230) == 505)
 
         start = [[1, 90], [1, 0], [99, 40]] + [[1, 0]] * 6
         rows = {2: [3, 0, 0, 0, 0, 0, 0, 0]}
@@ -253,6 +329,8 @@ def main():
         t.check('the edit reads back from the files',
                 [m.job for m in changed.members] == [2, 42, 33, 17, 20, 33, 33])
 
+        rules_checks(rom, data, temp, run if boot else None)
+
         if boot:
             save = savefile.newgame(rom, mgba.RUNNER, 3000)
             saved = clan.from_save(data, save)
@@ -269,7 +347,8 @@ def main():
                      if m.special == clan.GENERIC]
             t.check('game: each generic name is of its race\'s pool',
                     drawn and all(n in [people[i] for i in
-                                        clan.name_pool(races[j])]
+                                        clan.name_pool(clan.numbers(data),
+                                                       races[j])]
                                   for n, j in drawn), drawn)
             ram = run(image_file('edited', built['table moved']))
             seen = clan.from_ram(data, ram).members
