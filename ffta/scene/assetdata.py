@@ -272,10 +272,9 @@ class AssetData:
     def play_image(self):
         """The bytes the sound is read from (ffta.playdata); None for a folder
         exported without them."""
-        path = self._engine('play.tsv')
-        if not os.path.exists(path):
+        if not os.path.exists(self._at(playdata.INDEX)):
             return None
-        return self._once('play', lambda: playdata.image(os.path.dirname(path)))
+        return self._once('play', lambda: playdata.image(self._at(ENGINE)))
 
     def ending_card(self, number):
         """(rows of colour numbers, palette) of a staff roll page, None

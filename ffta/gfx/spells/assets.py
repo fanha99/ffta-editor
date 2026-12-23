@@ -95,11 +95,15 @@ def _palette_entry(rom, at):
 
 def read_sequences(rom):
     """{address of a palette entry: [palette blocks it loads]}."""
+    plain = getattr(rom, 'plain', rom)
     out = {}
     for at in range(DATA[0], DATA[1], 4):
-        blocks = _palette_entry(rom, at)
+        blocks = _palette_entry(plain, at)
         if blocks:
             out[at] = blocks
+    if plain is not rom:            # a recorder: what is found, not the scan
+        for at in out:
+            _palette_entry(rom, at)
     return out
 
 
@@ -211,11 +215,14 @@ def _tile_entry(rom, at):
 def read_tiles(rom):
     """{block address: {bits a pixel, 8bpp, compressed, pixels, holders,
     entries}}.  A block is {u8 bits, u8 flags (1: 8bpp, 2: LZ77), u16, data}."""
+    plain = getattr(rom, 'plain', rom)
     out = {}
     for at in range(DATA[0], DATA[1], 4):
-        found = _tile_entry(rom, at)
+        found = _tile_entry(plain, at)
         if not found:
             continue
+        if plain is not rom:
+            _tile_entry(rom, at)
         block, holder, size = found
         bits, flags = rom[block - B], rom[block - B + 1]
         t = out.setdefault(block, {
@@ -423,8 +430,9 @@ def apply_tiles(builder, folder):
 
 def apply(builder, indir):
     """Write the changed cells of DIR/palettes.tsv, the changed pictures of
-    DIR/tiles and the changed values of DIR/numbers.tsv.  Returns how many
-    colours plus pictures plus numbers."""
+    DIR/tiles, the changed values of DIR/numbers.tsv and the changed rows of
+    DIR/data.  Returns how many colours plus pictures, numbers and rows."""
+    from ffta.gfx.spells import playfiles       # it reads this module
     folder = os.path.join(indir, 'tiles')
     drawn = apply_tiles(builder, folder) if os.path.isdir(folder) else None
     path = os.path.join(indir, 'numbers.tsv')
@@ -433,6 +441,12 @@ def apply(builder, indir):
         if changed:
             builder.log.append(('spells', path, changed))
             drawn = (drawn or 0) + changed
+    path = os.path.join(indir, playfiles.DATA)
+    if os.path.isdir(path):
+        changed = playfiles.apply(builder, path)
+        if changed:
+            builder.log.append(('spells', path, changed))
+        drawn = (drawn or 0) + changed
     path = os.path.join(indir, 'palettes.tsv')
     if not os.path.exists(path):
         if drawn is None and not os.path.exists(

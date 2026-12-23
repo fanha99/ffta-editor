@@ -414,3 +414,30 @@ Cure (`cure.py`) has no burst model: a 6x6 block of tiles on BG2, object lists
 around screen point (120, 96) and then at the target, on the same entry format.
 
 Open: motion (code), new animations, more tiles per block, the other routines.
+
+## Editable spell data
+
+`ffta/gfx/spells/playfiles.py`. A byte has one source; the players' image and a
+build are made from these.
+
+| Bytes | File |
+|---|---|
+| tile block data | `spells/tiles/<block>.png`; packed as the game does: nearest longest match at least 2 back, no padding (all 359 packed blocks) |
+| palettes | `spells/palettes.tsv` |
+| numbers in instructions | `spells/numbers.tsv`, `scene/numbers.tsv` |
+| loader records | `spells/data/loader`, `palette_lists`, `palette_loads`, `tile_refs`, `tile_pointers` |
+| particle objects, cells, steps | `objects`, `resources`, `cell_words`, `pieces`, `step_words`, `steps` |
+| BG maps | `map_cells`, `screen_maps`, `screens`, `runs`, `tiles_of_runs` |
+| palette scripts, blends, sounds | `scripts`, `commands`, `blends`, `blend_steps`, `sounds` |
+| animation table, other colours | `animations`, `colour_heads`, `colours` |
+| everything else | `tables.tsv`: address, struct letters, values, reading function |
+
+A row is a record at its address; `scene/data/` has what only the scene effects
+read. `layout.tsv` holds each row's length: a build refuses a row of another
+length or address, a changed fixed column (named in the file's first line) and a
+pointer to something no pointer points at. A tile block that packs longer is
+moved. `blocks.tsv`, `code.tsv`, `from_effects.tsv` and `layout.tsv` are read
+only.
+
+Open: `tables.tsv` (per-routine tables) has no column names; an edited count
+inside it is not checked against its table; no edit of `data/` booted.

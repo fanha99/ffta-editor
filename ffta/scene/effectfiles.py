@@ -264,8 +264,10 @@ def apply(builder, folder, found=None):
 
 
 def apply_scene(builder, scene):
-    """The build's step for scene/: the numbers and the effects."""
+    """The build's step for scene/: the numbers, data/ and the effects."""
+    from ffta.gfx.spells import playfiles       # it reads this module
     numbers.apply(builder, scene)
+    playfiles.apply(builder, os.path.join(scene, playfiles.DATA))
     return apply(builder, os.path.join(scene, 'effects'))
 
 
