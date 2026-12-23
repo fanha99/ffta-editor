@@ -210,6 +210,23 @@ def main(argv):
     got = diff(rom, build(rom, d))
     t.check('a repainted digit changes its own glyph only',
             got == {at + 64}, ' '.join('%08X' % a for a in sorted(got)))
+    # the list menus: an item's text and a window title
+    d, path = fresh(work, 'table_menus', 'menus.tsv')
+    cell(path, ('foot', '0'), 'ui', lambda v: '21')
+    got = diff(rom, build(rom, d))
+    t.check('a menu item changes its own halfword only',
+            got == {w.MENUS[0][1]}, ' '.join('%08X' % a for a in sorted(got)))
+    d, path = fresh(work, 'title', 'titles/02.png')
+    rows, pal = read_indexed(path)
+    rows = [bytearray(r) for r in rows]
+    rows[0][:8] = b'\3' * 8
+    write_indexed(path, rows, pal[:16], [0])
+    image = build(rom, d)
+    was = Resource(rom, p.TITLES, 'a7').entries
+    got = Resource(image, moved(rom, image, p.TITLES), 'a7').entries
+    t.check('a repainted title reads back, the other 29 are unchanged',
+            got[2] != was[2] and got[:2] + got[3:] == was[:2] + was[3:]
+            and got[2][:4] == b'\x33' * 4)
     t.finish()
 
 

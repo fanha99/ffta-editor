@@ -293,6 +293,29 @@ the digit widths `world/digits.tsv`.  Booted with a name, month, digits, a
 palette row and a longer piece list edited: every pixel as drawn from the
 edited files.
 
+### World map menus
+
+The list windows: START opens the foot menu; its rows open the System menu and
+the Area List.  `ffta/gamedata/worldmenu.py` draws the three from the exported
+files (mGBA: every pixel).
+
+| what | where |
+|---|---|
+| foot menu items | u16[5] UI string ids at `0x081499AC`: Party, Clan (flag 0x303), Link (flag 0x559), Area List, System (`08043DF4`) |
+| System items | u16[4] at `0x081499B6` (`08043ECC`) |
+| Area List items | the placed locations in order, units strings 717+n (`0803D320`) |
+| titles | table `0x0836D6E4` {u8 tiles, first, picture, 0} a number: 3 MENU, 10 LIST; picture = entry of the `A7` block `0x083D5070`, 6 tiles (`08018524`) |
+| window | foot (11,3) 9 wide, System (11,3) 8, both 3+2n high; list (8,2) 14 wide, 3+2n up to 5 places, else 15 with 6 rows shown (tiles) |
+| frame | frame-sheet tiles 5..10 (`08016344`), BG3, palette 12; the inside is tile 1 on BG2 blended 13/8 over what lies below (`08016560`) |
+| a row | two tiles high: dot (tiles 11, 12, palette 13) and the text in the font's own levels, palette 11 picked, 12 not |
+| hand | obj_small tiles 5, 6, 7 (20, 9, 6, 5 frames) at (window x - 1, row y + 5); measured, its script not found |
+
+The Area List puts the cursor on the picked row's place (+6, +4), scrolls it
+into lines 38..124 and blinks its icon.
+
+`world/menus.tsv`, `titles.tsv` and `titles/NN.png` are written back by
+`worldmap.py apply`.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32

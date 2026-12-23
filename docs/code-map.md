@@ -289,7 +289,9 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `08031348`, `08038324`, `080314C8` | world map tiles, maps, palettes | `08951588`, `089542A0`, `08954B4C`, `08391960` | read |
 | `08035174`, `0804C044` | per frame: scroll, banner, icons; draws the 64 animated sprite entries | eight scripts | read |
 | `0804C524`, `0804C4D4`, `0804C598` | set a sprite entry (script, animation, place) | | read |
-| `0803701C`, `08036D44` | location icons; the party's and clans' figures | `08391CA4`, `08391878`, place records | read |
+| `080376AC` | next place to announce (flags 0x11): clears 0x10 | save `0x2CC0` | read |
+| `0803172C`, `08035174` | loads and runs the map view another screen shows | | partly |
+| `0803701C`, `08036D44` | location icons and their effects; the party's and clans' figures | `08391CA4`, `08391878`, place records | read |
 | `0803687C`, `080366BC` | name banner under the cursor / over the party | `083AB42C`, `08391A48` | read |
 | `08035D00`, `08035CAC`, `08035BD4` | month picture, day number, funds digits | `083ACD68`, `0839195A` | read |
 | `08036B18`, `08036CA8` | Engage! popup; dust of a place put down | `083AD154`, `083AEC28` | read |
@@ -300,6 +302,13 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `0803D320` | menu list of placed locations | `0839191C`, save `0x2CC0` | read |
 | `0803283E` (inside a task) | shows a place's description message | `0839191C` | partly |
 | `08019A50`, `08019A8C` | global message id to bank and index; show it | `0836DA1C` | read |
+| `08034E88` | per frame: runs the handler of each open window (kind per slot, `W+0x4B8`) | | read |
+| `080359E4` | opens window kind k in slot n | | read |
+| `08043468`, `0804393C` | foot menu (kind 1), System menu (kind 2) | `081499AC`, `081499B6` | read |
+| `08043DF4`, `08043ECC` | their item lists | `085567F0`, `0852A13E` | read |
+| `0803D550`, `0803D3DC` | Area List window (kind 9) | `0x2CC0` | read |
+| `08016344`, `08016560` | window frame; window inside | frame tiles | read |
+| `08018524` | a window title's tiles | `0836D6E4`, `083D5070` | read |
 | `0803CDAC` | builds a town's menu | `08391D1C`, `08391B20`/`A6C`/`B48`/`B50`/`B58` | read |
 | `0803CEF8` | list of items shown for a place, plus the Treasure Hunt line | save flags +1, `085668B0` | partly |
 

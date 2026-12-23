@@ -5,16 +5,18 @@
 
 ASSETS is an extracted folder or a workspace: screens/ (pictures, sheets and
 banks/) and world/ (tables and names).  The layout and the screen's constants
-are the game's code, ported here; routines are named beside them.  Menus and
-their windows are not drawn.  docs/formats/graphics.md ("World map screen").
+are the game's code, ported here; routines are named beside them.  The list
+menus are worldmenu.py's; the other windows are not drawn.  docs/formats/graphics.md ("World map screen").
 """
 import argparse
 import csv
 import functools
 import json
 import os
+import random
 import sys
 
+from ffta.gamedata import worldmenu
 from ffta.gamedata import worldscreen as ws
 from ffta.gfx import screens_assets as A
 from ffta.gfx.screens_export import sheet_layout
@@ -28,6 +30,11 @@ OBJ_LEVEL = 31
 EVA, EVB = 13, 8                        # island over parchment
 # OBJ tiles the code loads words into: banner, month, day
 BANNER_TILE, MONTH_TILE, DAY_TILE = 76, 94, 110
+# icon effects (0803701C): name, frames until the game drops it.  'drop' after
+# a place is put down, 'shake' a place whose treasure hunt opens ('pick': the
+# Area List's choice), 'blink' until a menu ends it; no writer of 'cycle' found
+EFFECT_FRAMES = {'drop': 71, 'shake': 31, 'pick': 121, 'blink': None,
+                 'cycle': None}
 # BG tile of the first tile of each sheet in char block 2 (08031348)
 HUD_SHEETS = (('worldmap/frame_tiles', 0), ('worldmap/banner_tiles', 82))
 FUNDS_AT, DATE_AT = (0, 17), (19, 18)   # windows, in tiles (08038324)
@@ -78,6 +85,13 @@ class World:
 
     def table(self, name):
         return _tsv(self.at('world', name + '.tsv'))
+
+    def texts(self, table):
+        """{id: text} of names/<table>.tsv."""
+        with open(self.at('names', table + '.tsv'), encoding='utf-8-sig',
+                  newline='') as f:
+            return {int(r['id']): r['text'] for r in csv.DictReader(
+                f, delimiter='\t', quoting=csv.QUOTE_NONE)}
 
     def png(self, *parts):
         """The rows of a picture, read once: a World is the files as they
@@ -164,6 +178,41 @@ class World:
         (effect 1 of 0803701C); the last of them brings it to rest."""
         return [int(v) for v in self.table('motion')[0]['y'].split()]
 
+    def icon(self, state, location, flags):
+        """0803701C: the icon animation of a place.  The walking screen
+        ('walk') has one; the map another screen shows ('view', task
+        08035174) picks by the place record's flags (2 freed) and its byte
+        +2 ('cleared' names those where it is 0)."""
+        base = self.kinds[location] - 1
+        if state.get('icons', 'walk') == 'walk' or (
+                flags & 2 and location in state.get('cleared', ())):
+            return base + 2
+        return base + (18 if flags & 2 else 10)
+
+    def effect(self, state, location, animation):
+        """(dx, dy, animation, priority) of an icon under
+        state['effect'] = (name, location, frame[, (dx, dy)])."""
+        name, target, tick, *jitter = state.get('effect') or (None, None, 0)
+        if location != target:
+            return 0, 0, animation, 2
+        if name == 'drop':            # in front of everything else
+            lines = self.drop()
+            return ((0, lines[tick], animation, 0) if tick < len(lines)
+                    else (0, 0, animation, 2))
+        if name in ('shake', 'pick'):     # rand() % 6 - 3 each way
+            if jitter:
+                dx, dy = jitter[0]
+            else:
+                rng = random.Random(tick)
+                dx, dy = rng.randrange(6) - 3, rng.randrange(6) - 3
+            return dx, dy, animation, 2
+        if name == 'blink':           # 21 frames shown, 8 not
+            return 0, 240 if tick % 29 > 20 else 0, animation, 2
+        if name == 'cycle':
+            walk = self.kinds[location] + 1
+            return 0, 0, walk + 8 * (((tick & 255) >> 3) % 3), 2
+        return 0, 0, animation, 2
+
     def step(self, sprite, animation, tick, loop=True):
         """The picture an animation shows `tick` frames after it was set."""
         steps = self.anims.get((sprite, animation))
@@ -245,17 +294,12 @@ class World:
             raw = sy - scroll
             if not -16 <= raw <= 172:
                 continue
-            # the icon of the walking screen; other modes add 8 or 16
-            animation = self.kinds[location] - 1 + 2
+            dx, dy, animation, priority = self.effect(
+                state, location, self.icon(state, location, flags))
             picture = self.step('location_icons', animation, 0, False)
-            y, priority = raw + 17, 2
-            fall, tick = state.get('drop', (None, 0))     # (location, frame)
-            if location == fall:
-                lines = self.drop()
-                if tick < len(lines):         # in front of everything else
-                    y, priority = y + lines[tick], 0
-            add(back, 'location_icons', picture, sx, y,
-                base('location_icons'), priority)
+            if dy != 240:                 # a blink's dark frames
+                add(back, 'location_icons', picture, sx + dx, raw + 17 + dy,
+                    base('location_icons'), priority)
         return front + back, banner
 
     def backgrounds(self, state):
@@ -301,6 +345,12 @@ class World:
 
     def draw(self, state):
         """The screen as 160 rows of 240 BGR555 colours."""
+        menu = None
+        if state.get('menu'):
+            # a window is up: no cursor, no banner, the buttons slid off
+            state = worldmenu.point(self, dict(state, cursor_shown=False,
+                                               buttons=(0, 0)))
+            menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
         vram = self.obj_vram(state, banner)
         obj = {}                        # (x, y): (priority, palette index)
@@ -334,6 +384,21 @@ class World:
             row = []
             for x in range(W):
                 o = obj.get((x, y))
+                if menu:
+                    front, fill, pointer = menu
+                    if (x, y) in pointer:
+                        row.append(obj_colours[pointer[x, y]])
+                        continue
+                    if (x, y) in front:
+                        row.append(bg[front[x, y]])
+                        continue
+                    if (x, y) in fill and not (o and o[0] <= 1):
+                        # see-through over what lies on top below it
+                        under_it = (obj_colours[o[1]] if o and o[0] <= 2
+                                    else bg[over[line][x]] if over[line][x]
+                                    else bg[under[line][x]])
+                        row.append(_blend(bg[fill[x, y]], under_it))
+                        continue
                 if (x, y) in panel and not (o and o[0] == 0):
                     row.append(bg[panel[x, y]])
                 elif o and o[0] <= 2:

@@ -656,6 +656,22 @@ def world_map(qt, window, ws, errors):
             (5, 1) in view.state['places'].values() and view.frames is None
             and falling != view.image,
             (view.state['places'], view.state['scroll']))
+    view.restart()
+    still = view.image
+    view.press('start')
+    opened = view.image
+    view.press('down')
+    view.press('a')                     # a new game's second row: Area List
+    listed = view.state.get('menu', {}).get('kind')
+    view.press('down')
+    view.press('a')
+    view.step(10000)
+    t.check('the menu opens, lists the places and goes to one',
+            opened != still and listed == 'list' and 'menu' not in view.state
+            and view.state['cursor'] != (view.world.slots[18][0] + 8,
+                                         view.world.slots[18][1] + 8),
+            '%s %s %s' % (listed, view.state.get('cursor'),
+                          view.status.text()))
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()

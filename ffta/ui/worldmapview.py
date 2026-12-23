@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
-from ffta.gamedata import worldview, worldwalk
+from ffta.gamedata import worldmenu, worldview, worldwalk
 
 ZOOM = 3
 NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
@@ -50,7 +50,9 @@ class WorldMapView(QWidget):
         self.ws, self.tr_ = workspace, tr
         self.world, self.state, self.frames = None, None, None
         self.walk, self.image = None, None
+        self.stay = False
         self.setWindowTitle(tr('worldview_title'))
+        self.setFocusPolicy(Qt.StrongFocus)
         column = QVBoxLayout(self)
         column.setSizeConstraint(QLayout.SetFixedSize)
         row = QHBoxLayout()
@@ -174,8 +176,73 @@ class WorldMapView(QWidget):
             self.screen_.size()))
 
     # ---- the player's hand -------------------------------------------------
+    # ---- the list menus ----------------------------------------------------
+    KEYS = {Qt.Key_Return: 'a', Qt.Key_Enter: 'a', Qt.Key_Escape: 'b',
+            Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start'}
+
+    def keyPressEvent(self, event):
+        key = self.KEYS.get(event.key())
+        if key:
+            self.press(key)
+        else:
+            super().keyPressEvent(event)
+
+    def press(self, key):
+        """A key of the pad on the map: START opens the menu, A takes the
+        row, B leaves."""
+        if self.world is None or self.frames is not None:
+            return
+        menu = self.state.get('menu')
+        try:
+            if menu is None:
+                if key == 'start':
+                    self.open_menu('foot')
+                return
+            rows = worldmenu.items(self.world, self.state)
+            if key in ('up', 'down') and rows:
+                row = menu['row'] + (1 if key == 'down' else -1)
+                self.state['menu'] = dict(menu, row=row % len(rows), tick=0)
+            elif key == 'b':
+                up = {'list': 'foot', 'system': 'foot'}.get(menu['kind'])
+                if up:
+                    self.open_menu(up)
+                    return
+                del self.state['menu']
+                self.timer.stop()
+                self.stand()
+                return
+            elif key == 'a' and rows:
+                what = rows[menu['row']][0]
+                if menu['kind'] == 'foot' and what in (3, 4):
+                    self.open_menu('list' if what == 3 else 'system')
+                    return
+                if menu['kind'] == 'list':
+                    self.pick_place(what)
+                    return
+            self.show_state(self.state)
+        except Exception as e:
+            self.fail(e)
+
+    def open_menu(self, kind):
+        self.state['menu'] = {'kind': kind, 'row': 0, 'tick': 0}
+        self.show_state(self.state)
+
+    def pick_place(self, location):
+        """The Area List's choice: the map stays there and the place shakes."""
+        state = worldmenu.point(self.world, self.state)
+        del state['menu']
+        state.pop('effect', None)
+        self.state.pop('menu')
+        self.state.update(cursor=state['cursor'], scroll=state['scroll'],
+                          cursor_shown=True)
+        self.walk, self.stay = None, True
+        base = dict(self.state)
+        self.run_frames(dict(base, effect=('pick', location, t))
+                        for t in range(worldview.EFFECT_FRAMES['pick']))
+
     def point(self, x, y):
         if self.world is None or self.frames is not None \
+                or self.state.get('menu') \
                 or (x, y) == self.state['cursor']:
             return
         self.state['cursor'] = x, y
@@ -184,7 +251,8 @@ class WorldMapView(QWidget):
         self.say(self.tr_('worldview_over', slot) if slot else '')
 
     def scroll_by(self, lines):
-        if self.world is None or self.frames is not None:
+        if self.world is None or self.frames is not None \
+                or self.state.get('menu'):
             return
         self.state['scroll'] = max(0, min(SCROLL_MAX,
                                           self.state['scroll'] + lines))
@@ -192,6 +260,8 @@ class WorldMapView(QWidget):
 
     def put(self, slot):
         """What a right click does, as the box above says."""
+        if self.world is None or self.state.get('menu'):
+            return
         if self.clan.currentData() == NEW_PLACE:
             self.add_place(slot)
         else:
@@ -219,7 +289,8 @@ class WorldMapView(QWidget):
             self.state['scroll'] = max(0, min(SCROLL_MAX, y - 80))
         state = dict(self.state)
         self.walk = None
-        self.run_frames(dict(state, drop=(location, t)) for t in range(length))
+        self.run_frames(dict(state, effect=('drop', location, t))
+                        for t in range(length))
 
     def toggle_clan(self, slot):
         if self.world is None or self.frames is not None:
@@ -234,7 +305,8 @@ class WorldMapView(QWidget):
         self.stand(follow=False)
 
     def walk_to(self, slot):
-        if self.world is None or self.frames is not None:
+        if self.world is None or self.frames is not None \
+                or self.state.get('menu'):
             return
         try:
             self.walk = worldwalk.Walk(self.world, self.state)
@@ -271,6 +343,10 @@ class WorldMapView(QWidget):
         self.timer.stop()                   # arrived, or landed
         self.frames = None
         walk = self.walk
+        if self.stay:                       # the cursor stays on the place
+            self.stay = False
+            self.show_state(self.state)
+            return
         if walk is None:
             self.stand(follow=False)
             return

@@ -74,6 +74,9 @@ HUD = [('funds_plus_132', 0x0895527C, 30), ('date_plus_149', 0x08955250, 22)]
 # y added, a frame, to the icon of a place just put down (func_0803701C)
 DROP, DROP_FRAMES = 0x08391878, 48
 CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
+# the list menus of the world map: UI string ids of their items
+MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
+TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
 BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
               'wander', 'go to goal, then wander', 'wander within 1 of home']
 CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
@@ -809,6 +812,14 @@ def tables(rom):
             worldscreen.palette_address(rom, mode, i, row))})
         for mode in range(worldscreen.MODES)
         for i, layer in enumerate(('bg', 'obj')) for row in range(16)])
+    out['menus'] = (['menu', 'row'], [
+        ((name, k), None, {'ui': num(a + 2 * k, 2, 0, 0x7FFF)})
+        for name, a, n in MENUS for k in range(n)])
+    out['titles'] = (['title'], [((i,), None, {
+        'tiles': num(TITLES + 4 * i, 1, 0, 6),
+        'first': num(TITLES + 4 * i + 1),
+        'picture': num(TITLES + 4 * i + 2, 1, 0, worldpics.TITLE_COUNT - 1)})
+        for i in range(1, TITLE_COUNT + 1)])
     out['digits'] = (['digit'], [
         ((d,), None, {'width': num(
             worldscreen.WIDTHS + worldscreen.DIGIT_GLYPH + d, 1, 0, 16)})
@@ -897,7 +908,7 @@ def apply_tables(builder, indir):
                             changed.append((name, key, col, text))
                 except (ValueError, KeyError, TypeError, struct.error) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
-    pictures = [d for d in ('banners', 'months')
+    pictures = [d for d in ('banners', 'months', 'titles')
                 if os.path.isdir(os.path.join(indir, d))]
     if not (seen or pictures
             or os.path.exists(os.path.join(indir, 'digits.png'))):

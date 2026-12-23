@@ -671,7 +671,7 @@ WORDS = {
     'worldview_over': ('spot %d', 'ô %d'),
     'worldview_no_way': ('No way to spot %d.', 'Không có đường tới ô %d.'),
     'worldview_met': ('Stopped: a clan stands here.', 'Dừng: có clan đứng đây.'),
-    'worldview_help': ('Click a spot: walk there. Right click: put or remove a clan, or drop in a new place. Wheel: scroll. Drawn from the workspace’s files, no build. Menus, spawning clans, missions and arrival are not played; with “every place” the spots are made up (the player chooses them in the game).', 'Bấm vào một ô: đi tới đó. Chuột phải: đặt hoặc bỏ clan, hoặc thả địa điểm mới. Con lăn: cuộn. Vẽ từ file của workspace, không build. Chưa dựng menu, clan tự xuất hiện, nhiệm vụ và lúc tới nơi; ở “mọi địa điểm” vị trí là tự đặt (trong game do người chơi chọn).'),
+    'worldview_help': ('Click a spot: walk there. Right click: put or remove a clan, or drop in a new place. Wheel: scroll. Drawn from the workspace’s files, no build. Space: the menu (arrows, Enter, Esc; Party, Clan, Link and System’s rows open nothing). Spawning clans, missions and arrival are not played; with “every place” the spots are made up (the player chooses them in the game).', 'Bấm vào một ô: đi tới đó. Chuột phải: đặt hoặc bỏ clan, hoặc thả địa điểm mới. Con lăn: cuộn. Vẽ từ file của workspace, không build. Phím cách: menu (mũi tên, Enter, Esc; Party, Clan, Link và các dòng của System chưa mở gì). Chưa dựng clan tự xuất hiện, nhiệm vụ và lúc tới nơi; ở “mọi địa điểm” vị trí là tự đặt (trong game do người chơi chọn).'),
     'world_clans': ('Wandering clans', 'Clan lang thang'),
     'world_clan_tab': ('Clans', 'Clan'),
     'world_town': ('Town', 'Thị trấn'),
