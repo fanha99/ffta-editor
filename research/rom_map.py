@@ -282,6 +282,13 @@ def tables(rom):
             ('strings', 0x08569034, 0x08569104),
             ('world map tables', 0x08391E40, 0x08392098),
             ('world map tables', 0x08391D44, 0x08391DE4),
+            ('world map tables', 0x08527E2A, 0x08527E3C),
+            ('world map tables', 0x08527E4E, 0x08527E5F),
+            ('world map tables', 0x08391B60, 0x08391B74),
+            ('world map tables', 0x085231F4, 0x0852324A),
+            ('world map tables', 0x08529494, 0x085295D4),
+            ('world map tables', 0x0839191C, 0x0839195A),
+            ('world map tables', 0x0836DA1C, 0x0836DA6C),
             # ffta.scene.effectfiles' parts, the exact stretches it reads
             ('scene effects', 0x0839562C, 0x08395670),
             ('scene effects', 0x083957E0, 0x083957EC),

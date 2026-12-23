@@ -112,6 +112,13 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | `0x0836D6E4` | ? | 0 |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | `0x085668B0` | `0x08566A00` | 0 |  | `world/words.tsv` | game-data.md |
 | World map | Tilemap cửa sổ Law | `0x08955EB8` | ? | 0 |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
+| World map | Trọng số điểm dispatch | `0x08527E2A` | `0x08527E3C` | 0 |  | `world/dispatch_weights.tsv` | game-data.md |
+| World map | Tỉ lệ thành công theo grade | `0x08527E4E` | `0x08527E5F` | 0 |  | `world/dispatch_grades.tsv` | game-data.md |
+| World map | Thưởng gil và AP theo grade | `0x08391B60` | `0x08391B74` | 0 |  | `world/dispatch_grades.tsv` | game-data.md |
+| World map | Khoá nghề của unit đi dispatch | `0x085231F4` | `0x0852324A` | 0 |  | `world/job_keys.tsv` | game-data.md |
+| World map | Nhóm vật phẩm thưởng ngẫu nhiên | `0x08529494` | `0x085295D4` | 0 |  | `world/reward_pools.tsv` | game-data.md |
+| World map | Message mô tả của địa điểm (HELP) | `0x0839191C` | `0x0839195A` | 0 |  | `world/place_help.tsv` | game-data.md |
+| World map | Dải message id theo bank | `0x0836DA1C` | `0x0836DA6C` | 0 |  | `world/message_banks.tsv` | game-data.md |
 | Quy tắc | Tuyển quân theo cấp clan | `0x08527E62` | `0x0852824A` | 0 | 100 × 10 |  | game-data.md |
 | Quy tắc | Lịch luật | `0x08528E1C` | `0x08528F34` | 1.080 (48% là 0x00/0xFF) | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | `0x08528F34` | `0x08529494` | 0 | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
