@@ -17,7 +17,10 @@ from ffta import playdata
 from ffta.scene import cards
 from ffta.scene import castfx
 from ffta.scene import changefx
+from ffta.scene import boxtext
 from ffta.scene import clipfx
+from ffta.scene import greyfx
+from ffta.strings import textcodec
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
 from ffta.scene import portalfx
@@ -365,6 +368,24 @@ def main():
                  a.songs, a.tiles, a.bg_base)
                 == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
                     b.songs, b.tiles, b.bg_base))
+
+    s = scene(rom, 'place 32 3/4 1 0/2 0', 'place 129 4/4 1 0/2 0',
+              'clip 24', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 24: unit 32 casts, the other side turns grey and back',
+            s.over and s.seal is None and s.actors[129].pose is None
+            and s.frame - began == s.clip_length
+            and 490 in [song for _, song in s.sounds],
+            str((s.clip_length, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (greyfx.Grey(x) for x in (rom, playdata.image(temp)))
+        t.check('the grey circle reads all it needs from engine/play',
+                (a.gaps, a.song, a.caster(24))
+                == (b.gaps, b.song, b.caster(24)))
+
+    t.check('the player is Marche in a box',
+            boxtext.player_name(romdata.of(rom)) == textcodec.loads('Marche'))
 
     half = [scene(rom, 'place 2 3/4 1 0/2 0', 'facing 2 0 1', *lines,
                   'end').frame

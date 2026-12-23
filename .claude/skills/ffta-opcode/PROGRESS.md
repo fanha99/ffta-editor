@@ -158,11 +158,20 @@
     flagged `0x8000`; `maptype 1` calls `clan.unselect()` (guarded until
     work/clan lands). A turned page of a box no longer lets its script go on.
 
+20. Boxes show the player's name for `@%0` (New Game's clan, `boxtext`); it
+    was left out. Seen on event 93.
+
 ## Next
 
-- By use in story events: `clip` 29..34 (C exists, each a particle effect of
-  its own, events 65, 67, 93, 100, 101). 1..11 run only in the test events
-  188..198.
+- Waiting on work/spell: `clip` 29 (animation 23, `0x08115D74`), 33
+  (animation 15, `0x080E5F50`), 34 (animation 37/97, `0x080E9554`): the scene
+  routines only run those.
+- `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
+  (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
+  its own particle paths (`0x080D6098`), palette and blend scripts and
+  sprites; spell-sized ports. 1..11 run only in the test events 188..198.
+- Actor 22's card (events 65, 93) is held up near the end of event 93 (game
+  frame 3300); not looked into.
 - Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
   (`0x0811C861`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
