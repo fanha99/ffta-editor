@@ -239,6 +239,7 @@ def playing(rom):
                     253: 91, 257: 96})                      # plain
     lengths.update({79: 148, 82: 80, 109: 104, 172: 154, 176: 147, 261: 124,
                     280: 154, 285: 89})                     # plain
+    lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))  # Ultima
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
