@@ -200,6 +200,9 @@ def _edited_maps(b, table):
 
 def _music(b, table):
     for slot, path in table.items():
+        if int(slot) in b.sound_edits:
+            raise ValueError('music: slot %s is edited in audio/ too: keep one'
+                             % slot)
         midisong.add_song(b, path, int(slot),
                           voices=b.music_voices.get(str(int(slot))))
 
@@ -277,6 +280,7 @@ def build(rom, project, root='.'):
     b.music_voices = project.get('music_voices', {})
     b.has_scenes = 'scenes' in project
     b.story_edits, b.scenes = None, {}
+    b.sound_edits = set()
     owner, done = {}, []
     for key, step, kind in STEPS:
         if key not in project and kind != 'always':

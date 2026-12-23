@@ -12,13 +12,17 @@ import struct
 
 from ffta.core import files
 from ffta.core.arcfmt import BASE as B
-from ffta.sound import audio, midisong
+from ffta.sound import audio, midisong, tracks as T
 
 #: kind -> (file, the columns that name a row)
 TABLES = {'samples': ('samples.tsv', ('address',)),
           'voices': ('voices.tsv', ('group', 'slot')),
           'keys': ('keys.tsv', ('address',)),
-          'waves': ('waves.tsv', ('address',))}
+          'waves': ('waves.tsv', ('address',)),
+          'songs': ('songs.tsv', ('slot',)),
+          'unused': ('unused.tsv', ('address',))}
+SONGS = 'songs'                     # the folder of the tracks, NNN.txt
+UNUSED = 4                          # bytes read to tell a slot holds no song
 
 ADSR = ('attack', 'decay', 'sustain', 'release')
 SPLITS = (audio.KEYSPLIT, audio.PERCUSSION)
@@ -337,18 +341,352 @@ def _apply_waves(builder, found):
                        dict.fromkeys(_waves(builder.src), WAVE), 'wave')
 
 
+# ------------------------------------------------------------------- tracks
+
+#: event name -> command byte, for those that are not a wait or a note
+CODES = {name: code for code, name in T.ONE_BYTE.items()}
+CODES.update({'end': T.FINE, 'goto': T.GOTO, 'call': T.PATT,
+              'return': T.PEND, 'repeat': T.REPT, 'memacc': T.MEMACC,
+              'xcmd': T.XCMD, 'note_off': T.EOT, 'tie': T.TIE})
+#: command byte -> how many values follow (least, most); a jump's is a label
+ARGS = {T.FINE: (0, 0), T.PEND: (0, 0), T.GOTO: (1, 1), T.PATT: (1, 1),
+        T.REPT: (2, 2), T.MEMACC: (3, 3), T.XCMD: (2, 2), T.EOT: (0, 1),
+        T.TIE: (0, 2), **dict.fromkeys(T.ONE_BYTE, (1, 1))}
+JUMPS = (T.GOTO, T.PATT, T.REPT)
+
+
+def _headers(rom):
+    """{header address: (the first slot that names it, header)}"""
+    out = {}
+    for song in audio.songs(rom):
+        h = song['header']
+        if h:
+            out.setdefault(h['addr'], (song['index'], h))
+    return out
+
+
+def _track_lines(rom, start, label):
+    lines = []
+    for at, name, args in T.events(rom, start):
+        running = rom[at - B] < 0x80        # the command byte is left out
+        if name in ('goto', 'call', 'repeat'):
+            args = args[:-1] + [label[args[-1]]]
+        if at in label:
+            lines.append(' %s:' % label[at])
+        lines.append('  ' + ' '.join(
+            [name + '~' * running] + [str(a) for a in args]))
+    return lines
+
+
+def _song_text(rom, slot, h):
+    targets = sorted({args[-1] for start in h['track']
+                      for _, name, args in T.events(rom, start)
+                      if name in ('goto', 'call', 'repeat')})
+    label = {at: 'L%d' % n for n, at in enumerate(targets, 1)}
+    lines = ['# the song of slot %d (songs.tsv)' % slot,
+             'header %s' % _hex(h['addr']),
+             'blocks %d' % h['blocks'],
+             'priority %d' % h['priority'],
+             'reverb %d' % h['reverb'],
+             'voices %s' % _hex(h['voicegroup'])]
+    for start in h['track']:
+        lines.append('track %s' % _hex(start))
+        lines += _track_lines(rom, start, label)
+    return '\n'.join(lines) + '\n'
+
+
+class _Event:
+    def __init__(self, where, words):
+        self.where = where
+        self.name = words[0].rstrip('~')
+        self.running = words[0].endswith('~')
+        self.label = None
+        args = words[1:]
+        if self.name in ('wait', 'note'):
+            clocks = self._byte(args[0]) if args else -1
+            index = T.CLOCKS.index(clocks) if clocks in T.CLOCKS else -1
+            if index < (self.name == 'note'):
+                self._fail('%s takes one of %s clocks' % (
+                    self.name, ' '.join(map(str, T.CLOCKS))))
+            self.code = (0x80 if self.name == 'wait' else T.TIE) + index
+            args = args[1:]
+            low, high = (0, 0) if self.name == 'wait' else (0, 3)
+        else:
+            if self.name not in CODES:
+                self._fail('there is no event %r' % self.name)
+            self.code = CODES[self.name]
+            low, high = ARGS[self.code]
+        if not low <= len(args) <= high:
+            self._fail('%s takes %d..%d value(s)' % (self.name, low, high))
+        if self.code in JUMPS:
+            self.label = args[-1]
+            args = args[:-1]
+        self.args = [self._byte(a) for a in args]
+        if self.name in ('note', 'tie', 'note_off') \
+                and any(a > 0x7F for a in self.args):
+            self._fail('key, velocity and gate are 0..127')
+
+    def _fail(self, why):
+        raise ValueError('%s: %s' % (self.where, why))
+
+    def _byte(self, text):
+        try:
+            value = int(text, 0)
+        except ValueError:
+            self._fail('%r is not a number' % text)
+        if not 0 <= value <= 255:
+            self._fail('%d is not 0..255' % value)
+        return value
+
+
+def _parse_song(text, name):
+    """{'header': .., .., 'tracks': [(address or None, {label: event number},
+    [_Event])]}"""
+    head, parts = {}, []
+    seen = {}                           # most lines repeat: one _Event each
+    for number, line in enumerate(text.split('\n'), 1):
+        words = line.split('#')[0].split()
+        where = 'audio: %s line %d' % (name, number)
+        same = seen.get(line)
+        if same is not None:
+            parts[-1][2].append(same)
+            continue
+        if not words:
+            continue
+        if words[0] == 'track':
+            parts.append((int(words[1], 0) if len(words) > 1 else None,
+                          {}, []))
+        elif not parts:
+            if len(words) != 2:
+                raise ValueError('%s: a name and a number' % where)
+            head[words[0]] = int(words[1], 0)
+        elif len(words) == 1 and words[0].endswith(':'):
+            label = words[0][:-1]
+            if any(label in p[1] for p in parts):
+                raise ValueError('%s: label %s twice' % (where, label))
+            parts[-1][1][label] = len(parts[-1][2])
+        else:
+            event = seen[line] = _Event(where, words)
+            parts[-1][2].append(event)
+    for key, most in (('header', 0xFFFFFFFF), ('voices', 0xFFFFFFFF),
+                      ('blocks', 255), ('priority', 255), ('reverb', 255)):
+        if not 0 <= head.get(key, -1) <= most:
+            raise ValueError('audio: %s: %s is missing or too large'
+                             % (name, key))
+    if not 1 <= len(parts) <= 16:
+        raise ValueError('audio: %s: a song has 1..16 tracks' % name)
+    for _, _, events in parts:
+        ends = [i for i, e in enumerate(events) if e.name == 'end']
+        if ends != [len(events) - 1]:
+            raise ValueError('audio: %s: every track closes with its one `end`'
+                             % name)
+    head['tracks'] = parts
+    return head
+
+
+def _encode(events):
+    """(bytes of a track, [offset of each event], [(offset, label)])."""
+    out, at, holes = bytearray(), [], []
+    running, open_ = None, False        # open_: the last one takes more values
+    for e in events:
+        at.append(len(out))
+        args = bytes(e.args)
+        # a command byte may be left out only where it reads back the same
+        omit = (e.running and running == e.code and args and args[0] < 0x80
+                and not open_)
+        if not omit:
+            out.append(e.code)
+            if e.code >= 0xBD:
+                running = e.code
+        out += args
+        if e.label is not None:
+            holes.append((len(out), e.label))
+            out += bytes(4)
+        most = {T.EOT: 1, T.TIE: 2}.get(e.code, 3 if e.code > T.TIE else 0)
+        open_ = len(args) < most
+    return out, at, holes
+
+
+def _assemble(song, name):
+    """[(address, bytes)] of the header and the tracks.  Each track is at the
+    address its line names while all fit so, else one follows the other."""
+    parts = [(start, labels, *_encode(events))
+             for start, labels, events in song['tracks']]
+    first = parts[0][0]
+    if first is None:
+        raise ValueError('audio: %s: the first track line needs its address'
+                         % name)
+    places, end = [], first
+    for start, _, data, _, _ in parts:
+        if start is not None and start < end:
+            places, end = [], first     # something grew: pack them all
+            for _, _, data, _, _ in parts:
+                places.append(end)
+                end += len(data)
+            break
+        places.append(end if start is None else start)
+        end = places[-1] + len(data)
+    if end > song['header']:
+        raise ValueError('audio: %s: the tracks are %d bytes too long for '
+                         'their block' % (name, end - song['header']))
+    where = {}
+    for place, (_, labels, _, at, _) in zip(places, parts):
+        for label, number in labels.items():
+            where[label] = place + at[number]
+    out = []
+    for place, (_, _, data, _, holes) in zip(places, parts):
+        for offset, label in holes:
+            if label not in where:
+                raise ValueError('audio: %s: there is no label %s'
+                                 % (name, label))
+            struct.pack_into('<I', data, offset, where[label])
+        out.append((place, bytes(data)))
+    header = struct.pack('<4BI%dI' % len(places), len(places), song['blocks'],
+                         song['priority'], song['reverb'], song['voices'],
+                         *places)
+    return [(song['header'], header)] + out
+
+
+def export_songs(rom, folder):
+    os.makedirs(os.path.join(folder, SONGS), exist_ok=True)
+    for slot, h in _headers(rom).values():
+        with open(os.path.join(folder, SONGS, '%03d.txt' % slot), 'w',
+                  encoding='utf-8', newline='\n') as f:
+            f.write(_song_text(rom, slot, h))
+    rows, unused = [], set()
+    for i in range(audio.SONG_COUNT):
+        at = audio.SONG_TABLE - B + 8 * i
+        header, player = struct.unpack_from('<IH', rom, at)
+        rows.append((i, _hex(header), player))
+        if audio.in_rom(rom, header) and not audio.song_header(rom, header):
+            unused.add(header)
+    _write(folder, 'songs', ('slot', 'header', 'player'), rows)
+    _write(folder, 'unused', ('address', *('b%d' % i for i in range(UNUSED))),
+           [(_hex(a), *rom[a - B:a - B + UNUSED]) for a in sorted(unused)])
+
+
+def _song_files(found):
+    """{slot: parsed song} of songs/NNN.txt."""
+    out = {}
+    for name in found.listdir(SONGS):
+        if not name.endswith('.txt'):
+            continue
+        if not name[:-4].isdigit():
+            raise ValueError('audio: %s/%s is not named by a slot'
+                             % (SONGS, name))
+        with open(found.find(SONGS + '/' + name), encoding='utf-8-sig') as f:
+            out[int(name[:-4])] = _parse_song(f.read(), name)
+    return out
+
+
+def _load_songs(found):
+    out = []
+    for slot, song in sorted(_song_files(found).items()):
+        out += _assemble(song, '%03d.txt' % slot)
+    for row in _rows(found, 'songs') or ():
+        at = audio.SONG_TABLE + 8 * int(row['slot'])
+        out.append((at, struct.pack(
+            '<IH', _int(row, 'header', 0, 0xFFFFFFFF, 'audio: slot'),
+            _int(row, 'player', 0, 0xFFFF, 'audio: slot'))))
+    for row in _rows(found, 'unused') or ():
+        out.append((int(row['address'], 0), _unused_bytes(row)))
+    return out
+
+
+def _unused_bytes(row):
+    return bytes(_int(row, 'b%d' % i, 0, 255, 'audio: unused')
+                 for i in range(UNUSED))
+
+
+def _apply_tracks(builder, found):
+    """Each song whose file differs from the ROM, inside the block the ROM's
+    song has.  The slots written are noted in builder.sound_edits."""
+    rom = builder.src
+    songs = _song_files(found)
+    if not songs:
+        return 0
+    headers = _headers(rom)
+    groups = set(_groups(rom))
+    changed = 0
+    for slot, song in sorted(songs.items()):
+        name = '%03d.txt' % slot
+        if song['header'] not in headers or headers[song['header']][0] != slot:
+            raise ValueError('audio: %s: header is not the one of slot %d'
+                             % (name, slot))
+        h = headers[song['header']][1]
+        made = _assemble(song, name)
+        if all(rom[a - B:a - B + len(d)] == d for a, d in made):
+            continue
+        if min(a for a, _ in made[1:]) < min(h['track']):
+            raise ValueError('audio: %s: a track starts before the song\'s '
+                             'block at %s' % (name, _hex(min(h['track']))))
+        if len(song['tracks']) > h['tracks']:
+            raise ValueError('audio: %s: the header has room for %d track(s)'
+                             % (name, h['tracks']))
+        if song['voices'] != h['voicegroup'] and song['voices'] not in groups:
+            raise ValueError('audio: %s: voices is not the address of a voice '
+                             'group' % name)
+        for address, data in made:
+            builder.write(address, data)
+        builder.sound_edits.update(
+            s['index'] for s in audio.songs(rom)
+            if s['header'] and s['header']['addr'] == song['header'])
+        changed += 1
+    return changed
+
+
+def _apply_table(builder, found):
+    rows = _rows(found, 'songs')
+    if rows is None:
+        return 0
+    rom = builder.src
+    headers = _headers(rom)
+    changed = 0
+    for row in rows:
+        slot = _int(row, 'slot', 0, audio.SONG_COUNT - 1, 'audio: slot')
+        what = 'audio: slot %d' % slot
+        at = audio.SONG_TABLE + 8 * slot
+        was = struct.unpack_from('<IH', rom, at - B)
+        header = _int(row, 'header', 0, 0xFFFFFFFF, what)
+        player = _int(row, 'player', 0, 0xFFFF, what)
+        if (header, player) == was:
+            continue
+        if header != was[0] and header not in headers:
+            raise ValueError('%s: header is not the address of a song' % what)
+        if player not in midisong.MAX_TRACKS:
+            raise ValueError('%s: player is 0..2' % what)
+        if header in headers \
+                and headers[header][1]['tracks'] > midisong.MAX_TRACKS[player]:
+            raise ValueError('%s: player %d plays %d track(s)'
+                             % (what, player, midisong.MAX_TRACKS[player]))
+        builder.write(at, struct.pack('<IH', header, player))
+        builder.sound_edits.add(slot)
+        changed += 1
+    return changed
+
+
+def _apply_unused(builder, found):
+    for row in _rows(found, 'unused') or ():
+        at = int(row['address'], 0)
+        if _unused_bytes(row) != builder.src[at - B:at - B + UNUSED]:
+            raise ValueError('audio: unused.tsv: the bytes at %s only mark an '
+                             'empty slot and are not written' % _hex(at))
+    return 0
+
+
 # ------------------------------------------------------------------- all of it
 
 def export(rom, folder):
     export_samples(rom, folder)
     export_voices(rom, folder)
+    export_songs(rom, folder)
 
 
 def blocks(folder):
     """[(address, bytes)] of everything the files of `folder` hold."""
     found = _files(folder)
     return (_load_samples(found) + _load_voices(found) + _load_keys(found)
-            + _load_waves(found))
+            + _load_waves(found) + _load_songs(found))
 
 
 def overlay(image, folder):
@@ -359,7 +697,9 @@ def overlay(image, folder):
 def apply(builder, folder):
     """Returns how many records changed."""
     found = _files(folder)
+    builder.sound_edits = set()     # the slots changed, for the music step
     changed = sum(step(builder, found) for step in (
-        _apply_samples, _apply_voices, _apply_keys, _apply_waves))
+        _apply_samples, _apply_voices, _apply_keys, _apply_waves,
+        _apply_tracks, _apply_table, _apply_unused))
     builder.log.append(('audio', folder, changed))
     return changed
