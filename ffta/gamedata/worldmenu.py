@@ -22,7 +22,10 @@ from ffta.scene import boxtext
 
 # (x, y, width in tiles, title of world/titles.tsv)
 WINDOWS = {'foot': (11, 3, 9, 3), 'system': (11, 3, 8, 3),
-           'list': (8, 2, 14, 10), 'info': (4, 2, 22, 18)}
+           'list': (8, 2, 14, 10), 'info': (4, 2, 22, 18),
+           'town': (4, 2, 22, 3)}
+# 'info' and 'town' (arriving at a town, or A on it) are one window
+PLACE_WINDOWS = ('info', 'town')
 # the town menu (0803CDAC): world/facilities.tsv column, words.tsv string,
 # icon of icons/set2.png; then the Treasure Hunt's line (0803CEF8)
 FACILITIES = (('pub', 2, 1), ('shop', 3, 0), ('prison', 4, 2),
@@ -48,7 +51,7 @@ def items(world, state):
     """[(what, text)] of the open menu: `what` is the item's number in its
     table, or for the Area List the location."""
     kind = state['menu']['kind']
-    if kind == 'info':
+    if kind in PLACE_WINDOWS:
         location = state['menu']['place']
         words = {int(r['id']): r['text'] for r in _rows(world.at('world',
                                                                  'words.tsv'))}
@@ -215,7 +218,7 @@ def layers(world, state):
     rows = items(world, state)
     picked = menu.get('row', 0)
     first = 0
-    if kind == 'info':
+    if kind in PLACE_WINDOWS:
         height = 14
     elif kind == 'list':
         height = 15 if len(rows) >= LIST_ROWS else 3 + 2 * len(rows)
@@ -227,7 +230,7 @@ def layers(world, state):
                     INFO_FILL if kind == 'info' else FRAME)
     window.title(title)
 
-    if kind == 'info':
+    if kind in PLACE_WINDOWS:
         place = world.texts('units')[PLACE_NAMES + menu['place']]
         window.text(place, 24, 2, 8 * (width - 2), TEXT)
         window.bar(4, 0x51, 0x50)
@@ -250,5 +253,5 @@ def layers(world, state):
         if rows:
             window.hand((pointer_tile(menu.get('tick', 0)),), left * 8 - 1,
                         (top + 2 + 2 * (picked - first)) * 8 + 5)
-    colours = icon_colours(world) if kind == 'info' else []
+    colours = icon_colours(world) if kind in PLACE_WINDOWS else []
     return window.panel, window.fill, window.pointer, colours

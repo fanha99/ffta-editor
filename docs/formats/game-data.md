@@ -644,6 +644,9 @@ A new game: cursor 120,216, scroll 156. A new place goes on any empty open slot
 slot and is pulled to x+8, y+8 (`func_0803616C`). The map scrolls when the
 cursor leaves screen lines 38..124 (`func_08038B58`).
 
+`worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
+compared with mGBA: it rolls its own dice.
+
 `ffta/gamedata/worldwalk.py` ports the walk (compared with mGBA frame by
 frame: cursor, scroll, date, place and facing of every figure).
 

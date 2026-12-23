@@ -682,6 +682,12 @@ def world_map(qt, window, ws, errors):
     t.check('a place shows its Info window and closes it',
             info == 2 and shown != still and 'menu' not in view.state,
             '%s' % info)
+    view.restart()
+    view.walk_to(19)
+    view.step(10000)
+    menu = view.state.get('menu', {})
+    t.check('arriving at a town opens its menu',
+            menu.get('kind') == 'town' and menu.get('place') == 3, '%s' % menu)
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()

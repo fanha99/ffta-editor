@@ -36,6 +36,11 @@
 - A place's Info window (facilities, card keeper flag, Treasure Hunt), drawn
   and `words.tsv` written back; mGBA: every pixel of five states.  Key I in the
   editor window.
+- Arrival: a town's menu (also A on it), every pixel in mGBA (two cases).
+- Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
+  `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
+  `locations.tsv`; ported from the decompiled C, run in Python, not compared
+  with mGBA.  The editor window's story step is 0, so no clan appears there.
 
 **The merge must raise `EXPORT` in `ffta/workspace.py`**: `world/` has new
 files.
@@ -64,10 +69,11 @@ files.
   description, System's Save/Load/Options/Back, confirm boxes and messages.
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
-- Walk: clans spawning (`080CF7F4`), area turf, missions, dispatches and what
-  happens on arrival are not ported; a journey ends at its goal or at a clan.
-  Clan behaviours 2..5 are ported from the code, not watched (random ones use
-  the drawer's own numbers).
+- Missions and dispatches (`080CFCD0`'s list loop, `080D17C4`'s story and
+  place missions, `080D1C94`): not ported; a town's mission lines and the
+  battle a place starts are missing.  Clan behaviours 2..5 are ported from the
+  code, not watched.  Markers leaving when all five records are full
+  (`080CF690`) and `080CF51C` are not ported.
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
 - Engage! and dust are not drawn.
@@ -77,7 +83,7 @@ files.
 ## Next steps
 
 1. The Law window.
-2. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
+2. Missions on the map (the board, their markers, what a place starts).
 
 ## No decomp C
 

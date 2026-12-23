@@ -301,7 +301,7 @@ class World:
                 add(back, 'location_icons', picture, sx + dx, raw + 17 + dy,
                     base('location_icons'), priority)
         menu = state.get('menu') or {}
-        if menu.get('kind') == 'info':      # 080372FC: beside the name
+        if menu.get('kind') in worldmenu.PLACE_WINDOWS:     # 080372FC
             location = menu['place']
             add(front, 'location_icons', self.step(
                 'location_icons', self.kinds[location] + 25, 0, False),

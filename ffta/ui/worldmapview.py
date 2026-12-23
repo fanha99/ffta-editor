@@ -236,6 +236,11 @@ class WorldMapView(QWidget):
         self.state['menu'] = {'kind': 'info', 'place': location, 'row': 0}
         self.show_state(self.state)
 
+    def open_town(self, location):
+        """What arriving at a town, or A on it, opens."""
+        self.state['menu'] = {'kind': 'town', 'place': location, 'row': 0}
+        self.show_state(self.state)
+
     def open_menu(self, kind):
         self.state['menu'] = {'kind': kind, 'row': 0, 'tick': 0}
         self.show_state(self.state)
@@ -326,6 +331,10 @@ class WorldMapView(QWidget):
             if not self.walk.route(self.walk.party.slot, slot):
                 if slot != self.state['party']:
                     self.say(self.tr_('worldview_no_way', slot))
+                    return
+                arrived = self.walk.arrival()
+                if arrived and arrived[0] == 'town':
+                    self.open_town(arrived[1])
                 return
         except Exception as e:
             self.fail(e)
@@ -367,9 +376,16 @@ class WorldMapView(QWidget):
             party=walk.party.slot, facing=walk.party.facing,
             month=walk.month, day=walk.day,
             markers=[dict(f.marker, slot=f.slot) for f in walk.markers])
+        self.state.update(places=walk.state['places'],
+                          turf=walk.state.get('turf', {}),
+                          flags=walk.state.get('flags', set()))
         self.stand()
         if walk.stopped:
             self.say(self.tr_('worldview_met'))
+            return
+        arrived = walk.arrival()
+        if arrived:
+            self.open_town(arrived[1])
 
     def hideEvent(self, event):
         self.timer.stop()

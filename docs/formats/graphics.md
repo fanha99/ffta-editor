@@ -322,6 +322,10 @@ monster bank 3); "Treasure Hunt" (string 7, icon 5 in palette 14) when the
 place's flags have 1 and 4.  The hand is obj_small tiles 0, 1 at (16 + 0..8,
 row y + 4).  The missions a place lists above are not drawn.
 
+Arriving at a town, or A on the party's town, opens the same window with
+title 3 (MENU) and the inside in palette 12, both buttons gone (mGBA: every
+pixel); a place without facilities opens nothing.
+
 `world/menus.tsv`, `words.tsv`, `titles.tsv` and `titles/NN.png` are written
 back by `worldmap.py apply`.
 
