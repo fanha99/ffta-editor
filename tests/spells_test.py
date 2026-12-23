@@ -8,6 +8,7 @@ given Fire's animation, once as shipped and once with Fire's colours turned.
 """
 import csv
 import os
+import shutil
 import struct
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +52,7 @@ def turn_fire(rows):
 def exported(rom):
     """Every animation from the exported files is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
+    shutil.rmtree(d)        # export keeps a spells/ that is already there
     playdata.export(rom, d)
     image = playdata.image(d)
     ground = [[(32, 40, 56)] * 240] * 160
