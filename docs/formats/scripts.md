@@ -392,6 +392,18 @@ What the commands do to the picture:
   (objects `0x0839562C`, tiles `0x3ED`, `0x3E6`, palette 7). Sounds 373, 343.
   Seen (event 69): the scripts begin 26 frames on, the copy 86, the unit is
   hidden at 104, the clip ends at 183.
+- `clip` 50 (`0x0811EA68`; event 10), on the unit of the record: it uses a
+  Potion. Casting effect 12 (`0x080E2398`), whose child `0x080E174C` puts the
+  unit in the casting pose; at the pose's event the icon of item 362 stands
+  over it (32 px up, 16 for a small unit), 30 frames on particles burst
+  (object `0x083959D4`, loader `0x083957E0`, sounds `0x08395B8C`,
+  `0x08395B3C`) and the icon blinks for 6; then animation 247 (`0x08105D40`).
+  193 frames on event 10. Tables: `scene/effects/use_item/`.
+- `clip` 51 (`0x08120724`; event 2): the Grimoire cinematic (a book in the
+  sky, seals, five pages of drawings), 2688 frames. Not drawn. Tasks:
+  `0x0811EF58` (the book; children `0x0811ED40`, `0x0811EE48`), then
+  `0x0811F5E0` (window shapes, `0x0811F28C`), then `0x081204A8` (the pages:
+  `0x0811F95C`, `0x0811FFD8`, `0x08120398`).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

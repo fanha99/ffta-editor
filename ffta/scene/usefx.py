@@ -132,8 +132,7 @@ class Timeline:
 
     def __init__(self, made, ready, n):
         self.ready, self.pose = ready, n.item_lead
-        # its task sees the pose's event two frames on
-        self.shown = self.pose + ready + 2
+        self.shown = self.pose + ready + n.item_seen
         self.burst = self.shown + n.item_wait
         self.gone = self.burst + n.item_after
         end = max(self.burst + made.burst_frames,

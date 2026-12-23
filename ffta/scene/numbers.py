@@ -107,7 +107,7 @@ _CLIPS = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
           26: 313, 27: 294, 28: 312, 29: 80, 30: 280, 31: 495, 32: 140,
           33: 161, 34: 83, 35: 158, 36: 158, 37: 158, 38: 158, 39: 158,
           40: 90, 41: 49, 42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424,
-          48: 57, 49: 66}
+          48: 57, 49: 66, 51: 2688}
 
 # name: (value, what)
 PLAYER = {
@@ -170,6 +170,7 @@ PLAYER = {
                       'code, not written)'),
     'spell.lead': ((14, 16, 14), 'clip 29 33 34: frames before the effect'),
     'item.lead': (39, 'clip 50: frames before the pose'),
+    'item.seen': (2, 'clip 50: from the pose\'s event to the item'),
     'item.gap': (14, 'clip 50: from the casting to the Potion'),
     'beam.rays': (26, 'clip 19: the scripts begin'),
     'beam.shown': (52, 'clip 19: frames of rays'),

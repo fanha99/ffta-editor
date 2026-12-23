@@ -177,6 +177,15 @@
     event 69: the frames looked at differ only in idle units and torches.
     Measured: `RAYS`, `WHITEN`, `HIDE`, `LENGTH`.
 
+24. `clip` 50: `ffta/scene/usefx.py`, files through `effectfiles.py`
+    (`scene/effects/use_item/`). mGBA, event 10 (poked at 0x1A9): every sampled
+    frame equal around the unit. Measured: `item.lead`, `item.seen`,
+    `item.gap`.
+25. `clip` 51 timed (2688 frames, event 2), not drawn. Its own item: seven
+    routines (scripts.md), resource scripts at `0x083A7394`..`0x083A7A20`,
+    `0x0894CF90`..`0x0894DF44`, pictures at `0x088F3A38`, `0x088F3D90`,
+    `0x0850903C`; `0811ED40`, `0811EE48`, `0811F5E0`, `0811FFD8`: their C not read.
+
 ## Next
 
 - `clip` 30, read only: its second child (`0x080E5694` -> `0x080E5310`) is
