@@ -28,7 +28,9 @@ from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
 from ffta.scene import beamfx
+from ffta.scene import shows
 from ffta.scene import greyfx
+from ffta.scene import usefx
 from ffta.scene import numbers
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import portalfx
@@ -424,8 +426,11 @@ class Stage:
         self.spell = None               # `clip` 29, 33, 34: (frame its
                                         # pictures begin, unit, n, frames)
         self.beam = None                # `clip` 19: (frame of it, unit)
+        self.show = None                # ffta.scene.shows: (frame, Show, units)
         self.cast = None                # `clip` 47: (frame of it, caster,
                                         # targets, pose's first event)
+        self.use = None                 # `clip` 50: (frame of it, unit,
+                                        # usefx.Timeline)
         self.sounds = []                # effects no instruction names
         self.paths = {}                 # slot -> [tile]
         self.seen = []                  # (frame, position, name, operands)
@@ -472,12 +477,16 @@ class Stage:
             self._gleaming()
         if self.cast:
             self._casting()
+        if self.use:
+            self._using()
         if self.seal:
             self._sealing()
         if self.spell:
             self._spelling()
         if self.beam:
             self._beaming()
+        if self.show:
+            self._showing()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.of(self.data).length:
@@ -1498,6 +1507,10 @@ class Stage:
             return self._seal(a[0])
         if a[0] in beamfx.CLIPS:
             return self._beam()
+        if a[0] in usefx.CLIPS:
+            return self._use()
+        if a[0] in shows.CLIPS:
+            return self._start_show(a[0])
         appear = clipfx.CLIPS.get(a[0])
         if appear is None or self.clip_target is None:
             return
@@ -1646,6 +1659,40 @@ class Stage:
         if self.frame >= begin + self.n.beam_length:
             self.beam = None
 
+    def animate_actor(self, actor, n, held=None):
+        """`actor` runs animation `n` once, from now, standing `held`
+        (ticks, frames) on the way."""
+        actor.pose = Pose(n, self.frame, 0)
+        actor.pose.held = held
+
+    def pan_to(self, end, frames):
+        """An effect moves the camera."""
+        self.follow = None
+        self._move_camera(end, 1, frames, 0)
+
+    def still_actor(self, actor, n, picture):
+        """`actor` stands at `picture` of animation `n`."""
+        actor.pose = Pose(n, self.frame, picture, 'still')
+
+    def _start_show(self, n):
+        """An effect played from its files (ffta.scene.shows)."""
+        show = shows.of(self.data, n)
+        units = show and [self.find(i) or self._actor(i) for i in show.actors]
+        if not units or not units[0]:
+            return
+        units = [u for u in units if u]
+        if hasattr(show, 'start'):      # its times hang on the scene
+            show = show.start(self, units)
+        self.show = self.frame, show, units
+        self.sounds += [(self.frame + t, song) for t, song in show.sounds]
+        self.clip_length = show.length
+
+    def _showing(self):
+        begin, show, units = self.show
+        show.act(self, units, self.frame - begin)
+        if self.frame >= begin + show.length:
+            self.show = None
+
     def _spelling(self):
         begin, unit, n, length, since, ready = self.spell
         if ready is not None and self.frame == since + self._lead(n):
@@ -1698,6 +1745,29 @@ class Stage:
             caster.pose.held = ready, castfx.HOLD
         if self.frame >= begin + self.n.clip[47]:
             self.cast = None
+
+    def _use(self):
+        """The unit of `clip_actor` uses a Potion (ffta.scene.usefx)."""
+        made = usefx.of(self.data)
+        unit = made and self.clip_target is not None \
+            and self._actor(self.clip_target)
+        look = unit and self.sprite_set(unit)
+        if not look:
+            return
+        ready = self._ready(look[0], castfx.ANIMATION, unit.facing)
+        times = usefx.Timeline(made, ready, self.n)
+        self.use = self.frame, unit, times
+        self.clip_length = times.length
+        self.sounds += [(self.frame + t, song) for t, song in times.sounds]
+
+    def _using(self):
+        begin, unit, times = self.use
+        k = self.frame - begin
+        if k == times.pose:
+            unit.pose = Pose(castfx.ANIMATION, self.frame, 0)
+            unit.pose.held = times.ready, self.n.item_hold
+        if k >= times.length:
+            self.use = None
 
     def _fly(self, n):
         """The unit the game's table names flies to where it stands."""

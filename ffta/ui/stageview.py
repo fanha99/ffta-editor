@@ -40,6 +40,7 @@ from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import changefx
 from ffta.scene import unitfx
+from ffta.scene import usefx
 from ffta.gfx.spells import scene as unit_effects
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import stage as scene
@@ -504,28 +505,61 @@ class View:
                                self.map_colours(stage, shade), stage.n)
             self.cast = stage.beam, shade, made, made.frames()
         made = self.cast[2]
-        eva, look = made.weight(k), self.look(stage, actor)
-        if eva and look:
-            cut = made.cut(k)
-            copy = {}
-            for image, dx, dy in self.pose(stage, actor, *look):
-                for j in range(image.height()):
-                    for i in range(image.width()):
-                        colour = image.pixel(i, j)
-                        at = made.x + dx + i, made.y + dy + j
-                        if colour >> 24 and 0 <= at[0] < WIDTH \
-                                and 0 <= at[1] < HEIGHT and at not in cut:
-                            copy[at] = colour
-            for (i, j), colour in copy.items():
-                under, rgb = screen.pixel(i, j), 0xFF000000
-                for at in (16, 8, 0):
-                    c = colour >> at + 3 & 31
-                    c += (31 - c) * stage.n.beam_light >> 4
-                    rgb |= min(31, (under >> at + 3 & 31)
-                               + (c * eva >> 4)) << at + 3
-                screen.setPixel(i, j, rgb)
+        eva = made.weight(k)
+        if eva:
+            self.white_copy(screen, stage, actor, made.x, made.y, eva,
+                            stage.n.beam_light, made.cut(k))
         return self.composed(screen, made.compose(self.cast[3][k],
                                                   pixels(screen)))
+
+    def white_copy(self, screen, stage, actor, x, y, eva, light, cut):
+        """Add onto `screen` the picture of `actor` at (x, y), `light`
+        sixteenths towards white, `eva` sixteenths of it, but for the pixels
+        `cut`."""
+        look = self.look(stage, actor)
+        if not look:
+            return
+        copy = {}
+        for image, dx, dy in self.pose(stage, actor, *look):
+            for j in range(image.height()):
+                for i in range(image.width()):
+                    colour = image.pixel(i, j)
+                    at = x + dx + i, y + dy + j
+                    if colour >> 24 and 0 <= at[0] < WIDTH \
+                            and 0 <= at[1] < HEIGHT and at not in cut:
+                        copy[at] = colour
+        for (i, j), colour in copy.items():
+            under, rgb = screen.pixel(i, j), 0xFF000000
+            for at in (16, 8, 0):
+                c = colour >> at + 3 & 31
+                c += (31 - c) * light >> 4
+                rgb |= min(31, (under >> at + 3 & 31)
+                           + (c * eva >> 4)) << at + 3
+            screen.setPixel(i, j, rgb)
+
+    def show(self, screen, stage, cx, cy, shade):
+        """`screen` under an effect played from its files
+        (ffta.scene.shows)."""
+        if not stage.show:
+            return screen
+        begin, show, units = stage.show
+        k = stage.frame - begin
+        if not 0 <= k < show.length:
+            return screen
+        if self.cast[0] != stage.show or self.cast[1] != shade:
+            px, py = stage.spot(units[0])
+            made = show.player((px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                               (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                               self.map_colours(stage, shade))
+            self.cast = stage.show, shade, *made
+        if k >= len(self.cast[3]):
+            return screen
+        made = self.cast[2]
+        copy = hasattr(made, 'copy') and made.copy(k)
+        if copy:
+            self.white_copy(screen, stage, units[0], made.x, made.y, *copy)
+        return self.composed(screen, self.cast[2].compose(self.cast[3][k],
+                                                          pixels(screen)))
 
     def casting(self, screen, stage, cx, cy, shade):
         """`screen` under the casting effect and Stop of `clip 47`
@@ -534,6 +568,8 @@ class View:
             return self.spelling(screen, stage, cx, cy, shade)
         if stage.seal:
             return self.sealing(screen, stage, cx, cy, shade)
+        if stage.use:
+            return self.using(screen, stage, cx, cy, shade)
         rom = stage.cast and castfx.of(self.data)
         if not rom:
             return screen
@@ -583,6 +619,35 @@ class View:
             return screen
         return self.composed(screen, self.cast[2].compose(self.cast[3][k],
                                                           pixels(screen)))
+
+    def using(self, screen, stage, cx, cy, shade):
+        """`screen` under the item, the particles and the Potion of `clip 50`
+        (ffta.scene.usefx)."""
+        begin, unit, times = stage.use
+        made, k = usefx.of(self.data), stage.frame - begin
+        px, py = stage.spot(unit)
+        x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+        y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+        if times.burst <= k < times.burst + made.burst_frames:
+            found = made.particles.burst(x, y).get(k - times.burst)
+            if found:
+                screen = self.composed(screen, made.particles.compose(
+                    made.particles.frame(found), pixels(screen)))
+        if usefx.item_shown(times, k):
+            top = y - stage.n.item_lift - 8
+            for i, j, colour in made.icon:
+                at = x - 8 + i, top + j
+                if 0 <= at[0] < WIDTH and 0 <= at[1] < HEIGHT:
+                    screen.setPixel(*at, 0xFF000000 | sum(
+                        (c & 0xF8) << s for c, s in zip(colour, (16, 8, 0))))
+        if k >= times.potion:
+            if self.cast[0] != stage.use or self.cast[1] != shade:
+                potion = made.potion(x, y, self.map_colours(stage, shade))
+                self.cast = stage.use, shade, potion, potion.frames()
+            if k - times.potion < len(self.cast[3]):
+                screen = self.composed(screen, self.cast[2].compose(
+                    self.cast[3][k - times.potion], pixels(screen)))
+        return screen
 
     def map_colours(self, stage, shade):
         """The map's 256 colours, as `clip 45` left them."""
@@ -728,6 +793,7 @@ class View:
         self.gleam(screen, stage, cx, cy)
         screen = self.casting(screen, stage, cx, cy, shade)
         screen = self.beam(screen, stage, cx, cy, shade)
+        screen = self.show(screen, stage, cx, cy, shade)
         # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)

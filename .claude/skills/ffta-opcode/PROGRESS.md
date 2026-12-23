@@ -177,6 +177,33 @@
     event 69: the frames looked at differ only in idle units and torches.
     Measured: `RAYS`, `WHITEN`, `HIDE`, `LENGTH`.
 
+24. `clip` 50: `ffta/scene/usefx.py`, files through `effectfiles.py`
+    (`scene/effects/use_item/`). mGBA, event 10 (poked at 0x1A9): every sampled
+    frame equal around the unit. Measured: `item.lead`, `item.seen`,
+    `item.gap`.
+25. `clip` 51 timed (2688 frames, event 2), not drawn. Its own item: seven
+    routines (scripts.md), resource scripts at `0x083A7394`..`0x083A7A20`,
+    `0x0894CF90`..`0x0894DF44`, pictures at `0x088F3A38`, `0x088F3D90`,
+    `0x0850903C`; `0811ED40`, `0811EE48`, `0811F5E0`, `0811FFD8`: their C not read.
+26. `clip` 23 (events 30, 209) and 32 (101, 219), each played
+    from its own files. `ffta/scene/effectparts.py`: the parts that are not one
+    row each (object cells and steps, palette script, blend, map) and `Played`,
+    a `Spell` on those values; `ffta/scene/shows.py`: the registry. A new
+    effect of this kind is one module with `CLIPS`, `PARTS`, `of`, listed in
+    `shows.py` and `effectfiles.MODULES`; `stage.py` and `stageview.py` need
+    no line. Verified on mGBA: event 209 (game 1283+k = ours 1170+k) 99.4..100%
+    over the 278 frames; event 101 (11025+k = 11033+k) 97.6..99.9% over the
+    140. Both lengths are the game's (278, 140) from the parts' own data.
+    Measured: `swallow.lead`, `arrival.lead`.
+
+27. `clip` 20 (event 207) and 21 (event 208), `raysfx.py`, on
+    mGBA with what differs being the water and torches (20: 97.4..100%; 21:
+    95.9..97.2%). Both lengths are the game's (388, 231). Found on the way:
+    a palette script's addition (operation 12) stays for a command of another
+    kind after it, which `Spell.scripts` (work/spell's) starts from the colours
+    before: `Played.palette_frames` runs such a script in pieces. An event of a
+    pose holds it: 2 is the first event, 3 the second (`080DE4B0`).
+
 ## Next
 
 - `clip` 30, read only: its second child (`0x080E5694` -> `0x080E5310`) is
@@ -184,15 +211,17 @@
   window rings (`greyfx`'s `portalfx.circle` shape) over BG3 map
   `0x088F46CC` with particles `0x083A6E24`; units 14 -> 81 swap 20 frames
   into the pillar. Event 98: game frames 2628..2908.
-- `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
-  (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
-  its own particle paths (`0x080D6098`), palette and blend scripts and
-  sprites; spell-sized ports. 1..11 run only in the test events 188..198.
+- `clip` 30 (`0x0811D4A0`, events 98, 215), 31 (`0x0811DA64`, events 100,
+  217, 218; children `0x0811D5FC` (affine layer), `D73C`, `D8A4`, the dissolve
+  `080DFA70`): C for all, not ported; spell-sized.
+- `clip` 6..9 (`0x0811B2A0`, `B3B0`, `B764`, `B888`; all C): not ported. 6..8
+  are in events 26, 34, 41, 59, 69, 9 in 41, 1..4 in 26, 34, 41, 69: all
+  behind branches a preview does not take (`if_var13`, unit tests), so a check
+  needs a poked jump. 6 is a circle onto the recoloured map (as `clip` 12),
+  7 copies of the map layers with five window steps (`080D8A58`), 8 a map, a
+  script and a white fade (`080D98D4`), 9 two growing ellipses (`080DAC80`).
 - Weapons are never drawn (the sword of `clip` 29, and probably the card of
   actor 22 in events 65, 93): the object the game adds to an attack's pose.
-- Then: `clip` 1..4 (`0x0811AF98`), 6..9; 20, 21 share
-  `beamfx`'s routine but have other blends and children (`0x0811C50C`,
-  `0x0811C6B0`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add

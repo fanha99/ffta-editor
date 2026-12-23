@@ -24,10 +24,11 @@ lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names).
 
 Sound and spells: `engine/play.bin` and `play.tsv` (`ffta/playdata.py`) hold the
-bytes the mixer, the spell routines and their two writers use, each block at its
-ROM address; put back into an otherwise empty image, all 454 songs and 36
-animations come out as from the ROM. A workspace applies its edited songs and
-spell colours and tiles on that image.
+bytes the spell and scene routines and the spell writer use, each block at its
+ROM address, and `audio/` holds the sound
+([editable files](../formats/audio.md#editable-files)); put into an otherwise
+empty image, all 454 songs and the animations come out as from the ROM. A
+workspace applies its edited songs and spell colours and tiles on that image.
 
 Open:
 
@@ -51,6 +52,18 @@ Still in the code: ids the routines name (animations, poses, the casting of
 `clip 24..28`, whose other colours `engine/play.bin` would lack), camera
 speeds, `NOBODY_AT`.
 
+## Effect files
+
+`scene/effects/<name>/` (`ffta/scene/effectfiles.py`): what one `clip` effect
+reads that `spells/` does not hold, a TSV a table or palette and a PNG a run of
+tiles. An effect module declares its parts; export, build (changed values only,
+refused when they do not fit) and reading (ROM or files) follow from that.
+`ffta/scene/effectparts.py` has the parts whose records are not one row each
+(object cells and steps, palette scripts, blend weights, maps) and a spell
+player that draws from their values; `ffta/scene/shows.py` lists the effects
+played that way (`clip` 20, 21, 23, 32), which need no line in `stage.py` or
+`stageview.py` of their own.
+
 ## Tasks
 
 Each ends in something to see or test, compared with mGBA frames.
@@ -63,7 +76,7 @@ Each ends in something to see or test, compared with mGBA frames.
 | 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
 | 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
 | 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `greyfx.py`: 24..28; `unitfx.py`: 29, 33, 34; `beamfx.py`: 19; `castfx.py`: 47; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
+| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `greyfx.py`: 24..28; `unitfx.py`: 29, 33, 34; `beamfx.py`: 19; `castfx.py`: 47; `usefx.py`: 50; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
 | 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
 | 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
 
@@ -83,7 +96,7 @@ and the differences side by side. Measured when each task was written (`animate`
 
 ## Unknowns
 
-- Not drawn: `clip` other than 12..15, 18, 19, 22, 24..29, 33..49 (battle animations; many also darken
+- Not drawn: `clip` other than 12..15, 18..29, 32..50 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `engine/play`: no edit of them is offered.

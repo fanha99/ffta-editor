@@ -17,6 +17,7 @@ and every key is optional:
      "sprite_edits": {"0": "s0"},  spritewrite.py import of an existing set
      "units": "units.tsv",         units of shipped encounters (unitsheet.py)
      "edited_maps": {"5": "m5"},   a mapdata.py directory over shipped map 5
+     "audio": "audio",             sound/playfiles.py apply
      "music": {"3": "title.mid"},  midisong.py import into slot 3
      "music_voices": {"3": 24},    the voice group of another song, for a slot
                                    that is empty
@@ -64,10 +65,11 @@ from ffta.gfx import ownpal
 from ffta.gfx import portraits
 from ffta.gfx import sheetimport
 from ffta.scene import newscene
-from ffta.scene import numbers
+from ffta.scene import effectfiles
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
 from ffta.sound import midisong
+from ffta.sound import playfiles
 from ffta.gfx.spells import assets as spells
 from ffta.gfx import spritewrite
 from ffta.gamedata import newitems, stats
@@ -198,6 +200,9 @@ def _edited_maps(b, table):
 
 def _music(b, table):
     for slot, path in table.items():
+        if int(slot) in b.sound_edits:
+            raise ValueError('music: slot %s is edited in audio/ too: keep one'
+                             % slot)
         midisong.add_song(b, path, int(slot),
                           voices=b.music_voices.get(str(int(slot))))
 
@@ -208,13 +213,15 @@ STEPS = (
     ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
     ('sprite_edits', _sprite_edits, 'files'),
     ('sheets', sheetimport.apply, 'paths'),
+    # before music, which may read a voice group
+    ('audio', playfiles.apply, 'path'),
     ('music', _music, 'files'),
     ('learn', learn.apply, 'path'),
     ('stats', stats.apply, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
     ('ai', ai.apply, 'path'),
-    ('scene', numbers.apply, 'path'),
+    ('scene', effectfiles.apply_scene, 'path'),
     ('clan_rules', clanrules.apply, 'path'),
     ('spells', spells.apply, 'path'),
     ('battles', lambda b, p: battles.apply(b.src, p, builder=b), 'path'),
@@ -273,6 +280,7 @@ def build(rom, project, root='.'):
     b.music_voices = project.get('music_voices', {})
     b.has_scenes = 'scenes' in project
     b.story_edits, b.scenes = None, {}
+    b.sound_edits = set()
     owner, done = {}, []
     for key, step, kind in STEPS:
         if key not in project and kind != 'always':

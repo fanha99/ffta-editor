@@ -33,7 +33,7 @@ are replaced by the new export.
 | `learn.tsv` | entries of the race learn lists | [game data](formats/game-data.md) |
 | `scenes/X.json` | new scenes: `name`, `script`, `text`, `battle`; a mission says `"event": "<name>"` | [scripts](formats/scripts.md#adding-a-scene) |
 | `units/units.tsv` | units of shipped encounters; a unit number one past the end adds one, kind `-` deletes one (not in encounter 29, the judges) | `ffta/battle/unitsheet.py` |
-| `scene/` | `numbers.tsv`: the scene player's numbers; only `rom` rows are built | [design](design/scene-player.md#numbers) |
+| `scene/` | `numbers.tsv`: the scene player's numbers; only `rom` rows are built. `effects/`: the [data of battle effects](design/scene-player.md#effect-files) | [design](design/scene-player.md#numbers) |
 | `spells/` | `palettes.tsv`, `tiles/*.png`, `numbers.tsv` | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
 | `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |
@@ -42,12 +42,13 @@ are replaced by the new export.
 | `maps/NNN/` | replaces shipped map NNN | [maps](formats/maps.md) |
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
 | `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`); a folder named by a `"sprites"` entry is a new set, not an edit of NNN | [graphics](formats/graphics.md#writing-unit-sprites) |
+| `audio/` | samples (WAV), voices, key tables, song table and tracks | [audio](formats/audio.md#editable-files) |
 | `music/NN.mid` | song slot NN; an imported song loops from its start | [audio](formats/audio.md) |
 | `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |
 
 For reference only: `spells/animations.tsv`, `screens/preview/`,
-`screens/index.json`, `screens/banks/`, `icons/`, `font/`, `audio/`, `engine/`,
+`screens/index.json`, `screens/banks/`, `icons/`, `font/`, `engine/`,
 `sprites/NNN/sprite.json` and the `picture.png`, `ground.png`, `props.png` of a
 map.
 
@@ -56,7 +57,7 @@ map.
 The window reads the workspace's files, not the ROM: what can be edited from the
 folder (a deleted file from `.ffta/original`), the game's own values from
 `.ffta/original`, including `engine/editor/` (written for the window, read
-only). Spells and sound are played from `engine/play.bin` with the
+only). Spells are played from `engine/play.bin` and sound from `audio/`, with the
 workspace's `spells/` and `music/` edits. The ROM is needed to check, build,
 play the built image in mGBA, and to make or upgrade a workspace.
 

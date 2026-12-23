@@ -16,8 +16,8 @@ from ffta.gfx import banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
 from ffta.gfx.spells import assets as spells
-from ffta.scene import assetdata, cutscenes, numbers, scriptasm
-from ffta.sound import audio, midisong
+from ffta.scene import assetdata, cutscenes, effectfiles, numbers, scriptasm
+from ffta.sound import midisong, playfiles
 from ffta.strings import dialogue, dlgarc, font
 from ffta.strings.messages import entry_slots
 
@@ -27,14 +27,16 @@ FONT_COLOURS = [(255, 0, 255), (0, 0, 0), (110, 110, 110), (190, 190, 190)]
 # the steps of `export`; each can run by itself
 STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'battle tables', 'units', 'AI rules', 'spell colours', 'scene numbers',
-         'dialogue', 'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music',
+         'scene effects',
+         'dialogue', 'scripts', 'portraits', 'screens', 'maps',
+         'unit sprites', 'music',
          'map pictures', 'sprite sheets', 'piece banks', 'item icons',
          'sound samples', 'font', 'engine data', 'editor data',
          'play data', 'clan rules')
 
 # what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
-              'screens/banks/', 'icons/', 'font/', 'audio/', 'engine/')
+              'screens/banks/', 'icons/', 'font/', 'engine/')
 
 
 def read_only(rel):
@@ -61,22 +63,6 @@ def font_sheet(rom, outdir):
         f.write('glyph\twidth\n' + ''.join(
             '0x%03X\t%d\n' % (i, font.width(rom, i))
             for i in range(font.COUNT)))
-
-
-def samples(rom, outdir):
-    """The sound samples as WAV; returns how many."""
-    sample_at = {}
-    roots = {s['header']['voicegroup']
-             for s in audio.songs(rom) if s['header']}
-    for group in audio.walk_groups(rom, sorted(roots)).values():
-        for voice in group['voices']:
-            if voice['type'] in audio.PCM:
-                found = audio.sample(rom, voice['a'])
-                if found:
-                    sample_at.setdefault(voice['a'], found)
-    for at, found in sorted(sample_at.items()):
-        audio.wav(os.path.join(outdir, 'sample_%08X.wav' % at), rom, found)
-    return len(sample_at)
 
 
 SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
@@ -241,6 +227,8 @@ def export(rom, out, failed=None, only=None):
         'AI rules': lambda: ai.dump(rom, folder('ai')),
         'spell colours': lambda: spells.dump(rom, folder('spells')),
         'scene numbers': lambda: numbers.export(rom, folder('scene')),
+        'scene effects': lambda: effectfiles.export(
+            rom, folder('scene', 'effects')),
         'dialogue': lambda: dialogue.dump(rom, sub('dialogue.txt')),
         'scripts': scripts,
         'portraits': lambda: portraits.export(rom, folder('portraits')),
@@ -252,7 +240,7 @@ def export(rom, out, failed=None, only=None):
         'sprite sheets': lambda: len(sheets.export(rom, folder('sprites'))),
         'piece banks': piece_banks,
         'item icons': lambda: len(icons.export(rom, folder('icons'))[0]),
-        'sound samples': lambda: samples(rom, folder('audio')),
+        'sound samples': lambda: playfiles.export_samples(rom, folder('audio')),
         'font': lambda: font_sheet(rom, folder('font')),
         'engine data': lambda: assetdata.export(rom, folder()),
         'editor data': lambda: editor_data(rom, folder()),

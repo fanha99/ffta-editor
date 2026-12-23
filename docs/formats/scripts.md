@@ -392,6 +392,48 @@ What the commands do to the picture:
   (objects `0x0839562C`, tiles `0x3ED`, `0x3E6`, palette 7). Sounds 373, 343.
   Seen (event 69): the scripts begin 26 frames on, the copy 86, the unit is
   hidden at 104, the clip ends at 183.
+- `clip` 20 (effect 382, `clip 19`'s routine; events 41, 207), the unit of its
+  record (29). After the loader (`0x083A6C7C`, 26 frames) it runs animation 22
+  up to its first event; then rays on BG2 (map `0x088F58EC`, scripts
+  `0x0894C7E4`, `0x0894C818`, `0x0894AC90` which adds to the map's colours).
+  When the scripts end, BG2 goes off and task `0x0811C50C` lets the pose go on
+  to its second event, where it stands; a light on BG3 (map `0x088F469C`,
+  script `0x0894C7A4`), and 26 frames on the unit takes sprite set 116 and
+  action `0x24`, whose pictures play out. 388 frames, all of it from the
+  pictures and the scripts but the loader.
+- `clip` 21 (effect 383 of the same routine; events 26, 193, 208), unit 32: no
+  pose; rays in the scripts `0x0894A07C`, `0x0894A0B0` from 25 frames on. When
+  they end the unit dissolves as under `clip 19` (window and sparks tiles and
+  palette from the loader, `0x080DF3C8`), and task `0x0811C6B0` runs: 26 frames
+  on, eight objects (`0x08507EE8`) go out from (120, 64) over 44 frames to
+  radius 64, turning 2/256 a frame, while the camera moves to (56, 208) over 40;
+  then they close over 44. 231 frames.
+- `clip` 23 (`0x0811DDF0`, effect 383; events 30, 209), kind 1: both units of
+  the record (10, 2). After the loader (`0x083A7248`, 22 frames) the first
+  takes action `0x58` (animation 22, song `0x083A72B0`); 20 frames later two
+  spark objects (`0x083A7278`, pictures `0x084F29F8` sequences 0, 1) at 11
+  right and 31 above the unit; 12 later a light on BG2 there (map `0x088F4E9C`,
+  script `0x0894C93C`, blend `0x0894D69C`); 130 later both units are gone. The
+  task ends with the script: 278 frames.
+- `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
+  the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
+  light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above
+  the place over 60 frames with six sparks (`0x083A7170`); when both are done,
+  a burst on BG2 10 above it (map `0x088F46F0`, blend `0x0894D690`, script
+  `0x0894CB14`, one object `0x083A7200`), and 60 frames on the units show. 140
+  frames.
+- `clip` 50 (`0x0811EA68`; event 10), on the unit of the record: it uses a
+  Potion. Casting effect 12 (`0x080E2398`), whose child `0x080E174C` puts the
+  unit in the casting pose; at the pose's event the icon of item 362 stands
+  over it (32 px up, 16 for a small unit), 30 frames on particles burst
+  (object `0x083959D4`, loader `0x083957E0`, sounds `0x08395B8C`,
+  `0x08395B3C`) and the icon blinks for 6; then animation 247 (`0x08105D40`).
+  193 frames on event 10. Tables: `scene/effects/use_item/`.
+- `clip` 51 (`0x08120724`; event 2): the Grimoire cinematic (a book in the
+  sky, seals, five pages of drawings), 2688 frames. Not drawn. Tasks:
+  `0x0811EF58` (the book; children `0x0811ED40`, `0x0811EE48`), then
+  `0x0811F5E0` (window shapes, `0x0811F28C`), then `0x081204A8` (the pages:
+  `0x0811F95C`, `0x0811FFD8`, `0x08120398`).
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
