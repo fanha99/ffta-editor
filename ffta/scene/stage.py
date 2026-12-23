@@ -1420,7 +1420,7 @@ class Stage:
 
     def _op_maptype(self, script, a):
         # type 1 takes the flags of `select_unit` off the clan (func_08123E00)
-        if a[0] == 1 and hasattr(self.clan, 'unselect'):
+        if a[0] == 1:
             self.clan.unselect()
         if a[0]:                # it waits while the map loads
             return JOB, 4
@@ -1694,6 +1694,11 @@ class Stage:
         return JOB, VANISH_LOAD + VANISH_FLIPS + VANISH_DRAIN
 
     def _op_recruit(self, script, a):
+        """The offer is accepted (A, the first answer): unit `a[0]` joins."""
+        job = clans.story_job(self.data, a[0])
+        if job is not None and self.clan.join(a[0], job) \
+                and a[0] in clans.IN_CLAN_FLAG:
+            self.flags[clans.IN_CLAN_FLAG[a[0]]] = 1
         return self._job(script, 'recruit')
 
     def _op_event(self, script, a):
