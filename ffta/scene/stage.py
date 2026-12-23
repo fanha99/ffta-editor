@@ -1517,7 +1517,15 @@ class Stage:
         self.auto = _u16(a, 0)
 
     def _op_mission_banner(self, script, a):
-        return self._job(script, 'mission_banner')
+        # func_0812803C slides it in, counts down, slides it out.  A, newly
+        # pressed, ends the count once it is low enough (timed on mGBA)
+        n = self.n
+        count = n.banner_open + n.banner_timer      # the frame it runs out
+        self.banner_out = count
+        if self.tap:                # as a press every `tap` frames
+            first = count - n.banner_skip + 1
+            self.banner_out = min(count, -(-first // self.tap) * self.tap)
+        return JOB, self.banner_out + n.banner_after
 
     def _op_reset_view(self, script, a):
         # func_08125938 fills the screen block of a background of the map

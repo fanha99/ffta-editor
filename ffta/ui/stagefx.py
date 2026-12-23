@@ -204,8 +204,8 @@ def banner(screen, stage):
         return screen
     n = stage.n
     k = stage.frame - frame - n.banner_late[kind]
-    if k > 100:                             # held, then on its way out
-        k = max(100, stage.frame - frame - n.banner_stays[kind])
+    if k > 100:             # held until its count ends, then on its way out
+        k = max(100, k - stage.banner_out + n.banner_leave)
     if not n.banner[0][0] < k < n.banner[-1][0]:
         return screen
     _blend(screen, _window(stage.data, kind), _shape(k, n))

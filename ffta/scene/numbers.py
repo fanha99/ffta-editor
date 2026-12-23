@@ -25,6 +25,10 @@ MOV, CMP, ADD, SUB = 0x20, 0x28, 0x30, 0x38
 # name: (sites [(high byte, address)], added to the immediate, least, most,
 #        what)
 ROM = {
+    'banner.timer': ([(MOV, 0x081283CE)], 0, 0, 255,
+                     'mission banner: the count of its stay'),
+    'banner.skip': ([(CMP, 0x081284A8)], 1, 1, 256,
+                    'mission banner: A ends the stay once the count is below'),
     'ritual.above': ([(SUB, 0x0811D264)], 0, 0, 255,
                      'clip 30: the rings are this far above the unit'),
     'ritual.pose': ([(MOV + 1, 0x0811D26A), (MOV + 1, 0x0811D5A4)], 0, 0, 255,
@@ -258,7 +262,7 @@ _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
 )
 
 _WAITS = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
-          'fade_default': 19, 'mission_banner': 197, 'recruit': 177}
+          'fade_default': 19, 'recruit': 177}
 _CLIPS = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
           10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
           19: 182, 20: 388, 21: 231, 22: 62, 23: 278, 24: 329, 25: 304,
@@ -295,10 +299,12 @@ PLAYER = {
        for i, (t, rows) in enumerate(_SHAPE)},
     'banner.top': (54, 'mission banner: the screen row of the shape'),
     'banner.name_in': (54, 'mission banner: frame the name starts'),
-    'banner.name_out': (108, 'mission banner: frame it starts to go'),
+    'banner.name_out': (110, 'mission banner: frame it starts to go'),
     'banner.name_fade': (13, 'mission banner: frames of each'),
     'banner.late': ((0, 3), 'mission banner: the start of each kind'),
-    'banner.stays': ((0, 19), 'mission banner: the leaving of each kind'),
+    'banner.open': (60, 'mission banner: frames before its count starts'),
+    'banner.after': (71, 'mission banner: frames after the count ends'),
+    'banner.leave': (110, 'mission banner: the shape\'s frame the count ends on'),
     'weather.drops': ((14, 24), 'drops of rain, flakes of snow'),
     'player.auto': (40, 'frames the editor\'s player waits to answer a box'),
     'fly.lead': (8, 'clip 14 15 18: frames before the picture'),

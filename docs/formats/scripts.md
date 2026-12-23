@@ -204,6 +204,10 @@ Poses and paths:
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
   no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
+- `mission_banner` (task `0x0812803C`): a count of 128 (`0x081283CE`) starts
+  60 frames in; A, newly pressed, ends it once it is 95 or less (`0x081284A8`);
+  71 frames follow. 259 frames without A, 164 at the least (mGBA: 170, 179,
+  239 and 259 for four rhythms of presses).
 
 - `auto_advance n` (u16 at `0x02002174`) acts on the next box when story flag
   594 is set: it shows 2 frames a letter (a command takes a letter's time, the
