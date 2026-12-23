@@ -20,7 +20,8 @@ from ffta.core.build import B, RomBuilder, allow_base
 from ffta.gamedata import names, stats
 from ffta.scene import assetdata, clan, preview, romdata, scriptasm
 
-STEPS = ('data tables', 'names', 'battle tables', 'units', 'engine data',
+STEPS = ('data tables', 'names', 'learn lists', 'battle tables', 'units',
+         'engine data',
          'editor data')
 # New Game's literal: the address of the record of encounter 28 - 27 records
 NEW_GAME_LITERAL, RECORD_1 = 0x08009858, 0x0854CD7C
@@ -135,6 +136,19 @@ def main():
                 told(clan.new_game(romdata.RomData(rom))) == told(new)
                 and [clan.sprite(romdata.RomData(rom), m)
                      for m in new.members] == looks)
+        rules = clan.tables(data)
+        from_rom = clan.new_game(romdata.RomData(rom))
+        t.check('the files and the ROM give the same record of each unit',
+                [m.record for m in from_rom.members]
+                == [m.record for m in new.members])
+        marche = new.members[0].record
+        t.check('New Game: level 3, what the equipment teaches and the mask',
+                marche['level'] == 3 and marche['items'][:3] == [1, 288, 253]
+                and marche['abilities'] == {1: 0x80, 10: 0x80, 11: 0xE4}
+                and marche['combo'] == 11 and marche['hp'] == (54, 64),
+                marche)
+        t.check('a job is mastered ability by ability, not levelled',
+                clan.mastered_by_job(marche, rules)[2] == (0, 8))
         for units, ident, slot in PICKS:
             t.check('select_unit %d with %s on the map: slot %s'
                     % (ident, units, slot), pick(data, units, ident) == slot)
@@ -197,6 +211,16 @@ def main():
             t.check('a save of a new game holds that clan',
                     told(saved) == told(new) and saved.name == 'Nutsy'
                     and all(m.name for m in saved.members), told(saved))
+            off = []
+            for m, n in zip(saved.members, new.members):
+                for k, v in n.record.items():
+                    low, high = v if isinstance(v, tuple) else (v, v)
+                    have = m.record[k]
+                    if (not low <= have <= high if isinstance(v, (int, tuple))
+                            else have != v):
+                        off.append((m.slot, k, have, v))
+            t.check('game: each record is what New Game says, the random '
+                    'numbers within it', not off, off)
             races = {r['id']: r['race'] for r in stats.rows(rom, 'jobs')}
             people = names.read(rom, 'people')
             drawn = [(m.name, m.job) for m in saved.members

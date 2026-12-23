@@ -6,6 +6,7 @@
 --boot sets the shop discount of every clan level to 50% and looks at the shop
 in Cyril.  Recruit pools and clan skill gifts are not booted.
 """
+import argparse
 import csv
 import os
 import shutil
@@ -103,6 +104,45 @@ def static():
     t.check('changing a type is refused', refused('recruits', 3, type=0))
     t.check('a skill level past 99 is refused',
             refused('clan_gifts', 0, need_track=100))
+
+
+def record_edits():
+    """savefile.py's unit edits against the game's rules, on made-up bytes."""
+    data = bytearray(savefile.SLOT_SIZE[0])
+    at = savefile.UNIT
+    data[at + 4], data[at + 6], data[at + 7] = 1, 1, 2     # a human soldier
+    data[savefile.ITEMS:savefile.ITEMS + 4] = bytes([1, 0, 1, 0])
+
+    def edit(unit=(), ability=()):
+        args = argparse.Namespace(unit=list(unit), ability=list(ability),
+                                  rom=t.ROM)
+        try:
+            savefile.edit_unit(data, args)
+        except SystemExit as e:
+            return str(e)
+
+    def told():
+        return clans.read_record(data[at:at + savefile.UNIT_STRIDE])
+
+    edit(['0.item1=1'])
+    t.check('equipping teaches and counts the item',
+            told()['abilities'] == {1: clans.TAUGHT}
+            and data[savefile.ITEMS + 3] == 1)
+    edit(['0.item1=0'])
+    t.check('taking it off forgets what is not mastered',
+            not told()['abilities'] and data[savefile.ITEMS + 3] == 0)
+    edit(ability=['0.1=mastered'])
+    edit(['0.item1=1'])
+    edit(['0.item1=0'])
+    t.check('a mastered ability stays', told()['abilities'][1] & clans.TAUGHT)
+    for name, spec in (
+            ('a level past 50', ['0.level=51']),
+            ('999 is the top of a stat', ['0.hp=1000']),
+            ('an item the bag does not hold', ['0.item2=2']),
+            ('a reaction of the wrong type', ['0.reaction=1'])):
+        t.check('refused: ' + name, edit(spec) is not None)
+    t.check('refused: AP past what the ability needs',
+            edit(ability=['0.2=9990']) is not None)
 
 
 def code_tables():
@@ -239,6 +279,47 @@ def boot_experience():
                     (won, got, want))
 
 
+# the Party menu: the sixth unit's equipment, its first item taken off (L),
+# then item 163 put there from the weapons; the frame the result is read at
+EQUIP_KEYS = ([(7000, wm.START), (7100, wm.A), (7400, wm.A), (7600, wm.A),
+               (7800, wm.L), (8000, wm.A), (8200, wm.LEFT), (8400, wm.LEFT)]
+              + [(f, wm.DOWN) for f in range(8600, 8900, 50)]
+              + [(8900, wm.UP), (8950, wm.UP), (9100, wm.A)])
+EQUIP_AT = 9300
+
+
+def equipped(start, keys):
+    """(the unit's record, the bag) of a save edited as the menu would."""
+    args = argparse.Namespace(unit=keys, ability=[], rom=t.ROM)
+    data = bytearray(savefile.newest(start)[0].data)
+    savefile.edit_unit(data, args)
+    return data
+
+
+def unit_and_bag(data):
+    at = savefile.UNIT + 5 * savefile.UNIT_STRIDE
+    return (bytes(data[at:at + savefile.UNIT_STRIDE]),
+            bytes(data[savefile.ITEMS:savefile.ITEMS
+                       + 4 * savefile.ITEM_SLOTS]))
+
+
+def boot_equip():
+    """An item taken off and another put on in the game's Party menu, against
+    `savefile.py set --unit 5.item1=...` of the same save."""
+    with open(t.new_game_save(), 'rb') as f:
+        start = wm.world_save(f.read())
+    for slot, item in ((20, 163), (21, 164), (22, 215)):
+        start = wm.poke(start, savefile.ITEMS + 4 * slot,
+                        bytes([item, 0, 2, 0]))
+    game = wm.Game(t.RECOMP, os.path.dirname(t.work('clan', 'equip', 'x')))
+    ram = game.peek('equip', t.ROM, start, list(wm.LOAD) + EQUIP_KEYS,
+                    EQUIP_AT)
+    want = equipped(start, ['5.item1=0', '5.item1=163'])
+    t.check('game: the Party menu leaves the record and the bag as '
+            'savefile.py does',
+            ram is not None and unit_and_bag(ram) == unit_and_bag(want))
+
+
 def boot():
     d = folder()
     change(d, 'clan_levels', None, discount=50)
@@ -262,9 +343,11 @@ if sys.argv[1:2] == ['--ram']:
     recruit_ram(sys.argv[2], sys.argv[3])
     sys.exit()
 static()
+record_edits()
 code_tables()
 if '--boot' in sys.argv:
     boot_story_recruit()
     boot_experience()
+    boot_equip()
     boot()
 t.finish()

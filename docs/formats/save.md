@@ -102,6 +102,49 @@ other units at RAM `0x02002FC4`. What a scene needs of one:
 | +0x07 | job: a generic unit (+4 = 1) is drawn from it, in the low half of job +0x0B (the enemy's colours are the high half) |
 | +0x28 | u16 flags, below |
 
+The rest of the record (`func_080C9644` makes it; `ffta/scene/clan.py`
+`read_record`; each written by `savefile.py set --unit`):
+
+| off | contents |
+|---|---|
+| +0x05 | own job: the base stats' job unless job +0x05 redirects (`0xFF`: the current job) |
+| +0x06 | race 1..5, picks the learn list |
+| +0x08 | second job |
+| +0x09, +0x0A | level 1..50, experience 0..99 |
+| +0x0B..+0x14 | element and resistances, copied from the job |
+| +0x18..+0x26 | HP, max, MP, max, attack, defence, magic power, resistance (u16, 0..999) |
+| +0x2A | u16[5] items |
+| +0x34..+0x37 | list length, command of the job and of the second job, item command |
+| +0x3A, +0x3B, +0x3C | equipped reaction, support, combo: learn-list entries (types 2, 3, 5) |
+| +0x3D | movement change (boots; [game data](game-data.md#movement)) |
+| +0x40 + i | entry i of the race's learn list: bits 0..6 AP/10 earned, bit 7 usable now |
+| +0xD2 | u16 speed |
+| +0xD6 | u16 JP |
+| +0xF6..+0xF8 | x, y, facing of the encounter record |
+| +0xFC..+0xFF | movement type, terrain mode, jump, its complement |
+| +0x107 | weapon |
+
+There are no job levels. An ability is **mastered** when its AP/10 reaches the
+entry's; a job unlocks by counts of mastered action abilities
+([game data](game-data.md#jobs)). Equipment sets bit 7 of the entries its grant
+record names for the unit's job (`0x080CCF44`); taking it off clears the bit
+again, and the equipped reaction, support or combo, unless mastered or taught by
+something else carried (`0x080CAF78`). Viera entries 0x1A and 0x21 are one
+ability. The bag counts what is equipped (not for enemies, guests or with story
+flag 62). Move, jump, evade and the weapon's attack on the status screen are not
+stored there.
+
+New Game: job, level (3, 4, 3, 3, 2, 2), items, abilities (equipment, then the
+encounter's mask as `0xE4`) and the reaction and support are the unit record's;
+Marche alone gets combo entry 11. **Random**: each of the seven base stats is
+`base + base/20 - r`, `r` in -2\*(base/20)..+2\*(base/20) with the middle likeliest
+(`0x08002838`), then each level adds growth/10, plus 1 in (growth%10) cases of
+10. `clan.new_game` gives those as (low, high). Booted: a new game's six records
+are as said; an item taken off and another put on in the Party menu leaves the
+record and the bag as `savefile.py` does; level, experience, HP, MP, speed, JP,
+a set item, reaction, support and combo written into a save are what the Party
+screen shows.
+
 Flags of +0x28:
 
 | bit | meaning |

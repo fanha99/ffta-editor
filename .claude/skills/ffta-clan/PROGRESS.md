@@ -86,6 +86,19 @@ dispatch's result (the same screen's state machine, `0x08046A4C`; its state 29
 skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`missions.tsv` `exp_*`) and the level rows
 (`clan_levels.tsv`) were already writable.
 
+## The whole record (done, 2026-12-23)
+
+`save.md` "The clan". `Member.record`, `clan.tables(data)` (jobs, items,
+grants.tsv, learn.tsv), `mastered`, `usable`, `mastered_by_job`, `equip`;
+`savefile.py set --unit/--ability --rom`. `jobs.tsv` gained `redirect` and
+`innate_ability`.
+
+- Not enforced by `savefile.py`: whether a job may wear an item (`080CB5A8`,
+  `080CABA8`), which jobs a unit has unlocked.
+- Changing `job` in a save does not redo the commands (+0x35) or the equipment's
+  bits: the game's job-change routine is not ported.
+- Ability mastering from AP is read in the code (`0x08049064`), not booted.
+
 ## Unknown
 
 - Event 109's `actor_to_spot 2 1`: encounter 279's deploy pointer is 0, so the
@@ -108,5 +121,6 @@ skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`mi
 | `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
 | `08049500`, `08046200`, `08046A4C` | clan experience after a mission | disassembly (`08046854` has C and agrees) | mGBA, `clan --boot` (battles) |
 
-Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
+Vendor C read and agreeing with use: `080C9F88`, `080CA268`, `080CCF44`,
+`080CD1FC`, `080CAF78`, `080CAB24`, `080C92F0`, `080C9B8C`, `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.

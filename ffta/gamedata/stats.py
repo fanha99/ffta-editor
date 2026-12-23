@@ -87,7 +87,8 @@ ELEMENTS = ['fire', 'wind', 'earth', 'water', 'ice', 'lightning', 'holy',
 
 JOB_FIELDS = (
     [u8('race', 0x04, 0, 23), u16('sprite', 0x07, 255), u8('portrait', 0x0D),
-     u8('command_set', 0x10), u8('innate_element', 0x11, 0, 8)]
+     u8('command_set', 0x10), u8('innate_element', 0x11, 0, 8),
+     u8('redirect', 0x05), u8('innate_ability', 0x2C)]
     # 0 weak, 1 normal, 2 and 3 stronger
     + [bits('resist_' + e, 0x12, 3 + 3 * i, 3, 3)
        for i, e in enumerate(ELEMENTS)]
