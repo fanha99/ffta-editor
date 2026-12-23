@@ -337,8 +337,16 @@ one, columns 12..26, on the picked row only), `0x08391DBC` (the edge above it).
 The law's name is at x 8, the other at x 104, both +16 on a marked row, in
 palettes 5 and 9.  The days are `laws/law_sets.tsv`, the names and the
 recommended law `law_table.tsv`.  L stays, the panels of BG3 are gone.
-mGBA: every pixel of five states.  Clan law cards (which mark more days) and
-the card page (SELECT) are not drawn.
+mGBA: every pixel of five states.  Left and right move the hand to the
+recommended column.  Clan law cards (which mark more days) are not drawn.
+
+SELECT opens a HELP box (`0801174C`; `help_box` of `screen.tsv`): the notice
+window of a scene with title 1 on its top edge, two lines a page, an arrow
+while a page follows; A or B turn and close it.  By the Law window it shows
+message `law_help` + law, or `law_recommend_help` + law in the right column,
+below the hand (rows 0..3) or above; on the map, over the place under the
+cursor, message `place_help.tsv`.  `message_banks.tsv` (`0x0836DA1C`) says
+which text bank holds a message number.  mGBA: every pixel of six states.
 
 `world/menus.tsv`, `words.tsv`, `lawmaps.tsv`, `titles.tsv` and `titles/NN.png` are written
 back by `worldmap.py apply`.

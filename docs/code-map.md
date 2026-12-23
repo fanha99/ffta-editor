@@ -320,8 +320,8 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `080D2E60` | the daily step (clan ageing and spawning), after a path is walked | | partly |
 | `0803D290` | prints the selected place's name | units strings 717+n | read |
 | `0803D320` | menu list of placed locations | `0839191C`, save `0x2CC0` | read |
-| `0803283E` (inside a task) | shows a place's description message | `0839191C` | partly |
-| `08019A50`, `08019A8C` | global message id to bank and index; show it | `0836DA1C` | read |
+| `0803283E` (inside a task) | shows a place's description message (SELECT) | `0839191C` | mGBA |
+| `08019A50`, `08019A8C`, `08019AE4` | global message id to bank and index; show it in a HELP box (`0801174C`) | `0836DA1C` | mGBA |
 | `08034E88` | per frame: runs the handler of each open window (kind per slot, `W+0x4B8`) | | read |
 | `080359E4` | opens window kind k in slot n | | read |
 | `08043468`, `0804393C` | foot menu (kind 1), System menu (kind 2) | `081499AC`, `081499B6` | read |

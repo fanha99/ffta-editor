@@ -85,11 +85,11 @@ files.
 | funds and date panels | `world/hud.tsv` |
 | menus | `world/menus.tsv`, `titles.tsv`, `titles/`, `names/ui.tsv`, `units.tsv`, `font/`, sheet `obj_small` |
 | drop of a new place | `world/motion.tsv` |
+| HELP boxes (SELECT) | `world/place_help.tsv`, `message_banks.tsv`, `rules.tsv`, `dialogue.txt`, `laws/`, `engine/` |
 
 ## Unknown or not done
 
-- Windows not drawn: the card page of Law and
-  the marks clan law cards give (`080399..`, SELECT), the place description,
+- Windows not drawn: the marks clan law cards give on the Law window,
   System's Save/Load/Options/Back, confirm boxes and messages.
 - Which calendar set a game is on (save `0x1F6A`) is not set by the drawer's
   state (`menu['set']`).
@@ -106,7 +106,7 @@ files.
 
 ## Next steps
 
-1. The Law window's card page; the pub screen.
+1. The pub screen; the clan law cards' marks on the Law window.
 
 ## No decomp C
 

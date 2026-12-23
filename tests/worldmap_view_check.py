@@ -48,7 +48,7 @@ def days_of_missions(rom, work):
             and all((i in shown) == (s == 1) for i, s in after), shown)
 
 
-def taken_missions(world):
+def taken_missions(rom, work, world):
     """Mission 128 lost and won by a dispatch of grade 4, as mGBA had it."""
     def state():
         return {'missions': [(128, 0)], 'days': {128: 255}, 'funds': 5000,
@@ -63,6 +63,19 @@ def taken_missions(world):
             [(w[0], w[2], x) for w, x in rows if w[2] == 'mission']
             == [(5, 'mission', 'Oasis Frogs'),
                 (0xFF, 'mission', 'Cadoan Watch')], rows)
+
+    for step in ('laws', 'engine data', 'dialogue', 'font', 'names'):
+        export_assets.export(rom, work, only=step)
+    law = {'kind': 'law', 'set': 0, 'row': 0, 'first': 0, 'day': 1}
+    first = worldmenu.help_pages(world, worldmenu.law_message(world, law))
+    other = worldmenu.law_message(world, dict(law, column=1))
+    town = worldmenu.help_pages(world, worldmenu.place_message(world, 2))
+    t.check('the HELP of a law has its pages, a place one',
+            len(first) > 1 and worldmenu.help_pages(world, other)
+            and len(town) == 1
+            and worldmenu.law_message(world, law) - world.rules['law_help']
+            == other - world.rules['law_recommend_help'],
+            (len(first), other, len(town)))
 
     lost = state()
     lost['accepted'][128]['grade'] = 0
@@ -129,7 +142,7 @@ def main(argv):
             len(world.draw(frames[len(frames) // 2])) == v.H)
     days_of_missions(rom, work)
     export_assets.export(rom, work, only='clan rules')
-    taken_missions(v.World(work))
+    taken_missions(rom, work, v.World(work))
     t.finish()
 
 

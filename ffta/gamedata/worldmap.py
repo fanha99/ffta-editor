@@ -260,6 +260,13 @@ SCREEN = [
     ('list_width', '14',
      'width of the Area List: its instruction is also the frame row'),
     ('list_palette', '12', 'frame row of the Area List: see list_width'),
+    ('law_hand_column', '112', 'how far right the hand is by the recommended law'),
+    ('help_palettes', '11 2', 'BG row of the HELP box, OBJ row of its arrow'),
+    ('help_title', '1', 'title of titles.tsv on the top edge of a HELP box'),
+    ('help_box', '2 26', 'column and width of the HELP box, in tiles'),
+    ('place_help_row', '2', 'tile row of the HELP box of a place'),
+    ('help_arrow', '116 -2',
+     'x of the more-pages arrow, its y from the last tile row'),
     ('dispatch_job_percent', '120', 'bonus job: score x6, then /5, in shifts'),
     ('dispatch_skill_percent', '105', 'clan skill high enough: a shift sum'),
     ('law_at', '2', 'Law window x and y: one instruction, hand stays put'),
@@ -281,6 +288,20 @@ SCREEN = [
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
 # instructions that hold constants: (address, halfword)
+# the HELP boxes (SELECT): a law's text is message law_help + law, of the
+# recommended law law_recommend_help + law, a place's place_help.tsv
+LAW_HELP = 0x0803960A                   # movs r2, #n; lsls r2, r2, #3
+LAW_RECOMMEND_HELP = 0x0803974C         # literal
+HELP_RULES = [
+    ('law_help_low_rows', 0, 6,
+     'last row of the Law window with the HELP box below; else it is above',
+     [(0x08039C0C, 0x28, 0)]),
+    ('law_help_bottom', 0, 14, 'tile row of that box below',
+     [(0x08039C16, 0x21, 0)]),
+    ('law_help_top', 0, 14, 'tile row of that box above',
+     [(0x08039C46, 0x21, 0)])]
+PLACE_HELP = 0x0839191C                 # u16 message by location
+MESSAGE_BANKS = 0x0836DA1C, 10          # {u8 bank, 0, u16 first, u16 last, 0}
 NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),     # movs r0, r1
            (0x08030130, 0x2000), (0x08030132, 0x2100)]
 NEWGAME_AWARD = 0x080306D4                                 # movs r1, #loc
@@ -910,18 +931,18 @@ def rule(addr, opcode, scale, lo, hi):
         addr, struct.pack('<H', opcode << 8 | _in(v, lo, hi) * scale)))
 
 
-def shifted(addr):
-    """movs r0, #n then lsls r0, r0, #3: a flag that is a multiple of 8."""
+def shifted(addr, reg=0, what='flag'):
+    """movs rN, #n then lsls rN, rN, #3: a number that is a multiple of 8."""
     def read(buf):
         movs, lsls = u16(buf, addr), u16(buf, addr + 2)
-        if movs >> 8 != 0x20 or lsls != 0x00C0:
+        if movs >> 8 != 0x20 + reg or lsls != 0x00C0 | reg << 3 | reg:
             raise ValueError('0x%08X is not the expected instruction' % addr)
         return (movs & 0xFF) * 8
 
     def write(b, v):
         if _in(v, 0, 0x5F8) % 8:
-            raise ValueError('the flag must be a multiple of 8')
-        b.write(addr, struct.pack('<H', 0x2000 | v // 8))
+            raise ValueError('the %s must be a multiple of 8' % what)
+        b.write(addr, struct.pack('<H', (0x20 + reg) << 8 | v // 8))
     return Field(read, write)
 
 
@@ -975,7 +996,13 @@ def rules():
                 {'value': shifted(CARD_RULE)}))
     out += [((name,), what, {'value': code_rule(lo, hi, sites,
                                                 name == 'buttons_y')})
-            for name, lo, hi, what, sites in CODE_RULES + WINDOW_RULES]
+            for name, lo, hi, what, sites in CODE_RULES + WINDOW_RULES
+            + HELP_RULES]
+    out.append((('law_help',), 'message of law n is this + n, a multiple of 8',
+                {'value': shifted(LAW_HELP, 2, 'message')}))
+    out.append((('law_recommend_help',),
+                'message beside the recommended law, this + n of the day law',
+                {'value': num(LAW_RECOMMEND_HELP, 4, 0, 0xFFFF)}))
     out += [((name,), 'word of this line of a town menu',
              {'value': word_rule(addr, base)})
             for name, addr, base in WORD_RULES]
@@ -1137,6 +1164,14 @@ def tables(rom):
         'gil_bonus_percent': num(BONUS + 4 * (g - 1) + 1),
         'ap_bonus_percent': num(BONUS + 4 * (g - 1) + 2)})
         for g in range(1, 6)])
+    out['place_help'] = (['location'], [
+        ((n,), names[NAME_BASE + n],
+         {'message': num(PLACE_HELP + 2 * n, 2)}) for n in locs])
+    base, count = MESSAGE_BANKS
+    out['message_banks'] = (['entry'], [((n,), None, {
+        'bank': num(base + 8 * n, 1, 0, 26),
+        'first': num(base + 8 * n + 2, 2),
+        'last': num(base + 8 * n + 4, 2)}) for n in range(count)])
     out['job_keys'] = (['job'], [((j,), None, {
         'key': num(JOB_KEYS + 2 * j + 1, 1, 0, 63)}) for j in range(43)])
     out['reward_pools'] = (['pool'], [((n,), None, {

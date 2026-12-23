@@ -17,10 +17,13 @@ tiles and obj_small of screens/worldmap.  Window places and sizes are the
 game's code, ported here.  docs/formats/graphics.md ("World map menus").
 """
 import csv
+import json
 
+from ffta.field import mapdata
 from ffta.gamedata import names, worldmission
 from ffta.gfx.screens_gba import read_indexed, tile
 from ffta.scene import boxtext
+from ffta.strings import dialogue, textcodec
 
 # window places, sizes, titles and palette rows: world/rules.tsv, screen.tsv
 PLACE_WINDOWS = ('info', 'town')
@@ -104,22 +107,32 @@ def items(world, state):
     return out
 
 
-def law_rows(world, menu):
-    """The seven days of the Law window (08039424): [(row kind, law,
-    recommended)].  menu['set'] is the calendar set, 'day' today 1..20,
-    'first' the days scrolled."""
+def law_days(world, menu):
+    """[(law record, recommended law record or None)] of the window's rows."""
     days = next(r for r in _rows(world.at('laws', 'law_sets.tsv'))
                 if int(r['set']) == menu.get('set', 0))
     laws = {int(r['id']): r
             for r in _rows(world.at('laws', 'law_table.tsv'))}
     first = menu.get('first', 0)
-    names = world.texts('units')            # law n's name is id 625 + n
-    today = menu.get('active', 1)           # days under today's mark
     out = []
     for i in range(LAW_ROWS):
         place = (first + i) % LAW_DAYS
         law = laws[int(days['day%d' % ((menu.get('day', 1) - 1 + place)
                                        % LAW_DAYS + 1)])]
+        out.append((law, laws.get(int(law['recommended']))))
+    return out
+
+
+def law_rows(world, menu):
+    """The seven days of the Law window (08039424): [(row kind, law,
+    recommended)].  menu['set'] is the calendar set, 'day' today 1..20,
+    'first' the days scrolled."""
+    first = menu.get('first', 0)
+    names = world.texts('units')            # law n's name is id 625 + n
+    today = menu.get('active', 1)           # days under today's mark
+    out = []
+    for i, (law, other) in enumerate(law_days(world, menu)):
+        place = (first + i) % LAW_DAYS
         # 0803920C: 2 is a marked row; +4 and +8 shape the edge below
         kind = 2 if place < today else 0
         after = (place + 1) % LAW_DAYS < today
@@ -129,7 +142,6 @@ def law_rows(world, menu):
             kind += 8
         elif kind > 1 and not after:
             kind += 4
-        other = laws.get(int(law['recommended']))
         named = [names[NAME_BASE + int(x['id'])] if x and int(x['id']) else ''
                  for x in (law, other)]
         out.append((kind, *named))
@@ -176,8 +188,95 @@ def law_window(world, menu):
         window.text(law, 8 + shift, row, 8 + shift + 112, 5)
         if n == picked:
             window.text(other, 104 + shift, row, 104 + shift + 112, 9)
-    window.hand((0, 1), left * 8 - 16 + menu.get('hand', 0),
+    window.hand((0, 1), left * 8 - 16 + menu.get('hand', 0)
+                + world.screen['law_hand_column'][0] * menu.get('column', 0),
                 (top + 2 + 2 * picked) * 8 + 4)
+    return window.panel, window.fill, window.pointer, []
+
+
+def law_message(world, menu):
+    """The message of the law under the Law window's hand."""
+    column = menu.get('column', 0)
+    law = law_days(world, menu)[menu['row']][0]      # also for column 1
+    return world.rules['law_recommend_help' if column
+                       else 'law_help'] + int(law['id'])
+
+
+def place_message(world, location):
+    return next((int(r['message']) for r in world.table('place_help')
+                 if int(r['location']) == location), None)
+
+
+def help_pages(world, message):
+    """The pages of message number `message`, none when no bank has it."""
+    bank = next((r for r in world.table('message_banks')
+                 if int(r['first']) <= message <= int(r['last'])), None)
+    if bank is None or not int(bank['last']):
+        return []
+    if not hasattr(world, 'messages'):
+        world.messages = dialogue.load(world.at('dialogue.txt'))
+    key = 'table', int(bank['bank']), message - int(bank['first'])
+    if key not in world.messages:
+        return []
+    return boxtext.layout(Glyphs(world),
+                          textcodec.loads(world.messages[key]))
+
+
+def help_box(world, window, message, page, row):
+    """0801174C: the HELP box at tile `row`, over `window`'s pixels."""
+    pages = help_pages(world, message)
+    left, width = world.screen['help_box']
+    box, arrows = world.screen['help_palettes']
+    height = max(4, 2 * max((len(p.lines) for p in pages), default=2)) + 2
+    tiles = mapdata._read_tiles(
+        world.at('engine', 'tiles', 'window.png'),
+        json.load(open(world.at('engine', 'tiles', 'count.json')))['window'])
+    window.left, window.top = left, row
+    for c in range(width):
+        for r in range(height):
+            across = 0 if c == 0 else 2 if c == width - 1 else 1
+            down = 0 if r == 0 else 2 if r == height - 1 else 1
+            number = ((0x0D, 0x13, 0x0E), (0x11, 0x03, 0x12),
+                      (0x0F, 0x14, 0x10))[down][across]
+            window.put(window.panel, tiles, number, c, r, box)
+    number, = world.screen['help_title']
+    title = next(r for r in world.table('titles')
+                 if int(r['title']) == number)
+    picture = world.png('world', 'titles', '%02d.png' % int(title['picture']))
+    for j in range(8):
+        for i in range(8 * int(title['tiles'])):
+            v = picture[j][8 * int(title['first']) + i]
+            if v:
+                window.panel[(left + 1) * 8 + i, row * 8 + j] = 16 * box + v
+    if not pages:
+        return window.panel, window.fill, window.pointer, []
+    page = min(page, len(pages) - 1)
+    font = world.png('font', 'glyphs.png')
+    across = len(font[0]) // 16
+    for line, glyphs in enumerate(pages[page].lines):
+        for at, glyph in glyphs:
+            gx, gy = glyph % across * 16, glyph // across * 16
+            for j in range(16):
+                for i in range(16):
+                    v = font[gy + j][gx + i]
+                    if v:           # levels 1..3 are colours 4..6
+                        window.panel[(left + 1) * 8 + at + i,
+                                     (row + 1) * 8 + 16 * line + j] = \
+                            16 * box + 3 + v
+    if page + 1 < len(pages):
+        x, lift = world.screen['help_arrow']
+        arrow = mapdata._read_tiles(
+            world.at('engine', 'tiles', 'pointer.png'),
+            json.load(open(world.at('engine', 'tiles',
+                                    'count.json')))['pointer'])
+        y = (row + height - 1) * 8 + lift
+        for half in range(2):
+            pixels = tile(arrow, 2 + half, 4)
+            for j in range(8):
+                for i in range(8):
+                    if pixels[j][i]:
+                        window.pointer[x + i, y + 8 * half + j] = \
+                            16 * arrows + pixels[j][i]
     return window.panel, window.fill, window.pointer, []
 
 
@@ -200,11 +299,17 @@ class Glyphs:
     """What boxtext.layout asks of the font."""
 
     def __init__(self, world):
+        self.world = world
         self.widths = {int(r['glyph'], 16): int(r['width'])
                        for r in _rows(world.at('font', 'widths.tsv'))}
 
     def width(self, number):
         return self.widths[number]
+
+    def name(self, number):                 # @r(NN) of a message
+        row = next(r for r in _rows(self.world.at('engine', 'names.tsv'))
+                   if int(r['number']) == number)
+        return bytes.fromhex(row['bytes'])
 
 
 def _rows(path):
@@ -345,8 +450,22 @@ def layers(world, state):
     inside; the hand.  `colours` are those numbered past the BG palettes."""
     menu = state['menu']
     kind = menu['kind']
+    if kind == 'help':
+        window = Window(world, 0, 0, 0, 0, frame=False)
+        return help_box(world, window, menu['message'], menu.get('page', 0),
+                        world.screen['place_help_row'][0])
     if kind == 'law':
-        return law_window(world, menu)
+        panel, fill, pointer, colours = law_window(world, menu)
+        if menu.get('help') is None:
+            return panel, fill, pointer, colours
+        window = Window(world, 0, 0, 0, 0, frame=False)
+        window.panel, window.pointer = panel, pointer
+        row = world.rules['law_help_bottom' if menu['row']
+                          <= world.rules['law_help_low_rows']
+                          else 'law_help_top']
+        help_box(world, window, law_message(world, menu), menu['help'], row)
+        return (panel, {k: v for k, v in fill.items() if k not in panel},
+                pointer, colours)
     left, top, width, title, colour = geometry(world, kind)
     text_row, = world.screen['text_palette']
     dot_row, = world.screen['dot_palette']
