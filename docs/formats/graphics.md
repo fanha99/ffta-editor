@@ -293,6 +293,56 @@ the digit widths `world/digits.tsv`.  Booted with a name, month, digits, a
 palette row and a longer piece list edited: every pixel as drawn from the
 edited files.
 
+### World map menus
+
+The list windows: START opens the foot menu; its rows open the System menu and
+the Area List.  `ffta/gamedata/worldmenu.py` draws the three from the exported
+files (mGBA: every pixel).
+
+| what | where |
+|---|---|
+| foot menu items | u16[5] UI string ids at `0x081499AC`: Party, Clan (flag 0x303), Link (flag 0x559), Area List, System (`08043DF4`) |
+| System items | u16[4] at `0x081499B6` (`08043ECC`) |
+| Area List items | the placed locations in order, units strings 717+n (`0803D320`) |
+| titles | table `0x0836D6E4` {u8 tiles, first, picture, 0} a number: 3 MENU, 10 LIST; picture = entry of the `A7` block `0x083D5070`, 6 tiles (`08018524`) |
+| window | foot (11,3) 9 wide, System (11,3) 8, both 3+2n high; list (8,2) 14 wide, 3+2n up to 5 places, else 15 with 6 rows shown (tiles) |
+| frame | frame-sheet tiles 5..10 (`08016344`), BG3, palette 12; the inside is tile 1 on BG2 blended 13/8 over what lies below (`08016560`) |
+| a row | two tiles high: dot (tiles 11, 12, palette 13) and the text in the font's own levels, palette 11 picked, 12 not |
+| hand | obj_small tiles 5, 6, 7 (20, 9, 6, 5 frames) at (window x - 1, row y + 5); measured, its script not found |
+
+The Area List puts the cursor on the picked row's place (+6, +4), scrolls it
+into lines 38..124 and blinks its icon.
+
+A place's Info window (R, `0803BAE8`), at (4,2), 22 x 14 tiles, the inside in
+palette 10: title 18; the name at x 24 of row 2 with the small icon (animation
+25 + kind) at (38,48); a bar of tiles 0x51, 0x50 on row 4; the town's
+facilities from row 5 (`0803CDAC`: strings `0x085668B0`
+2..6, icons of set 2: pub 1, shop 0, prison 2, card keeper 4 (flag 0x5A8),
+monster bank 3); "Treasure Hunt" (string 7, icon 5 in palette 14) when the
+place's flags have 1 and 4.  The hand is obj_small tiles 0, 1 at (16 + 0..8,
+row y + 4).  The missions a place lists above are not drawn.
+
+Arriving at a town, or A on the party's town, opens the same window with
+title 3 (MENU) and the inside in palette 12, both buttons gone (mGBA: every
+pixel); a place without facilities opens nothing.
+
+The Law window (L, `08039424`, `08038ECC`), at (2,2), 27 x 17 tiles: the head
+(`0x08955EB8` two lines, `0x08955F24` at line 16), then seven days from today,
+two lines each from line 2.  Map entries count from BG tile 0x56 (tiles:
+`screens/worldmap/banner_tiles`, which starts at 0x52); lines of a map follow
+one another.  A day's row kind is 2 when marked (today), +4 on the last row or
+before an unmarked one, +8 before a marked one; the maps by kind are pointer
+tables `0x08391D44` (the law, columns 0..14), `0x08391D6C` (the recommended
+one, columns 12..26, on the picked row only), `0x08391DBC` (the edge above it).
+The law's name is at x 8, the other at x 104, both +16 on a marked row, in
+palettes 5 and 9.  The days are `laws/law_sets.tsv`, the names and the
+recommended law `law_table.tsv`.  L stays, the panels of BG3 are gone.
+mGBA: every pixel of five states.  Clan law cards (which mark more days) and
+the card page (SELECT) are not drawn.
+
+`world/menus.tsv`, `words.tsv`, `lawmaps.tsv`, `titles.tsv` and `titles/NN.png` are written
+back by `worldmap.py apply`.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32

@@ -23,6 +23,7 @@ import sys
 
 from ffta.core.build import RomBuilder
 from ffta.core.literals import pointers_to
+from ffta.gamedata import names as names_tsv
 from ffta.gamedata import worldpics, worldscreen
 from ffta.strings.messages import read_bank
 from ffta.strings.text import decode, pointer_table
@@ -74,6 +75,21 @@ HUD = [('funds_plus_132', 0x0895527C, 30), ('date_plus_149', 0x08955250, 22)]
 # y added, a frame, to the icon of a place just put down (func_0803701C)
 DROP, DROP_FRAMES = 0x08391878, 48
 CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
+# the list menus of the world map: UI string ids of their items
+MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
+TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
+WORDS = 0x085668B0                             # u32 string per symbol word
+# the town menu's: pub, shop, prison, card keeper, monster bank, treasure hunt
+WORD_IDS = range(2, 8)
+# the Law window's tilemaps (08039424, 08038ECC): rows of u16 map entries, one
+# after the other, without the frame's first tile.  Fixed ones, then tables of a pointer
+# per row kind
+LAW_HEAD = [(0x08955EB8, 2), (0x08955F24, 1)]
+LAW_HEAD_WIDTH = 27
+LAW_MAPS = [('left', 0x08391D44, 2), ('last', 0x08391D6C, 2),
+            ('other', 0x08391D94, 2), ('edge', 0x08391DBC, 1)]
+LAW_WIDTH = 15
+LAW_KINDS = 10
 BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
               'wander', 'go to goal, then wander', 'wander within 1 of home']
 CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
@@ -715,6 +731,45 @@ def rule(addr, opcode, scale, lo, hi):
         addr, struct.pack('<H', opcode << 8 | _in(v, lo, hi) * scale)))
 
 
+def word(slot):
+    """A string a pointer names; a new one goes to free space."""
+    return Field(lambda buf: decode(buf, u32(buf, slot)),
+                 lambda b, v: b.set_u32(slot, b.alloc(names_tsv.encode(v))),
+                 str, str)
+
+
+def halves(addr, count):
+    """`count` u16 in hex."""
+    def parse(t):
+        out = [int(v, 16) for v in t.split()]
+        if len(out) != count or any(not 0 <= v <= 0xFFFF for v in out):
+            raise ValueError('%d halfwords of 4 hex digits' % count)
+        return out
+
+    def write(b, v):
+        b.write(addr, struct.pack('<%dH' % count, *v))
+
+    return Field(lambda buf: [u16(buf, addr + 2 * i) for i in range(count)],
+                 write, parse, lambda v: ' '.join('%04x' % n for n in v))
+
+
+def law_maps(rom):
+    out = []
+    line = 0
+    for base, lines in LAW_HEAD:
+        for n in range(lines):
+            out.append((('head', 0, line), None, {'tiles': halves(
+                base + 2 * LAW_HEAD_WIDTH * n, LAW_HEAD_WIDTH)}))
+            line += 1
+    for name, table, lines in LAW_MAPS:
+        for kind in range(LAW_KINDS):
+            base = u32(rom, table + 4 * kind)
+            out += [((name, kind, n), None, {'tiles': halves(
+                base + 2 * LAW_WIDTH * n, LAW_WIDTH)})
+                for n in range(lines)]
+    return out
+
+
 def tables(rom):
     """{file: (key columns, [(key, name or None, {column: Field})])}."""
     names = [decode(rom, p) for p in pointer_table(rom, UNIT_NAMES)]
@@ -809,6 +864,17 @@ def tables(rom):
             worldscreen.palette_address(rom, mode, i, row))})
         for mode in range(worldscreen.MODES)
         for i, layer in enumerate(('bg', 'obj')) for row in range(16)])
+    out['menus'] = (['menu', 'row'], [
+        ((name, k), None, {'ui': num(a + 2 * k, 2, 0, 0x7FFF)})
+        for name, a, n in MENUS for k in range(n)])
+    out['words'] = (['id'], [((i,), None, {'text': word(WORDS + 4 * i)})
+                             for i in WORD_IDS])
+    out['lawmaps'] = (['map', 'kind', 'line'], law_maps(rom))
+    out['titles'] = (['title'], [((i,), None, {
+        'tiles': num(TITLES + 4 * i, 1, 0, 6),
+        'first': num(TITLES + 4 * i + 1),
+        'picture': num(TITLES + 4 * i + 2, 1, 0, worldpics.TITLE_COUNT - 1)})
+        for i in range(1, TITLE_COUNT + 1)])
     out['digits'] = (['digit'], [
         ((d,), None, {'width': num(
             worldscreen.WIDTHS + worldscreen.DIGIT_GLYPH + d, 1, 0, 16)})
@@ -897,7 +963,7 @@ def apply_tables(builder, indir):
                             changed.append((name, key, col, text))
                 except (ValueError, KeyError, TypeError, struct.error) as e:
                     raise SystemExit('%s line %d: %s' % (path, line, e))
-    pictures = [d for d in ('banners', 'months')
+    pictures = [d for d in ('banners', 'months', 'titles')
                 if os.path.isdir(os.path.join(indir, d))]
     if not (seen or pictures
             or os.path.exists(os.path.join(indir, 'digits.png'))):

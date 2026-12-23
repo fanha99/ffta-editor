@@ -5,6 +5,11 @@ Both are OBJ tiles in an 'A7' block, not text:
     world/banners/NN.png   name shown under location NN, 40..72 x 16
     world/months/N.png     month N on the date panel, 48 x 16
 
+The titles of the list menus (world/titles.tsv says which window shows which)
+are BG tiles in another such block, 6 tiles each:
+
+    world/titles/NN.png    48 x 8, BG palette row 12
+
 The day on that panel is two glyphs of the font:
 
     world/digits.png       the ten glyphs, 16 x 16 each (other text that
@@ -36,6 +41,9 @@ MONTH_AT = 0x0839195A                       # u8 per month, 2 * first entry
 OBJ_PALETTE = 0x089554B8
 BANNER_ROW, MONTH_ROW = 0, 4
 ENTRY = 64                                  # bytes an entry: two tiles
+TITLES = 0x083D5070                         # a7: 6 tiles a title
+TITLE_COUNT, TITLE_SIZE = 30, 192
+TITLE_ROW = 12                              # BG palette row
 # (wide, high) in tiles by OAM shape and size
 CELLS = (((1, 1), (2, 2), (4, 4), (8, 8)), ((2, 1), (4, 1), (4, 2), (8, 4)),
          ((1, 2), (1, 4), (2, 4), (4, 8)))
@@ -129,8 +137,8 @@ def _colours(rom, row):
 
 
 def export(rom, out):
-    """Write out/banners/ and out/months/."""
-    for name in ('banners', 'months'):
+    """Write out/banners/, out/months/, out/titles/ and out/digits.png."""
+    for name in ('banners', 'months', 'titles'):
         os.makedirs(os.path.join(out, name), exist_ok=True)
     block = Resource(rom, BANNERS, 'a7')
     for loc, data in enumerate(banner_data(rom, block), 1):
@@ -140,6 +148,12 @@ def export(rom, out):
                       _colours(rom, BANNER_ROW), [0])
     write_indexed(os.path.join(out, 'digits.png'), digit_rows(rom),
                   _colours(rom, MONTH_ROW), [0])
+    at = ws.palette_address(rom, 0, 0, TITLE_ROW) - B
+    colours = palette(rom[at:at + 32])
+    colours[0] = (255, 0, 255)
+    for n, data in enumerate(Resource(rom, TITLES, 'a7').entries):
+        write_indexed(os.path.join(out, 'titles', '%02d.png' % n),
+                      title_rows(data), colours, [0])
     block = Resource(rom, MONTHS, 'a7')
     pieces = _pieces(rom, MONTH_PIECES)
     for m, data in enumerate(month_data(rom, block), 1):
@@ -147,11 +161,19 @@ def export(rom, out):
                       draw(data, pieces, 48), _colours(rom, MONTH_ROW), [0])
 
 
-def read_picture(path, widths):
+def title_rows(data):
+    rows = [bytearray(48) for _ in range(8)]
+    for n in range(6):
+        for j, line in enumerate(tile(data, n, 4)):
+            rows[j][8 * n:8 * n + 8] = bytes(line)
+    return rows
+
+
+def read_picture(path, widths, high=16):
     rows, _ = read_indexed(path)
-    if len(rows) != 16 or len(rows[0]) not in widths:
-        raise ValueError('%s is %dx%d; it must be 16 high and %s wide'
-                         % (path, len(rows[0]), len(rows),
+    if len(rows) != high or len(rows[0]) not in widths:
+        raise ValueError('%s is %dx%d; it must be %d high and %s wide'
+                         % (path, len(rows[0]), len(rows), high,
                             ' or '.join(map(str, widths))))
     if any(p > 15 for row in rows for p in row):
         raise ValueError('%s uses a colour past 15' % path)
@@ -213,6 +235,25 @@ def apply(builder, indir):
             changed.append(('months', (str(m),), 'png', path))
     block.data = data
     block.store(writer)
+
+    block = Resource(rom, TITLES, 'a7')
+    data = bytearray(block.data)
+    edited = False
+    for n in range(TITLE_COUNT):
+        path = os.path.join(indir, 'titles', '%02d.png' % n)
+        if not os.path.exists(path):
+            continue
+        rows = read_picture(path, [48], 8)
+        cells = bytearray(TITLE_SIZE)
+        for k in range(6):
+            put_tile(cells, k, 4, [list(row[8 * k:8 * k + 8]) for row in rows])
+        if cells != block.entries[n]:
+            data[TITLE_SIZE * n:TITLE_SIZE * (n + 1)] = cells
+            changed.append(('titles', (str(n),), 'png', path))
+            edited = True
+    if edited:
+        block.data = data
+        block.store(writer)
 
     path = os.path.join(indir, 'digits.png')
     if os.path.exists(path):

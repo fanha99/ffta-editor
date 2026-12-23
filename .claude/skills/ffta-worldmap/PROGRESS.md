@@ -26,6 +26,27 @@
   with mGBA, its sound 222 at frame 28 not played); test `world_map` in `ui-records`,
   off screen only, `.exe` not rebuilt. A frame takes about 60 ms to draw, so
   a walk skips frames; standing figures do not animate.
+- Icon effects (drop, shake, cycle, blink) drawn (`worldview.World.effect`),
+  equal to mGBA in every pixel of 40..60 frames each (`fx_*` cases of
+  `worldmap_compare.py`); the map another screen shows (`icons='view'`) picks
+  other pictures, not compared.  No writer of effect 3 found.
+- Foot menu, System menu and Area List (`worldmenu.py`): items and titles
+  exported and written back (`menus.tsv`, `titles.tsv`, `titles/`); mGBA:
+  every pixel of five states.  In the editor window Space opens the menu.
+- A place's Info window (facilities, card keeper flag, Treasure Hunt), drawn
+  and `words.tsv` written back; mGBA: every pixel of five states.  Key I in the
+  editor window.
+- Arrival: a town's menu (also A on it), every pixel in mGBA (two cases).
+- The Law window (L): seven days, scrolling, the recommended law of the picked
+  day; `lawmaps.tsv` written back; mGBA: every pixel of five states.  Set 0 in
+  the editor window.
+- Missions on offer (`worldmission.py`, from `stats/missions.tsv` and
+  `battles/entries.tsv`): equal to mGBA's list, in order, in six saves; the
+  story mission of a place is named on arrival (not watched).
+- Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
+  `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
+  `locations.tsv`; ported from the decompiled C, run in Python, not compared
+  with mGBA.  The editor window's story step is 0, so no clan appears there.
 
 **The merge must raise `EXPORT` in `ffta/workspace.py`**: `world/` has new
 files.
@@ -43,32 +64,33 @@ files.
 | colours | `world/palettes.tsv` |
 | names, month names, day digits | `world/banners/`, `months/`, `digits.png`, `digits.tsv` |
 | funds and date panels | `world/hud.tsv` |
+| menus | `world/menus.tsv`, `titles.tsv`, `titles/`, `names/ui.tsv`, `units.tsv`, `font/`, sheet `obj_small` |
 | drop of a new place | `world/motion.tsv` |
 
 ## Unknown or not done
 
-- The menus (town menu, Party / Area List / System) and their windows: not
-  traced, not exported.
-- Walk: clans spawning (`080CF7F4`), area turf, missions, dispatches and what
-  happens on arrival are not ported; a journey ends at its goal or at a clan.
-  Clan behaviours 2..5 are ported from the code, not watched (random ones use
-  the drawer's own numbers).
+- Windows not drawn: the missions of a place's Info, the card page of Law and
+  the marks clan law cards give (`080399..`, SELECT), the place description,
+  System's Save/Load/Options/Back, confirm boxes and messages.
+- Which calendar set a game is on (save `0x1F6A`) is not set by the drawer's
+  state (`menu['set']`).
+- The Area List past 6 places (scroll arrows) is not drawn or compared.
+- The hand's script (timing measured); the sounds of the menus.
+- Missions: days running out and the 64-entry list's evictions (`080CF51C`,
+  `080CEF78`), dispatches, what a place's Info lists above the facilities
+  (`0803CEF8`) and the pub's board are not ported.  `080D17C4`'s first branch
+  (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
+  the code, not watched.  Markers leaving when all five records are full
+  (`080CF690`) are not ported.
 - The frames between confirming a destination and the first step (the camera
   glides to the party) are not ported.
-- Marker icons: `0803701C(1)` (called from `08035174`) picks by map entry:
-  bit 1 of its flags set, the picture +16 over the walking one (+0 if its
-  count is 0), else +8; effects 2 (shake), 3 (cycles the three every 8 frames)
-  and 5 (blink) are not ported, nor who sets them.  `08044158` only chooses
-  the mission marker that appears or leaves (needs the mission list).  Engage!
-  and dust are not drawn.
+- Engage! and dust are not drawn.
 - A name's piece layout changed in `pieces.tsv` moves where its picture is cut.
 - Most of the 60 states of `func_0803197C`.
 
 ## Next steps
 
-1. Who sets the icon effects and the other icon pictures.
-2. The foot menu, then the other menus' windows.
-3. The rest of the day step (`080D2E60`: spawn, mission list) and arrival.
+1. The missions a place's Info lists; days of the list running out.
 
 ## No decomp C
 
@@ -81,7 +103,8 @@ files.
 | `080447B4` | walking task and day | fftadecomp Parked | walks in mGBA; collisions not |
 | `0804BB5C`, `0804BBC0` | route choice | fftadecomp Parked | not on its own |
 | `0804C044` | draws the sprite entries | fftadecomp Parked | banners and figures in mGBA |
-| `0803701C` | which icon animation: walking passes 0 | disassembly | icons in mGBA |
+| `0803701C` | icon animation and effects | disassembly | effects frame by frame |
+| `080376AC` | next place to announce | disassembly | not |
 | `08037428` | cursor at the followed figure while walking | disassembly | every frame of a walk |
 | `08044E44`, `080450DC`, `0804516C` | clan steps, neighbours | disassembly | behaviour 1 frame by frame |
 | `0804BDB0`, `0804BDC4`, `08141860` | path direction, ArcTan2 | disassembly | facing frame by frame |

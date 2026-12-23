@@ -6,17 +6,25 @@
 
 Ported: the route (0804BB5C, 0804BBC0), a path point a frame and the facing
 (08045260, 08044D90), the camera (08037428, 08038B58), the clans' steps and
-who gives way (08044E44, 080447B4), the date (080360F8), a clan's days and
-showing (080CF690) and stopping at a clan (080D17C4).  Not ported: clans
-spawning (080CF7F4), area turf, missions and dispatches, and what happens on
-arrival, so a journey ends at its goal or at a clan.
+who gives way (08044E44, 080447B4), the date (080360F8), area turf
+(080CFAD4), a clan's days and showing (080CF690), a clan appearing
+(080CF7F4), the missions on offer (worldmission.py) and stopping at a clan
+(080D17C4).  Not ported: dispatches, so a journey ends at its goal or at a
+clan; `arrival` then says whether a story mission starts or a town's menu
+opens.  The dice are this module's, not the game's.
 
 The state is worldview's, with for the walk:
     'party'    slot 1..30
     'markers'  [{'slot', 'looks' 0..2, 'behaviour' 0..5, 'goal', 'home',
-                 'days' (120 stays), 'hidden'}], slots 1..30
+                 'days' (120 stays), 'hidden', 'location' (a spawned one's)}],
+                 slots 1..30
+    'story'    the story step (save 0x2190): clans appear past the rule's
+    'turf'     {location: days counted down}, for places freed or attacked
+    'missions' [(mission id, status)] on offer; 'variables' {n: value}
 """
 import random
+
+from ffta.gamedata import worldmission
 
 LOCKED = ((1, 9), (2, 28))          # open bit, the slot it opens
 PAUSE = 7                           # 6 counted frames and the planning one
@@ -274,6 +282,109 @@ class Walk:
                     break
         return moves
 
+    def table(self, name, key):
+        return {int(r[key]): r for r in self.world.table(name)}
+
+    def rule(self, name):
+        return next(int(r['value']) for r in self.world.table('clan_rules')
+                    if r['rule'] == name)
+
+    def dice(self, n):
+        return self.rng.randrange(n)
+
+    def turf(self):
+        """080CFAD4: freed places are attacked, attacked ones run out of
+        days and are lost (flag 0x580+n)."""
+        places = dict(self.state['places'])
+        counters = dict(self.state.get('turf', {}))
+        freed = sum(1 for _, f in places.values() if f & 3 == 3)
+        rows = None
+        for location in sorted(places):
+            slot, flags = places[location]
+            if location < 7 or not flags & 1 or not flags & 10:
+                continue
+            rows = rows or self.table('locations', 'location')
+            row, left = rows[location], counters.get(location, 0)
+            if flags & 8:
+                if left > 1:
+                    counters[location] = left - 1
+                    continue
+                places[location] = slot, flags & 0xF5
+                self.state['flags'] = (set(self.state.get('flags', ()))
+                                       | {0x580 + location})
+            elif left:
+                counters[location] = left - 1
+            elif self.dice(100) < 100 - int(
+                    row['safe_percent'].split()[freed]):
+                places[location] = slot, flags | 8
+                counters[location] = int(row['days_to_respond']) & 0xFF
+            else:
+                base = int(row['attack_interval'])
+                counters[location] = max(1, (base + (
+                    self.dice(base >> 1) if base > 1 else 0)) & 0xFF)
+        self.state['places'], self.state['turf'] = places, counters
+
+    def spawn(self):
+        """080CF7F4: maybe one more wandering clan, hidden until a day
+        later."""
+        if self.state.get('story', 0) <= self.rule('spawn_after_story_step'):
+            return
+        count = len(self.markers)
+        if count > self.rule('spawn_if_clans_at_most'):
+            return
+        chance = self.table('clan_chance', 'active_clans')
+        if self.dice(100) > int(chance[count]['percent_minus_1']):
+            return
+        weights = self.table('locations', 'location')
+        placed = [(n, int(weights[n]['clan_weight']))
+                  for n in sorted(self.state['places'])]
+        total = sum(w for _, w in placed)
+        if not total:
+            return
+        left = self.dice(total)
+        for location, weight in placed:
+            left -= weight
+            if left < 0:
+                break
+        if any(f.marker.get('location') == location for f in self.markers):
+            return
+        clan = self.table('clans', 'location')[location]
+        slot = self.state['places'][location][0]
+        goal = clan['goal']
+        if goal.startswith('s'):
+            goal = int(goal[1:])
+        else:
+            goal = self.state['places'].get(int(goal), (slot, 0))[0]
+        marker = {'slot': slot, 'looks': 0, 'location': location,
+                  'behaviour': int(clan['behaviour']), 'goal': goal,
+                  'home': slot, 'hidden': True,
+                  'days': self.rule('clan_lifetime_days')}
+        figure = Figure(self.world, slot, marker)
+        if marker['behaviour'] in (2, 4):
+            figure.route = self.route(slot, goal)
+        self.markers.append(figure)
+
+    def arrival(self):
+        """('clan', figure), ('mission', id) or ('town', location) where the
+        party stands: a clan there fights first, then a running story or
+        place mission starts (080D17C4); else a place with a facility opens
+        its menu."""
+        if self.stopped:
+            return 'clan', self.stopped
+        listed = self.state.get('missions', ())
+        for location, (slot, _) in self.state['places'].items():
+            if slot == self.party.slot and listed:
+                begun = worldmission.start(self.world, listed, location)
+                if begun:
+                    return 'mission', begun[0]
+        towns = {int(r['location']) for r in self.world.table('facilities')
+                 if any(int(v) for k, v in r.items()
+                        if k not in ('location', 'name'))}
+        for location, (slot, _) in self.state['places'].items():
+            if slot == self.party.slot and location in towns:
+                return 'town', location
+        return None
+
     def day_step(self):
         """What a path walked changes: the date, then the clans."""
         if self.day <= 19:
@@ -281,6 +392,11 @@ class Walk:
         else:
             self.day = 1
             self.month = self.month + 1 if self.month <= 4 else 1
+        self.turf()
+        self.state['missions'] = worldmission.board(
+            self.world, set(self.state.get('flags', ())),
+            self.state.get('variables', {}), self.month,
+            set(self.state['places']), self.state.get('missions', ()))
         stood = {self.party.slot} | {f.slot for f in self.markers
                                      if not f.marker['hidden']}
         for f in self.markers:              # one hidden clan is shown a day
@@ -295,6 +411,7 @@ class Walk:
                 m['days'] -= 1
             if m['days'] == 0:
                 self.markers.remove(f)
+        self.spawn()
 
     def journey(self, goal):
         """One screen state a frame until the party stands at `goal` or meets

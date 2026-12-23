@@ -656,6 +656,60 @@ def world_map(qt, window, ws, errors):
             (5, 1) in view.state['places'].values() and view.frames is None
             and falling != view.image,
             (view.state['places'], view.state['scroll']))
+    view.restart()
+    still = view.image
+    view.press('start')
+    opened = view.image
+    view.press('down')
+    view.press('a')                     # a new game's second row: Area List
+    listed = view.state.get('menu', {}).get('kind')
+    view.press('down')
+    view.press('a')
+    view.step(10000)
+    t.check('the menu opens, lists the places and goes to one',
+            opened != still and listed == 'list' and 'menu' not in view.state
+            and view.state['cursor'] != (view.world.slots[18][0] + 8,
+                                         view.world.slots[18][1] + 8),
+            '%s %s %s' % (listed, view.state.get('cursor'),
+                          view.status.text()))
+    view.restart()
+    view.point(view.world.slots[18][0] + 8, view.world.slots[18][1] + 8)
+    still = view.image
+    view.press('r')
+    info = view.state.get('menu', {}).get('place')
+    shown = view.image
+    view.press('b')
+    t.check('a place shows its Info window and closes it',
+            info == 2 and shown != still and 'menu' not in view.state,
+            '%s' % info)
+    view.restart()
+    view.press('l')
+    for _ in range(8):
+        view.press('down')
+    menu = view.state.get('menu', {})
+    t.check('L shows the laws of the calendar and scrolls them',
+            menu.get('kind') == 'law' and (menu.get('row'),
+                                           menu.get('first')) == (6, 2),
+            '%s' % menu)
+    view.press('b')
+    view.restart()
+    view.walk_to(19)
+    view.step(10000)
+    menu = view.state.get('menu', {})
+    t.check('arriving at a town opens its menu',
+            menu.get('kind') == 'town' and menu.get('place') == 3, '%s' % menu)
+    view.restart()
+    view.state['flags'] = {0x580}
+    view.walk_to(19)
+    view.step(10000)
+    listed = view.state.get('missions', [])
+    del view.state['menu']
+    view.walk_to(18)
+    view.step(10000)
+    t.check('the story mission on offer is named on arriving at its place',
+            (2, 0) in listed and '2' in view.status.text()
+            and 'menu' not in view.state,
+            '%s %s' % (listed, view.status.text()))
     view.places.setCurrentIndex(1)
     view.locked.setChecked(True)
     view.restart()

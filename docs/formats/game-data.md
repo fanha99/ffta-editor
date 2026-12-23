@@ -651,8 +651,39 @@ A new game: cursor 120,216, scroll 156. A new place goes on any empty open slot
 slot and is pulled to x+8, y+8 (`func_0803616C`). The map scrolls when the
 cursor leaves screen lines 38..124 (`func_08038B58`).
 
+The day step then lists missions (`080CFCD0`): a mission of rank not 0, not
+listed, not done (flag `0x2FF` + id) unless flags bit 8, of this month or any,
+whose encounter entry's location is on the map and whose three conditions hold
+(a target under `0x600` is a flag, value 0 refuses it set and 1 refuses it
+clear; else a variable at least the value); mission 0x17F waits for flags
+`0x258..0x25C`.  Types 4 and 5 are running (status 0), the rest offered
+(status 2); flags bit 1 puts one first.  Arriving, after a clan, the first
+running type 4 or 5 mission of that location starts (`080D17C4`; id 0x1A
+never).  `worldmission.py`: the list equals mGBA's in order in six saves after
+a walk; the start is from the code, not watched.
+
+`worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
+compared with mGBA: it rolls its own dice.
+
 `ffta/gamedata/worldwalk.py` ports the walk (compared with mGBA frame by
 frame: cursor, scroll, date, place and facing of every figure).
+
+**Icon effects** (`0803701C`, one place at a time; the screen's work block,
+`u32[0x03002810]`, holds the kind at +0x685, location-1 at +0x686, frames left
+at +0x687, the effect's frame at +0x688; kinds 1, 2, 3, 5 compared with mGBA by
+`worldmap_compare.py fx_*`):
+
+| kind | does | set by |
+|---|---|---|
+| 1 | drops in: y from `0x08391878`, 48 frames, in front; sound 222 at frame 28; 70 frames | a place put down (`0x08032C46`) |
+| 2 | shakes: x, y each + `rand() % 6 - 3`; sound 163 | places with flags 0x10 after a placement, 30 frames each (`080376AC`; `0803A958` sets 0x14 when a treasure hunt opens); the Area List's pick, 120 (`080340EC`) |
+| 3 | cycles the animations +0, +8, +16, one every 8 frames | no writer found |
+| 5 | shown 21 frames, hidden 8, until cleared | the Area List, on the pointed place (`0803D680`) |
+
+The walking screen shows animation kind+1. `0803701C(1)` shows +8 more, or +16
+when the place is freed (+0 if byte +2 of its record is 0): the map drawn by the
+task `08035174`, started by the loader `0803172C` from `0804EAF4`, outside the
+world map.
 
 **Walking** (`func_080447B4`, `func_08045260`). Route = fewest paths, then
 fewest points (`func_0804BB5C`). One path at a time, one point a frame,

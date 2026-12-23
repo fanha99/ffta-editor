@@ -144,6 +144,73 @@ def journey(world, rom_path, sav, name, out):
         print('  frame %d: drawer %s game %s' % w)
 
 
+# icon effects, started by writing what 0803701C reads into the screen's work
+# block: (kind it holds, location, frames compared)
+EFFECTS = {'fx_drop': (1, 'drop', 2, 60), 'fx_shake': (2, 'pick', 3, 20),
+           'fx_cycle': (3, 'cycle', 8, 40), 'fx_blink': (5, 'blink', 2, 60)}
+
+
+def effect(world, rom_path, sav, name, out):
+    number, kind, location, count = EFFECTS[name]
+    core = mgba.Core(mgba.CORE, rom_path)
+    address, size = core.save_memory()
+    C.memmove(address, sav, min(size, len(sav)))
+    script, held = {}, 0x3FF
+    for at, key in LOAD:
+        script[at] = 0x3FF & ~key
+        script[at + 6] = 0x3FF
+    for n in range(1, 6801):
+        core.keys = held = script.get(n, held)
+        core.lib.retro_run()
+    s = bytearray(core.state())
+    heap = struct.unpack_from('<I', s, IWRAM + 0x2810)[0] - 0x02000000
+    work = EWRAM + heap + 0x685     # kind, location - 1, frames, tick
+    s[work:work + 4] = bytes((number, location - 1, 120, 0))
+    core.load_state(bytes(s))
+    exact, ticks, phase = 0, [], None
+    for n in range(count):
+        core.want = True
+        core.lib.retro_run()
+        shot, state = core.rgb()[2], read_state(core.state())
+        if phase is None:       # the cursor's and party's animation phases
+            best_phases(world, state, shot)
+            phase = dict(state['ticks'])
+        state['ticks'] = {k: v + n for k, v in phase.items()}
+        # the next tick of the effect, else any; a shake also any offset
+        jitters = ([(x, y) for x in range(-3, 3) for y in range(-3, 3)]
+                   if kind == 'pick' else [None])
+        near = [ticks[-1] + 1, ticks[-1]] if ticks else []
+        found = None
+        # a shake's picture does not tell its frame
+        for tick in [n] if kind == 'pick' else near + list(range(64)):
+            for jitter in jitters:
+                state['effect'] = (kind, location, tick) + (
+                    (jitter,) if jitter else ())
+                rows = world.draw(state)
+                got = match(rows, shot)
+                if found is None or got > found[0]:
+                    found = got, tick, rows, jitter
+                if got == 38400:
+                    break
+            if found[0] == 38400 or found[0] > 38390 and tick in near:
+                break
+        if found[0] != 38400:       # a step of the cursor or the party ends
+            state['effect'] = (kind, location, found[1]) + (
+                (found[3],) if found[3] else ())
+            got = best_phases(world, state, shot)
+            if got > found[0]:
+                phase = {k: v - n for k, v in state['ticks'].items()}
+                found = got, found[1], world.draw(state), found[3]
+        ticks.append(found[1])
+        exact += found[0] == 38400
+        if found[0] != 38400:
+            print('  frame %d: %d pixels differ' % (n, 38400 - found[0]),
+                  flush=True)
+            picture(os.path.join(out, '%s_%d.png' % (name, n)), found[2], shot)
+    print('%-8s %d of %d frames equal; effect ticks %s' % (
+        name, exact, count, ticks), flush=True)
+
+
 def emulate(rom_path, sav, keys, frame):
     core = mgba.Core(mgba.CORE, rom_path)
     address, size = core.save_memory()
@@ -261,7 +328,10 @@ def main(argv):
     with open(sav_path, 'rb') as f:
         sav = world_save(f.read())
     world = worldview.World(assets)
-    for name in argv[4:] or list(CASES) + ['journey']:
+    for name in argv[4:] or list(CASES) + ['journey'] + list(EFFECTS):
+        if name in EFFECTS:
+            effect(world, other or rom, sav, name, out)
+            continue
         if name in JOURNEYS:
             journey(world, other or rom, sav, name, out)
             continue
