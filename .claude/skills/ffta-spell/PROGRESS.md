@@ -37,6 +37,11 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 | 152, 182 Oblivion, Addle | `spells/oblivion.py` | tiles and every frame same (77) |
 | 124..126 breaths (3 abilities) | `spells/breath.py` | tiles and all 56 frames same, the caster's pose patched (`PATCHES`); facing 1 only |
 | 74, 90, 111, 132, 135, 216, 224, 250, 254..256, 258, 259, 270, 286, 293, 298, 302, 304, 336 (20 animations) | `spells/timed.py` | capture + compare of all 20: tiles and every frame same (132: the game shows one frame twice) |
+| 231..233 Fireshot, Boltshot, Iceshot | `spells/shot.py` | capture + compare of all three: tiles and every frame same from the spell's first; the frames before it (the pose, its song) are from the code, not compared |
+| 297 Devil Gaze | `spells/devilgaze.py` | capture + compare: tiles and every frame same |
+| 251 Elixir | `spells/elixir.py` | capture + compare: tiles and every frame same |
+| 260 Cureall | `spells/cureall.py` | capture + compare: tiles and every frame same |
+| 65 Toad | `spells/toad.py` | capture + compare: tiles and every frame same; the sprite change not drawn |
 
 Only 186 was captured: the routine does not read the id. Not drawn: the
 target's pose, the hit effect and (for some units) a palette script at
@@ -110,7 +115,7 @@ mirroring).
 
 ## In progress / next
 
-Nothing half done. 157 animations are playable; 182 with a named ability are
+Nothing half done. 179 animations are playable; about 160 with a named ability are
 not (`PLAYABLE` against `assets.abilities_by_animation`). What stops them:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
@@ -122,7 +127,9 @@ not (`PLAYABLE` against `assets.abilities_by_animation`). What stops them:
 - 290 (`0x0810B978`): particles and songs are clear from its C (as
   `timed.py`'s 286, two bursts at pose events), but the capture hangs after the
   casting effect with the pose patched to 0x34 or 0x54, so nothing to compare.
-- Single routines not yet read: 65, 84, 118, 140, 155, 169, 170/171, 177, 215,
+- Next candidates: 35/42 Slow, Haste (affine BG, `0x080D73AC`); 283 Matra Magic
+  (object window on BG3); 210/212/214 (thrown object, task `0x081023E8`, no C).
+- Single routines not yet read: 84, 118, 140, 155, 169, 170/171, 177, 215,
   228, 229, 251, 252, 262, 264, 267, 279, 324, 335 and groups with their own
   child tasks.
 
