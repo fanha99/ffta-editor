@@ -306,6 +306,7 @@ def playing(rom):
     lengths.update({65: 75})                  # Toad
     lengths.update({35: 82, 42: 82, 283: 83})               # Slow, Haste, Matra
     lengths.update({273: 119, 278: 139})                    # Twister, Sandstorm
+    lengths.update(dict.fromkeys((14, 334, 338), 159))      # Judge, Judge Sword
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

@@ -25,6 +25,7 @@ poison    Poison
 sleep     Sleep
 speed     Slow, Haste
 matra     Matra Magic
+judge     Judge, Judge Sword
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
 steal     the Thief's Steal skills
@@ -65,6 +66,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           59: ('astra', 'Astra'), 64: ('poison', 'Poison'),
           **{a: ('speed', 'Speed') for a in (35, 42)},
           283: ('matra', 'Matra'),
+          **{a: ('judge', 'Judge') for a in (14, 334, 338)},
           **{a: ('twister', 'Twister') for a in (273, 278)},
           **{a: ('fire', 'Fire') for a in (24, 25, 26)},
           **{a: ('thunder', 'Thunder') for a in (27, 28, 29)},
