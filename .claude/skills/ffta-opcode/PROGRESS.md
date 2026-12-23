@@ -250,8 +250,6 @@ and "Running a script" name, and those of item 5.
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
 
-- `080D4D2C`, `08147EC8`, `081484CC` (used by `clip` 31) | not looked for.
-
 Wrong (vendor C that gives another result than the game): none found. (The old
 note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 
