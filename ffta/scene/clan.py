@@ -192,6 +192,40 @@ def sprite(data, member):
     return None if number == 0xFFFF else (number, bank, own)
 
 
+SKILL_TOP = 99                       # clan level and clan skill levels
+
+
+def reward(clan_levels, gains, level_rows):
+    """What a won mission does to the clan's level and eight skills.
+    `clan_levels` is nine [level, points], the clan's first (save 0x21B4);
+    `gains` the mission's nine exp_* (+0x2A..0x32); `level_rows(level)` the
+    eight skill levels that reaching a clan level gives (clan_levels.tsv).
+    Returns the new nine (0x08049500, 0x08046854)."""
+    out = [list(pair) for pair in clan_levels]
+    bonus = [0] * 8
+
+    def trained(pair, gain):
+        level, points = pair[0], (pair[1] + gain) & 0xFF
+        if points > 99:
+            level, points = level + 1, points % 100
+        return [level, points]
+
+    if out[0][0] < SKILL_TOP:
+        after = trained(out[0], gains[0])
+        if after[0] > out[0][0]:
+            bonus = level_rows(after[0])
+        out[0] = after
+    for i in range(8):
+        level, points = out[i + 1]
+        if level >= SKILL_TOP:
+            out[i + 1] = [level, 0]
+            continue
+        level, points = trained(out[i + 1], gains[i + 1])
+        level = (level + bonus[i]) & 0xFF
+        out[i + 1] = [SKILL_TOP, 0] if level >= SKILL_TOP else [level, points]
+    return out
+
+
 def new_game(data):
     """The clan New Game starts with.  A generic member's name is drawn at
     random by the game (func_080C9E00): here it has none."""

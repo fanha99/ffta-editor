@@ -158,6 +158,13 @@ def main():
                 and clan.draw_name(1, lambda: 317) == 7
                 and clan.draw_name(6, lambda: 230) == 505)
 
+        start = [[1, 90], [1, 0], [99, 40]] + [[1, 0]] * 6
+        rows = {2: [3, 0, 0, 0, 0, 0, 0, 0]}
+        after = clan.reward(start, [20, 100, 50] + [5] * 6, rows.get)
+        t.check('clan experience: 100 points a level, a new clan level adds '
+                'its row, 99 is the top',
+                after[:4] == [[2, 10], [5, 0], [99, 0], [1, 5]], after)
+
         # ---- write back
         sheet = os.path.join(folder, 'units', 'units.tsv')
         b = RomBuilder(rom)

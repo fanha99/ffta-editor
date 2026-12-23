@@ -77,6 +77,12 @@ Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
   (job: `story_recruits.tsv`, unit n).
 - Not ported: the recruit's abilities and equipment (immediates).
 
+## Clan experience and level (done, 2026-12-23)
+
+`clan.reward`, applied by `savefile.py set --done` (read, not compared with a
+battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
+(`clan_levels.tsv`) were already writable.
+
 ## Unknown
 
 - Events 109 and 110: encounter 279 has no deploy tiles, so `actor_to_spot 2 1`
