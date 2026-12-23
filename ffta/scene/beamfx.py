@@ -12,6 +12,7 @@ cuts the copy away from below and sparks go up.
 """
 from ffta.gfx.spell import Spell, Frame
 from ffta.scene import unitfx
+from ffta.scene import numbers
 
 CLIPS = (19,)
 SEQUENCE, LOADED = 0x083A6C7C, 8    # the loader's
@@ -24,16 +25,8 @@ PIECES = 0x0839562C         # two particle objects: the window, the sparks
 TILES = (0x3ED, 0x3E6)      # their first tiles and palette, set over the
 PALETTE = 7                 # table's (0x080DF3C8)
 ABOVE = 0                   # 20 with flag 0x20, which clip 19 does not set
-LIGHT = 8                   # sixteenths towards white of the copy
 SONGS = (0x083A6CDC, 0x08395668)    # the rays', the dissolve's
 
-# seen on event 69: the loaders take frames of their own
-RAYS = 26                   # the scripts begin
-SHOWN = 52                  # frames of them: the last ends at 51
-WHITEN = 86                 # the copy's weights begin
-HIDE = 104                  # the unit is hidden, the objects begin
-COPY = 70                   # frames the copy stays after (0x080DF5D4)
-LENGTH = 183                # of the whole clip
 
 
 def record_of(rom):
@@ -44,7 +37,8 @@ def record_of(rom):
 class Beam(Spell):
     """The clip on the unit at (x, y) of the screen, over the map's colours."""
 
-    def __init__(self, rom, x=120, y=96, palette=None):
+    def __init__(self, rom, x=120, y=96, palette=None, n=None):
+        self.n = n or numbers.from_rom(rom)
         super().__init__(rom, x, y, palette)
 
     def load(self):
@@ -59,26 +53,27 @@ class Beam(Spell):
         return self.x, self.y - ABOVE
 
     def _window(self):
-        return self.objects([self._pieces(0)], self._at(), HIDE)
+        return self.objects([self._pieces(0)], self._at(), self.n.beam_hide)
 
     def frames(self):
         rays = self.scripts([(a, None) for a in SCRIPTS])
         control, weights = self.blend_values(BLEND)
-        sparks = self.objects([self._pieces(1)], self._at(), HIDE)
-        sounds = [(RAYS, self.song_events(SONGS[0])),
-                  (HIDE, self.song_events(SONGS[1]))]
+        n = self.n
+        sparks = self.objects([self._pieces(1)], self._at(), n.beam_hide)
+        sounds = [(n.beam_rays, self.song_events(SONGS[0])),
+                  (n.beam_hide, self.song_events(SONGS[1]))]
         colours, out = list(self.bg_base), []
         made = self.screen_map(RAYS_MAP)
-        for k in range(LENGTH):
+        for k in range(n.beam_length):
             f = Frame()
-            for first, new, _ in rays.get(k - RAYS, ()):
+            for first, new, _ in rays.get(k - n.beam_rays, ()):
                 colours[first:first + len(new)] = new
             f.bg_palette = list(colours)
             f.obj_palette = list(self.obj_base)
-            if RAYS <= k < RAYS + SHOWN:
+            if n.beam_rays <= k < n.beam_rays + n.beam_shown:
                 f.bg_map = made
                 f.scroll = (CENTRE[0] - self.x, CENTRE[1] - self.y)
-                i = min(k - RAYS, len(weights) - 1)
+                i = min(k - n.beam_rays, len(weights) - 1)
                 f.blend = (control, weights[i])
             f.objects = sparks.get(k, [])
             f.sounds = [s for start, events in sounds
@@ -91,10 +86,11 @@ class Beam(Spell):
 
     def weight(self, k):
         """Sixteenths of the white copy added on frame k, None when off."""
-        if not WHITEN <= k < HIDE + COPY:
+        n = self.n
+        if not n.beam_whiten <= k < n.beam_hide + n.beam_copy:
             return None
         values = self.blend_values(WHITE)[1]
-        return values[min(k - WHITEN, len(values) - 1)] & 31
+        return values[min(k - n.beam_whiten, len(values) - 1)] & 31
 
     def cut(self, k):
         """{(x, y) of the screen} where the window takes the copy away."""
@@ -120,5 +116,5 @@ def record(rom):
     record_of(rom)
     beam = Beam(rom, palette=[0] * 256)
     beam.frames()               # compose and cut read the tiles loaded only
-    beam.weight(WHITEN)
+    beam.weight(beam.n.beam_whiten)
     beam._window()

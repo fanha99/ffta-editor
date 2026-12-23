@@ -316,6 +316,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/sprites/NNN/` | each unit sprite set, one PNG a frame |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/spells/` | spell palettes and tiles |
+| `assets/scene/` | the scene player's [numbers](design/scene-player.md#numbers) |
 | `assets/sprites/NNN/sheet.png`, `sprite.json` | the same set as one sheet: a row an action, its pictures in order, every cell the same size with the unit at the same point ([editing](#sprite-sheets)) |
 | `assets/screens/banks/` | the game's piece lists drawn, a `sheet.png` and `bank.json` a bank; blank pictures get no cell (export only) |
 | `assets/engine/` | what the scene player reads that nothing else exports ([data](design/scene-player.md#data)) |

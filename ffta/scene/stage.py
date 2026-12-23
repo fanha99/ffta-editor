@@ -29,6 +29,7 @@ from ffta.scene import flyfx
 from ffta.scene import gleamfx
 from ffta.scene import beamfx
 from ffta.scene import greyfx
+from ffta.scene import numbers
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import portalfx
 from ffta.scene import preview
@@ -126,17 +127,16 @@ class Motion:
 # `judge` of the battle's encounter, comes down DROP height units onto the
 # encounter's `judge_spot`, or onto `entrance_tile` with story flag SPOT_FLAG
 JUDGES, JUDGE_SIDE, SPOT_FLAG = 29, 0x1000, 595
-DROP, DROP_SFX, TURN_FRAMES = 0x50, 200, 8
-ENTRANCE_LEAD = 3
+AUTO_FLAG = 594          # story flag: boxes turn their own pages
 # the sprite animations its actions 3, 4 and 8 start (func_0809836C)
 FALLING, LANDING, SALUTE = 18, 17, 14
 
 
-def entrance_fall():
+def entrance_fall(drop):
     """[(height above the tile, eva, evb)] of the judge coming down, one a
     frame: an eighth of the way each frame, at least 1, while every second
     frame first eva rises to 16 and then evb drops to 0."""
-    out, above, eva, evb, k = [], DROP, 0, 16, 0
+    out, above, eva, evb, k = [], drop, 0, 16, 0
     while True:
         k += 1
         done = False
@@ -156,15 +156,16 @@ def entrance_fall():
 
 class Entrance:
     """The judge on its way in from the frame `begin` on: the way down, then
-    a turn through facings 1, 2, 3 and 0, TURN_FRAMES each."""
+    a turn through facings 1, 2, 3 and 0, `judge.turn` frames each."""
     walk = paced = False
 
-    def __init__(self, begin, ground):
+    def __init__(self, begin, ground, n):
         self.begin, self.ground = begin, ground
-        self.fall = entrance_fall()
+        self.drop, self.turn = n.judge_drop, n.judge_turn
+        self.fall = entrance_fall(self.drop)
         self.landed = next(k for k, (above, _, _) in enumerate(self.fall)
                            if not above)
-        self.end = len(self.fall) + 4 * TURN_FRAMES
+        self.end = len(self.fall) + 4 * self.turn
 
     def place(self, actor, frame):
         k = frame - self.begin          # 0: the frame it appears
@@ -172,7 +173,7 @@ class Entrance:
             return False
         if not k:
             actor.hidden, actor.glow = False, (0, 16)
-            actor.z = self.ground + DROP
+            actor.z = self.ground + self.drop
             actor.pose = Pose(FALLING, frame)
         elif k <= len(self.fall):
             above, eva, evb = self.fall[k - 1]
@@ -181,7 +182,7 @@ class Entrance:
             if k - 1 == self.landed:
                 actor.pose = Pose(LANDING, frame)
         else:
-            turn, part = divmod(k - len(self.fall), TURN_FRAMES)
+            turn, part = divmod(k - len(self.fall), self.turn)
             if not part and turn:
                 actor.facing = turn % 4
                 actor.pose = Pose(SALUTE, frame) if turn == 4 else None
@@ -194,21 +195,20 @@ class Entrance:
 # `vanish` (func_0812B7F0): the actor's hidden bit flips VANISH_FLIPS times, a
 # frame each, and stays set.  VANISH_LOAD (its effect loading) and VANISH_DRAIN
 # (the sparks dying, which we do not draw) are measured
-VANISH_LOAD, VANISH_FLIPS, VANISH_DRAIN, VANISH_SFX = 25, 32, 16, 221
 
 
 class Vanishing:
     """An actor flickering out from the frame `begin` on."""
     walk = paced = False
 
-    def __init__(self, begin):
-        self.begin = begin
+    def __init__(self, begin, flips):
+        self.begin, self.flips = begin, flips
 
     def place(self, actor, frame):
         k = frame - self.begin
         if k >= 0:
-            actor.hidden = k >= VANISH_FLIPS - 1 or not k % 2
-        return k >= VANISH_FLIPS - 1
+            actor.hidden = k >= self.flips - 1 or not k % 2
+        return k >= self.flips - 1
 
 
 class World:
@@ -248,37 +248,22 @@ def _s8(v):
 # Frames a waiting action takes.  The formulas and tables were measured on
 # mGBA over the 233 shipped events (research/scene_trace.py); what has neither
 # takes ESTIMATE and is counted as estimated.
-ESTIMATE = 30
-FIXED = {'setmap': 15, 'leave_scene': 4, 'clip_open': 11, 'clip_close': 7,
-         'fade_default': 19, 'mission_banner': 197,
-         'recruit': 177}
 # `leave_scene` (action 12 of func_08121A48) plays its sound and ends the sky's
 # gradient; the sky changes SKY_OFF frames on (seen on event 80)
-LEAVE_SFX, SKY_OFF = 162, 3
 CHOSEN, MARCHE = 255, 2     # actor 255 is the flagged unit (func_081255C8)
 # frames of `clip n`, by n
-CLIP = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
-        10: 226, 11: 226, 12: 132, 13: 72, 14: 179, 15: 179, 18: 179,
-        19: 182, 20: 388, 21: 231, 22: 62, 23: 278, 24: 329, 25: 304,
-        26: 313, 27: 294, 28: 312, 29: 80, 30: 280, 31: 495, 32: 140, 33: 161,
-        34: 83, 35: 158, 36: 158, 37: 158, 38: 158, 39: 158, 40: 90, 41: 49,
-        42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424, 48: 57, 49: 66}
 # `animate` waits until the last picture of the action is loaded: the durations
 # of the others and ANIMATE_LAG frames (ANIMATE_LAG too when its mode makes it
 # loop, or the set has no such action)
-ANIMATE_LAG = 3
-PATH_LAG = 3            # frames a path command takes besides the way
 # `auto_advance n` with this story flag set: the next box turns its own pages.
 # A page shows 2 frames a letter (func_08012950, the slowest speed) and stays n
 # frames (func_080120F0, `@a` and `@p`).  Opening and closing were measured:
 # within 2 frames on the 52 such boxes of events 101..105.
-AUTO_FLAG, AUTO_OPEN, AUTO_LETTER, AUTO_CLOSE = 594, 21, 2, 30
 CAMERA_SPEEDS = (2, 4, 6, 8)    # pixels a frame, `camera` mode 0
 NOBODY_AT = (-376, 676)     # where `camera_on` takes a unit that is not there
 # animations whose pictures hold the shadow, and the actors without one
 OWN_SHADOW, NO_SHADOW = (0, 3, 4, 32), {0x1F, *range(0x40, 0x47)}
 # seen with the wider shadow: monsters by job, Totema by sprite set
-LARGE_JOBS, LARGE_SETS = (44, 63, 65), (102, 103, 104, 108, 110, 111)
 # `animate 9` of these actors is another pose with a thing in the hands
 # (func_08126D34, func_0809836C action 13)
 PROP_ACTORS, PROP_ANIMATION, PROP_SET, PROP_PALETTE = range(20, 24), 12, 185, 1
@@ -383,6 +368,7 @@ class Stage:
         script's bytes.  With `tap` a message is answered by itself after that
         many frames."""
         self.data, self.code = romdata.of(source), bytes(code)
+        self.n = numbers.of(self.data)
         self.lens = self.data.lens
         self.world = world or World()
         self.tap = tap
@@ -478,8 +464,8 @@ class Stage:
         if self.effect:
             actor, begin, appear = self.effect
             k = self.frame - begin
-            if k <= clipfx.SWAP:
-                actor.hidden = (k < clipfx.SWAP) == appear
+            if k <= self.n.clipfx_swap:
+                actor.hidden = (k < self.n.clipfx_swap) == appear
         if self.change:
             self._changing()
         if self.gleam:
@@ -494,11 +480,11 @@ class Stage:
             self._beaming()
         if self.flight:
             actor, begin = self.flight[:2]
-            if self.frame >= begin + flyfx.LENGTH:
+            if self.frame >= begin + flyfx.of(self.data).length:
                 self.flight, actor.hidden = None, False
         if self.portal:
             n, begin = self.portal
-            if self.frame >= begin + len(portalfx.RADII[n]):
+            if self.frame >= begin + len(portalfx.radii(self.n, n)):
                 self.portal = None
                 if n == 13:                 # the screen stays black
                     self.fade = (self.frame, 1, 16, 16, False)
@@ -507,7 +493,7 @@ class Stage:
             waits = swipefx.of(self.data).waits[n in swipefx.IN]
             if self.frame == begin - 1 + waits:     # its BLDCNT takes over
                 self.fade = (self.frame, 1, 0, 0, False)
-        if self.swipe and self.frame >= self.swipe[1] + swipefx.LENGTH:
+        if self.swipe and self.frame >= self.swipe[1] + self.n.swipe_length:
             if self.swipe[0] in swipefx.OUT:
                 self.slid = self.map_since
             else:
@@ -609,7 +595,7 @@ class Stage:
             self.page += 1
             script.left = 0
             return
-        script.state, script.left = JOB, AUTO_CLOSE
+        script.state, script.left = JOB, self.n.auto_close
         self.turns, self.auto = None, 0
         self.flags[AUTO_FLAG] = 0
 
@@ -659,10 +645,10 @@ class Stage:
     def _job(self, script, name, frames=None):
         """Wait for an action: `frames` long, or what `name` always takes."""
         if frames is None:
-            frames = FIXED.get(name)
+            frames = self.n.wait.get(name)
         if frames is None:
             self.estimated[name] += 1
-            frames = ESTIMATE
+            frames = self.n.estimate
         return JOB, max(1, frames)
 
     # ---- flow ---------------------------------------------------------------
@@ -787,8 +773,8 @@ class Stage:
         return self._job(script, 'setmap')
 
     def _op_leave_scene(self, script, a):
-        self.flat_sky = self.frame + SKY_OFF
-        self.sounds.append((self.frame, LEAVE_SFX))
+        self.flat_sky = self.frame + self.n.sky_off
+        self.sounds.append((self.frame, self.n.leave_sfx))
         return self._job(script, 'leave_scene')
 
     def _op_load_units(self, script, a):
@@ -1033,7 +1019,7 @@ class Stage:
         before = 0 if look is None or mode else sum(
             frame[1] for frame in self.pictures(
                 look[0], action_of(n, actor.facing))[:-1])
-        return self._job(script, 'animate', before + ANIMATE_LAG)
+        return self._job(script, 'animate', before + self.n.animate_lag)
 
     def _op_set_animation(self, script, a):
         self._actor(a[0]).pose = Pose(_u16(a, 1), self.frame, a[3], 'still')
@@ -1237,7 +1223,7 @@ class Stage:
                           actor.facing, None, None))
         actor.z = None
         self._go(actor, track, paced=True)
-        return JOB, frames + PATH_LAG
+        return JOB, frames + self.n.path_lag
 
     def _op_path_walk(self, script, a):
         tiles = self.paths.get(a[1] & 15, [])
@@ -1299,8 +1285,8 @@ class Stage:
         """Whether it casts the wider shadow (tiles 297 and 298), as far as
         the game has been watched."""
         found = self.sprite_set(actor)
-        return actor.job in LARGE_JOBS \
-            or found is not None and found[0] in LARGE_SETS
+        return actor.job in self.n.shadow_jobs \
+            or found is not None and found[0] in self.n.shadow_sets
 
     def spot(self, actor):
         """Where an actor's position is on the map picture.  One tile of x
@@ -1441,10 +1427,10 @@ class Stage:
         self.talking, self.turns = script, None
         if self.auto and self.flags.get(AUTO_FLAG) and self.event is not None:
             pages = boxtext.pages(self.data, self.message, self.event)
-            self.turns = [AUTO_LETTER * page.ticks + self.auto
+            self.turns = [self.n.auto_letter * page.ticks + self.auto
                           for page in pages] or None
             if self.turns:
-                self.turns[0] += AUTO_OPEN
+                self.turns[0] += self.n.auto_open
         return KEY, 0
 
     def _op_message(self, script, a):
@@ -1488,10 +1474,10 @@ class Stage:
 
     def _op_clip(self, script, a):
         self.clip, self.clip_length = a[0], None
-        if a[0] in portalfx.RADII:
+        if a[0] in (12, 13):
             made = portalfx.of(self.data)
             if made:
-                begin = self.frame + portalfx.LEAD
+                begin = self.frame + self.n.portal_lead
                 self.portal = a[0], begin
                 tick, song = made.songs[a[0]]
                 self.sounds.append((begin + tick, song))
@@ -1516,7 +1502,7 @@ class Stage:
         if appear is None or self.clip_target is None:
             return
         actor = self._actor(self.clip_target)
-        begin = self.frame + clipfx.LEAD[a[0]]
+        begin = self.frame + self.n.clipfx_lead[a[0] - 48]
         self.effect = actor, begin, appear
         actor.hidden = appear
         # its task first has the unit stand in animation 1, whose pictures
@@ -1532,7 +1518,7 @@ class Stage:
         made = swipefx.of(self.data)
         if not made:
             return
-        begin = self.frame + swipefx.LEAD
+        begin = self.frame + self.n.swipe_lead
         self.swipe = n, begin, self.camera[0]
         tick, song = made.song
         self.sounds.append(
@@ -1543,7 +1529,7 @@ class Stage:
         made = changefx.of(self.data)
         if not made:
             return
-        begin = self.frame + changefx.LEAD[n]
+        begin = self.frame + self.n.change_lead[n - 40]
         self.change = n, begin, [self._actor(i) for i in made.units[n]]
         tick, song = made.songs[n]
         for start in made.begins if n == 40 else [0]:
@@ -1553,7 +1539,7 @@ class Stage:
         n, begin, actors = self.change
         made, k = changefx.of(self.data), self.frame - begin
         for actor, swap, number in zip(actors, made.swaps[n], made.sets[n]):
-            if actor and k == swap + changefx.SHOWN[n]:
+            if actor and k == swap + self.n.change_shown[n - 40]:
                 actor.form = number
                 if n == 41:
                     actor.pose = Pose(changefx.ANIMATION, self.frame, 0)
@@ -1569,15 +1555,15 @@ class Stage:
         if not actor:
             return
         self.gleam = actor, self.frame
-        for after, (tick, song) in zip((gleamfx.LEAD, gleamfx.SHOWN),
+        for after, (tick, song) in zip((self.n.gleam_lead, made.shown),
                                        made.songs):
             self.sounds.append((self.frame + after + tick, song))
 
     def _gleaming(self):
         actor, begin = self.gleam
-        if self.frame == begin + gleamfx.LEAD + 1:
+        if self.frame == begin + self.n.gleam_lead + 1:
             actor.pose = Pose(gleamfx.ANIMATION, self.frame, 0)
-        if self.frame >= begin + gleamfx.LENGTH:
+        if self.frame >= begin + gleamfx.of(self.data).length:
             self.gleam = None
 
     def _cast(self):
@@ -1591,7 +1577,7 @@ class Stage:
         targets = [a for a in self._opponents(caster) if not a.hidden]
         self.cast = self.frame, caster, targets, ready
         self.sounds += [(self.frame + t, song) for t, song
-                        in castfx.sounds(rom, ready, len(targets))]
+                        in castfx.sounds(rom, ready, len(targets), self.n)]
 
     def _ready(self, number, animation, facing, event=1):
         """The frame of an event of a pose, the first one by default."""
@@ -1612,6 +1598,10 @@ class Stage:
                 and (actor.side & SIDES[1] if actor.side else n >= 128)
                 and not actor.side & (SIDES[2] | OTHER_SIDE)]
 
+    def _lead(self, n):
+        """The loader's frames of `clip 29`, 33 or 34."""
+        return self.n.spell_lead[unitfx.CLIPS.index(n)]
+
     def _spell(self, n):
         """An ability's effect on the unit the game's table names."""
         rom = unitfx.image(self.data)
@@ -1626,7 +1616,7 @@ class Stage:
         look = self.sprite_set(unit)
         if not look:
             return
-        begin = self.frame + unitfx.LEAD[n]
+        begin = self.frame + self._lead(n)
         pose, ready = unitfx.POSE.get(n), None
         if pose is not None:
             begin += self._ready(look[0], pose, unit.facing, unitfx.EVENT)
@@ -1646,21 +1636,21 @@ class Stage:
         if unit is None:
             unit = self._actor(ident)
         self.sounds += [(self.frame + t, song) for t, song in
-                        beamfx.Beam(rom, palette=[0] * 256).sounds()]
-        self.beam, self.clip_length = (self.frame, unit), beamfx.LENGTH
+                        beamfx.Beam(rom, palette=[0] * 256, n=self.n).sounds()]
+        self.beam, self.clip_length = (self.frame, unit), self.n.beam_length
 
     def _beaming(self):
         begin, unit = self.beam
-        if self.frame == begin + beamfx.HIDE:
+        if self.frame == begin + self.n.beam_hide:
             unit.hidden = True
-        if self.frame >= begin + beamfx.LENGTH:
+        if self.frame >= begin + self.n.beam_length:
             self.beam = None
 
     def _spelling(self):
         begin, unit, n, length, since, ready = self.spell
-        if ready is not None and self.frame == since + unitfx.LEAD[n]:
+        if ready is not None and self.frame == since + self._lead(n):
             unit.pose = Pose(unitfx.POSE[n], self.frame, 0)
-            unit.pose.held = ready - 1, CLIP[n]
+            unit.pose.held = ready - 1, self.n.clip[n]
         if self.frame >= begin + length:
             self.spell = None
 
@@ -1676,10 +1666,11 @@ class Stage:
         casting = Casting(self.data.effect_image(), greyfx.CASTING,
                           caster=(0, 0), ready=ready)
         units = self._opponents(caster)
-        times = greyfx.Timeline(made.gaps, casting.frames(), len(units))
+        times = greyfx.Timeline(made.gaps, casting.frames(), len(units),
+                                self.n)
         self.seal = self.frame, caster, units, ready, times
         self.clip_length = times.length
-        self.sounds += [(self.frame + greyfx.CAST + t, song)
+        self.sounds += [(self.frame + self.n.grey_lead + t, song)
                         for t, song in casting.sounds()]
         tick, song = made.song
         self.sounds.append((self.frame + times.window + tick, song))
@@ -1687,7 +1678,7 @@ class Stage:
     def _sealing(self):
         begin, caster, units, ready, times = self.seal
         k = self.frame - begin
-        if k == greyfx.CAST - 1:
+        if k == self.n.grey_lead - 1:
             caster.pose = Pose(greyfx.ANIMATION, self.frame, 0)
             caster.pose.held = ready, greyfx.HOLD
         if k == times.window:
@@ -1702,10 +1693,10 @@ class Stage:
 
     def _casting(self):
         begin, caster, _, ready = self.cast
-        if self.frame == begin + castfx.CAST - 1:
+        if self.frame == begin + self.n.cast_lead - 1:
             caster.pose = Pose(castfx.ANIMATION, self.frame, 0)
             caster.pose.held = ready, castfx.HOLD
-        if self.frame >= begin + CLIP[47]:
+        if self.frame >= begin + self.n.clip[47]:
             self.cast = None
 
     def _fly(self, n):
@@ -1714,18 +1705,18 @@ class Stage:
         actor = made and self._actor(made.actors[n])
         if not actor:
             return
-        begin = self.frame + flyfx.LEAD
+        begin = self.frame + self.n.fly_lead
         px, py = self.spot(actor)
         x, y = made.points[n]
         cx, cy = self.camera
-        self.flight = (actor, begin, (x - cx, y - cy - flyfx.RISE),
+        self.flight = (actor, begin, (x - cx, y - cy - self.n.fly_rise),
                        (px - cx, py - cy))
         tick, song = made.song
         self.sounds.append((begin + tick, song))
 
     def _op_clip_wait(self, script, a):
         return self._job(script, 'clip_wait',
-                         self.clip_length or CLIP.get(self.clip))
+                         self.clip_length or self.n.clip.get(self.clip))
 
     def _op_entrance_tile(self, script, a):
         self.entrance = a[0], a[1]
@@ -1749,17 +1740,19 @@ class Stage:
         judge.facing, judge.pose = 0, None
         judge.hidden, judge.glow = False, (0, 16)
         # its task finds the judge, then makes it, then starts the way down
-        judge.motion = Entrance(self.frame + ENTRANCE_LEAD,
-                                self._ground(*judge.tile))
-        self.sounds.append((self.frame + ENTRANCE_LEAD, DROP_SFX))
-        return JOB, ENTRANCE_LEAD + judge.motion.end + 1
+        lead = self.n.judge_lead
+        judge.motion = Entrance(self.frame + lead, self._ground(*judge.tile),
+                                self.n)
+        self.sounds.append((self.frame + lead, self.n.judge_sfx))
+        return JOB, lead + judge.motion.end + 1
 
     def _op_vanish(self, script, a):
         actor = self._actor(a[0])
-        actor.motion = Vanishing(self.frame + VANISH_LOAD)
+        load, flips = self.n.vanish_load, self.n.vanish_flips
+        actor.motion = Vanishing(self.frame + load, flips)
         # the sound comes a frame before the first flip
-        self.sounds.append((self.frame + VANISH_LOAD - 1, VANISH_SFX))
-        return JOB, VANISH_LOAD + VANISH_FLIPS + VANISH_DRAIN
+        self.sounds.append((self.frame + load - 1, self.n.vanish_sfx))
+        return JOB, load + flips + self.n.vanish_drain
 
     def _op_recruit(self, script, a):
         """The offer is accepted (A, the first answer): unit `a[0]` joins."""

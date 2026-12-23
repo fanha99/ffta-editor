@@ -15,6 +15,7 @@ the set, the animation and the tick of 41 are in the code.
 """
 from ffta.gfx.screens_gba import rgb
 from ffta.gfx.spell import Spell, _at
+from ffta.scene import numbers
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 SEQUENCE = 0x083A734C       # loader entries: colours, tiles
@@ -26,21 +27,21 @@ FLASH = 0x0894C898          # palette script of 41, over OBJ colours 1..15
 SOUNDS = {40: 0x083A7364, 41: 0x083A736C}
 
 CLIPS = (40, 41)
-SWAP, SET, ANIMATION = 10, 43, 4        # 41: the game's action 16, 4 each
-# frames from the instruction to tick 0: the loader of 40 takes frames of its
-# own; seen on events 225 and 226
-LEAD = {40: 10, 41: 0}
-SHOWN = {40: 1, 41: 2}  # frames after a change that its pictures show (seen)
+ANIMATION = 4                           # the game's action 16, 4 each
 
 
 class Change(Spell):
+    def __init__(self, rom, n=None):
+        self.n = n or numbers.from_rom(rom)
+        super().__init__(rom)
+
     def load(self):
         self.load_sequence(SEQUENCE, 2)
         cue = [_at(self.rom, '<4B', CUES + 4 * (n - 1)) for n in CLIPS]
         self.units = {40: list(cue[0][1:]), 41: [cue[1][1]]}
         self.begins = list(_at(self.rom, '<3B', BEGINS))
-        self.swaps = {40: list(_at(self.rom, '<3B', SWAPS)), 41: [SWAP]}
-        self.sets = {40: list(_at(self.rom, '<3H', SETS)), 41: [SET]}
+        self.swaps = {40: list(_at(self.rom, '<3B', SWAPS)), 41: [self.n.swap_tick]}
+        self.sets = {40: list(_at(self.rom, '<3H', SETS)), 41: [self.n.swap_set]}
         rel = _at(self.rom, '<H', BURST + 2)[0]
         self.burst = dict(resource=BURST, x=0, y=0, base=TILE, palette=BANK,
                           priority=0, start=0, window=False,
@@ -77,7 +78,7 @@ def of(data):
         rom = data.effect_image()
         if rom is None or rom[FLASH - 0x08000000:FLASH - 0x08000000 + 8] == b'\xff' * 8:
             return None
-        return Change(rom)
+        return Change(rom, numbers.of(data))
     return data._once('change effect', make)
 
 

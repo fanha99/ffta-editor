@@ -12,6 +12,7 @@ the play image (ffta.playdata).
     Portal(rom)         what the routine draws from; rom a ROM or play image
 """
 from ffta.gfx.spell import Spell, _at, _ramp
+from ffta.scene import numbers
 
 WOBBLE = 0x083A6BDC                 # s8 x 20, an edge's offset
 WAVES = 0x083A6BF0                  # {frame step, line step, amplitude,
@@ -20,14 +21,23 @@ SONGS = {12: 0x083A6C08, 13: 0x083A6C00}
 FADE = 0x0894DD64                   # BLDY of clip 13
 COLOURS = 0x088EB4A4                # the hole's palette bank
 
-# frames from the instruction to the first radius: tasks load the map for the
-# two backgrounds first; no one number in the code, seen on event 25
-LEAD = 7
-RADII = {12: _ramp(0, 32, 30) + [32] * 60 + _ramp(32, 0, 30),
-         13: _ramp(0, 145, 60)}
+
+
+def radii(n, clip):
+    """The radius of each frame of `clip 12` or 13."""
+    if clip == 13:
+        return _ramp(0, n.portal_full, n.portal_full_grow)
+    peak, grow = n.portal_peak, n.portal_grow
+    return (_ramp(0, peak, grow) + [peak] * n.portal_hold
+            + _ramp(peak, 0, grow))
 
 
 class Portal(Spell):
+    def __init__(self, rom, n=None):
+        n = n or numbers.from_rom(rom)
+        self.radii = {c: radii(n, c) for c in (12, 13)}
+        super().__init__(rom)
+
     def load(self):
         self.wobble = _at(self.rom, '<20b', WOBBLE)
         self.waves = [_at(self.rom, '<4B', WAVES + 4 * i) for i in range(4)]
@@ -38,7 +48,7 @@ class Portal(Spell):
     def window(self, n, k):
         """{screen line: (left, right)} of the hole `k` frames after the first
         radius; right is past the last pixel."""
-        radius = RADII[n][k]
+        radius = self.radii[n][k]
         rows = circle(120, 80, radius) if radius else {}
         if n != 12:                 # its edges are still
             return rows
@@ -97,7 +107,7 @@ def of(data):
         rom = data.effect_image()
         if rom is None or rom[FADE - 0x08000000:FADE - 0x08000000 + 8] == b'\xff' * 8:
             return None
-        return Portal(rom)
+        return Portal(rom, numbers.of(data))
     return data._once('portal effect', make)
 
 

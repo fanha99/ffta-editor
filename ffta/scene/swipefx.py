@@ -23,32 +23,28 @@ HEIGHTS = 0x08149FB4        # frames before the sound, a byte a way
 
 OUT, IN = (35, 36, 37, 38, 39), (42, 43, 44)
 CLIPS = OUT + IN
-SPEED, FAR = 6, 660         # pixels a frame; how far `42..44` start
-# frames from the first step of the lines to the end of the window, and the
-# rows' waits: 40 at the top and bottom, 0 in the middle
-LENGTH = 150
-ROWS = [40] + _ramp(40, 0, 80)[:79]
-ROWS += ROWS[::-1]
-# frames from the instruction to the first step, a task setting the lines up one
-# frame before; the effect's start is not read out of the code: seen on event
-# 222
-LEAD = 4
 
 
-def lines(way_in, x, k):
+def rows(n):
+    """The wait of each of the 160 screen lines."""
+    half = [n.swipe_wait] + _ramp(n.swipe_wait, 0, n.swipe_rows)[:79]
+    return half + half[::-1]
+
+
+def lines(way_in, x, k, n):
     """[(x scrolled to, left, right)] of the 160 screen lines `k` frames after
     the first step (-1: set up, not yet moved), for a camera at `x`; the screen
     pixels left..right - 1 of a line show no map."""
     out = []
-    for y, wait in enumerate(ROWS):
+    for y, wait in enumerate(rows(n)):
         way = 1 if y & 1 else -1
-        at = x - way * FAR if way_in else x
+        at = x - way * n.swipe_far if way_in else x
         hidden = (0, 240) if way_in else (0, 0)
-        for frame in range(min(k + 1, LENGTH)):
+        for frame in range(min(k + 1, n.swipe_length)):
             if frame < wait:
                 continue
             if not way_in or at != x:
-                at += way * SPEED
+                at += way * n.swipe_speed
                 edge = at + 240 - 512
                 if edge > 0:
                     hidden = max(0, 240 - edge), 240

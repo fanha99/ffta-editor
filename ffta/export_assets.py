@@ -16,7 +16,7 @@ from ffta.gfx import banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
 from ffta.gfx.spells import assets as spells
-from ffta.scene import assetdata, cutscenes, scriptasm
+from ffta.scene import assetdata, cutscenes, numbers, scriptasm
 from ffta.sound import audio, midisong
 from ffta.strings import dialogue, dlgarc, font
 from ffta.strings.messages import entry_slots
@@ -26,8 +26,8 @@ FONT_COLOURS = [(255, 0, 255), (0, 0, 0), (110, 110, 110), (190, 190, 190)]
 
 # the steps of `export`; each can run by itself
 STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
-         'battle tables', 'units', 'AI rules', 'spell colours', 'dialogue',
-         'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music',
+         'battle tables', 'units', 'AI rules', 'spell colours', 'scene numbers',
+         'dialogue', 'scripts', 'portraits', 'screens', 'maps', 'unit sprites', 'music',
          'map pictures', 'sprite sheets', 'piece banks', 'item icons',
          'sound samples', 'font', 'engine data', 'editor data',
          'play data')
@@ -240,6 +240,7 @@ def export(rom, out, failed=None, only=None):
         'units': lambda: unitsheet.dump(rom, sub('units', 'units.tsv')),
         'AI rules': lambda: ai.dump(rom, folder('ai')),
         'spell colours': lambda: spells.dump(rom, folder('spells')),
+        'scene numbers': lambda: numbers.export(rom, folder('scene')),
         'dialogue': lambda: dialogue.dump(rom, sub('dialogue.txt')),
         'scripts': scripts,
         'portraits': lambda: portraits.export(rom, folder('portraits')),

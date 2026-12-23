@@ -254,3 +254,7 @@ note that `clip 49` ran `0x0811EA68` was our own indexing error.)
 - Fixed in passing: `export_assets.export(rom, 'assets')` (what `extract_all`
   calls) could not write `engine/` with a relative folder.
 - `stage --boot` 48 ok with the event 23 check of item 4 in.
+- Player numbers are in `scene/numbers.tsv` (`ffta/scene/numbers.py`). Not
+  booted: every `rom` row but `swipe.speed`. To boot one, poke its `clip` into
+  event 25 at position 0x46 (before the first box; later the box timing drifts)
+  and compare `scene_shot` frames at offsets of a few frames.

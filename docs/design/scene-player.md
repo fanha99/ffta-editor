@@ -34,9 +34,22 @@ Open:
 - Quick view: edited songs, `[battle N:M]` lines and the events of
   `survive`/`defeat`/`protect` endings are not shown; the build's refusals are
   not repeated.
-- Numbers the code measured or guessed (`FIXED`, `CLIP`, the banner's `_SHAPE`,
-  `ESTIMATE`, `AUTO_OPEN`, `AUTO_CLOSE`, weather) are still in the code, not
-  read from the game.
+- The `player` numbers above are measured or guessed, not read from the game.
+
+## Numbers
+
+`scene/numbers.tsv` of an export or workspace (`ffta/scene/numbers.py`): `name`,
+`value`, `where`, `what`. `rom` rows are instruction immediates (the waits and
+moves of `clip` 14..28, 35..44, `vanish`, `judge_entrance`, `leave_scene`); the
+build writes a changed one over its instruction and refuses a value that does
+not fit. `player` rows were measured on mGBA or are ours (frames of `clip` and
+waiting actions, loader leads, banner, weather, shadows); a build ignores them.
+An edited `swipe.speed` was compared in mGBA: 92..97% of the pixels, ours 3
+frames off in the poked scene. The other `rom` rows are read back only.
+
+Still in the code: ids the routines name (animations, poses, the casting of
+`clip 24..28`, whose other colours `engine/play.bin` would lack), camera
+speeds, `NOBODY_AT`.
 
 ## Tasks
 

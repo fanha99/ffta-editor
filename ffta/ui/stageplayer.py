@@ -26,7 +26,6 @@ SCALE = 3
 # an edited sheet here shows in the scene, without a build
 SHEETS = os.path.join(ROOT, 'assets', 'sprites')
 FPS = 60
-AUTO = 40               # frames a box waits before it is answered by itself
 AT_MOST = 8             # frames run between two pictures
 PRESS = (Qt.Key_X, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)
 
@@ -217,7 +216,7 @@ class StagePlayer(QWidget):
         self.stage.step()
         self.listen(audible and self.audible.isChecked())
         self.waited = self.waited + 1 if self.waiting() else 0
-        if self.auto.isChecked() and self.waited >= AUTO:
+        if self.auto.isChecked() and self.waited >= self.stage.n.player_auto:
             self.press()
 
     def one(self):

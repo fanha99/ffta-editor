@@ -11,6 +11,8 @@ import sys
 import tempfile
 
 import testlib as t
+from ffta.core import build
+from ffta.core import files
 from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
@@ -23,8 +25,8 @@ from ffta.scene import clipfx
 from ffta.scene import beamfx
 from ffta.scene import greyfx
 from ffta.strings import textcodec
-from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import numbers
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import romdata
@@ -129,6 +131,53 @@ def asset_checks(rom):
             not wrong, wrong)
 
 
+def number_checks(rom):
+    """scene/numbers.tsv: what an export holds, what a build writes, and that
+    the player follows it."""
+    with tempfile.TemporaryDirectory() as temp:
+        folder = os.path.join(temp, 'scene')
+        numbers.export(rom, folder)
+        path = os.path.join(folder, numbers.FILE)
+        with open(path, encoding='utf-8') as f:
+            text = f.read()
+
+        def built(*edits):
+            out = text
+            for name, was, value, where in edits:
+                old = '\n%s\t%s\t%s\t' % (name, was, where)
+                assert old in out, old
+                out = out.replace(old, '\n%s\t%s\t%s\t' % (name, value, where))
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(out)
+            b = build.RomBuilder(rom)
+            numbers.apply(b, folder)
+            return bytes(b.result())
+
+        t.check('every number of the ROM is found, and unedited numbers build '
+                'nothing', text.count('\trom\t') == len(numbers.ROM)
+                and built() == bytes(build.RomBuilder(rom).result()))
+        image = built(*((name, numbers._read(rom, name), most, 'rom')
+                        for name, (_, _, _, most, _) in numbers.ROM.items()
+                        if numbers._read(rom, name) != most))
+        t.check('a number of the ROM is written over its instruction and read '
+                'back', all(numbers._read(image, name) == most for name,
+                            (_, _, _, most, _) in numbers.ROM.items()))
+        try:
+            built(('grey.grow', 90, 256, 'rom'))
+            refused = False
+        except SystemExit:
+            refused = True
+        t.check('a number its instruction cannot hold is refused', refused)
+        t.check('a player\'s number changes no byte of a build', built(
+            ('path.lag', 3, 9, 'player'))
+            == bytes(build.RomBuilder(rom).result()))
+        built(('judge.drop', 80, 40, 'rom'), ('estimate', 30, 7, 'player'))
+        found = numbers.load(files.Files(temp))
+        t.check('the player reads the numbers of an exported folder',
+                (found.judge_drop, found.estimate, found.judge_sfx)
+                == (40, 7, 200))
+
+
 def scene(rom, *lines, **how):
     s = stage.Stage(rom, scriptasm.loads('\n'.join(lines),
                                          scriptasm.lengths(rom)), **how)
@@ -143,6 +192,8 @@ def ran(s, name):
 
 def main():
     rom = t.rom()
+    N = numbers.from_rom(rom)
+    number_checks(rom)
 
     s = scene(rom, 'wait 5', 'set_flag 9 1', 'end')
     t.check('wait n takes n + 1 frames', ran(s, 'set_flag') == [7],
@@ -152,7 +203,7 @@ def main():
             ran(s, 'set_flag') == [1] and not s.skipped, s.skipped)
     s = scene(rom, 'setmap 1', 'leave_scene', 'clip_actor 2', 'end')
     t.check('leave_scene ends the sky gradient; clip_actor draws nothing',
-            s.flat_sky == ran(s, 'leave_scene')[0] + stage.SKY_OFF
+            s.flat_sky == ran(s, 'leave_scene')[0] + N.sky_off
             and not s.skipped, str((s.flat_sky, s.skipped)))
     s = scene(rom, 'spawn @child', 'wait_all', 'set_flag 9 1', 'end',
               '@child:', 'wait 3', 'end')
@@ -251,11 +302,11 @@ def main():
             s.step()
             seen.append(s.actors[2].hidden if 2 in s.actors else None)
         began = ran(s, 'clip')[0]
-        swap = began + clipfx.LEAD[n] + clipfx.SWAP
+        swap = began + N.clipfx_lead[n - 48] + N.clipfx_swap
         t.check('clip %d %s the unit at frame %d' % (
             n, 'shows' if appear else 'hides', swap - began),
             seen[swap - 2] is appear and seen[swap - 1] is not appear
-            and s.sounds == [(began + clipfx.LEAD[n] + 10, 144)],
+            and s.sounds == [(began + N.clipfx_lead[n - 48] + 10, 144)],
             str((seen[swap - 3:swap + 1], s.sounds)))
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
@@ -264,7 +315,7 @@ def main():
         t.check('a clip reads all it draws from engine/play',
                 all(a.eva(v, k) == b.eva(v, k)
                     and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
-                    for v in (False, True) for k in range(clipfx.LENGTH[v])))
+                    for v in (False, True) for k in range(a.length(v))))
 
     for n, who in ((14, 28), (15, 29), (18, 32)):
         s = scene(rom, 'place5 %d 3/4 1 0' % who, 'clip %d' % n, 'clip_wait',
@@ -273,7 +324,7 @@ def main():
         t.check('clip %d flies unit %d to its place, which shows it' % (n, who),
                 s.over and ran(s, 'show')[0] == began + 179 and s.flight is None
                 and not s.actors[who].hidden
-                and s.sounds == [(began + flyfx.LEAD, 489)],
+                and s.sounds == [(began + N.fly_lead, 489)],
                 str((s.frame - began, s.sounds, s.flight)))
     s = scene(rom, 'place5 2 3/4 1 0', 'place5 3 5/4 1 1', 'end')
     t.check('place5 with a last byte of 0 leaves the unit hidden',
@@ -284,7 +335,7 @@ def main():
         began = ran(s, 'clip')[0]
         t.check('clip %d opens a hole and waits %d frames' % (n, frames),
                 s.over and s.frame == began + frames and s.portal is None
-                and s.sounds == [(began + portalfx.LEAD, (637, 467)[n - 12])]
+                and s.sounds == [(began + N.portal_lead, (637, 467)[n - 12])]
                 and (s.fade[0] > began) == (n == 13),   # 13 ends black
                 str((s.frame - began, s.sounds, s.fade)))
     with tempfile.TemporaryDirectory() as temp:
@@ -294,7 +345,7 @@ def main():
         t.check('a hole reads all it draws from engine/play',
                 all(a.window(n, k) == b.window(n, k)
                     and a.wave(k, sines) == b.wave(k, sines)
-                    for n, radii in portalfx.RADII.items()
+                    for n, radii in a.radii.items()
                     for k in range(len(radii)))
                 and (a.colours, a.fade, a.songs) == (b.colours, b.fade,
                                                     b.songs))
@@ -304,7 +355,7 @@ def main():
         began = ran(s, 'clip')[0]
         t.check('clip %d takes the map line by line, black %d after' % (n, black),
                 s.over and s.frame == began + 158 and s.swipe is None
-                and s.sounds == [(began + swipefx.LEAD + sound, 638)]
+                and s.sounds == [(began + N.swipe_lead + sound, 638)]
                 and s.curtain() == black,
                 str((s.frame - began, s.sounds, s.curtain())))
     with tempfile.TemporaryDirectory() as temp:
@@ -319,7 +370,7 @@ def main():
     forms = {s.actors[45].form}
     t.check('clip 40 gives a unit its other sprite set, a sound a burst',
             s.over and forms == {67} and s.change is None
-            and s.sounds == [(began + changefx.LEAD[40] + k, 253)
+            and s.sounds == [(began + N.change_lead[0] + k, 253)
                              for k in (0, 20, 40)],
             str((forms, s.sounds, s.change)))
     s = scene(rom, 'place 15 3/4 1 0/2 0', 'clip 41', 'clip_wait', 'end')
@@ -343,8 +394,8 @@ def main():
     t.check('clip 47: unit 9 casts Stop, a clock\'s song and one a target',
             s.over and s.cast is None and s.actors[9].pose.held == (15, 60)
             and [song for _, song in s.sounds] == [392, 351, 237, 279]
-            and s.sounds[2:] == [(began + castfx.STOP, 237),
-                                 (began + castfx.STOP + 150, 279)],
+            and s.sounds[2:] == [(began + N.cast_stop, 237),
+                                 (began + N.cast_stop + 150, 279)],
             str(s.sounds))
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
@@ -359,8 +410,8 @@ def main():
     began = ran(s, 'clip')[0]
     t.check('clip 22 turns a light above its unit, which takes animation 6',
             s.over and s.gleam is None and s.actors[22].pose.n == 6
-            and s.sounds == [(began + gleamfx.LEAD, 142),
-                             (began + gleamfx.SHOWN, 415)],
+            and s.sounds == [(began + N.gleam_lead, 142),
+                             (began + N.gleam_lead + N.gleam_wait, 415)],
             str((s.gleam, s.sounds)))
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
@@ -405,7 +456,7 @@ def main():
     began = ran(s, 'clip')[0]
     t.check('clip 19: rays out of unit 28, then it dissolves and is hidden',
             s.over and s.beam is None and s.actors[28].hidden
-            and s.frame - began == beamfx.LENGTH
+            and s.frame - began == N.beam_length
             and [song for _, song in s.sounds][-2:] == [373, 343],
             str((s.frame - began, s.sounds)))
     with tempfile.TemporaryDirectory() as temp:
@@ -415,7 +466,7 @@ def main():
         t.check('the rays and the dissolve are whole in engine/play',
                 all(a.compose(f) == b.compose(g) for f, g
                     in zip(a.frames()[::12], b.frames()[::12]))
-                and a.cut(beamfx.HIDE + 20) == b.cut(beamfx.HIDE + 20) != set())
+                and a.cut(N.beam_hide + 20) == b.cut(N.beam_hide + 20) != set())
 
     t.check('the player is Marche in a box',
             boxtext.player_name(romdata.of(rom)) == textcodec.loads('Marche'))

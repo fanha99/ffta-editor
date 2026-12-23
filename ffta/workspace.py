@@ -45,6 +45,7 @@ FORMAT = 1
 
 # campaign key -> the folder or file of the workspace that feeds it
 WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
+         'scene': 'scene',
          'spells': 'spells', 'battles': 'battles', 'units': 'units/units.tsv',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
