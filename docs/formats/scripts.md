@@ -430,11 +430,12 @@ What the commands do to the picture:
   `0x08395B3C`) and the icon blinks for 6; then animation 247 (`0x08105D40`).
   193 frames on event 10. Tables: `scene/effects/use_item/`.
 - `clip` 51 (`0x08120724`; event 2): the Grimoire cinematic (a book in the
-  sky, seals, five pages of drawings), 2688 frames. Drawn: the book and the
-  seals (frames 0..682, `scene/effects/grimoire_*/`); not the pages. Tasks:
-  `0x0811EF58` (the book; children `0x0811ED40`, `0x0811EE48`), then
-  `0x0811F5E0` (window shapes, `0x0811F28C`), then `0x081204A8` (the pages:
-  `0x0811F95C`, `0x0811FFD8`, `0x08120398`).
+  sky, seals, five pages of drawings), 2688 frames, drawn from
+  `scene/effects/grimoire_*/`. Tasks: `0x0811EF58` (the book; children
+  `0x0811ED40`, `0x0811EE48`), then `0x0811F5E0` (window shapes,
+  `0x0811F28C`), then `0x081204A8`: a title (`0x0811F95C`), a drawing as a
+  shadow wiped in and out (`0x0811FFD8`, `0x0811FD74`) and four small drawings
+  on it (`0x08120398`) a page. The title's words stay in BG2 to the next one.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
