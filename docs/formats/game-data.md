@@ -740,6 +740,14 @@ taken, the one with fewest days under `clan_leaving_days` leaves
 (`080CF690`).  One day in mGBA: days, status and counts of 9 entries as
 `worldmission.expire` and `dispatches` give them.
 
+**The pub's list** (`080D0590`, `worldmission.pub_board`): from the held list
+in order, entries with status 1 or 2, a `pub` of 0 or the location, and the
+mission's place on the map.  Running ones take room of the 16; first types 3
+and 5 without flag `0x400`; if nothing running has `icon` 2, one that has;
+then icons 1 and 0 in turn.  A type 1 needs a free clan record.  Shown ones
+get status 1; if the list is not full, other 1s go back to 2.  mGBA: order
+and statuses of two lists equal.  The screen itself is not drawn.
+
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.
 

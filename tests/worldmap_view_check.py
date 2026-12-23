@@ -39,6 +39,14 @@ def days_of_missions(rom, work):
             '%s %s' % (count, back))
 
 
+    ids = [65, 336, 18, 128, 30, 79, 123, 3, 45, 46]
+    listed = [(i, 0 if i == 65 else 2) for i in ids]
+    shown, after = worldmission.pub_board(world, listed, 5, {2, 3, 5, 8})
+    t.check('the pub lists the story battle first, then by icon in turn',
+            shown[:2] == [3, 79] and 65 not in shown
+            and all((i in shown) == (s == 1) for i, s in after), shown)
+
+
 def main(argv):
     rom = t.rom() if not argv else open(argv[0], 'rb').read()
     work = argv[1] if len(argv) > 1 else t.work('d3', 'view', 'x')[:-2]

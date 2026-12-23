@@ -55,6 +55,8 @@
   (`worldmission.expire`, `dispatches`; 080CF51C, 080D1C94, 080CF690): mGBA,
   one day, 9 entries equal.  `state['days']`, `['dispatch']`, `['returned']`;
   nothing sets `dispatch` but a caller (accepting is not ported).
+- The pub's list (`worldmission.pub_board`, 080D0590): mGBA, two held lists,
+  order and statuses equal.  The pub screen is not drawn.
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -89,7 +91,7 @@ files.
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
 - Missions: the 64-entry list's evictions (`080CEF78`), accepting one, the
-  dispatch report and rewards, what a lost one takes back and the pub's board are not ported.  `080D17C4`'s first branch
+  dispatch report and rewards, what a lost one takes back and the pub screen are not ported.  `080D17C4`'s first branch
   (when `0800A5D4` says so) is not read.  Clan behaviours 2..5 are ported from
   the code, not watched; nor is the fifth clan leaving.
 - The frames between confirming a destination and the first step (the camera
@@ -100,7 +102,7 @@ files.
 
 ## Next steps
 
-1. The pub's board, the Law window's card page.
+1. The Law window's card page; the pub screen.
 
 ## No decomp C
 
