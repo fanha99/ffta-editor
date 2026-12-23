@@ -31,9 +31,9 @@ class Num:
 
 def declared():
     """[(Num, animations, what)] of every module that has any."""
-    from ffta.gfx.spells import timed
+    from ffta.gfx.spells import plain, timed
     found = {}
-    for num, animation, what in timed.numbers():
+    for num, animation, what in timed.numbers() + plain.numbers():
         one = found.setdefault(num.address, (num, [], []))
         if animation not in one[1]:
             one[1].append(animation)

@@ -164,7 +164,7 @@ song counts, waits, lifts): the address of a `movs` or `subs` immediate, its
 value, the animations that run it. `spells.py apply` writes an edited one back
 into the instruction, and the players read it from the image, so a build and
 the player agree (booted: a count, a script delay, a lift and a countdown of
-animations 90 and 252). So far only the routines of `timed.py`.
+animations 90 and 252). So far only the routines of `timed.py` and `plain.py`.
 
 ### Playing spells (ours)
 
