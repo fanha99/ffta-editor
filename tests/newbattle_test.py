@@ -60,8 +60,9 @@ SCENE_LENGTH = 1100         # what it delays the battle by
 def with_scene(rom):
     """The window's battle behind a scene made as the Scenes page makes one."""
     folder = t.work('newbattle', 'scene')
-    ws = type('WS', (), {'rom': rom, 'at': lambda self, rel:
-                         os.path.join(folder, rel)})()
+    original = t.exported(rom, 'newbattle', 'original')
+    ws = type('WS', (), {'rom': rom, 'original': original,
+                         'at': lambda self, rel: os.path.join(folder, rel)})()
     scenes = scenedata.Scenes(ws)
     key, text = scenes.new_file('Opening', 2, 'Hello!')
     scenes.write(key, text)
