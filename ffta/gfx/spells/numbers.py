@@ -109,7 +109,7 @@ def dump(rom, outdir):
 
 def apply(builder, path):
     """Write the changed values of `path`.  Returns how many."""
-    known = {num.address: num for num, _, _ in declared()}
+    known = {num.address: (num, what) for num, _, what in declared()}
     total, seen = 0, set()
     with open(path, encoding='utf-8-sig', newline='') as f:
         for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
@@ -121,14 +121,17 @@ def apply(builder, path):
                 if address in seen:
                     raise ValueError('the number appears twice')
                 seen.add(address)
-                num = known[address]
+                num, what = known[address]
                 old, new = num(builder.src), int(row['value'])
                 if new == old:
                     continue
                 sign = num.sign(builder.src)
-                if not num.least <= sign * new <= num.most:
+                # a table holds no more than the routine asks for
+                most = min(num.most, sign * old) if what.endswith(
+                    'count') else num.most
+                if not num.least <= sign * new <= most:
                     raise ValueError('the value must be %d..%d' % tuple(
-                        sorted((sign * num.least, sign * num.most))))
+                        sorted((sign * num.least, sign * most))))
                 for at in num.addresses:
                     h = struct.unpack_from('<H', builder.src, at - B)[0]
                     builder.write(at, struct.pack('<H',

@@ -17,7 +17,7 @@ Not ported: the unit effect the child puts on its target (0x080DBB14).
 """
 from ffta.gfx.spell import Frame, _at
 from ffta.gfx.spells.casting import Casting
-from ffta.gfx.spells.stop import CALL, Stop
+from ffta.gfx.spells.stop import Stop
 
 CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
 CLIPS = (47,)
@@ -64,7 +64,7 @@ class Cast:
         # BG2 is not switched off before the last child has begun: the rings
         # stay, faint, where the spell player ends with one target
         last = max(t for t, f in enumerate(frames) if f.bg_map)
-        for t in range(last + 1, CALL + NEXT * (len(targets) - 1) + 2):
+        for t in range(last + 1, stop.CALL + NEXT * (len(targets) - 1) + 2):
             while len(frames) <= t:
                 after = Frame()
                 after.bg_palette = list(stop.bg_base)
@@ -88,9 +88,9 @@ def sounds(rom, ready, targets):
     stop = Stop(rom, STOP_OF)
     own = stop.sounds()         # Stop's, then its child's after CALL frames
     out = [(CAST + t, s) for t, s in cast.sounds()]
-    out += [(STOP + t, s) for t, s in own if t < CALL]
+    out += [(STOP + t, s) for t, s in own if t < stop.CALL]
     out += [(STOP + NEXT * i + t, s)
-            for i in range(targets) for t, s in own if t >= CALL]
+            for i in range(targets) for t, s in own if t >= stop.CALL]
     return out
 
 
