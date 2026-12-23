@@ -1,6 +1,6 @@
 """`clip 51` of a scene (routine 0x08120724): the Grimoire's cinematic.  A
 book flies down the sky (ffta.scene.grimoirebook), seals of light open over
-its paper (grimoireshapes).
+its paper (grimoireshapes), five pages follow (grimoirepages).
 
 Frames count from the `clip` instruction; `grimoire.lead` is the loader's.
 The map's layers are off while it plays: the sky stays behind.
@@ -8,10 +8,12 @@ The map's layers are off while it plays: the sky stays behind.
 from ffta.scene import effectfiles, numbers, ppu
 from ffta.scene import effectparts as parts
 from ffta.scene import grimoirebook
+from ffta.scene import grimoirepages
 from ffta.scene import grimoireshapes
 
 CLIPS = (51,)
-_PARTS = (grimoirebook, grimoireshapes)     # one module a part of the clip
+# one module a part of the clip
+_PARTS = (grimoirebook, grimoireshapes, grimoirepages)
 
 
 class _Tools(parts.Played):
@@ -91,6 +93,12 @@ class Clip:
         """A palette script started on frame `start`."""
         self.scripts.append((start, values))
         self._events = None
+
+    def duration(self, values):
+        """Frames a palette script takes."""
+        tools = _Tools({})
+        tools.bg_base, tools.obj_base = [0] * 256, [0] * 256
+        return max(tools.palette_frames(values), default=0)
 
     def weights(self, blend):
         """(BLDCNT, [BLDALPHA]) of a blend part."""

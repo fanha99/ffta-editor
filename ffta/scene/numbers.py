@@ -146,6 +146,29 @@ ROM = {
                       'clip 51: frames from the last shape to the pages'),
     'grimoire.fade': ([(SUB + 1, 0x0811F336)], 0, 0, 255,
                       'clip 51: a shape starts to go this long before its end'),
+    'grimoire.after': ([(MOV, 0x0811FD38)], 0, 1, 255,
+                      'clip 51: from a title gone to its drawing'),
+    'grimoire.wipe': ([(MOV, 0x081200E2), (MOV, 0x08120288)], 0, 1, 255,
+                      'clip 51: frames of a wipe'),
+    'grimoire.drawing': ([(ADD, 0x08120604)], 0, 1, 196,
+                      'clip 51: before a page\'s small drawings'),
+    'grimoire.darken_from': ([(MOV + 1, 0x0812012C)], 0, 0, 16,
+                      'clip 51: the shadow\'s weight of what is under: at first'),
+    'grimoire.darken': ([(MOV + 2, 0x0812012E), (MOV + 1, 0x08120218)], 0, 0, 16,
+                      'clip 51: darkest'),
+    'grimoire.darken_frames': ([(MOV + 3, 0x08120122), (MOV + 3, 0x08120130)],
+                               0, 1, 200,
+                      'clip 51: frames of it'),
+    'grimoire.lift': ([(MOV + 2, 0x0812021A), (MOV + 1, 0x081202C4)], 0, 0, 16,
+                      'clip 51: the shadow\'s weight after'),
+    'grimoire.lift_frames': ([(MOV + 3, 0x08120210), (MOV + 3, 0x0812021C)], 0, 1, 40,
+                      'clip 51: frames of it'),
+    'grimoire.lift_to': ([(MOV + 2, 0x081202C6)], 0, 0, 16,
+                      'clip 51: the shadow\'s weight at the end'),
+    'grimoire.fade_at': ([(CMP, 0x081202B0)], 1, 100, 256,
+                      'clip 51: when the shadow goes'),
+    'grimoire.fade_frames': ([(MOV + 3, 0x081202BA), (MOV + 3, 0x081202C8)], 0, 1, 200,
+                      'clip 51: frames it takes'),
 }
 
 _SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
@@ -249,6 +272,11 @@ PLAYER = {
     'rays.lead': (26, 'clip 20, 21: frames of the loading'),
     'grimoire.lead': (34, 'clip 51: frames of the loading'),
     'grimoire.shapes': (445, 'clip 51: the frame the seal shows'),
+    'grimoire.page': (684, 'clip 51: the frame the first title shows'),
+    'grimoire.scroll': (260, 'clip 51: frames a drawing crosses (the game '
+                        'holds it shifted)'),
+    'grimoire.turn': (7, 'clip 51: frames from a drawing gone to the next '
+                      'title'),
 }
 
 
@@ -304,7 +332,12 @@ def _shipped():
         'grimoire.spark_x': 32, 'grimoire.spark_y': 24,
         'grimoire.trail_x': 40, 'grimoire.trail_y': 24,
         'grimoire.every': 8, 'grimoire.hold': 20, 'grimoire.last': 12,
-        'grimoire.fade': 11})
+        'grimoire.fade': 11, 'grimoire.after': 20,
+        'grimoire.wipe': 80, 'grimoire.drawing': 80,
+        'grimoire.darken_from': 16, 'grimoire.darken': 6,
+        'grimoire.darken_frames': 60, 'grimoire.lift': 12,
+        'grimoire.lift_frames': 20, 'grimoire.lift_to': 16,
+        'grimoire.fade_at': 240, 'grimoire.fade_frames': 20})
     return out
 
 
