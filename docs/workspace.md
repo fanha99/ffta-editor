@@ -57,7 +57,7 @@ map.
 The window reads the workspace's files, not the ROM: what can be edited from the
 folder (a deleted file from `.ffta/original`), the game's own values from
 `.ffta/original`, including `engine/editor/` (written for the window, read
-only). Spells are played from `engine/play.bin` and sound from `audio/`, with the
+only). Spells are played from `spells/` and `scene/data/` and sound from `audio/`, with the
 workspace's `spells/` and `music/` edits. The ROM is needed to check, build,
 play the built image in mGBA, and to make or upgrade a workspace.
 

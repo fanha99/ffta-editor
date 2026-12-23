@@ -23,12 +23,12 @@ over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names).
 
-Sound and spells: `engine/play.bin` and `play.tsv` (`ffta/playdata.py`) hold the
-bytes the spell and scene routines and the spell writer use, each block at its
-ROM address, and `audio/` holds the sound
-([editable files](../formats/audio.md#editable-files)); put into an otherwise
-empty image, all 454 songs and the animations come out as from the ROM. A
-workspace applies its edited songs and spell colours and tiles on that image.
+Sound and spells: `spells/` (tiles, palettes, numbers, `data/`), `scene/data/`
+and `audio/` are put into an otherwise empty image of the ROM's size
+(`ffta/playdata.py`; [spell data](../formats/battle-engine.md#editable-spell-data),
+[sound](../formats/audio.md#editable-files)); all 454 songs and the animations
+come out as from the ROM. A workspace reads the spell and scene data as
+extracted and writes its edits on that image; its sound edits are read directly.
 
 Open:
 
@@ -36,29 +36,6 @@ Open:
   `survive`/`defeat`/`protect` endings are not shown; the build's refusals are
   not repeated.
 - The `player` numbers above are measured or guessed, not read from the game.
-
-### What play.bin holds
-
-482,973 bytes, recorded by reader; 2,824 of them only by the scene effects.
-
-| Kind | Bytes | Editable export before the conversion |
-|---|---|---|
-| tile data, LZ77 (`spell:load_sequence`, `assets`) | 326,619 | `spells/tiles/*.png` |
-| tile data, stored | 4,992 | the same |
-| palette colours | 4,742 | `spells/palettes.tsv` |
-| tile block and palette heads | 1,178 | none |
-| object cells and their offsets (`spell:object_cell`) | 51,832 | none |
-| loader records (`spell:load_sequence`, `assets`) | 48,178 | none |
-| BG map runs and heads (`spell:_runs`, `map_cell`, `screen_map`) | 14,878 | none |
-| particle object records (`spell:object_entry`) | 7,916 | none |
-| palette scripts (`spell:scripts`, `_commands`) | 7,356 | none |
-| animation steps (`spell:steps`) | 6,444 | none |
-| animation table (`assets:read_animations`) | 2,728 | none |
-| blend sequences, sound records, unit pose events | 1,855 | none |
-| other colour blocks, per-routine and scene tables, numbers | 4,255 | `numbers.tsv` for the numbers |
-
-The packed tile data comes back byte for byte from the PNG pixels: the game's
-packer takes the nearest longest match at least 2 back (359 of 359 blocks).
 
 ## Numbers
 
