@@ -50,7 +50,7 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'clan_rules': 'clan/rules.tsv',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
-         'portraits': 'portraits', 'screens': 'screens'}
+         'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
 # the format of .ffta/original: raised when the export writes new files
 EXPORT = '13'
 # keys of mod.json "campaign", passed to the build as they are

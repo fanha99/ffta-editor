@@ -199,6 +199,9 @@ def group_of(rom, song):
     return audio.voice_group(rom, header['voicegroup'])
 
 
+FLIP = bytes(b ^ 0x80 for b in range(256))    # WAV is unsigned, the GBA is not
+
+
 def read_wav(path):
     """(rate, signed 8-bit mono bytes)."""
     try:
@@ -209,6 +212,8 @@ def read_wav(path):
         raise ValueError('%s: %s' % (path, e))
     if width not in (1, 2):
         raise ValueError('%s: 8 or 16 bit only' % path)
+    if width == 1 and channels == 1 and raw:
+        return rate, raw.translate(FLIP)
     if width == 1:
         values = [b - 128 for b in raw]
     else:                               # keep the high byte

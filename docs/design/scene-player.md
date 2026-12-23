@@ -24,10 +24,11 @@ lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names).
 
 Sound and spells: `engine/play.bin` and `play.tsv` (`ffta/playdata.py`) hold the
-bytes the mixer, the spell routines and their two writers use, each block at its
-ROM address; put back into an otherwise empty image, all 454 songs and 36
-animations come out as from the ROM. A workspace applies its edited songs and
-spell colours and tiles on that image.
+bytes the spell and scene routines and the spell writer use, each block at its
+ROM address, and `audio/` holds the sound
+([editable files](../formats/audio.md#editable-files)); put into an otherwise
+empty image, all 454 songs and the animations come out as from the ROM. A
+workspace applies its edited songs and spell colours and tiles on that image.
 
 Open:
 

@@ -2,7 +2,8 @@
 
 [All formats](../formats.md)
 
-Code: `ffta/sound/audio.py` (samples and `assets/audio/index.json`),
+Code: `ffta/sound/playfiles.py` (the editable `audio/`), `ffta/sound/audio.py`
+(`assets/audio/index.json`),
 `ffta/sound/songmap.py` (`songmap.json`), `ffta/sound/tracks.py` (track events),
 `ffta/sound/midisong.py` (writing).
 
@@ -119,6 +120,38 @@ expected repeats the last command `>= 0xBD`.
 A song's tracks are stored back to back, then its header on a 4-byte boundary;
 446 songs fit exactly, and the other 8 have a spare `B1`, padding, or (402, 443)
 a track no header points at.
+
+## Editable files
+
+`audio/` of an export (`ffta/sound/playfiles.py`) holds every sound byte the
+players read, 2,236,956 of them; `engine/play.bin` holds none. A build (step
+`audio`) writes what differs from the ROM, always in place; unedited files
+change nothing. Rows and files may be left out, not added.
+
+| File | Holds (bytes) | Columns, and what a build refuses |
+|---|---|---|
+| `sample_ADDRESS.wav` | sample data (1,987,587) | 8 bit mono, or any 8/16 bit WAV. Refused: longer than the room up to the next sample |
+| `samples.tsv` | sample headers (4,560) | `address`, `loops` 0/1, `pitch` (rate x 1024), `loop_start` (frame, not past the end). A WAV at another rate with `pitch` unchanged takes the WAV's rate |
+| `songs/NNN.txt` | tracks, song headers (234,061); NNN is the first slot naming the song | below |
+| `songs.tsv` | song table (3,840) | `slot`, `header` (a song's address), `player` 0..2. Refused: more tracks than the player runs |
+| `voices.tsv` | voice groups (5,988) | `group` address, `slot`, `type`, `key`, `pan`, `sweep`, `a` (sample, wave or sub-group address; square duty, noise kind), `attack decay sustain release`, or `keys` (key table pointer of a keysplit) |
+| `keys.tsv` | key tables (788) | `address`, `k0..k11`: the voice of 12 keys; a keysplit plays key n with the byte at `keys` + n. Values 0..127 |
+| `waves.tsv` | GB waves (128) | `address`, `s0..s31`, 0..15 |
+| `unused.tsv` | the 4 bytes the unused slots point at | shown only, not written |
+
+A song file: `header` (its address), `blocks`, `priority`, `reverb`, `voices`
+(group address), then per track `track ADDRESS` and one event a line: `wait N`,
+`note N [key [velocity [gate]]]`, `tie`, `note_off`, the one-byte commands by
+name, `goto L`, `call L`, `repeat COUNT L`, `return`, `end`; `L1:` is a label.
+`name~` leaves the command byte out, as the game's data does (running status);
+it is written where leaving it out would read back otherwise. A track starts at
+its address while all fit so, else they are packed from the first; they must
+end before the header. Refused: that, more tracks than the header has, an
+unknown event or label, a track without `end`, and a slot that is also
+replaced by `music/NN.mid`.
+
+`music/NN.mid` is not a second copy of the bytes: it is one pass of a song, and
+only an edited one is used, to put a new song in free space.
 
 ## Writing a song
 
