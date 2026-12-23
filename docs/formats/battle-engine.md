@@ -443,4 +443,10 @@ A row of `tables.tsv` names its table and fields in `columns`
 (`spells/tablenames.py`). Offsets of a structure in it are fixed, and a count
 may go down to 1 but not above the shipped (`layout.tsv`).
 
-Open: about 20 rows of `tables.tsv` are "unknown"; no edit of `data/` booted.
+Booted in mGBA: the hole colours of `clip 12` (`scene/data/colours.tsv`, event
+25: 3308 pixels change, the player agrees at 100%), the x of the particles of
+`clip` 29, 33, 34 (`spells/data/objects.tsv`, event 93: 68 pixels in two sampled
+frames) and song 637 silenced (`audio/`, the captured output drops from RMS 3634
+to 423; compared as numbers, not listened to).
+
+Open: about 20 rows of `tables.tsv` are "unknown".
