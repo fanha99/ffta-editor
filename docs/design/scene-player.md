@@ -49,7 +49,7 @@ An edited `swipe.speed` was compared in mGBA: 92..97% of the pixels, ours 3
 frames off in the poked scene. The other `rom` rows are read back only.
 
 Still in the code: ids the routines name (animations, poses, the casting of
-`clip 24..28`, whose other colours `engine/play.bin` would lack), camera
+`clip 24..28`, whose other colours the exported data would lack), camera
 speeds, `NOBODY_AT`.
 
 ## Effect files
@@ -99,7 +99,7 @@ and the differences side by side. Measured when each task was written (`animate`
 - Not drawn: `clip` other than 12..15, 18..29, 32..50 (battle animations; many also darken
   or cover the map, so frames around them differ). Where `weather` drops fall is ours; only their look is the game's.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
-  `engine/play`: no edit of them is offered.
+  `scene/data/`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.
 - A preview's clan is New Game's (`clan.py`), not what a story has by then.
   Where `camera_on` names a unit that is not there the game moves off the map

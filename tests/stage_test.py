@@ -312,7 +312,7 @@ def main():
         playdata.export(rom, temp)
         images = rom, playdata.image(temp)
         a, b = (clipfx.Clip(x) for x in images)
-        t.check('a clip reads all it draws from engine/play',
+        t.check('a clip reads all it draws from the exported files',
                 all(a.eva(v, k) == b.eva(v, k)
                     and a.sparks(v, k, 120, 100) == b.sparks(v, k, 120, 100)
                     for v in (False, True) for k in range(a.length(v))))
@@ -342,7 +342,7 @@ def main():
         playdata.export(rom, temp)
         a, b = (portalfx.Portal(x) for x in (rom, playdata.image(temp)))
         sines = romdata.of(rom).sines()
-        t.check('a hole reads all it draws from engine/play',
+        t.check('a hole reads all it draws from the exported files',
                 all(a.window(n, k) == b.window(n, k)
                     and a.wave(k, sines) == b.wave(k, sines)
                     for n, radii in a.radii.items()
@@ -361,7 +361,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
         a, b = (swipefx.Swipe(x) for x in (rom, playdata.image(temp)))
-        t.check('the lines read all they need from engine/play',
+        t.check('the lines read all they need from the exported files',
                 (a.values, a.waits, a.sounds_after, a.song)
                 == (b.values, b.waits, b.sounds_after, b.song))
 
@@ -382,7 +382,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
         a, b = (changefx.Change(x) for x in (rom, playdata.image(temp)))
-        t.check('the change of sets reads all it needs from engine/play',
+        t.check('the change of sets reads all it needs from the exported files',
                 (a.units, a.sets, a.flash, a.songs, a.length)
                 == (b.units, b.sets, b.flash, b.songs, b.length)
                 and all(a.bursts(k, 120, 100) == b.bursts(k, 120, 100)
@@ -401,7 +401,7 @@ def main():
         playdata.export(rom, temp)
         a, b = (castfx.Cast(x, (137, 120), [(89, 130), (57, 129)], 15,
                             [0] * 256) for x in (rom, playdata.image(temp)))
-        t.check('the casting and Stop read all they need from engine/play',
+        t.check('the casting and Stop read all they need from the exported files',
                 sorted(a.frames) == sorted(b.frames)
                 and all(a.compose(k, None) == b.compose(k, None)
                         for k in (64, 124, 180, 280, 320)))
@@ -416,7 +416,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
         a, b = (gleamfx.Gleam(x) for x in (rom, playdata.image(temp)))
-        t.check('the light of clip 22 reads all it needs from engine/play',
+        t.check('the light of clip 22 reads all it needs from the exported files',
                 (a.actor, a.cells, a.steps_of, a.scales, a.values, a.flash,
                  a.songs, a.tiles, a.bg_base)
                 == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
@@ -433,7 +433,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
         a, b = (greyfx.Grey(x) for x in (rom, playdata.image(temp)))
-        t.check('the grey circle reads all it needs from engine/play',
+        t.check('the grey circle reads all it needs from the exported files',
                 (a.gaps, a.song, a.caster(24))
                 == (b.gaps, b.song, b.caster(24)))
 
@@ -446,7 +446,7 @@ def main():
         playdata.export(rom, temp)
         a, b = (unit_effects.effect(x, 33, palette=[0] * 256)
                 for x in (rom, playdata.image(temp)))
-        t.check('their effects are whole in engine/play',
+        t.check('their effects are whole in the exported files',
                 len(a.frames()) == len(b.frames())
                 and a.sounds() == b.sounds()
                 and all(a.compose(f, None) == b.compose(g, None) for f, g
@@ -463,7 +463,7 @@ def main():
         playdata.export(rom, temp)
         a, b = (beamfx.Beam(x, palette=[0] * 256)
                 for x in (rom, playdata.image(temp)))
-        t.check('the rays and the dissolve are whole in engine/play',
+        t.check('the rays and the dissolve are whole in the exported files',
                 all(a.compose(f) == b.compose(g) for f, g
                     in zip(a.frames()[::12], b.frames()[::12]))
                 and a.cut(N.beam_hide + 20) == b.cut(N.beam_hide + 20) != set())

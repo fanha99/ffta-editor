@@ -30,10 +30,10 @@ Skill: `.claude/skills/ffta-spell/SKILL.md`.
 
 | 151, 180, 225, 226, 230, 253, 257 (7 abilities) | `spells/plain.py` | capture + compare of all seven: tiles and every frame same; `tests/test.py spells` |
 | 79, 82, 109, 172, 176, 261, 280, 285 (8 abilities) | `spells/plain.py` | capture + compare of all eight: tiles and every frame same (280 with its pose patched to 0x34, `PATCHES`: the captured caster has no 0x5C and the cast stops). Poses of 261, 280, 285 are sprite sets 88, 93, 95 (not compared). `Spell.scripts` now takes colours from 256 on from the object palette (176) |
-| casting effect before a spell | `spells.before`, `ui/spellview.py` | plays from `engine/play.bin` the same as from the ROM (`tests/test.py spells`); condition read from `0x080A6A30`, `0x080E2398`; the order was not compared in mGBA |
+| casting effect before a spell | `spells.before`, `ui/spellview.py` | plays from the exported files the same as from the ROM (`tests/test.py spells`); condition read from `0x080A6A30`, `0x080E2398`; the order was not compared in mGBA |
 | 23, 116, 136, 159, 183, 315 Ultima, Omega (6 abilities) | `spells/ultima.py`; `Frame.windows` scroll, `Frame.bright` | captures of 23, 183, 315: tiles same; objects, palettes, layers, blend same on all 272 frames; window pixels differ by the target unit, not drawn |
 | 15, 37, 97 Break, Expert Guard | `spells/shatter.py`, `spells/guard.py` | 15 and 37: tiles and every frame same; 97 not captured (same code) |
-| `clip` 29, 33, 34 of scenes (no animation id) | `spells/scene.py` | `engine/play.bin` plays them as the ROM; compared in events 65, 93 (particles; map of 33, 34); opcode wired them (`work/opcode` b55769b) and found no difference |
+| `clip` 29, 33, 34 of scenes (no animation id) | `spells/scene.py` | the exported files play them as the ROM; compared in events 65, 93 (particles; map of 33, 34); opcode wired them (`work/opcode` b55769b) and found no difference |
 | 152, 182 Oblivion, Addle | `spells/oblivion.py` | tiles and every frame same (77) |
 | 124..126 breaths (3 abilities) | `spells/breath.py` | tiles and all 56 frames same, the caster's pose patched (`PATCHES`); facing 1 only |
 | 74, 90, 111, 132, 135, 216, 224, 250, 254..256, 258, 259, 270, 286, 293, 298, 302, 304, 336 (20 animations) | `spells/timed.py` | capture + compare of all 20: tiles and every frame same (132: the game shows one frame twice) |
@@ -105,7 +105,7 @@ mirroring).
   shown; not counted).
 - `Stop` follows when the frames end. The time between the two in the game is
   its loader's (about 20 frames); not ported.
-- Another caster than the captured one is not in `engine/play.bin`: give
+- Another caster than the captured one is not in the exported data: give
   `ready` from the scene's own pictures there.
 
 ## In progress / next

@@ -124,7 +124,7 @@ a track no header points at.
 ## Editable files
 
 `audio/` of an export (`ffta/sound/playfiles.py`) holds every sound byte the
-players read, 2,236,956 of them; `engine/play.bin` holds none. A build (step
+players read, 2,236,956 of them; `spells/` and `scene/data/` hold none. A build (step
 `audio`) writes what differs from the ROM, always in place; unedited files
 change nothing. Rows and files may be left out, not added.
 

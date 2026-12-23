@@ -49,7 +49,7 @@ def turn_fire(rows):
 
 
 def exported(rom):
-    """Every animation from engine/play is the one from the ROM."""
+    """Every animation from the exported files is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
     playdata.export(rom, d)
     image = playdata.image(d)
@@ -73,17 +73,17 @@ def exported(rom):
 
     wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)
              or cast(rom, a) != cast(image, a)]
-    t.check('the casting effects play the same from engine/play',
+    t.check('the casting effects play the same from the exported files',
             all(drawn_casting(rom, k) == drawn_casting(image, k)
                 for k in casting.KINDS))
-    t.check('all %d animations play the same from engine/play'
+    t.check('all %d animations play the same from the exported files'
             % len(players.PLAYABLE), not wrong, wrong)
     def of_scene(source, clip):
         played = scene.effect(source, clip)
         return (played.sounds(),
                 [played.compose(f, ground) for f in played.frames()])
 
-    t.check('the effects of scenes play the same from engine/play',
+    t.check('the effects of scenes play the same from the exported files',
             all(of_scene(rom, c) == of_scene(image, c) for c in scene.CLIPS))
     try:
         from ffta.gfx.spellfast import Painter

@@ -28,7 +28,7 @@ import struct
 from ffta.core import files
 from ffta.core.build import B, RomBuilder
 from ffta.gfx.screens_gba import read_indexed
-from ffta.gfx.spells import assets, numbers
+from ffta.gfx.spells import assets, numbers, tablenames
 from ffta.scene import effectfiles
 from ffta.scene import numbers as scene_numbers
 
@@ -416,6 +416,17 @@ def export(rom, root, recorded, spell_bytes):
                                 ' '.join(map(str, rom[o:o + size])), '-'])
         o = used.find(1, o + size)
 
+    # what a table's record holds, and what of it a build holds back
+    held, read = {}, {(o, fmt) for o, fmt, _ in recorded.log}
+    for (folder, name), found in rows.items():
+        if name != 'tables':
+            continue
+        for o, _, cells in found:
+            text, fixed, counts = tablenames.describe(B + o, cells[0],
+                                                      cells[2], rom, read)
+            cells.append(text)
+            held[o] = fixed, counts
+
     total = 0
     for folder in (spells, scene):
         data = os.path.join(folder, DATA)
@@ -426,7 +437,7 @@ def export(rom, root, recorded, spell_bytes):
             kind = TABLES if name == 'tables' else KINDS[name]
             header = ['address'] + [f[0] for f in kind.fields]
             if name == 'tables':
-                header.append('reader')
+                header += ['reader', 'columns']
             fixed = [f[0] for f in kind.fields if 'f' in f[2]]
             found.sort()
             _write(data, name + '.tsv',
@@ -446,9 +457,13 @@ def export(rom, root, recorded, spell_bytes):
             _write(data, FROM, 'parts of scene/effects/ the players read the '
                    'spells with.  A build does not read this',
                    ['effect', 'part'], theirs)
-        _write(data, LAYOUT, 'bytes of each row in the ROM.  Read only',
-               ['address', 'bytes'],
-               [(_hex(B + o), size) for o, size in sorted(layout)])
+        _write(data, LAYOUT, 'bytes of each row in the ROM, and the values of '
+               'a table\'s row (from 0) that are fixed or are counts, no more '
+               'than shipped.  Read only', ['address', 'bytes', 'fixed',
+                                            'counts'],
+               [(_hex(B + o), size,
+                 *(' '.join(map(str, v)) for v in held.get(o, ((), ()))))
+                for o, size in sorted(layout)])
     return total
 
 
@@ -615,8 +630,12 @@ def apply(builder, folder):
     found = _kinds(folder)
     if not found:
         return 0
-    layout = {int(r['address'], 0): int(r['bytes'])
-              for r in files.read(os.path.join(folder, LAYOUT))}
+    layout, held = {}, {}
+    for r in files.read(os.path.join(folder, LAYOUT)):
+        at = int(r['address'], 0)
+        layout[at] = int(r['bytes'])
+        held[at] = [[int(v) for v in (r.get(k) or '').split()]
+                    for k in ('fixed', 'counts')]
     rom = builder.src
     # what a pointer may be moved to: whatever some pointer points at
     known = set(layout)
@@ -649,11 +668,27 @@ def apply(builder, folder):
                 if old == data:
                     continue
                 _check(kind, path, at, old, data, known)
+                if kind is TABLES:
+                    _held(path, at, row, old, *held[at])
             except ValueError as e:
                 raise SystemExit(str(e))
             builder.write(at, data)
             total += 1
     return total
+
+
+def _held(path, at, row, old, fixed, counts):
+    """Refuse a changed offset of a table, or a count past the shipped."""
+    was = struct.unpack('<' + row['type'], old)
+    new = [int(v, 0) for v in str(row['values']).split()]
+    for i in fixed:
+        if new[i] != was[i]:
+            raise ValueError('%s: 0x%08X: value %d is an offset, not to be '
+                             'changed' % (path, at, i))
+    for i in counts:
+        if new[i] != was[i] and not 1 <= new[i] <= was[i]:
+            raise ValueError('%s: 0x%08X: value %d counts a table: 1..%d'
+                             % (path, at, i, was[i]))
 
 
 def _offset(kind, field):

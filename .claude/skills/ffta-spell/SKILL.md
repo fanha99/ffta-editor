@@ -1,6 +1,6 @@
 ---
 name: ffta-spell
-description: Port spell and ability animations into the Python player from the game's own code - read the routine, draw it, export its data through engine/play, keep colours and tiles writable, and compare with mGBA frame by frame. Use when asked to add, fix or finish a spell animation (Fire, Cure, Haste, a summon...), or to reduce what the player leaves out.
+description: Port spell and ability animations into the Python player from the game's own code - read the routine, draw it, export its data as files of spells/, keep colours and tiles writable, and compare with mGBA frame by frame. Use when asked to add, fix or finish a spell animation (Fire, Cure, Haste, a summon...), or to reduce what the player leaves out.
 ---
 
 # Porting a spell animation
@@ -53,10 +53,12 @@ code between ids.
 
 ## 3. Data and writing back
 
-- `ffta/playdata.py` records what playing every `PLAYABLE` animation reads into
-  `engine/play.bin`, so a new routine's data is exported with no code. Bytes
-  read any other way (a cached copy, `memoryview`, `bytes.find`) are missed:
-  `tests/spells_test.py` catches it.
+- `ffta/playdata.py` records what playing every `PLAYABLE` animation reads and
+  `spells/playfiles.py` writes it as `spells/tiles`, `palettes.tsv` and
+  `data/*.tsv`, so a new routine's data is exported with no code. Bytes read any
+  other way (a cached copy, `memoryview`, `bytes.find`) are missed:
+  `tests/spells_test.py` catches it. Read through `_at`, name the address as a
+  module constant, and add its meaning to `spells/tablenames.py`.
 - Raise `EXPORT` in `ffta/workspace.py` once the new animations are in, so
   older workspaces record them.
 - Colours and tiles are already dumped and built back (`spells/assets.py`). If
@@ -70,7 +72,7 @@ code between ids.
 python research/fire_capture.py ID      # mGBA's frames of the cast
 python research/fire_compare.py ID      # ours against them: tiles, map, scroll, blend, objects, palettes
 python -m ffta.gfx.spells play "rom/Final Fantasy Tactics Advance (USA).gba" build/spell-ID --animation ID
-python tests/test.py spells             # every animation the same from engine/play as from the ROM
+python tests/test.py spells             # every animation the same from the exported files as from the ROM
 ```
 
 - The mGBA core is in `thirdparty/mGBA/libretro/`. If it is missing, say so:
