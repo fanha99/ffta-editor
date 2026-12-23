@@ -124,10 +124,9 @@ Not looked at: the clan grid's order, the Equip and abilities lists' routines.
 | `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
 | `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
 | `080D17C4` (C exists) and `0803B5C4`: result kinds | +0xA9 writers | disassembly | read; kind 0 booted |
-| `08002838` | the spread roll | disassembly | mGBA: New Game's numbers |
-| `08075620` | the Party menu's unit panel | disassembly | screen looked at |
 | `08049500`, `08046200`, `08046A4C` | clan experience after a mission | disassembly (`08046854` has C and agrees) | mGBA, `clan --boot` (battles) |
 
-Vendor C read and agreeing with use: `080C9F88`, `080CA268`, `080CCF44`,
+Vendor C read and agreeing with use: `08002838`, `08075620`, `0800977C`,
+`080C9F88`, `080CA268`, `080CCF44`,
 `080CD1FC`, `080CAF78`, `080CAB24`, `080C92F0`, `080C9B8C`, `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.
