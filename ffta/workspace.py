@@ -35,7 +35,7 @@ import tempfile
 import time
 import zipfile
 
-from ffta import campaign, export_assets, modfile
+from ffta import campaign, export_assets, modfile, playdata
 from ffta.export_assets import STEPS, read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
@@ -401,6 +401,8 @@ def create(rom_path, out):
                        ('.gitattributes', '* -text\n')):
         with open(os.path.join(out, name), 'w', newline='\n') as f:
             f.write(text)
+    # seconds once now, so that playing a scene does not take them
+    playdata.image(os.path.join(out, 'engine'))
     print('%d files -> %s' % (len(_files(out)), out))
 
 

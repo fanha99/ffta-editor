@@ -6,7 +6,9 @@ export, put into an image of the ROM's size, 0xFF everywhere else.
     export(rom, folder)     folder is the exported engine/
     image(folder)           bytes
 """
+import hashlib
 import os
+import zlib
 import struct
 import sys
 from contextlib import contextmanager
@@ -139,12 +141,70 @@ def export(rom, folder):
     return spellfiles.export(rom, root, recorder, spell_bytes)
 
 
+def _stamp(folders):
+    """What names the files an image is made of: their paths, sizes and times,
+    and those of the code that makes it."""
+    digest = hashlib.sha1()
+    for path in (__file__, spellfiles.__file__, playfiles.__file__):
+        if os.path.exists(path):        # not so in the built .exe
+            made = os.stat(path)
+            digest.update(b'%d %d\n' % (made.st_size, made.st_mtime_ns))
+    todo = list(folders)
+    while todo:
+        folder = todo.pop()
+        try:
+            with os.scandir(folder) as entries:
+                entries = sorted(entries, key=lambda e: e.name)
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.is_dir():
+                todo.append(entry.path)
+            else:
+                made = entry.stat()
+                digest.update(('%s %d %d\n' % (entry.path, made.st_size,
+                                               made.st_mtime_ns)).encode())
+    return digest.digest()
+
+
+_images = {}                        # export folder: (stamp, image)
+
+
 def image(folder):
     """The spells and scene effects as extracted (their edits are written on
-    top, by the writers a build uses), the sound with the folder's edits."""
-    out = bytearray(b'\xff') * SIZE
+    top, by the writers a build uses), the sound with the folder's edits.
+
+    Making it from the files takes seconds, so it is kept, here and in
+    .ffta/cache/, until one of them changes."""
     root = _root(folder)
     was = os.path.join(root, *files.ORIGINAL)
-    spellfiles.overlay(out, was if os.path.isdir(was) else root)
-    playfiles.overlay(out, os.path.join(root, 'audio'))
-    return bytes(out)
+    effects = was if os.path.isdir(was) else root
+    audio = os.path.join(root, 'audio')
+    stamp = _stamp([os.path.join(effects, 'spells'),
+                    os.path.join(effects, 'scene'), audio,
+                    os.path.join(effects, 'audio')])
+    kept = _images.get(root)
+    if kept and kept[0] == stamp:
+        return kept[1]
+    cache = os.path.join(root, '.ffta', 'cache', 'play.img')
+    try:
+        with open(cache, 'rb') as f:
+            if f.read(len(stamp)) == stamp:
+                made = zlib.decompress(f.read())
+                _images[root] = stamp, made
+                return made
+    except (OSError, zlib.error):
+        pass
+    out = bytearray(b'\xff') * SIZE
+    spellfiles.overlay(out, effects)
+    playfiles.overlay(out, audio)
+    made = bytes(out)
+    _images[root] = stamp, made
+    try:                            # a folder that cannot be written is fine
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache + '.tmp', 'wb') as f:
+            f.write(stamp + zlib.compress(made, 1))
+        os.replace(cache + '.tmp', cache)
+    except OSError:
+        pass
+    return made
