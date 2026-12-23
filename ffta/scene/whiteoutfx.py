@@ -49,22 +49,7 @@ class Light(parts.Played):
 
     def frames(self, length):
         """[(the map's colours in the row, weights) a frame]"""
-        entries = self.screen_map(_MAP)
-        lines = []
-        for row in self.rows():
-            line = []
-            for x in range(240):
-                entry = entries[(row >> 3 & 31) * 32 + (x >> 3)]
-                px, py = x & 7, row & 7
-                if entry & 0x400:
-                    px = 7 - px
-                if entry & 0x800:
-                    py = 7 - py
-                byte = self.vram[0x8000 + (entry & 0x3FF) * 32 + py * 4
-                                 + px // 2]
-                line.append(byte >> (4 * (px & 1)) & 15)
-            lines.append(line)
-        self.picture = lines
+        self.picture = parts.picture(self, _MAP, self.rows())
         changes = {}
         for k, made in self.palette_frames(self.found['script']).items():
             changes[self.lead + k] = made

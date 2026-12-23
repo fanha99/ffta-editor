@@ -606,7 +606,8 @@ class View:
         if not 0 <= k < show.length:
             return screen
         if self.cast[0] != stage.show or self.cast[1] != shade:
-            px, py = stage.spot(units[0]) if units else (cx, cy)
+            px, py = stage.spot(units[0]) if units else \
+                getattr(show, 'place', (cx, cy))
             made = show.player((px - cx + SIZE // 2) % SIZE - SIZE // 2,
                                (py - cy + SIZE // 2) % SIZE - SIZE // 2,
                                self.map_colours(stage, shade))
@@ -787,15 +788,21 @@ class View:
             swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin,
                                   stage.n)
 
+        fade = 16                   # `clip 9` takes the units away
+        if stage.show and hasattr(stage.show[1], 'fade'):
+            fade = stage.show[1].fade(stage.frame - stage.show[0])
+
         def units(painter, hidden, pieces):
             for behind, image, left, top in pieces:
                 if behind == hidden:
                     x = (left - cx + SIZE // 2) % SIZE - SIZE // 2
                     y = (top - cy + SIZE // 2) % SIZE - SIZE // 2
+                    painter.setOpacity(fade / 16)
                     if isinstance(image, Blended):
                         image.paint(painter, x, y)
                     else:
                         painter.drawImage(x, y, image)
+                    painter.setOpacity(1)
 
         shown = stage.layers and not stage.blank
 

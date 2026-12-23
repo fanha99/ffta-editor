@@ -444,6 +444,11 @@ What the commands do to the picture:
   (`0x083A6ACC`), added over everything while its colours rise and turn white
   (script `0x0894C770`); then BLDY 16: the screen stays white until a script
   sets the brightness. 257 frames.
+- `clip` 9 (`0x0811B888`; events 41, 190, 194..196): a ring of colour
+  `0x396D` about the map point (208, 264), twice as wide as high, between two
+  windows (outer to 120 over 40 frames, the hole 8 frames later to 120 over
+  32, rising 5); after 20 frames it and the units fade over 20 (blend
+  `0x0894DDAC`), and the units are hidden. 55 frames.
 - `clip` 32 (`0x0811DBCC`, effect 392; events 101, 219), kind 1: both units of
   the record (74, 78) appear. After the loader (`0x083A711C`, 15 frames) a
   light on BG3 (map `0x088F668C`, blend `0x0894DDD0`) comes down from 16 above
