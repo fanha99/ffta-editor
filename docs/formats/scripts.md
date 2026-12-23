@@ -366,6 +366,23 @@ What the commands do to the picture:
   frames and to each next one 50 frames later; BG2 goes off after the last has
   begun. 424 frames: the casting's first frame 14 frames on, Stop's 124
   (seen). Not ported: the child's effect on the target (`0x080DBB14`).
+- `clip` 24..28 (`0x0811CDCC`, effects 386..390; events 25, 40, 65, 96, 98),
+  record kind 2: the actor of the record on every unit of the other side, hidden
+  ones too. Casting effect `0x402` on the caster (`0x080E2398`); 7 frames after
+  its last (seen) a window task starts: the map recoloured as by `clip` 12 on
+  BG2 and BG3, the units greyed ((30r + 59g + 11b) / 100) in pose action `0xC`
+  and under the map layers. A circle at (120, 56) grows 0 to 159 over 90 frames,
+  recoloured inside; after 50 more it grows again over 40 with the map as it was
+  inside, and the units, one every `u8[8]` at `0x08149FAC` frames from then,
+  stand up and take their colours over 12. Sound events `0x083A6D64`. The
+  casting starts 14 frames after the instruction.
+- `clip` 29, 33, 34 (effects 391, 395, 396, variants of the Ultima, Break and
+  Expert Guard routines, [battle engine](battle-engine.md#spell-animations-ours)):
+  on the unit of the record (kind 3: the first of the two there is). Their
+  pictures begin 16 (33) and 14 (34) frames on (seen on events 65, 93). 29:
+  from 14 frames on the unit strikes (game action 7, a sword: animation 21) and
+  the particles start at the second event of those pictures; it stands at the
+  picture before the first until the end (seen). The weapon is not drawn.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;
@@ -373,7 +390,10 @@ What the commands do to the picture:
   ids 31 and 64..70, or after `actor_flags id 0 0`.
 - A walk uses the standing action + 2 and has a shadow (tile 296, 16 px wide,
   rows -4..3, colour 1 of the unit's palette); a timed `slide_by` also walks.
-- Actors 128 and up are unit (id - 128) of the loaded encounter. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a
+- Actors 128 and up: id - 128 is the place among the loaded encounter's units
+  flagged `0x8000` (`func_08124CE8`), or a unit `place` made under that id.
+- `place a x/y facing nibbles job` (`func_081242A0`): the job (above 1) goes to
+  a unit it makes; one already there under that id keeps its own. `python -m ffta.ui.stageview EVENT FRAME out.png` draws a
 frame ([drawing](maps.md#on-screen-in-a-scene)).
 
 ### Playing one scene

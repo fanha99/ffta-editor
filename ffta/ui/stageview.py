@@ -34,9 +34,13 @@ from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import changefx
+from ffta.scene import unitfx
+from ffta.gfx.spells import scene as unit_effects
+from ffta.gfx.spells.casting import Casting
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
 
@@ -275,12 +279,13 @@ class View:
                     return True
         return False
 
-    def pieces(self, stage, clip):
+    def pieces(self, stage, clip, without=()):
         """[(hidden, QImage, left, top)] of every unit, back to front, in
         places on the map picture."""
         units = []
         for actor in [*stage.extras, *stage.actors.values()]:
-            look = None if actor.hidden else self.look(stage, actor)
+            look = None if actor.hidden or actor in without \
+                else self.look(stage, actor)
             if look is None:
                 continue
             x, y = actor.tile
@@ -305,10 +310,12 @@ class View:
                 image = stagefx.tinted(stage, actor,
                                        self.shadow(palette, rows))
                 left, top = shadow[0] - image.width() // 2, shadow[1] - 4
+                image = self.greyed(stage, actor, image)
                 out.append((self.hidden(clip, (*unit[:2], shadow[2]), left,
                                         top, image.width(), image.height()),
                             faint(image, solid), left, top))
-            pieces = [(stagefx.tinted(stage, actor, image), x, y)
+            pieces = [(self.greyed(stage, actor,
+                                   stagefx.tinted(stage, actor, image)), x, y)
                       for image, x, y in pieces]
             add = self.flash(stage, actor)
             if add:
@@ -326,6 +333,23 @@ class View:
                             image, left, top))
         return out
 
+    def greyed(self, stage, actor, image):
+        """`image` of a unit that `clip 24..28` has grey."""
+        if not stage.seal or actor not in stage.seal[2]:
+            return image
+        level = stage.seal[4].grey(stage.seal[2].index(actor),
+                                   stage.frame - stage.seal[0])
+        if not level:
+            return image
+        out = image.convertToFormat(QImage.Format_ARGB32)
+        data = bytearray(bytes(out.constBits()))     # blue, green, red, alpha
+        for i in range(0, len(data), 4):
+            r, g, b = greyfx.greyed((data[i + 2] >> 3, data[i + 1] >> 3,
+                                     data[i] >> 3), level)
+            data[i:i + 3] = b << 3, g << 3, r << 3
+        return QImage(bytes(data), out.width(), out.height(), out.width() * 4,
+                      QImage.Format_ARGB32).copy()
+
     def hole(self, stage):
         """(Portal, frames since it shows) on this frame, or None
         (ffta.scene.portalfx)."""
@@ -336,6 +360,15 @@ class View:
         if not made or not 0 <= k < len(portalfx.RADII[n]):
             return None
         return made, k
+
+    def circle(self, stage):
+        """(Portal for its colours, radius, whether they are inside) of
+        `clip 24..28` on this frame, or None (ffta.scene.greyfx)."""
+        if not stage.seal or stage.blank:
+            return None
+        found = stage.seal[4].circle(stage.frame - stage.seal[0])
+        made = found and portalfx.of(self.data)
+        return made and (made, *found)
 
     def effect(self, painter, stage, cx, cy):
         """The sparks of `clip 48` and `49` and the light they put on their
@@ -458,7 +491,11 @@ class View:
 
     def casting(self, screen, stage, cx, cy, shade):
         """`screen` under the casting effect and Stop of `clip 47`
-        (ffta.scene.castfx)."""
+        (ffta.scene.castfx), or the casting of `clip 24..28`."""
+        if stage.spell:
+            return self.spelling(screen, stage, cx, cy, shade)
+        if stage.seal:
+            return self.sealing(screen, stage, cx, cy, shade)
         rom = stage.cast and castfx.of(self.data)
         if not rom:
             return screen
@@ -470,21 +507,57 @@ class View:
                     (py - cy + SIZE // 2) % SIZE - SIZE // 2)
 
         if self.cast[0] != stage.cast or self.cast[1] != shade:
-            # the map's colours, as `clip 45` left them
-            data = self.data.map_data(stage.map)['palette']
-            colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
-            colours = (colours + [0] * 256)[:256]
-            if shade:
-                colours = [sum((shade[(c >> at & 31) << 3] >> 3) << at
-                               for at in (0, 5, 10)) for c in colours]
             self.cast = stage.cast, shade, castfx.Cast(
                 rom, place(caster), [place(a) for a in targets], ready,
-                colours)
-        bits = bytes(screen.constBits())        # blue, green, red, alpha
-        rows = [[(bits[i + 2], bits[i + 1], bits[i])
-                 for i in range(y * WIDTH * 4, (y + 1) * WIDTH * 4, 4)]
-                for y in range(HEIGHT)]
-        out = self.cast[2].compose(stage.frame - begin, rows)
+                self.map_colours(stage, shade))
+        out = self.cast[2].compose(stage.frame - begin, pixels(screen))
+        return self.composed(screen, out)
+
+    def spelling(self, screen, stage, cx, cy, shade):
+        """`screen` under the effect of `clip 29`, `33` or `34`
+        (ffta.scene.unitfx)."""
+        begin, unit, n, length = stage.spell[:4]
+        k = stage.frame - begin
+        if not 0 <= k < length:
+            return screen
+        if self.cast[0] != stage.spell or self.cast[1] != shade:
+            px, py = stage.spot(unit)
+            made = unit_effects.effect(
+                unitfx.image(self.data), n,
+                (px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                self.map_colours(stage, shade))
+            self.cast = stage.spell, shade, made, made.frames()
+        return self.composed(screen, self.cast[2].compose(self.cast[3][k],
+                                                          pixels(screen)))
+
+    def sealing(self, screen, stage, cx, cy, shade):
+        begin, caster, _, ready, _ = stage.seal
+        if self.cast[0] != stage.seal or self.cast[1] != shade:
+            px, py = stage.spot(caster)
+            made = Casting(self.data.effect_image(), greyfx.CASTING,
+                           (px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                           (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                           self.map_colours(stage, shade), (0, 0), ready)
+            self.cast = stage.seal, shade, made, made.frames()
+        k = stage.frame - begin - greyfx.CAST
+        if not 0 <= k < len(self.cast[3]):
+            return screen
+        return self.composed(screen, self.cast[2].compose(self.cast[3][k],
+                                                          pixels(screen)))
+
+    def map_colours(self, stage, shade):
+        """The map's 256 colours, as `clip 45` left them."""
+        data = self.data.map_data(stage.map)['palette']
+        colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
+        colours = (colours + [0] * 256)[:256]
+        if shade:
+            colours = [sum((shade[(c >> at & 31) << 3] >> 3) << at
+                           for at in (0, 5, 10)) for c in colours]
+        return colours
+
+    @staticmethod
+    def composed(screen, out):
         if out is None:
             return screen
         return QImage(out, WIDTH, HEIGHT, WIDTH * 3,
@@ -530,7 +603,7 @@ class View:
                 if shade:
                     lit = shade.translate(lit)
 
-        def layer(motion):
+        def layer(painter, motion):
             motion.at(stage.frame - stage.map_since)    # water and lava move
             image = stageclip.shaded(motion.image, lit)
             if swipe:
@@ -546,7 +619,7 @@ class View:
             n, begin, x = stage.swipe
             swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin)
 
-        def units(hidden):
+        def units(painter, hidden, pieces):
             for behind, image, left, top in pieces:
                 if behind == hidden:
                     x = (left - cx + SIZE // 2) % SIZE - SIZE // 2
@@ -557,12 +630,38 @@ class View:
                         painter.drawImage(x, y, image)
 
         shown = stage.layers and not stage.blank
-        if shown:
-            layer(ground)
-        units(True)
-        if shown:
-            layer(props)
-        units(False)
+
+        def view(painter, ground, props, pieces=pieces):
+            if shown:
+                layer(painter, ground)
+            units(painter, True, pieces)
+            if shown:
+                layer(painter, props)
+            units(painter, False, pieces)
+
+        circle = self.circle(stage)     # `clip 24..28`
+        if circle:
+            made, radius, inside = circle
+            base, other = (ground, props), self._recoloured(stage.map,
+                                                            made.colours)
+            if not inside:
+                base, other = other, base
+            # while the circle grows, the map is over the units it greys
+            view(painter, *base, self.pieces(stage, clip, stage.seal[2])
+                 if inside else pieces)
+            rows = portalfx.circle(*greyfx.CENTRE, radius) if radius else {}
+            if rows:
+                image = QImage(screen.size(), QImage.Format_ARGB32)
+                painter.end()
+                painter = QPainter(image)
+                backdrop(painter)
+                view(painter, *other)
+                painter.end()
+                painter = QPainter(screen)
+                for y, (left, right) in rows.items():
+                    painter.drawImage(left, y, image, left, y, right - left, 1)
+        else:
+            view(painter, ground, props)
         hole = self.hole(stage)
         if hole:                        # `clip 12` and `13`
             made, k = hole
@@ -577,7 +676,7 @@ class View:
             for behind, image in zip((True, False), waved):
                 if shown:
                     painter.drawImage(0, 0, image)
-                units(behind)
+                units(painter, behind, pieces)
             painter.end()
             painter = QPainter(screen)
             for y, (left, right) in made.window(stage.portal[0], k).items():
@@ -596,6 +695,14 @@ class View:
         else:
             stagefx.card(screen, stage, eva)
         return stagebox.paint(screen, stage)
+
+
+def pixels(screen):
+    """Rows of (r, g, b) of a screen."""
+    bits = bytes(screen.constBits())            # blue, green, red, alpha
+    return [[(bits[i + 2], bits[i + 1], bits[i])
+             for i in range(y * WIDTH * 4, (y + 1) * WIDTH * 4, 4)]
+            for y in range(HEIGHT)]
 
 
 def swiped(painter, image, lines, cy):

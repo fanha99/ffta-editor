@@ -4,10 +4,11 @@
 """
 
 from ffta.scene import cutscenes as cs
+from ffta.scene import clan as clans
 from ffta.strings import textcodec
 
 DOT = 0xC65                     # the glyph before an answer of a choice
-PLAYER_NAME = 6                 # letters `@%0` puts in: Marche, as given
+MARCHE = 2                      # his special unit: `@%0` puts his name in
 
 
 def source(data, message, event):
@@ -40,6 +41,14 @@ class Page:
         self.widths.append(0)
 
 
+def player_name(data):
+    """The player's name as New Game gives it, in the bytes of a message."""
+    def make():
+        member = clans.new_game(data).by_special(MARCHE)
+        return textcodec.loads(member.name if member else 'Marche')
+    return data._once('player name', make)
+
+
 def layout(data, text):
     """The pages of a message's bytes."""
     pages = [Page()]
@@ -68,7 +77,7 @@ def layout(data, text):
                 if c in 'snc<>S':
                     page.ticks += 1
                 elif c == '%' and token[2] == 0:
-                    page.ticks += PLAYER_NAME
+                    run(player_name(data))
                 if c == 's':
                     page.widths[-1] += 6
                 elif c == 'n':

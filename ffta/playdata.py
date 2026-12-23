@@ -12,14 +12,16 @@ import struct
 from contextlib import contextmanager
 
 from ffta.core.build import B
-from ffta.gfx.spells import PLAYABLE, assets, before, casting, effect
+from ffta.gfx.spells import PLAYABLE, assets, before, casting, effect, scene
 from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
+from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
+from ffta.scene import unitfx
 from ffta.sound import audio, mixer, tracks
 
 SIZE = 0x1000000
@@ -72,6 +74,11 @@ def _spells(rom):
             cast.sounds()
     for kind in casting.KINDS:
         played = casting.Casting(rom, kind)
+        played.frames()
+        played.parts()
+        played.sounds()
+    for clip in scene.CLIPS:
+        played = scene.effect(rom, clip)
         played.frames()
         played.parts()
         played.sounds()
@@ -145,6 +152,8 @@ def _scenes(rom):
     changefx.record(rom)
     gleamfx.record(rom)
     castfx.record(rom)
+    greyfx.record(rom)
+    unitfx.record(rom)
 
 
 def export(rom, folder):

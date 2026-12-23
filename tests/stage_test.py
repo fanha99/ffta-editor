@@ -15,9 +15,13 @@ from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
+from ffta.gfx.spells import scene as unit_effects
 from ffta.scene import castfx
 from ffta.scene import changefx
+from ffta.scene import boxtext
 from ffta.scene import clipfx
+from ffta.scene import greyfx
+from ffta.strings import textcodec
 from ffta.scene import flyfx
 from ffta.scene import gleamfx
 from ffta.scene import portalfx
@@ -366,6 +370,39 @@ def main():
                 == (b.actor, b.cells, b.steps_of, b.scales, b.values, b.flash,
                     b.songs, b.tiles, b.bg_base))
 
+    s = scene(rom, 'place 32 3/4 1 0/2 0', 'place 129 4/4 1 0/2 0',
+              'clip 24', 'clip_wait', 'end')
+    began = ran(s, 'clip')[0]
+    t.check('clip 24: unit 32 casts, the other side turns grey and back',
+            s.over and s.seal is None and s.actors[129].pose is None
+            and s.frame - began == s.clip_length
+            and 490 in [song for _, song in s.sounds],
+            str((s.clip_length, s.sounds)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (greyfx.Grey(x) for x in (rom, playdata.image(temp)))
+        t.check('the grey circle reads all it needs from engine/play',
+                (a.gaps, a.song, a.caster(24))
+                == (b.gaps, b.song, b.caster(24)))
+
+    s = scene(rom, 'place 13 3/4 1 0/2 0', 'clip 29', 'clip_wait',
+              'clip 33', 'clip_wait', 'clip 34', 'clip_wait', 'end')
+    t.check('clips 29, 33, 34 play an ability\'s effect on their unit',
+            s.over and s.spell is None and len(s.sounds) >= 2
+            and not s.skipped, str((s.sounds, s.skipped)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (unit_effects.effect(x, 33, palette=[0] * 256)
+                for x in (rom, playdata.image(temp)))
+        t.check('their effects are whole in engine/play',
+                len(a.frames()) == len(b.frames())
+                and a.sounds() == b.sounds()
+                and all(a.compose(f, None) == b.compose(g, None) for f, g
+                        in zip(a.frames()[::20], b.frames()[::20])))
+
+    t.check('the player is Marche in a box',
+            boxtext.player_name(romdata.of(rom)) == textcodec.loads('Marche'))
+
     half = [scene(rom, 'place 2 3/4 1 0/2 0', 'facing 2 0 1', *lines,
                   'end').frame
             for lines in (['facing 2 2 1'], ['set_facing 2 2', 'facing 2 0 1'],
@@ -467,17 +504,23 @@ def main():
             t.check('event %d frame %d looks as the game' % (event, frame),
                     got >= share, '%.1f%% of the pixels' % (100 * got))
         # `clip 12` of event 25, 58 frames after the instruction; the
-        # game's frames run 378 later than ours there
+        # game's frames run 298 later than ours there
+        # the water (32 frames a turn) is half a turn off at that distance
+        from ffta.ui import stageview
+        shot = stage.Stage.of_event(rom, 25, tap=40)
+        while shot.frame < 972:
+            shot.step()
+        shot.map_since -= 16
         got, _ = scene_shot.compare(scene_shot.game_frame(rom, 25, 1270),
-                                    scene_shot.our_frame(rom, 25, 892))
+                                    stageview.View(shot.data).draw(shot))
         t.check('clip 12 opens the hole as the game does', got >= 0.999,
                 '%.2f%% of the pixels' % (100 * got))
-        # `clip 18` of event 25 (game 1270 later): the copy half way, and
+        # `clip 18` of event 25 (game 1070 later): the copy half way, and
         # turning solid
         for k in (60, 150):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 25, 3884 + k),
-                scene_shot.our_frame(rom, 25, 2614 + k))
+                scene_shot.our_frame(rom, 25, 2814 + k))
             t.check('clip 18 flies the unit as the game does, %d' % k,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
         # `clip 37` of event 222 takes the map away, `clip 42` brings the
@@ -498,12 +541,12 @@ def main():
             t.check('units take other sets as in the game, %d + %d'
                     % (ours, after), got >= 0.999,
                     '%.2f%% of the pixels' % (100 * got))
-        # `clip 22` of event 93 (the game 1238 frames later): the light large
+        # `clip 22` of event 93 (the game 1158 frames later): the light large
         # over the whitened map, then small and fading
         for k in (35, 53):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 93, 3681 + k),
-                scene_shot.our_frame(rom, 93, 2443 + k))
+                scene_shot.our_frame(rom, 93, 2523 + k))
             t.check('clip 22 turns its light as the game does, %d' % k,
                     got >= 0.99, '%.2f%% of the pixels' % (100 * got))
         # `clip 47` of event 227 (the game 44 frames later): the glow over

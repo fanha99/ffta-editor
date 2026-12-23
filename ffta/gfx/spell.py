@@ -86,7 +86,9 @@ class Frame:
         self.frost = None           # 32x32 map of BG3, shown where a window
                                     # object is (attr0 mode 2)
         self.windows = []           # (32x32 map, {screen pixel}) of a
-                                    # background cut out by a window's lines
+                                    # background cut out by a window's lines,
+                                    # its (hofs, vofs) third if it scrolls
+        self.bright = 0             # BLDY: sixteenths towards white, all
         self.wave = None            # 160 pixels added to bg_map's hofs, a line
 
 
@@ -104,6 +106,7 @@ class Spell:
         self.bg_base = list(palette or [0] * 256)
         self.obj_base = [0] * 256
         self._under = (None, None)      # the background last drawn on
+        self._pixels = (None, {})       # tiles: {map: its pixels}
         self.load()
 
     def colour_rows(self, block):
@@ -459,8 +462,8 @@ class Spell:
         layers, under_bg2 = [], {}
         if frame.frost and mask:
             layers.append((frame.frost, (0, 0), mask, 1))
-        layers += [(entries, (0, 0), inside, 1)
-                   for entries, inside in frame.windows]
+        layers += [(w[0], w[2] if len(w) > 2 else (0, 0), w[1], 1)
+                   for w in frame.windows]
         if frame.bg_map:
             layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
@@ -469,7 +472,7 @@ class Spell:
             wave = frame.wave if entries is frame.bg_map else None
             for x, y, line, colour in (
                     (x, y, line, colour)
-                    for x, y, colour in self._map_pixels(entries)
+                    for x, y, colour in self._cached_pixels(entries)
                     for line in range(tall)):
                 y = (y - vofs) % 256 * tall + line
                 x = (x - hofs - (wave[y] if wave and y < 160 else 0)) % 256
@@ -485,6 +488,10 @@ class Spell:
                     screen[at] = out
                     if inside is not None:
                         under_bg2[at] = frame.bg_palette[colour]
+        if frame.bright:
+            white = {c: _colour([v + ((31 - v) * frame.bright >> 4)
+                                 for v in _channels(c)]) for c in set(screen)}
+            screen = [white[c] for c in screen]
         if not _RGB:
             _RGB.extend(bytes(rgb(c)) for c in range(0x8000))
         return b''.join(map(_RGB.__getitem__, screen))
@@ -512,6 +519,15 @@ class Spell:
             for i, p in enumerate(row):
                 if p:
                     yield x0 + i, y0 + j, p
+
+    def _cached_pixels(self, entries):
+        """_map_pixels, kept while the tiles are the same."""
+        if self._pixels[0] != self.vram[0x8000:0x10000]:
+            self._pixels = bytes(self.vram[0x8000:0x10000]), {}
+        found = self._pixels[1].get(key := tuple(entries))
+        if found is None:
+            found = self._pixels[1][key] = list(self._map_pixels(entries))
+        return found
 
     def _map_pixels(self, entries):
         """(x, y, palette index) of the opaque pixels of a 32x32 map."""

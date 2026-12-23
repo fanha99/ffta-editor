@@ -146,13 +146,44 @@
     includes 8. Over all events `bind_selected` is no longer skipped and
     `camera_on nobody` is 7. Item 6's `select_unit` no-op is replaced.
 
+18. `clip` 24..28 (one routine, `0x0811CDCC`, no C; events 25, 40, 65, 96,
+    98): `ffta/scene/greyfx.py`, facts in docs/formats/scripts.md, data through
+    `engine/play` (no `EXPORT` raise; an older `play.bin` draws nothing). The
+    length is computed (casting, gaps), not in `CLIP`. Verified on mGBA: event
+    25 100% of pixels except the water's phase and the frames a unit stands up;
+    events 40 and 98 95.6..99.9%. Suite `stage`. Still measured: `greyfx.CAST`
+    (14), `GAP` (7).
+
+19. From work/clan: `place`'s last operand is the job; 128+n is the n-th unit
+    flagged `0x8000`; `maptype 1` calls `clan.unselect()` (guarded until
+    work/clan lands). A turned page of a box no longer lets its script go on.
+
+20. Boxes show the player's name for `@%0` (New Game's clan, `boxtext`); it
+    was left out. Seen on event 93.
+21. From work/clan: `maptype 1` calls `clan.unselect()`; `recruit n` (taken as
+    accepted) adds the unit with `clan.story_job` and sets its story flag
+    (event 129).
+
+22. `clip` 29, 33, 34: `ffta/scene/unitfx.py` wires work/spell's
+    `spells/scene.py`. mGBA, events 65 and 93: 97..99% of pixels at every frame
+    looked at, the rest flames in another phase and, for 29, the sword (weapons
+    are not drawn). Measured: `unitfx.LEAD`. 29's strike animation (21) is that
+    of the sword of the one unit that uses it; the choice by weapon is not
+    ported.
+- Since the box fix, scenes with boxes of several pages run longer and nearer
+  the game (event 25 by 80..200 frames): `stage_test.py --boot` frame numbers
+  moved. `--boot` 95 ok, `stage` 65, `review` 35 after item 22.
+
 ## Next
 
-- By use in story events: `clip` 24..28 (`0x0811CDCC`, no C, events 25, 40,
-  65, 96, 98) and 29..34 (C exists, each a particle effect of its own,
-  events 65, 67, 93, 100, 101). 1..11 run only in the test events 188..198.
+- `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
+  (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
+  its own particle paths (`0x080D6098`), palette and blend scripts and
+  sprites; spell-sized ports. 1..11 run only in the test events 188..198.
+- Weapons are never drawn (the sword of `clip` 29, and probably the card of
+  actor 22 in events 65, 93): the object the game adds to an attack's pose.
 - Then: `clip` 1..4 (`0x0811AF98`), 6..9, 19..21
-  (`0x0811C861`), 24..28 (`0x0811CDCC`).
+  (`0x0811C861`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
@@ -184,6 +215,9 @@ and "Running a script" name, and those of item 5.
 - `080DBB14` | effect of `clip` 47's Stop child on a target (not ported) | not
   read | -
 - `0812260C` | `select_unit` | assembly | event 111 against mGBA
+- `0811CDCC` | `clip` 24..28 | assembly; its helpers have C | events 25, 40,
+  98 against mGBA
+- `081242A0` | `place` | assembly | event 98 against mGBA
 - `081227F8` | `camera_on` (its unit lookup and the four ways) | assembly, the
   branches not needed here only skimmed | events 112, 122, 139 against mGBA
 - `0801B630` | the two 32x32 maps of the `clip` 12, 13 window | assembly (its

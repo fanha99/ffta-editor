@@ -167,6 +167,16 @@ def _record(data, ident):
     return int(row['name_id']), int(row['start_job'])
 
 
+def story_job(data, unit):
+    """The job story recruit `unit` joins with, or None."""
+    if hasattr(data, 'rom'):
+        from ffta.gamedata import stats
+        rows = stats.code_rows(data.rom, 'story_recruits')
+    else:
+        rows = _sheet(data, 'stats', 'story_recruits.tsv')
+    return next((int(r['job']) for r in rows if int(r['unit']) == unit), None)
+
+
 def player_bank(data, job):
     """The palette bank a job is drawn in on the player's side: the low half
     of job +0x0B (`RomData.job` gives the enemy's, the high half)."""
