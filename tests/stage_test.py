@@ -649,6 +649,17 @@ def main():
                                     scene_shot.our_frame(hidden, 23, 200))
         t.check('show_bg01 0 hides the map as the game does', got >= 0.99,
                 '%.1f%% of the pixels' % (100 * got))
+        # `clip 51`, which event 2 reaches by a jump: the book, a title,
+        # a drawing with the small ones on it (the game 10 frames sooner)
+        cinema = scene_shot.poked(rom, 2, [(0x1A, bytes.fromhex('19800c'))])
+        clip_at = (300, 760, 1000, 1900, 2500)
+        for k, theirs, ours in zip(
+                clip_at,
+                scene_shot.game_frames(cinema, 2, [116 + k for k in clip_at]),
+                scene_shot.our_frames(cinema, 2, [126 + k for k in clip_at])):
+            got, _ = scene_shot.compare(theirs, ours)
+            t.check('clip 51 shows the Grimoire as the game does, %d' % k,
+                    got >= 0.999, '%.2f%% of the pixels' % (100 * got))
         # `leave_scene` there instead: the sky loses its gradient
         flat = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0D, 0x6B)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(flat, 23, 200),

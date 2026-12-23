@@ -1,6 +1,6 @@
 """`clip 51` of a scene (routine 0x08120724): the Grimoire's cinematic.  A
 book flies down the sky (ffta.scene.grimoirebook), seals of light open over
-its paper (grimoireshapes).
+its paper (grimoireshapes), five pages follow (grimoirepages).
 
 Frames count from the `clip` instruction; `grimoire.lead` is the loader's.
 The map's layers are off while it plays: the sky stays behind.
@@ -8,10 +8,12 @@ The map's layers are off while it plays: the sky stays behind.
 from ffta.scene import effectfiles, numbers, ppu
 from ffta.scene import effectparts as parts
 from ffta.scene import grimoirebook
+from ffta.scene import grimoirepages
 from ffta.scene import grimoireshapes
 
 CLIPS = (51,)
-_PARTS = (grimoirebook, grimoireshapes)     # one module a part of the clip
+# one module a part of the clip
+_PARTS = (grimoirebook, grimoireshapes, grimoirepages)
 
 
 class _Tools(parts.Played):
@@ -87,10 +89,17 @@ class Clip:
         self.writes.append((frame, at, bytes(data)))
         self._vram = None
 
-    def script(self, values, start):
-        """A palette script started on frame `start`."""
-        self.scripts.append((start, values))
+    def script(self, values, start, late=()):
+        """A palette script started on frame `start`; `late` the frames from
+        each of which on its colours show a frame later."""
+        self.scripts.append((start, values, late))
         self._events = None
+
+    def duration(self, values):
+        """Frames a palette script takes."""
+        tools = _Tools({})
+        tools.bg_base, tools.obj_base = [0] * 256, [0] * 256
+        return max(tools.palette_frames(values), default=0)
 
     def weights(self, blend):
         """(BLDCNT, [BLDALPHA]) of a blend part."""
@@ -127,13 +136,14 @@ class Clip:
         events = {}
         for frame, at, line in self.loads:
             events.setdefault(frame, []).append((at, line))
-        for start, values in sorted(self.scripts, key=lambda s: s[0]):
+        for start, values, late in sorted(self.scripts, key=lambda s: s[0]):
             colours = self._apply(list(self.start), events, start)
             tools = _Tools({})
             tools.bg_base, tools.obj_base = colours[:256], colours[256:]
             for t, changes in tools.palette_frames(values).items():
                 for first, new, _ in changes:
-                    events.setdefault(start + t, []).append((first, new))
+                    at = start + t + sum(start + t >= f for f in late)
+                    events.setdefault(at, []).append((first, new))
         return events
 
     @staticmethod

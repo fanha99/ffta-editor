@@ -45,7 +45,8 @@ from ffta.scene import numbers
 MODULES = ('ffta.scene.usefx', 'ffta.scene.swallowfx', 'ffta.scene.arrivalfx',
            'ffta.scene.raysfx',
            'ffta.scene.grimoirebook',
-           'ffta.scene.grimoireshapes')
+           'ffta.scene.grimoireshapes',
+           'ffta.scene.grimoirepages')
 
 FOLDER = 'scene/effects'
 _RANGE = {'B': (0, 0xFF), 'b': (-0x80, 0x7F), 'H': (0, 0xFFFF),
