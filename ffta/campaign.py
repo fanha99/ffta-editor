@@ -17,6 +17,7 @@ and every key is optional:
      "sprite_edits": {"0": "s0"},  spritewrite.py import of an existing set
      "units": "units.tsv",         units of shipped encounters (unitsheet.py)
      "edited_maps": {"5": "m5"},   a mapdata.py directory over shipped map 5
+     "audio": "audio",             sound/playfiles.py apply
      "music": {"3": "title.mid"},  midisong.py import into slot 3
      "music_voices": {"3": 24},    the voice group of another song, for a slot
                                    that is empty
@@ -68,6 +69,7 @@ from ffta.scene import numbers
 from ffta.gfx import screens_import
 from ffta.scene import scriptasm
 from ffta.sound import midisong
+from ffta.sound import playfiles
 from ffta.gfx.spells import assets as spells
 from ffta.gfx import spritewrite
 from ffta.gamedata import newitems, stats
@@ -208,6 +210,8 @@ STEPS = (
     ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
     ('sprite_edits', _sprite_edits, 'files'),
     ('sheets', sheetimport.apply, 'paths'),
+    # before music, which may read a voice group
+    ('audio', playfiles.apply, 'path'),
     ('music', _music, 'files'),
     ('learn', learn.apply, 'path'),
     ('stats', stats.apply, 'path'),

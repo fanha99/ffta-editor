@@ -17,7 +17,7 @@ from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
 from ffta.gfx.spells import assets as spells
 from ffta.scene import assetdata, cutscenes, numbers, scriptasm
-from ffta.sound import audio, midisong
+from ffta.sound import midisong, playfiles
 from ffta.strings import dialogue, dlgarc, font
 from ffta.strings.messages import entry_slots
 
@@ -34,7 +34,7 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
 
 # what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
-              'screens/banks/', 'icons/', 'font/', 'audio/', 'engine/')
+              'screens/banks/', 'icons/', 'font/', 'engine/')
 
 
 def read_only(rel):
@@ -61,22 +61,6 @@ def font_sheet(rom, outdir):
         f.write('glyph\twidth\n' + ''.join(
             '0x%03X\t%d\n' % (i, font.width(rom, i))
             for i in range(font.COUNT)))
-
-
-def samples(rom, outdir):
-    """The sound samples as WAV; returns how many."""
-    sample_at = {}
-    roots = {s['header']['voicegroup']
-             for s in audio.songs(rom) if s['header']}
-    for group in audio.walk_groups(rom, sorted(roots)).values():
-        for voice in group['voices']:
-            if voice['type'] in audio.PCM:
-                found = audio.sample(rom, voice['a'])
-                if found:
-                    sample_at.setdefault(voice['a'], found)
-    for at, found in sorted(sample_at.items()):
-        audio.wav(os.path.join(outdir, 'sample_%08X.wav' % at), rom, found)
-    return len(sample_at)
 
 
 SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
@@ -252,7 +236,7 @@ def export(rom, out, failed=None, only=None):
         'sprite sheets': lambda: len(sheets.export(rom, folder('sprites'))),
         'piece banks': piece_banks,
         'item icons': lambda: len(icons.export(rom, folder('icons'))[0]),
-        'sound samples': lambda: samples(rom, folder('audio')),
+        'sound samples': lambda: playfiles.export_samples(rom, folder('audio')),
         'font': lambda: font_sheet(rom, folder('font')),
         'engine data': lambda: assetdata.export(rom, folder()),
         'editor data': lambda: editor_data(rom, folder()),

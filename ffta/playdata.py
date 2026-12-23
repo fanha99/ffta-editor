@@ -23,7 +23,7 @@ from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import unitfx
-from ffta.sound import audio, mixer, tracks
+from ffta.sound import audio, mixer, playfiles, tracks
 
 SIZE = 0x1000000
 
@@ -158,6 +158,14 @@ def _scenes(rom):
     unitfx.record(rom)
 
 
+def _sound_folder(folder):
+    """audio/ beside engine/; inside a folder of another name."""
+    folder = os.path.abspath(folder)
+    if os.path.basename(folder) == 'engine':
+        folder = os.path.dirname(folder)
+    return os.path.join(folder, 'audio')
+
+
 def export(rom, folder):
     """Returns the number of blocks."""
     recorder = _Recorder(rom)
@@ -165,6 +173,10 @@ def export(rom, folder):
         _spells(recorder)
         _scenes(recorder)
         _sound(recorder)
+    sound = _sound_folder(folder)
+    playfiles.export(rom, sound)
+    for address, data in playfiles.blocks(sound):   # one source per byte
+        recorder.used[address - B:address - B + len(data)] = bytes(len(data))
     blocks = [m.span() for m in re.finditer(rb'\x01+', bytes(recorder.used))]
     os.makedirs(folder, exist_ok=True)
     with open(os.path.join(folder, 'play.bin'), 'wb') as f:
@@ -190,4 +202,5 @@ def image(folder):
             o, n = int(address, 16) - B, int(length)
             out[o:o + n] = data[at:at + n]
             at += n
+    playfiles.overlay(out, _sound_folder(folder))
     return bytes(out)
