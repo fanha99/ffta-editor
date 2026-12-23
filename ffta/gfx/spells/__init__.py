@@ -23,6 +23,7 @@ blind     Blind
 astra     Astra
 poison    Poison
 sleep     Sleep
+speed     Slow, Haste
 beastmaster  the Beastmaster's skills
 steal     the Thief's Steal skills
 breaks    Powerbreak and the other breaks
@@ -60,6 +61,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           313: ('stop', 'Stop'), 41: ('silence', 'Silence'),
           63: ('flare', 'Flare'),
           59: ('astra', 'Astra'), 64: ('poison', 'Poison'),
+          **{a: ('speed', 'Speed') for a in (35, 42)},
           **{a: ('fire', 'Fire') for a in (24, 25, 26)},
           **{a: ('thunder', 'Thunder') for a in (27, 28, 29)},
           **{a: ('blizzard', 'Blizzard') for a in (30, 31, 32)},

@@ -304,6 +304,7 @@ def playing(rom):
     lengths.update({251: 82})                  # Elixir
     lengths.update({260: 90})                  # Cureall
     lengths.update({65: 75})                  # Toad
+    lengths.update({35: 82, 42: 82})               # Slow, Haste
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}

@@ -11,6 +11,7 @@ sound.  The casting, darkening, hit reaction and damage number belong to the
 battle and are not drawn.  Format: docs/formats/battle-engine.md.
 """
 import array
+import math
 import os
 import struct
 import sys
@@ -56,6 +57,25 @@ def _ramp(start, target, duration):
     return out
 
 
+def _f32(value):
+    return struct.unpack('<f', struct.pack('<f', value))[0]
+
+
+def bg_affine(texture, screen, scale, angle):
+    """(pa, pb, pc, pd, x, y) of BgAffineSet: the point `texture` of the
+    picture shown at `screen`, `scale` 256 for once, `angle` 65536 a turn.
+    As mGBA computes it, in single precision; the GBA's own BIOS takes a
+    table and may differ by one in the last place."""
+    theta = _f32((angle >> 8 & 255) / 128.0 * math.pi)
+    cos, sin = _f32(math.cos(theta)), _f32(math.sin(theta))
+    sx, sy = scale[0] / 256.0, scale[1] / 256.0
+    a, b = _f32(cos * sx), _f32(sin * -sx)
+    c, d = _f32(sin * sy), _f32(cos * sy)
+    x = _f32(texture[0] - _f32(_f32(a * screen[0]) + _f32(b * screen[1])))
+    y = _f32(texture[1] - _f32(_f32(c * screen[0]) + _f32(d * screen[1])))
+    return tuple(int(v * 256) for v in (a, b, c, d, x, y))
+
+
 def _channels(colour):
     return [colour & 31, colour >> 5 & 31, colour >> 10 & 31]
 
@@ -93,6 +113,8 @@ class Frame:
                                     # its (hofs, vofs) third if it scrolls
         self.bright = 0             # BLDY: sixteenths towards white, all
         self.wave = None            # 160 pixels added to bg_map's hofs, a line
+        self.affine = None          # (32x32 map of 256-colour tiles, (pa, pb,
+                                    # pc, pd, x, y)) of a rotated or scaled BG2
 
 
 class Spell:
@@ -149,11 +171,16 @@ class Spell:
                 add = value & 0xFF  # 1-bit blocks name the colour they draw;
                 if add and t['bits'] == 1:      # deeper ones are copied as are
                     pixels = [p and p + add - 1 for p in pixels]
-                data = bytes(a | b << 4 for a, b in
-                             zip(pixels[::2], pixels[1::2]))
+                if t['eight']:  # a byte each, in a row of the palette
+                    row = value >> 4 & 0xF0
+                    data = bytes(p and p | row for p in pixels)
+                else:
+                    data = bytes(a | b << 4 for a, b in
+                                 zip(pixels[::2], pixels[1::2]))
                 self.vram[dest - 0x06000000:dest - 0x06000000 + size] = data
                 self.loaded.append((dest - 0x06000000, size))
-            elif kind == 4:         # a map, made when it is asked for
+            elif kind in (4, 5):    # a map, made when it is asked for
+                                    # (5: of a rotated background)
                 self.screens[dest - 0x06000000] = source
 
     # ------------------------------------------------------------ the parts
@@ -261,6 +288,37 @@ class Spell:
                 for x in range(0, 32 if mode in (2, 4) else 1, wide):
                     put(x, y)
         return entries
+
+    def affine_screen(self, offset):
+        """The 32x32 map of bytes a kind 5 entry makes at VRAM `offset` for
+        a rotated background: one box of tiles, 255 blank."""
+        data, base, _ = _at(self.rom, '<IHB', self.screens[offset])
+        wide, high, _, _, mode, flags = _at(self.rom, '<6B', data)
+        if mode != 1 or not flags & 2:
+            raise NotImplementedError('map mode %d, flags %d' % (mode, flags))
+        values = self._byte_runs(data + 6, wide * high)
+        entries = [255] * 1024
+        for i, value in enumerate(values):
+            entries[i // wide * 32 + i % wide] = \
+                value if value == 255 else (value + base) & 255
+        return entries
+
+    def _byte_runs(self, at, count):
+        """`count` map bytes, run length coded (0x080D66F0): as _runs, each
+        value a byte, padded to an even address."""
+        values = []
+        while len(values) < count:
+            word = _at(self.rom, '<H', at)[0]
+            n, at = word & 0x3FFF, at + 2
+            if word & 0xC000:
+                first = _at(self.rom, '<B', at)[0]
+                at += 2
+                values += [first + (i if word & 0x8000 else 0) & 255
+                           for i in range(n)]
+            else:
+                values += _at(self.rom, '<%dB' % n, at)
+                at += n + (n & 1)
+        return values[:count]
 
     def steps(self, table, index=None):
         """[(cell, frames)] at `table`, or of its sequence `index`."""
@@ -475,13 +533,17 @@ class Spell:
                    for w in frame.windows]
         if frame.bg_map:
             layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
+        if frame.affine:
+            layers.append((None, (0, 0), None, 1))
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
         mixed = {}
         for entries, (hofs, vofs), inside, tall in layers:
             wave = frame.wave if entries is frame.bg_map else None
             for x, y, line, colour in (
                     (x, y, line, colour)
-                    for x, y, colour in self._cached_pixels(entries)
+                    for x, y, colour in (
+                        self._affine_pixels(*frame.affine) if entries is None
+                        else self._cached_pixels(entries))
                     for line in range(tall)):
                 y = (y - vofs) % 256 * tall + line
                 x = (x - hofs - (wave[y] if wave and y < 160 else 0)) % 256
@@ -528,6 +590,28 @@ class Spell:
             for i, p in enumerate(row):
                 if p:
                     yield x0 + i, y0 + j, p
+
+    def affine_map(self, entries):
+        """The 256 rows of 256 colour numbers of a 32x32 map of 256-colour
+        tiles (the block at VRAM 0xC000, a byte a map entry)."""
+        out = [bytearray(256) for _ in range(256)]
+        for i, entry in enumerate(entries):
+            at = 0xC000 + 64 * (entry & 0xFF)
+            for j in range(8):
+                out[i // 32 * 8 + j][i % 32 * 8:i % 32 * 8 + 8] = \
+                    self.vram[at + 8 * j:at + 8 * j + 8]
+        return out
+
+    def _affine_pixels(self, entries, matrix):
+        """(x, y, palette index) of the screen's opaque pixels of one."""
+        image = self.affine_map(entries)
+        pa, pb, pc, pd, left, top = matrix
+        for y in range(160):
+            for x in range(240):
+                u = left + pa * x + pb * y >> 8
+                v = top + pc * x + pd * y >> 8
+                if 0 <= u < 256 and 0 <= v < 256 and image[v][u]:
+                    yield x, y, image[v][u]
 
     def _cached_pixels(self, entries):
         """_map_pixels, kept while the tiles are the same."""

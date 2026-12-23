@@ -173,7 +173,8 @@ def main(argv):
             for a, size in player.loaded)])
 
     # the first cell that shows something, or with no burst the first object
-    burst = any(f.bg_map for f in probe)
+    burst = any(f.bg_map and f.layer == 2 for f in probe)
+    player_affine = any(f.affine for f in probe)
     first = next(t for t, f in enumerate(probe)
                  if (f.bg_map and set(f.bg_map) != {0x3FF} if burst
                      else f.objects))
@@ -219,8 +220,10 @@ def main(argv):
             if seen_map(bg_map(start + t, f.layer), f.scroll) != seen_map(f.bg_map,
                                                                  f.scroll):
                 out.append('BG2 map')
-            if struct.unpack_from('<HH', g['io'],
-                                  0x10 + 4 * f.layer) != f.scroll:
+            # swayed lines: the register is left with the first line's
+            sway = f.wave[0] if f.wave else 0
+            if struct.unpack_from('<HH', g['io'], 0x10 + 4 * f.layer) != (
+                    f.scroll[0] + sway & 511, f.scroll[1]):
                 out.append('BG2 scroll')
             if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
                 out.append('blend')
@@ -229,9 +232,32 @@ def main(argv):
                 # in colours that are all black it adds nothing
                 and any(struct.unpack_from('<15H', g['pram'], 2 * 97))):
             out.append('BG2 off')
+        if f.affine:                # a rotated BG2: mode 1, its registers
+            control = struct.unpack_from('<H', g['io'], 0x0C)[0]
+            at = (control >> 8 & 31) * 0x800
+            if cnt & 0x407 != 0x401:
+                out.append('BG2 on')
+            elif list(g['vram'][at:at + 1024]) != [e & 0xFF
+                                                   for e in f.affine[0]]:
+                out.append('BG2 map')
+            if struct.unpack_from('<4h2i', g['io'], 0x20) != f.affine[1]:
+                out.append('BG2 affine')
+            if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
+                out.append('blend')
+            if any(g['vram'][0xC000 + 64 * n:0xC040 + 64 * n]
+                   != spell.vram[0xC000 + 64 * n:0xC040 + 64 * n]
+                   for n in {e & 0xFF for e in f.affine[0]}):
+                out.append('BG2 tiles')
+        elif player_affine and i and cnt & 0x407 == 0x401:
+            out.append('BG2 off')
         if f.frost and (cnt & 0x8800 != 0x8800 or list(struct.unpack_from(
                 '<1024H', g['vram'], 0x5000)) != f.frost):
             out.append('BG3 window')
+        if f.frost and not f.bg_map:
+            if struct.unpack_from('<HH', g['io'], 0x1C) != f.scroll:
+                out.append('BG3 scroll')
+            if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
+                out.append('blend')
         oam = [struct.unpack_from('<3H', g['oam'], 8 * n) for n in range(128)]
         if seen_objects([o for o in oam if o[0] & 0x300 != 0x200
                          and ours(o)]) != seen_objects(f.objects):

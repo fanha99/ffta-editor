@@ -89,6 +89,8 @@ KINDS = {k.name: k for k in (
          'kind of run, the rest its tiles (spell:_runs)'),
     Kind('tiles_of_runs', _f('values:H'), 'tiles of a BG map (spell:_runs)',
          many=True),
+    Kind('bytes_of_runs', _f('values:B'), 'tiles of a map of a rotated BG '
+         '(spell:_byte_runs)', many=True),
     Kind('step_words', _f('value:H:f'),
          'where a sequence is, or its steps (spell:steps)'),
     Kind('steps', _f('cell:B', 'frames:B'), 'animation steps (spell:steps)'),
@@ -126,6 +128,8 @@ _READ = {
     ('spell.map_cell', '<4B'): 'map_cells',
     ('spell.screen_map', '<6B'): 'screen_maps',
     ('spell.screen_map', '<IHB'): 'screens',
+    ('spell.affine_screen', '<6B'): 'screen_maps',
+    ('spell.affine_screen', '<IHB'): 'screens',
     ('spell.steps', '<H'): 'step_words',
     ('spell.steps', '<2B'): 'steps',
     ('spell._commands', '<4BH'): 'scripts',
@@ -297,6 +301,8 @@ def _records(rom, recorded):
                     follows = 'list'
             else:
                 kind = 'tiles_of_runs'
+        elif reader == 'spell._byte_runs':
+            kind = 'runs' if fmt == '<H' else 'bytes_of_runs'
         elif reader == 'spell.colour_rows':
             kind = 'colour_heads' if fmt == '<2B' else 'colours'
             if kind == 'colours' and any(
@@ -397,7 +403,9 @@ def export(rom, root, recorded, spell_bytes):
         if name == 'palette_lists':
             values = [rom[o], struct.unpack_from('<I', rom, o + 4)[0]]
         elif kind.many:
-            values = [struct.unpack_from('<%dH' % (size // 2), rom, o)]
+            letter = kind.fields[0][1]
+            count = size // struct.calcsize(letter)
+            values = [struct.unpack_from('<%d%s' % (count, letter), rom, o)]
         else:
             values = _values(kind, rom, o)
         add(name, o, size, _cells(kind, values))

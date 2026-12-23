@@ -46,6 +46,21 @@ class Painter:
                 0, 2, 1, 3).reshape(256, 256)
         return found
 
+    def _affine(self, entries, matrix):
+        """160x240 palette numbers of a rotated background."""
+        key = 'affine', tuple(entries)
+        image = self._maps.get(key)
+        if image is None:
+            image = self._maps[key] = np.array(
+                [list(row) for row in self.spell.affine_map(entries)],
+                np.int32)
+        pa, pb, pc, pd, left, top = matrix
+        x, y = _COLS[None, :], _ROWS[:, None]
+        u = (left + pa * x + pb * y) >> 8
+        v = (top + pc * x + pd * y) >> 8
+        inside = (u >= 0) & (u < 256) & (v >= 0) & (v < 256)
+        return np.where(inside, image[v & 255, u & 255], 0)
+
     def _object(self, a0, a1, number, matrix):
         """(x, y, colour number) arrays of an object at 0, 0."""
         affine = a0 & 0x100
@@ -93,17 +108,22 @@ class Painter:
                            1))
         if frame.bg_map:
             layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
+        if frame.affine:
+            layers.append((None, (0, 0), None, 1))
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
         palette = np.array(frame.bg_palette, np.int32)
         under, has = np.zeros_like(screen), np.zeros(screen.shape, bool)
         for entries, (hofs, vofs), inside, tall in layers:
-            cols = _COLS + hofs
-            if frame.wave and entries is frame.bg_map:
-                cols = cols + np.array(frame.wave)[:, None]
+            if entries is None:
+                numbers = self._affine(*frame.affine)
             else:
-                cols = cols[None, :]
-            numbers = self._map(entries)[
-                (_ROWS[:, None] // tall + vofs) % 256, cols % 256]
+                cols = _COLS + hofs
+                if frame.wave and entries is frame.bg_map:
+                    cols = cols + np.array(frame.wave)[:, None]
+                else:
+                    cols = cols[None, :]
+                numbers = self._map(entries)[
+                    (_ROWS[:, None] // tall + vofs) % 256, cols % 256]
             sel = numbers != 0
             if inside is not None:
                 sel &= inside.reshape(160, 240)
