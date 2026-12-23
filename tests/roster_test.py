@@ -164,6 +164,8 @@ def main():
         t.check('clan experience: 100 points a level, a new clan level adds '
                 'its row, 99 is the top',
                 after[:4] == [[2, 10], [5, 0], [99, 0], [1, 5]], after)
+        t.check('a clan at level 99 keeps no points',
+                clan.reward([[99, 37]] * 9, [5] * 9, rows.get)[0] == [99, 0])
 
         # ---- write back
         sheet = os.path.join(folder, 'units', 'units.tsv')

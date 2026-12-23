@@ -79,8 +79,11 @@ Facts: `save.md` "The clan". `Clan.unselect()` is `maptype 1` (booted).
 
 ## Clan experience and level (done, 2026-12-23)
 
-`clan.reward`, applied by `savefile.py set --done` (read, not compared with a
-battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
+`clan.reward`, applied by `savefile.py set --done`, only with story flag 515.
+Booted (`clan --boot`): five battles won, the clan's 18 bytes against the rule
+(no level, level-up with its row, 99, clan at 99, flag clear). Not booted: a
+dispatch's result (the same screen's state machine, `0x08046A4C`; its state 29
+skips the clan part when byte `0x0201F4F3` is 2, not traced). Mission gains (`missions.tsv` `exp_*`) and the level rows
 (`clan_levels.tsv`) were already writable.
 
 ## Unknown
@@ -103,7 +106,7 @@ battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
 | `081242A0` | `place` | disassembly | read |
 | `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
 | `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
-| `08049500`, `08046200` | clan experience after a mission | disassembly (`08046854` has C and agrees) | read |
+| `08049500`, `08046200`, `08046A4C` | clan experience after a mission | disassembly (`08046854` has C and agrees) | mGBA, `clan --boot` (battles) |
 
 Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
 `08125578`, `080C83CC`, `08124CE8`, `080CB65C`.

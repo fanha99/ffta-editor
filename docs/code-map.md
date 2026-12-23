@@ -50,7 +50,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080CEECC` | do you hold the items and clan skill level? | | read |
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
 | `080CEC78` | fee after the location discount | `08528984` | partly |
-| `08046200`, `08049500`, `08046854` | show and apply clan experience: level and points byte pairs at save `0x21B4`, the clan's then the eight skills'; 100 points a level, at most 99; a new clan level adds its row's skill levels (`clan.reward`; `savefile.py set --done` applies it) | mission +0x2A..0x32, `08527E62` | read |
+| `08046200`, `08049500`, `08046854` | show and apply clan experience: level and points byte pairs at save `0x21B4`, the clan's then the eight skills'; 100 points a level, at most 99; a new clan level adds its row's skill levels; only with story flag 0x203 (`clan.reward`; `savefile.py set --done` applies it) | mission +0x2A..0x32, `08527E62` | booted; read |
 | `08047870` | gil and AP reward with their percentage bonus | mission +0x33, +0x34 | partly |
 | `08018EB4`, `080192C0`, `080194E4`, `08019574` | fill item, reward and card names into mission text | | read |
 | `08013C20` | picks the message for a mission text code | `084A002C`, `084AADFC` (mission descriptions, split at 200) | partly |

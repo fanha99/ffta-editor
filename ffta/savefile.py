@@ -14,7 +14,7 @@
 To move a save on in the story: --place puts location LOC (1..30) on world map
 slot SLOT, --here moves the party there, --done marks a mission finished and,
 with --rom, applies what winning it does to flags, variables and the clan's
-level and skills.  Nothing checks
+level and skills (the last only with story flag 515, as in the game).  Nothing checks
 that the result is a state the game could have reached.
 
 `check` exits 1 if the file holds no save, or if the newest copy of any slot
@@ -268,9 +268,12 @@ def finish_mission(d, rom, ident):
 
 
 def train_clan(d, rom, rec):
-    """Add the clan experience of the mission record at `rec`."""
+    """Add the clan experience of the mission record at `rec`, if the story
+    has come to where the game gives it."""
     from ffta.gamedata import index
     from ffta.scene import clan
+    if not d[FLAGS + clan.CLAN_EXP_FLAG // 8] >> (clan.CLAN_EXP_FLAG % 8) & 1:
+        return
     levels = index.address(rom, 'clan_levels') - 0x08000000
     pairs = [(d[CLAN_LEVEL + 2 * i], d[CLAN_LEVEL + 2 * i + 1])
              for i in range(9)]
