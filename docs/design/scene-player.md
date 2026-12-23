@@ -51,6 +51,13 @@ Still in the code: ids the routines name (animations, poses, the casting of
 `clip 24..28`, whose other colours `engine/play.bin` would lack), camera
 speeds, `NOBODY_AT`.
 
+## Effect files
+
+`scene/effects/<name>/` (`ffta/scene/effectfiles.py`): what one `clip` effect
+reads that `spells/` does not hold, a TSV a table or palette and a PNG a run of
+tiles. An effect module declares its parts; export, build (changed values only,
+refused when they do not fit) and reading (ROM or files) follow from that.
+
 ## Tasks
 
 Each ends in something to see or test, compared with mGBA frames.
