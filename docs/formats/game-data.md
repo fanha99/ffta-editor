@@ -696,8 +696,8 @@ Numbers of the map's code, in `world/rules.tsv` (written back):
 | word of each line of a town's menu | `0x0803CDDC` `0x0803CE0C` `0x0803CE40` `0x0803CE7E` `0x0803CEB6` `0x0803CFF2` | `ldr [rX, #4*word]` |
 
 Booted after an edit (mGBA against the drawer): buttons, month, day, blend,
-both patches, the icon's place, the pub's word.  Read back only: camera band
-(walked the same in both), closed slots, the other five words.
+both patches, the icon's place, the pub's word, the camera band (the walk's
+scroll moves with it).  Read back only: closed slots, the other five words.
 
 `world/screen.tsv` holds the numbers only the drawer reads, and a build
 ignores it: window places (text, icons and hand are placed apart from the
