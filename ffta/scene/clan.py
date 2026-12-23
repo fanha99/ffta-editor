@@ -182,11 +182,11 @@ def _rom_records(rom, table):
     count = index.counts(rom)[0].get(table, count)
     out = {}
     for i in range(count):
-        rec = rom[base + i * stride:][:stride]
+        rec = rom[base + i * stride:base + (i + 1) * stride]
         out[i] = {f[0]: stats.read_field(rec, f) for f in fields}
     if table == 'items':                        # those past the shipped ones
         for i in index.new_items(rom):
-            rec = rom[base + i * stride:][:stride]
+            rec = rom[base + i * stride:base + (i + 1) * stride]
             out[stats._file_item(i, [i])] = {
                 f[0]: stats.read_field(rec, f) for f in fields}
     return out

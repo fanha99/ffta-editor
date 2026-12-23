@@ -107,7 +107,7 @@ def pack(r):
 def read_specials(rom, base=None):
     """{index: record} for FIRST..END-1."""
     base = table_base(rom) if base is None else base
-    return {i: unpack(rom[base - B + i * REC:][:REC])
+    return {i: unpack(rom[base - B + i * REC:base - B + (i + 1) * REC])
             for i in range(FIRST, END)}
 
 
