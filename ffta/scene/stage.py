@@ -33,6 +33,8 @@ from ffta.scene import portalfx
 from ffta.scene import preview
 from ffta.scene import romdata
 from ffta.scene import swipefx
+from ffta.scene import unitfx
+from ffta.gfx.spells import scene as unit_effects
 from ffta.scene import changefx
 from ffta.scene import clan as clans
 from ffta.scene import scriptasm
@@ -432,6 +434,8 @@ class Stage:
         self.seal = None                # `clip` 24..28: (frame of it,
                                         # caster, units, ready, Timeline)
         self.clip_length = None         # of `clip n` computed, not CLIP's
+        self.spell = None               # `clip` 29, 33, 34: (frame its
+                                        # pictures begin, unit, n, frames)
         self.cast = None                # `clip` 47: (frame of it, caster,
                                         # targets, pose's first event)
         self.sounds = []                # effects no instruction names
@@ -482,6 +486,8 @@ class Stage:
             self._casting()
         if self.seal:
             self._sealing()
+        if self.spell:
+            self._spelling()
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.LENGTH:
@@ -1496,6 +1502,8 @@ class Stage:
             return self._gleam()
         if a[0] in castfx.CLIPS:
             return self._cast()
+        if a[0] in unitfx.CLIPS:
+            return self._spell(a[0])
         if a[0] in greyfx.CLIPS:
             return self._seal(a[0])
         appear = clipfx.CLIPS.get(a[0])
@@ -1579,12 +1587,14 @@ class Stage:
         self.sounds += [(self.frame + t, song) for t, song
                         in castfx.sounds(rom, ready, len(targets))]
 
-    def _ready(self, number, animation, facing):
-        """The frame of the first event of a pose."""
+    def _ready(self, number, animation, facing, event=1):
+        """The frame of an event of a pose, the first one by default."""
         ready = 0
         for frame in self.pictures(number, action_of(animation, facing)):
             if frame[0] == 8:
-                break
+                event -= 1
+                if not event:
+                    break
             ready += frame[1]
         return ready
 
@@ -1595,6 +1605,38 @@ class Stage:
                 if actor is not caster and not actor.ghost
                 and (actor.side & SIDES[1] if actor.side else n >= 128)
                 and not actor.side & (SIDES[2] | OTHER_SIDE)]
+
+    def _spell(self, n):
+        """An ability's effect on the unit the game's table names."""
+        rom = unitfx.image(self.data)
+        if not rom:
+            return
+        for ident in unitfx.units(rom, n):
+            unit = self.find(ident)
+            if unit is not None:
+                break
+        else:
+            unit = self._actor(ident)
+        look = self.sprite_set(unit)
+        if not look:
+            return
+        begin = self.frame + unitfx.LEAD[n]
+        pose, ready = unitfx.POSE.get(n), None
+        if pose is not None:
+            begin += self._ready(look[0], pose, unit.facing, unitfx.EVENT)
+            ready = self._ready(look[0], pose, unit.facing)
+        effect = unit_effects.effect(rom, n, palette=[0] * 256)
+        self.sounds += [(begin + t, song) for t, song in effect.sounds()]
+        self.spell = (begin, unit, n, len(effect.frames()), self.frame,
+                      ready)
+
+    def _spelling(self):
+        begin, unit, n, length, since, ready = self.spell
+        if ready is not None and self.frame == since + unitfx.LEAD[n]:
+            unit.pose = Pose(unitfx.POSE[n], self.frame, 0)
+            unit.pose.held = ready - 1, CLIP[n]
+        if self.frame >= begin + length:
+            self.spell = None
 
     def _seal(self, n):
         """The unit the game's table names casts; the other side's stand

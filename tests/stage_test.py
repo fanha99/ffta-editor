@@ -15,6 +15,7 @@ from ffta.scene import assetdata
 from ffta.sound import mixer
 from ffta import playdata
 from ffta.scene import cards
+from ffta.gfx.spells import scene as unit_effects
 from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import boxtext
@@ -383,6 +384,21 @@ def main():
         t.check('the grey circle reads all it needs from engine/play',
                 (a.gaps, a.song, a.caster(24))
                 == (b.gaps, b.song, b.caster(24)))
+
+    s = scene(rom, 'place 13 3/4 1 0/2 0', 'clip 29', 'clip_wait',
+              'clip 33', 'clip_wait', 'clip 34', 'clip_wait', 'end')
+    t.check('clips 29, 33, 34 play an ability\'s effect on their unit',
+            s.over and s.spell is None and len(s.sounds) >= 2
+            and not s.skipped, str((s.sounds, s.skipped)))
+    with tempfile.TemporaryDirectory() as temp:
+        playdata.export(rom, temp)
+        a, b = (unit_effects.effect(x, 33, palette=[0] * 256)
+                for x in (rom, playdata.image(temp)))
+        t.check('their effects are whole in engine/play',
+                len(a.frames()) == len(b.frames())
+                and a.sounds() == b.sounds()
+                and all(a.compose(f, None) == b.compose(g, None) for f, g
+                        in zip(a.frames()[::20], b.frames()[::20])))
 
     t.check('the player is Marche in a box',
             boxtext.player_name(romdata.of(rom)) == textcodec.loads('Marche'))

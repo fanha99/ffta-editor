@@ -160,12 +160,19 @@
 
 20. Boxes show the player's name for `@%0` (New Game's clan, `boxtext`); it
     was left out. Seen on event 93.
+21. From work/clan: `maptype 1` calls `clan.unselect()`; `recruit n` (taken as
+    accepted) adds the unit with `clan.story_job` and sets its story flag
+    (event 129).
+
+22. `clip` 29, 33, 34: `ffta/scene/unitfx.py` wires work/spell's
+    `spells/scene.py`. mGBA, events 65 and 93: 97..99% of pixels at every frame
+    looked at, the rest flames in another phase and, for 29, the sword (weapons
+    are not drawn). Measured: `unitfx.LEAD`. 29's strike animation (21) is that
+    of the sword of the one unit that uses it; the choice by weapon is not
+    ported.
 
 ## Next
 
-- Waiting on work/spell: `clip` 29 (animation 23, `0x08115D74`), 33
-  (animation 15, `0x080E5F50`), 34 (animation 37/97, `0x080E9554`): the scene
-  routines only run those.
 - `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
   (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
   its own particle paths (`0x080D6098`), palette and blend scripts and

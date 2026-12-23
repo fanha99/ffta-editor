@@ -376,6 +376,13 @@ What the commands do to the picture:
   inside, and the units, one every `u8[8]` at `0x08149FAC` frames from then,
   stand up and take their colours over 12. Sound events `0x083A6D64`. The
   casting starts 14 frames after the instruction.
+- `clip` 29, 33, 34 (effects 391, 395, 396, variants of the Ultima, Break and
+  Expert Guard routines, [battle engine](battle-engine.md#spell-animations-ours)):
+  on the unit of the record (kind 3: the first of the two there is). Their
+  pictures begin 16 (33) and 14 (34) frames on (seen on events 65, 93). 29:
+  from 14 frames on the unit strikes (game action 7, a sword: animation 21) and
+  the particles start at the second event of those pictures; it stands at the
+  picture before the first until the end (seen). The weapon is not drawn.
 - `show_bg01 0` hides the map's two layers (display bits `0x300`); the sky and
   the units stay.
 - Shadow (`func_08097F04`): the pictures of animations 0, 3, 4 and 32 hold it;

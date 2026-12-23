@@ -38,6 +38,8 @@ from ffta.scene import greyfx
 from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import changefx
+from ffta.scene import unitfx
+from ffta.gfx.spells import scene as unit_effects
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import stage as scene
 from ffta.ui import mapview, stageclip, stagebox, stagefx
@@ -490,6 +492,8 @@ class View:
     def casting(self, screen, stage, cx, cy, shade):
         """`screen` under the casting effect and Stop of `clip 47`
         (ffta.scene.castfx), or the casting of `clip 24..28`."""
+        if stage.spell:
+            return self.spelling(screen, stage, cx, cy, shade)
         if stage.seal:
             return self.sealing(screen, stage, cx, cy, shade)
         rom = stage.cast and castfx.of(self.data)
@@ -508,6 +512,24 @@ class View:
                 self.map_colours(stage, shade))
         out = self.cast[2].compose(stage.frame - begin, pixels(screen))
         return self.composed(screen, out)
+
+    def spelling(self, screen, stage, cx, cy, shade):
+        """`screen` under the effect of `clip 29`, `33` or `34`
+        (ffta.scene.unitfx)."""
+        begin, unit, n, length = stage.spell[:4]
+        k = stage.frame - begin
+        if not 0 <= k < length:
+            return screen
+        if self.cast[0] != stage.spell or self.cast[1] != shade:
+            px, py = stage.spot(unit)
+            made = unit_effects.effect(
+                unitfx.image(self.data), n,
+                (px - cx + SIZE // 2) % SIZE - SIZE // 2,
+                (py - cy + SIZE // 2) % SIZE - SIZE // 2,
+                self.map_colours(stage, shade))
+            self.cast = stage.spell, shade, made, made.frames()
+        return self.composed(screen, self.cast[2].compose(self.cast[3][k],
+                                                          pixels(screen)))
 
     def sealing(self, screen, stage, cx, cy, shade):
         begin, caster, _, ready, _ = stage.seal
