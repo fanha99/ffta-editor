@@ -101,6 +101,49 @@ CLAN_RULES = [('spawn_after_story_step', 0x080CF802, 0x28, 1, 0, 255),
               ('spawn_if_clans_at_most', 0x080CF826, 0x2F, 1, 0, 4),
               ('clan_lifetime_days', 0x080CFA38, 0x20, 2, 1, 120)]
 
+# numbers of the map's code that a build writes back (table 'rules')
+EFFECT_RULES = [        # movs r1, #n: frames an icon effect lasts, less one
+    ('drop_frames', 0x08032C5C, 'a place put on the map drops in'),
+    ('shake_frames', 0x08032D2A, 'a place whose treasure hunt opens shakes'),
+    ('pick_frames', 0x08034158, 'the place picked in the Area List shakes')]
+FLAG_RULES = [          # literals: the story flag an item of the menu needs
+    ('clan_menu_flag', 0x08043E84, 'story flag the Clan row waits for'),
+    ('link_menu_flag', 0x08043E88, 'story flag the Link row waits for')]
+CARD_RULE = 0x0803CE5C  # movs r0, #n; lsls r0, r0, #3: the card keeper's flag
+# numbers only the drawer reads (screen.tsv): a build ignores them
+SCREEN = [
+    ('window_foot', '11 3 9 3', 'foot menu: x y width (tiles), title'),
+    ('window_system', '11 3 8 3', 'System menu: x y width, title'),
+    ('window_list', '8 2 14 10', 'Area List: x y width, title'),
+    ('window_info', '4 2 22 18', 'Info of a place: x y width, title'),
+    ('window_town', '4 2 22 3', 'menu of a town: x y width, title'),
+    ('window_law', '2 2 27 0', 'Law: x y width, no title'),
+    ('facility_pub', '2 1', 'town word (words.tsv), icon of icons/set2.png'),
+    ('facility_shop', '3 0', 'town word, icon'),
+    ('facility_prison', '4 2', 'town word, icon'),
+    ('facility_card_keeper', '5 4', 'town word, icon'),
+    ('facility_monster_bank', '6 3', 'town word, icon'),
+    ('facility_treasure', '7 5', 'Treasure Hunt line: word, icon'),
+    ('treasure_icon_row', '1', 'row of the icon colours the chest is in'),
+    ('palette_rows', '12 12 11 13', 'BG rows: frame, text, picked, dot'),
+    ('info_palette_row', '10', 'BG row of the inside of the Info window'),
+    ('list_rows', '6', 'rows the Area List shows'),
+    ('hand_swing', '5 20 6 9 7 6 6 5',
+     'the menu hand: tile, frames, ... (timed in mGBA)'),
+    ('blend', '13 8', 'island over parchment: EVA EVB'),
+    ('funds_at', '0 17', 'funds panel: x y in tiles'),
+    ('date_at', '19 18', 'date panel: x y in tiles'),
+    ('buttons_at', '4 212 24', 'L button x, R button x, their y'),
+    ('month_at', '156 145', 'month name: x y'),
+    ('day_at', '224 145', 'day of month: x y'),
+    ('place_icon_at', '38 48', "the place's icon beside its name in Info"),
+    ('patch_slot9_at', '24 8', 'land of save bit 0: x y in tiles'),
+    ('patch_slot28_at', '4 18', 'land of save bit 1: x y in tiles'),
+    ('camera_band', '62 100', 'lines the party is kept between on a walk'),
+    ('locked_spots', '1 9 2 28', 'save bit, the slot it opens, ...'),
+]
+PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
+
 # instructions that hold constants: (address, halfword)
 NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),     # movs r0, r1
            (0x08030130, 0x2000), (0x08030132, 0x2100)]
@@ -731,6 +774,32 @@ def rule(addr, opcode, scale, lo, hi):
         addr, struct.pack('<H', opcode << 8 | _in(v, lo, hi) * scale)))
 
 
+def shifted(addr):
+    """movs r0, #n then lsls r0, r0, #3: a flag that is a multiple of 8."""
+    def read(buf):
+        movs, lsls = u16(buf, addr), u16(buf, addr + 2)
+        if movs >> 8 != 0x20 or lsls != 0x00C0:
+            raise ValueError('0x%08X is not the expected instruction' % addr)
+        return (movs & 0xFF) * 8
+
+    def write(b, v):
+        if _in(v, 0, 0x5F8) % 8:
+            raise ValueError('the flag must be a multiple of 8')
+        b.write(addr, struct.pack('<H', 0x2000 | v // 8))
+    return Field(read, write)
+
+
+def rules():
+    out = [((name,), what, {'value': rule(addr, 0x21, 1, 0, 254)})
+           for name, addr, what in EFFECT_RULES]
+    out += [((name,), what, {'value': num(addr, 4, 0, 0x5FF)})
+            for name, addr, what in FLAG_RULES]
+    out.append((('card_keeper_flag',),
+                'story flag without which a town has no card keeper',
+                {'value': shifted(CARD_RULE)}))
+    return out
+
+
 def word(slot):
     """A string a pointer names; a new one goes to free space."""
     return Field(lambda buf: decode(buf, u32(buf, slot)),
@@ -867,6 +936,7 @@ def tables(rom):
     out['menus'] = (['menu', 'row'], [
         ((name, k), None, {'ui': num(a + 2 * k, 2, 0, 0x7FFF)})
         for name, a, n in MENUS for k in range(n)])
+    out['rules'] = (['rule'], rules())
     out['words'] = (['id'], [((i,), None, {'text': word(WORDS + 4 * i)})
                              for i in WORD_IDS])
     out['lawmaps'] = (['map', 'kind', 'line'], law_maps(rom))
@@ -899,6 +969,10 @@ def dump_tables(rom, outdir):
                     for c in cols])
         print('%-12s %3d rows -> %s' % (name, len(rows), path))
     worldpics.export(rom, outdir)
+    with open(os.path.join(outdir, 'screen.tsv'), 'w', encoding='utf-8',
+              newline='') as f:
+        f.write(PLAYER_ONLY + 'name\tvalues\twhat\n')
+        f.writelines('%s\t%s\t%s\n' % row for row in SCREEN)
 
 
 def check_edit(rom, new):
