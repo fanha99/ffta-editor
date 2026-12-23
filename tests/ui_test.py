@@ -683,6 +683,16 @@ def world_map(qt, window, ws, errors):
             info == 2 and shown != still and 'menu' not in view.state,
             '%s' % info)
     view.restart()
+    view.press('l')
+    for _ in range(8):
+        view.press('down')
+    menu = view.state.get('menu', {})
+    t.check('L shows the laws of the calendar and scrolls them',
+            menu.get('kind') == 'law' and (menu.get('row'),
+                                           menu.get('first')) == (6, 2),
+            '%s' % menu)
+    view.press('b')
+    view.restart()
     view.walk_to(19)
     view.step(10000)
     menu = view.state.get('menu', {})

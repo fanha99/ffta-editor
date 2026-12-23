@@ -23,7 +23,7 @@ from ffta.scene import boxtext
 # (x, y, width in tiles, title of world/titles.tsv)
 WINDOWS = {'foot': (11, 3, 9, 3), 'system': (11, 3, 8, 3),
            'list': (8, 2, 14, 10), 'info': (4, 2, 22, 18),
-           'town': (4, 2, 22, 3)}
+           'town': (4, 2, 22, 3), 'law': (2, 2, 27, None)}
 # 'info' and 'town' (arriving at a town, or A on it) are one window
 PLACE_WINDOWS = ('info', 'town')
 # the town menu (0803CDAC): world/facilities.tsv column, words.tsv string,
@@ -41,6 +41,11 @@ ICON_COLOURS = 256                  # icon pixels: after the 256 of BG
 FOOT_FLAGS = {1: 0x303, 2: 0x559}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
 PLACE_NAMES = 717                   # units.tsv id of location n's name
+LAW_ROWS = 7                        # days the Law window lists
+LAW_DAYS = 20                       # days of a calendar set
+# the Law window's map entries count from BG tile 0x56; the tiles are
+# screens/worldmap/banner_tiles, which starts at tile 0x52
+LAW_TILE = 0x56 - 0x52
 LIST_ROWS = 6                       # rows of the Area List's window
 FRAME, TEXT, PICKED, BULLET = 12, 12, 11, 13        # BG palette rows
 # the hand beside the picked row: (tile of obj_small, frames), measured
@@ -51,6 +56,9 @@ def items(world, state):
     """[(what, text)] of the open menu: `what` is the item's number in its
     table, or for the Area List the location."""
     kind = state['menu']['kind']
+    if kind == 'law':
+        return [(n, law) for n, (_, law, _) in
+                enumerate(law_rows(world, state['menu']))]
     if kind in PLACE_WINDOWS:
         location = state['menu']['place']
         words = {int(r['id']): r['text'] for r in _rows(world.at('world',
@@ -77,6 +85,68 @@ def items(world, state):
             continue
         out.append((row, ui[int(r['ui'])]))
     return out
+
+
+def law_rows(world, menu):
+    """The seven days of the Law window (08039424): [(row kind, law,
+    recommended)].  menu['set'] is the calendar set, 'day' today 1..20,
+    'first' the days scrolled."""
+    days = next(r for r in _rows(world.at('laws', 'law_sets.tsv'))
+                if int(r['set']) == menu.get('set', 0))
+    laws = {int(r['id']): r
+            for r in _rows(world.at('laws', 'law_table.tsv'))}
+    first = menu.get('first', 0)
+    today = menu.get('active', 1)           # days under today's mark
+    out = []
+    for i in range(LAW_ROWS):
+        place = (first + i) % LAW_DAYS
+        law = laws[int(days['day%d' % ((menu.get('day', 1) - 1 + place)
+                                       % LAW_DAYS + 1)])]
+        # 0803920C: 2 is a marked row; +4 and +8 shape the edge below
+        kind = 2 if place < today else 0
+        after = (place + 1) % LAW_DAYS < today
+        if i == LAW_ROWS - 1:
+            kind += 4
+        elif kind <= 1 and after:
+            kind += 8
+        elif kind > 1 and not after:
+            kind += 4
+        other = laws.get(int(law['recommended']))
+        out.append((kind, law['name'], other['name'] if other else ''))
+    return out
+
+
+def law_maps(world):
+    """{(map, kind, line): [map entries]} of world/lawmaps.tsv."""
+    return {(r['map'], int(r['kind']), int(r['line'])):
+            [int(v, 16) for v in r['tiles'].split()]
+            for r in _rows(world.at('world', 'lawmaps.tsv'))}
+
+
+def law_window(world, menu):
+    left, top, width, _ = WINDOWS['law']
+    window = Window(world, left, top, width, 3 + 2 * LAW_ROWS, frame=False)
+    maps = law_maps(world)
+    picked = menu.get('row', 0)
+    rows = law_rows(world, menu)
+    for line in range(3):
+        window.strip(maps['head', 0, line], 0, line if line < 2 else 16)
+    for n, (kind, law, other) in enumerate(rows):
+        row, shift = 2 + 2 * n, 16 if kind & 2 else 0
+        for line in range(2):
+            window.strip(maps['left', kind, line], 0, row + line)
+        if n == picked:
+            name = 'last'
+            for line in range(2):
+                window.strip(maps[name, kind, line], 12, row + line)
+        if n + 1 == picked:
+            window.strip(maps['edge', kind, 0], 12, row + 1)
+        window.text(law, 8 + shift, row, 8 + shift + 112, 5)
+        if n == picked:
+            window.text(other, 104 + shift, row, 104 + shift + 112, 9)
+    window.hand((0, 1), left * 8 - 16 + menu.get('hand', 0),
+                (top + 2 + 2 * picked) * 8 + 4)
+    return window.panel, window.fill, window.pointer, []
 
 
 def point(world, state):
@@ -122,11 +192,14 @@ class Window:
     """The pixels of one window: 'panel' is opaque, 'fill' see-through,
     'pointer' the hand; {(x, y): colour number}."""
 
-    def __init__(self, world, left, top, width, height, fill=FRAME):
+    def __init__(self, world, left, top, width, height, fill=FRAME,
+                 frame=True):
         self.world, self.left, self.top = world, left, top
         self.width, self.height = width, height
         self.panel, self.fill, self.pointer = {}, {}, {}
         self.frame = world.sheet_tiles('worldmap/frame_tiles')
+        if not frame:
+            return
         # 08016344: the frame
         for row, corner, edge in ((0, 5, 6), (1, 7, 8), (height - 1, 9, 10)):
             self.bar(row, corner, edge)
@@ -143,6 +216,21 @@ class Window:
                 if v:
                     out[(self.left + column) * 8 + i,
                         (self.top + row) * 8 + j] = palette * 16 + v
+
+    def strip(self, entries, column, row):
+        """A line of BG map entries: tile of the frame's sheet, hflip,
+        vflip, palette."""
+        data = self.world.sheet_tiles('worldmap/banner_tiles')
+        for n, e in enumerate(entries):
+            pixels = tile(data, (e & 0x3FF) + LAW_TILE, 4)
+            for j in range(8):
+                for i in range(8):
+                    v = pixels[7 - j if e & 0x800 else j][
+                        7 - i if e & 0x400 else i]
+                    if v:
+                        self.panel[(self.left + column + n) * 8 + i,
+                                   (self.top + row) * 8 + j] = \
+                            (e >> 12) * 16 + v
 
     def bar(self, row, end, middle):
         for column in range(self.width):
@@ -214,6 +302,8 @@ def layers(world, state):
     inside; the hand.  `colours` are those numbered past the BG palettes."""
     menu = state['menu']
     kind = menu['kind']
+    if kind == 'law':
+        return law_window(world, menu)
     left, top, width, title = WINDOWS[kind]
     rows = items(world, state)
     picked = menu.get('row', 0)

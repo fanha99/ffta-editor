@@ -81,6 +81,15 @@ TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
 WORDS = 0x085668B0                             # u32 string per symbol word
 # the town menu's: pub, shop, prison, card keeper, monster bank, treasure hunt
 WORD_IDS = range(2, 8)
+# the Law window's tilemaps (08039424, 08038ECC): rows of u16 map entries, one
+# after the other, without the frame's first tile.  Fixed ones, then tables of a pointer
+# per row kind
+LAW_HEAD = [(0x08955EB8, 2), (0x08955F24, 1)]
+LAW_HEAD_WIDTH = 27
+LAW_MAPS = [('left', 0x08391D44, 2), ('last', 0x08391D6C, 2),
+            ('other', 0x08391D94, 2), ('edge', 0x08391DBC, 1)]
+LAW_WIDTH = 15
+LAW_KINDS = 10
 BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
               'wander', 'go to goal, then wander', 'wander within 1 of home']
 CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
@@ -729,6 +738,38 @@ def word(slot):
                  str, str)
 
 
+def halves(addr, count):
+    """`count` u16 in hex."""
+    def parse(t):
+        out = [int(v, 16) for v in t.split()]
+        if len(out) != count or any(not 0 <= v <= 0xFFFF for v in out):
+            raise ValueError('%d halfwords of 4 hex digits' % count)
+        return out
+
+    def write(b, v):
+        b.write(addr, struct.pack('<%dH' % count, *v))
+
+    return Field(lambda buf: [u16(buf, addr + 2 * i) for i in range(count)],
+                 write, parse, lambda v: ' '.join('%04x' % n for n in v))
+
+
+def law_maps(rom):
+    out = []
+    line = 0
+    for base, lines in LAW_HEAD:
+        for n in range(lines):
+            out.append((('head', 0, line), None, {'tiles': halves(
+                base + 2 * LAW_HEAD_WIDTH * n, LAW_HEAD_WIDTH)}))
+            line += 1
+    for name, table, lines in LAW_MAPS:
+        for kind in range(LAW_KINDS):
+            base = u32(rom, table + 4 * kind)
+            out += [((name, kind, n), None, {'tiles': halves(
+                base + 2 * LAW_WIDTH * n, LAW_WIDTH)})
+                for n in range(lines)]
+    return out
+
+
 def tables(rom):
     """{file: (key columns, [(key, name or None, {column: Field})])}."""
     names = [decode(rom, p) for p in pointer_table(rom, UNIT_NAMES)]
@@ -828,6 +869,7 @@ def tables(rom):
         for name, a, n in MENUS for k in range(n)])
     out['words'] = (['id'], [((i,), None, {'text': word(WORDS + 4 * i)})
                              for i in WORD_IDS])
+    out['lawmaps'] = (['map', 'kind', 'line'], law_maps(rom))
     out['titles'] = (['title'], [((i,), None, {
         'tiles': num(TITLES + 4 * i, 1, 0, 6),
         'first': num(TITLES + 4 * i + 1),

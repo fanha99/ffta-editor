@@ -252,8 +252,9 @@ class World:
             add(front, 'feathers', self.step('feathers', anim,
                                              ticks.get('cursor', 0)),
                 cx, (cy - scroll) & 255, base('feathers'))
-        add(front, 'month', 0, 0x9C, 18 * 8 + 1)          # 0804C044
-        add(front, 'day', 0, 0xE0, 18 * 8 + 1)
+        if state.get('panels', True):
+            add(front, 'month', 0, 0x9C, 18 * 8 + 1)      # 0804C044
+            add(front, 'day', 0, 0xE0, 18 * 8 + 1)
 
         under = self.slot_under(cx, cy) if shown else 0
         for location, (slot, _) in sorted(state['places'].items()):
@@ -323,6 +324,8 @@ class World:
 
     def panels(self, state):
         """{(x, y) on screen: palette index} of BG3, the two panels."""
+        if not state.get('panels', True):       # the Law window takes BG3
+            return {}
         vram = bytearray(1024 * 32)
         for name, first in HUD_SHEETS:
             data = self.sheet_tiles(name)
@@ -354,11 +357,11 @@ class World:
         menu = None
         if state.get('menu'):
             # a window is up: no cursor, no banner, the buttons slid off
-            # the R button stays beside a place's Info window
+            # the R button stays beside a place's Info window, L by Law
+            kind = state['menu']['kind']
             state = worldmenu.point(self, dict(
-                state, cursor_shown=False,
-                buttons=(0, 24) if state['menu']['kind'] == 'info'
-                else (0, 0)))
+                state, cursor_shown=False, panels=kind != 'law',
+                buttons={'info': (0, 24), 'law': (24, 0)}.get(kind, (0, 0))))
             menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
         vram = self.obj_vram(state, banner)

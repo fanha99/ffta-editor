@@ -326,7 +326,21 @@ Arriving at a town, or A on the party's town, opens the same window with
 title 3 (MENU) and the inside in palette 12, both buttons gone (mGBA: every
 pixel); a place without facilities opens nothing.
 
-`world/menus.tsv`, `words.tsv`, `titles.tsv` and `titles/NN.png` are written
+The Law window (L, `08039424`, `08038ECC`), at (2,2), 27 x 17 tiles: the head
+(`0x08955EB8` two lines, `0x08955F24` at line 16), then seven days from today,
+two lines each from line 2.  Map entries count from BG tile 0x56 (tiles:
+`screens/worldmap/banner_tiles`, which starts at 0x52); lines of a map follow
+one another.  A day's row kind is 2 when marked (today), +4 on the last row or
+before an unmarked one, +8 before a marked one; the maps by kind are pointer
+tables `0x08391D44` (the law, columns 0..14), `0x08391D6C` (the recommended
+one, columns 12..26, on the picked row only), `0x08391DBC` (the edge above it).
+The law's name is at x 8, the other at x 104, both +16 on a marked row, in
+palettes 5 and 9.  The days are `laws/law_sets.tsv`, the names and the
+recommended law `law_table.tsv`.  L stays, the panels of BG3 are gone.
+mGBA: every pixel of five states.  Clan law cards (which mark more days) and
+the card page (SELECT) are not drawn.
+
+`world/menus.tsv`, `words.tsv`, `lawmaps.tsv`, `titles.tsv` and `titles/NN.png` are written
 back by `worldmap.py apply`.
 
 ## Screen piece lists

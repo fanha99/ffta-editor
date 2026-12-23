@@ -179,7 +179,7 @@ class WorldMapView(QWidget):
     # ---- the list menus ----------------------------------------------------
     KEYS = {Qt.Key_Return: 'a', Qt.Key_Enter: 'a', Qt.Key_Escape: 'b',
             Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start',
-            Qt.Key_I: 'r'}
+            Qt.Key_I: 'r', Qt.Key_L: 'l'}
 
     def keyPressEvent(self, event):
         key = self.KEYS.get(event.key())
@@ -200,8 +200,19 @@ class WorldMapView(QWidget):
                     self.open_menu('foot')
                 elif key == 'r':
                     self.open_info()
+                elif key == 'l':
+                    self.open_law()
                 return
             rows = worldmenu.items(self.world, self.state)
+            if menu['kind'] == 'law' and key in ('up', 'down'):
+                row = menu['row'] + (1 if key == 'down' else -1)
+                first = menu['first']
+                if not 0 <= row < worldmenu.LAW_ROWS:
+                    first = (first + row - menu['row']) % worldmenu.LAW_DAYS
+                    row = menu['row']
+                self.state['menu'] = dict(menu, row=row, first=first)
+                self.show_state(self.state)
+                return
             if key in ('up', 'down') and rows:
                 row = menu['row'] + (1 if key == 'down' else -1)
                 self.state['menu'] = dict(menu, row=row % len(rows), tick=0)
@@ -234,6 +245,12 @@ class WorldMapView(QWidget):
         if location is None:
             return
         self.state['menu'] = {'kind': 'info', 'place': location, 'row': 0}
+        self.show_state(self.state)
+
+    def open_law(self):
+        """L: the Law window, the calendar set 0 from today."""
+        self.state['menu'] = {'kind': 'law', 'set': 0, 'row': 0, 'first': 0,
+                              'day': self.state['day']}
         self.show_state(self.state)
 
     def open_town(self, location):

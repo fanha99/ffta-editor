@@ -37,6 +37,9 @@
   and `words.tsv` written back; mGBA: every pixel of five states.  Key I in the
   editor window.
 - Arrival: a town's menu (also A on it), every pixel in mGBA (two cases).
+- The Law window (L): seven days, scrolling, the recommended law of the picked
+  day; `lawmaps.tsv` written back; mGBA: every pixel of five states.  Set 0 in
+  the editor window.
 - Daily step: clan spawn (`080CF7F4`) and area turf (`080CFAD4`) in
   `worldwalk.py` from `clan_chance.tsv`, `clan_rules.tsv`, `clans.tsv`,
   `locations.tsv`; ported from the decompiled C, run in Python, not compared
@@ -63,10 +66,11 @@ files.
 
 ## Unknown or not done
 
-- Windows not drawn: the missions of a place's Info; Law (`08039424`: a 27 x 17
-  window of 7 day rows from the calendar `0x08528E1C` and laws `0x08528F34`,
-  tilemaps `0x08955EB8`, `0x08955F24`, row styles by `0803920C`), the place
-  description, System's Save/Load/Options/Back, confirm boxes and messages.
+- Windows not drawn: the missions of a place's Info, the card page of Law and
+  the marks clan law cards give (`080399..`, SELECT), the place description,
+  System's Save/Load/Options/Back, confirm boxes and messages.
+- Which calendar set a game is on (save `0x1F6A`) is not set by the drawer's
+  state (`menu['set']`).
 - The Area List past 6 places (scroll arrows) is not drawn or compared.
 - The hand's script (timing measured); the sounds of the menus.
 - Missions and dispatches (`080CFCD0`'s list loop, `080D17C4`'s story and
@@ -82,8 +86,7 @@ files.
 
 ## Next steps
 
-1. The Law window.
-2. Missions on the map (the board, their markers, what a place starts).
+1. Missions on the map (the board, their markers, what a place starts).
 
 ## No decomp C
 

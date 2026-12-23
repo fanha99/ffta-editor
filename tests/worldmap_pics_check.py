@@ -224,6 +224,15 @@ def main(argv):
             at >= ARENA and w.decode(image, at) == 'Inn'
             and {a for a in diff(rom, image) if a < ARENA}
             <= set(range(w.WORDS + 8, w.WORDS + 12)))
+    d, path = fresh(work, 'table_lawmaps', 'lawmaps.tsv')
+    cell(path, ('left', '0', '1'), 'tiles', lambda v: '5019' + v[4:])
+    image = build(rom, d)
+    changed = diff(rom, image)
+    base = w.u32(rom, w.LAW_MAPS[0][1]) - w.B
+    t.check('a line of the Law window is written back',
+            image[base + 2 * w.LAW_WIDTH:][:2] == b'\x19\x50'
+            and changed == {w.B + base + 2 * w.LAW_WIDTH},
+            '%s' % [hex(a) for a in changed])
     d, path = fresh(work, 'title', 'titles/02.png')
     rows, pal = read_indexed(path)
     rows = [bytearray(r) for r in rows]
