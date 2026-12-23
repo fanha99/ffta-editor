@@ -177,6 +177,17 @@
     event 69: the frames looked at differ only in idle units and torches.
     Measured: `RAYS`, `WHITEN`, `HIDE`, `LENGTH`.
 
+24. (work/opcode2) `clip` 23 (events 30, 209) and 32 (101, 219), each played
+    from its own files. `ffta/scene/effectparts.py`: the parts that are not one
+    row each (object cells and steps, palette script, blend, map) and `Played`,
+    a `Spell` on those values; `ffta/scene/shows.py`: the registry. A new
+    effect of this kind is one module with `CLIPS`, `PARTS`, `of`, listed in
+    `shows.py` and `effectfiles.MODULES`; `stage.py` and `stageview.py` need
+    no line. Verified on mGBA: event 209 (game 1283+k = ours 1170+k) 99.4..100%
+    over the 278 frames; event 101 (11025+k = 11033+k) 97.6..99.9% over the
+    140. Both lengths are the game's (278, 140) from the parts' own data.
+    Measured: `swallow.lead`, `arrival.lead`.
+
 ## Next
 
 - `clip` 30, read only: its second child (`0x080E5694` -> `0x080E5310`) is
@@ -184,15 +195,16 @@
   window rings (`greyfx`'s `portalfx.circle` shape) over BG3 map
   `0x088F46CC` with particles `0x083A6E24`; units 14 -> 81 swap 20 frames
   into the pillar. Event 98: game frames 2628..2908.
-- `clip` 30 (`0x0811D4A0`, event 98: unit 14 becomes unit 81), 31
-  (`0x0811DA64`, event 100), 32 (`0x0811DBCC`, event 101): all have C, each
-  its own particle paths (`0x080D6098`), palette and blend scripts and
-  sprites; spell-sized ports. 1..11 run only in the test events 188..198.
+- `clip` 30 (`0x0811D4A0`, events 98, 215), 31 (`0x0811DA64`, events 100,
+  217, 218; children `0x0811D5FC` (affine layer), `D73C`, `D8A4`, the dissolve
+  `080DFA70`): C for all, not ported; spell-sized.
+- `clip` 20 (events 41, 207), 21 (26, 193, 208): story events too, not test
+  ones only. Routine `beamfx`'s; children `0x0811C50C` (a unit changes under
+  a BG3 layer), `0x0811C6B0` (eight objects circle).
+- `clip` 6..8 are in events 26, 34, 41, 59, 69 (6..8 together), 9 in 41; 1..4
+  in 26, 34, 41, 69.
 - Weapons are never drawn (the sword of `clip` 29, and probably the card of
   actor 22 in events 65, 93): the object the game adds to an attack's pose.
-- Then: `clip` 1..4 (`0x0811AF98`), 6..9; 20, 21 share
-  `beamfx`'s routine but have other blends and children (`0x0811C50C`,
-  `0x0811C6B0`).
 - `clip_open` drift in event 5: not there (checked). Its three `clip_open` take
   11 frames in the game too; the 21 is the `wait 20` before it. `scene_trace
   --compare` on events 5, 222, 225: every wait agrees. Small drifts that add
@@ -237,6 +249,8 @@ and "Running a script" name, and those of item 5.
 - `0811E618` | `clip` 40 | assembly | events 5, 225 against mGBA
 - `0809B88C` | path movement; not read, not ported (path waits are 16 frames
   longer in the game) | - | -
+
+- `080D4D2C`, `08147EC8`, `081484CC` (used by `clip` 31) | not looked for.
 
 Wrong (vendor C that gives another result than the game): none found. (The old
 note that `clip 49` ran `0x0811EA68` was our own indexing error.)
