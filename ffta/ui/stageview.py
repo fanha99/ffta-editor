@@ -40,6 +40,7 @@ from ffta.scene import portalfx
 from ffta.scene import swipefx
 from ffta.scene import changefx
 from ffta.scene import unitfx
+from ffta.scene import usefx
 from ffta.gfx.spells import scene as unit_effects
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import stage as scene
@@ -534,6 +535,8 @@ class View:
             return self.spelling(screen, stage, cx, cy, shade)
         if stage.seal:
             return self.sealing(screen, stage, cx, cy, shade)
+        if stage.use:
+            return self.using(screen, stage, cx, cy, shade)
         rom = stage.cast and castfx.of(self.data)
         if not rom:
             return screen
@@ -583,6 +586,35 @@ class View:
             return screen
         return self.composed(screen, self.cast[2].compose(self.cast[3][k],
                                                           pixels(screen)))
+
+    def using(self, screen, stage, cx, cy, shade):
+        """`screen` under the item, the particles and the Potion of `clip 50`
+        (ffta.scene.usefx)."""
+        begin, unit, times = stage.use
+        made, k = usefx.of(self.data), stage.frame - begin
+        px, py = stage.spot(unit)
+        x = (px - cx + SIZE // 2) % SIZE - SIZE // 2
+        y = (py - cy + SIZE // 2) % SIZE - SIZE // 2
+        if times.burst <= k < times.burst + made.burst_frames:
+            found = made.particles.burst(x, y).get(k - times.burst)
+            if found:
+                screen = self.composed(screen, made.particles.compose(
+                    made.particles.frame(found), pixels(screen)))
+        if usefx.item_shown(times, k):
+            top = y - stage.n.item_lift - 8
+            for i, j, colour in made.icon:
+                at = x - 8 + i, top + j
+                if 0 <= at[0] < WIDTH and 0 <= at[1] < HEIGHT:
+                    screen.setPixel(*at, 0xFF000000 | sum(
+                        (c & 0xF8) << s for c, s in zip(colour, (16, 8, 0))))
+        if k >= times.potion:
+            if self.cast[0] != stage.use or self.cast[1] != shade:
+                potion = made.potion(x, y, self.map_colours(stage, shade))
+                self.cast = stage.use, shade, potion, potion.frames()
+            if k - times.potion < len(self.cast[3]):
+                screen = self.composed(screen, self.cast[2].compose(
+                    self.cast[3][k - times.potion], pixels(screen)))
+        return screen
 
     def map_colours(self, stage, shade):
         """The map's 256 colours, as `clip 45` left them."""
