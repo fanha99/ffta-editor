@@ -100,10 +100,10 @@ battle won in mGBA). Mission gains (`missions.tsv` `exp_*`) and the level rows
 |---|---|---|---|
 | `0x0812260C` | `select_unit` handler | disassembly | mGBA, `roster --boot`, 254/255; other ids read only |
 | `0x0800977C` | New Game: clan, money, items | disassembly | mGBA: the clan in memory and in the save |
-
-Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
-`08125578`, `080C83CC`, `08124CE8`, `080CB65C`.
 | `081242A0` | `place` | disassembly | read |
 | `08124560` (C exists, the null deploy list is not in it) | `actor_to_spot` | disassembly | read |
 | `080D241C` | recruit builder | disassembly | mGBA, `clan --boot` (a story recruit) |
 | `08049500`, `08046200` | clan experience after a mission | disassembly (`08046854` has C and agrees) | read |
+
+Vendor C read and agreeing with use: `080C9644`, `08123234`, `081255C8`,
+`08125578`, `080C83CC`, `08124CE8`, `080CB65C`.
