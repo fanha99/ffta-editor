@@ -323,7 +323,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/engine/` | what the scene player reads that nothing else exports ([data](design/scene-player.md#data)) |
 | `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
 | `assets/dialogue.txt`, `scripts.txt`, `music/` | dialogue, cutscene scripts, songs as MIDI |
-| `assets/audio/` | 285 samples as WAV, and an index of all 454 songs |
+| `assets/audio/` | the sound as [editable files](formats/audio.md#editable-files), and an index of all 454 songs |
 | `assets/terrain/`, `palettes/`, `blobs/`, `text/`, `encounters/`, ... | what `extract_all` reads to check the formats, as JSON |
 
 Every PNG is indexed (palette) with its clear colour marked, but the two
