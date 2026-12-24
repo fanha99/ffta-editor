@@ -79,17 +79,29 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items; shops selling new items and a menu tab for new weapons (way found, booted by hand) | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); a learned added ability; the new scene steps | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
+| Battles, unknown | why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried | [tools](tools.md) |
-| Other battle triggers | reaching a tile needs code; why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 5, 10, 11; numbers measured, not read | [design](design/scene-player.md#unknowns) |
 | Spells, the rest | about 150 animations not played; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | World map, the rest | pub screen, card shop stock (`080CBF34`), random reward card (`080D21A8`) | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
+
+## Suggestions
+
+Changes of ours to how the game works. First the tools follow the game's own
+code exactly; these wait until the user picks one.
+
+| What | Note | Details |
+|---|---|---|
+| Shops selling new items | A: a town's own list, data only. B: every shop by story progress, one word in the code. Both booted by hand | [game data](formats/game-data.md#what-a-shop-sells) |
+| New weapons in a menu tab | the game knows a weapon by id 1..252; ask for type 1..19 instead, in the same 28 bytes (not built; a longer routine was booted) | [game data](formats/game-data.md#what-a-shop-sells) |
+| New consumables | ids 362..375 have an inventory bank of their own; a new one goes to the wrong bank | [game data](formats/game-data.md#what-a-shop-sells) |
+| More new records | jobs for the player's clan, longer learn lists, more than 12 items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Win by reaching a tile | needs new code | [battles](formats/battles.md#other-endings) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 
 Routines the decomp has no C for: [decomp gaps](decomp-gaps.md). Small

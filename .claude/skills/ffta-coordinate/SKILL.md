@@ -16,6 +16,9 @@ agents write the code. Answer the user in Vietnamese.
   go-ahead, unless they already told you to run it.
 - Two parts that edit the same files do not run together: put one off, or name
   in both briefs who owns the file.
+- Matching the game's own code comes first. Changes of ours to how the game
+  works (patched routines, lifted limits) go into "Suggestions" of
+  `docs/status.md` and are not built until the user picks one.
 - Where the game's code must be read first, or new code may have to go into the
   game, the agent only investigates and reports. The user chooses the approach
   before anyone builds it.
