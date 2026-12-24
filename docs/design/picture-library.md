@@ -101,7 +101,7 @@ in the scene player.
 | 4 | the stone tint by palette index, faded in as the game does | **done**: the unit of scene 95 equals mGBA on 13 frames of the fade and after |
 | 5 | one RGB conversion | an edited workspace of export 28 builds the same bytes; own commit |
 
-Then the viewer, then the kinds one by one ([to do](../status.md#to-do)).
+Then the [viewer](picture-viewer.md), then the kinds one by one ([to do](../status.md#to-do)).
 
 When the write-back moves to `cut.py`:
 

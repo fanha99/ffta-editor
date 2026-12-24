@@ -1,0 +1,44 @@
+# Picture viewer
+
+A window of its own that shows any picture of the game put together as on
+screen, and says where each dot comes from. Read only. Not written yet.
+
+    python -m ffta.view [ROM]          its own window; no workspace needed
+
+## What it does
+
+- Left: a tree by kind (portraits, unit sprites, screen banks, tile sheets,
+  icons), with search by number, name or ROM address.
+- Middle: the picture, zoom 1..16, pieces outlined on demand; frames of an
+  animation as a strip, played at their own durations.
+- Right: the palettes the game uses it with, one click to change.
+- Under the pointer: colour number, piece, tile, ROM address, codec, and **every
+  other picture that shows this tile**; a click opens one.
+- Tile view: the raw block of the picture, tiles no picture shows greyed.
+
+## Parts
+
+| part | does | imports |
+|---|---|---|
+| `ffta/view/kinds/<kind>.py` | `listed(rom)`: [(key, name)]; `load(rom, key)`: a `Set` and its blocks | the kind's module in `ffta/gfx/`, `ffta/pic/`; no Qt |
+| `ffta/view/index.py` | {(block, tile): [(kind, key, frame)]}, built once in the background | kinds; no Qt |
+| `ffta/view/window.py` | the window | `ffta/pic/`, `ui/qpic.py`; nothing of the editor |
+
+- A block is (ROM address, codec, bpp, first tile). A raw block gives a dot's
+  exact ROM address; a packed one gives the block's address and the offset after
+  unpacking, and says so.
+- `load` is the ROM layer of step 4 of the [library](picture-library.md): when a
+  kind moves, its module takes the function over and the viewer calls it there.
+- The editor can hold the same window later; it takes a source of `Set`s, so
+  workspace files can be a second source.
+
+## Order
+
+| # | task | proof |
+|---|---|---|
+| 1 | kinds: screen banks, tile sheets, portraits, unit sprites, icons | every picture equals the present export, by colour number |
+| 2 | index | tiles of `menu/panel_b` in no picture: the 100 of `banks/coverage.json` |
+| 3 | window | opened off screen on each kind; time to show a picture under 0.2 s |
+
+Maps, world map screens, spells and fonts are left out of the first version:
+the first two have their own drawers, the others are laid out by code.
