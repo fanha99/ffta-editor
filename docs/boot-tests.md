@@ -38,3 +38,7 @@ with the Potion given Fire's animation; turning Fire's colours changes the burst
 
 `selftest.py` section [7] checks that the dump-and-apply tools produce the exact
 bytes of `dlggrow` and `scriptgrow0`.
+
+`tests/workspace_test.py --boot`: a new workspace with a title picture, a line,
+a portrait and map 1's colours edited; all four show (frames 600 and 2,400). An
+unedited workspace builds the ROM's bytes.

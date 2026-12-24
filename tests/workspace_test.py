@@ -3,7 +3,8 @@
 
     python tests/workspace_test.py [--boot]
 
---boot replaces the palette of the opening battle's map, which must show.
+--boot edits a title picture, a line, a portrait and the map's colours of a
+new workspace and runs the image: each must show.
 """
 import json
 import os
@@ -12,6 +13,7 @@ import stat
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 from ffta.gfx import spritewrite
@@ -487,27 +489,73 @@ t.check('two bad files are both reported',
         and built() == before, out)
 
 if '--boot' in sys.argv:
-    from boot_test import run as boot
-    for rel in ('units/units.tsv', 'stats/jobs.tsv'):
-        run('restore', rel)
-    colours = lines('maps/001/palette.txt')
-    swapped = []
-    for s in colours:
-        swapped.append(' '.join(
-            '%04x' % (v >> 5 & 0x3FF | (v & 31) << 10)
-            for v in (int(c, 16) for c in s.split())))
-    save('maps/001/palette.txt', swapped)
+    from ffta.core.ppm2png import convert
+
+    # a workspace as the editor makes one now: only the files it edits are
+    # there.  Every edit shows in the title screen or the opening's first line
+    W = t.work('workspace', 'boot', 'x')[:-2]
+    shutil.rmtree(W, ignore_errors=True)
+    workspace.create(t.ROM, W)
+    ws = workspace.Workspace(W)
+    for rel in ('dialogue.txt', 'maps/001/palette.txt',
+                'portraits/portrait099.png', 'screens/title/picture.png'):
+        ws.export(rel)
+
+    save('maps/001/palette.txt', [' '.join(
+        '%04x' % (v >> 5 & 0x3FF | (v & 31) << 10)
+        for v in (int(c, 16) for c in s.split()))
+        for s in lines('maps/001/palette.txt')])
+    text = '\n'.join(lines('dialogue.txt'))
+    said = "We're just gonna@nlose."
+    t.check('the opening line is in the dialogue export', said in text)
+    save('dialogue.txt', text.replace(said, 'BOOTED FROM THE@nworkspace.').split('\n'))
+    rows, pal = read_indexed(at('portraits/portrait099.png'))
+    write_indexed(at('portraits/portrait099.png'),
+                  [[49 - v if 0 < v < 49 else v for v in r] for r in rows], pal,
+                  transparent=[0])
+    rows, pal = read_indexed(at('screens/title/picture.png'))
+    rows = [list(r) for r in rows]
+    for r in rows[len(rows) // 2:len(rows) // 2 + 32]:
+        r[:] = [rows[0][0]] * len(r)
+    write_indexed(at('screens/title/picture.png'), rows, pal)
     code, out = run('build')
-    t.check('the recoloured map builds', code == 0, out[-800:])
+    t.check('the workspace of four edits builds', code == 0
+            and all(k in out for k in ('dialogue', 'edited_maps', 'portraits',
+                                       'screens')), out[-1500:])
+
     blank = t.work('blank.sav')
     with open(blank, 'wb') as f:
         f.write(b'\xFF' * 0x10000)
-    seen = {}
-    for name, path in (('original', t.ROM), ('mod', at('build/mod.gba'))):
+
+    def shots(name, path):
+        """{frame: pixel rows} of one run with the demo input."""
         stem = t.work('workspace', name)
         shutil.copy(blank, stem + '.sav')
-        seen[name] = boot(t.RECOMP, path, 4800, stem + '.ppm', demo=True,
-                          sav=stem + '.sav').get('hash')
-    t.check('the replaced map reaches the screen',
-            seen['mod'] and seen['mod'] != seen['original'], seen)
+        subprocess.run([*t.command(t.RECOMP), 'frames', path, '--demo',
+                        '--sav', stem + '.sav', '--frames', '2400',
+                        '--dump-at', '600', '--out', stem + '.ppm'],
+                       check=True, capture_output=True, timeout=600)
+        found = {}
+        for frame, ppm in ((600, stem + '_600.ppm'), (2400, stem + '.ppm')):
+            convert(ppm)
+            with open(ppm, 'rb') as f:
+                data = f.read()[-240 * 160 * 3:]
+            found[frame] = [data[i:i + 720] for i in range(0, len(data), 720)]
+        return found
+
+    with ThreadPoolExecutor(2) as pool:
+        was, now = pool.map(shots, ('original', 'mod'),
+                            (t.ROM, at('build/mod.gba')))
+
+    def same(frame, left, top, right, bottom):
+        return all(was[frame][y][3 * left:3 * right]
+                   == now[frame][y][3 * left:3 * right]
+                   for y in range(top, bottom))
+
+    t.check('the title picture shows', not same(600, 0, 0, 240, 160))
+    t.check('the line shows', not same(2400, 50, 18, 180, 62))
+    t.check('the portrait shows', not same(2400, 196, 4, 236, 60))
+    t.check('the map\'s colours show', not same(2400, 0, 80, 240, 160))
+    t.check('control: the bubble beside the line is as it was',
+            same(2400, 182, 20, 190, 60))
 t.finish()
