@@ -322,6 +322,7 @@ PLAYER = {
                     'sprite sets with the wider shadow'),
     'shadow.rows': ((4, 7, 8, 8, 8, 7, 4), 'half widths of the shadow'),
     'shadow.large': ((3, 6, 8, 9, 9, 8, 6, 3), 'and of the wider one'),
+    'quench.lead': (3, 'clip 5: before the palette script'),
     'darken.frames': (20, 'clip 45 46: steps'),
     'darken.late': (2, 'clip 45 46: frames to step 0'),
     **{'banner.shape%02d' % i: ((t, *rows), 'mission banner: frame, then how '

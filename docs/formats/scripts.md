@@ -266,6 +266,22 @@ Poses and paths:
   (going, coming; the first from the swap, the second from the start). Song 144
   (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
   instruction (seen on event 80: the loader and the copy take that long).
+- `clip` 5 (`0x0811B1C8`, effect 367; events 59, 192, 193): a light of the map
+  goes out. Read in the code: sound record `0x083A69E8` (one, song 486);
+  palette script `0x0894C758` over BG colours 81..95 (a mix of each colour with
+  `0x194E` over 20 frames, then to black over 90); when its task is gone, tile
+  `0x27F` of charblock 0 is filled with pixel 15, colour 159 is made black and
+  the entry `0x927F` (literal `0x0811B298`) goes into two rectangles of the
+  ground layer's buffer (`0x020091A0 + 0x2000`), records of 12 bytes at
+  `0x083A69F0` (u8 left, u8 top, s16 right, s16 bottom): x 21..25 y 34..37, x
+  26..27 y 33..35. No map of the screen is copied: the cells show once one is
+  made from the buffer again, as the camera moves (`0x08019E84`,
+  `0x0801E0DC`) or a window of the map is built (`clip 6`, `0x080D8384`). The
+  routine also copies BG colours 80..95 to byte `0x9E` of the effect system's
+  state + 12 when its flag `0x20` is set (not followed). Compared with mGBA:
+  the palette is the game's on every frame; the script starts 3 frames after
+  the instruction (measured); the filled cells show as above; after `clip 6`
+  the map's colours have no row 9, so they stay black.
 - `clip` 14, 15 and 18: `0x0811C2E8` (effects 376, 377, 380), a unit flies to
   its place. The unit is the second byte of its `0x083A8194` record (28, 29,
   32). Its picture is copied to BG3 (`0x080DB00C`), which scrolls so that the

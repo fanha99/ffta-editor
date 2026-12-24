@@ -84,7 +84,9 @@ and the differences side by side. Measured when each part was written:
 
 ## Unknowns
 
-- Not drawn: `clip` 5, 10 and 11, and the jitter of `shake`.
+- Not drawn: `clip` 10 and 11, and the jitter of `shake`.
+- Map tile animations run 2 frames off the game's in one frame pair of every
+  animation step (seen in events 59, 192, 193 before any `clip`).
 - The places of rain and snow come from another random generator than the game's.
 - The `player` [numbers](#numbers) are measured or guessed, not read from the game.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from

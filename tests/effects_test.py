@@ -4,9 +4,12 @@ reads as the ROM does, an unedited export builds the ROM's bytes, an edit is
 written and read back, what does not fit is refused."""
 import os
 
+from PySide6.QtGui import QGuiApplication
+
 import testlib as t
 from ffta.core import build, files
-from ffta.scene import assetdata, effectfiles, romdata
+from ffta.scene import assetdata, effectfiles, romdata, stage
+from ffta.ui import stageview
 
 # one part of each kind over data no other test writes, beside the modules'
 SAMPLE = {'sample': (
@@ -128,6 +131,29 @@ def grimoire(rom, base, found):
         own.save(rom, os.path.join(folder, name, part + '.tsv'))
 
 
+def play(rom, event, frames):
+    """(stage, its drawing) `frames` frames into the scene."""
+    scene = stage.Stage.of_event(rom, event, tap=40)
+    while scene.frame < frames:
+        scene.step()
+    return scene, stageview.View(scene.data).draw(scene)
+
+
+def quench(rom):
+    """`clip 5` in event 192: what mGBA shows."""
+    seen = []
+    for frame in (233, 250, 340):
+        colours = play(rom, 192, frame)[0].map_palette()
+        seen.append((colours[0x51], colours[0x59]))
+    t.check('clip 5 takes the colours through the game\'s',
+            seen == [(0x77FF, 0x2F3B), (0x7FFF, 0x43FF), (0, 0)], seen)
+    scene, screen = play(rom, 192, 345)
+    dots = [screen.pixel(105, 67) & 0xFFFFFF,       # the light's hole
+            screen.pixel(67, 96) & 0xFFFFFF]        # a cell it filled
+    t.check('the light is out, the filled cells not yet on the screen',
+            len(scene.filled) == 2 and dots[0] == 0 and dots[1] != 0, dots)
+
+
 def main():
     rom = t.rom()
     found = dict(effectfiles.effects(), **SAMPLE)
@@ -186,6 +212,8 @@ def main():
     os.remove(picture)
     records(rom, base, found['swallow'])
     grimoire(rom, base, found)
+    app = QGuiApplication.instance() or QGuiApplication([])
+    quench(rom)
     data._cache = {}
     t.check('an export without a part is not drawn',
             effectfiles.load(data, 'sample', SAMPLE['sample']) is None)
