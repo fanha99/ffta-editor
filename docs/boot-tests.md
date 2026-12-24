@@ -42,3 +42,6 @@ bytes of `dlggrow` and `scriptgrow0`.
 `tests/workspace_test.py --boot`: a new workspace with a title picture, a line,
 a portrait and map 1's colours edited; all four show (frames 600 and 2,400). An
 unedited workspace builds the ROM's bytes.
+
+`tests/builds_test.py --boot`, frame 15,100 of `newbattle_test.py`'s battle: the
+Goblin's sprite sheet in other colours changes only the Goblin.
