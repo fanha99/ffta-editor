@@ -101,7 +101,8 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `08123A60`, `0812C4E4`, `0812BD4C` | `picture`: a staff roll card blended over the screen |
 | `08125938` | `reset_view`: a background of the map filled black |
 | `0811B1C8` | `clip` 5: a light of the map goes out, two ground rectangles are filled |
-| `0811BB08` | `clip` 10, 11: a round window onto a picture, the unit comes down (not ported) |
+| `0811BB08` | `clip` 10, 11: a round window onto a picture, the unit comes down |
+| `080EFD50`, `080EFCC0`; `080E76A4`, `080E75B8` | Meteor and its child; Giga Flare, Explode and their child |
 | `08019E84`, `0801E0DC`, `0801B878`, `0801AC78` | the screen's maps are made from the layer buffers as the camera moves |
 | `0811C018`, `0811BEC0`, `080D9F60` | `clip` 12, 13: a round window onto the map in other colours |
 | `080D8A58`, `080D8384`, `080D979C`, `080D8E00` | the window's two backgrounds: the map at the camera, its rows waved |
@@ -291,6 +292,10 @@ Decoded with `ffta/battle/laws.py`.
 | `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
 | `08099544` | "is there a judge", asked before every law effect | | read |
 | `08052870` | card keeper trade screen; `080530A0` marks a card, `080531AC` is the price gate | stock `02002E64` | partly |
+| `0805CF5C`; `0805D534`, `0805D784`, `0805EAA8`, `0805DAA8` | the pub: its mode; menu, rumour list, missions, page keys | `08393890` | mGBA |
+| `080D1B80` | which rumours a pub tells | `085573F4` | mGBA (the list) |
+| `0805FB9C` | place and size of the pub's list windows | `08393890`, `08393910` | mGBA |
+| `08015DAC` | icon of an item, a mission item too | `0851FAA4` | read |
 
 ## World map
 

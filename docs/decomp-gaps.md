@@ -13,8 +13,8 @@ C must not be copied anywhere.
 | `0x0809B88C` | path movement | ported (path waits within 4 frames of mGBA) | assembly |
 | `0x080D791C` | loader task: one 12-byte entry of tiles, palettes, map | played by our own loader; its frames are measured | assembly, its start |
 | `0x080DB00C` | copies a unit's picture to a background | ported (`clip` 48, 49) | assembly, in part |
-| `0x080E03F8` | starts the loader task for n entries of a sequence | not ported | its callers' C |
-| `0x080D4A28` | sets up the BG layer of `clip` 22's picture | not ported as code | its result, from the game's registers and maps in mGBA |
+| `0x080E03F8` | starts the loader task (`0x080DFF04`, no C either) for n entries of a sequence; for Meteor and Giga Flare it also moves the camera | not ported | its callers' C |
+| `0x080D4A28` | sets up the BG layer of a picture (`clip` 10, 11, 22) | not ported as code | its result, from the game's registers and maps in mGBA |
 | `0x080D9528` | per-line scroll tables of `clip` 35..44 | taken as each layer's scroll | not read; its caller (which has C) |
 | `0x0811E618` | `clip` 40 | ported | assembly |
 | `0x080E2398` | the casting effect: loads, then the child of its kind | ported (`ffta/gfx/spells/casting.py`); `clip` 47's child `0x080E0E98` has C | assembly |

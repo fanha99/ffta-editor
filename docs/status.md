@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-24. **You can rewrite the game, add a map, and add a battle
+Last updated 2026-12-25. **You can rewrite the game, add a map, and add a battle
 mission on it that is accepted in a pub and won, all in one build.** On hardware
 only a new title song has been run (a real NDS); nothing past about 30,000
 frames; no campaign-length playthrough.
@@ -18,7 +18,7 @@ frames; no campaign-length playthrough.
 | New map slot | export a map, edit every part, import as a new slot (booted) | `mapdata.py`, `build.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
 | Maps in Tiled | to `.tmx` and back, all 162 (one booted, unedited and edited) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
 | Picture to map | ground, heights, things that hide units (booted, also in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
-| Dialogue, other text | any length, story and 27 other banks (booted) | `dialogue.py`, `textbanks.py` | [text](formats/text.md) |
+| Dialogue, other text | any length, story and 29 other banks (booted; the mission descriptions read back) | `dialogue.py`, `textbanks.py` | [text](formats/text.md) |
 | Generic battle lines | read and write (booted) | `dialogue.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Cutscene scripts | read, write, insert anywhere (booted); 112 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | New scenes | added to the archive, with a battle (booted) | `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
@@ -56,8 +56,8 @@ frames; no campaign-length playthrough.
 |---|---|---|---|
 | Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
 | Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
-| Spell player | 200 animations and the casting effect; frames equal mGBA's, sound not compared; the units on request (`units.py`): the attacker's pose, the target's reaction for 28 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
-| World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA, no screens); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
+| Spell player | 203 animations and the casting effect; frames equal mGBA's, sound not compared; the units on request (`units.py`): the attacker's pose, the target's reaction for 28 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
+| World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA, no screens), the pub (menu, rumours, missions, accepting; compared with mGBA except the member list and refusals); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `worldpub.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
 
 ### The editor and builds
 
@@ -84,9 +84,9 @@ Roughly by how much each blocks a campaign.
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
-| Scene player, the rest | `clip` 10, 11 (routine read, not drawn); numbers measured, not read | [design](design/scene-player.md#unknowns) |
-| Spells, the rest | about 140 animations not played; the units: show them in the editor, reactions of the other routines, damage numbers, a walk the target resumes before some hits; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| World map, the rest | screens of the pub, the card keeper (`08052870`) and the discard; turf battles (`080D1218`, `080D2FD8`), a marker's end after its battle (`080D0F74`) | [game data](formats/game-data.md#the-screen-at-run-time) |
+| Scene player, the rest | numbers measured, not read; the jitter of `shake`; `clip` 10, 11 compared in events 197, 198 only | [design](design/scene-player.md#unknowns) |
+| Spells, the rest | about 137 animations not played; the camera's move to the target; the units: show them in the editor, reactions of the other routines, damage numbers, a walk the target resumes before some hits; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| World map, the rest | the pub's member preview, EQUIP window and quitting a mission; screens of the card keeper (`08052870`) and the discard; turf battles (`080D1218`, `080D2FD8`), a marker's end after its battle (`080D0F74`) | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
 
 ## Suggestions

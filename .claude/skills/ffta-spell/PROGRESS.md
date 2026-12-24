@@ -6,6 +6,9 @@ What plays (203 animations), with routines and facts:
 
 ## Not drawn
 
+- `Spell.scripts` stops at palette script operation 8 (every channel n
+  sixteenths towards white); `ffta/scene/effectparts.py` (`_whitened`) has it.
+
 - The units (`units.py`; `battle-engine.md`, "The units"): reaction only for
   24..32, `skills.py`, Subdue's and 231..233; no damage number; palette scripts
   do not colour them; Toad's sprite change; unit movement; 109's `0x080DF9E4`;

@@ -84,14 +84,14 @@ the banks below.
 
 Each is one bank by itself (u16 offsets, `0xFFFF` unused, count = first / 2),
 read by `func_08013E9C`. Shop, pub, law, item and ability text, farewells and
-others; 27 banks, `0x08497418`..`0x084EF394`.
+others; 29 banks, `0x08497418`..`0x084EF394`.
 
 | Dump name | Found through |
 |---|---|
 | `[table N:M]` | u32 table at `0x0836D678` (27 slots, 0 = none; slots 23 and 24 share a bank), message M of slot N. Slots 1 and 9 are also named by literals. |
-| `[fixed N:M]` | literals in code: N = 0 `0x08497418`, 1 `0x084B64A4`, 2 `0x084B83A0`, 3 `0x084C3D50` |
+| `[fixed N:M]` | literals in code: N = 0 `0x08497418`, 1 `0x084B64A4`, 2 `0x084B83A0`, 3 `0x084C3D50`, 4 `0x084A002C` (descriptions of missions 1..200), 5 `0x084AADFC` (201 on) |
 
-2,888 entries: 2,634 of format 0 (dumped), 254 of format 1 (250 an empty
+3,399 entries: 3,010 of format 0 (dumped), 389 of format 1 (385 an empty
 `@c`). `textbanks.py` lists every literal per bank; a scan of the aligned ROM
 pointers found no other bank.
 

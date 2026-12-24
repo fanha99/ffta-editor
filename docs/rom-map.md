@@ -5,7 +5,7 @@ Bản đồ nơi lưu dữ liệu trong ROM FFTA bản USA. Đo lại phần đ�
 Mỗi khối dưới đây là một bảng hoặc kho dữ liệu đã đọc được, kèm địa chỉ trong ROM bản USA. Mũi tên bắt đầu ở bản ghi **giữ** liên kết và trỏ tới thứ được nhắc tới. Thứ được nhắc tới không biết ai trỏ tới nó.
 
 - **Unit và ô xuất phát**: Nằm trong vùng liền nhau của chính chúng. Liên kết với trận lưu ở bản ghi encounter, không lưu trong unit.
-- **Text**: Không nằm ở một nơi. Có chín bảng chuỗi, kho hội thoại cốt truyện, 27 bank ngoài kho và một bank cấu hình. Bản ghi giữ chỉ mục chuỗi, script giữ id tin nhắn.
+- **Text**: Không nằm ở một nơi. Có chín bảng chuỗi, kho hội thoại cốt truyện, 29 bank ngoài kho và một bank cấu hình. Bản ghi giữ chỉ mục chuỗi, script giữ id tin nhắn.
 - **Scene và hội thoại**: Lệnh message chỉ có id và người nói. Bank nào thì do dòng event của scene quyết định, không nằm trong lệnh.
 
 ## Chuỗi từ nhiệm vụ đến unit trong trận
@@ -48,11 +48,11 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 ## Còn bao nhiêu chưa biết
 
-Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
+Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 10.004.345 byte trong 16.777.216.
+- **Đã biết: 59,7%**: 10.010.208 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
-- **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
+- **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
 
 | Đoạn chưa tính được | Byte | 0x00/0xFF | Ghi chú |
 |---|---|---|---|
@@ -62,13 +62,13 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 | `0x0899A39C–0x0899F31C` | 20.352 | 80% | phần lớn trống |
 | `0x089F21BA–0x089F5D36` | 15.228 | 17% | trong kho hội thoại |
 | `0x0880441C–0x08807B1C` | 14.080 | 75% | trong vùng tile sprite |
-| `0x085042C4–0x08506C58` | 10.644 | 34% | sau 27 bank text; chưa rõ |
+| `0x085042C4–0x08506C58` | 10.644 | 34% | sau 29 bank text; chưa rõ |
 | `0x089F5DB0–0x089F82CA` | 9.498 | 5% | trong kho hội thoại |
 | `0x08431A59–0x08433330` | 6.359 | 0% | gần như một màu tô phẳng khi vẽ thành tile; chưa rõ |
-| `0x0894B268–0x0894C6BC` | 5.204 | 47% | giữa phép và bảng mảnh giao diện |
 | `0x084F6FD8–0x084F8050` | 4.216 | 42% | chưa rõ |
-| `0x0869A930–0x0869B89C` | 3.948 | 31% | giữa map và tile sprite |
 | `0x083A5188–0x083A6030` | 3.752 | 10% | chưa rõ |
+| `0x0869AAD4–0x0869B89C` | 3.528 | 30% | giữa map và tile sprite |
+| `0x0894B268–0x0894C028` | 3.520 | 49% | giữa các script màu của phép |
 
 Giữa `0x08397218` và `0x08424F4C` có 30 gói nén ('A7' và kiểu nén riêng của game, 84 KB) được con trỏ trỏ tới nhưng chưa rõ chỗ nào dùng.
 
@@ -138,8 +138,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Bản đồ | Màu trời (32 dải, 160 dòng) | 440 (37% là 0x00/0xFF) | `0x08425104` | `0x08427A04` | 32 × 326 byte | bản ghi bản đồ +0x54 (ngày), +0x55 (đêm) | maps.md |
 | Bản đồ | Bảng màu của bản đồ (2 bộ) | 0 | `0x08427A04` | `0x08431A59` | 2 × 158 mục, nén | bản ghi bản đồ +0x56 | maps.md |
 | Text | Phông (glyph) | 6.359 (0% là 0x00/0xFF) | `0x08433330` | `0x084966B0` | 3.175 × 128 | mã glyph trong chuỗi; độ rộng ở 0x084966B0 | text.md |
-| Text | 27 bank ngoài kho | 257 (0% là 0x00/0xFF) | `0x08497418` | `0x084EF394` | 27 bank, 2.888 tin nhắn | bảng 0x0836D678 hoặc hằng số trong mã | text.md |
-| Text | Bank cấu hình | 0 | `0x084E8FD4` | ? | 11 tin nhắn | nằm trong vùng 27 bank | text.md |
+| Text | 29 bank ngoài kho | 257 (0% là 0x00/0xFF) | `0x08497418` | `0x084EF394` | 29 bank, 3.399 tin nhắn | bảng 0x0836D678 hoặc hằng số trong mã | text.md |
+| Text | Bank cấu hình | 0 | `0x084E8FD4` | ? | 11 tin nhắn | nằm trong vùng 29 bank | text.md |
 | Nhân vật | Danh sách học: con trỏ theo tộc | 62 (39% là 0x00/0xFF) | `0x0851BA84` | `0x0851BAE4` | 24 × 4 | job +4 (tộc) | game-data.md |
 | Nhân vật | Danh sách học: các mục | 0 | `0x0851BAE4` | `0x0851D0F4` | 700 × 8, 24 danh sách; giữa hai danh sách cuối có 48 byte chưa rõ | job +0x2E..+0x2F (mục đầu, cuối), dòng dạy của vật phẩm; mục giữ tên ("ui"), mô tả (bank 17 từ id 105, bank 19 từ 478) và kỹ năng | game-data.md |
 | Nhân vật | Loại trang bị mặc được | 0 | `0x0851D0F4` | `0x0851D180` | 35 × 4 | job +0x2D | game-data.md |
@@ -165,6 +165,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Nhóm vật phẩm thưởng ngẫu nhiên | 0 | `0x08529494` | `0x085295D4` | 8 × 20 × 2 | nhiệm vụ +0x22, +0x24 (0xFFF1.., 0xFFFF) | game-data.md |
 | World map | Message mô tả của địa điểm (HELP) | 410 (29% là 0x00/0xFF) | `0x0839191C` | `0x0839195A` |  | `world/place_help.tsv` | game-data.md |
 | World map | Dải message id theo bank | 824 (55% là 0x00/0xFF) | `0x0836DA1C` | `0x0836DA6C` |  | `world/message_banks.tsv` | game-data.md |
+| World map | Cửa sổ danh sách của quán rượu (7 loại × 16, từ loại 1) và hàng trên cùng theo số dòng | 194 (31% là 0x00/0xFF) | `0x08393890` | `0x08393918` | 8 × 16 + 8 | `world/pub_windows.tsv`, `pub_heights.tsv` | graphics.md |
+| World map | Tile mũi tên L, R của trang nhiệm vụ (4 tile đầu) và các tile đi cùng | 42 (50% là 0x00/0xFF) | `0x083BE6B4` | `0x083BEAD4` | 33 tile | `0x0802B8E8`; sheet `worldmap/menu_arrows` | graphics.md |
 | Quy tắc | Tuyển quân theo cấp clan | 0 | `0x08527E62` | `0x0852824A` | 100 × 10 |  | game-data.md |
 | Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | 1.166 (82% là 0x00/0xFF) | `0x085289E4` | `0x08528C24` | 6 × 96 (địa điểm 1..6; dòng 1 trống) | địa điểm | game-data.md |
 | Quy tắc | Kho thẻ của người bán thẻ | 98 (1% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58; cột 46..57 bằng 0, không được đọc | bộ luật (theo cờ cốt truyện); thẻ rút ra nằm ở save 0x2E64 | game-data.md |
@@ -187,6 +189,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Kỹ năng | Routine của hiệu ứng | 0 | `0x083A87B0` | `0x083A8C0C` | 93 × 12 | hiệu ứng kỹ năng | game-data.md |
 | Quy tắc | Trạng thái mà luật xét | 48 (50% là 0x00/0xFF) | `0x083A8C3C` | `0x083A8C51` | 21 × 1 | `laws/law_status.tsv` | game-data.md |
 | Cảnh | Dữ liệu các hiệu ứng `clip` 1..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | 44 (59% là 0x00/0xFF) | `0x083A685C` | `0x0894CB02` | `effectfiles.py` | `scene/effects/` | scripts.md |
+| Cảnh | Dữ liệu `clip` 10, 11 (bảng nạp, layout, blend, sóng, âm thanh; vị trí ở `0x08149F94`, mô hình `0x088F1B34`, script màu `0x0894C850`) | 24 (41% là 0x00/0xFF) | `0x083A6B24` | `0x083A6BDC` | nhiều đoạn rời | `scene/effects/descent/` | scripts.md |
 | Trận đấu | Danh sách unit | 1.516 (24% là 0x00/0xFF) | `0x0852A4D0` | `0x0854BB30` | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | 0 | `0x0854BB30` | `0x0854CD7C` | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
 | Trận đấu | Encounter (bản ghi 1..442) | 0 | `0x0854CD7C` | `0x0855128C` | 442 × 0x28, đánh số từ 1 | con trỏ danh sách unit (+4) và số lượng (+0), map (+2), con trỏ ô xuất phát (+0x10..0x1C), độ dài (+0x0C..0x0F) | battles.md |
@@ -194,7 +197,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Nhân vật | Kỹ năng | 0 | `0x0855187C` | `0x08553E70` | 347 × 0x1C | danh sách học theo chủng tộc | game-data.md |
 | Nhân vật | Hiệu ứng kỹ năng | 0 | `0x08553E70` | `0x085541B4` | 209 × 4 | kỹ năng trỏ tới | game-data.md |
 | Text | Chuỗi "ui" | 3 (100% là 0x00/0xFF) | `0x085567F0` | `0x085573EC` | 767 | kỹ năng +0 | text.md |
-| Text | Chuỗi khác (1) | 1 (100% là 0x00/0xFF) | `0x08557E98` | `0x08558008` | 92 |  | text.md |
+| World map | Tin đồn: tựa, quán rượu, điều kiện bắt đầu và kết thúc | 8 (100% là 0x00/0xFF) | `0x085573F4` | `0x085577F4` | 128 × 8 (dùng 1..127) | tựa ở `0x08557E98`, nội dung ở bảng tin nhắn 8; `world/rumors.tsv` | graphics.md |
+| Text | Tựa tin đồn trong quán rượu | 1 (100% là 0x00/0xFF) | `0x08557E98` | `0x08558008` | 92 |  | text.md |
 | Text | Chuỗi tên nhiệm vụ | 2 (100% là 0x00/0xFF) | `0x0855A64C` | `0x0855AE4C` | 512 | nhiệm vụ n | text.md |
 | Trận đấu | Nhiệm vụ | 0 | `0x0855AE4C` | `0x08563A4C` | 512 × 0x46 | +0x45 → mục trận đấu | game-data.md |
 | Trận đấu | Tỉ lệ gặp clan lang thang | 0 | `0x08563A50` | `0x08563A6E` | 30 × 1 | địa điểm | game-data.md |
