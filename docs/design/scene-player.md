@@ -13,12 +13,14 @@ movement, camera and effects: the player skips what it lacks and lists it.
 
 ## Data
 
-The player takes its data through one interface, with three sources:
-`ffta/scene/romdata.py` (a ROM image), `ffta/scene/assetdata.py` (an exported
-folder; `--assets FOLDER` on `ffta.ui.stageview` and `ffta.ui.stageplayer`) and
-`ffta/scene/wsdata.py` (a workspace's edits over its `.ffta/original`, no
-build; what the editor's quick view uses, compared with the built image by
-`tests/review_test.py`). On unedited data ROM and folder give the same pictures
+The player takes its data through one interface, with two sources:
+`ffta/scene/romdata.py` (a ROM image) and `ffta/scene/assetdata.py` (an exported
+folder; `--assets FOLDER` on `ffta.ui.stageview` and `ffta.ui.stageplayer`). A
+workspace is the first: `ffta/scene/built.py` builds its edits into an image in
+memory (`Workspace.image`, kept until a file changes; without the laws, world
+map and AI steps) and reads that, following the tables a build moves. The
+editor's quick view uses it; `tests/review_test.py` sets it against the whole
+build. On unedited data ROM and folder give the same pictures
 over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names). A unit's
@@ -29,14 +31,12 @@ Sound and spells: `spells/` (tiles, palettes, numbers, `data/`), `scene/data/`
 and `audio/` are put into an otherwise empty image of the ROM's size
 (`ffta/playdata.py`; [spell data](../formats/battle-engine.md#editable-spell-data),
 [sound](../formats/audio.md#editable-files)); all 454 songs and the animations
-come out as from the ROM. A workspace reads the spell and scene data as
-extracted and writes its edits on that image; its sound edits are read directly.
+come out as from the ROM. This is for an exported folder; a workspace's sound
+and spells are played from the built image.
 
 Open:
 
-- Quick view: edited songs, `[battle N:M]` lines and the events of
-  `survive`/`defeat`/`protect` endings are not shown; the build's refusals are
-  not repeated.
+- Quick view: an edit the build refuses stops it, with the build's message.
 - The `player` numbers above are measured or guessed, not read from the game.
 
 ## Numbers

@@ -55,8 +55,7 @@
    11 frames over two cards, no pixel differs by more than 8; BLDALPHA steps
    match by frame. Also poked into event 112 (lit scene). Page 16's wait for A
    is not done. `stage`, `review` and `stage_test.py --boot` passed after it.
-   A workspace's edited page is read in `WsData._load` (the base export is what
-   `AssetData` reads there).
+   A workspace's edited page is read by `built.py`.
 
 8. `clip` 12 and 13 (a round window onto the map in other colours; events 25,
    33, 40, 56, 65, 199). `ffta/scene/portalfx.py`, facts in

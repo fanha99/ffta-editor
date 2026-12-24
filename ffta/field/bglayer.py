@@ -53,24 +53,25 @@ def composite(buf, res):
             return
 
 
-def layer_buffer(rom, index, depth=0):
+def layer_buffer(rom, index, depth=0, toff=None):
     """Build the 0x4000 BG tilemap buffer (data_020091A0) for a map.
 
     Only arrangement_offset feeds it.  clipping_offset goes to a different buffer
     (data_0200D1A0, via func_0801EFB0) and must NOT be composited here.
     """
     buf = bytearray(BUF)
-    _apply(rom, index, 0x04, buf, depth)
+    _apply(rom, index, 0x04, buf, depth, toff)
     return buf
 
 
-def _apply(rom, index, field, buf, depth):
+def _apply(rom, index, field, buf, depth, toff=None):
     if depth > 8:
         raise ValueError("indirection loop")
-    rel = struct.unpack_from('<I', rom, TOFF + index * REC + field)[0]
+    toff = TOFF if toff is None else toff
+    rel = struct.unpack_from('<I', rom, toff + index * REC + field)[0]
     if rel == 0:
         return
-    o = (TOFF + rel) & 0xFFFFFFFF
+    o = (toff + rel) & 0xFFFFFFFF
     t = rom[o]
     if t == 0x10:
         data, _ = lz77(rom, o)
@@ -80,7 +81,7 @@ def _apply(rom, index, field, buf, depth):
     if t in (0x01, 0x11):
         ident = rom[o+1] | rom[o+2] << 8 | rom[o+3] << 16
         if ident != 0xFFFFFF:
-            _apply(rom, ident, field, buf, depth + 1)
+            _apply(rom, ident, field, buf, depth + 1, toff)
         res = rom[o+4:] if t == 0x01 else lz77(rom, o + 4)[0]
         composite(buf, res)
         return
@@ -88,7 +89,7 @@ def _apply(rom, index, field, buf, depth):
     buf[:n] = rom[o+4:o+4+n]
 
 
-def clip_buffer(rom, index, depth=0):
+def clip_buffer(rom, index, depth=0, toff=None):
     """The 0x2000 clipping buffer (data_0200D1A0) for a map.
 
     Two 0x1000 planes, 32 columns of u16; format: docs/formats/maps.md
@@ -96,8 +97,9 @@ def clip_buffer(rom, index, depth=0):
     """
     if depth > 8:
         raise ValueError("indirection loop")
-    rel = struct.unpack_from('<I', rom, TOFF + index * REC + 0x08)[0]
-    o = (TOFF + rel) & 0xFFFFFFFF
+    toff = TOFF if toff is None else toff
+    rel = struct.unpack_from('<I', rom, toff + index * REC + 0x08)[0]
+    o = (toff + rel) & 0xFFFFFFFF
     t = rom[o]
     buf = bytearray(0x2000)
     if t == 0x10:
@@ -109,7 +111,7 @@ def clip_buffer(rom, index, depth=0):
         return buf
     ident = rom[o+1] | rom[o+2] << 8 | rom[o+3] << 16
     if ident != 0xFFFFFF:
-        buf = clip_buffer(rom, ident, depth + 1)
+        buf = clip_buffer(rom, ident, depth + 1, toff)
     res = rom[o+4:o+4+0x8000] if t == 0x01 else lz77(rom, o + 4)[0]
     p = 0
     while True:

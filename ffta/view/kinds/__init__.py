@@ -10,6 +10,7 @@ from importlib import import_module
 from typing import NamedTuple
 
 from ffta.battle.laws import strings
+from ffta.core.follow import Follow
 from ffta.gamedata import index as tables
 from ffta.gfx import portraits as P
 from ffta.gfx import screens_export
@@ -17,7 +18,6 @@ from ffta.gfx import sprites as sp
 from ffta.pic import draw
 
 B = 0x08000000
-CODE_END = 0x150000             # literals the game's code reads
 NAMES = 0x08526680              # unit and job names, item names from 123 on
 KINDS = ('portraits', 'units', 'banks', 'tilesheets', 'icons')
 
@@ -44,7 +44,8 @@ class Reader:
         self.rom = bytes(rom)
         self.ref = self.rom if ref is None else bytes(ref)
         self.store = screens_export.Store(self.rom)
-        self._literals = self._records = self._names = None
+        self._follow = Follow(self.rom, self.ref)
+        self._records = self._names = None
         self.cache = {}             # what a kind keeps about this image
 
     @classmethod
@@ -56,20 +57,7 @@ class Reader:
 
     def follow(self, address):
         """Where the image has the block the reference has at `address`."""
-        if self.rom == self.ref:
-            return address
-        if self._literals is None:
-            found = {}
-            words = struct.unpack_from('<%dI' % (CODE_END // 4), self.ref)
-            for i, v in enumerate(words):
-                if B <= v < B + 0x2000000:
-                    found.setdefault(v, []).append(B + 4 * i)
-            self._literals = found
-        for at in self._literals.get(address, ()):
-            now = self.u32(at)
-            if now != address and B <= now < B + len(self.rom):
-                return now
-        return address
+        return self._follow.follow(address)
 
     def records(self):
         """The image with a moved job or special unit table copied back over

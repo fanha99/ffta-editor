@@ -33,12 +33,12 @@ save field the routine reads.
 
 ## 2. Find the data
 
-The player reads through `ffta/scene/assetdata.py` / `wsdata.py`, never the
-ROM. Often it is exported already: `units/units.tsv` (encounter 28 is New
+The player reads through `ffta/scene/romdata.py` (the ROM, or a workspace built
+in memory: `built.py`) or `assetdata.py` (an exported folder). Often it is exported already: `units/units.tsv` (encounter 28 is New
 Game's clan), `engine/editor/job_looks.tsv`, `names/`.
 
 Missing data gets a reader in the module of its topic, an export a person can
-edit (TSV, indexed PNG, JSON), the same method on `AssetData` / `WsData`, and a
+edit (TSV, indexed PNG, JSON), the same method on `RomData` / `AssetData`, and a
 writer applied from `ffta/campaign.py` `STEPS` (file in `WHOLE` of
 `workspace.py`). Unedited export builds the unchanged ROM; an edit changes only
 the bytes it names; refuse what cannot be stored. Do not raise `EXPORT` in

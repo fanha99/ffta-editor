@@ -104,7 +104,7 @@ class WorldMapView(QWidget):
 
     def reload(self):
         try:
-            self.world = worldview.World(self.ws.path)
+            self.world = worldview.World(self.ws.files)
         except Exception as e:          # a file edited into something else
             self.world = None
             self.fail(e)

@@ -23,7 +23,7 @@ python tests/test.py all [--boot]
 | `labels` | a mid-script insertion, booted with `--boot` |
 | `preview` | the image that plays one scene; with `--boot`, three scenes on screen (1 min) |
 | `stage` | the Python scene player: interpreter, drawing, sound; with `--boot`, frames against mGBA |
-| `review` | the player on a workspace's files: edits seen with no build |
+| `review` | a workspace's scenes, spells and sound played from an image built in memory |
 | `sheets` | sprite sheets and piece banks, sheet edits written back |
 | `shipped` | every export file served from the ROM, a workspace's own files over it (1 min) |
 | `tracks` | music track events |

@@ -37,13 +37,14 @@ import threading
 import time
 import zipfile
 
-from ffta import campaign, export_assets, modfile, playdata
+from ffta import campaign, export_assets, modfile
 from ffta.export_assets import STEPS, read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
 from ffta.shipped import Shipped
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.core.files import Files
+from ffta.gfx.spells import playfiles as spellfiles
 
 FORMAT = 1
 
@@ -208,6 +209,7 @@ class Workspace:
                              % (self.mod.get('format'), FORMAT))
         self._rom_path, self._rom = rom_path, None
         self._game = None
+        self._built = {}        # image(): steps -> (stamp, what it gives)
 
     def at(self, rel):
         return os.path.join(self.path, *rel.split('/'))
@@ -434,10 +436,44 @@ class Workspace:
         project.update(extra)
         return project, status
 
-    def build(self):
-        """(RomBuilder, steps, status); exits with every error found."""
+    def _only_edited(self, project, status, temp):
+        """Point the steps that would read hundreds of unedited pictures at a
+        folder with the edited ones alone."""
+        changed = status['modified'] + status['added']
+        for key in ('spells', 'portraits', 'screens'):
+            if key not in project:
+                continue
+            names = [r for r in changed if r.startswith(WHOLE[key] + '/')]
+            if key == 'spells':
+                names = spellfiles.wanted(names)
+            for rel in names:
+                out = os.path.join(temp, *rel.split('/'))
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                shutil.copyfile(self.find(rel), out)
+            project[key] = os.path.join(temp, WHOLE[key])
+
+    def image(self, steps):
+        """(the ROM with the edits of these steps of campaign.build, {name of
+        a new scene: its event}), kept until a file changes."""
+        status = self.status()
+        stamp = [json.dumps(self.mod, sort_keys=True)]
+        for rel in status['modified'] + status['added']:
+            s = os.stat(self.at(rel))
+            stamp.append((rel, s.st_size, s.st_mtime_ns))
+        kept = self._built.get(steps)
+        if not kept or kept[0] != stamp:
+            b = self.build(steps)[0]
+            kept = self._built[steps] = stamp, (b.result(), dict(b.scenes))
+        return kept[1]
+
+    def build(self, steps=None):
+        """(RomBuilder, steps, status); exits with every error found.  With
+        `steps`, only those of campaign.build."""
         with tempfile.TemporaryDirectory() as temp:
             project, status = self.project(temp)
+            if steps is not None:
+                project = {k: v for k, v in project.items() if k in steps}
+            self._only_edited(project, status, temp)
             try:
                 b, done = campaign.build(self.rom, project, self.path)
             except (Exception, SystemExit) as first:
@@ -532,8 +568,6 @@ def create(rom_path, out):
                        ('.gitattributes', '* -text\n')):
         with open(os.path.join(out, name), 'w', newline='\n') as f:
             f.write(text)
-    # seconds once now, so that playing a scene does not take them
-    playdata.image(os.path.join(out, 'engine'))
     for rel, row in listed.items():
         row += [*made[rel], True]
     _write_list(out, listed, _mark(out))

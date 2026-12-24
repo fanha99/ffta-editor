@@ -549,7 +549,7 @@ def load(found):
 
 
 def of(data):
-    """The numbers of a RomData, AssetData or WsData."""
+    """The numbers of a RomData or an AssetData."""
     return data._once('numbers', lambda: load(data.files)
                       if hasattr(data, 'files') else from_rom(data.rom))
 

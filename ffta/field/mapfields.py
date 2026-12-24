@@ -16,6 +16,7 @@ import sys
 from collections import Counter
 
 
+from ffta.core.memo import of_rom
 from ffta.core.ffta_lzss import decompress
 from ffta.core.lz77 import lz77
 from ffta.field import bglayer
@@ -345,6 +346,7 @@ def decoy(rom, shift=0x2C):
     return buf
 
 
+@of_rom
 def summary(rom):
     """{class -> number of the 22 words in it}, plus the per-word verdicts."""
     counts = classify(rom)

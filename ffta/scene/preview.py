@@ -158,10 +158,10 @@ def workspace_scene(ws, scene):
 
 def workspace_scene_data(ws, scene):
     """(what our player reads, the event number) of a scene of a workspace as
-    its files are now, without a build: an event number, or the name of a new
+    its files are now, nothing written: an event number, or the name of a new
     scene."""
-    from ffta.scene import wsdata           # it imports romdata, which imports this
-    data = wsdata.WsData(ws)
+    from ffta.scene import built            # it imports romdata, which imports this
+    data = built.of(ws)
     if isinstance(scene, str):
         if scene not in data.scenes:
             raise ValueError('there is no new scene called %r' % scene)

@@ -55,6 +55,12 @@ class RomData:
     def __init__(self, rom):
         self.rom = bytes(rom)
         self.lens = scriptasm.lengths(self.rom)
+        # what a build can move (built.py has other values)
+        self.places = {'portraits': portraits.PORTRAITS,
+                       'portrait colours': portraits.PAL_ARCHIVES[0],
+                       'maps': mapdata.TABLE, 'jobs': portraits.JOBS,
+                       'weather': WEATHER_TILES}
+        self.job_count, self.map_count = portraits.JOB_COUNT, mapdata.COUNT
         self._cache = {}
 
     def play_image(self):
@@ -177,13 +183,17 @@ class RomData:
 
     def character(self, ident):
         """(portrait, portrait palette) of a speaker."""
-        at = portraits.CHARS - B + ident * portraits.CHAR_REC
+        at = self._u32(SPECIALS_AT) - B + ident * portraits.CHAR_REC
         return self.rom[at + 0x0B], self.rom[at + 0x0C]
+
+    def job_records(self):
+        return self._once('jobs', lambda: portraits.job_records(
+            self.rom, self.places['jobs'], self.job_count))
 
     def job(self, number):
         """Of a job, in the enemy's colours: sprite set, sprite palette,
         portrait and portrait palette; None past the last."""
-        jobs = self._once('jobs', lambda: portraits.job_records(self.rom))
+        jobs = self.job_records()
         if number >= len(jobs):
             return None
         record = jobs[number]
@@ -270,11 +280,14 @@ class RomData:
     # ---- maps ----------------------------------------------------------------
     def map_data(self, number):
         """As mapdata.read_map gives it."""
-        return mapdata.read_map(self.rom, number)
+        return mapdata.read_map(self.rom, number, self.places['maps'],
+                                self.map_count)
 
     def terrain(self, number):
         return self._once(('terrain', number),
-                          lambda: terrain.grid_of(self.rom, number - 1))
+                          lambda: terrain.grid_of(
+                              self.rom, number - 1,
+                              toff=self.places['maps'] - B))
 
     def sky(self, number):
         return mapdata.sky_colours(self.rom, number)
@@ -315,7 +328,8 @@ class RomData:
     def portrait(self, number):
         """(rows of colour numbers, left, top from the portrait's place)"""
         def make():
-            rows, _ = portraits.picture(self.rom, number)
+            rows = portraits.numbers(self.rom, number,
+                                     self.places['portraits'])
             offset = OffsetArchive(self.rom, portraits.FRAMES)
             found = portraits.frame(self.rom, offset.entry_offset(number))
             return (rows, min(s['x'] for s in found),
@@ -324,7 +338,7 @@ class RomData:
 
     def portrait_colours(self, entry):
         """RGB triples of a portrait palette."""
-        archive = A7Archive(self.rom, portraits.PAL_ARCHIVES[0])
+        archive = A7Archive(self.rom, self.places['portrait colours'])
         return self._once(('portrait colours', entry),
                           lambda: archive.colors(entry))
 
@@ -344,7 +358,7 @@ class RomData:
         """The 8x8 pictures of a rain drop and a snow flake, rows of colour
         numbers: tiles 129 and 130 of the menu's object block."""
         def make():
-            block = decompress(self.rom, WEATHER_TILES - B)[0]
+            block = decompress(self.rom, self.places['weather'] - B)[0]
             return [[[block[t * 32 + y * 4 + x // 2] >> (x & 1) * 4 & 15
                       for x in range(8)] for y in range(8)]
                     for t in (129, 130)]

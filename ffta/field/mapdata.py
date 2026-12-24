@@ -46,10 +46,11 @@ TILE_BUFFER = 0x8000
 TILES_PER_ROW = 16
 
 
-def _record(rom, map_id):
-    if not 1 <= map_id <= COUNT:
-        raise ValueError('map id %d is outside 1..%d' % (map_id, COUNT))
-    o = TABLE - B + (map_id - 1) * REC
+def _record(rom, map_id, table=None, count=None):
+    table, count = table or TABLE, count or COUNT
+    if not 1 <= map_id <= count:
+        raise ValueError('map id %d is outside 1..%d' % (map_id, count))
+    o = table - B + (map_id - 1) * REC
     return bytes(rom[o:o + REC])
 
 
@@ -68,11 +69,13 @@ def sky_colours(rom, number):
     o += struct.unpack_from('<H', rom, o + 2 * number)[0]
     return list(struct.unpack_from('<%dH' % SKY_LINES, rom, o + 6))
 
-def read_map(rom, map_id):
-    """Everything this module can write, decoded from a shipped map."""
-    rec = _record(rom, map_id)
+def read_map(rom, map_id, table=None, count=None):
+    """Everything this module can write, decoded from a shipped map; `table`
+    and `count` are for an image whose table a build moved."""
+    rec = _record(rom, map_id, table, count)
+    toff = (table or TABLE) - B
     # table + offset wraps at 32 bits: data below a moved table is 'negative'
-    off = lambda f: (TABLE - B + struct.unpack_from('<I', rec, f)[0]) \
+    off = lambda f: (toff + struct.unpack_from('<I', rec, f)[0]) \
         & 0xFFFFFFFF
 
     o, base = off(TILES), 0
@@ -104,10 +107,10 @@ def read_map(rom, map_id):
     return {'anims': anims,
             'template': map_id, 'tile_base': base, 'tiles': tiles,
             'palette': palette,
-            'layers': bytes(bglayer.layer_buffer(rom, map_id - 1)),
-            'clip': bytes(bglayer.clip_buffer(rom, map_id - 1)),
-            'terrain': terrain.grid_of(rom, map_id - 1),
-            'sky': sky_of(rom, map_id),
+            'layers': bytes(bglayer.layer_buffer(rom, map_id - 1, toff=toff)),
+            'clip': bytes(bglayer.clip_buffer(rom, map_id - 1, toff=toff)),
+            'terrain': terrain.grid_of(rom, map_id - 1, toff=toff),
+            'sky': list(rec[SKY:SKY + 2]),
             'animation': True}
 
 

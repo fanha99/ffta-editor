@@ -46,6 +46,7 @@ class World:
     """The exported files the screen is made of."""
 
     def __init__(self, folder):
+        """An exported folder, or a workspace's Files (Workspace.files)."""
         self.files = files.of(folder)
         self.folder = self.files.folder
         self.pieces = {(r['list'], int(r['picture'])): ws.parse(r['pieces'])
@@ -66,10 +67,7 @@ class World:
         self.palette = {layer: [c for row in range(16)
                                 for c in palettes[0, layer, row]]
                         for layer in ('bg', 'obj')}
-        with open(self.at('screens', 'index.json'), encoding='utf-8') as f:
-            index = json.load(f)
-        self.sheet_of = {int(t.split()[0], 16): e['name'] for e in index
-                         if e['kind'] == 'sheet' for t in e['tiles']}
+        self.sheet_of = {s.tiles.addr: s.name for s in A.SHEETS}
         self.sheets = {s.name: s for s in A.SHEETS}
         # the numbers of the code (written back) and of the drawer alone
         self.rules = {r['rule']: int(r['value']) for r in

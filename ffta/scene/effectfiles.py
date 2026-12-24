@@ -15,8 +15,7 @@ and is listed in MODULES below.  It then reads them with
 
     found = effectfiles.load(data, NAME)        {part: value}, or None
 
-from a RomData (the ROM itself), an AssetData or a WsData (the files, the
-workspace's own over .ffta/original), with the same values from each.  None:
+from a RomData (the ROM itself) or an AssetData (the files), with the same values from each.  None:
 the export was made before the effect.  Values:
 
     Table    [(column, ...) a row]

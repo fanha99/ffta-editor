@@ -53,7 +53,7 @@ a block; outside this repo, derived from the ROM: read for facts, never copy).
 ## 2. Find the data
 
 The player reads through one interface: `ffta/scene/romdata.py` (ROM),
-`assetdata.py` (exported folder), `wsdata.py` (a workspace's edits). Look for
+also of a workspace built in memory, `built.py`; `assetdata.py` (exported folder). Look for
 the data in `ffta/export_assets.py` and `assetdata.py` before adding any: often
 a column is already exported and written back, and only the reader drops it.
 Never read the ROM from `stage*.py`.
@@ -64,7 +64,8 @@ Missing data:
 2. Export it in `export_assets.export` (a step, or `assetdata.export`), in a
    form a person can edit: TSV, indexed PNG, JSON. Raise `EXPORT` in
    `ffta/workspace.py` so older workspaces get it.
-3. The same method on `AssetData`, and in `WsData` if an edit must show.
+3. The same method on `AssetData`. If a build moves the table, its address goes
+   in `RomData.places` and `BuiltData` follows it.
 4. **Build back**: a writer applied from `ffta/campaign.py` `STEPS`, the file
    in `WHOLE` (or `project`) of `workspace.py`. An unedited export must build
    the unchanged ROM; an edit must change only the bytes it names; refuse what
@@ -103,7 +104,7 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
   (`python -m ffta.extract_all ROM`); `ffta.scene.assetdata` writes only
   `engine/`.
 - `python tests/test.py review` takes about 6 minutes: needed when a reader of
-  `assetdata`/`wsdata` changed, not for a change of `stage*.py` alone.
+  `romdata`/`built` changed, not for a change of `stage*.py` alone.
 - The mGBA core is in `thirdparty/mGBA/libretro/`. If it is missing, say so:
   not checked.
 - Test an instruction alone with `--poke POS:HEX`: it overwrites bytes of the

@@ -3,8 +3,8 @@ starts with, or the one of a battery save, and the pick of `select_unit`.
 
     python -m ffta.scene.clan ASSETS [--sav SAV [--slot N]]
 
-`data` is an assetdata.AssetData (or wsdata.WsData, with its edits): the ROM
-is not read.  A romdata.RomData also works.
+`data` is an assetdata.AssetData (an exported folder), or a romdata.RomData (a
+ROM, or a workspace's edits built in memory: built.py).
 
 The starting clan is encounter 28's unit list (units.tsv; the game's New Game,
 0x0800977C).  Facts: docs/formats/save.md, "The clan".
@@ -230,7 +230,7 @@ def numbers(data):
 
 
 def tables(data):
-    """Tables of an AssetData, WsData or RomData."""
+    """Tables of an AssetData or RomData."""
     return _once(data, '_clan_tables', lambda: _make_tables(data))
 
 
@@ -485,8 +485,7 @@ def player_bank(data, job):
     """The palette bank a job is drawn in on the player's side: the low half
     of job +0x0B (`RomData.job` gives the enemy's, the high half)."""
     if hasattr(data, 'rom'):
-        from ffta.gfx import portraits
-        return portraits.job_records(data.rom)[job]['sprite_palette'] & 15
+        return data.job_records()[job]['sprite_palette'] & 15
     job = getattr(data, '_jobs', {}).get(job, job)      # an added job's copy
     for row in _sheet(data, *ENGINE_EDITOR, 'job_looks.tsv'):
         if int(row['id']) == job:

@@ -69,6 +69,7 @@ import struct
 import sys
 
 
+from ffta.core.memo import of_rom
 from ffta.core.ffta_lzss import compress, decompress          # noqa: E402
 from ffta.strings.dlgarc import archive_base, bank_offsets       # noqa: E402
 from ffta.strings.messages import entry_slots                    # noqa: E402
@@ -174,6 +175,7 @@ def generic_entries(rom):
     return out
 
 
+@of_rom
 def editable(rom):
     """The entries dialogue.py is willing to rewrite, with their text."""
     out = []
@@ -315,10 +317,12 @@ def slot_count(rom, bank):
 def added(rom, want):
     """The keys of `want` that are new messages of a story bank.  A message
     opcode names at most 0xF0 of them."""
-    out = []
+    out, counts = [], {}
     for key in sorted(want):
         if key[0] == 'story':
-            count = slot_count(rom, key[1])
+            if key[1] not in counts:
+                counts[key[1]] = slot_count(rom, key[1])
+            count = counts[key[1]]
             if count is not None and count <= key[2] < 0xF0:
                 out.append(key)
     return out

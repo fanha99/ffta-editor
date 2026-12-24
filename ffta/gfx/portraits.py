@@ -137,7 +137,7 @@ def character_records(rom):
     return out
 
 
-def job_records(rom):
+def job_records(rom, at=None, count=None):
     """Jobs, from the table at 0x08521A14: 116 records of 0x34 bytes.
 
     The special-unit table names 48 portraits; the other 55 are the generic
@@ -146,9 +146,9 @@ def job_records(rom):
     +0x0B..+0x0D of a special unit. Between the two tables all 103 portraits
     are named and none is named twice over.
     """
-    o = JOBS - BASE
+    o = (at or JOBS) - BASE
     out = []
-    for i in range(JOB_COUNT):
+    for i in range(count or JOB_COUNT):
         r = rom[o + i * JOB_REC:o + (i + 1) * JOB_REC]
         out.append({'job': i, 'sprite': r[7] | r[8] << 8,
                     'sprite_palette': r[0x0B],
@@ -214,15 +214,20 @@ def pixels(rom, i):
     return out, size
 
 
-def picture(rom, i):
-    """(rows of colour numbers, palette) of portrait i."""
-    tiles = portrait_tiles(rom, OffsetArchive(rom, PORTRAITS), i)[0]
+def numbers(rom, i, at=None):
+    """The rows of colour numbers of portrait i of the archive at `at`."""
+    tiles = portrait_tiles(rom, OffsetArchive(rom, at or PORTRAITS), i)[0]
     where, (w, h) = pixels(rom, i)
     rows = [[0] * w for _ in range(h)]
     for x, y, o in where:
         if tiles[o]:
             rows[y][x] = tiles[o] - PAL_BASE
-    return rows, png_palette(palettes(rom)[i])
+    return rows
+
+
+def picture(rom, i):
+    """(rows of colour numbers, palette) of portrait i."""
+    return numbers(rom, i), png_palette(palettes(rom)[i])
 
 
 def tiles_from_picture(rom, i, rows, pal):

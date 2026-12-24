@@ -7,19 +7,23 @@
 
 It stands where a workspace's .ffta/original does (ffta/core/files.py).  The
 files are those export_assets writes, by the same functions, but one part at a
-time: a map, a sprite set, or a step of the export.  A part stays in memory.
+time: a map, a sprite set, a screen picture, or a step of the export.  A part stays in memory.
 The pictures of whole maps (picture, ground and props.png) are left out: they
 are only to be looked at, and nothing reads them.
 """
 import contextlib
 import io
 import os
+import struct
 import tempfile
 import threading
 
 from ffta import export_assets
 from ffta.field import mapdata
-from ffta.gfx import sheets, sprites, spritewrite
+from ffta.gfx import (bankimport, banks, screens_assets, screens_export,
+                      sheets, sprites, spritewrite)
+from ffta.gfx.screens_gba import write_indexed
+from ffta.scene import assetdata
 from ffta.sound import playfiles
 
 # where the files of a step of export_assets are: a folder ('/' at its end) or
@@ -32,10 +36,17 @@ PLACES = {
     'scene/effects/': 'scene effects', 'scene/data/': 'play data',
     'dialogue.txt': 'dialogue', 'scripts.txt': 'scripts',
     'portraits/': 'portraits', 'screens/': 'screens',
-    'screens/banks/': 'piece banks', 'music/': 'music', 'icons/': 'item icons',
+    'screens/banks/coverage.json': 'bank coverage', 'music/': 'music', 'icons/': 'item icons',
     'audio/': 'audio', 'font/': 'font', 'engine/': 'engine data',
     'engine/editor/': 'editor data', 'clan/': 'clan rules',
 }
+# files of engine/ that take little time by themselves
+for _name in ('names.tsv', 'clan_names.tsv'):
+    PLACES['engine/' + _name] = 'engine names'
+for _name in ('skies.tsv', 'paths.tsv', 'sines.tsv', 'palettes.tsv', 'tiles/'):
+    PLACES['engine/' + _name] = 'engine pictures'
+STEPS = {'engine names': assetdata._names,
+         'engine pictures': assetdata._pictures}
 NUMBERED = ('maps', 'sprites')      # a part for each folder NNN
 
 
@@ -56,6 +67,7 @@ class Shipped:
         self.rom = bytes(rom)
         self._parts = {}        # part -> {name: bytes}
         self._sets = self._colours = None
+        self._screens = self._store = None
         self._folder = None     # of path(), made when first needed
         self._lock = threading.RLock()      # the editor builds in a thread
 
@@ -72,6 +84,29 @@ class Shipped:
                               if spritewrite.pictures(self.rom, n)]
             return self._sets
 
+    def _places(self, rel):
+        """PLACES, and for screens/ each picture and each piece bank apart."""
+        if rel and rel.partition('/')[0] != 'screens':
+            return PLACES
+        with self._lock:
+            if self._screens is None:
+                try:
+                    self._items = {
+                        x.name: x for x in screens_export.pictures(self.rom)
+                        + screens_assets.SHEETS}
+                    self._store = screens_export.Store(self.rom)
+                except (ValueError, IndexError, struct.error) as e:
+                    raise ValueError('cannot read screens from this ROM: %s'
+                                     % e) from e
+                # an item holds lists: a part has its name
+                found = {'screens/%s.png' % name: ('screen', name)
+                         for name in self._items}
+                self._banks = {'screens/banks/%s/' % e['name']: e
+                               for e in banks.known()}
+                found.update((p, ('bank', p)) for p in self._banks)
+                self._screens = {**PLACES, **found}
+            return self._screens
+
     def _part(self, rel):
         """The part a file, or a folder within one part, is in; or None."""
         top, _, rest = rel.partition('/')
@@ -81,15 +116,31 @@ class Shipped:
                     and int(number) in self._numbers(top):
                 return top, int(number)
             return None
-        fits = [p for p in PLACES if rel == p
+        places = self._places(rel)
+        fits = [p for p in places if rel == p
                 or p.endswith('/') and (rel + '/').startswith(p)]
-        return PLACES[max(fits, key=len)] if fits else None
+        return places[max(fits, key=len)] if fits else None
 
     # ---- making a part -------------------------------------------------------
     def _write(self, part, out):
         rom = self.rom
         if part == 'audio':         # 'play data' has it too, but slowly
             playfiles.export(rom, os.path.join(out, 'audio'))
+        elif part == 'bank coverage':
+            bankimport.export_coverage(rom, os.path.join(out, 'screens'))
+        elif part in STEPS:
+            assetdata.export(rom, out, only=(STEPS[part],))
+        elif part[0] == 'screen':
+            item = self._items[part[1]]
+            render = screens_export.render_sheet \
+                if isinstance(item, screens_assets.Sheet) \
+                else screens_export.render_picture
+            write_indexed(os.path.join(out, 'screens', item.name + '.png'),
+                          render(self._store, item),
+                          screens_export.colours(rom, item.pal), [0])
+        elif part[0] == 'bank':
+            banks.export_bank(rom, self._store, self._banks[part[1]],
+                              os.path.join(out, *part[1].split('/')))
         elif isinstance(part, str):
             export_assets.export(rom, out, only=part)
         else:
@@ -115,7 +166,7 @@ class Shipped:
                             self._write(part, temp)
                     except (Exception, SystemExit) as e:
                         label = part if isinstance(part, str) \
-                            else '%s/%03d' % part
+                            else ' '.join(map(str, part))
                         raise ValueError('cannot read %s from this ROM: %s' % (
                             label, str(e) or type(e).__name__)) from e
                     # a step may write files that are another part's
@@ -134,7 +185,7 @@ class Shipped:
         if rel in NUMBERED:
             return ['%03d' % n for n in self._numbers(rel)]
         # parts further down are named without being made
-        out = {p[len(inside):].split('/')[0] for p in PLACES
+        out = {p[len(inside):].split('/')[0] for p in self._places(rel)
                if p.startswith(inside) and p != inside}
         if not rel:
             return sorted(out.union(NUMBERED))

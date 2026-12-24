@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""ffta/scene/wsdata.py: the quick view of a workspace without a build, set
-against the same player on the image the build makes.
+"""ffta/scene/built.py: the quick view of a workspace, whose image has only the
+steps a scene shows, set against the same player on the whole build.
 
     python tests/review_test.py
 
@@ -9,16 +9,13 @@ Makes a workspace (about 90 s), edits most kinds of file in it and builds it.
 import json
 import os
 import shutil
-import struct
 import time
 
 import testlib as t
 from ffta.gfx import spritewrite
 from ffta import workspace
 from ffta.core.arcfmt import A7Archive
-from ffta.field import bglayer, mapdata, terrain
 from ffta.gamedata import specials
-from ffta.gfx import portraits, sheets
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import effect
 from ffta.scene import clipfx, preview, romdata, stage
@@ -28,41 +25,16 @@ B = 0x08000000
 
 
 class Built(romdata.RomData):
-    """RomData of a built image, following the tables a build moves (RomData
-    reads these where the shipped game has them)."""
+    """RomData of a whole built image, the tables a build moves found by the
+    words of the code named here (built.py looks them up)."""
 
-    def _moved(self, name, value, module, call):
-        old = getattr(module, name)
-        setattr(module, name, value)
-        try:
-            return call()
-        finally:
-            setattr(module, name, old)
-
-    def portrait(self, number):
-        return self._moved('PORTRAITS', self._u32(0x080CB828), portraits,
-                           lambda: super(Built, self).portrait(number))
-
-    def map_data(self, number):
-        table = self._u32(0x0801A058)
-        call = lambda: super(Built, self).map_data(number)
-        for module, name, value in ((mapdata, 'COUNT', 255),
-                                    (mapdata, 'TABLE', table),
-                                    (bglayer, 'TOFF', table - B),
-                                    (terrain, 'TOFF', table - B)):
-            call = (lambda m, n, v, c: lambda: self._moved(n, v, m, c))(
-                module, name, value, call)
-        return call()
-
-    def terrain(self, number):
-        return self._moved('TOFF', self._u32(0x0801A058) - B, terrain,
-                           lambda: super(Built, self).terrain(number))
-
-    def job(self, number):
-        def read():
-            return self._moved('JOB_COUNT', 117, portraits, lambda: super(
-                Built, self).job(number))
-        return self._moved('JOBS', self._u32(0x080C8598), portraits, read)
+    def __init__(self, image):
+        super().__init__(image)
+        self.places.update({
+            'portraits': self._u32(0x080CB828),
+            'portrait colours': self._u32(0x080CB924),
+            'maps': self._u32(0x0801A058), 'jobs': self._u32(0x080C8598)})
+        self.map_count, self.job_count = 255, 117
 
 
 def edit(path, old, new, count=1):
@@ -386,7 +358,7 @@ def main():
         from ffta.ui import spellview, stageplayer
         from ffta.ui.i18n import words
         shown = drawn(spellview.edited(ws))
-        t.check('an edited spell is drawn as the build has it, without the ROM',
+        t.check('an edited spell is drawn as the build has it',
                 shown == drawn(image) and shown != drawn(rom))
         view = spellview.SpellView(ws, 24, words('en'))
         view.load()
@@ -405,7 +377,7 @@ def main():
         for _ in range(400):
             window.advance()
         window.draw()
-        t.check('the window plays it, with sound, without the build\'s image',
+        t.check('the window plays it, with sound',
                 window.stage.frame == 400 or window.stage.over,
                 window.stage.error)
         t.check('and no sheet folder of assets/', window.view.folder is None)

@@ -161,9 +161,9 @@ def maps(numbers):
 
 
 def scenes(numbers):
-    from ffta.scene import stage, wsdata
+    from ffta.scene import built, stage
     from ffta.ui import stageview
-    data, out = wsdata.WsData(_workspace()), {}
+    data, out = built.of(_workspace()), {}
     for event in numbers:
         s = stage.Stage.of_event(data, event)
         view = stageview.View(s.data, s.data.sheets)

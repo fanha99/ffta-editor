@@ -25,16 +25,20 @@ image. From the ROM a map is read in 4 ms, a portrait, icon or sprite set in 1 t
 | # | task | state |
 |---|---|---|
 | 1 | `ffta/shipped.py`: any file of an export from the ROM, one part at a time; `core/files.py` takes it (`Workspace.files`) | **done**: every file equal to the export's (`tests/test.py shipped`); no page uses it yet |
-| 2 | scene player, spells, sound, world map read through it, `RomData` and the ROM itself where they can | |
+| 2 | scene player, spells, sound, world map | **done**: scenes, spells and sound play an image built in memory (`Workspace.image`, `scene/built.py`; `wsdata.py` is gone), the world map reads `Workspace.files` |
 | 3 | editor pages: maps and sprites, then tables, dialogue | |
 | 4 | `create` writes `mod.json` only; what is edited is told from the ROM; export to edit; old workspaces converted | |
 | 5 | `.ffta/original`, the pictures of whole maps and other unused exports dropped | |
 
 ## Known
 
+- Opening a scene: 0.3 s unedited, 0.1 s again; 3.7 s the first time and 2.3 s
+  after a change with nearly every kind of file edited. A spell image 0.2 s, the
+  world map 1.8 s the first time.
+- What was edited is still told from `.ffta/original` (step 4).
 - `Shipped` runs the exporters into a temporary folder. First read of a part: a
   map 0.09 s, a sprite set 0.2 to 0.4 s, all tables 0.2 s, dialogue 0.5 s,
-  portraits 1.1 s, screens 1.4 s, icons 1.5 s, `engine/` 3 s, `audio/` 3.3 s,
-  piece banks 3.8 s, `spells/` 4.6 s. So pages that show pictures, `engine/`,
-  sound and spells should read the ROM, not these files (steps 2 and 3).
+  portraits 1.1 s, icons 1.5 s, `engine/` 3 s, `audio/` 3.3 s, `spells/` 4.6 s.
+  So pages that show pictures should read the ROM, not these files (step 3). A
+  screen picture and a piece bank are parts of their own.
 - Not checked on a modded image.

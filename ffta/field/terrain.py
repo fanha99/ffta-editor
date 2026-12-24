@@ -30,18 +30,20 @@ def scatter(stream):
     return bytes(grid)
 
 
-def grid_of(rom, index, depth=0):
+def grid_of(rom, index, depth=0, toff=None):
     if depth > 8:
         raise ValueError("indirection loop")
-    rel = struct.unpack_from('<I', rom, TOFF + index * REC + 0x10)[0]
-    o = (TOFF + rel) & 0xFFFFFFFF
+    toff = TOFF if toff is None else toff
+    rel = struct.unpack_from('<I', rom, toff + index * REC + 0x10)[0]
+    o = (toff + rel) & 0xFFFFFFFF
     t = rom[o]
     if t == 0x10:
         data, _ = lz77(rom, o)
         return (data + bytes(GRID))[:GRID]
     if t in (0x01, 0x11):
         ident = rom[o+1] | rom[o+2] << 8 | rom[o+3] << 16
-        base = bytes(GRID) if ident == 0xFFFFFF else grid_of(rom, ident, depth + 1)
+        base = bytes(GRID) if ident == 0xFFFFFF \
+            else grid_of(rom, ident, depth + 1, toff)
         if t == 0x01:
             return base
         scratch, _ = lz77(rom, o + 4)

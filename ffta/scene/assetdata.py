@@ -253,8 +253,8 @@ def _pictures(data, out):
     _json(os.path.join(out, 'tiles', 'count.json'), counts)
 
 
-def export(rom, outdir):
-    """Write outdir/engine/."""
+def export(rom, outdir, only=None):
+    """Write outdir/engine/; `only` names some of its steps."""
     data = romdata.RomData(rom)
     out = os.path.join(outdir, ENGINE)
     os.makedirs(out, exist_ok=True)
@@ -262,7 +262,8 @@ def export(rom, outdir):
            list(enumerate(data.lens)))
     for step in (_events, _messages, _names, _sprites, _portraits,
                  _pictures):
-        step(data, out)
+        if step in (only or (step,)):
+            step(data, out)
 
 
 # ---------------------------------------------------------------- reading
