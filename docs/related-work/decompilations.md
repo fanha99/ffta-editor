@@ -29,7 +29,7 @@ Use it for:
 - **write sprites and tiles**: `tools/indexed_graphics_codec.py`, not yet
   compared with our formats.
 
-## charlie-troy/ffta-decomp - `vendor/charlie-troy-ffta-decomp`
+## charlie-troy/ffta-decomp - no longer in `vendor/`
 
 `github.com/charlie-troy/ffta-decomp`, last commit 2026-10-15. Aimed at modding
 the battle AI. Only 173 functions matched, so its value is the documents.
@@ -56,7 +56,7 @@ units ([battles](../formats/battles.md)).
 
 ## shubshub/fftadecomp - `vendor/fftadecomp`, `vendor/fftadecomp-kit`
 
-`github.com/shubshub/fftadecomp`, local copy of 2026-12-03, 5,329 `.c` files.
+`github.com/shubshub/fftadecomp`, local copy of 2026-12-22 (`8e836c8`).
 The base of our early work; `docs/formats.md` and `docs/code-map.md` cite it.
 Its `asm/` lists the whole code region, including unmatched functions. The kit
 is matching tooling we do not use.
@@ -68,9 +68,8 @@ is matching tooling we do not use.
 - **No licence.** Issue #350: on 2026-11-26 shubshub offered one user an interim
   grant to use it; no permission to publish. Last checked 2026-12-13.
 
-## jcollingj/ffta-decomp - `vendor/jcollingj-ffta-decomp`
+## jcollingj/ffta-decomp - no longer in `vendor/`
 
 `github.com/jcollingj/ffta-decomp`, last commit 2026-10-18. 346 matched
 functions, mostly list, tree and allocator helpers; its `docs/MAP_RESEARCH.md`
-says no map format is recovered. **No licence.** Nothing here we lack; its
-SkyEmu control scripts are macOS-only and we boot-test with gba-recomp.
+says no map format is recovered. **No licence.** Nothing here we lack.

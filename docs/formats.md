@@ -35,11 +35,9 @@ Gameplay data:
 - encounter records: the use of +0x23 (no effect as a turn limit); the menu
   option that entry +7 disables; offer +0x14 and +0x1A
 - mission record +0x02 bits 6..11
-- the `LayerData` block `MapRecord+0x50` would point at. `func_080200C8` and
-  `func_08020274` read it as three offsets, a `variable_counts` flag, an
-  index array and an array of signed `(x, y)` scroll positions - but the word
-  is **zero on all 162 shipped records**, so nothing in the retail game ever
-  takes that path and the format has never been exercised against real bytes
+- the `LayerData` block of `MapRecord+0x50`: zero on all 162 records, so no
+  shipped data uses it (`func_080200C8` and `func_08020274` read three offsets, a
+  flag, an index array and signed `(x, y)` scroll positions)
 
 Graphics:
 
@@ -50,28 +48,23 @@ Graphics:
 
 Text and script:
 
-- script opcodes `0x1D`, `0x30`, `0x51` ([scripts](formats/scripts.md))
+- script opcodes `0x1D`, `0x30` ([scripts](formats/scripts.md))
 
 Where each table and archive lies, with diagrams of what points at what:
 [rom-map.md](rom-map.md) (in Vietnamese).
 
-ROM areas (`python research/rom_map.py`: 58.8% accounted, 36% padding):
+ROM areas (`python research/rom_map.py`: 59.6% accounted, 36.1% padding, 4.4%
+unknown):
 
-- the largest unaccounted stretches: `084EF394..0851B88C`,
-  `089F830E..08A1926C`, `08985078..089951A0`, `088EBF6A..088F6CFC`
+- the largest unaccounted stretches: `089F830E..08A1926C`,
+  `08985078..089951A0`, `0841C620..08422C04` ([list](rom-map.md))
 - 30 'A7' archives and FFTA streams (84 KB, between `08397218` and `08424F4C`)
   are reached by a pointer; what uses them is not known
 
 Audio:
 
-- which of the 186 dead song slots were ever songs. The live ones fall in
-  bands by player, and the dead ones fall in nine runs (`50..99`, `169..199`,
-  `512..599` and six shorter), so a dead slot is not random - but nothing
-  read so far says whether those are cut content, alignment, or space the
-  driver never touches
-
-(The BGM/sound-id question that used to sit here is answered under
-["Script audio ids are song-table indices"](formats/audio.md#script-audio-ids-are-song-table-indices).)
+- why 186 song slots are empty, in nine runs (`50..99`, `169..199`, `512..599`
+  and six shorter)
 
 ## Other projects in this space
 

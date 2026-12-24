@@ -35,9 +35,7 @@ Unit lists are packed back to back (gap = `count * 0x30`). A unit holds no encou
 | +0x2C | name override, an id of `names/characters.tsv`; 0 none |
 | +0x2D | job title override, an id of `names/units.tsv`; 0 none |
 
-### What is not established
-
-Mission names (512) do not map one-to-one to encounters; the link is mission
+Mission names (512) do not map one-to-one to encounters: the link is mission
 record byte +0x45 (see ["Missions"](game-data.md#missions---0x0855ae4c-512-records-of-0x46)).
 
 ## How a battle picks its map
@@ -59,8 +57,8 @@ Battle setup (`src/080241B4.c`, mode 0xA) then calls
 ## Battle records: entries, offers, encounters
 
 **checked** = a script run over the ROM backs it. **read** = taken from the
-consuming routine, not run. **guess / unknown** as stated. Only "Boot tests" has
-been seen in the game.
+consuming routine, not run. **guess / unknown** as stated. What has been seen in
+the game says "booted".
 
 ### The chain
 
@@ -209,7 +207,7 @@ Booted (`tests/slots_test.py --boot`):
   when the party reaches the location, as far as deployment.
 
 Changing +0x45 on such a mission breaks the "+0x45 == mission id" rule of path 3
-below, which these tests do not reach. Slots 172..199 were not booted. +0x45 and
+above, which these tests do not reach. Slots 172..199 were not booted. +0x45 and
 the index op 0x53 stores (`0x02003C2A`) are bytes, so an index past 255 needs
 code changes.
 
@@ -285,8 +283,7 @@ been seen.
 ### Boot tests
 
 `tests/battles_boot.py`. Seen in game: entry +2 picks the encounter. Edits to
-the encounter objective and judge_spot produced no visible change. Nothing else
-here has been seen in the game.
+the encounter objective and judge_spot produced no visible change.
 
 **Editing the opening's units** (booted, mGBA, to the first turn). The scene
 places all nine itself: moving each by a tile changed no frame looked at. A

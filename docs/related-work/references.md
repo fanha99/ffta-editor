@@ -29,7 +29,4 @@ Against our measurements:
 
 ## Not yet read
 
-Listed by `charlie-troy-ffta-decomp`'s README, not opened by us:
-
-- `github.com/LeonarthCG/FFTA_Engine_Hacks` - ASM engine hacks
-- `github.com/kwsch/FF_TA` - damage calculator
+`github.com/kwsch/FF_TA`, a damage calculator.

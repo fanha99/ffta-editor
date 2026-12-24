@@ -276,7 +276,6 @@ Decoded with `ffta/battle/laws.py`.
 | `080CBF34` | refill the card stock | `08528C86` | read |
 | `080D21A8` | random reward card | `08528E1C` | read |
 | `080BB5C4` | who earns judge points from an action | | partly |
-
 | `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
 | `08099544` | "is there a judge", asked before every law effect | | read |
 | `08052870` | card keeper trade screen; `080531AC` is the price gate | `08528C86` | partly |
@@ -285,7 +284,7 @@ Decoded with `ffta/battle/laws.py`.
 
 Decoded with `ffta/gamedata/worldmap.py`.
 
-### World map
+### The screen and the walk
 
 | Routine | Does | Data | |
 |---|---|---|---|

@@ -16,16 +16,17 @@ you need. `vendor/` is gitignored. Checked **2026-12-18** unless a date is given
 | Folder | Game | Licence | Value to us |
 |---|---|---|---|
 | `ffta-decomp-fftadecomp` | GBA | docs CC BY 4.0, `tools/` MIT, C: none | **high**: first place to look for code |
-| `charlie-troy-ffta-decomp` | GBA | none | **high**: field meanings (missions, AI, jobs, items) |
 | `FFTA_Engine_Hacks` (LeonarthCG) | GBA | none | **high**: new jobs, items, formats of mods built on it |
 | `ffta-composer` | GBA | GPL-3.0-only | **medium**: script VM, native choices |
 | `fftadecomp` (shubshub) | GBA | none | **low**: superseded, still cited by our docs |
-| `jcollingj-ffta-decomp` | GBA | none | **none** |
 | `fftadecomp-kit` | GBA | none | **none**: matching tooling only |
 | `FFTA` (ssaha2579) | GBA | none for its own code | **none**: web player guide |
 | `ffta2-editor` | DS | MIT | **none** left: one fact taken |
 | `ffta2-decomp-public` | DS | CC0 | **none** now |
 | `FFTA2-One-Screen` | DS | MIT | **none** |
+
+Read earlier and no longer kept here: `charlie-troy/ffta-decomp` (field
+meanings) and `jcollingj/ffta-decomp` (nothing we lack).
 
 The "none" folders can be deleted without losing anything this project uses.
 `ffta2-decomp-public` also holds untracked files that are not part of the

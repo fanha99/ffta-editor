@@ -210,7 +210,7 @@ characters name 2 (Marche) and clan name 0 (`0x08565F14`).
 `ffta/scene/clan.py` gives a preview this clan or a save's
 (`python -m ffta.scene.clan ASSETS [--sav SAV]`).
 
-The emulator never writes a save back, so `savefile.py newgame` patches a hook
+gba-recomp never writes a save back, so `savefile.py newgame` patches a hook
 (`ffta/savehook.s`) into a temporary ROM: the game's own save routine runs and
 the flash is drawn on screen, then decoded. The result is the state at boot
 (Marche + 5 members, 5000 gil, day 0), not a playthrough. Only slot 0 has been
@@ -223,8 +223,8 @@ show up. Keys: Start at title, Load, slot 1, dismiss the world-map notices,
 Start, Party, pick the unit.
 
 ```
-python -m ffta.savefile newgame <rom> build/new.sav --recomp <recomp.exe>
+python -m ffta.savefile newgame <rom> build/new.sav --recomp ffta/core/mgba.py
 cp build/new.sav build/run.sav
-<recomp.exe> frames <rom or mod> --frames 8600 --input status.keys \
+python -m ffta.core.mgba frames <rom or mod> --frames 8600 --input status.keys \
              --sav build/run.sav --out build/status.ppm
 ```

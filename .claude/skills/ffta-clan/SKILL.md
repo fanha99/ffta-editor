@@ -5,7 +5,7 @@ description: Work on the player's clan of FFTA from the game's own code - member
 
 # The player's clan
 
-Read `PROGRESS.md` beside this file (what is done, unknown, read without decomp
+Read `PROGRESS.md` beside this file (what is unknown, and read without decomp
 C), then `docs/formats/save.md` ("The clan"), `docs/formats/scripts.md`
 (`select_unit`, `bind_selected`) and the clan rows of `docs/code-map.md`.
 `vendor/fftadecomp` has no licence: read it for facts, never copy code.
@@ -14,10 +14,8 @@ The wandering clans of the world map are not this: `ffta-worldmap`.
 
 ## What is left
 
-"Unknown" in `PROGRESS.md`, and the rows of `docs/code-map.md` about the clan
-marked partly or guessed (joining, dismissing, clan experience). Take first
-what changes what a preview shows or what a mod can edit; finish one before
-the next.
+"Unknown" and "Not ported" in `PROGRESS.md`. Take first what changes what a
+preview shows or what a mod can edit; finish one before the next.
 
 ## 1. Read the code
 
@@ -28,7 +26,7 @@ the next.
 python research/disasm_range.py "rom/Final Fantasy Tactics Advance (USA).gba" 0800xxxx 0800yyyy
 ```
 
-or `E:\BGA\target\emit\*.c` (read only). Write down every ROM address and
+or gba-recomp's C in `E:\BGA\target\emit\*.c` (read only). Write down every ROM address and
 save field the routine reads.
 
 ## 2. Find the data
@@ -40,10 +38,11 @@ Game's clan), `engine/editor/job_looks.tsv`, `names/`.
 Missing data gets a reader in the module of its topic, an export a person can
 edit (TSV, indexed PNG, JSON), the same method on `RomData` / `AssetData`, and a
 writer applied from `ffta/campaign.py` `STEPS` (file in `WHOLE` of
-`workspace.py`). Unedited export builds the unchanged ROM; an edit changes only
-the bytes it names; refuse what cannot be stored. Do not raise `EXPORT` in
-`ffta/workspace.py` on a branch; say that the merge must. Tools never write to
-the ROM in `rom/`.
+`workspace.py`). A new exported file that no folder in `PLACES` of
+`ffta/shipped.py` covers needs a row there (`STEPS` for `engine/`): that gives a
+workspace the ROM's copy. Unedited export
+builds the unchanged ROM; an edit changes only the bytes it names; refuse what
+cannot be stored.
 
 ## 3. Compute
 
@@ -57,7 +56,8 @@ of the change in `PROGRESS.md` or ask for it, do not edit it.
 ```sh
 python -m ffta.scene.clan ASSETS [--sav SAV [--slot N]]
 python tests/test.py roster            # --boot: a new game's save and select_unit against mGBA
-python tests/test.py workspace         # one run at a time
+python tests/test.py clan              # recruits, clan levels, gifts, experience
+python tests/test.py shipped workspace # after a new or changed exported file
 ```
 
 A rule not compared with mGBA is reported as read only. A new writer: unedited
@@ -66,6 +66,6 @@ build byte-identical, one edit changes only its bytes, then boot it.
 ## 5. Record
 
 Facts in `docs/formats/`, routines in `docs/code-map.md`, one line in
-`docs/status.md`, and in `PROGRESS.md` what is done, unknown, and every routine
-read without decomp C (at merge, to `docs/decomp-gaps.md`). Report: items done,
-what was verified and how, what is left.
+`docs/status.md`, in `PROGRESS.md` what is still unknown, and every routine
+read without decomp C in `docs/decomp-gaps.md`. Report: items done, what was
+verified and how, what is left.

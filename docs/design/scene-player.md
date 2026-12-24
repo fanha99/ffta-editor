@@ -1,15 +1,20 @@
-# Own scene player (all tasks done but 7, in part)
+# Own scene player
 
-Play a cutscene in the editor, drawn in Python, without the mGBA core, beside
-the preview that runs the game on mGBA ([playing one
-scene](../formats/scripts.md#playing-one-scene)).
+Plays a cutscene in the editor, drawn in Python without the mGBA core, beside the
+preview that runs the game on mGBA ([playing one
+scene](../formats/scripts.md#playing-one-scene)): nothing to install, pause, step
+and jump to a script line, edits shown without building a ROM. It is an
+approximation; mGBA stays the reference and the final check.
 
-What it adds over mGBA: no core to install, step and jump to a script line, show
-an edit without building a ROM. What it costs: an approximation; mGBA stays the
-reference during development and the final check.
+All shipped scenes play; what is not drawn is under [Unknowns](#unknowns).
 
-Shipped scenes (211 non-empty slots) use 109 opcodes and nearly every one mixes
-movement, camera and effects: the player skips what it lacks and lists it.
+| part | does |
+|---|---|
+| `ffta/scene/stage.py` | the interpreter: script, waits, flags, actors, camera, fades, boxes; no drawing |
+| `ffta/scene/*fx.py`, `shows.py`, `effectparts.py` | the `clip` effects ([list](../formats/scripts.md#running-a-script)) |
+| `ffta/ui/stageview.py`, `stagebox.py`, `stagefx.py`, `stageclip.py` | the picture: map, units, box, banner, weather, tints |
+| `ffta/sound/mixer.py` | songs and sounds |
+| `ffta/ui/stageplayer.py` | the "Quick view" window |
 
 ## Data
 
@@ -34,10 +39,7 @@ and `audio/` are put into an otherwise empty image of the ROM's size
 come out as from the ROM. This is for an exported folder; a workspace's sound
 and spells are played from the built image.
 
-Open:
-
-- Quick view: an edit the build refuses stops it, with the build's message.
-- The `player` numbers above are measured or guessed, not read from the game.
+An edit the build refuses stops the quick view, with the build's message.
 
 ## Numbers
 
@@ -63,29 +65,12 @@ refused when they do not fit) and reading (ROM or files) follow from that.
 `ffta/scene/effectparts.py` has the parts whose records are not one row each
 (object cells and steps, palette scripts, blend weights, maps) and a spell
 player that draws from their values; `ffta/scene/shows.py` lists the effects
-played that way (`clip` 20, 21, 23, 32), which need no line in `stage.py` or
-`stageview.py` of their own.
-
-## Tasks
-
-Each ends in something to see or test, compared with mGBA frames.
-
-| # | Task | Opcodes, content | Done when |
-|---|---|---|---|
-| 1 | **Done** (`ffta/scene/stage.py`): interpreter, no drawing | jumps, `spawn`, waits, branches, flags; state of actors, camera, map, box; time in frames | every shipped script runs to its end; trace of a scene |
-| 2 | **Done** (`ffta/ui/stageview.py`): still frame | `setmap`, `load_units`, `place*`, facing, show/hide; map layers over units | the opening's first frame matches |
-| 3 | **Done** (`ffta/ui/stagebox.py`): dialogue box | `message*`, font, box corner, portrait, name, key waits | a line matches |
-| 4 | **Done** (`path_move`, `path_walk_range` with task 5): movement | `walk_*`, `slide_*`, `move_by`, `teleport`, `path_*`, walk animation | positions match frame by frame |
-| 5 | **Done** (`ffta/scene/stage.py`): gestures | `animate`, `set_animation` | poses match |
-| 6 | **Done** (`shake` in `stagefx.py`, without its jitter): camera and fades | `camera*`, `brightness`, blends, `shake` | frames match through a pan and a fade |
-| 7 | **In part** (`ffta/ui/stagefx.py`: mission banner, actor palettes, `weather`, `actor_blend`; `stageclip.py`: `clip` 45 and 46; `ffta/scene/portalfx.py`: 12 and 13; `clipfx.py`: 48 and 49; `flyfx.py`: 14, 15 and 18; `swipefx.py`: 35..39 and 42..44; `changefx.py`: 40 and 41; `gleamfx.py`: 22; `greyfx.py`: 24..28; `unitfx.py`: 29, 33, 34; `beamfx.py`: 19; `castfx.py`: 47; `usefx.py`: 50; `picture`, `reset_view`) | the other `clip*`, `notice` | per effect |
-| 8 | **Done** (`ffta/ui/stageplayer.py`, "Quick view" button): in the editor | play, pause, step, run from a line, current line marked | plays in the editor, beside the mGBA preview |
-| 9 | **Done** (`ffta/sound/mixer.py`, "Sound" box): sound | `bgm`, `sfx`, `volume` | heard |
+played that way, which need no line in `stage.py` or `stageview.py` of their own.
 
 ## Compared with the game
 
 `python -m research.scene_shot EVENT FRAME out.png` puts mGBA's screen, ours
-and the differences side by side. Measured when each task was written (`animate` waits 2,956 of 2,971; path waits 90 of 134 (`path_walk`), 28 of 49 (`path_move`)):
+and the differences side by side. Measured when each part was written:
 
 | what | match |
 |---|---|
@@ -94,12 +79,14 @@ and the differences side by side. Measured when each task was written (`animate`
 | `camera` | 96.2% of frames within 2 px, 69% exact; 277 of 285 waits within 2 frames |
 | `camera_on` | 91.7% within 2 px, 88% exact; 182 of 199 waits |
 | walks and slides (7 followed frame by frame) | every frame within 2 px |
+| waits of `animate`, `path_walk`, `path_move` | 2,956 of 2,971, 90 of 134, 28 of 49 |
 | dialogue box (81 frames, paired by script position) | 57 exact, 12 within 60 pixels |
 
 ## Unknowns
 
-- Not drawn: `clip` other than 12..15, 18..50 (battle animations; many also darken
-  or cover the map, so frames around them differ). `weather` drops move as the game's; their places come from another random generator.
+- Not drawn: `clip` 5, 10 and 11, and the jitter of `shake`.
+- The places of rain and snow come from another random generator than the game's.
+- The `player` [numbers](#numbers) are measured or guessed, not read from the game.
 - The colours of the `clip` 12, 13 window (`0x088EB4A4`) are read from
   `scene/data/`: no edit of them is offered.
 - Staff roll page 16 waits for A in the game; a preview goes on.
@@ -114,9 +101,8 @@ and the differences side by side. Measured when each task was written (`animate`
   pictures of a high jump are not drawn, nor jumps over a tile (none shipped).
 - The step rhythm of walks and jumps follows the game's code, not compared
   frame by frame.
-- Shadows: some
-  standing units cast a separate one where we have animation 0; which units take
-  the wide one is from watching.
+- Shadows: some standing units cast a separate one where we have animation 0;
+  which units take the wide one is from watching.
 - In events 115, 117 and 168, id 128 is not the encounter's first unit in the
   game.
 - `spawn_actor` and the prop of actors 20..23 are not checked on screen.
@@ -132,10 +118,9 @@ and the differences side by side. Measured when each task was written (`animate`
 - `vanish`: the sparks are not drawn (up to 250 pixels differ).
 - `judge_entrance`: the shadow under the blended judge stays ours to see, the
   game's is covered; up to 90 pixels differ while it fades in.
-- `@%0` (the player's name) is not written in the box; its time is counted.
 - A box that turns itself: its opening and closing frames are measured (within
   2 frames on 48 of 49 boxes of events 101..105, 4 on the other).
 - One marching unit of event 47 (Marche) is out of step with the game.
 - `lookat` and `change_height` are not confirmed
   ([scripts](../formats/scripts.md#movement-and-dialogue-boxes)).
-- A mid-story scene's starting state is approximated, as today.
+- A mid-story scene's starting state is approximated.

@@ -1,68 +1,76 @@
 # Status
 
 Last updated 2026-12-24. **You can rewrite the game, add a map, and add a battle
-mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. On hardware only a
-new title song has been run (a real NDS); nothing past about 30,000 frames; no campaign-length playthrough.
+mission on it that is accepted in a pub and won, all in one build.** On hardware
+only a new title song has been run (a real NDS); nothing past about 30,000
+frames; no campaign-length playthrough.
+
+"Booted" = seen in the emulator; "read back" = only our own reader confirms it;
+"off screen" = tested without a visible window.
 
 ## Done
 
+### Content and data
+
 | Area | State | Tools | Details |
 |---|---|---|---|
-| Maps, terrain | read; change an encounter's map (booted) | `maps.py`, `terrain.py`, `render_maps.py` | [maps](formats/maps.md) |
-| New map / encounter slot | add and have the game reach it (booted) | `build.py`, `mapfields.py` | [writing](formats/writing.md) |
-| Map data | export a map, edit, import as a new slot: tiles, layers, clipping, palette, terrain, animation tiles (booted) | `mapdata.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
-| Maps in Tiled | a map folder to `.tmx` and back, tiles pasted from other maps, what hides units as rectangles, heights and flags as diamonds (round trip of all 162; opened and saved by Tiled; not booted) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
-| Dialogue | read and write, any length (booted); also shop, pub, law and item text in 27 banks outside the archives (shop greeting booted) | `dialogue.py`, `dlgarc.py`, `textbanks.py` | [text](formats/text.md) |
-| Cutscene scripts | read and write, insert anywhere (booted); 111 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
-| Scene movement and dialogue boxes | walk, face, gestures, two actors at once, box corner (booted); `lookat`, `change_height` and paths not confirmed | `scriptasm.py` | [scripts](formats/scripts.md#movement-and-dialogue-boxes) |
-| Scene preview in the editor | a button plays a shipped or new scene in a window, no export or emulator to open; off screen: a new scene with a walk and a line, the school yard; no sound, mid-story scenes approximated; not tried in the `.exe` | `preview.py`, `player.py` | [scripts](formats/scripts.md#playing-one-scene) |
-| Quick view in the editor | a second button beside the mGBA preview plays a scene with our player, from the workspace's edits built in memory: pause, frame step, command list, back to a command, sound (not heard against mGBA; edited songs heard), rain and snow as the game moves them, shake, shadows; off screen only | `stageplayer.py` | [design](design/scene-player.md) |
-| Player's clan | starting clan (encounter 28, edited in `units.tsv`, booted) or a save's, and the pick of `select_unit` (compared with mGBA), joining, dismissing and clan experience in Python; the whole unit record (stats, items, abilities and AP) read, edited in a save with the game's equip rules, New Game's exactly, names and numbers (seed 1), the Party menu's numbers (Party menu and records compared) (experience booted: won battles and a dispatch against `savefile.py set --done`); used by the scene player (`stage --boot`); the numbers of the code it uses are `clan/rules.tsv`, written back by a build (New Game ones booted, flags read back) | `clan.py`, `clanrules.py` | [save](formats/save.md#the-clan) |
-| Scene interpreter | a scene run in Python frame by frame, not drawn: map, actors and their walks, camera, fades, box pages (also boxes that turn themselves), marching units, units put on deploy tiles, the judge dropping in, units flickering out, units coming and going in light (`clip` 48, 49), the hole that opens onto the map in other colours (`clip` 12, 13), a unit flying to its place (`clip` 14, 15, 18), the other side greyed by a circle onto the recoloured map (`clip` 24..28), an ability's effect on one unit (`clip` 29, 33, 34), a unit using a Potion (`clip` 50), white rings and a pillar that swap two units (`clip` 30), rays and a unit leaving in light (`clip` 31), a light taking or bringing two units (`clip` 23, 32), rays and a unit changing under a light (`clip` 20) or dissolving (`clip` 21), all from their own files, rays and a unit dissolving (`clip` 19), the sky flattened by `leave_scene`, the staff roll's cards, the Grimoire cinematic (`clip` 51), the map recoloured by a circle and restored (`clip` 6, 7), beams of light to a white screen (`clip` 8), a spreading ring that takes the units away (`clip` 9), the crystals of the last battles shattering out of the map (`clip` 1..4), flags; timing checked against mGBA; `stage --all` lists what is skipped | `stage.py`, `scene_trace.py` | [scripts](formats/scripts.md#running-a-script) |
-| Scene player on files | the player reads an exported folder, or an image a workspace is built into in memory (the editor's quick view, `built.py`; compared with the whole build); same pictures as from the ROM over all events; sound from `audio/`; its numbers in `scene/numbers.tsv`, the game's written back (one booted) | `assetdata.py`, `built.py`, `numbers.py` | [design](design/scene-player.md#data) |
-| Scene pictures | any frame of a scene drawn in Python: map, sky, water, units standing and walking, camera, fades, dialogue box, gestures, mission banner, unit tints, hidden map; 97..100% of mGBA's pixels where nothing moves or is boxed | `stageview.py`, `stagebox.py`, `stagefx.py`, `scene_shot.py` | [maps](formats/maps.md#on-screen-in-a-scene) |
-| Picture viewer | `python -m ffta.view`: portraits, units, screen pictures, tile sheets and icons of a ROM or a workspace put together; tile, ROM address and the other pictures sharing it under the pointer; changed pictures marked (off screen only; not in the `.exe`) | `ffta/view/` | [design](design/picture-viewer.md) |
-| Assets folder | `extract_all` writes every known asset; pictures are indexed PNG with the clear colour marked | `extract_all.py`, `export_assets.py` | [tools](tools.md#what-you-get) |
-| Sprite sheets | every unit sprite set as one aligned sheet; edits shown by the quick view and written back into the tiles (compared with the Python renderer; not booted) | `sheets.py`, `sheetimport.py` | [tools](tools.md#sprite-sheets) |
-| Screen pictures put together | piece banks, piece lists and menu tilemaps of the menu, world map, title and opening as one sheet each, edits written back into the tiles (read back; not booted); the editor lists them first and hides tile sheets they cover | `banks.py`, `bankimport.py` | [graphics](formats/graphics.md#screen-piece-lists) |
-| Encounter units | read and change (booted) | `encounters.py`, `build.py` | [battles](formats/battles.md) |
-| Unit form in the editor | add, edit and delete units of shipped and new battles: every known field of the record, with the unit's standing picture; also from a list of every unit of every shipped battle (hidden from the menu for now; edits go to the battle's own state; built and read back; not booted) | `ui/unitform.py`, `unitsheet.py` | [battles](formats/battles.md#unit-record-0x30-bytes) |
-| New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
-| Other battle endings | survive N turns, defeat one unit (or bring its HP down), protect a unit (booted) | `endings.py`, `newbattle.py` | [battles](formats/battles.md#other-endings) |
-| One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
-| Workspace | a folder of the edited files alone, the rest from the ROM; `export` puts a file, a folder or everything there to edit with any program; built back; older workspaces converted when opened; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
-| Reopen a built ROM | a build keeps its edits in the image; `open` makes the same workspace and the same bytes (also over a modded base; not tried in the window); images built earlier cannot be opened | `modfile.py`, `workspace.py` | [workspace](workspace.md#opening-a-built-rom) |
-| Workspace on a mod | a modded image as the base of a workspace and the editor, if it has not moved what the tools find by address (FFTA GG Beta 0.993: sheets apply back unchanged, edited build boots; new content not seen; GG moved the job requirement table to `0x08A39940` zeroed the law calendar and rewrote the law-list routine `0x0802DA00`, neither followed) | `workspace.py`, `ui/` | [workspace](workspace.md#on-top-of-a-mod) |
-| Mod report | what a modded image changes: records, moved addresses, code by routine, new blocks (run on FFTA GG Beta 0.993; not on Maeson) | `modreport.py` | [workspace](workspace.md#what-a-mod-changes) |
-| `.fftamod` | a workspace's edits only, saved and opened elsewhere; the test quest made this way matches `quest.py` record by record | `modfile.py`, `demo/quest_mod.py` | [workspace](workspace.md#fftamod) |
-| FFTA Editor | Qt window on a workspace, English and Vietnamese, every page with search, New…, Duplicate and lists of the game's, the added and the changed records; dialogue lines and unit sprite sets added from the window (built and packed, not booted): jobs (player and enemy portrait and sprite, menu picture, grouped by race), abilities, items, special units (also added), names of clan members (not seen in game), missions (marked by type, with a button to their battle), dialogue, portraits, new battles (one booted and won) and dispatches (not booted), laws and calendar (booted), penalties (not booted), opening scenes of new battles (booted and won), AI rules, world map places, maps (with the battles and scenes on each; copy or from a picture, paint terrain, its layers, tiles and sky colours, export to and import from Tiled), the game's 50 tile sets listed, pictures added as sets, an empty new map from either (the game's set booted in a scene, painted by copy; a picture's not booted), shipped battles edited on the map (opening battle booted: level and an added unit seen, moving a unit its scene places changes nothing; start tiles not; [battles](formats/battles.md#boot-tests)), units drawn on the maps as their sprites, facing their way and moving in place, water and lava moving (seen off screen; facing rule read from a scene in mGBA, not compared in a battle), dialogue listed by group, the game's own scenes edited step by step on their map, a form per line with lists for command, character and message (lines changed, added, moved, removed; two new dialogue lines in the opening booted in mGBA), viewing and replacing pictures and songs; check, export, `.fftamod` pages read the workspace's files over the ROM's (compared with the extracted files on the shipped ROM); (tested off screen; play test not tried with the real emulator) | `ui/` | [design](design/mod-app.md) |
-| Editor as one `.exe` | `release/make_exe.py`: a Windows program and zip, no Python or game data; the build runs it once (workspace, every page, a scene and a spell with sound, export). 0.2.0 built, 35 MB. Not tried on another PC | `release/` | [tools](tools.md#build-the-editor-as-an-exe) |
-| Test quest | two new pub missions: scene and battle, then hand in the item for a knife with a new spell; every write tool in one patch (both booted, spell cast by hand; other edits read back) | `demo/quest.py`, `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
-| Script against encounter | warns when a battle's script names a unit its encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
-| Which battle happens | write; redirecting the opening to another encounter booted | `battles.py` | [battles](formats/battles.md) |
-| Jobs, abilities, items, missions | write from a spreadsheet; job move and item attack seen in game, abilities and missions not | `stats.py` | [game data](formats/game-data.md), [save](formats/save.md) |
-| New jobs, items, abilities | rows past the end of the sheets or buttons in the window: jobs 116.. (enemies and special units; booted, defeated in battle), abilities 347.. (booted: cast from a learn-list entry), 12 items (booted: received as a reward, equipped and attacked with) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
-| Reading a modded ROM | the `stats.py` tables follow the image's own pointers; a BPS of our build rebuilds record for record; on FFTA Maeson 1.2.1 the values its readme states are read | `index.py`, `stats.py` | [game data](formats/game-data.md#reading-a-modded-image) |
-| Special units | write from a spreadsheet, add ids 95..127 (a new one drawn in a scene and defeated in a battle) | `stats.py` | [game data](formats/game-data.md) |
-| Recruit pools, clan levels and gifts | write from a spreadsheet, also the story recruits' jobs and the named generics' names (code immediates); shop discount and an edited story recruit booted, pools and gifts not | `stats.py` | [game data](formats/game-data.md) |
-| Generic battle lines | read and write (a new battle's line booted) | `dialogue.py`, `dlgarc.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
-| Laws, judges | read and write (law calendar booted) | `laws.py` | [game data](formats/game-data.md) |
-| World map | read and write, with the screen's piece lists, palettes, names and day digits (facilities, clans, names, pictures booted) | `worldmap.py`, `worldpics.py` | [game data](formats/game-data.md#world-map) |
-| World map screen and walk | the walking screen drawn in Python from the exported files (mGBA: every pixel at rest); walking, clans' steps and days ported (cursor, scroll, date, figures equal at every frame). A window in the editor (World map page) walks it from the workspace with clans put by hand (tested off screen); icon effects and the foot menu, System and Area List windows (every pixel; Space in the editor window); a place's Info window (every pixel); arriving at a town opens its menu; clan spawning and area turf ported from the code (not watched in mGBA); the Law window and the HELP boxes of laws and places (every pixel; two edits booted); the missions on offer (equal to mGBA's list) and a story mission named on arrival; the missions held at a place with their days, days running out and the pub list order (logic; compared with mGBA); law cards, accepting a mission and dispatch reports in Python (compared with mGBA; no window), the pub screen and the battle itself not; numbers in `world/rules.tsv` (written back: flags, frames, button, date, patch, blend, camera, window and panel places; most booted) and `world/screen.tsv` (drawer only) | `worldview.py`, `worldwalk.py` | [graphics](formats/graphics.md#world-map-screen), [game data](formats/game-data.md#the-screen-at-run-time) |
-| Story flags, variables | cross-reference (flag storage booted) | `flags.py` | [game data](formats/game-data.md) |
-| Menu, title, world map pictures | export and write back tile pixels; redraw a tilemapped picture anew (`--remap`) (booted) | `screens_export.py`, `screens_import.py` | [graphics](formats/graphics.md) |
-| Portraits, unit sprites, icons | portraits edited as PNG, any size (booted); icons read only | `portraits.py`, `sprites.py`, `icons.py`, `build.py` | [graphics](formats/graphics.md) |
-| Own colours | a sprite sheet or PNG saved in any colours as a special unit's sprite, or as a portrait; a new palette is made (PNGs booted in a scene, a sheet read back only) | `ownpal.py` | [graphics](formats/graphics.md#own-palettes) |
-| AI rules per effect | give an effect another's rule, change the 85 dice rolls and the status 67 tests read (read back; not seen in a battle) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Spell colours, tiles | recolour palettes, redraw tiles as PNG at the same size (booted: Fire in a battle); numbers of the routines in `spells/numbers.tsv` (some booted), the player's own in `spells/player.tsv` | `spells/assets.py` | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| Effect data as files | what the spell and scene effects read is `spells/`, `scene/data/`: no blob of ROM bytes left in an export; unedited builds the ROM, edits written back and refused when they do not fit (one edit each of spells, scene and audio data booted) | `spells/playfiles.py`, `playdata.py` | [battle engine](formats/battle-engine.md#editable-spell-data) |
-| Spell playback | the elemental shots, Toad, Cureall, Elixir, Devil Gaze, Cure, Fire, Thunder, Blizzard families, Aero, White Wind, Barrier, Blind, Sleep, Astra, Poison, Life, Holy, Water, Esuna, Raise, Bio, Shell, Protect, Reflect, Auto-Life, Aura, Stop, Stillness, Silence, Flare, the Beastmaster's, Steal and break skills, the potions, the Veils, the Morpher's morphs, the Gadgeteer's skills, Subdue, Drop Weapon, Hunting, the status shots, Mog Guard, Mog Shield, Dispel, Holy Sign, Sensor, Blitz, Mog Peek, Take Aim, Greased Bolt, Faster, Unspell, Aim: Vitals, Cuisine, Tail Wag, Catnip, Echo Screen, Antidote, Mug, Body Slam, Rush, Cupid, Blackout, Goblin Punch, Suffocate, Knife, the Ultima attacks and Omega, Break, Expert Guard, Oblivion, Addle, the breaths, Holy Blade, Mog Aid, Death Sickle, 100{81:07} Wool, Ether, Eye Drops, Bandage, Guard-Off, Karma, Goo, Circle, Zombify, JP Gift, First Aid, Beatdown, Mog Rush, Maiden Kiss, Soft, Holy Water, Angel Whisper, Cover, Cheer, Featherblow, Boost, Sonic Boom, Beso Toxico, Conceal, Frogsong, Phoenix Down, Dragon Force, Hand Slap, Poison Claw, Backdraft, Oust, Limit Glove, Slow, Haste, Judge, Judge Sword, Twister, Sandstorm, Matra Magic (187 animations) and the casting effect before a spell (5 of its kinds, played first on the ability page) redrawn in Python with sound (frames match mGBA; sound not compared). Played on the editor's ability page from the ROM with the workspace's edits, drawn as it plays (seen off screen, sound not heard there) | `spell.py`, `spells/`, `ui/spellview.py` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
-| Unit sprite writing | edit a set's pixels as PNG; new set in one of 11 free slots (248..255 past the shipped table, 248 booted), from 4 pictures, a clone with every pose, or a frame sheet with any picture size up to 24 tiles (booted in a battle) | `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
-| Picture to map | ground, heights and things that hide units, from PNGs (booted in a scene; cursor, movement and victory in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
-| Test scene | New Game opens a new map with two new characters talking (booted); also as a `.fftamod` (seen in the preview) | `demo/make.py`, `demo/make_mod.py` | [writing](formats/writing.md#a-test-image-that-opens-on-new-content) |
-| Sound files | every sound byte the players read (samples, voices, key tables, waves, song table, tracks) is a WAV, TSV or event text in `audio/`, written back in place (unedited: identical; edits compared with the players, not booted or heard) | `playfiles.py` | [audio](formats/audio.md#editable-files) |
-| Audio | MIDI into a song slot and out again; new instruments from WAV (the mixer plays one); a new title song and WAV instrument heard on a real NDS; 454 songs and their events read | `midisong.py`, `audio.py`, `songmap.py`, `tracks.py` | [audio](formats/audio.md) |
-| Save file | read, edit, create; set places, flags, finished missions, jump to a story mission (pub offer booted) | `savefile.py` | [save](formats/save.md) |
+| Maps, terrain | read; an encounter's map changed (booted) | `maps.py`, `terrain.py` | [maps](formats/maps.md) |
+| New map slot | export a map, edit every part, import as a new slot (booted) | `mapdata.py`, `build.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
+| Maps in Tiled | to `.tmx` and back, all 162 (not booted) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
+| Picture to map | ground, heights, things that hide units (booted, also in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
+| Dialogue, other text | any length, story and 27 other banks (booted) | `dialogue.py`, `textbanks.py` | [text](formats/text.md) |
+| Generic battle lines | read and write (booted) | `dialogue.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
+| Cutscene scripts | read, write, insert anywhere (booted); 112 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
+| New scenes | added to the archive, with a battle (booted) | `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
+| Encounter units | read and change (booted) | `encounters.py`, `unitsheet.py` | [battles](formats/battles.md) |
+| Which battle happens | write (booted: the opening) | `battles.py` | [battles](formats/battles.md) |
+| New battle mission | pub to victory, also on a new map (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
+| Other endings | survive, defeat one unit, protect (booted) | `endings.py` | [battles](formats/battles.md#other-endings) |
+| Script against encounter | warns of a unit the encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
+| Jobs, abilities, items, missions | written from sheets (job move and item attack booted; abilities, missions not) | `stats.py` | [game data](formats/game-data.md) |
+| New jobs, items, abilities | jobs 116.. (enemies, special units), abilities 347.., 12 items (booted) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Special units | written, ids 95..127 added (booted) | `stats.py` | [game data](formats/game-data.md#special-units-named-characters) |
+| Recruits, clan levels, gifts | written (shop discount and a story recruit booted) | `stats.py` | [game data](formats/game-data.md#recruitment) |
+| Laws, judges | read and write (calendar booted) | `laws.py` | [game data](formats/game-data.md#laws) |
+| World map data | places, facilities, clans, names, pictures (booted) | `worldmap.py`, `worldpics.py` | [game data](formats/game-data.md#world-map) |
+| Story flags | cross-reference (storage booted) | `flags.py` | [game data](formats/game-data.md#story-flags-and-variables) |
+| AI rules per effect | write (read back) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| The clan | starting clan, its numbers and records in Python and written back (booted) | `clan.py`, `clanrules.py` | [save](formats/save.md#the-clan) |
+| Save file | read, edit, create, jump to a story mission (booted) | `savefile.py` | [save](formats/save.md) |
+
+### Pictures and sound
+
+| Area | State | Tools | Details |
+|---|---|---|---|
+| Portraits | any size, as PNG (booted) | `portraits.py` | [graphics](formats/graphics.md#character-portraits) |
+| Unit sprites | one sheet a set, written back (read back); new sets in 11 free slots (booted) | `sheets.py`, `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
+| Own colours | a new palette for a special unit's sprite or a portrait (PNGs booted) | `ownpal.py` | [graphics](formats/graphics.md#own-palettes) |
+| Menu, title, world map pictures | tiles and tilemaps written (booted); put together as sheets (read back) | `screens_import.py`, `bankimport.py` | [graphics](formats/graphics.md#sheets-and-writing-them-back) |
+| Spells: colours, tiles, data | files of `spells/`, written back (one edit of each kind booted) | `spells/assets.py`, `playfiles.py` | [battle engine](formats/battle-engine.md#editable-spell-data) |
+| Songs | MIDI in and out, WAV instruments (heard on an NDS) | `midisong.py` | [audio](formats/audio.md#writing-a-song) |
+| Sound data | samples, voices, tracks as files, written back (one silenced song booted) | `playfiles.py` | [audio](formats/audio.md#editable-files) |
+
+### Players in Python
+
+| Area | State | Tools | Details |
+|---|---|---|---|
+| Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
+| Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
+| Spell player | 187 animations and the casting effect; frames equal mGBA's, sound not compared | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
+| World map | screen, walk, windows, missions on offer and dispatches (mGBA); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `missionflow.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
+
+### The editor and builds
+
+| Area | State | Tools | Details |
+|---|---|---|---|
+| One build of every edit | refuses two steps changing a byte (booted: new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
+| Workspace | holds only the edited files, the rest comes from the ROM; older ones converted (builds compared; not booted since) | `workspace.py`, `shipped.py` | [workspace](workspace.md) |
+| `.fftamod`, reopening a build | the edits alone, as a file or inside the image | `modfile.py` | [workspace](workspace.md#fftamod) |
+| Modded ROMs | as a base (FFTA GG Beta 0.993), report of what a mod changes | `modreport.py`, `index.py` | [workspace](workspace.md#on-top-of-a-mod) |
+| FFTA Editor | Windows program, English and Vietnamese, a page for every kind of edit (off screen; some results booted) | `ffta/ui/` | [design](design/mod-app.md) |
+| The `.exe` | 0.2.0 released, 35 MB, sound heard; not tried on another PC | `release/` | [tools](tools.md#build-the-editor-as-an-exe) |
+| Picture viewer | any picture, its tiles and ROM addresses (off screen; not in the `.exe`) | `ffta/view/` | [design](design/picture-viewer.md) |
+| Test content | a scene, and a two-part quest with a new spell (booted) | `demo/` | [tools](tools.md#a-test-scene-of-your-own) |
 
 ## To do
 
@@ -70,20 +78,17 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Picture code | done: reading PNGs and sheets fast, `tests/golden.py` to compare pictures before and after a change; one library for tiles, pieces and frames, `ffta/pic/` ([design](design/picture-library.md)), used by the scene player and the viewer. Next, in order: each kind of picture moved to it, ROM, files and display apart; 25 tiles of `menu/panel_b` whose reader is not found | [graphics](formats/graphics.md#sheets-and-writing-them-back) |
-| New records, further | new jobs for the player's clan (need new code, out of scope for now), longer learn lists, more than 12 items and shops selling new items (read in the code, not written); a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
-| Modded ROM, the rest | Maeson is built on [Engine Hacks](related-work/modding-tools.md): on it `dialogue` fails (help bank `0x13` is now pointers), `scripts` fails (one script moved past the archive), `units` refuses by SHA-1, and names are read from the old `ui` table (silently); 4 other moved tables not followed; a workspace on it is refused; the mod report does not say which changed bytes no sheet explains | [game data](formats/game-data.md#reading-a-modded-image) |
-| Own scene player | opcodes and timings ported from the game's code instead of measured tables; battle animations (`clip*` but 1..4, 6..9, 12..15, 18..50); the mGBA preview stays beside the quick view | [design](design/scene-player.md) |
-| Modding app | drawing tiles, scenes without a battle; the Scenes page has no facing-only, gesture, parallel or box-corner step; AI and painted terrain from the window not booted; merging two `.fftamod` later | [design](design/mod-app.md) |
-| Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
-| Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items, shops selling new items; a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Editor | drawing tiles; scenes without a battle; facing-only, gesture, parallel and box-corner steps; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
+| To boot | a build of a workspace as it is now; painted terrain, AI, start tiles, penalties and dispatches from the window; a Tiled map; an edited sprite sheet | |
+| Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
+| Other battle triggers | reaching a tile needs code; why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
+| Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
+| Scene player, the rest | `clip` 5, 10, 11; numbers measured, not read | [design](design/scene-player.md#unknowns) |
+| Spells, the rest | about 150 animations not played; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| World map, the rest | pub screen, card shop stock (`080CBF34`), random reward card (`080D21A8`) | [game data](formats/game-data.md#the-screen-at-run-time) |
+| Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Fast workspace | the ROM as the original, a workspace of edits only; all 5 steps done (any export file from the ROM, `shipped.py`; a new workspace is empty, 0.6 s, was 90 s); left: not booted | [design](design/rom-as-original.md) |
-| Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
 
-Game routines the decomp has no C for: [decomp gaps](decomp-gaps.md).
-
-Small unknowns: [still undecoded](formats.md#still-undecoded); also the 6% of the ROM nothing
-accounts for, encounter
-+0x23 and mission bit fields
-([battles](formats/battles.md), [game data](formats/game-data.md)).
+Routines the decomp has no C for: [decomp gaps](decomp-gaps.md). Small
+unknowns: [still undecoded](formats.md#still-undecoded).

@@ -2,7 +2,7 @@
 
 Game routines the tools port, take timing from or looked at, with no file in
 `vendor/fftadecomp/src` (checked by file name, snapshot `8e836c8` of
-2026-12-22; some have a draft in `src/Parked/`; the upstream project may have matched them since). Candidates for a
+2026-12-22; some have an unmatched draft in `Parked/`; the upstream project may have matched them since). Candidates for a
 contribution there: write it from the ROM's assembly only. gba-recomp's emitted
 C must not be copied anywhere.
 
@@ -27,6 +27,8 @@ C must not be copied anywhere.
 | `0x08046200`, `0x08049500`, `0x08046A4C` | clan experience after a mission | ported (`clan.reward`) | assembly |
 | `0x0811CDCC` | `clip` 24..28 | ported (`ffta/scene/greyfx.py`) | assembly |
 | `0x080F4DFC` | Saint Cross group | not ported | not read |
+| `0x080F9B14` | child of Jump and Life Render: moves the attacker's sprite | not ported | not read |
+| `0x080DF31C` | a unit dissolving into sparks (`clip` 19..21) | ported | not recorded |
 | `0x080F8E3C` | sword skills | not ported | not read |
 | `0x080F21E8` | summon Ifrit | not ported | not read |
 | `0x081023E8` | task of abilities 210, 212, 214 | not ported | not read |

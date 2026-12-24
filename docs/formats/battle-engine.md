@@ -164,7 +164,7 @@ block is drawn with is decided by code.
 lifts, poses, positions, palette script delays): the address of a `movs` or
 `subs` immediate, or of data of the routine (Confushot's rows at `0x08149E38`,
 the Gadgeteer's tick at `0x08149E56`, Stop's casting word at `0x0811E9A4`), its
-value, the animations that run it. `spells.py apply` writes an edited one back,
+value, the animations that run it. `ffta.gfx.spells apply` writes an edited one back,
 and the players read it from the image, so a build and the player agree (booted:
 a count, a script delay, a lift and a countdown of animations 90 and 252; the
 pose, position, script delay and data ones are read back only). A larger count
@@ -343,8 +343,8 @@ routine are not played.
 - A loader tile block (kind 3) whose header lacks flag 1 is copied as it is,
   except a 1-bit one, whose value names the colour (`0x080D6F64`,
   `0x080D6FBC` take no value).
-- Meteor (`0x080EFD50`) and Judge (`0x080E5978`) are not played: they rotate
-  or scale a background, which the player does not do.
+- Meteor (`0x080EFD50`) is not played: it rotates a background, which
+  `Frame.affine` can now draw.
 - Ultima's dome: WIN0 is an ellipse of radius r by r/2 (BG3, one tile, the
   ground), WIN1 a circle's upper half over that ellipse's lower (BG2: a 6x6
   tile block over the screen, scrolled 1/2 line a frame, its colours turning);

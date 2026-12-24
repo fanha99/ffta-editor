@@ -585,8 +585,8 @@ load) or the game freezes. The rebuild pads with `0xFF`.
 ### The 114 opcodes
 
 The names `scriptasm` writes.
-Evidence: **screen** (33) seen in the emulator; **handler** (78) read from the
-handler; **unclear** (3) handler read, purpose unknown. Operand types: `nib` is
+Evidence: **screen** (35) seen in the emulator; **handler** (77) read from the
+handler; **unclear** (2) handler read, purpose unknown. Operand types: `nib` is
 two 4-bit values written `x/y`; `keep` is a byte where 0xFF means unchanged;
 label operands are `i16`.
 

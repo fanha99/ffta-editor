@@ -184,9 +184,8 @@ special units 86 and 87, portraits 86 and 102, sprite sets 112 and 117.
 ## One build of every edit
 
 `ffta/campaign.py rom campaign.json out` runs every write tool on one
-`RomBuilder` (keys: [tools](../tools.md#building-a-campaign)). Order: sprites, stats,
-laws, world map, AI, spells, battles, dialogue, scripts, portraits, screens, maps, encounter maps, new
-battles: in-place edits come before the steps that move a table, so the moved
+`RomBuilder` (keys: [tools](../tools.md#building-a-campaign)), in the order of its
+`STEPS`: in-place edits come before the steps that move a table, so the moved
 table carries them.
 
 - A TSV step writes only the values that differ from the source ROM, so a full
@@ -198,20 +197,13 @@ table carries them.
 ## Running it
 
 ```sh
-python -m research.make_mod  "rom.gba" OUTDIR            # emit the variants
-python tests/boot_test.py "rom.gba" OUTDIR --demo --sav "rom.sav"
-python tests/selftest.py                              # edit, patch, re-read
+python tests/test.py core                             # edit, patch, re-read
 ```
 
-Boot tests use gba-recomp's `recomp frames` (frame hash, CPU mode);
-`ffta/core/ppm2png.py` converts the frame. A crash shows CPU mode `Und` and a
-one-colour frame.
+Boot tests ([commands](../tools.md#boot-tests), [results](../boot-tests.md)) run on
+the mGBA core and compare frame hashes. A crash shows a one-colour frame.
 
 - `--demo --sav` is needed: the attract loop never reads the cutscene archive.
 - Every boot test needs a control that wipes the original data and must fail.
 - Passing our own readers does not prove the game accepts an image: reader and
   writer can share a mistake.
-
-Not yet shown: the edited script in the `make_mod.py` ladder is not reached by
-the demo input. (Script edits were seen on screen separately, with a `wait`
-change.)

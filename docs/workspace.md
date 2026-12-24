@@ -125,7 +125,9 @@ SHA-1 as `base_sha1`, and another image is refused.
   `.ips` above 16 MiB. A `.fftamod` opens only on the same image.
 - Checked with FFTA GG Beta 0.993: every extracted sheet applies back without
   changing a byte; edited and test-quest builds boot to the first scene (their
-  new content not seen in the game).
+  new content not seen in the game). Not followed there: it moved the job
+  requirement table to `0x08A39940`, zeroed the law calendar and rewrote the
+  law-list routine `0x0802DA00`.
 - Maeson does not fit ([reading a modded image](formats/game-data.md#reading-a-modded-image)).
 
 ## What a mod changes

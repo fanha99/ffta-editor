@@ -14,17 +14,18 @@ the work; one subagent at a time, it shares `stage.py`.
 ## What is left
 
 ```sh
-python -m ffta.scene.stage --all      # skipped and estimated, over every scene (minutes)
+python -m ffta.scene.stage --all      # skipped and estimated, over every scene (seconds)
 python -m ffta.scene.stage EVENT      # one scene: every line with its frame, then the same
 ```
 
-Take the opcodes scripts use most. An opcode that only `ffta/ui/stage*.py`
+No shipped scene skips an opcode or a `clip` any more, except where a unit is
+missing; `clip` 5, 10 and 11 run but are not drawn. An opcode that only `ffta/ui/stage*.py`
 reads from `stage.seen` still needs an `_op_` in `stage.py`, or it counts as
 skipped. One that changes nothing on screen gets a no-op there, after reading
 its handler. Also replace numbers that were measured or guessed: the `player`
 rows of `ffta/scene/numbers.py`. A new number goes there, not in a module
 constant: `ROM` (instruction immediate, exported and built) or `PLAYER`.
-`docs/design/scene-player.md` lists the known gaps.
+`PROGRESS.md` beside this file and `docs/design/scene-player.md` list the gaps.
 
 ## 1. Read the handler
 
@@ -44,11 +45,9 @@ constant: `ROM` (instruction immediate, exported and built) or `PLAYER`.
 Write down: the operands, the task it starts, how many frames it takes and why,
 what it draws, and every ROM address it reads.
 
-**When the decomp C gives a wrong result** (the picture or timing differs from
-mGBA), read the instructions themselves instead of fitting a number: the
-disassembly (`research/disasm_range.py`), or gba-recomp's C of the ROM in
-`E:\BGA\target\emit\*.c` where it is there (search `L_0812xxxx_t:`, a label
-a block; outside this repo, derived from the ROM: read for facts, never copy).
+When the C and mGBA disagree, read the instructions, do not fit a number: the
+disassembly, or gba-recomp's C in `E:\BGA\target\emit\*.c` (search
+`L_0812xxxx_t:`; facts only, never copy).
 
 ## 2. Find the data
 
@@ -62,8 +61,9 @@ Missing data:
 
 1. A reader in the module of its topic, and a method on `RomData`.
 2. Export it in `export_assets.export` (a step, or `assetdata.export`), in a
-   form a person can edit: TSV, indexed PNG, JSON. Raise `EXPORT` in
-   `ffta/workspace.py` so older workspaces get it.
+   form a person can edit: TSV, indexed PNG, JSON. A file that no folder in
+   `PLACES` of `ffta/shipped.py` covers needs a row there (`STEPS` for
+   `engine/`): that gives a workspace the ROM's copy.
 3. The same method on `AssetData`. If a build moves the table, its address goes
    in `RomData.places` and `BuiltData` follows it.
 4. **Build back**: a writer applied from `ffta/campaign.py` `STEPS`, the file
@@ -71,8 +71,6 @@ Missing data:
    the unchanged ROM; an edit must change only the bytes it names; refuse what
    cannot be stored. Only data that is truly reference goes to `engine/`,
    which `read_only` covers and no build takes.
-
-Tools never write to the ROM in `rom/`.
 
 ## 3. Compute and draw
 
@@ -89,7 +87,8 @@ python -m research.scene_shot EVENT F1,F2 out.png     # game | ours | difference
 python -m research.scene_shot EVENT F1 out.png --poke 003C:0e00
 python -m research.scene_trace EVENT --compare        # our waits against the game's
 python -m research.scene_trace EVENT --tap 0          # root position, frame by frame
-python tests/test.py stage review sheets workspace
+python tests/test.py stage effects shipped
+python tests/test.py review                           # alone: it checks a time
 python tests/stage_test.py --boot                     # STILLS against mGBA
 ```
 
@@ -103,10 +102,9 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
 - The folder check of `tests/stage_test.py` needs a full `assets/`
   (`python -m ffta.extract_all ROM`); `ffta.scene.assetdata` writes only
   `engine/`.
-- `python tests/test.py review` takes about 6 minutes: needed when a reader of
-  `romdata`/`built` changed, not for a change of `stage*.py` alone.
-- The mGBA core is in `thirdparty/mGBA/libretro/`. If it is missing, say so:
-  not checked.
+- `review` is needed when a reader of `romdata`/`built` changed, not for a
+  change of `stage*.py` alone.
+- Without the mGBA core (`thirdparty/mGBA/libretro/`), say so: not checked.
 - Test an instruction alone with `--poke POS:HEX`: it overwrites bytes of the
   script, in the game and in ours. POS is what `python -m ffta.scene.stage`
   prints; keep the length (swap a `wait n` for another 2-byte instruction, or
@@ -128,11 +126,5 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
 
 Reference facts and addresses in `docs/formats/scripts.md` (or the topic file),
 a line in `docs/code-map.md` for each routine read, gaps in
-`docs/design/scene-player.md`, one line per item in `docs/status.md`. No account
-of attempts. Report: opcodes done, what was verified and how, what is left.
-
-## Routines without decomp C
-
-For every routine with no file in `vendor/fftadecomp/src`, or whose C disagrees
-with the game, add a line to "No decomp C" in `PROGRESS.md`; at merge, to
-`docs/decomp-gaps.md`.
+`docs/design/scene-player.md`, every routine without decomp C, or with C that
+disagrees with the game, in `docs/decomp-gaps.md`. Report: opcodes done, what was verified and how, what is left.

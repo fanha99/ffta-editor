@@ -220,7 +220,7 @@ pictures). Sheets have no tilemap. `research/screens_probe/` (Rust, needs gba-re
 The menu sheets are laid out as the game places their tiles: pieces in tile
 order, each with its own palette bank (banks 7 and 9..15 of `0x0894EBDC`; objects
 0 and 12 of `0x0894EDDC`), read from tilemaps and OAM of the load and party menus.
-Judged by eye because those screens do not show them: all of `menu/obj_a`, the
+Judged by eye, as those screens do not show them: all of `menu/obj_a`, the
 words after "Speed" in `menu/panel_b`, `menu/panel_c` from tile 10 and a few
 single pieces. A menu PNG exported before this layout does not import.
 `menu/obj_b` redrawn from captured OAM matches the screen; its oval is half of
@@ -330,7 +330,8 @@ facilities from row 5 (`0803CDAC`: strings `0x085668B0`
 2..6, icons of set 2: pub 1, shop 0, prison 2, card keeper 4 (flag 0x5A8),
 monster bank 3); "Treasure Hunt" (string 7, icon 5 in palette 14) when the
 place's flags have 1 and 4.  The hand is obj_small tiles 0, 1 at (16 + 0..8,
-row y + 4).  The missions a place lists above are not drawn.
+row y + 4).  The missions held there are listed above
+([game data](game-data.md#the-screen-at-run-time)).
 
 Arriving at a town, or A on the party's town, opens the same window with
 title 3 (MENU) and the inside in palette 12, both buttons gone (mGBA: every
@@ -455,5 +456,4 @@ into the tile each comes from. Refused: two changes of one tile pixel (also
 from a tile sheet in `screens/`), a pixel no piece covers, another size or
 palette. A tile block that no longer fits is moved and its literals repointed.
 
-`python research/rom_map.py` lists the ROM's unaccounted stretches: 58.8% of
-bytes are accounted for, 36.1% are padding, 5.1% are not (2026-12-23).
+The ROM's unaccounted stretches: [rom-map](../rom-map.md).

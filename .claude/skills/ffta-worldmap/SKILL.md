@@ -20,7 +20,7 @@ python research/disasm_range.py rom/*.gba 0803197C 08034C94
 
 Its jump table is at `0x080319A4`. Elsewhere read `vendor/fftadecomp`
 (`src/`, then `Parked/`); where there is none or it disagrees with the game,
-the assembly or `E:\BGA\target\emit\*.c` (read only).
+the assembly or gba-recomp's C in `E:\BGA\target\emit\*.c` (read only).
 
 ## 2. Find the data
 
@@ -31,14 +31,15 @@ animations), `worldpics.py` (names as pictures), `ffta/gfx/screens_assets.py`
 What is missing gets an export and a write back: a table goes in
 `worldmap.tables` (TSV column), tiles in `screens_assets.py`, pictures put
 together by piece lists in `worldpics.py`. Write through `RomBuilder`; an
-unchanged export must build the ROM unchanged. Do not raise `EXPORT` in
-`ffta/workspace.py` on a branch; say that the merge must.
+unchanged export must build the ROM unchanged. A new exported file that no
+folder in `PLACES` of `ffta/shipped.py` covers needs a row there: that gives a
+workspace the ROM's copy.
 
 ## 3. Draw and compute
 
-A player reads only the exported files (a workspace), never the ROM:
-`ffta/gamedata/worldview.py` draws and `worldwalk.py` walks; what they read is
-in `PROGRESS.md`. Rules of movement and time are code: port them from
+`ffta/gamedata/worldview.py` draws and `worldwalk.py` walks. They read files of
+an export through `ffta/core/files.py` (in a workspace: its own files over the
+ROM's), never ROM addresses; which files is in `PROGRESS.md`. Rules of movement and time are code: port them from
 step 1, naming the routine.
 
 ## 4. Check
@@ -46,7 +47,7 @@ step 1, naming the routine.
 ```sh
 python research/worldmap_probe.py <rom> <newgame.sav> <outdir>   # mGBA: walks, days, clans
 python research/worldmap_compare.py <rom> <newgame.sav> <assets> <outdir>   # drawer vs mGBA
-python tests/test.py worldmap screens workspace                  # one run at a time
+python tests/test.py worldmap screens shipped ui-records
 ```
 
 `newgame.sav` is made by the boot tests (`build/test/`).
@@ -54,5 +55,5 @@ python tests/test.py worldmap screens workspace                  # one run at a 
 ## 5. Record
 
 Facts in `docs/formats/`, routines in `docs/code-map.md`, one line in
-`docs/status.md`, and in `PROGRESS.md` what is done, unknown, and every routine
-read without decomp C.
+`docs/status.md`, in `PROGRESS.md` what is still unknown, and every routine
+read without decomp C in `docs/decomp-gaps.md`.

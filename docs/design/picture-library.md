@@ -1,9 +1,9 @@
-# One picture library (agreed 2026-12-24)
+# One picture library
 
-One package, `ffta/pic/`, for what every kind of picture shares: tiles,
-palettes, pieces, frames, and putting them together. Now there are about 20 tile
-decoders, 12 encoders, 5 piece-list readers and 3 colour conversions
-([how the game draws](../formats/graphics.md#screen-piece-lists)).
+`ffta/pic/`: what every kind of picture shares, tiles, palettes, pieces, frames,
+and putting them together ([how the game draws](../formats/graphics.md#screen-piece-lists)).
+The library, the scene player's and the viewer's use of it are done; the kinds of
+picture are still read and written by their own code.
 
 ## Rules
 
@@ -21,7 +21,7 @@ decoders, 12 encoders, 5 piece-list readers and 3 colour conversions
 | layer | does | where |
 |---|---|---|
 | ROM | addresses, codecs; bytes to `Set` and changed tiles back | the kind's module (`portraits.py`, `sheets.py`, `banks.py`...) |
-| files | `Set` to PNG + JSON/TSV and back, no ROM | the kind's module; split from the ROM part in step 4 |
+| files | `Set` to PNG + JSON/TSV and back, no ROM | the kind's module; to be split from the ROM part |
 | library | the model, drawing, tracing, cutting | `ffta/pic/` |
 | window | colour numbers to `QImage`, cached by palette | `ffta/ui/qpic.py` |
 
@@ -69,39 +69,21 @@ that shows it). `places` serves writing back: it replaces the same walk in
 
 ## Decisions
 
-- **NumPy.** Without it the tile arrays are lists again. The editor and scene
-  player need it already; extracting and building do not, and would.
+- **NumPy** is needed by the editor, the players, extracting and building.
 - **No file format changes with the library.** `sprite.json` + `frames.tsv`,
   `bank.json` and `engine/sprites.json` already say piece, tile number and block,
   so readers can make a `Set` of them. One common format would mean upgrading
-  every workspace; decide it after the viewer shows whether it is needed.
-- **One conversion to RGB: `c << 3 | c >> 2`** (white is 255). Now units,
-  portraits and spells differ in up to 15 of 32 levels, maps end at 248. It
-  changes the exported PNG palettes, and today a sheet is taken as "own colours"
-  when its RGB differs, so palettes must first be compared by their 5 bits (both
-  old conversions keep them). A commit of its own, after the library.
+  every workspace.
+- **One conversion to RGB: `c << 3 | c >> 2`** (`pic/bgr.py`; white is 255).
+  Palettes are compared by their 5 bits, so sheets exported before it still match.
 - **Tile pixel in several places:** the change is made everywhere and the names
   are listed, as `sheetimport.py` does.
 
-## Tried
+## Left
 
-Scratch model against the present code, every pixel equal: 811 pictures of the
-4bpp banks, 2,320 sprite frames of 42 sets, 21 maps. Time: banks 0.30 to 0.09 s,
-a map 31 to 9 ms, sprites 0.56 to 0.46 s. The gain is one code path; speed is
-secondary for small pictures. Not tried: 8bpp, writing back, `Indexed8` images
-in the scene player.
-
-## Work
-
-| # | task | state |
-|---|---|---|
-| 1 | `gba.py`, `model.py`, `draw.py`, `png.py` | **done**: equal to the present code on every bank picture, sprite frame, portrait, tilemapped screen and map (`tests/test.py pic`) |
-| 2 | `cut.py` | **done**: same changes and refusals as `bankimport.plan` and `sheetimport.plan` on random edits; neither uses it yet |
-| 3 | `colour.py`, `ui/qpic.py` in the scene player: units as `Indexed8`, tint, stone, grey, shade by colour table; banner, card by array; the dialogue box drawn once a page | **done**: no pixel differs; scene 28 has no frame over 16.7 ms where 9% were |
-| 4 | the stone tint by palette index, faded in as the game does | **done**: the unit of scene 95 equals mGBA on 13 frames of the fade and after |
-| 5 | one RGB conversion, `pic/bgr.py` (no NumPy); palettes compared by 5 bits | **done**: an edited workspace of export 28 builds the same bytes; pictures the same by 5 bits, but blended dots of 56 scene frames, one step off |
-
-Then the [viewer](picture-viewer.md), then the kinds one by one ([to do](../status.md#to-do)).
+The kinds one by one: addresses and codecs, files and display apart, as in the
+layers above ([to do](../status.md#to-do)). `cut.py` gives the same changes and
+refusals as `bankimport.plan` and `sheetimport.plan`; neither uses it yet.
 
 When the write-back moves to `cut.py`:
 

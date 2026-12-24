@@ -355,6 +355,12 @@ abilities, new items, special units) in free space, which the game never reads.
 A BPS of our build with new records, dumped and applied to the shipped ROM,
 gives the same records (`index` suite).
 
+FFTA Maeson 1.2.1, built on [Engine Hacks](../related-work/modding-tools.md):
+the `stats.py` tables read as its readme states. Not readable: `dialogue` (help
+bank `0x13` is now pointers), `scripts` (one script moved past the archive),
+`units` (refuses by SHA-1). `names` are read from the old `ui` table without a
+warning, and 4 more moved tables are not followed. A workspace on it is refused.
+
 Open: the ability and special unit counts of another tool's mod (not in the
 code that we know of); only the `stats.py` tables are read this way; the other
 readers need the shipped addresses, as does a
@@ -582,7 +588,7 @@ set to law 1 turns the world-map Law list into that law on every row.
 ## World map
 
 Decoded by `ffta/gamedata/worldmap.py`, which carries the checks; `dump DIR` /
-`apply DIR OUT` edit thirteen spreadsheets and the
+`apply DIR OUT` edit them as spreadsheets, with the
 [name pictures](graphics.md#world-map-words), writing only changed values.
 
 A **slot** (1..30) is a fixed place on the picture; a **location** (1..30,

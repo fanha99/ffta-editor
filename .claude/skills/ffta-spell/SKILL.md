@@ -12,6 +12,7 @@ mGBA's. Give this whole file to a subagent that does the work.
 
 ## What is left
 
+`PROGRESS.md` beside this file lists it by what each routine needs. By count:
 `PLAYABLE` against the ids abilities use (`assets.abilities_by_animation`, or
 `spells/animations.tsv` of an export). Ids that share a routine are one piece of
 work (`animations.tsv` or `read_animations`, column `code`): take routines with the most abilities, and those closest to a finished
@@ -28,11 +29,9 @@ one (`Strike`, `Burst`, `Box` in `spell.py`). Finish one before the next.
 - A routine starts a child task per target; the child has the tables (burst
   model, particle objects, palette scripts, blend, song) and the start frames.
 
-**When the decomp C gives a wrong result** (the picture or timing differs from
-mGBA), read the instructions themselves instead of fitting a number: the
-disassembly (`research/disasm_range.py`), or gba-recomp's C of the ROM in
-`E:\BGA\target\emit\*.c` where it is there (search `L_0812xxxx_t:`, a label
-a block; outside this repo, derived from the ROM: read for facts, never copy).
+When the C and mGBA disagree, read the instructions, do not fit a number: the
+disassembly, or gba-recomp's C in `E:\BGA\target\emit\*.c` (search
+`L_080Exxxx_t:`; facts only, never copy).
 
 ## 2. Draw it
 
@@ -59,8 +58,6 @@ code between ids.
   other way (a cached copy, `memoryview`, `bytes.find`) are missed:
   `tests/spells_test.py` catches it. Read through `_at`, name the address as a
   module constant, and add its meaning to `spells/tablenames.py`.
-- Raise `EXPORT` in `ffta/workspace.py` once the new animations are in, so
-  older workspaces record them.
 - Colours and tiles are already dumped and built back (`spells/assets.py`). If
   the routine draws from data those do not reach (a palette no entry names, a
   map, raw tiles), add it to `dump` and `apply`: unedited is byte-identical,
@@ -75,8 +72,7 @@ python -m ffta.gfx.spells play "rom/Final Fantasy Tactics Advance (USA).gba" bui
 python tests/test.py spells             # every animation the same from the exported files as from the ROM
 ```
 
-- The mGBA core is in `thirdparty/mGBA/libretro/`. If it is missing, say so:
-  not checked.
+- Without the mGBA core (`thirdparty/mGBA/libretro/`), say so: not checked.
 - Look at `sheet.png` as well as the counts. Name what the compare does not
   cover (a BG3 glow, a second target, the song's sound).
 
@@ -85,13 +81,8 @@ python tests/test.py spells             # every animation the same from the expo
 A row in the table of
 [battle engine](../../../docs/formats/battle-engine.md#playing-spells-ours)
 and reference facts under it (routine addresses are in that table;
-`docs/code-map.md` only for routines several animations call), the spell list
-in `docs/status.md`. Add the frame count to `lengths` in
-`tests/spells_test.py`. No account of attempts. Report: animations done, what was
+`docs/code-map.md` only for routines several animations call), the count in
+`docs/status.md`, every routine without decomp C, or with C that disagrees with
+the game, in `docs/decomp-gaps.md`. Add the frame count to `lengths` in
+`tests/spells_test.py`. Report: animations done, what was
 verified and how, what is left.
-
-## Routines without decomp C
-
-For every routine with no file in `vendor/fftadecomp/src`, or whose C disagrees
-with the game, add a line to "No decomp C" in `PROGRESS.md`; at merge, to
-`docs/decomp-gaps.md`.
