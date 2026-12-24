@@ -88,58 +88,58 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Mã | Mã máy (ARM/Thumb) cùng bảng nhỏ và hằng số xen kẽ | `0x08000000` | `0x0814BB24` | 0 | xấp xỉ: routine cuối đã biết ở 0x0814B768 | bảng và chuỗi trỏ vào mã; mã đọc bảng bằng hằng số ngay trong mã | code-map.md |
 | Âm thanh | Bảng player | `0x0814BB24` | `0x0814BB48` | 0 |  |  | audio.md |
 | Âm thanh | Bài hát | `0x0814BB48` | `0x0814CF48` | 0 | 640 × 8 | id bài trong script | audio.md |
-| Cốt truyện | Độ dài lệnh của script kích hoạt (VM nhỏ) | `0x0836D5A4` | `0x0836D60A` |  | 17 × 6 | mã lệnh | scripts.md |
-| Text | Con trỏ tới 27 bank ngoài kho | `0x0836D678` | `0x0836D6E4` |  | 27 × 4 | số bank | text.md |
+| Cốt truyện | Độ dài lệnh của script kích hoạt (VM nhỏ) | `0x0836D5A4` | `0x0836D60A` | 224 (66% là 0x00/0xFF) | 17 × 6 | mã lệnh | scripts.md |
+| Text | Con trỏ tới 27 bank ngoài kho | `0x0836D678` | `0x0836D6E4` | 110 (72% là 0x00/0xFF) | 27 × 4 | số bank | text.md |
 | Đồ họa | Sprite đơn vị (con trỏ hành động) | `0x08390E44` | `0x08391224` | 1.040 (91% là 0x00/0xFF) | 248 bộ | job +7, unit đặc biệt +4; tile 0x0869B89C, khung 0x08852E7C, màu 0x08419D60 | graphics.md |
-| Đồ họa | Số tile VRAM của bộ sprite | `0x08391224` | `0x08391414` |  | 248 × 2 | số bộ sprite | graphics.md |
-| Thế giới | Danh sách mảnh bảng tên, bảng màu và vị trí ảnh tháng, tên địa điểm | `0x0839191C` | `0x08391E40` |  | rải trong khối này | main routine của world map | game-data.md |
+| Đồ họa | Số tile VRAM của bộ sprite | `0x08391224` | `0x08391414` | 0 | 248 × 2 | số bộ sprite | graphics.md |
+| Thế giới | Danh sách mảnh bảng tên, bảng màu và vị trí ảnh tháng, tên địa điểm | `0x0839191C` | `0x08391E40` | 410 (29% là 0x00/0xFF) | rải trong khối này | main routine của world map | game-data.md |
 | Thế giới | Bản đồ thế giới (bảng địa điểm) | `0x08391E40` | `0x08392098` | 2 (100% là 0x00/0xFF) | 20 × 30 | còn nhiều bảng khác theo ô và địa điểm | game-data.md |
-| Thế giới | Đường đi giữa các ô | `0x083931B0` | `0x08393318` |  | 45 × 8 | con trỏ tới danh sách điểm dx, dy | game-data.md |
-| Mã | Bảng CRC-32 | `0x08393318` | `0x08393718` |  | 256 × 4 |  | code-map.md |
-| Đồ họa | Hình nhỏ của bộ sprite | `0x08393F0C` | `0x083940FC` |  | 248 × 2 | số bộ sprite; hình ở `0x083B5A5C` | graphics.md |
-| Quy tắc | Hạng của 7 thẻ luật thêm (171..177) | `0x0839475C` | `0x08394778` |  | 7 × 4 | số thẻ | game-data.md |
-| Kỹ năng | Bảng hàm của phép | `0x083947D8` | `0x08395398` | 1.756 (43% là 0x00/0xFF) | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
-| Thế giới | Ảnh tên địa điểm (A7) | `0x083AB42C` | ? |  | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
-| Thế giới | Ảnh tên tháng (A7) | `0x083ACD68` | ? |  | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
-| Đồ họa | Bảng màu của icon vật phẩm | `0x083C7FE8` | `0x083C82F8` |  | 392 × 2 | id vật phẩm | graphics.md |
-| Đồ họa | Icon vật phẩm (A7) | `0x083C83FC` | ? |  |  | id vật phẩm; màu ở `0x0841A100` | graphics.md |
-| Đồ họa | Icon giao diện: bảng màu, rồi kho hình (A7) | `0x083D3D18` | ? |  | 38 | hình ở `0x083D3D64` | graphics.md |
+| Thế giới | Đường đi giữa các ô | `0x083931B0` | `0x08393318` | 0 | 45 × 8 | con trỏ tới danh sách điểm dx, dy | game-data.md |
+| Mã | Bảng CRC-32 | `0x08393318` | `0x08393718` | 0 | 256 × 4 |  | code-map.md |
+| Đồ họa | Hình nhỏ của bộ sprite | `0x08393F0C` | `0x083940FC` | 0 | 248 × 2 | số bộ sprite; hình ở `0x083B5A5C` | graphics.md |
+| Quy tắc | Hạng của 7 thẻ luật thêm (171..177) | `0x0839475C` | `0x08394778` | 1.632 (44% là 0x00/0xFF) | 7 × 4 | số thẻ | game-data.md |
+| Kỹ năng | Bảng hàm của phép | `0x083947D8` | `0x08395398` | 0 | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
+| Thế giới | Ảnh tên địa điểm (A7) | `0x083AB42C` | ? | 537 (58% là 0x00/0xFF) | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
+| Thế giới | Ảnh tên tháng (A7) | `0x083ACD68` | ? | 1 (100% là 0x00/0xFF) | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
+| Đồ họa | Bảng màu của icon vật phẩm | `0x083C7FE8` | `0x083C82F8` | 6 (33% là 0x00/0xFF) | 392 × 2 | id vật phẩm | graphics.md |
+| Đồ họa | Icon vật phẩm (A7) | `0x083C83FC` | ? | 260 (51% là 0x00/0xFF) |  | id vật phẩm; màu ở `0x0841A100` | graphics.md |
+| Đồ họa | Icon giao diện: bảng màu, rồi kho hình (A7) | `0x083D3D18` | ? | 887 (68% là 0x00/0xFF) | 38 | hình ở `0x083D3D64` | graphics.md |
 | Đồ họa | Chân dung | `0x083E105C` | ? | 926 (6% là 0x00/0xFF) | 103 | unit đặc biệt +0xB | graphics.md |
-| Đồ họa | Màu của icon vật phẩm | `0x0841A100` | `0x0841A160` |  | 3 × 32 byte | bảng màu của icon | graphics.md |
-| Cảnh | Màu của băng nhiệm vụ | `0x0841A260` | `0x0841A2A0` |  | 2 × 32 byte | hình ở `0x083C11BC` | scripts.md |
+| Đồ họa | Màu của icon vật phẩm | `0x0841A100` | `0x0841A160` | 0 | 3 × 32 byte | bảng màu của icon | graphics.md |
+| Cảnh | Màu của băng nhiệm vụ | `0x0841A260` | `0x0841A2A0` | 0 | 2 × 32 byte | hình ở `0x083C11BC` | scripts.md |
 | Đồ họa | Bảng màu riêng của unit đặc biệt (3 bộ) | `0x0841A560` | `0x0841C620` | 192 (84% là 0x00/0xFF) | 3 × 87 × 32 byte | unit đặc biệt +8 | graphics.md |
 | Bản đồ | Màu trời (32 dải, 160 dòng) | `0x08425104` | `0x08427A04` | 440 (37% là 0x00/0xFF) | 32 × 326 byte | bản ghi bản đồ +0x54 (ngày), +0x55 (đêm) | maps.md |
 | Bản đồ | Bảng màu của bản đồ (2 bộ) | `0x08427A04` | `0x08431A59` | 0 | 2 × 158 mục, nén | bản ghi bản đồ +0x56 | maps.md |
 | Text | Phông (glyph) | `0x08433330` | `0x084966B0` | 6.359 (0% là 0x00/0xFF) | 3.175 × 128 | mã glyph trong chuỗi; độ rộng ở 0x084966B0 | text.md |
 | Text | 27 bank ngoài kho | `0x08497418` | `0x084EF394` | 257 (0% là 0x00/0xFF) | 27 bank, 2.888 tin nhắn | bảng 0x0836D678 hoặc hằng số trong mã | text.md |
 | Text | Bank cấu hình | `0x084E8FD4` | ? | 0 | 11 tin nhắn | nằm trong vùng 27 bank | text.md |
-| Nhân vật | Danh sách học: con trỏ theo tộc | `0x0851BA84` | `0x0851BAE4` |  | 24 × 4 | job +4 (tộc) | game-data.md |
-| Nhân vật | Danh sách học: các mục | `0x0851BAE4` | `0x0851D0F4` |  | 700 × 8, 24 danh sách; giữa hai danh sách cuối có 48 byte chưa rõ | job +0x2E..+0x2F (mục đầu, cuối), dòng dạy của vật phẩm; mục giữ tên ("ui"), mô tả (bank 17 từ id 105, bank 19 từ 478) và kỹ năng | game-data.md |
-| Nhân vật | Loại trang bị mặc được | `0x0851D0F4` | `0x0851D180` |  | 35 × 4 | job +0x2D | game-data.md |
+| Nhân vật | Danh sách học: con trỏ theo tộc | `0x0851BA84` | `0x0851BAE4` | 62 (39% là 0x00/0xFF) | 24 × 4 | job +4 (tộc) | game-data.md |
+| Nhân vật | Danh sách học: các mục | `0x0851BAE4` | `0x0851D0F4` | 0 | 700 × 8, 24 danh sách; giữa hai danh sách cuối có 48 byte chưa rõ | job +0x2E..+0x2F (mục đầu, cuối), dòng dạy của vật phẩm; mục giữ tên ("ui"), mô tả (bank 17 từ id 105, bank 19 từ 478) và kỹ năng | game-data.md |
+| Nhân vật | Loại trang bị mặc được | `0x0851D0F4` | `0x0851D180` | 0 | 35 × 4 | job +0x2D | game-data.md |
 | Nhân vật | Vật phẩm | `0x0851D180` | `0x08520080` | 0 | 376 × 0x20 | unit +8 (5 ô trang bị) | game-data.md |
 | Nhân vật | Vật phẩm dạy job nào mục học nào | `0x08520080` | `0x08521214` | 0 | 225 × 20 | vật phẩm +0x1D; giữ job và số mục trong danh sách học | game-data.md |
-| Nhân vật | Vật phẩm nhiệm vụ | `0x08521214` | `0x08521A14` |  | 128 × 16 | nhiệm vụ | game-data.md |
+| Nhân vật | Vật phẩm nhiệm vụ | `0x08521214` | `0x08521A14` | 0 | 128 × 16 | nhiệm vụ | game-data.md |
 | Nhân vật | Job | `0x08521A14` | `0x085231A4` | 0 | 116 × 0x34 | unit +1; sprite +7, bảng màu +0xB | game-data.md |
 | Text | Nội dung 9 bảng chuỗi | `0x0852336C` | `0x08569104` | 240 (92% là 0x00/0xFF) | nằm ngay trước từng bảng con trỏ, từng đoạn rời | bảng con trỏ chuỗi | text.md |
 | Text | Chuỗi "units" | `0x08526680` | `0x08527244` | 0 | 753 | job, vật phẩm (id+123), luật (625+id), địa điểm (717+n) | text.md |
-| Nhân vật | Nhóm lệnh của job | `0x08527244` | `0x085273D8` |  | 4 byte mỗi dòng | job +0x10; tên "ui" | game-data.md |
+| Nhân vật | Nhóm lệnh của job | `0x08527244` | `0x085273D8` | 0 | 4 byte mỗi dòng | job +0x10; tên "ui" | game-data.md |
 | Nhân vật | Unit đặc biệt | `0x085273D8` | `0x085278EE` | 0 | 93 × 14 | unit trong trận +0 là id; job, sprite, chân dung nằm trong bản ghi | game-data.md |
 | World map | Danh sách mục menu world map | `0x081499AC` | ? | 0 |  | `world/menus.tsv` | game-data.md |
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | `0x0836D6E4` | ? | 0 |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
-| World map | Chữ của menu thị trấn | `0x085668B0` | `0x08566A00` | 0 |  | `world/words.tsv` | game-data.md |
-| World map | Tilemap cửa sổ Law | `0x08955EB8` | ? | 0 |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
-| World map | Trọng số điểm dispatch | `0x08527E2A` | `0x08527E3C` | 0 |  | `world/dispatch_weights.tsv` | game-data.md |
+| World map | Chữ của menu thị trấn | `0x085668B0` | `0x08566A00` | 2 (100% là 0x00/0xFF) |  | `world/words.tsv` | game-data.md |
+| World map | Tilemap cửa sổ Law | `0x08955EB8` | ? | 2.048 (24% là 0x00/0xFF) |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
+| World map | Trọng số điểm dispatch | `0x08527E2A` | `0x08527E3C` | 1.340 (14% là 0x00/0xFF) |  | `world/dispatch_weights.tsv` | game-data.md |
 | World map | Tỉ lệ thành công theo grade | `0x08527E4E` | `0x08527E5F` | 0 |  | `world/dispatch_grades.tsv` | game-data.md |
-| World map | Thưởng gil và AP theo grade | `0x08391B60` | `0x08391B74` | 0 |  | `world/dispatch_grades.tsv` | game-data.md |
-| Thế giới | Phần thưởng kho báu theo kiểu ô xung quanh | `0x08391BBC` | `0x08391D1C` |  | 5 bảng rời | kiểu của các ô | game-data.md |
-| Thế giới | Cơ sở trong thị trấn (quán rượu, cửa hàng, nhà tù...) | `0x08391D1C` | `0x08391D44` |  | 5 × 8 | địa điểm - 2 | game-data.md |
+| World map | Thưởng gil và AP theo grade | `0x08391B60` | `0x08391B74` | 260 (88% là 0x00/0xFF) |  | `world/dispatch_grades.tsv` | game-data.md |
+| Thế giới | Phần thưởng kho báu theo kiểu ô xung quanh | `0x08391BBC` | `0x08391D1C` | 72 (53% là 0x00/0xFF) | 5 bảng rời | kiểu của các ô | game-data.md |
+| Thế giới | Cơ sở trong thị trấn (quán rượu, cửa hàng, nhà tù...) | `0x08391D1C` | `0x08391D44` | 0 | 5 × 8 | địa điểm - 2 | game-data.md |
 | World map | Khoá nghề của unit đi dispatch | `0x085231F4` | `0x0852324A` | 0 |  | `world/job_keys.tsv` | game-data.md |
 | World map | Nhóm vật phẩm thưởng ngẫu nhiên | `0x08529494` | `0x085295D4` | 0 |  | `world/reward_pools.tsv` | game-data.md |
-| World map | Message mô tả của địa điểm (HELP) | `0x0839191C` | `0x0839195A` | 0 |  | `world/place_help.tsv` | game-data.md |
-| World map | Dải message id theo bank | `0x0836DA1C` | `0x0836DA6C` | 0 |  | `world/message_banks.tsv` | game-data.md |
+| World map | Message mô tả của địa điểm (HELP) | `0x0839191C` | `0x0839195A` | 410 (29% là 0x00/0xFF) |  | `world/place_help.tsv` | game-data.md |
+| World map | Dải message id theo bank | `0x0836DA1C` | `0x0836DA6C` | 824 (55% là 0x00/0xFF) |  | `world/message_banks.tsv` | game-data.md |
 | Quy tắc | Tuyển quân theo cấp clan | `0x08527E62` | `0x0852824A` | 0 | 100 × 10 |  | game-data.md |
-| Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | `0x08528984` | `0x085289E4` |  | 96 byte | địa điểm | game-data.md |
-| Quy tắc | Kho thẻ của người bán thẻ | `0x08528C86` | `0x08528E1C` |  | 7 × 58 | `laws/law_stock.tsv` | game-data.md |
+| Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | `0x08528984` | `0x085289E4` | 1.070 (87% là 0x00/0xFF) | 96 byte | địa điểm | game-data.md |
+| Quy tắc | Kho thẻ của người bán thẻ | `0x08528C86` | `0x08528E1C` | 674 (65% là 0x00/0xFF) | 7 × 58 | `laws/law_stock.tsv` | game-data.md |
 | Quy tắc | Lịch luật | `0x08528E1C` | `0x08528F34` | 0 | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | `0x08528F34` | `0x08529494` | 0 | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
 | Quy tắc | Tuyển quân | `0x08529764` | `0x08529EE4` | 400 (50% là 0x00/0xFF) | 160 × 12 | theo cấp clan | game-data.md |
@@ -148,17 +148,17 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | `0x080F2E78` | `0x0811A756` | 0 | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
 | Quy tắc | Vị trí, pose và script palette mà player phép đọc thêm | `0x08149E38` | `0x08949238` | 0 | nhiều đoạn rời | `spells/numbers.tsv` | battle-engine.md |
 | World map | Số của màn world map: khung hình, cờ menu, chỗ đặt nút/ngày tháng/biểu tượng, độ pha màu, camera, mảng đất, chữ menu thị trấn, ảnh biểu tượng nhiệm vụ, tiêu đề DAYS, ngày bang thứ năm rời đi | `0x08030F5A` | `0x080CF770` | 0 | hằng số trong mã (lệnh/literal rời) | `world/rules.tsv` | game-data.md |
-| Quy tắc | Luật AI theo hiệu ứng (bảng nhảy trong mã) | `0x080C3624` | `0x080C3794` |  | 92 × 4 | routine của hiệu ứng, `ai/ai_rules.tsv` | battle-engine.md |
+| Quy tắc | Luật AI theo hiệu ứng (bảng nhảy trong mã) | `0x080C3624` | `0x080C3794` | 0 | 92 × 4 | routine của hiệu ứng, `ai/ai_rules.tsv` | battle-engine.md |
 | Cảnh | Số của scene player: âm thanh, số khung hình và khoảng cách của các hiệu ứng `clip` | `0x080DF4E0` | `0x0812BB84` | 0 | hằng số trong mã (32 lệnh rời) | `scene/numbers.tsv` | scripts.md |
-| Cảnh | Dữ liệu các hiệu ứng `clip` 20, 21, 23, 32, 50 (bảng nạp, vật thể, script palette, blend; nhiều đoạn rời) | `0x0839562C` | `0x0894DDDA` | 0 | `effectfiles.py` | `scene/effects/` | scripts.md |
+| Cảnh | Dữ liệu các hiệu ứng `clip` 20, 21, 23, 32, 50 (bảng nạp, vật thể, script palette, blend; nhiều đoạn rời) | `0x0839562C` | `0x0894DDDA` | 660 (44% là 0x00/0xFF) | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Cảnh | Đoạn phim Grimoire (`clip` 51): bảng nạp, mô hình sách, hình vẽ, màu, script (nhiều đoạn rời) | `0x083A7374` | `0x0894DF60` | 0 | nhiều đoạn rời | `scene/effects/` | scripts.md |
-| Cốt truyện | Lệnh của script cảnh (độ dài, hàm) | `0x083A7EE4` | `0x083A8190` |  | 114 × 6 | mã lệnh | scripts.md |
-| Quy tắc | Án phạt thẻ vàng: ước số, số thẻ, vật phẩm bị lấy | `0x083A8260` | `0x083A8284` |  | 4 mức | `laws/law_fines.tsv` | game-data.md |
-| Cảnh | Trang danh sách người làm game | `0x083A832C` | ? |  |  | `{offset, size, tilemap}`; hình ở `0x08A1BEDC` | graphics.md |
-| Kỹ năng | Hàm chọn đích, tỉ lệ trúng, sức mạnh | `0x083A8604` | `0x083A87B0` |  | 29 + 32 + 46 con trỏ | kỹ năng | game-data.md |
-| Kỹ năng | Routine của hiệu ứng | `0x083A87B0` | `0x083A8C0C` |  | 93 × 12 | hiệu ứng kỹ năng | game-data.md |
-| Quy tắc | Trạng thái mà luật xét | `0x083A8C3C` | `0x083A8C51` |  | 21 × 1 | `laws/law_status.tsv` | game-data.md |
-| Cảnh | Dữ liệu các hiệu ứng `clip` 1..4, 6..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | `0x083A685C` | `0x0894CB02` | 0 | `effectfiles.py` | `scene/effects/` | scripts.md |
+| Cốt truyện | Lệnh của script cảnh (độ dài, hàm) | `0x083A7EE4` | `0x083A8190` | 1.200 (87% là 0x00/0xFF) | 114 × 6 | mã lệnh | scripts.md |
+| Quy tắc | Án phạt thẻ vàng: ước số, số thẻ, vật phẩm bị lấy | `0x083A8260` | `0x083A8284` | 18 (83% là 0x00/0xFF) | 4 mức | `laws/law_fines.tsv` | game-data.md |
+| Cảnh | Trang danh sách người làm game | `0x083A832C` | ? | 168 (29% là 0x00/0xFF) |  | `{offset, size, tilemap}`; hình ở `0x08A1BEDC` | graphics.md |
+| Kỹ năng | Hàm chọn đích, tỉ lệ trúng, sức mạnh | `0x083A8604` | `0x083A87B0` | 896 (47% là 0x00/0xFF) | 29 + 32 + 46 con trỏ | kỹ năng | game-data.md |
+| Kỹ năng | Routine của hiệu ứng | `0x083A87B0` | `0x083A8C0C` | 0 | 93 × 12 | hiệu ứng kỹ năng | game-data.md |
+| Quy tắc | Trạng thái mà luật xét | `0x083A8C3C` | `0x083A8C51` | 48 (50% là 0x00/0xFF) | 21 × 1 | `laws/law_status.tsv` | game-data.md |
+| Cảnh | Dữ liệu các hiệu ứng `clip` 1..4, 6..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | `0x083A685C` | `0x0894CB02` | 44 (59% là 0x00/0xFF) | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Trận đấu | Danh sách unit | `0x0852A4D0` | `0x0854BB30` | 1.516 (24% là 0x00/0xFF) | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | `0x0854BB30` | `0x0854CD7C` | 0 | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
 | Trận đấu | Encounter (bản ghi 1..442) | `0x0854CD7C` | `0x0855128C` | 0 | 442 × 0x28, đánh số từ 1 | con trỏ danh sách unit (+4) và số lượng (+0), map (+2), con trỏ ô xuất phát (+0x10..0x1C), độ dài (+0x0C..0x0F) | battles.md |
@@ -169,16 +169,16 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Text | Chuỗi khác (1) | `0x08557E98` | `0x08558008` | 1 (100% là 0x00/0xFF) | 92 |  | text.md |
 | Text | Chuỗi tên nhiệm vụ | `0x0855A64C` | `0x0855AE4C` | 2 (100% là 0x00/0xFF) | 512 | nhiệm vụ n | text.md |
 | Trận đấu | Nhiệm vụ | `0x0855AE4C` | `0x08563A4C` | 0 | 512 × 0x46 | +0x45 → mục trận đấu | game-data.md |
-| Trận đấu | Tỉ lệ gặp clan lang thang | `0x08563A50` | `0x08563A6E` |  | 30 × 1 | địa điểm | game-data.md |
+| Trận đấu | Tỉ lệ gặp clan lang thang | `0x08563A50` | `0x08563A6E` | 0 | 30 × 1 | địa điểm | game-data.md |
 | Trận đấu | Mục trận đấu | `0x08563A70` | `0x08564670` | 0 | 256 × 12 | +1 event, +2 encounter, +4 đội địch, +6 offer, +0 địa điểm | battles.md |
 | Trận đấu | Offer | `0x08564670` | `0x085653F0` | 0 | 128 × 27 | mục trận đấu +6 trỏ tới | battles.md |
-| Thế giới | Vùng bị tấn công: nhịp, số ngày, nhiệm vụ "Help" | `0x085653F0` | `0x0856588A` |  | 31 × 38 | địa điểm | game-data.md |
+| Thế giới | Vùng bị tấn công: nhịp, số ngày, nhiệm vụ "Help" | `0x085653F0` | `0x0856588A` | 0 | 31 × 38 | địa điểm | game-data.md |
 | Text | Chuỗi tên clan | `0x08565F14` | `0x08566114` | 2 (100% là 0x00/0xFF) | 128 |  | text.md |
 | Text | Chuỗi khác (2) | `0x085668B0` | `0x08566A00` | 2 (100% là 0x00/0xFF) | 84 |  | text.md |
 | Text | Chuỗi tên ngẫu nhiên | `0x085680DC` | `0x08568C30` | 0 | 725 |  | text.md |
 | Text | Chuỗi khác (3) | `0x08569034` | `0x08569104` | 0 | 52 |  | text.md |
 | Bản đồ | Bản đồ | `0x08569104` | `0x0856C8B4` | 0 | 162 × 0x58 | encounter +2 (đánh số từ 1) | maps.md |
-| Thế giới | Bảng hoạt ảnh sprite bản đồ và bảng màu của chúng | `0x08950F4C` | `0x089555B8` |  | icon địa điểm, người đi, nút, lông vũ | walking task | graphics.md |
+| Thế giới | Bảng hoạt ảnh sprite bản đồ và bảng màu của chúng | `0x08950F4C` | `0x089555B8` | 0 | icon địa điểm, người đi, nút, lông vũ | walking task | graphics.md |
 | Cốt truyện | Script cutscene | `0x089A5D54` | ? | 92 (75% là 0x00/0xFF) | 62 nhóm | thư mục event | scripts.md |
 | Text | Hội thoại cốt truyện | `0x089C1484` | ? | 0 | 63 bank | script: id tin nhắn; bank từ thư mục event | text.md |
 | Cốt truyện | Thư mục event | `0x08A19970` | ? | 528 (5% là 0x00/0xFF) | 4 B mỗi dòng | mục trận đấu +1; chứa group, script, bank | scripts.md |
