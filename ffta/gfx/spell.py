@@ -207,6 +207,7 @@ class Spell:
                 events[value] = t
                 t += holds.get(value, 0)
             t += duration
+        self.last_step = duration       # how long its last step stays
         return events, t
 
     def holds(self, entries):
@@ -381,6 +382,14 @@ class Spell:
         start, flags, count, n, delay = _at(self.rom, '<4BH', script)
         return start + (256 if flags & 2 else 0), count, delay, [
             _at(self.rom, '<BBHH', script + 6 + 6 * i) for i in range(n)]
+
+    def script_length(self, address, delay=None):
+        """Frames a palette script takes, `delay` in place of its own."""
+        _, _, own, commands = self._commands(address)
+        return 1 + (own if delay is None else delay) + sum(
+            length * (_at(self.rom, '<B', address + offset)[0]
+                      if op in (10, 11) else 1)
+            for op, _, length, offset in commands)
 
     def scripts(self, parts, until=0):
         """{frame: [(first colour, [colours], flash or None)]} of the palette

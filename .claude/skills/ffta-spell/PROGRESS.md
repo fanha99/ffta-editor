@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (187 animations), with routines and facts:
+What plays (200 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -10,6 +10,8 @@ What plays (187 animations), with routines and facts:
   and flashes; 109's `0x080DF9E4`; Toad's sprite change; for some units a palette
   script at `0x0894BDF8`.
 - One target, first cast. Morphs, breaths and poses are for facing 1.
+- `skills.py` draws 106, 117, 128 and 329 with sprite set 11 (31 has no events
+  for their poses); its reaction-ended child of 106, 327 is assumed.
 - A routine that waits for the attacker's pose uses `Spell.pose`, the captured
   battle's caster (sprite set 31); another unit or weapon has other timing.
 
@@ -26,11 +28,11 @@ What plays (187 animations), with routines and facts:
 
 ## Next
 
-About 150 animations with a named ability do not play. By what they need:
+About 140 animations with a named ability do not play. By what they need:
 
 - Candidates: Meteor (62), Giga Flare and Explode (21, 312; `0x080E76A4`):
   a rotated background, which `Frame.affine` draws; 105/131 Air Render, Mog Lance
-  (`0x080F7720`, attacker's pose); 106/327 (`0x080F7B18`); 300/306
+  (`0x080F7720`, attacker's pose); 300/306
   (`0x0810E8FC`).
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.
