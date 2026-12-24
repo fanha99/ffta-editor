@@ -303,6 +303,12 @@ items (stored as 375 + value elsewhere) move up 16. Cells holding a mission
 item as an item id (rewards, gifts, offers, treasure, unit equipment) are
 rewritten by the build.
 
+Booted (`tests/builds_test.py`): an added ability in a learn list is listed in
+the battle menu under the entry's `name`, cast at its own MP, and its banner
+shows the ability record's name. What equipment teaches is stored in the unit
+(bit 7, [save](save.md#the-clan)) when the item is given: a grant changed by a
+mod does not reach an item already worn in a save until it is put on again.
+
 Empty learn-list entries (type 0) in the playable races: Human 103 and 104,
 Nu Mou 52, Moogle 51; Bangaa and Viera have none. An entry belongs to the job
 whose +0x2E..+0x2F range holds it.
