@@ -21,9 +21,9 @@ So the original ROM reports nothing.  It is a comparison, not a proof: an actor
 a script creates for itself can be reported after such an edit.
 
 Also reported, for a unit the shipped encounter does not have with that id and
-facing: a judge's id (no side counts it, so a battle with no other enemy is won
-at once) and an id whose sprite set has no standing picture for that facing
-(it is invisible).  See docs/formats/battles.md, "Unit ids".
+facing: a judge's id when the encounter has no other enemy (no side counts a
+judge, so the battle is won at once) and an id whose sprite set has no standing
+picture for that facing (it is invisible).  See docs/formats/battles.md, "Unit ids".
 """
 import struct
 import sys
@@ -40,6 +40,7 @@ SELECTORS = 128         # actor operands from here up name no unit
 JUDGES = range(0x14, 0x18)      # func_080C9644 flags them 0x1000
 FRONT_ONLY = 0x52               # battle setup turns this unit to facing 0
 BACK = (1, 2)                   # facings drawn with a set's second action
+ENEMY, JUDGE = 0x8000, 0x1000   # unit flags, from record +0x2A
 PLACE, SET_UNIT_BIT, KEPT = 0x1F, 0x2D, 47
 SETMAP = 0x0C
 PUTS = (0x1F, 0x20, 0x21, 0x2F)     # place, place5, actor_to_spot, teleport
@@ -101,15 +102,19 @@ def battle_entries(rom):
             yield i, event, roster or encounter
 
 
-def unit_places(rom, encounter):
-    """{(unit byte +0x00, facing)} of an encounter's units."""
+def unit_records(rom, encounter):
+    """An encounter's unit records."""
     o = table_base(rom) - B + encounter * ENC_REC
     count = struct.unpack_from('<H', rom, o)[0]
     units = struct.unpack_from('<I', rom, o + 4)[0] - B
     if not 0 <= units <= len(rom) - count * UNIT:
-        return set()
-    return {(rom[units + k * UNIT], rom[units + k * UNIT + 7] & 3)
-            for k in range(count)}
+        return []
+    return [rom[units + k * UNIT:units + (k + 1) * UNIT] for k in range(count)]
+
+
+def unit_places(rom, encounter):
+    """{(unit byte +0x00, facing)} of an encounter's units."""
+    return {(r[0], r[7] & 3) for r in unit_records(rom, encounter)}
 
 
 def unit_actors(rom, encounter):
@@ -141,10 +146,13 @@ def unit_problems(original, built):
         new = unit_places(built, encounter)
         if encounter < count:
             new -= unit_places(original, encounter)
+        foes = any(struct.unpack_from('<H', r, 0x2A)[0] & (ENEMY | JUDGE)
+                   == ENEMY and r[0] not in JUDGES
+                   for r in unit_records(built, encounter))
         for unit, facing in sorted(new):
             if unit in GENERIC:
                 continue
-            if unit in JUDGES:
+            if unit in JUDGES and not foes:
                 out.append((entry, event, encounter, [unit], 'judge'))
             if not drawn(built, unit, facing):
                 out.append((entry, event, encounter, [unit], 'unseen'))
@@ -192,9 +200,9 @@ def check(original, built):
 def describe(problem):
     entry, event, encounter, missing, *kind = problem
     if kind == ['judge']:
-        return ('battle entry %d: unit %d of encounter %d is a judge and on '
-                'neither side; with no other enemy the battle is won at once'
-                % (entry, missing[0], encounter))
+        return ('battle entry %d: unit %d of encounter %d is a judge, on '
+                'neither side, and there is no other enemy: the battle is won '
+                'at once' % (entry, missing[0], encounter))
     if kind == ['unseen']:
         return ('battle entry %d: unit %d of encounter %d has no picture for '
                 'the way it faces and is invisible'

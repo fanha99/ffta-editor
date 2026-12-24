@@ -302,7 +302,8 @@ def unit_static(rom):
 
     t.check('the shipped ROM has no such unit to warn of',
             not actors.unit_problems(rom, rom))
-    t.check('a judge id is reported', found((20, 0)) == [(20, 'judge')])
+    t.check('a judge as the only enemy is reported, beside another not',
+            found((20, 0)) == [(20, 'judge')] and not found((20, 0), (1, 0)))
     t.check('front-only sets are invisible from behind, not from the front',
             found((30, 1), (83, 2)) == [(30, 'unseen'), (83, 'unseen')]
             and not found((30, 0), (83, 3)))

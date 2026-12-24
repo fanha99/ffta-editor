@@ -281,8 +281,9 @@ been seen.
 
 ### Unit ids
 
-What byte +0x00 does to a unit of a new battle. `actors.py` warns of both for a
-unit the shipped encounter did not have.
+What byte +0x00 does to a unit of a new battle. `actors.py` warns, for a unit
+the shipped encounter did not have, of an invisible one and of a judge that is
+the only enemy.
 
 **Drawn or not.** The sprite set is the special record's +0x04 (`080CB714`). A
 set is a list of 12-byte action records; the standing one is record 0 facing 0
