@@ -229,7 +229,7 @@ def problems(steps):
     there, others, found = set(), {}, []    # others: left by no `remove`
     everyone = False                        # the battle's units are on the map
     for n, step in enumerate(steps):
-        words = line_of(step).split()
+        words = line_of(step).split() or ['']
         name = words[0]
         if name in ('end', 'finish') and not step.get('side'):
             found.append(('ends', n + 1, None))

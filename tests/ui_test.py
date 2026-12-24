@@ -452,6 +452,8 @@ def branches(lens):
             == ['walk', 'wait', 'other', 'turn', 'wait', 'join']
             and [s.get('side') for s in steps] == [['a', 'b']] * 4 + [None] * 2
             and scenedata.lines_of(steps)[0] == script, steps)
+    t.check('a blank line warns of nothing',
+            scenedata.problems(scenedata.parse(['', 'wait 5'], [])) == [])
     other = ['spawn @a', 'goto @b', '@a:', 'goto @b', 'end', '@b:']
     t.check('a branch with a jump stays lines',
             [s['op'] for s in scenedata.parse(other, [])] == ['other'] * 6)
