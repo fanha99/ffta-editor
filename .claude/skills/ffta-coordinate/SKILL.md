@@ -14,6 +14,9 @@ agents write the code. Answer the user in Vietnamese.
   each: size, what it blocks, which files it touches, what is still unknown.
 - Show the split as a short table (part, work, why) and wait for the user's
   go-ahead, unless they already told you to run it.
+- Once a round is running, start the next to-do items on your own as soon as an
+  agent is free and they share no files with what runs; do not wait for a merge.
+  Tell the user what was started.
 - Two parts that edit the same files do not run together: put one off, or name
   in both briefs who owns the file.
 - Matching the game's own code comes first. Changes of ours to how the game
