@@ -400,7 +400,8 @@ class Walk:
         old = {i for i, _ in listed}
         listed = worldmission.board(
             self.world, flags, self.state.get('variables', {}), self.month,
-            set(self.state['places']), listed)
+            set(self.state['places']), listed, self.rng,
+            self.state.setdefault('rolled', {}))
         for i, _ in listed:
             if i not in old:
                 days[i] = worldmission.days_of(self.world, i)

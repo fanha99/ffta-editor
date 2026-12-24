@@ -598,6 +598,51 @@ take costs 2 x rank points (4 x hot market category, 1 x cold; antilaw cards
 4 x, 8 x or 2 x by category 9); each card you hand over pays its rank. No change
 is given.
 
+### Card keeper stock and reward cards
+
+`ffta/gamedata/cards.py`, from the exported files. All rolls use the game's
+generator (`func_08002804`, state 0x030034B0; `rand` below). **Compared with
+mGBA** (`tests/cards_test.py`, the routines called directly): cards, their
+order and the generator's state afterwards.
+
+The **law set** (0x02001F6A, `08035E04`) is the first of these flags that is
+set: 0x36 -> 6, 0x215 -> 5, 0x211 -> 4, 0x20C -> 3, 0x209 -> 2, 0x206 -> 1,
+else 0.
+
+**Stock** (`080CBF34`): 20 bytes at 0x02002E64 (save 0x2E64). It holds
+`10 + rand % 11` cards, the rest 0. Each card: `rand % 100` picks columns of
+row [law set] of `0x08528C86` - 0..64: column `rand % 20`; 65..89:
+`20 + rand % 20`; 90..94: `40 + rand % 5`; 95..99: column 45 (R1..R6 Antilaw;
+rows 5 and 6 both hold R6). An empty cell of the three ranges is drawn again,
+column 45 is not; no shipped cell of 0..45 is empty. Then, for a card 1..85,
+by the law's flags: both cards, `rand % 2 == 1` makes it the antilaw card
+(+85); otherwise it is the antilaw card unless the law has a law card, so a law
+with neither (77..81, columns 40..44) is stocked as antilaw 162..166. Doubles
+stay. Columns 46..57 are 0 in all 7 rows and the routine does not read them.
+
+It is refilled (**read**): when `08035E04` finds another law set than the
+stored one (calls at `08030146`, `08031FDA` in the world map's task, and
+`0803612A` in the day step), and by `08124F24`, which cutscene opcode `17`
+`finish 4` calls, unless u16 0x0200F424 has bit 0x80. A new game's stock is
+empty until one of the two.
+
+**Random reward card** (`080D21A8`): the last set of flags 0x206, 0x209, 0x20C,
+0x211, 0x215, 0x21D (sets 1..6; here 0x21D, not 0x36) gives the sets reached,
+0..n. The list, per set: its group card `171 + set` (R1..R6 Antilaw,
+Allmighty), then for days 1..20 the law's card if it has one and its antilaw
+card (+85) if it has one. The card is entry `rand % length`; laws of several
+days or sets count each time.
+
+**Listing** (`080CFCD0`): for each mission it adds, in id order: `rand % 310`
+(entry +6, use unknown), reward item 1 and 2 (`rand % 20` of the pool when
+0xFFF1..0xFFF7, or 0xFFFF for pool 7), reward card 1 and 2 (`080D21A8` when
+0xFF). The results stay in the list entry at +8, +0xA, +0xC, +0xE, and the
+report shows those (**read**, `08045DF4`).
+
+`08045DF4` also rolls a card for a 0xFF when it has no list entry, and
+`08047B4C` (state 8 of the result screen's table at `0x08046AB0`; what leads
+there is not traced) rolls one beside a random item of `080D2114`.
+
 **Judges and jagds.** A law binds only while a judge is on the map. Encounter
 record +0x21 says which judge the battle gets (1..4, a unit of encounter 29);
 0 means none, and every law test, card, judge-point award, card menu and Laws
@@ -667,8 +712,8 @@ Rules **read from code only** (the instructions are asserted by
 `tests/worldmap_data_check.py`): 5 months of 20 days; behaviour jump table takes
 0..5; clans spawn only with at most 3 about;
 shop rank steps at 10 and 20 (`0x02001F6C`), selecting item flags
-0x10 / 0x20 / 0x40; card stock refill gives 10..20 cards with tiers cut at 65,
-90 and 95 percent, from 08035F70 and 08124F68. Town discounts, mission cost,
+0x10 / 0x20 / 0x40; the card stock
+([above](#card-keeper-stock-and-reward-cards)). Town discounts, mission cost,
 turf, treasure and paths are checked byte for byte on write, not booted.
 
 The card keeper entry of a town menu is drawn only when story flag `0x5A8` is
