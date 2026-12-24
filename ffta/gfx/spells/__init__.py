@@ -10,6 +10,8 @@ autolife  Auto-Life, Aura
 silence   Silence
 stop      Stop, Stillness
 flare     Flare
+meteor    Meteor
+gigaflare  Giga Flare, Explode
 raising   Raise
 bio       Bio
 protect   Shell, Protect
@@ -63,7 +65,8 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           19: ('blind', 'Blind'), 20: ('raising', 'Raise'), 22: ('bio', 'Bio'), 33: ('sleep', 'Sleep'),
           36: ('reflect', 'Reflect'), 38: ('stop', 'Stop'),
           313: ('stop', 'Stop'), 41: ('silence', 'Silence'),
-          63: ('flare', 'Flare'),
+          63: ('flare', 'Flare'), 62: ('meteor', 'Meteor'),
+          **{a: ('gigaflare', 'GigaFlare') for a in (21, 312)},
           59: ('astra', 'Astra'), 64: ('poison', 'Poison'),
           **{a: ('speed', 'Speed') for a in (35, 42)},
           283: ('matra', 'Matra'),

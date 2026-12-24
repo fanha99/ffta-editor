@@ -170,6 +170,24 @@ def screen(data):
             for y in range(160)]
 
 
+def screen_pixels(spell, mine, frames, start, before):
+    """Every pixel of every frame, ours drawn over the screen before the
+    cast.  The units move, and the game darkens them on its own."""
+    counts = []
+    for t, f in enumerate(mine):
+        game = frames[start + t]['rgb']
+        ours = spell.compose(f, before)
+        counts.append(sum(any(game[p + k] >> 3 != ours[p + k] >> 3
+                              for k in range(3))
+                          for p in range(0, len(game), 3)))
+    worst = sorted(range(len(counts)), key=counts.__getitem__)[-8:]
+    print('screen pixels    %d of %d differ; %d frames under 1000; worst %s'
+          % (sum(counts), 38400 * len(counts),
+             sum(c < 1000 for c in counts),
+             ['%d:%d' % (t, counts[t]) for t in sorted(worst)]))
+    return counts
+
+
 def windows(animation, rom, frames, out):
     """An effect drawn by windows has no map of its own to find it by: it
     starts as the windows come on.  Their lines are not in the trace, so the
@@ -276,9 +294,10 @@ def main(argv):
     # the first cell that shows something, or with no burst the first object
     burst = any(f.bg_map and f.layer == 2 for f in probe)
     player_affine = any(f.affine for f in probe)
+    backed = any(f.bg3 for f in probe)
     first = next(t for t, f in enumerate(probe)
                  if (f.bg_map and set(f.bg_map) != {0x3FF} if burst
-                     else f.objects))
+                     else seen_objects(f.objects)))
     # the map alone can be there before its tiles or its place are
     start = next(n for n in sorted(frames)
                  if not burst and particles_of(n)
@@ -359,6 +378,26 @@ def main(argv):
                 out.append('BG3 scroll')
             if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
                 out.append('blend')
+        pal = struct.unpack_from('<512H', g['pram'])
+        if f.bg3:                   # a BG3 under the BG2
+            entries, scroll = f.bg3[:2]
+            if not cnt & 0x800:
+                out.append('BG3 on')
+            elif seen_map(bg_map(start + t, 3), scroll) \
+                    != seen_map(entries, scroll):
+                out.append('BG3 map')
+            if struct.unpack_from('<HH', g['io'], 0x1C) != scroll:
+                out.append('BG3 scroll')
+            if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
+                out.append('blend')
+            if list(pal[97:128]) != f.bg_palette[97:128]:
+                out.append('BG3 colours')
+        elif backed and i and cnt & 0x800:
+            out.append('BG3 off')
+        if backed and i:
+            if f.bg_map and list(struct.unpack_from(
+                    '<15H', g['pram'], 2 * 113)) != f.bg_palette[113:128]:
+                out.append('BG2 colours')
         oam = [struct.unpack_from('<3H', g['oam'], 8 * n) for n in range(128)]
         if seen_objects([o for o in oam if o[0] & 0x300 != 0x200
                          and ours(o)]) != seen_objects(f.objects):
@@ -366,7 +405,6 @@ def main(argv):
         if (any(o[0] & 0x100 for o in seen_objects(f.objects))
                 and struct.unpack_from('<h6xh6xh6xh', g['oam'], 6) != f.matrix):
             out.append('matrix')
-        pal = struct.unpack_from('<512H', g['pram'])
         if i:
             if list(pal[1:96]) != f.bg_palette[1:96]:
                 out.append('flash colours')
@@ -433,6 +471,8 @@ def main(argv):
         rows += [bytes(c for p in a[y] for c in p) + b[720 * y:720 * y + 720]
                  for y in range(160)]
     write_png(os.path.join(out, 'compare.png'), 480, len(rows), rows)
+    if backed:                  # windows the trace has no lines of
+        screen_pixels(spell, mine, frames, start, before)
     return 0 if reach and not wrong and not any(bad.values()) else 1
 
 
