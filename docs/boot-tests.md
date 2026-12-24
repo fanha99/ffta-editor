@@ -51,3 +51,13 @@ move on the deployment screen. AI rule 21 judged like rule 14 (never): the Gobli
 walks off instead of attacking (frame 20,100, every turn a Wait); rule 2 changed
 the same way does nothing. A dispatch held in the save returns after travel and
 pays the 1,000 gil added in `stats/missions.tsv` (RAM).
+
+It also plays a scene made with the Scenes page's functions
+(`ffta/ui/scenedata.py`), under New Game, once whole and once with each step
+left out or changed: turn, gesture once and repeated, stand, pose, box corners
+130 and 146, a walk "at the same time" and the wait for it. It reaches the
+battle. And ability 347 (Fire's copy at 9 MP), put into Viera entry 55 on the
+Learn lists page: the archer who has mastered it sees it in Aim under the
+entry's name (the cast's banner has the ability's own), casts it for 9 MP; not
+mastered it is not listed; a bow whose grant names the entry teaches it in a new
+game.

@@ -553,10 +553,13 @@ walk, difference not seen.
 side). `n` is the `action` of `spritewrite export` halved, so what a number
 shows depends on the sprite set; set 112 and 117 clones have only their donor's.
 `animate` waits for the animation, `set_animation` does not;
-`set_animation a 0 0` stands again. `mode` is not decoded.
+`set_animation a 0 0` stands again. `mode` 0 plays once, 1 repeats until the
+actor is changed (booted with `refresh`). Marche's 8 is the raised arm in
+picture 0 and looks like standing from picture 1 on.
 
 **At the same time.** `spawn @label` runs the code there beside the script, up
-to its `end`; `wait_all` waits for it.
+to its `end`; `wait_all` waits for it. Booted: a turn runs during a walk
+started this way, and `wait_all` goes on as the walk ends.
 
 **Box corner** (third operand of `message`):
 

@@ -66,7 +66,7 @@ frames; no campaign-length playthrough.
 | One build of every edit | refuses two steps changing a byte (booted: new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
 | Workspace | holds only the edited files, the rest comes from the ROM; older ones converted (four kinds of edit booted) | `workspace.py`, `shipped.py` | [workspace](workspace.md) |
 | `.fftamod`, reopening a build | the edits alone, as a file or inside the image | `modfile.py` | [workspace](workspace.md#fftamod) |
-| Learn lists page | what the jobs of each race learn, added abilities too (off screen; not booted) | `ffta/ui/learnpage.py` | [design](design/mod-app.md) |
+| Learn lists page | what the jobs of each race learn, added abilities too (an added ability booted) | `ffta/ui/learnpage.py` | [design](design/mod-app.md) |
 | Modded ROMs | as a base (FFTA GG Beta 0.993), report of what a mod changes | `modreport.py`, `index.py` | [workspace](workspace.md#on-top-of-a-mod) |
 | FFTA Editor | Windows program, English and Vietnamese, a page for every kind of edit (off screen; some results booted) | `ffta/ui/` | [design](design/mod-app.md) |
 | The `.exe` | 0.2.0 released, 35 MB, sound heard; not tried on another PC | `release/` | [tools](tools.md#build-the-editor-as-an-exe) |
@@ -80,7 +80,7 @@ Roughly by how much each blocks a campaign.
 | What | Note | Details |
 |---|---|---|
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
-| To boot | painted terrain; law penalties (no test route breaks a law); a learned added ability; the new scene steps | |
+| To boot | painted terrain; law penalties (no test route breaks a law); scenes with commands outside the usual steps, branches of several commands | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Battles, unknown | why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried | [tools](tools.md) |
