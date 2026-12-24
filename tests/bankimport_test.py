@@ -77,11 +77,19 @@ def rows_of(image, name, log=()):
     return bankimport.picture(image, s, dict(entry, tiles=tiles)).render()
 
 
+def shows(sources):
+    """The tile pixel that shows where `sources` of a Picture's places lie."""
+    for source, _ in reversed(sources):
+        if bankimport.value(source):
+            return source
+    return None
+
+
 def places(p):
     """{tile pixel: [(x, y)]} of the pixels that show."""
     found = {}
     for (x, y), sources in sorted(p.places.items()):
-        source = bankimport._shown(p, sources, {})[1]
+        source = shows(sources)
         if source:
             found.setdefault(source, []).append((x, y))
     return found
@@ -128,11 +136,33 @@ with Edit((name, 0, 0, 0), size=True) as e:
     t.check('another size is refused',
             e.error and 'must stay' in e.error, str(e.error))
 x, y = next(at for at, s in sorted(p.places.items())
-            if bankimport._shown(p, s, {})[1])
+            if shows(s))
 bank = p.render()[y][x] >> 4
 with Edit((name, x, y, ((bank + 1) % 16) * 16 + 1)) as e:
     t.check('a colour of another bank is refused',
             e.error is not None, str(e.error))
+
+# a clear piece of one cell reaching into the next takes nothing drawn there
+def cell_of(p, x, y):
+    return next((c for c, _ in p.cells
+                 if 0 <= x - c[0] < c[2] and 0 <= y - c[1] < c[3]), None)
+
+
+def reached():
+    for name, p in composed.items():
+        for cell, found in p.cells:
+            for _, _, x, y, _, _, bank in found:
+                for at in ((x + i, y + j) for j in range(8) for i in range(8)):
+                    if p.bpp == 4 and p._inside(*at) and at not in p.places \
+                            and cell_of(p, *at) not in (None, cell):
+                        return name, at, bank
+    raise AssertionError('no piece reaches into another cell')
+
+
+name, (x, y), bank = reached()
+with Edit((name, x, y, bank * 16 + 1)) as e:
+    t.check('a pixel only a piece of another cell reaches is refused',
+            e.error and 'no piece' in e.error, str(e.error))
 
 # the same tile pixel from a composed picture and from its loose sheet
 sheet = 'menu/obj_b'
@@ -154,8 +184,8 @@ composed = {p.name: p for p in bankimport.pictures(rom, store)}
 name = 'banks/menu/buttons/sheet'
 p = composed[name]
 (x, y), source = next(
-    (at, bankimport._shown(p, s, {})[1]) for at, s in sorted(p.places.items())
-    if bankimport._shown(p, s, {})[1])
+    (at, shows(s)) for at, s in sorted(p.places.items())
+    if shows(s))
 lx, ly, bank = loose[source[0].addr, source[1], source[2]]
 c = bankimport.value(source) % 15 + 1
 in_picture = (name, x, y, (p.render()[y][x] & 0xF0) + c)
@@ -177,7 +207,7 @@ with Edit((sheet, lx, ly, bank * 16 + c)) as e:
 name = 'banks/menu/name_plate/sheet'
 p = composed[name]
 x, y = next(at for at, s in sorted(p.places.items())
-            if bankimport._shown(p, s, {})[1])
+            if shows(s))
 v = other(p, x, y)
 with Edit((name, x, y, v)) as e:
     t.check('a tilemap picture is written',
@@ -188,7 +218,7 @@ with Edit((name, x, y, v)) as e:
 name = 'banks/menu/unit_oval/sheet'
 p = composed[name]
 x, y = next(at for at, s in sorted(p.places.items())
-            if bankimport._shown(p, s, {})[1])
+            if shows(s))
 v = other(p, x, y)
 with Edit((name, x, y, v)) as e:
     t.check('a piece bank sheet is written',
@@ -201,7 +231,7 @@ p = composed[name]
 t.check('every tile of the rectangles is a piece of its own block',
         len(p.pieces) == 33 and len({off for _, off, *_ in p.pieces}) == 33)
 x, y = next(at for at, s in sorted(p.places.items())
-            if bankimport._shown(p, s, {})[1])
+            if shows(s))
 v = other(p, x, y)
 with Edit((name, x, y, v)) as e:
     t.check('a picture of rectangles is written',

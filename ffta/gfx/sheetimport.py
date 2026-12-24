@@ -18,52 +18,41 @@ import os
 import struct
 import sys
 
+import numpy as np
+
 from ffta.core.build import RomBuilder
 from ffta.core.rompath import take_rom
 from ffta.gfx import ownpal, sheets
 from ffta.gfx import sprites as sp
+from ffta.pic import cut, draw, gba
+from ffta.pic.model import Frame, Piece, Tiles
 
 
-def layers(rom, b, record):
-    """{(x, y): [(offset, high nibble), ...]}: the tile pixels that lie at each
-    place of a frame, in the order sheets.picture() draws them."""
+def places(rom, b, record, box):
+    """The cut.Places of a frame in `box` (left, top, width, height) from the
+    unit's position, its objects where sheets.picture() draws them.  A tile
+    pixel is (offset, high nibble)."""
     tiles, oam = struct.unpack_from('<2I', rom, record - sp.BASE)
-    tiles += b['tiles'] - sp.BASE
+    at = b['tiles'] - sp.BASE + tiles
     dx, dy = struct.unpack_from('<2h', rom, record - sp.BASE + 0x0C)
-    mirror = bool(rom[record - sp.BASE + 0x11])
-    flip = bool(rom[record - sp.BASE + 0x12])
-    out = {}
-    for x, y, w, h, tile in sp.frame_sprites(rom, b['oam'] + oam):
-        y = y - 256 if y >= 128 else y
-        # a frame's flips turn each object about the unit's place; the
-        # offset is added after
-        if mirror:
-            x = -x - w
-        if flip:
-            y = -y - h
-        x, y = x + dx, y + dy
-        for row in range(h):
-            for column in range(w):
-                px = w - 1 - column if mirror else column
-                py = h - 1 - row if flip else row
-                at = tiles + (tile + py // 8 * (w // 8) + px // 8) * 32 \
-                    + py % 8 * 4 + px % 8 // 2
-                out.setdefault((x + column, y + row), []).append((at, px & 1))
+    found = [Piece(x, y - 256 if y >= 128 else y, w, h, tile)
+             for x, y, w, h, tile in sp.frame_sprites(rom, b['oam'] + oam)]
+    laid = draw.placed(Frame(found, 0, dx, dy,
+                             rom[record - sp.BASE + 0x11] != 0,
+                             rom[record - sp.BASE + 0x12] != 0))
+    end = max(p.tile + p.w * p.h // 64 for p in laid)
+    return cut.places(Tiles(gba.tiles(rom[at:at + 32 * end], 4), 4, at), laid,
+                      box, lambda i: (at + i // 2, i & 1))
+
+
+def _array(pixels, box):
+    """The colour numbers {(x, y): colour} in `box`."""
+    left, top, width, height = box
+    out = np.zeros((height, width), np.uint8)
+    for (x, y), v in pixels.items():
+        if 0 <= x - left < width and 0 <= y - top < height:
+            out[y - top, x - left] = v
     return out
-
-
-def _value(rom, source):
-    at, high = source
-    return rom[at] >> 4 * high & 15
-
-
-def _shown(value, sources, wanted):
-    """(colour, source that gives it) with the edits `wanted` made."""
-    for source in reversed(sources):
-        v = wanted[source][0] if source in wanted else value(source)
-        if v:
-            return v, source
-    return 0, None
 
 
 def _read(rom, b, folder):
@@ -155,82 +144,28 @@ def plan(rom, folders, own=None):
                              'exported palette'
                              % (number, ownpal.SHARED_TILES[number]))
         palettes[number] = colours
-    drawn = {}                      # record -> layers()
-
-    def of(record):
-        if record not in drawn:
-            drawn[record] = layers(rom, b, record)
-        return drawn[record]
-
-    changes = []        # (who, x, y in the cell, sources, was, now)
+    drawn = {}                      # (record, box) -> places()
+    changed = []                    # (who, Places, was, now), for cut.changes
     for folder, meta, cells in read:
-        ax, ay = meta['anchor']
+        (ax, ay), (width, height) = meta['anchor'], meta['cell']
+        box = -ax, -ay, width, height
         for (column, row), (record, pixels) in sorted(
                 cells.items(), key=lambda c: (c[0][1], c[0][0])):
-            who = '%s: row %d, column %d' % (folder, row, column)
             was = sheets.picture(rom, b, record)
             if was == pixels:
                 continue
-            places = of(record)
-            for p in sorted(pixels.keys() | was.keys(),
-                            key=lambda p: (p[1], p[0])):
-                v, old = pixels.get(p, 0), was.get(p, 0)
-                if v == old:
-                    continue
-                x, y = p[0] + ax, p[1] + ay
-                if p not in places:
-                    raise ValueError('%s, pixel %d,%d: no object of the frame '
-                                     'covers it, it cannot be stored'
-                                     % (who, x, y))
-                changes.append((who, x, y, places[p], old, v))
+            if (record, box) not in drawn:
+                drawn[record, box] = places(rom, b, record, box)
+            changed.append(('%s: row %d, column %d' % (folder, row, column),
+                            drawn[record, box], _array(was, box),
+                            _array(pixels, box)))
 
-    edits = resolve(lambda source: _value(rom, source), changes)
+    edits = cut.changes(changed, uncovered='no object of the frame covers it',
+                        overlapping='overlapping objects')
     effects = _side_effects(rom, b, edits, read)
     if own is not None:
         own.update(palettes)
     return edits, effects
-
-
-def resolve(value, changes):
-    """{source: colour} that makes the changes, [(who, x, y, sources, was,
-    now)] with `sources` the tile pixels that lie at the place and `value`
-    giving the colour one holds."""
-    wanted = {}                     # source -> (colour, who, x, y)
-
-    def want(source, v, who, x, y):
-        first = wanted.setdefault(source, (v, who, x, y))
-        if first[0] != v:
-            raise ValueError(
-                'one tile pixel is changed two ways: %s, pixel %d,%d (colour '
-                '%d) and %s, pixel %d,%d (colour %d)'
-                % (first[1], first[2], first[3], first[0], who, x, y, v))
-
-    later = []                      # drawn where the frame showed nothing
-    for who, x, y, sources, old, v in changes:
-        if not v:                   # clear every object that lies there
-            for source in sources:
-                want(source, 0, who, x, y)
-        elif old:                   # the object that shows
-            want(_shown(value, sources, {})[1], v, who, x, y)
-        else:
-            later.append((who, x, y, sources, v))
-    for who, x, y, sources, v in later:
-        # several empty objects may lie there: one that has the colour, else
-        # the top one
-        best = next((s for s in reversed(sources)
-                     if s in wanted and wanted[s][0] == v), sources[-1])
-        want(best, v, who, x, y)
-
-    for who, x, y, sources, _, v in changes:
-        got, source = _shown(value, sources, wanted)
-        if got != v:
-            first = wanted[source]
-            raise ValueError(
-                'overlapping objects are changed two ways: %s, pixel %d,%d '
-                '(colour %d) and %s, pixel %d,%d (colour %d)'
-                % (first[1], first[2], first[3], got, who, x, y, v))
-
-    return {s: w[0] for s, w in wanted.items() if w[0] != value(s)}
 
 
 def _side_effects(rom, b, edits, read):

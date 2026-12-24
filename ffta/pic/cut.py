@@ -1,5 +1,5 @@
 """Writing an edited picture back into its tiles: what lies under each dot,
-and the tile pixels to change (the rules of bankimport and sheetimport)."""
+and the tile pixels to change (for bankimport and sheetimport)."""
 from dataclasses import dataclass
 
 import numpy as np
@@ -43,11 +43,13 @@ def places(tiles, pieces, box=None, key=None):
     return found
 
 
-def changes(pictures, already=None):
+def changes(pictures, already=None, uncovered='no piece covers it',
+            overlapping='overlapping pieces'):
     """{key: pixel} to write for `pictures`, [(name, Places, old numbers, new
     numbers)], which may share tile pixels.  `already` is what is changed
     elsewhere, {key: (pixel, where)}.  ValueError, naming the picture and the
-    dot, for what cannot be stored."""
+    dot, for what cannot be stored; `uncovered` and `overlapping` are what
+    it says in the caller's words."""
     values, edits = {}, []
     wanted = dict(already or {})        # key -> (pixel, where)
     for name, found, old, new in pictures:
@@ -59,8 +61,8 @@ def changes(pictures, already=None):
             was, now = (np.where(a & 15, a, 0) for a in (was, now))
         for y, x in zip(*(a.tolist() for a in np.nonzero(was != now))):
             if (x, y) not in found.under:
-                raise ValueError('%s, pixel %d,%d: no piece covers it, it '
-                                 'cannot be stored' % (name, x, y))
+                raise ValueError('%s, pixel %d,%d: %s, it cannot be stored'
+                                 % (name, x, y, uncovered))
             edits.append(('%s, pixel %d,%d' % (name, x, y), found.bpp,
                           found.under[x, y], int(was[y, x]), int(now[y, x])))
 
@@ -111,8 +113,8 @@ def changes(pictures, already=None):
         got, key = shown(under, bpp)
         if got != v:
             raise ValueError(
-                'overlapping pieces are changed two ways: %s (colour %d) and '
-                '%s (colour %d)'
-                % (wanted[key][1] if key in wanted else 'what lies over it',
+                '%s are changed two ways: %s (colour %d) and %s (colour %d)'
+                % (overlapping,
+                   wanted[key][1] if key in wanted else 'what lies over it',
                    got, where, v))
     return {k: w[0] for k, w in wanted.items() if w[0] != values.get(k)}

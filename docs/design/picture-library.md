@@ -2,8 +2,9 @@
 
 `ffta/pic/`: what every kind of picture shares, tiles, palettes, pieces, frames,
 and putting them together ([how the game draws](../formats/graphics.md#screen-piece-lists)).
-The library, the scene player's and the viewer's use of it are done; the kinds of
-picture are still read and written by their own code.
+The library, the scene player's and the viewer's use of it and the write-back of
+sprite and bank sheets (`cut.py`) are done; the kinds of picture are still read
+and written by their own code.
 
 ## Rules
 
@@ -50,8 +51,9 @@ a `Set` of one frame whose pieces are 8x8. `source` says which tile pixel
 | `ui/qpic.py` | `image(numbers, words)` |
 
 `source` serves the viewer (dot to tile to ROM address to every other picture
-that shows it). `places` serves writing back: it replaces the same walk in
-`bankimport.py` and `sheetimport.py`.
+that shows it). `places` serves writing back, in `bankimport.py` and
+`sheetimport.py`; a bank sheet gives it a `box` a cell, so that a clear piece
+reaching into the next cell takes nothing drawn there.
 
 ## How each kind fits
 
@@ -82,15 +84,7 @@ that shows it). `places` serves writing back: it replaces the same walk in
 ## Left
 
 The kinds one by one: addresses and codecs, files and display apart, as in the
-layers above ([to do](../status.md#to-do)). `cut.py` gives the same changes and
-refusals as `bankimport.plan` and `sheetimport.plan`; neither uses it yet.
-
-When the write-back moves to `cut.py`:
-
-- `sheetimport.py` takes the last object as the front one, the game the first.
-  No shipped frame stacks two objects.
-- `bankimport.py` can give a drawn dot to a clear piece that reaches in from the
-  next cell of the sheet; `places` with a `box` a cell avoids it.
+layers above ([to do](../status.md#to-do)).
 
 Still pixel by pixel in the scene player: `composed`, `gleam`, `flight`,
 `white_copy`, `risen` in `stageview.py`.
