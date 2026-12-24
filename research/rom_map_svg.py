@@ -76,7 +76,7 @@ DIAGRAMS = {
             'town': (1, 2, 'data', 'Cơ sở trong thị trấn',
                      '0x08391D1C · 5 × 8', 'quán rượu, cửa hàng, nhà tù...'),
             'sale': (1, 3, 'data', 'Giảm giá, hàng mới, phí',
-                     '0x08528984 · 96 B', ''),
+                     '0x085289E4 · 6 × 96', 'địa điểm 1..6'),
             'clan': (1, 4, 'battle', 'Tỉ lệ gặp clan lang thang',
                      '0x08563A50 · 30 × 1', ''),
             'turf': (1, 5, 'data', 'Vùng bị tấn công',

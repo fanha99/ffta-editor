@@ -78,6 +78,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080CA7A4` | item field getter |
 | `080CB5A8` | may this unit equip this item (hard-coded exceptions) |
 | `080CBC14`, `080CBDC0` | price; shop stock by progress rank |
+| `080CBD34`, `080CB1F4`, `080CC7F8` | item category (0..5, 255 none); is it a weapon (id 1..252); inventory of one category |
 
 ## Scripts, maps, text
 

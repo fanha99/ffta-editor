@@ -79,7 +79,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items, shops selling new items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items; shops selling new items and a menu tab for new weapons (way found, booted by hand) | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); a learned added ability; the new scene steps | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |

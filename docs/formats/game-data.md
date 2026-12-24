@@ -335,14 +335,33 @@ Read in the code; none of it written or booted.
   362..375, 361 for every other id, new ones too. It is full only for a clan
   holding more than 361 different non-consumables (`func_080CA950` then
   returns -1).
-- **Shop** stock (`func_080CBDC0`) walks 361 ids from 1 (literal `0x080CBE0C`),
-  so new items are never sold. Raising it is one word; open: the size of the
-  list it fills, and selling.
+- **Shop** stock: see [below](#what-a-shop-sells).
 - **Random pick** (`func_080D2114` area) already ends at the moved boundary.
 - Name and description are string ids in the record, not looked up by item id.
 
-Open: literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC`
-hold 375 or a near value and are unread.
+Literals `0x80735D4`, `0x80736FC`, `0x8075560`, `0x811C094`, `0x811F0AC` hold 375
+or a near value but are not items (tile numbers, screen positions).
+
+### What a shop sells
+
+Read in the code; booted in one town with a temporary image, not in our tools.
+
+`func_080CBDC0(out, category, progress, town)` fills the list for one tab:
+
+- Ids 1..361 (count at `0x080CBE0C`) whose item flags +0x0C have the bit of the
+  story progress `0x02001F6C`: 0x10 up to 9, 0x20 up to 19, 0x40 above.
+- Then the town's list, entry k once k places are freed (`func_080CECF4`), with
+  no test of the flags.
+
+The tab is `func_080CBD34(id)`: slot 3, slot 4, weapon, type 20, type 28/29 or
+slot 5, ids 362..375; else 255, no tab. "Weapon" is id 1..252 (`func_080CB1F4`,
+and the same test inline at `0x080CAD04` in the equip rules), so an **added weapon**
+is in no tab of the shop, and by the code in none of the inventory. An added
+consumable gets 255 too and goes to the wrong inventory bank.
+
+The list is 380 x `{u16 id, u8 owned, u8 equipped}` at `*(0x0200F428) + 0x4504`;
+a walk up to id 391 cannot fill it. Selling lists the inventory by the same
+tabs (`func_080CC7F8`), at item +6.
 
 ## Reading a modded image
 
@@ -608,7 +627,7 @@ treasure codes.
 | `0x08563A70` rec 225+n | 12 | location | +2/+4 the two clan-battle encounters |
 | `0x085653F0` | 38 x 31 | location | turf: interval, days, "Help" mission, odds |
 | `0x08391D1C` | 8 x 5 | location-2 | pub, shop, prison, card keeper, monster bank |
-| `0x08528984` | 96 | location | town discounts, new items, mission cost |
+| `0x08528984` | 96 x 6 | location 1..6 | [town](#what-a-shop-sells): +0 u32 item types 10% cheaper, +4 u16[30] items, +0x40 u16, +0x42 u8[30]; row 1 is empty, row 0 is other data |
 | `0x08391BBC` / `BD0` / `BE8` / `C08` / `C78` | | | treasure rewards |
 | `0x08563A50` | 1 x 30 | location | wandering-clan weight |
 | `0x0895527C`, `0x08955250` | 2 x 30, 2 x 22 | cell | funds and date panels, BG map entries; code adds 132, 149 |

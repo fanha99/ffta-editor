@@ -388,7 +388,7 @@ DOCUMENTED = (
     (0x083931B0, 45, 8), (0x08391BBC, 1, 0x08391D1C - 0x08391BBC),
     (0x08391D1C, 5, 8), (0x0839191C, 31, 2), (0x08391DE4, 30, 1),
     (0x08391E02, 30, 2), (0x08563A50, 30, 1), (0x085653F0, 31, 38),
-    (0x08528984, 96, 1),
+    (0x085289E4, 6, 96),
     # battle-engine.md: spell routines (the second table as far as it is filled)
     (0x083947D8, 341, 8), (0x08395280, 35, 8),
     # code-map.md: CRC-32 table, penalties

@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 9.999.494 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 9.999.974 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
@@ -163,8 +163,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Message mô tả của địa điểm (HELP) | 410 (29% là 0x00/0xFF) | `0x0839191C` | `0x0839195A` |  | `world/place_help.tsv` | game-data.md |
 | World map | Dải message id theo bank | 824 (55% là 0x00/0xFF) | `0x0836DA1C` | `0x0836DA6C` |  | `world/message_banks.tsv` | game-data.md |
 | Quy tắc | Tuyển quân theo cấp clan | 0 | `0x08527E62` | `0x0852824A` | 100 × 10 |  | game-data.md |
-| Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | 1.070 (87% là 0x00/0xFF) | `0x08528984` | `0x085289E4` | 96 byte | địa điểm | game-data.md |
-| Quy tắc | Kho thẻ của người bán thẻ | 674 (65% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58 | `laws/law_stock.tsv` | game-data.md |
+| Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | 1.166 (82% là 0x00/0xFF) | `0x085289E4` | `0x08528C24` | 6 × 96 (địa điểm 1..6; dòng 1 trống) | địa điểm | game-data.md |
+| Quy tắc | Kho thẻ của người bán thẻ | 98 (1% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58 | `laws/law_stock.tsv` | game-data.md |
 | Quy tắc | Lịch luật | 0 | `0x08528E1C` | `0x08528F34` | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | 0 | `0x08528F34` | `0x08529494` | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
 | Quy tắc | Tuyển quân | 400 (50% là 0x00/0xFF) | `0x08529764` | `0x08529EE4` | 160 × 12 | theo cấp clan | game-data.md |
