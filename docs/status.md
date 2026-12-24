@@ -85,7 +85,7 @@ Roughly by how much each blocks a campaign.
 | Battles, unknown | why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried | [tools](tools.md) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
-| Scene player, the rest | `clip` 5, 10, 11; numbers measured, not read | [design](design/scene-player.md#unknowns) |
+| Scene player, the rest | `clip` 10, 11 (routine read, not drawn); numbers measured, not read | [design](design/scene-player.md#unknowns) |
 | Spells, the rest | about 150 animations not played; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | World map, the rest | pub screen, card keeper trade screen (`08052870`), rewards put into the clan's hands | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |

@@ -43,8 +43,12 @@ not in a worktree; the brief gives their paths.
 
 ## 4. The brief
 
-General-purpose agent, model `sonnet`, all agents started in one message. An
-agent starts knowing nothing, so the brief holds:
+General-purpose agent, all agents started in one message. Model by difficulty, to
+save tokens: `sonnet` unless there is a reason; a stronger one only for a part
+where Sonnet has already failed or got stuck, and say so to the user. Resume an
+agent that knows the routine (SendMessage) instead of starting one that must read
+it again, unless its context is nearly full. An agent starts knowing nothing, so
+the brief holds:
 
 - the worktree path and branch, and to never edit `E:/FFTA-MOD` itself;
 - what to read first: `CLAUDE.md`, the topic docs, the skill that covers the

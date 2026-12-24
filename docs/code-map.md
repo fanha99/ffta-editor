@@ -96,6 +96,9 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `0812397C`, `08124FD0`, `080D3818` | `clip`: the target by `083A8194`, the effect's routine by `08395320` |
 | `08123A60`, `0812C4E4`, `0812BD4C` | `picture`: a staff roll card blended over the screen |
 | `08125938` | `reset_view`: a background of the map filled black |
+| `0811B1C8` | `clip` 5: a light of the map goes out, two ground rectangles are filled |
+| `0811BB08` | `clip` 10, 11: a round window onto a picture, the unit comes down (not ported) |
+| `08019E84`, `0801E0DC`, `0801B878`, `0801AC78` | the screen's maps are made from the layer buffers as the camera moves |
 | `0811C018`, `0811BEC0`, `080D9F60` | `clip` 12, 13: a round window onto the map in other colours |
 | `080D8A58`, `080D8384`, `080D979C`, `080D8E00` | the window's two backgrounds: the map at the camera, its rows waved |
 | `0811C2E8`, `080DC224`, `080E0608`, `080E064C` | `clip` 14, 15, 18: a unit's picture flies on BG3 to its place |

@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 9.999.974 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 10.000.030 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
@@ -183,7 +183,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Kỹ năng | Hàm chọn đích, tỉ lệ trúng, sức mạnh | 896 (47% là 0x00/0xFF) | `0x083A8604` | `0x083A87B0` | 29 + 32 + 46 con trỏ | kỹ năng | game-data.md |
 | Kỹ năng | Routine của hiệu ứng | 0 | `0x083A87B0` | `0x083A8C0C` | 93 × 12 | hiệu ứng kỹ năng | game-data.md |
 | Quy tắc | Trạng thái mà luật xét | 48 (50% là 0x00/0xFF) | `0x083A8C3C` | `0x083A8C51` | 21 × 1 | `laws/law_status.tsv` | game-data.md |
-| Cảnh | Dữ liệu các hiệu ứng `clip` 1..4, 6..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | 44 (59% là 0x00/0xFF) | `0x083A685C` | `0x0894CB02` | `effectfiles.py` | `scene/effects/` | scripts.md |
+| Cảnh | Dữ liệu các hiệu ứng `clip` 1..9, 30, 31 (bảng nạp, vật thể, script màu, blend, vị trí; nhiều đoạn rời) | 44 (59% là 0x00/0xFF) | `0x083A685C` | `0x0894CB02` | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Trận đấu | Danh sách unit | 1.516 (24% là 0x00/0xFF) | `0x0852A4D0` | `0x0854BB30` | 442 danh sách × n × 0x30, liền nhau | không có id encounter; encounter trỏ tới | battles.md |
 | Trận đấu | Danh sách ô xuất phát | 0 | `0x0854BB30` | `0x0854CD7C` | 691 danh sách (x, y), liền nhau | encounter trỏ tới, giữ độ dài | battles.md |
 | Trận đấu | Encounter (bản ghi 1..442) | 0 | `0x0854CD7C` | `0x0855128C` | 442 × 0x28, đánh số từ 1 | con trỏ danh sách unit (+4) và số lượng (+0), map (+2), con trỏ ô xuất phát (+0x10..0x1C), độ dài (+0x0C..0x0F) | battles.md |

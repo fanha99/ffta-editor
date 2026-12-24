@@ -19,7 +19,7 @@ python -m ffta.scene.stage EVENT      # one scene: every line with its frame, th
 ```
 
 No shipped scene skips an opcode or a `clip` any more, except where a unit is
-missing; `clip` 5, 10 and 11 run but are not drawn. An opcode that only `ffta/ui/stage*.py`
+missing; `clip` 10 and 11 run but are not drawn. An opcode that only `ffta/ui/stage*.py`
 reads from `stage.seen` still needs an `_op_` in `stage.py`, or it counts as
 skipped. One that changes nothing on screen gets a no-op there, after reading
 its handler. Also replace numbers that were measured or guessed: the `player`
