@@ -48,4 +48,5 @@ Goblin's sprite sheet in other colours changes only the Goblin. The battle's map
 exported to Tiled and imported looks the same; tiles changed in the `.tmx` show. Two of the template encounter's start tiles
 moved in `battles/encounters.tsv` move on the deployment screen. AI rule 21
 judged like rule 14 (never): the Goblin walks off instead of attacking (frame
-20,100, every turn a Wait); rule 2 changed the same way does nothing.
+20,100, every turn a Wait); rule 2 changed the same way does nothing. A dispatch held in the save returns
+after travel and pays the 1,000 gil added in `stats/missions.tsv` (RAM).

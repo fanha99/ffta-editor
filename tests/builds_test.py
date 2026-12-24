@@ -5,11 +5,13 @@
 
 --boot adds the newbattle_test battle to every image and takes one frame of it,
 with and without each edit: the deployment screen, or for an AI rule the screen
-after the Goblin's turn.  PNGs are under build/test/builds/run/.
+after the Goblin's turn.  A dispatch's pay is read from the game's RAM.  PNGs
+are under build/test/builds/run/.
 """
 import copy
 import os
 import shutil
+import struct
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -27,6 +29,7 @@ GOBLIN_SET = 88
 FRAME = 15100               # nobody placed yet, the Goblin on the screen
 AFTER = 20100               # Waiting: the Goblin has had a turn
 ATTACKS, OTHER, NEVER = 21, 2, 14       # AI rules
+DISPATCH, PAY = 123, 1000               # a dispatch counted down in days
 SPEC = {'battles': nb.SPEC['battles'][:1]}
 TEMPLATE = SPEC['battles'][0]['encounter']['template']
 
@@ -38,12 +41,15 @@ os.makedirs(W)
 
 def build(**project):
     project.setdefault('new_battles', SPEC)
+    if project['new_battles'] is None:
+        del project['new_battles']
     return campaign.build(rom, project, W)[0].result()
 
 
 base = build()
 images = {'base': base}         # seen on the deployment screen
 waiting = {}                    # seen after the Goblin's first turn
+returned = {}                   # read from RAM after a dispatch is back
 
 
 def sheet():
@@ -143,6 +149,42 @@ def ai():
                 waiting[name] != base)
 
 
+def dispatch():
+    """The money a dispatch mission pays, in missions.tsv."""
+    folder = os.path.join(W, 'stats')
+    code, out = t.tool('ffta.gamedata.stats', t.ROM, 'dump', folder)
+    if not t.check('the game data sheets are written', code == 0, out[-400:]):
+        return
+    t.check('unedited game data sheets change nothing',
+            build(stats=folder, new_battles=None) == rom)
+    path = os.path.join(folder, 'missions.tsv')
+    with open(path, encoding='utf-8-sig') as f:
+        rows = [r.split('\t') for r in f.read().split('\n')]
+    cell = next(r for r in rows if r[0] == str(DISPATCH))
+    column = rows[0].index('gil')
+    was = int(cell[column])
+    cell[column] = str(was + PAY)
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(map('\t'.join, rows)))
+    returned['gil'] = build(stats=folder, new_battles=None)
+    t.check('the dispatch pay is written', returned['gil'] != rom)
+
+
+def held(sav):
+    """`sav` with Montblanc away on the dispatch, a day left to it."""
+    unit = savefile.UNIT + savefile.UNIT_STRIDE
+    record = ((DISPATCH | 1 << 10).to_bytes(3, 'little')
+              + bytes([0xFF, 0, 0, 1, 0]))
+    for offset, value in (
+            (0x21C8, record + bytes(8)),            # the list's one node
+            (0x25C8, (0x020021C8).to_bytes(4, 'little') + bytes(8)),
+            (0x28C8, (0x020025C8).to_bytes(4, 'little')),
+            (unit + 0x16, DISPATCH.to_bytes(2, 'little')),
+            (unit + 0x28, bytes([4]))):
+        sav = wm.poke(sav, offset, value)
+    return sav
+
+
 def boot():
     game = wm.Game(t.RECOMP, os.path.join(W, 'run'))
     with open(t.new_game_save(), 'rb') as f:
@@ -166,8 +208,21 @@ def boot():
         data = game.frames(name, path, save, keys, [frame])[frame]
         return name, data[-240 * 160 * 3:]
 
+    away = held(sav)
+    travel = wm.TRAVEL_KEYS[:-4] + [(f, wm.A) for f in range(8700, 10500, 200)]
+
+    def money(job):
+        name, image = job
+        path = game.path(name + '.gba')
+        with open(path, 'wb') as f:
+            f.write(image)
+        ram = game.peek(name, path, away, travel, 10800)
+        return name, ram and struct.unpack_from('<I', ram, savefile.MONEY)[0]
+
     with ThreadPoolExecutor(3) as pool:
+        later = pool.map(money, dict(original=rom, **returned).items())
         seen = dict(pool.map(shot, jobs))
+        paid = dict(later)
 
     def changed(name, against='base'):
         """(x, y) of every pixel that differs."""
@@ -196,12 +251,16 @@ def boot():
             len(found))
     t.check('control: another rule leaves the turn as it was',
             not changed('ai-other', 'ai-base'))
+    t.check('the dispatch returns and pays what missions.tsv says',
+            None not in paid.values()
+            and paid['gil'] - paid['original'] == PAY, paid)
 
 
 sheet()
 tiled()
 deploy()
 ai()
+dispatch()
 if '--boot' in sys.argv:
     boot()
 t.finish()

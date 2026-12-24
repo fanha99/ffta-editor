@@ -26,7 +26,7 @@ to 6 minutes: run it when the write path or the offsets changed.
 | missions, saves | `newbattle` (b), `campaign` (b), `quest` (b), `progress` (b), `roster` (b: the clan) |
 | world map | `worldmap` (b), `ui-records` (its window) |
 | maps | `mapdata` (b), `tmx`, `picture` (b: from pictures, new sprite sets) |
-| edits seen in game | `builds` (b: sprite sheet, Tiled map, start tiles, AI rule) |
+| edits seen in game | `builds` (b: sprite sheet, Tiled map, start tiles, AI rule, dispatch pay) |
 | pictures | `pic` (80: the library), `sheets`, `bankimport`, `portraits` (b), `ownpal` (b), `icons` (b), `screens` (33, b), `view` (130: the viewer) |
 | spells | `spells` (265, b), `playdata` (150: their files) |
 | scenes | `stage` (200-300, b), `effects`, `preview` (b), `review` (30-40: played from an image built in memory) |
