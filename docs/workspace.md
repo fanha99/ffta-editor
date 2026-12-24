@@ -56,10 +56,9 @@ stay. Needs the ROM.
 | `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |
 
-For reference only: `spells/animations.tsv`, `screens/preview/`,
-`screens/index.json`, `screens/**/*.json`, `icons/`, `font/`, `engine/`,
-`sprites/NNN/sprite.json`. The `picture.png`, `ground.png` and `props.png` of a
-map are only in an `extract_all` folder.
+For reference only: `spells/animations.tsv`, `screens/index.json`, `screens/**/*.json`, `icons/`, `font/`, `engine/`,
+`sprites/NNN/sprite.json`. Whole maps as pictures: `python -m
+ffta.field.render_maps ROM FOLDER`.
 
 ## What reads it
 

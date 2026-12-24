@@ -191,7 +191,7 @@ class BattleUnits:
                 ('edit_unit', amend, True),
                 ('remove_unit', drop,
                  len(alive) > 1 and e != unitsheet.JUDGES),
-                ('open_battle', lambda: window.show_table('shipped', e),
+                ('open_its_battle', lambda: window.show_table('shipped', e),
                  True)):
             button = QPushButton(tr(name))
             button.setEnabled(on)

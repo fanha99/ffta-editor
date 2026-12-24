@@ -272,11 +272,6 @@ def run_checks(rom, laws, names, ui):
     r.append(check('Fire/Ice and Lightning/Wind are each other\'s pair',
                    mutual(rec), 4, mutual(rot)))
 
-    def card_fit(sets):
-        ids = [i for row in sets for i in row]
-        return sum(0 < i < COUNT and (laws[i]['law_card'] or
-                                      laws[i]['antilaw_card']) and
-                   laws[i]['type'] != 3 for i in ids)
     def calendar_fit(base):
         return sum(len(set(row)) == SET_LEN and all(
             0 < i < COUNT and (laws[i]['law_card'] or laws[i]['antilaw_card'])

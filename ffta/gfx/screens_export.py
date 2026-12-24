@@ -6,10 +6,10 @@
 Every PNG under OUTDIR can be edited and written back with screens_import.py.
 OUTDIR/preview/ holds composites that are for looking at only.
 """
-import json, os, struct, sys
+import json, struct, sys
 from ffta.gfx import screens_assets as A
 from ffta.gfx.screens_codec import BASE, Resource
-from ffta.gfx.screens_gba import palette, render_map, tile, to_bgr, write_indexed
+from ffta.gfx.screens_gba import palette, render_map, tile, write_indexed
 
 BACK = (255, 0, 255)
 
@@ -110,38 +110,6 @@ def pictures(rom):
     return A.PICTURES + A.ending(rom)
 
 
-def blend(top, under, eva=13, evb=8):
-    return tuple(c << 3 | c >> 2 for c in
-                 (min(31, ((a >> 3) * eva + (b >> 3) * evb) >> 4)
-                  for a, b in zip(top, under)))
-
-
-def worldmap_preview(store, rom, patches):
-    """RGB rows of the whole map as the screen blends it (BLDALPHA 13/8)."""
-    by = {p.name: p for p in A.PICTURES}
-    bg = render_picture(store, by['worldmap/background'])
-    land_res, land = map_entries(store, by['worldmap/island'].map)
-    if patches:
-        for name, x, y in (('worldmap/patch_slot9', 24, 8),
-                           ('worldmap/patch_slot28', 4, 18)):
-            m = by[name].map
-            _, e = map_entries(store, m)
-            for j in range(m.count // m.width):
-                for i in range(m.width):
-                    land[(y + j) * 32 + x + i] = e[j * m.width + i]
-    top = render_map(land, 32, tile_space(store, by['worldmap/island']), 4)
-    pal = colours(rom, A.WM_BG)
-    pal[0] = palette(rom[A.WM_BG[0][0] - BASE:][:2])[0]
-    rows = []
-    for y in range(352):
-        row = bytearray()
-        for x in range(256):
-            u, t = bg[y][x], top[y][x]
-            row += bytes(blend(pal[t], pal[u]) if t else pal[u])
-        rows.append(row)
-    return rows
-
-
 def export(rom, out):
     store = Store(rom)
     index = []
@@ -160,15 +128,6 @@ def export(rom, out):
                       'size': [len(img[0]), len(img)], 'note': s.note,
                       'tiles': ['0x%08X %s' % (s.tiles.addr, s.tiles.codec)],
                       'palette': ['0x%08X' % a for a, _, _ in s.pal]})
-    for name, patches in (('worldmap', False), ('worldmap_all_slots', True)):
-        rows = worldmap_preview(store, rom, patches)
-        os.makedirs(out + '/preview', exist_ok=True)
-        pixels = [[tuple(row[i:i + 3]) for i in range(0, len(row), 3)]
-                  for row in rows]
-        found = sorted({c for row in pixels for c in row})
-        number = {c: i for i, c in enumerate(found)}
-        write_indexed('%s/preview/%s.png' % (out, name),
-                      [bytes(number[c] for c in row) for row in pixels], found)
     with open(out + '/index.json', 'w') as f:
         json.dump(index, f, indent=1)
     return index

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The one reader of exported data (ffta/core/files.py): a workspace's own
-file first, else .ffta/original, and the features that read through it.
+file first, else the ROM's, and the features that read through it.
 
     python tests/files_test.py
 """
@@ -8,15 +8,10 @@ import os
 import shutil
 
 import testlib as t
-from ffta import export_assets, savefile
+from ffta import savefile, workspace
 from ffta.core import files
 from ffta.gamedata import worldmenu, worldview
 from ffta.scene import assetdata, clan
-
-STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
-         'battle tables', 'screens', 'piece banks', 'engine data',
-         'editor data', 'clan rules')
-
 
 def put(root, rel, header, *rows):
     path = os.path.join(root, *rel.split('/'))
@@ -27,16 +22,13 @@ def put(root, rel, header, *rows):
 
 
 def main():
-    rom = t.rom()
     ws = os.path.dirname(t.work('files', 'ws', 'x'))
     shutil.rmtree(ws, ignore_errors=True)
-    original = os.path.join(ws, *files.ORIGINAL)
-    for step in STEPS:
-        export_assets.export(rom, original, only=step)
+    workspace.create(t.ROM, ws)
     read = files.of(ws)
-    t.check('a file the root lacks is read from .ffta/original',
-            read.find('names/units.tsv') == os.path.join(
-                original, 'names', 'units.tsv')
+    t.check('a file the workspace lacks is read from the ROM',
+            not os.path.exists(os.path.join(ws, 'names'))
+            and os.path.isfile(read.find('names/units.tsv'))
             and len(worldview.World(ws).banks) > 1)
 
     state = {'set': 0, 'day': 1}

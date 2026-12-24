@@ -51,10 +51,6 @@ def _dec_num(buf, p):
         data += shift
 
 
-def _enc_signed(n):
-    return _enc_num((abs(n) << 1) | (1 if n < 0 else 0))
-
-
 def _dec_signed(buf, p):
     v, p = _dec_num(buf, p)
     return (-(v >> 1) if v & 1 else (v >> 1)), p

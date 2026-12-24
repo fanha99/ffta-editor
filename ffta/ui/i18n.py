@@ -67,8 +67,6 @@ WORDS = {
     'game_scenes': ('Scenes in the game', 'Cảnh trong game'),
     'game_scene': ('Scene %s', 'Cảnh %s'),
     'scene_group': ('Group %d  %s', 'Nhóm %d  %s'),
-    'no_game_scenes': ('No scripts: scripts.txt is missing.',
-                       'Không có cảnh: thiếu scripts.txt.'),
     'scene_silent': ('(nothing said)', '(không có thoại)'),
     'scene_maps': ('Map: %s', 'Bản đồ: %s'),
     'scene_events': ('Event: %s', 'Sự kiện: %s'),
@@ -91,7 +89,6 @@ WORDS = {
         'và “Trả về như gốc” để lấy lại. Bản đồ đi theo các bước theo thứ tự trong '
         'file, không theo nhánh rẽ; quân do trận đấu tự đặt thì không được '
         'vẽ. Một câu thoại có thể được cảnh khác dùng chung.'),
-    'message_number': ('Message', 'Câu số'),
     'no_new_line': ('The dialogue of this scene takes no new line.',
                     'Thoại của cảnh này không nhận thêm câu mới.'),
     'no_message': ('there is no line %s', 'không có câu thoại %s'),
@@ -363,7 +360,7 @@ WORDS = {
     'map': ('Map', 'Bản đồ'),
     'shipped': ('Battles', 'Trận đấu'),
     'battle_units': ('Battle units', 'Quân trong trận'),
-    'open_battle': ('Open the battle', 'Mở trận đấu'),
+    'open_its_battle': ('Open the battle', 'Mở trận đấu'),
     'unit_start_tiles': ('Start tiles of this battle (kept in the battle, '
                          'not in the unit): %s',
                          'Ô xuất phát của trận này (lưu trong trận, không '
@@ -453,7 +450,7 @@ WORDS = {
                    'enemy to choose it. Blue tiles are where the clan starts.',
                    'Bấm một ô để chuyển quân đang chọn tới đó; bấm vào quân '
                    'khác để chọn. Ô xanh là nơi clan xuất phát.'),
-    'tiles_help': ('Click a tile to make it a start tile (blue), or to take it '
+    'start_tiles_help': ('Click a tile to make it a start tile (blue), or to take it '
                    'back.',
                    'Bấm một ô để đặt làm ô ra trận (xanh), bấm lại để bỏ.'),
     'deploy_limit': ('Units the clan may send (of %d tiles)',

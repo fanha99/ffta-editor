@@ -9,8 +9,6 @@ It is what a workspace's files are compared with and lie over (ffta/core/files.p
 The files are those export_assets writes, by the same functions, but one part at a
 time: a map, a sprite set, a picture, or a step of the export.  A part stays in
 memory; the one that takes half a minute is also kept in the temporary folder.
-The pictures of whole maps (picture, ground and props.png) are left out: they
-are only to be looked at, and nothing reads them.
 """
 import contextlib
 import hashlib
@@ -321,8 +319,7 @@ class Shipped:
         # pictures that are parts are named above, no need to draw them
         if part is not None and not (
                 rel in ('portraits', 'spells/tiles')
-                or rel.startswith('screens/') and isinstance(part, str)
-                and not rel.startswith('screens/preview')):
+                or rel.startswith('screens/') and isinstance(part, str)):
             out.update(name[len(inside):].split('/')[0]
                        for name in self._files(part)
                        if name.startswith(inside))

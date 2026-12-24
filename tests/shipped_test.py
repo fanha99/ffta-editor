@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The ROM in place of .ffta/original (ffta/shipped.py): every file is the one
+"""The files of an export from the ROM (ffta/shipped.py): every file is the one
 an export writes, a part is made only when asked for, and a workspace's own
 files lie over it.
 
@@ -16,7 +16,7 @@ from ffta import export_assets, shipped, workspace
 from ffta.core import files
 
 # the slowest first, so that the last to run are short
-STEPS = sorted((s for s in export_assets.STEPS if s != 'map pictures'),
+STEPS = sorted(export_assets.STEPS,
                key=lambda s: s not in ('sprite sheets', 'play data'))
 
 

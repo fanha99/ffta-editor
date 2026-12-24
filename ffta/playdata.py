@@ -13,7 +13,6 @@ import struct
 import sys
 from contextlib import contextmanager
 
-from ffta.core import files
 from ffta.gfx.spells import (PLAYABLE, assets, before, casting, effect,
                              playfiles as spellfiles, scene)
 from ffta.scene import castfx
@@ -168,18 +167,14 @@ _images = {}                        # export folder: (stamp, image)
 
 
 def image(folder):
-    """The spells and scene effects as extracted (their edits are written on
-    top, by the writers a build uses), the sound with the folder's edits.
+    """The spells, scene effects and sound of an export.
 
     Making it from the files takes seconds, so it is kept, here and in
     .ffta/cache/, until one of them changes."""
     root = _root(folder)
-    was = os.path.join(root, *files.ORIGINAL)
-    effects = was if os.path.isdir(was) else root
     audio = os.path.join(root, 'audio')
-    stamp = _stamp([os.path.join(effects, 'spells'),
-                    os.path.join(effects, 'scene'), audio,
-                    os.path.join(effects, 'audio')])
+    stamp = _stamp([os.path.join(root, 'spells'),
+                    os.path.join(root, 'scene'), audio])
     kept = _images.get(root)
     if kept and kept[0] == stamp:
         return kept[1]
@@ -193,7 +188,7 @@ def image(folder):
     except (OSError, zlib.error):
         pass
     out = bytearray(b'\xff') * SIZE
-    spellfiles.overlay(out, effects)
+    spellfiles.overlay(out, root)
     playfiles.overlay(out, audio)
     made = bytes(out)
     _images[root] = stamp, made

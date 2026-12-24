@@ -78,15 +78,6 @@ def sheet(tiles, bpp, cols, bank=0, order=None):
     return img
 
 
-def unsheet(img, data, bpp, cols):
-    """Write a sheet back over the tiles in data (bytearray)."""
-    n = len(data) // (8 * bpp)
-    mask = 15 if bpp == 4 else 255
-    for i in range(n):
-        put_tile(data, i, bpp, [[img[(i // cols) * 8 + y][(i % cols) * 8 + x] & mask
-                                 for x in range(8)] for y in range(8)])
-
-
 # ------------------------------------------------------------- dump views
 
 def bg_layer(vram, io, n):

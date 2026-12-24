@@ -28,7 +28,7 @@ image. From the ROM a map is read in 4 ms, a portrait, icon or sprite set in 1 t
 | 2 | scene player, spells, sound, world map | **done**: scenes, spells and sound play an image built in memory (`Workspace.image`, `scene/built.py`; `wsdata.py` is gone), the world map reads `Workspace.files` |
 | 3 | editor pages: maps and sprites, then tables, dialogue | **done**: nothing under `ffta/ui/` reads `.ffta/original`; what the pages show of two workspaces (unedited, nearly every kind of file edited) compared with the code before |
 | 4 | `create` writes `mod.json` only; what is edited is told from the ROM; export to edit; old workspaces converted | **done**: 334 edits, one per kind of file, and a workspace with 116 edited or added files build the same bytes as before; the pages show the same (2,667 items) |
-| 5 | reading an `.ffta/original` in `core/files.py`, the pictures of whole maps and other unused exports dropped | |
+| 5 | reading an `.ffta/original` in `core/files.py`, the pictures of whole maps and other unused exports dropped | **done**: nothing but the conversion of an older workspace knows `.ffta/original`; an export has 488 pictures fewer (`python -m ffta.field.render_maps` still draws the maps) |
 
 ## Known
 

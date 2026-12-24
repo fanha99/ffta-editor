@@ -11,8 +11,7 @@
 A workspace holds what is edited; the rest is the ROM's own
 (`Files(folder, shipped=game)`, ffta/shipped.py): data(), was_data() and rows()
 write nothing on disk, find() and was() put the game's file in a temporary
-folder.  An assets folder reads itself.  A folder with an .ffta/original has
-the game's files there.
+folder.  An assets folder reads itself.
 """
 import contextlib
 import csv
@@ -21,7 +20,6 @@ import os
 import shutil
 import tempfile
 
-ORIGINAL = ('.ffta', 'original')
 # cells that are text of their own form, so not read as numbers
 TEXT = ('abilities',)
 
@@ -50,15 +48,9 @@ def _bytes(path):
 
 class Files:
     def __init__(self, folder, original=None, shipped=None):
-        """`original` is found in a workspace when not given; with `shipped`
-        (a shipped.Shipped) there is none."""
-        self.folder, self.shipped = folder, shipped
-        if shipped is not None:
-            original = None
-        elif original is None:
-            found = os.path.join(folder, *ORIGINAL)
-            original = found if os.path.isdir(found) else None
-        self.original = original
+        """What `folder` lacks is read from the folder `original`, or from
+        `shipped` (a shipped.Shipped)."""
+        self.folder, self.original, self.shipped = folder, original, shipped
 
     def find(self, rel):
         """The path to read for `rel`, '/' between its parts."""
@@ -152,8 +144,7 @@ def of(source):
         return source
     if hasattr(source, 'files'):
         return source.files
-    if os.path.isfile(os.path.join(source, 'mod.json')) \
-            and not os.path.isdir(os.path.join(source, *ORIGINAL)):
+    if os.path.isfile(os.path.join(source, 'mod.json')):
         from ffta.workspace import Workspace    # it reads this module
         return Workspace(source).files
     return Files(source)

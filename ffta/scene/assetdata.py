@@ -274,11 +274,10 @@ def export(rom, outdir, only=None):
 # ---------------------------------------------------------------- reading
 
 class AssetData:
-    def __init__(self, folder, base=None):
-        """A file `folder` lacks is read from the folder `base`; one a
-        workspace lacks, from the ROM."""
-        self.files = files.Files(folder, base) if base else files.of(folder)
-        self.folder, self.base = folder, self.files.original
+    def __init__(self, folder):
+        """A file a workspace lacks is read from the ROM."""
+        self.files = files.of(folder)
+        self.folder = folder
         self._cache = {}
         self.lens = [int(r['length'])
                      for r in _table(self._engine('opcodes.tsv'))]

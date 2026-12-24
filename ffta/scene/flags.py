@@ -20,7 +20,6 @@ Where numbers come from
     table    other ROM tables that hold flag numbers (see TABLES)
 """
 import collections
-import json
 import os
 import struct
 import sys
@@ -30,7 +29,6 @@ from ffta.scene import cutscenes as cs                                        # 
 from ffta.gamedata import missions                                               # noqa: E402
 from ffta.scene.flags_rules import RULES, TABLES                         # noqa: E402
 from ffta.scene.flags_thumb import Const, Phi, Rom, Sym, B               # noqa: E402
-from ffta.strings.text import pointer_table, decode                        # noqa: E402
 
 FLAGS_AT, VARS_AT = 0x02001F70, 0x02002030
 NFLAGS, NVARS = 0x600, 0x100
@@ -412,16 +410,6 @@ def runs(numbers):
 def fmt_runs(numbers):
     return ', '.join('0x%03X' % a if a == b else '0x%03X..0x%03X (%d)'
                      % (a, b, b - a + 1) for a, b in runs(numbers))
-
-
-def scene_lines(rom):
-    """event group -> first line of dialogue of its first script."""
-    try:
-        from ffta.strings import messages
-        story = messages.story(rom)
-    except Exception:
-        return {}
-    return story
 
 
 def address(space, n):

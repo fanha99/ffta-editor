@@ -305,7 +305,7 @@ class QuestPage(Quests):
 
         def mode(on):
             self.tiles_mode = bool(on)
-            hint.setText(tr('tiles_help' if on else 'units_help'))
+            hint.setText(tr('start_tiles_help' if on else 'units_help'))
 
         tiles.toggled.connect(mode)
         mode(self.tiles_mode)

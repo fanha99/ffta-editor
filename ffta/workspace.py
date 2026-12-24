@@ -44,8 +44,9 @@ from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
 from ffta import shipped
 from ffta.core.build import ROM_SHA1, allow_base
-from ffta.core.files import ORIGINAL, Files
+from ffta.core.files import Files
 from ffta.gfx.spells import playfiles as spellfiles
+from ffta.sound import playfiles
 
 FORMAT = 1
 
@@ -59,7 +60,7 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
 # raised when the export writes a file otherwise: what .ffta/files.jsonl says of
 # the game's files is then found again
-EXPORT = '31'
+EXPORT = '32'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
@@ -445,7 +446,9 @@ class Workspace:
             if key in ('spells', 'scene'):
                 names = spellfiles.wanted(names)
             elif key == 'audio':        # its rows are told from the game's
-                game.write('audio', os.path.join(temp, *ORIGINAL))
+                game.write('audio', temp)
+                os.rename(os.path.join(temp, 'audio'),
+                          os.path.join(temp, 'audio' + playfiles.GAME))
             lay(names)
             project[key] = os.path.join(temp, *where.split('/'))
 

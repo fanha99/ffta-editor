@@ -21,6 +21,7 @@ TABLES = {'samples': ('samples.tsv', ('address',)),
           'waves': ('waves.tsv', ('address',)),
           'songs': ('songs.tsv', ('slot',)),
           'unused': ('unused.tsv', ('address',))}
+GAME = '.game'                      # after a folder's name: the game's own files
 SONGS = 'songs'                     # the folder of the tracks, NNN.txt
 UNUSED = 4                          # bytes read to tell a slot holds no song
 
@@ -52,10 +53,8 @@ def _write(folder, kind, header, rows):
 
 
 def _files(folder):
-    """A workspace's audio/ over the extracted one; else the folder itself."""
-    folder = os.path.abspath(folder)
-    was = os.path.join(os.path.dirname(folder), *files.ORIGINAL,
-                       os.path.basename(folder))
+    """The files of `folder`, over the game's when a build put those beside it."""
+    was = os.path.abspath(folder) + GAME
     return files.Files(folder, was if os.path.isdir(was) else None)
 
 

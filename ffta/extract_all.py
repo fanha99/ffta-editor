@@ -777,7 +777,7 @@ def main(rom_path):
     failed = []
     counted = export_assets.export(rom, 'assets', failed)
     check('asset steps that failed', failed, [])
-    for step, want in (('map pictures', 162), ('sprite sheets', 244),
+    for step, want in (('sprite sheets', 244),
                        ('piece banks', 47), ('sound samples', 285)):
         check(step, counted.get(step), want)
 

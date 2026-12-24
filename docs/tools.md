@@ -328,7 +328,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 
 | Path | Contents |
 |---|---|
-| `assets/maps/NNN/` | each map (1..162): `picture.png`, `ground.png`, `props.png`, and the editable tiles, layers, palette, terrain |
+| `assets/maps/NNN/` | each map (1..162): tiles, layers, palette, terrain (as pictures: `ffta.field.render_maps`) |
 | `assets/sprites/NNN/` | each unit sprite set: `sheet.png`, `sprite.json`, `frames.tsv` |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/spells/` | spell palettes and tiles |
@@ -342,8 +342,7 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | `assets/audio/` | the sound as [editable files](formats/audio.md#editable-files), and an index of all 454 songs |
 | `assets/terrain/`, `palettes/`, `blobs/`, `text/`, `encounters/`, ... | what `extract_all` reads to check the formats, as JSON |
 
-Every PNG is indexed (palette) with its clear colour marked, but the two
-world map previews, which have none.
+Every PNG is indexed (palette) with its clear colour marked.
 
 `related-work.md` covers the other projects in this space - the matching
 decompilation we read for facts, the recompiler we test with, the PC port that

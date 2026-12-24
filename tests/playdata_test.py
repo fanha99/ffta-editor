@@ -12,7 +12,6 @@ import shutil
 import testlib as t
 
 from ffta import campaign, playdata
-from ffta.core import files
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import assets, playfiles
 
@@ -119,16 +118,6 @@ def edited(rom, root):
         t.check('a tile block that packs longer is moved in the %s' % name,
                 moved != block and assets.read_picture(
                     source, moved, found[0])[:8] == rows[:8], hex(moved))
-
-    # a workspace: the image is as extracted, the build writes the edits on it
-    ws = copy(root, 'ws')
-    for part in ('spells', 'scene'):
-        shutil.copytree(os.path.join(root, part),
-                        os.path.join(ws, *files.ORIGINAL, part))
-    at = edit(os.path.join(ws, 'spells', 'data', 'steps.tsv'), 'frames', 99)
-    image = playdata.image(os.path.join(ws, 'engine'))
-    t.check('a workspace\'s image is of the extracted files',
-            image[at - B + 1] == rom[at - B + 1])
 
 
 def refusals(rom, root):

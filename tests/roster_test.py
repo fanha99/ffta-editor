@@ -121,7 +121,7 @@ def image_file(name, image):
 
 
 class Partial:
-    """An export with a workspace's few rows over it, as wsdata.WsData has."""
+    """An export with a workspace's few rows over it."""
 
     def __init__(self, data, folder):
         self.data = data

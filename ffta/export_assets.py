@@ -10,7 +10,7 @@ import struct
 from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta import playdata
 from ffta.core.arcfmt import BASE, A7Archive
-from ffta.field import mapdata, render_maps, tilesets
+from ffta.field import mapdata, tilesets
 from ffta.gamedata import clanrules, learn, names, stats, worldmap
 from ffta.gfx import bankimport, banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
@@ -30,12 +30,12 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'scene effects',
          'dialogue', 'scripts', 'portraits', 'screens', 'maps',
          'unit sprites', 'music',
-         'map pictures', 'sprite sheets', 'piece banks', 'item icons',
+         'sprite sheets', 'piece banks', 'item icons',
          'sound samples', 'font', 'engine data', 'editor data',
          'play data', 'clan rules')
 
 # what is exported to be looked at or read: no build takes a change of it
-_READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
+_READ_ONLY = ('spells/animations.tsv', 'screens/index.json',
               'icons/', 'font/', 'engine/',
              'spells/data/layout.tsv', 'spells/data/blocks.tsv',
              'spells/data/code.tsv', 'spells/data/from_effects.tsv',
@@ -47,8 +47,6 @@ def read_only(rel):
     parts = rel.split('/')
     return (rel.startswith(_READ_ONLY)
             or parts[0] == 'screens' and rel.endswith('.json')
-            or parts[0] == 'maps' and parts[-1] in ('picture.png',
-                                                    'ground.png', 'props.png')
             or parts[0] == 'sprites' and parts[-1] == 'sprite.json')
 
 
@@ -242,7 +240,6 @@ def export(rom, out, failed=None, only=None):
         'maps': maps,
         'unit sprites': unit_sprites,
         'music': music,
-        'map pictures': lambda: render_maps.export(rom, folder('maps')),
         'sprite sheets': lambda: len(sheets.export(rom, folder('sprites'))),
         'piece banks': piece_banks,
         'item icons': lambda: len(icons.export(rom, folder('icons'))[0]),
