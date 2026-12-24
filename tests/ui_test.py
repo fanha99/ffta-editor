@@ -7,6 +7,7 @@ PART is one of PARTS below (all of them if none is named); each makes its own
 workspace, so parts can run at the same time.  --keep opens the workspace of the
 last run instead of making one, so the check of "new workspace" is left out.
 """
+import json
 import os
 import re
 import struct
@@ -440,6 +441,197 @@ def new_steps(lens, blocks):
             and scriptasm.loads('\n'.join(made), lens), labels)
 
 
+def branches(lens):
+    """Several commands in one branch, and how a branch is rearranged."""
+    script = ['spawn @a', 'goto @b', '@a:', 'walk_to 2 9 8 0 0 1', 'wait 20',
+              'shake 3 2 8 0', 'facing 2 1 1', 'end', '@b:', 'wait 5',
+              'wait_all']
+    steps = scenedata.parse(script, [])
+    t.check('a branch of several commands reads and writes back',
+            [s['op'] for s in steps]
+            == ['walk', 'wait', 'other', 'turn', 'wait', 'join']
+            and [s.get('side') for s in steps] == [['a', 'b']] * 4 + [None] * 2
+            and scenedata.lines_of(steps)[0] == script, steps)
+    other = ['spawn @a', 'goto @b', '@a:', 'goto @b', 'end', '@b:']
+    t.check('a branch with a jump stays lines',
+            [s['op'] for s in scenedata.parse(other, [])] == ['other'] * 6)
+
+    def order(new):
+        out = [(n, s.get('side') and s['side'][0])
+               for n, s in ((s['n'], s) for s in new)]
+        lines = scenedata.lines_of(new)[0]
+        scriptasm.loads('\n'.join(lines).format(0), lens)
+        return out
+
+    marked = [dict(s, n=n) for n, s in enumerate(steps)]
+    moved, at = scenedata.move(marked, 4, -1)
+    t.check('a step outside jumps over the whole branch',
+            at == 0 and [n for n, _ in order(moved)] == [4, 0, 1, 2, 3, 5])
+    moved, at = scenedata.move(marked, 3, 1)
+    t.check('the last of a branch takes the branch along',
+            at == 4 and [n for n, _ in order(moved)] == [4, 0, 1, 2, 3, 5])
+    moved, at = scenedata.move(marked, 1, 1)
+    t.check('inside a branch two steps change places',
+            at == 2 and [n for n, _ in order(moved)] == [0, 2, 1, 3, 4, 5])
+    left, at = scenedata.leave(marked, 1)
+    t.check('a step leaves the middle of a branch to below it',
+            at == 3 and order(left)[:4]
+            == [(0, 'a'), (2, 'a'), (3, 'a'), (1, None)], order(left))
+    cut = order(scenedata.split_branch(marked, 2))
+    t.check('a branch is split and joined again',
+            [s for _, s in cut] == ['a', 'a', 'side1', 'side1', None, None]
+            and order(scenedata.join_above(marked, 4))[4] == (4, 'a'), cut)
+
+
+def command_steps(qt, window, ws, page, key):
+    """Any command, through the same form as the game's scenes."""
+    def steps():
+        return page.steps(key)
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    def open_new(command):
+        pick('add_kind', 'other')
+        window.editors['add_step'].click()
+        form = window.editors['dialog']
+        form.command.setCurrentIndex(form.command.findData(command))
+        return form
+
+    def select(n):
+        window.editors['steps'].setCurrentRow(n)
+        qt.processEvents()
+
+    before = page.text_of(key)
+    select(len(steps()) - 1)
+    n = len(steps())
+    lines = []
+    for command in commands.COMMANDS:
+        if command != 'message':
+            form = open_new(command)
+            lines.append(form.command.currentData() == command)
+            form.reject()
+    t.check('every command is offered, a line of dialogue by its own step',
+            all(lines) and len(lines) == len(commands.COMMANDS) - 1
+            and form.command.findData('message') < 0)
+    form = open_new('shake')
+    form.widget(1).setValue(2)
+    form.accept()
+    t.check('a command is added from its form',
+            len(steps()) == n + 1
+            and steps()[-1] == {'op': 'other', 'line': 'shake 0 2 0 0'}
+            and '(shake)' not in window.editors['steps'].currentItem().text()
+            and commands.title('shake', window.language).split('  (')[0]
+            in window.editors['steps'].currentItem().text(), steps()[-1:])
+    window.editors['edit_command'].click()
+    form = window.editors['dialog']
+    form.widget(2).setValue(9)
+    form.accept()
+    t.check('and edited again', steps()[-1]['line'] == 'shake 0 2 9 0')
+    window.editors['step_up'].click()
+    t.check('and moved', steps()[-2]['op'] == 'other')
+    window.editors['step_drop'].click()
+    t.check('and removed', len(steps()) == n)
+
+    select(n - 1)
+    form = open_new('goto')
+    form.accept()
+    t.check('a jump to no label is refused',
+            len(steps()) == n and form.error.text(), form.error.text())
+    form.reject()
+    form = open_new(commands.LABEL)
+    form.widget(0).setText('out')
+    form.accept()
+    t.check('a label the battle has is refused',
+            len(steps()) == n and form.error.text())
+    form.widget(0).setText('here')
+    form.accept()
+    open_new('goto').accept()
+    t.check('a label and a jump to it',
+            [s['line'] for s in steps()[-2:]] == ['@here:', 'goto @here'],
+            steps()[-2:])
+    select(len(steps()) - 2)
+    window.editors['step_drop'].click()
+    t.check('a label still jumped to is not removed',
+            len(steps()) == n + 2)
+    window.undo.undo()
+    window.undo.undo()
+
+    select(len(steps()) - 1)
+    form = open_new('facing')
+    form.widget(0).setCurrentIndex(form.widget(0).findData(9))
+    form.accept()
+    warning = window.editors.get('step_warning')
+    t.check('a command about a character not on the map is warned of',
+            warning is not None and str(len(steps())) in warning.text())
+    window.undo.undo()
+
+    pick('add_kind', 'walk')
+    window.editors['add_step'].click()
+    window.editors['side'].setChecked(True)
+    qt.processEvents()
+    first = window.editors['steps'].currentRow()
+    for command in ('wait', 'shake'):
+        row = window.editors['steps'].currentRow()
+        open_new(command).accept()
+        select(row + 1)
+        window.editors['side_same'].setChecked(True)
+        qt.processEvents()
+    run = steps()[first:first + 3]
+    t.check('several commands share a branch',
+            [s['op'] for s in run] == ['walk', 'wait', 'other']
+            and len({tuple(s['side']) for s in run}) == 1
+            and steps()[first + 3]['op'] == 'join'
+            and 'branch_info' in window.editors
+            and window.editors['steps'].currentItem().text()[4] == '└', run)
+    select(first)
+    open_new('sfx').accept()
+    t.check('a new step goes below the branch',
+            steps()[first + 3]['line'].startswith('sfx')
+            and 'side' not in steps()[first + 3])
+    select(first + 2)
+    window.editors['edit_command'].click()
+    form = window.editors['dialog']
+    form.command.setCurrentIndex(form.command.findData('wait_all'))
+    form.accept()
+    t.check('a branch does not take a wait for branches',
+            steps()[first + 2]['line'].startswith('shake')
+            and form.error.text())
+    form.reject()
+    select(first)
+    window.editors['all_fields'].click()
+    form = window.editors['dialog']
+    form.widget(5).setValue(3)
+    form.accept()
+    t.check('every field of a friendly step, which stays in its branch',
+            steps()[first]['op'] == 'walk' and steps()[first]['speed'] == 3
+            and steps()[first]['side'] == steps()[first + 1]['side'])
+    with open(ws.at('scenes/' + key), encoding='utf-8') as f:
+        stored = f.read()
+    t.check('the branch is read back to the same file',
+            page.with_steps(key, steps()) == stored and not window.checked())
+    while page.text_of(key) != before:
+        window.undo.undo()
+
+
+def saved_earlier(window, ws, page):
+    """A file as the page wrote it before commands had forms."""
+    script = ['setmap scene', 'maptype 1', 'load_units', 'bgm default',
+              'brightness 19 60 100', 'wait 60', 'spawn @side1',
+              'goto @side1_done', '@side1:', 'walk_to 2 9 8 0 0 1', 'end',
+              '@side1_done:', 'shake_off', 'message {0} 2 0', 'wait_all']
+    spec = {'name': 'Old', 'script': script, 'text': ['Hi@a@c@0'],
+            'battle': True}
+    old = json.dumps(spec, ensure_ascii=False, indent=1) + '\n'
+    page.write('scene9.json', old)
+    t.check('a scene saved earlier reads and writes the same',
+            page.with_steps('scene9.json', page.steps('scene9.json')) == old,
+            page.steps('scene9.json'))
+    page.write('scene9.json', None)
+
+
 def plays(ws, name):
     """Our own scene player runs a new scene to its battle."""
     data, event = preview.workspace_scene_data(ws, name)
@@ -477,6 +669,7 @@ def scene_page(qt, window, ws, errors):
     t.check('the shipped scripts keep their bytes as steps',
             total > 200 and not differ, (total, differ[:3]))
     new_steps(lens, blocks)
+    branches(lens)
 
     window.show_table('scenes')
     page = window.tables['scenes']
@@ -527,14 +720,21 @@ def scene_page(qt, window, ws, errors):
     box.done()
     t.check('a letter the font lacks is refused',
             steps()[-1]['text'] == 'Kupo!@nKupo!')
-    pick('add_kind', 'other')
-    window.editors['add_step'].click()
+    spec = dict(page.files[key])
+    spec['script'] = spec['script'] + ['.byte 6B']
+    page.write(key, json.dumps(spec, ensure_ascii=False, indent=1) + '\n')
+    window.show_table('scenes', key)
+    select(len(steps()) - 1)
     line = window.editors['line']
     line.setText('no_such_command 1')
     line.editingFinished.emit()
-    t.check('a command that does not assemble is refused',
-            steps()[-1]['line'] == 'shake_off', steps()[-1])
+    t.check('a line with no form that does not assemble is refused',
+            steps()[-1]['line'] == '.byte 6B', steps()[-1])
     window.editors['step_drop'].click()
+    command_steps(qt, window, ws, page, key)
+    saved_earlier(window, ws, page)
+    window.show_table('scenes', key)
+    select(len(steps()) - 1)
 
     def add(kind):
         pick('add_kind', kind)

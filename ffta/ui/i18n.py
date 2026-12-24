@@ -296,7 +296,7 @@ WORDS = {
     'step_camera': ('Camera to a character', 'Camera tới nhân vật'),
     'step_wait': ('Wait', 'Chờ'),
     'step_music': ('Music', 'Nhạc'),
-    'step_other': ('Another script command', 'Lệnh kịch bản khác'),
+    'step_other': ('Another command…', 'Lệnh khác…'),
     'line_place': ('%s appears at (%d, %d)', '%s xuất hiện ở (%d, %d)'),
     'line_walk': ('%s walks to (%d, %d)', '%s đi tới (%d, %d)'),
     'line_remove': ('%s leaves', '%s rời đi'),
@@ -345,6 +345,33 @@ WORDS = {
         'done.',
         'Có bước không chờ mà phía sau chưa có “Chờ mọi người làm xong”: cảnh '
         'có thể kết thúc, hoặc nhân vật bị gỡ đi, khi bước đó chưa xong.'),
+    'side_same': ('Same branch as the step above: done after it',
+                  'Cùng nhánh với bước ngay trên: làm sau bước đó'),
+    'branch_info': (
+        'Steps %d to %d are one branch: they are done one after another while '
+        'the steps below the branch go on.',
+        'Bước %d đến %d là một nhánh: làm lần lượt, cùng lúc với các bước bên '
+        'dưới nhánh.'),
+    'not_in_branch': (
+        'a jump, a label, a wait for branches, an end or a map load cannot be '
+        'part of a branch',
+        'lệnh nhảy, nhãn, chờ nhánh, kết thúc và nạp bản đồ không nằm trong '
+        'nhánh được'),
+    'all_fields': ('All fields…', 'Mọi ô…'),
+    'warn_ends': (
+        'Step %d ends the script: the battle after the scene never starts, '
+        'unless a jump goes past it.',
+        'Bước %d kết thúc kịch bản: trận sau cảnh sẽ không bắt đầu, trừ khi '
+        'có lệnh nhảy qua nó.'),
+    'warn_absent': (
+        'Step %d: no step above puts %s on the map; the game can hang there.',
+        'Bước %d: chưa bước nào phía trên đặt %s lên bản đồ; game có thể treo '
+        'ở đó.'),
+    'warn_stays': (
+        'Step %d: %s is not removed by itself before the battle; add a '
+        '“Remove” step, or it counts as a unit sent in.',
+        'Bước %d: %s không tự được gỡ trước trận; hãy thêm bước gỡ nhân vật, '
+        'nếu không sẽ tính là unit đã ra trận.'),
     'battle_map': ('the battle’s own', 'bản đồ của trận'),
     'speaker': ('Speaker', 'Người nói'), 'actor': ('Character', 'Nhân vật'),
     'other_actor': ('Towards', 'Về phía'),
