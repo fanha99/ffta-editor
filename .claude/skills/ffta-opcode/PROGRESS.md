@@ -6,8 +6,8 @@ What each opcode does: `docs/formats/scripts.md`; known gaps of the player:
 
 ## Not ported
 
-- `clip` 5, 10, 11 (3, 2 and 2 uses): timed, not drawn. 16 and 17 are in no
-  shipped script.
+- `clip` 10, 11 (2 uses each): timed, not drawn; routine and data read
+  (`docs/formats/scripts.md`). 16 and 17 are in no shipped script.
 - `clip` 47: `0x080DBB14` on each target. `clip` 38: the erase of a piece of
   layer 0 (black by then). `clip` 14, 15, 18: 4 px for job `0x51`. `clip` 22: the
   frame before its matrix is set. `vanish`: its sparks.

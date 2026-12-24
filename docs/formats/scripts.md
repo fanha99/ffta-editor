@@ -266,6 +266,37 @@ Poses and paths:
   (going, coming; the first from the swap, the second from the start). Song 144
   (`0x0839610C`). The ramp starts 14 (48) or 13 (49) frames after the
   instruction (seen on event 80: the loader and the copy take that long).
+- `clip` 5 (`0x0811B1C8`, effect 367; events 59, 192, 193): a light of the map
+  goes out. Read in the code: sound record `0x083A69E8` (one, song 486);
+  palette script `0x0894C758` over BG colours 81..95 (a mix of each colour with
+  `0x194E` over 20 frames, then to black over 90); when its task is gone, tile
+  `0x27F` of charblock 0 is filled with pixel 15, colour 159 is made black and
+  the entry `0x927F` (literal `0x0811B298`) goes into two rectangles of the
+  ground layer's buffer (`0x020091A0 + 0x2000`), records of 12 bytes at
+  `0x083A69F0` (u8 left, u8 top, s16 right, s16 bottom): x 21..25 y 34..37, x
+  26..27 y 33..35. No map of the screen is copied: the cells show once one is
+  made from the buffer again, as the camera moves (`0x08019E84`,
+  `0x0801E0DC`) or a window of the map is built (`clip 6`, `0x080D8384`). The
+  routine also copies BG colours 80..95 to byte `0x9E` of the effect system's
+  state + 12 when its flag `0x20` is set (not followed). Compared with mGBA:
+  the palette is the game's on every frame; the script starts 3 frames after
+  the instruction (measured); the filled cells show as above; after `clip 6`
+  the map's colours have no row 9, so they stay black.
+- `clip` 10 and 11 (`0x0811BB08`, effects 372 and 373; events 26, 197 and 41,
+  198; not drawn): a round window on a picture in which the unit of the record
+  comes down, then stands on the map. Read in the code, not compared: loader
+  entries `0x083A6B64` / `0x083A6B94` (4 each; colour records `0x083A6B24`,
+  tile blocks `0x0893926C` and `0x08937970` / `0x08938624`, layout
+  `0x083A6B54` / `0x083A6B5C` with maps `0x088F65D4` / `0x088F6620`); the map
+  point of the window (s16 x, y at `0x08149F94` + 4 each: 336,288 and 240,224),
+  the unit's way in it (dx s16 at `0x08149F9C`: 0, -16; dy at `0x08149FA0`: 44,
+  44). Picture on BG2 (`0x080D72C8`), unit at (x, y + 12) (`0x080D49FC`), an
+  object of model `0x088F1B34` at tile `0x3F7` (`0x080D4B64`), blend
+  `0x0894DD98`, palette script `0x0894C850`, wave record `0x083A6BC4`
+  (`0x080D979C`), sound record `0x083A6BD4` (song 487). The window's radius
+  goes 0 to 94 over 40 frames; 60 frames after its start the unit goes to
+  (x + dx, y + dy + 12) over 80; the radius closes over 40; then BG2 goes off,
+  the unit is shown on the map (`0x080DBEB4`) and blend `0x083A6BC8` runs.
 - `clip` 14, 15 and 18: `0x0811C2E8` (effects 376, 377, 380), a unit flies to
   its place. The unit is the second byte of its `0x083A8194` record (28, 29,
   32). Its picture is copied to BG3 (`0x080DB00C`), which scrolls so that the

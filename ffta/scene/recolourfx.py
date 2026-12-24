@@ -69,6 +69,9 @@ class Show:
         return None, []
 
     def act(self, stage, units, k):
+        # building the window sets the camera anew, so the screen's maps are
+        # made from the layers again (0x080D8384, 0x0801E0DC)
+        stage.filled_at = None
         if k >= self.end:
             stage.recoloured = self.clip == 6
 

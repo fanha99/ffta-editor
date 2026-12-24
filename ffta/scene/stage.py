@@ -430,6 +430,9 @@ class Stage:
         self.flat_sky = None            # frame from which it has one colour
         self.recoloured = False         # the map, by `clip 6`
         self.cleared = ()               # cells of its props, by `clip 1..4`
+        self.painted = {}               # colours of the map `clip 5` set
+        self.filled = ()                # its ground painted over, by `clip 5`
+        self.filled_at = None           # the camera then, until it moves
         self.portal = None              # (`clip` 12 or 13, frame it shows)
         self.swipe = None               # (`clip` 35..44, first step, camera x)
         self.black = 0                  # what it left on map and sky
@@ -505,6 +508,10 @@ class Stage:
             self._beaming()
         if self.show:
             self._showing()
+        if self.filled_at and tuple(self.camera) != self.filled_at:
+            # the screen's maps are made from the map's layers anew only as
+            # the camera moves (0x08019E84)
+            self.filled_at = None
         if self.flight:
             actor, begin = self.flight[:2]
             if self.frame >= begin + flyfx.of(self.data).length:
@@ -797,6 +804,7 @@ class Stage:
         self.flat_sky = None
         self.recoloured = False
         self.cleared = ()
+        self.painted, self.filled, self.filled_at = {}, (), None
         # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
         return self._job(script, 'setmap')
@@ -1752,6 +1760,21 @@ class Stage:
         self.show = self.frame, show, units
         self.sounds += [(self.frame + t, song) for t, song in show.sounds]
         self.clip_length = show.length
+
+    def map_palette(self):
+        """The map's 256 colours as the scene's effects left them."""
+        data = self.data.map_data(self.map)['palette']
+        colours = struct.unpack('<%dH' % (len(data) // 2), data)
+        # bit 15 is not shown, and a picture's colour is matched without it
+        colours = [c & 0x7FFF for c in colours + (0,) * 256][:256]
+        for i, colour in self.painted.items():
+            colours[i] = colour
+        return colours
+
+    def paint(self, colours):
+        """Set colours {number: BGR555} of the map until it is loaded
+        again."""
+        self.painted = {**self.painted, **colours}
 
     def _showing(self):
         begin, show, units = self.show

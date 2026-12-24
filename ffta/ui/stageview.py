@@ -76,16 +76,29 @@ class View:
         self.maps, self.poses, self.shadows = {}, {}, {}
         self.recoloured = {}            # map: its layers in a hole's colours
         self.cast = None, None, None    # `clip 47`: its frames, made once
+        self.painted = {}               # map: its layers as `clip 5` has them
 
     # ---- what to draw -------------------------------------------------------
-    def _data(self, number, cleared):
+    def _data(self, number, cleared, filled=()):
         """A map's data with the rectangles `cleared` of its props layer
-        (left, top, right, bottom in cells) empty."""
+        (left, top, right, bottom in cells) empty, and `filled` of its ground
+        (the same and an entry) set to the entry, whose tile is made solid:
+        every pixel 15, as `clip 5` does."""
         data = self.data.map_data(number)
-        if not cleared:
+        if not cleared and not filled:
             return data
         data = dict(data)
         cells = bytearray(data['layers'])
+        tiles = bytearray(data['tiles'])
+        for left, top, right, bottom, entry in filled:
+            at = 32 * ((entry & 0x3FF) - data['tile_base'])
+            tiles.extend(bytes(max(0, at + 32 - len(tiles))))
+            tiles[at:at + 32] = b'\xff' * 32
+            for y in range(top, bottom):
+                for x in range(left, right):
+                    struct.pack_into('<H', cells, (4096 + y * 64 + x) * 2,
+                                     entry)
+        data['tiles'] = bytes(tiles)
         for left, top, right, bottom in cleared:
             for y in range(top, min(bottom, 64)):
                 for x in range(left, min(right, 64)):
@@ -103,14 +116,45 @@ class View:
                 struct.unpack_from('<2048H', data['clip']))
         return self.maps[number, cleared]
 
-    def _recoloured(self, number, colours, cleared=()):
+    def _recoloured(self, number, colours, cleared=(), filled=(),
+                    own=False):
         """[Motion] of the ground and the props with every palette bank
-        `colours` (entries 1..15)."""
-        if (number, cleared) not in self.recoloured:
-            data = dict(self._data(number, cleared))
-            data['palette'] = struct.pack('<16H', 0, *colours) * 16
-            self.recoloured[number, cleared] = _layers(data)
-        return self.recoloured[number, cleared]
+        `colours` (entries 1..15).  `own`: the map itself after `clip 6`, not
+        the window's copy: a bank the map has no colours in stays black, which
+        shows in the cells `clip 5` filled."""
+        key = number, cleared, filled, own and bool(filled)
+        if key not in self.recoloured:
+            data = dict(self._data(*key[:3]))
+            banks = len(self.data.map_data(number)['palette']) // 32 \
+                if key[3] else 16
+            data['palette'] = struct.pack('<16H', 0, *colours) * banks \
+                + bytes(32 * (16 - banks))
+            self.recoloured[key] = _layers(data)
+        return self.recoloured[key]
+
+    def _painted(self, stage):
+        """The ground and the props with the colours and cells `clip 5` set:
+        drawn whole once, then the cells of the colour rows that changed."""
+        filled = () if stage.filled_at else stage.filled
+        key = stage.map, stage.cleared, filled
+        palette = struct.pack('<256H', *stage.map_palette())
+        if key not in self.painted:
+            self.painted[key] = _layers(dict(self._data(*key),
+                                             palette=palette))
+        colours = mapview._colours(palette)
+        for layer, motion in zip((1, 0), self.painted[key]):
+            drawn = motion.cells
+            rows = {i >> 4 for i, (a, b) in enumerate(zip(drawn.colours,
+                                                          colours)) if a != b}
+            if not rows:
+                continue
+            drawn.colours = colours
+            again = [k for k, e in enumerate(
+                drawn.entries[layer * 4096:(layer + 1) * 4096])
+                if e and e >> 12 in rows]
+            drawn.draw(motion.pixels, again, motion.shown)
+            motion.image = mapview._image(motion.pixels)
+        return self.painted[key]
 
     def look(self, stage, actor):
         """(sprite set, colours) of an actor, or None."""
@@ -763,11 +807,8 @@ class View:
         return screen
 
     def map_colours(self, stage, shade):
-        """The map's 256 colours, as `clip 45` left them."""
-        data = self.data.map_data(stage.map)['palette']
-        colours = list(struct.unpack('<%dH' % (len(data) // 2), data))
-        # bit 15 is not shown, and a picture's colour is matched without it
-        colours = [c & 0x7FFF for c in colours + [0] * 256][:256]
+        """The map's 256 colours, as `clip 45` and `clip 5` left them."""
+        colours = stage.map_palette()
         if stage.recoloured:
             colours = [0, *portalfx.of(self.data).colours] * 16
         if shade:
@@ -790,6 +831,8 @@ class View:
         if stage.map is None:
             return screen
         ground, props, sky, clip = self._map(stage.map, stage.cleared)
+        if stage.painted:
+            ground, props = self._painted(stage)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
         black = stage.curtain()         # `clip 35..44`
@@ -869,7 +912,8 @@ class View:
         usual = ground, props
         if stage.recoloured:
             ground, props = self._recoloured(
-                stage.map, portalfx.of(self.data).colours, stage.cleared)
+                stage.map, portalfx.of(self.data).colours, stage.cleared,
+                stage.filled, own=True)
         circle = self.circle(stage)     # `clip 24..28`
         if opened:
             rows, dots = opened
@@ -879,7 +923,8 @@ class View:
             painter = QPainter(image)
             backdrop(painter)
             view(painter, *(usual if stage.recoloured else self._recoloured(
-                stage.map, portalfx.of(self.data).colours, stage.cleared)))
+                stage.map, portalfx.of(self.data).colours, stage.cleared,
+                stage.filled)))
             painter.end()
             painter = QPainter(screen)
             for y, (left, right) in rows.items():
@@ -890,7 +935,7 @@ class View:
         elif circle:
             made, radius, inside = circle
             base, other = (ground, props), self._recoloured(
-                stage.map, made.colours, stage.cleared)
+                stage.map, made.colours, stage.cleared, stage.filled)
             if not inside:
                 base, other = other, base
             # while the circle grows, the map is over the units it greys
@@ -917,7 +962,7 @@ class View:
             waved = [waving(m, stage.frame - stage.map_since, shade,
                             cx, cy, lines)
                      for m in self._recoloured(stage.map, made.colours,
-                                                stage.cleared)]
+                                                stage.cleared, stage.filled)]
             inside = QImage(screen.size(), QImage.Format_ARGB32)
             painter.end()
             painter = QPainter(inside)
