@@ -4,7 +4,8 @@ Goal: ship a new campaign for Final Fantasy Tactics Advance (GBA), using the
 game's own maps, sprites, text and music, by building tools rather than
 hand-patching bytes.
 
-State of the project: @docs/status.md
+State of the project and the to-do list: `docs/status.md` (read it when choosing
+or closing work; an agent with a brief does not need it).
 
 ## Read only what the task needs
 

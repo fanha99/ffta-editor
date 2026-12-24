@@ -26,10 +26,21 @@ agents write the code. Answer the user in Vietnamese.
   game, the agent only investigates and reports. The user chooses the approach
   before anyone builds it.
 
-## 2. How many agents
+## 2. How many agents, and their cost
 
-`~/.claude/usage.json`, `five_hour.used_percentage`, before starting or resuming
-any: up to 80% 3-4 agents, over 80% at most 2, over 90% none.
+`~/.claude/usage.json`, before starting or resuming any. `five_hour`: up to 80% 2
+agents, over 80% 1, over 90% none.
+
+Most of the cost is an agent reading its own context again at every call
+(measured 2026-12-25: 65%, at 175-240k tokens a call). So:
+
+- One small part an agent: one screen, one clip, one spell routine. The next part
+  goes to a new agent, not to the same one.
+- Resume an agent only within 5 minutes of its last call or for a small fix: later
+  its whole context is written to the cache again. Do not stop one halfway; let
+  it finish the item, commit and report.
+- Agents compact by `autoCompactWindow` in `~/.claude/settings.json`, which is set
+  per model id: when Sonnet's id changes, add the new one.
 
 ## 3. A worktree each
 
@@ -43,40 +54,18 @@ not in a worktree; the brief gives their paths.
 
 ## 4. The brief
 
-General-purpose agent, all agents started in one message. Model by difficulty, to
-save tokens: `sonnet` unless there is a reason; a stronger one only for a part
-where Sonnet has already failed or got stuck, and say so to the user. Resume an
-agent that knows the routine (SendMessage) instead of starting one that must read
-it again, unless its context is nearly full. An agent starts knowing nothing, so
-the brief holds:
+Agent type `ffta-coder` (`.claude/agents/ffta-coder.md`): Sonnet, few tools, and
+the standing rules, environment, libraries and report format already in it. Do not
+repeat those. A stronger model only for a part where Sonnet has already failed,
+and say so to the user. The brief is short and holds:
 
-- the worktree path and branch, and to never edit `E:/FFTA-MOD` itself;
-- what to read first: `CLAUDE.md`, the topic docs, the skill that covers the
-  work (`ffta-opcode`, `ffta-spell`, `ffta-worldmap`, `ffta-clan`);
-- the goal, what must stay as it is, and which files other agents own;
-- for the editor: strings in English and Vietnamese, inputs from
-  `ffta/ui/inputs.py` (they ignore the mouse wheel), reuse of existing forms;
-- files and pictures only through the project's libraries, no reader, parser,
-  decoder or writer of its own: `ffta/core/files.py` (workspace and assets
-  files), `ffta/playdata.py` and the `playfiles.py` of spells and sound,
-  `ffta/scene/effectfiles.py` and `numbers.py` (scene effects), `ffta/pic/`
-  (PNG, colours, tiles, pieces, drawing). What a library lacks is added there or
-  reported. The report lists which calls read and write the new data;
-- the environment:
-  `FFTA_ROM="E:/FFTA-MOD/rom/Final Fantasy Tactics Advance (USA).gba"`,
-  `FFTA_MGBA_CORE="E:/FFTA-MOD/thirdparty/mGBA/libretro/mgba_libretro.dll"`,
-  `QT_QPA_PLATFORM=offscreen`, `PYTHONUTF8=1`;
-- one quick check of its own part, not the suites; a new check must be able to
-  fail (compare with a run without the change);
-- keep CRLF; temporary files under the worktree's `build/`, its own removed at
-  the end; the ROM is never written, nothing taken from it is committed;
-- `E:/FFTA-MOD/vendor/fftadecomp` has no licence: facts only, no copied code;
-- a denied command is reported, not worked around;
-- it updates its topic docs, not `docs/status.md` or `docs/rom-map.md`;
-- commit on its branch, no push, no merge; `Co-Authored-By` is the only trailer,
-  never a `Claude-Session` line;
-- the report: changes by file, the test command and its result, what is not
-  verified, and every new fact about the ROM (address, extent, link, count).
+- the worktree path and branch;
+- the goal, what must stay as it is, and where to stop;
+- the files it owns, and which files other agents own;
+- what to read, found by you with grep: file and line range or section, the ROM
+  addresses already known, one finished part to copy the pattern from. Not "read
+  the docs"; name the sections of the skill that apply (`ffta-opcode`,
+  `ffta-spell`, `ffta-worldmap`, `ffta-clan`), as a file path.
 
 ## 5. While they run
 
