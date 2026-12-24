@@ -119,6 +119,9 @@ Each index gives **two adjacent BG entries**: if table entry `v` has bit 15 set,
 With bit31 clear there is no table:
 `{ u16 offset; u16 byte_count; byte_count/4 x u32 }`.
 
+**Entry 0** of a layer shows nothing, also in maps 63 and 67, whose own tile 0
+is not blank (63 seen in mGBA); no layer names tile 0 otherwise.
+
 **Tile base:** type `0x22` tile resources (80 maps) load at a non-zero VRAM
 offset. Subtract `dest / 32` from each tile index, where `dest` is the low 16
 bits of the outer size. Type `0x20` maps (82) have base 0.

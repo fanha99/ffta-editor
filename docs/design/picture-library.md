@@ -62,7 +62,7 @@ that shows it). `places` serves writing back: it replaces the same walk in
 | screen banks | several blocks in one VRAM | OAM list, bare list or tilemap | `banks_*.json` |
 | tile sheets (`panel_b`) | one block | the sheet's own layout | replaced by banks as they are found |
 | item, UI icons | A7, 4bpp | one 16x16 piece | palette row table |
-| field map | LZSS, 4bpp, animated tiles | tilemap, two layers | clipping, animation copies |
+| field map | LZSS, 4bpp, animated tiles | tilemap, two layers; entry 0 is blank | clipping, animation copies |
 | world map | several | OAM lists, tilemaps | screen composition, blend |
 | font, dialogue box | raw, A7 | made by code | layout |
 | spells, scene effects | raw, LZ77 | made by code | **only the tile decoder is shared**; `spellfast.py` and `ppu.py` keep the screen's blends and affine layers |
