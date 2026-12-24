@@ -68,7 +68,7 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 - Code moved or merged with no intended change: compare its output before and
   after instead of writing new tests. For pictures: `python tests/golden.py save`
   on the old code, `check` on the new (under a minute; units, portraits, maps,
-  PNGs, frames of 12 scenes). Only the coordinator saves. An intended change of output is a commit
+  PNGs, frames of 16 scenes). Only the coordinator saves. An intended change of output is a commit
   of its own.
 - A failing check is not edited to pass: the agent reports it, the coordinator
   decides whether the code or the check is wrong.

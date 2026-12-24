@@ -25,6 +25,7 @@ import struct
 import sys
 from array import array
 
+import numpy as np
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from ffta.gfx import sprites
@@ -44,7 +45,7 @@ from ffta.scene import usefx
 from ffta.gfx.spells import scene as unit_effects
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import stage as scene
-from ffta.ui import mapview, stageclip, stagebox, stagefx
+from ffta.ui import mapview, qpic, stageclip, stagebox, stagefx
 
 WIDTH, HEIGHT = 240, 160
 SIZE = mapview.SIZE             # the map picture, which wraps
@@ -253,10 +254,8 @@ class View:
                     y = -y - h
                 x, y = x + dx, y + dy
                 if cell is None:
-                    pixels = array('I', (colours[v] for row in rows
-                                         for v in row))
-                    image = QImage(pixels.tobytes(), w, h,
-                                   QImage.Format_ARGB32).copy()
+                    image = qpic.image(np.frombuffer(b''.join(map(
+                        bytes, rows)), np.uint8).reshape(h, w), colours)
                     if flip_x or flip_y:
                         image = image.mirrored(flip_x, flip_y)
                 else:           # the cell has the flips and the offset
@@ -296,11 +295,10 @@ class View:
             image = None
             if frame['cell']:
                 column, line = frame['cell']
-                pixels = array('I', (
-                    table[v] for r in rows[line * height:(line + 1) * height]
-                    for v in r[column * width:(column + 1) * width]))
-                image = QImage(pixels.tobytes(), width, height,
-                               QImage.Format_ARGB32).copy()
+                image = qpic.image(np.frombuffer(b''.join(
+                    bytes(r[column * width:(column + 1) * width]) for r in
+                    rows[line * height:(line + 1) * height]),
+                    np.uint8).reshape(height, width), table)
             cells.append(image)
         return cells, meta['anchor']
 
@@ -394,15 +392,16 @@ class View:
                                    stage.frame - stage.seal[0])
         if not level:
             return image
-        out = image.convertToFormat(QImage.Format_ARGB32)
-        data = bytearray(bytes(out.constBits()))     # blue, green, red, alpha
-        for i in range(0, len(data), 4):
-            r, g, b = greyfx.greyed((data[i + 2] >> 3, data[i + 1] >> 3,
-                                     data[i] >> 3), level,
-                                    stage.n.grey_fade)
-            data[i:i + 3] = b << 3, g << 3, r << 3
-        return QImage(bytes(data), out.width(), out.height(), out.width() * 4,
-                      QImage.Format_ARGB32).copy()
+
+        def change(data):                       # blue, green, red, alpha
+            for i in range(0, len(data), 4):
+                r, g, b = greyfx.greyed((data[i + 2] >> 3, data[i + 1] >> 3,
+                                         data[i] >> 3), level,
+                                        stage.n.grey_fade)
+                data[i:i + 3] = b << 3, g << 3, r << 3
+            return data
+
+        return qpic.recoloured(image, change)
 
     def hole(self, stage):
         """(Portal, frames since it shows) on this frame, or None
@@ -1006,8 +1005,7 @@ class Blended:
 
     def paint(self, painter, left, top):
         def black(opacity):             # the object's shape, that solid
-            out = faint(self.image, 1)
-            out = out.copy()
+            out = self.image.convertToFormat(QImage.Format_ARGB32)
             over = QPainter(out)
             over.setCompositionMode(QPainter.CompositionMode_SourceIn)
             over.fillRect(out.rect(), QColor(0, 0, 0, opacity))
@@ -1015,7 +1013,7 @@ class Blended:
             return out
 
         painter.drawImage(left, top, black(255 * (16 - self.evb) // 16))
-        light = self.image.copy()
+        light = self.image.convertToFormat(QImage.Format_ARGB32)
         over = QPainter(light)
         over.drawImage(0, 0, black(255 * (16 - self.eva) // 16))
         over.end()

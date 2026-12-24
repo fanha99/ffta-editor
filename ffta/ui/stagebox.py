@@ -13,7 +13,7 @@ func_08011D9C and func_080120F0.
 Not drawn: letters appearing one by one, the box opening, the arrow bobbing,
 `@g` icons.
 """
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QImage, QPainter
 
 from ffta.gfx import portraits
 from ffta.scene import boxtext
@@ -147,11 +147,28 @@ def _portrait(screen, data, face, window_y, right):
                      QColor(*colours[v]).rgba())
 
 
+_kept = [None, None, None]      # data, what the box depends on, its picture
+
+
 def paint(screen, stage):
     """Paint the box of `stage.message`, if it has one, on `screen` (240x160,
-    a 32-bit QImage)."""
+    a 32-bit QImage).  It is drawn once and kept while it stays the same."""
     if not stage.message or stage.event is None:
         return screen
+    key = (stage.message, stage.event, stage.page, corner_of(stage),
+           face_of(stage))
+    if _kept[0] is not stage.data or _kept[1] != key:
+        box = QImage(240, 160, QImage.Format_ARGB32)
+        box.fill(0)
+        _kept[:] = stage.data, key, _drawn(box, stage)
+    painter = QPainter(screen)
+    painter.drawImage(0, 0, _kept[2])
+    painter.end()
+    return screen
+
+
+def _drawn(screen, stage):
+    """The box of `stage.message` drawn on `screen`."""
     data = stage.data
     kind = boxtext.source(data, stage.message, stage.event)[3]
     pages = boxtext.pages(data, stage.message, stage.event)

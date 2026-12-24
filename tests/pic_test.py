@@ -7,6 +7,7 @@ every picture must have the same colour numbers in both.
 import ast
 import glob
 import os
+import random
 import struct
 import subprocess
 import sys
@@ -16,11 +17,12 @@ import testlib as t
 import numpy as np
 
 from ffta.field import mapdata, render_maps
-from ffta.gfx import banks, portraits, screens_export, sheets
+from ffta.gfx import bankimport, banks, portraits, screens_export
+from ffta.gfx import sheetimport, sheets
 from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import rgb as old_rgb
-from ffta.pic import draw, gba
-from ffta.pic.model import Frame
+from ffta.pic import cut, draw, gba
+from ffta.pic.model import Frame, Tiles
 
 wrong_source = []
 drawn_count = [0]
@@ -276,6 +278,342 @@ def clipping():
             and draw.compose(pixels, []).numbers.shape == (0, 0))
 
 
+# ------------------------------------------------------------- cut.py
+
+def bank_cut(rom, store, entry):
+    """(Places, compose's arguments) of a bank's sheet, the pictures placed
+    as banks.layout places them and tile pixels named as bankimport does."""
+    data = banks.vram(store, entry)
+    made = banks.layout(rom, data, entry)
+    if made is None:
+        return None
+    backing = {}                    # VRAM byte -> (resource, offset)
+    for tiles in entry['tiles']:
+        r = store.get(int(tiles['source'], 16), tiles['codec'],
+                      tiles['length'] if tiles['codec'] == 'raw' else None)
+        at = int(tiles['vram'], 16) - banks.vram_base(entry)
+        for k in range(min(tiles['length'], len(r.data))):
+            backing[at + k] = r, k
+    pieces = []
+    for n in reversed(made['shown']):           # the later cell is on top
+        column, row = made['cells'][n]
+        if 'maps' in entry:
+            m = entry['maps'][n]
+            words = struct.unpack_from('<%dH' % (m['width'] * m['height']),
+                                       rom, int(m['source'], 16) - banks.B)
+            found = gba.map_pieces(words, m['width'], m.get('add', 0))
+        else:
+            found = gba.piece_list(rom, banks.lists(rom, entry)[n])
+        pieces += [p._replace(
+            tile=p.tile + entry.get('tile_add', 0),
+            x=p.x + column * made['width'] - made['left'],
+            y=p.y + row * made['height'] - made['top']) for p in found]
+    bpp = pieces[0].bpp
+    size = 8 * bpp
+
+    def key(i):
+        at = i // 64 * size
+        if at not in backing:
+            return None
+        r, off = backing[at]
+        if off + size > len(r.data):
+            return None
+        return bankimport.pixel(r, off, bpp, i % 8, i % 64 // 8)
+
+    tiles = Tiles(gba.tiles(data, bpp), bpp, entry['name'])
+    box = 0, 0, made['across'] * made['width'], made['rows'] * made['height']
+    return cut.places(tiles, pieces, box, key), (tiles, pieces, box, key)
+
+
+def recomposed(how, edits):
+    """The picture of compose's arguments `how` with `edits` in the tiles."""
+    tiles, pieces, box, key = how
+    flat = tiles.pixels.reshape(-1).copy()
+    for i in range(flat.size):
+        name = key(i)
+        if name in edits:
+            flat[i] = edits[name]
+    return draw.compose(flat.reshape(-1, 8, 8), pieces, box).numbers
+
+
+class Editor:
+    """Seeded random edits, legal and not, of [(name, Places, numbers)]."""
+
+    def __init__(self, pictures, seed, rows=True):
+        self.pictures, self.dice = pictures, random.Random(seed)
+        self.rows = rows            # whether the sheet has palette rows
+        self.dots, several = [], {}
+        for n, (_, found, _) in enumerate(pictures):
+            for at, under in found.under.items():
+                self.dots.append((n, at))
+                for key, _ in under:
+                    several.setdefault(key, []).append((n, at))
+        self.shared = [v for v in several.values() if len(v) > 1]
+        self.stacked = [(n, at) for n, at in self.dots
+                        if len(pictures[n][1].under[at]) > 1]
+        # (a dot that shows, another dot of an empty piece lying over it)
+        self.covered = []
+        for n, at in self.stacked:
+            found = pictures[n][1]
+            under = found.under[at]
+            shows = [k for k, (key, _) in enumerate(under)
+                     if found.values[key]]
+            if shows:
+                self.covered += [((n, at), other)
+                                 for key, _ in under[shows[-1] + 1:]
+                                 for other in several[key]
+                                 if other != (n, at)][:1]
+
+    def value(self, n, at):
+        """A number of the row of a piece at the dot."""
+        found = self.pictures[n][1]
+        row = self.dice.choice(found.under[at])[1]
+        old = int(self.pictures[n][2][at[1], at[0]])
+        if old and self.dice.random() < 0.8:
+            row = old >> 4
+        if found.bpp == 8:
+            return self.dice.randrange(1, 64)
+        return 16 * row + self.dice.randrange(1, 16)
+
+    def trial(self):
+        dice = self.dice
+        new = [old.copy() for _, _, old in self.pictures]
+
+        def put(n, at, v):
+            new[n][at[1], at[0]] = v
+
+        for _ in range(dice.choice((1, 1, 2, 3, 6))):
+            what = dice.choice(('draw', 'draw', 'clear', 'shared', 'stacked',
+                                'row', 'outside', 'under'))
+            if what == 'under' and self.covered:
+                below, over = dice.choice(self.covered)
+                put(*below, self.value(*below))
+                put(*over, self.value(*over))
+                continue
+            if what == 'shared' and self.shared:
+                two = dice.sample(dice.choice(self.shared), 2)
+                v = self.value(*two[0])
+                for n, at in two:
+                    put(n, at, v if dice.random() < 0.6
+                        else self.value(n, at))
+                continue
+            n, at = dice.choice(self.stacked if what == 'stacked'
+                                and self.stacked else self.dots)
+            if what == 'clear':
+                put(n, at, 0)
+            elif what == 'row' and self.rows \
+                    and self.pictures[n][1].bpp == 4:
+                put(n, at, 16 * dice.randrange(16) + dice.randrange(1, 16))
+            elif what == 'outside':
+                high, wide = new[n].shape
+                for _ in range(50):
+                    at = dice.randrange(wide), dice.randrange(high)
+                    if at not in self.pictures[n][1].under:
+                        put(n, at, 1)
+                        break
+            else:
+                put(n, at, self.value(n, at))
+        return new
+
+
+REFUSALS = ('no piece covers', 'two ways: ', 'palette bank',
+            'overlapping pieces')
+
+
+def outcome(call):
+    try:
+        return call(), None
+    except ValueError as e:
+        return None, str(e)
+
+
+def tally(found, edits, why):
+    name = 'stored' if why is None else next(
+        r for r in reversed(REFUSALS) if r in why)
+    found[name] = found.get(name, 0) + 1
+
+
+def bank_edits(rom, store):
+    """cut.changes against bankimport.plan."""
+    shown, built = [], {}
+    unlike = []
+    for entry in banks.known():
+        picture = bankimport.picture(rom, store, entry)
+        if picture is None:
+            continue
+        found, how = bank_cut(rom, store, entry)
+        shown.append(picture)
+        built[picture.name] = entry, found, how
+        if found.under != picture.places:
+            unlike.append(entry['name'])
+    t.check('places() of %d bank sheets is bankimport\'s' % len(shown),
+            not unlike, str(unlike[:5]))
+
+    def sources(name):
+        return {x['source'] for x in built[name][0]['tiles']}
+
+    def marks(name):
+        _, found, (_, pieces, _, _) = built[name]
+        return (sum(len(u) > 1 for u in found.under.values()),
+                any(p.hflip or p.vflip for p in pieces), found.bpp)
+
+    names = sorted(built, key=lambda n: (-marks(n)[0], n))
+    deep = [n for n in names if marks(n)[2] == 8]
+    over = [n for n in names if marks(n)[1]][:3]
+    pairs = [[a, b] for i, a in enumerate(names) for b in names[i + 1:]
+             if sources(a) & sources(b)]
+    pairs = sorted(pairs, key=lambda g: (sum(len(built[n][1].under)
+                                             for n in g), g))[:3]
+    groups = [deep[:2], *([n] for n in over), *pairs]
+
+    keep = bankimport.pictures, bankimport._read
+    bad, seen, redrawn = [], {}, []
+    for number, group in enumerate(groups):
+        chosen = [p for p in shown if p.name in group]
+        root = t.work('pic', str(number), 'x')[:-1]
+        rows, pictures = {}, []
+        for p in chosen:
+            path = os.path.join(root, *(p.name + '.png').split('/'))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            open(path, 'wb').close()
+            was = p.render()
+            p.render = lambda was=was: was
+            pictures.append((p.name, built[p.name][1], np.array(
+                [list(r) for r in was], np.uint8)))
+        bankimport.pictures = lambda rom, store, chosen=chosen: chosen
+        bankimport._read = lambda path, p: rows[p.name]
+        editor = Editor(pictures, number)
+        for trial in range(40):
+            new = editor.trial()
+            rows.update((n, a.tolist()) for (n, _, _), a in zip(pictures, new))
+            loose, already = {}, {}
+            if trial % 4 == 3:      # a tile sheet changes a pixel as well
+                (r, at, high), _ = editor.dice.choice(
+                    list(pictures[0][1].under.values()))[-1]
+                bpp = pictures[0][1].bpp
+                off = at // (8 * bpp) * 8 * bpp
+                cells = [[bankimport.value(bankimport.pixel(r, off, bpp, i, j))
+                          for i in range(8)] for j in range(8)]
+                j = (at - off) // bpp
+                i = at - off - j * bpp if bpp == 8 \
+                    else (at - off - j * 4) * 2 + high
+                cells[j][i] = (cells[j][i] + 1) % 16
+                loose = {(r, off, bpp): (cells, 'a tile sheet')}
+                already = {(r, at, high): (cells[j][i], 'a tile sheet')}
+            theirs, why = outcome(lambda: bankimport.plan(rom, store, root,
+                                                          loose)[0])
+            mine, mine_why = outcome(lambda: cut.changes(
+                [(*p, a) for p, a in zip(pictures, new)], already))
+            # plan returns nothing when no sheet differs, loose or not
+            if theirs == {} and all((old == a).all() for (_, _, old), a
+                                    in zip(pictures, new)):
+                mine = {}
+            tally(seen, theirs, why)
+            if (mine, mine_why) != (theirs, why):
+                bad.append((group, trial, why, mine_why))
+            elif mine_why is None:
+                for (name, _, old), a in zip(pictures, new):
+                    got = recomposed(built[name][2], mine)
+                    if not (got == a)[old != a].all():
+                        redrawn.append((name, trial))
+    bankimport.pictures, bankimport._read = keep
+    t.check('changes() of %d bank groups as bankimport.plan: %s'
+            % (len(groups), ', '.join('%d %s' % (seen[k], k) for k in seen)),
+            not bad and deep and pairs and len(seen) == len(REFUSALS) + 1,
+            '%d differ: %s' % (len(bad), bad[:3]))
+    t.check('the changed tiles of the banks draw the new numbers',
+            not redrawn, str(redrawn[:5]))
+
+
+def sprite_edits(rom):
+    """cut.changes against sheetimport.plan."""
+    b = sp.bases(rom)
+    keep = sheetimport._read, sheetimport._side_effects
+    bad, seen, redrawn, unlike = [], {}, [], []
+    stacked = dots = 0
+    dice = random.Random(5)
+    numbers = range(0, len(sp.sprite_sets(rom, b)), 12)
+    for number in numbers:
+        actions = sheets.actions(rom, b, number)
+        every = [(row, column, record)
+                 for row, (_, frames) in enumerate(actions)
+                 for column, record in enumerate(r for _, r in frames if r)]
+        if not every:
+            continue
+        chosen = sorted(dice.sample(every, min(4, len(every))))
+        frames = []
+        for row, column, record in chosen:
+            to, oa = struct.unpack_from('<2I', rom, record - sp.BASE)
+            dx, dy = struct.unpack_from('<2h', rom, record - sp.BASE + 0x0C)
+            frames.append(draw.placed(Frame(
+                gba.piece_list(rom, b['oam'] + oa - sp.BASE), 0, dx, dy,
+                rom[record - sp.BASE + 0x11] != 0,
+                rom[record - sp.BASE + 0x12] != 0)))
+        left, top, width, height = draw.bounds(
+            [p for pieces in frames for p in pieces])
+        box = left - 1, top - 1, width + 2, height + 2
+        pictures, how = [], []
+        for (row, column, record), pieces in zip(chosen, frames):
+            at = b['tiles'] - sp.BASE + struct.unpack_from(
+                '<I', rom, record - sp.BASE)[0]
+            end = max(p.tile + p.w * p.h // 64 for p in pieces)
+            tiles = Tiles(gba.tiles(rom[at:at + 32 * end], 4), 4, at)
+
+            def key(i, at=at):
+                return at + i // 2, i & 1
+
+            found = cut.places(tiles, pieces, box, key)
+            theirs = {(x - box[0], y - box[1]): under for (x, y), under
+                      in sheetimport.layers(rom, b, record).items()}
+            dots += len(theirs)
+            stacked += sum(len(u) > 1 for u in theirs.values())
+            if {at_: [k for k, _ in u]
+                    for at_, u in found.under.items()} \
+                    != {at_: u[::-1] for at_, u in theirs.items()}:
+                unlike.append((number, row, column))
+            old = draw.compose(tiles.pixels, pieces, box).numbers
+            pictures.append(('set: row %d, column %d' % (row, column), found,
+                             old))
+            how.append((tiles, pieces, box, key))
+        cells = {}
+        meta = {'set': number, 'anchor': [-box[0], -box[1]],
+                'rows': [{'action': a} for a, _ in actions]}
+        sheetimport._read = lambda rom, b, folder: (meta, cells, None)
+        sheetimport._side_effects = lambda *a: {}
+        editor = Editor(pictures, number, rows=False)
+        for trial in range(12):
+            new = editor.trial()
+            for (row, column, record), a in zip(chosen, new):
+                ys, xs = np.nonzero(a)
+                cells[column, row] = record, dict(zip(
+                    zip((xs + box[0]).tolist(), (ys + box[1]).tolist()),
+                    a[ys, xs].tolist()))
+            theirs, why = outcome(
+                lambda: sheetimport.plan(rom, ['set'])[0])
+            if why:
+                why = why.replace('object of the frame', 'piece') \
+                    .replace('overlapping objects', 'overlapping pieces')
+            mine, mine_why = outcome(lambda: cut.changes(
+                [(*p, a) for p, a in zip(pictures, new)]))
+            tally(seen, theirs, why)
+            if (mine, mine_why) != (theirs, why):
+                bad.append((number, trial, why, mine_why))
+            elif mine_why is None:
+                for h, (_, _, old), a in zip(how, pictures, new):
+                    if not (recomposed(h, mine) == a)[old != a].all():
+                        redrawn.append((number, trial))
+    sheetimport._read, sheetimport._side_effects = keep
+    t.check('places() of sprite frames is sheetimport\'s tile pixels (%d of '
+            '%d dots have two objects, where its order is the reverse)'
+            % (stacked, dots), not unlike, str(unlike[:5]))
+    t.check('changes() of %d sprite sets as sheetimport.plan: %s'
+            % (len(numbers), ', '.join('%d %s' % (seen[k], k) for k in seen)),
+            not bad and 'stored' in seen and 'two ways: ' in seen,
+            '%d differ: %s' % (len(bad), bad[:3]))
+    t.check('the changed tiles of the sprites draw the new numbers',
+            not redrawn, str(redrawn[:5]))
+
+
 def main():
     rom = t.rom()
     store = screens_export.Store(rom)
@@ -288,6 +626,8 @@ def main():
     screen_maps(rom, store)
     field_maps(rom)
     bits(rom)
+    bank_edits(rom, screens_export.Store(rom))
+    sprite_edits(rom)
     t.check('source read back through the tiles gives numbers, in %d drawings'
             % drawn_count[0], not wrong_source, str(wrong_source[:5]))
     t.finish()

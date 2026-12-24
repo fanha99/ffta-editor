@@ -63,8 +63,10 @@ class Set:
 
 def composed(pieces):
     """{(x, y): ARGB} of the renderer's pieces."""
+    from PySide6.QtGui import QImage
     out = {}
     for image, left, top in pieces:
+        image = image.convertToFormat(QImage.Format_ARGB32)
         data = array('I', bytes(image.constBits()))
         width = image.width()
         for i, v in enumerate(data):

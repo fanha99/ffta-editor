@@ -44,7 +44,7 @@ a `Set` of one frame whose pieces are 8x8. `source` says which tile pixel
 |---|---|
 | `gba.py` | `tiles(data, bpp)`, `untiles(pixels, bpp)`; `piece(a0, a1, a2)`, `attributes(piece)`, `piece_list(data, at)`; `map_pieces(entries, width, add)`; `rgb(word)`, `word(rgb)`; the one shape table |
 | `draw.py` | `compose(tiles, pieces) -> Drawn`; `text_map(tiles, entries, width)` (whole maps, faster); `placed(frame)`: its flips and offset applied to its pieces |
-| `cut.py` | `places(tiles, pieces)`: every tile pixel under each dot, not only the top one; `changes(places, old, new)`: {tile pixel: number}, or `ValueError` for a dot no piece covers, a number of another row, one tile pixel changed two ways |
+| `cut.py` | `places(tiles, pieces)`: every tile pixel under each dot, not only the top one; `changes(pictures)`: {tile pixel: number}, or `ValueError` for a dot no piece covers, a number of another row, one tile pixel changed two ways |
 | `colour.py` | `scaled`, `between`, `blend(top, under, eva, evb)` on words and arrays |
 | `png.py` | `read_indexed`, `write_indexed` (from `screens_gba.py`, which keeps the names) |
 | `ui/qpic.py` | `image(numbers, words)` |
@@ -93,12 +93,22 @@ in the scene player.
 
 ## Work
 
-| # | task | done when |
+| # | task | state |
 |---|---|---|
-| 1 | `gba.py`, `model.py`, `draw.py`, `png.py`, a `pic` suite | the same as the present code on every bank, sprite frame, portrait and map |
-| 2 | `cut.py` | the same changes and refusals as `bankimport.py` and `sheetimport.py` on their tests' edits |
-| 3 | `colour.py`, `ui/qpic.py`; `tinted`, `shaded`, `_blend` of the scene player use them | `golden.py`: 0 differ; frames of scene 28 over 16.7 ms counted again |
+| 1 | `gba.py`, `model.py`, `draw.py`, `png.py` | **done**: equal to the present code on every bank picture, sprite frame, portrait, tilemapped screen and map (`tests/test.py pic`) |
+| 2 | `cut.py` | **done**: same changes and refusals as `bankimport.plan` and `sheetimport.plan` on random edits; neither uses it yet |
+| 3 | `colour.py`, `ui/qpic.py` in the scene player: units as `Indexed8`, tint, stone, grey, shade by colour table; banner, card by array; the dialogue box drawn once a page | **done**: no pixel differs; scene 28 has no frame over 16.7 ms where 9% were |
 | 4 | the stone tint by palette index, as the game does | compared with mGBA in scene 95; own commit, the picture changes |
 | 5 | one RGB conversion | an edited workspace of export 28 builds the same bytes; own commit |
 
 Then the viewer, then the kinds one by one ([to do](../status.md#to-do)).
+
+When the write-back moves to `cut.py`:
+
+- `sheetimport.py` takes the last object as the front one, the game the first.
+  No shipped frame stacks two objects.
+- `bankimport.py` can give a drawn dot to a clear piece that reaches in from the
+  next cell of the sheet; `places` with a `box` a cell avoids it.
+
+Still pixel by pixel in the scene player: `composed`, `gleam`, `flight`,
+`white_copy`, `risen` in `stageview.py`.

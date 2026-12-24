@@ -10,7 +10,7 @@ until the other one, or the next `setmap`.
 Each 5-bit channel goes between c and c >> 1 by the game's integer ramp over
 20 frames, the first step 3 frames after the instruction.
 """
-from PySide6.QtGui import QImage
+from ffta.ui import qpic
 
 DARKEN, RESTORE = 45, 46
 
@@ -50,12 +50,15 @@ def shade(stage):
 
 
 def shaded(image, table):
-    """`image` (32 bits a pixel) through `table`, its alpha kept."""
+    """`image` (Indexed8 or 32 bits a pixel) through `table`, its alpha
+    kept."""
     if table is None:
         return image
-    data = bytearray(bytes(image.constBits()))
-    alpha = data[3::4]
-    data = data.translate(table)
-    data[3::4] = alpha
-    return QImage(bytes(data), image.width(), image.height(),
-                  image.format()).copy()
+
+    def change(data):
+        alpha = data[3::4]
+        data = data.translate(table)
+        data[3::4] = alpha
+        return data
+
+    return qpic.recoloured(image, change)

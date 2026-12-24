@@ -13,11 +13,13 @@ Both read what the scene has run (`stage.seen`) and `stage.frame`.
 """
 import functools
 import random
-from array import array
 
-from PySide6.QtGui import QImage
+import numpy as np
 
+from ffta.pic import gba
+from ffta.pic.colour import between, blend, scaled
 from ffta.scene import boxtext, cards
+from ffta.ui import qpic, stageclip
 
 # ---- the banner's data --------------------------------------------------------
 FIRST = 0xE0                    # the tile number the banner's tiles start at
@@ -73,21 +75,22 @@ def _cells(kind):
 
 
 def _draw(pixels, column, row, data, palette, hflip=False, vflip=False):
-    """One 4bpp tile into a 240x160 list of pixels."""
-    for y in range(8):
-        for x in range(8):
-            v = data[y * 4 + x // 2] >> 4 * (x & 1) & 15
-            if v:
-                px = column * 8 + (7 - x if hflip else x)
-                py = row * 8 + (7 - y if vflip else y)
-                pixels[py * 240 + px] = 0xFF000000 | palette[v]
+    """One 4bpp tile into a 160x240 array of ARGB."""
+    tile = gba.tiles(data, 4)[0]
+    if hflip:
+        tile = tile[:, ::-1]
+    if vflip:
+        tile = tile[::-1]
+    at = pixels[row * 8:row * 8 + 8, column * 8:column * 8 + 8]
+    colours = 0xFF000000 | np.array(palette[:16], np.uint32)
+    at[tile != 0] = colours[tile[tile != 0]]
 
 
 @functools.lru_cache(maxsize=8)
 def _window(data, kind):
     tiles = data.tiles('banner')
     palette = _colours(data, 'banner%d' % kind)
-    pixels = array('I', [0]) * (240 * 160)
+    pixels = np.zeros((160, 240), np.uint32)
     for column, row, tile, hflip, vflip in _cells(kind):
         _draw(pixels, column, row, tiles[tile * 32:tile * 32 + 32], palette,
               hflip, vflip)
@@ -102,9 +105,9 @@ def _name_data(stage, kind):
 
 
 def _name(stage, kind):
-    """The icon and the name, a 240x160 list of pixels."""
+    """The icon and the name, a 160x240 array of ARGB."""
     data = stage.data
-    pixels = array('I', [0]) * (240 * 160)
+    pixels = np.zeros((160, 240), np.uint32)
     icon = data.tiles('icon%d' % ICON[kind])
     colours = _colours(data, 'icon')
     for n in range(4):
@@ -116,8 +119,7 @@ def _name(stage, kind):
         for y, values in enumerate(data.glyph(glyph)):
             for dx, v in enumerate(values):
                 if v and 88 + x + dx < 240:
-                    pixels[(80 + y) * 240 + 88 + x + dx] = 0xFF000000 \
-                        | colours[v]
+                    pixels[80 + y, 88 + x + dx] = 0xFF000000 | colours[v]
     return pixels
 
 
@@ -137,22 +139,24 @@ def _shape(k, n):
     return out
 
 
+def _words(screen):
+    """A 32-bit screen's own pixels as an array (h, w) of ARGB, to write."""
+    return np.frombuffer(screen.bits(), np.uint32).reshape(
+        screen.height(), screen.width())
+
+
 def _blend(screen, pixels, alpha):
     """Mix `pixels` into `screen`; `alpha` of 16 for each row."""
-    for y in range(160):
-        a = alpha[y]
-        if not a:
-            continue
-        for x in range(240):
-            top = pixels[y * 240 + x]
-            if not top:
-                continue
-            under = screen.pixel(x, y)
-            out = 0xFF000000
-            for s in (0, 8, 16):
-                c = under >> s & 255
-                out |= (c + ((top >> s & 255) - c) * a // 16 & 0xF8) << s
-            screen.setPixel(x, y, out)
+    under = _words(screen)
+    alpha = np.asarray(alpha, np.int32)[:, None]
+    out = np.uint32(0xFF000000)
+    for s in (0, 8, 16):
+        c = (under >> s & 255).astype(np.int32)
+        top = (pixels >> s & 255).astype(np.int32)
+        c = c + (top - c) * alpha // 16 & 0xF8
+        out = out | c.astype(np.uint32) << s
+    mixed = (pixels != 0) & (alpha != 0)
+    under[mixed] = out[mixed]
 
 
 def card_shown(stage):
@@ -170,16 +174,17 @@ def card(screen, stage, eva):
     if not eva or found is None:
         return
     rows, palette = found
-    for y, row in enumerate(rows):
-        for x, number in enumerate(row):
-            if not number:
-                continue
-            under, out = screen.pixel(x, y), 0xFF000000
-            for s, over in zip((16, 8, 0), palette[number]):
-                c = min(31, ((over >> 3) * eva
-                             + (under >> s + 3 & 31) * (16 - eva)) >> 4)
-                out |= (c << 3) << s
-            screen.setPixel(x, y, out)
+    numbers = np.frombuffer(b''.join(map(bytes, rows)), np.uint8)
+    numbers = numbers.reshape(len(rows), -1)
+    high, wide = numbers.shape
+    words = np.array([gba.word(c) for c in palette], np.uint32)
+    under = _words(screen)[:high, :wide]
+    below = (under >> 19 & 31) | (under >> 11 & 31) << 5 \
+        | (under >> 3 & 31) << 10
+    mixed = blend(words[numbers], below, eva, 16 - eva)
+    out = 0xFF000000 | (mixed & 31) << 19 | (mixed >> 5 & 31) << 11 \
+        | (mixed >> 10 & 31) << 3
+    under[numbers != 0] = out[numbers != 0]
 
 
 def _last(stage, *names):
@@ -238,27 +243,14 @@ def tint(stage, actor):
     return None
 
 
-def _scaled(c, percent):
-    """A 5-bit channel at `percent` of its colour."""
-    if percent == 200:
-        return 31
-    return min(31, c * percent // 100)
-
-
-def _between(a, b, k, n):
-    """`k` of `n` steps from `a` to `b`, to the nearest, halves toward `a`."""
-    step = (abs(b - a) * k * 2 + n - 1) // (2 * n)
-    return a + step if b >= a else a - step
-
-
 @functools.lru_cache(maxsize=256)
 def _table(start, end, k, steps):
     """The byte of an 8-bit channel -> the byte `tinted` puts for it."""
     table = bytearray(256)
     for value in range(256):
         c = value >> 3
-        a, b = _scaled(c, start), _scaled(c, end)
-        table[value] = _between(a, b, k, steps) << 3
+        a, b = scaled(c, start), scaled(c, end)
+        table[value] = between(a, b, k, steps) << 3
     return bytes(table)
 
 
@@ -273,34 +265,23 @@ def tinted(stage, actor, image):
         return _stone(stage.data, image)
     if start == end == 100:
         return image
-    table = _table(start, end, k, steps)
-    out = image.convertToFormat(QImage.Format_ARGB32)
-    data = bytearray(bytes(out.constBits()))
-    alpha = data[3::4]
-    data = data.translate(table)
-    data[3::4] = alpha
-    return QImage(bytes(data), out.width(), out.height(), out.bytesPerLine(),
-                  QImage.Format_ARGB32).copy()
+    return stageclip.shaded(image, _table(start, end, k, steps))
 
 
 def _stone(data, image):
     """Each colour replaced by one of palette 15 as light as it is (the game
-    swaps the palette by index, which a finished picture no longer has)."""
+    swaps the palette by index; this goes by lightness)."""
     greys = sorted((c for c in _colours(data, 'stone')[1:]),
                    key=lambda c: (c >> 16) + (c >> 8 & 255) + (c & 255))
-    out = image.convertToFormat(QImage.Format_ARGB32)
-    found = {}                      # colour -> its grey
-    for y in range(out.height()):
-        for x in range(out.width()):
-            p = out.pixel(x, y)
-            if p >> 24:
-                grey = found.get(p)
-                if grey is None:
-                    light = (p >> 16 & 255) + (p >> 8 & 255) + (p & 255)
-                    grey = found[p] = 0xFF000000 | greys[
-                        min(light * len(greys) // 745, len(greys) - 1)]
-                out.setPixel(x, y, grey)
-    return out
+
+    def change(found):
+        colours = np.frombuffer(found, '<u4')   # blue, green, red, alpha
+        light = (colours >> 16 & 255) + (colours >> 8 & 255) + (colours & 255)
+        at = np.minimum(light * len(greys) // 745, len(greys) - 1)
+        grey = 0xFF000000 | np.array(greys, np.uint32)[at]
+        return np.where(colours >> 24, grey, colours).astype('<u4').tobytes()
+
+    return qpic.recoloured(image, change)
 
 
 # ---- weather, shake, see-through actors ---------------------------------------
