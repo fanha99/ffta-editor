@@ -17,8 +17,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from ffta.core.png import write_png                       # noqa: E402
+from ffta.pic.bgr import rgb                              # noqa: E402
 from ffta.gfx.screens_gba import SIZES                      # noqa: E402
-from ffta.gfx.spells import effect                               # noqa: E402
+from ffta.gfx.spells import effect, units                               # noqa: E402
 
 OUT = os.path.join(ROOT, 'build', 'fire')
 
@@ -72,6 +73,96 @@ def cast(rom, animation, **kwargs):
     elif animation in POSES:
         spell.attack = (spell.attack[0], POSES[animation]) + spell.attack[2:4]
     return spell
+
+
+# where the captured unit's picture and its weapon are in the object tiles
+UNIT_TILES = (range(24, 40), range(296, 297), range(500, 520))
+
+
+def unit_pixels(g):
+    """{(x, y): colour} of the objects of the captured unit."""
+    out = {}
+    pal = struct.unpack_from('<512H', g['pram'])
+    for n in reversed(range(128)):
+        a0, a1, a2 = struct.unpack_from('<3H', g['oam'], 8 * n)
+        tile = a2 & 0x3FF
+        if a0 & 0x300 == 0x200 or a2 >> 10 & 3 != 2 \
+                or not any(tile in r for r in UNIT_TILES):
+            continue
+        w, h = SIZES[a0 >> 14, a1 >> 14]
+        x, y = a1 & 0x1FF, a0 & 0xFF
+        x, y = x - 512 * (x >= 256), y - 256 * (y >= 192)
+        for j in range(h):
+            for i in range(w):
+                px = w - 1 - i if a1 & 0x1000 else i
+                py = h - 1 - j if a1 & 0x2000 else j
+                v = g['vram'][0x10000 + 32 * (tile + py // 8 * (w // 8)
+                                              + px // 8)
+                              + py % 8 * 4 + px % 8 // 2] >> 4 * (px & 1) & 15
+                if v and 0 <= x + i < 240 and 0 <= y + j < 160:
+                    out[x + i, y + j] = pal[256 + (a2 >> 12) * 16 + v] & 0x7FFF
+    return out
+
+
+def units_sheet(path, pairs):
+    """The units alone, the game's left and ours right: every 8th frame,
+    four pairs a row, around the unit's place."""
+    def crop(picture, at, y):
+        left, top = at
+        return b''.join(bytes(rgb(picture.get((left + x, top + y), 0x294A)))
+                        for x in range(48))
+    across = 4
+    pairs = pairs[::8]
+    blank = (bytes(3 * 48), ) * 2
+    rows = []
+    for n in range(0, len(pairs), across):
+        for y in range(56):
+            row = b''
+            for k in range(across):
+                if n + k < len(pairs):
+                    game, ours, at = pairs[n + k]
+                    row += crop(game, at, y) + crop(ours, at, y)
+                else:
+                    row += blank[0] + blank[1]
+                row += b'\xff' * 6
+            rows.append(row)
+        rows.append(b'\xff' * len(rows[-1]))
+    write_png(path, len(rows[0]) // 3, len(rows), rows)
+
+
+def compare_units(spell, mine, frames, start, repeats=(), sheet=None):
+    """Our units against the captured one's, pixel by pixel.  Before the
+    pose its idle animation is at a phase of its own: any of it will do."""
+    units.add(spell, mine)
+    drawn = units.Units(spell)
+    number = units.ATTACKER[0]()
+    idle = [drawn.picture(drawn.records(number, units.STAND + drawn.facing,
+                                        {}, k, True),
+                          drawn.body_palette(number), spell.x, spell.y)
+            for k in range(0, 48, 8)]
+    wrong, seen, pairs = [], 0, []
+    last = len(mine) - 1
+    for t in range(len(mine) + len(repeats)):
+        i = min(t - sum(at <= t for at in repeats), last)
+        game = unit_pixels(frames[start + t])
+        ours = {}
+        for picture in mine[i].units:
+            ours.update((p, c & 0x7FFF) for p, c in picture.items()
+                        if 0 <= p[0] < 240 and 0 <= p[1] < 160)
+        seen += 1
+        pairs.append((game, ours, (spell.x - 24, spell.y - 36)))
+        early = not spell.acts or i < min(spell.acts)
+        if game != ours and not (early and game in idle):
+            wrong.append((t, sum(game.get(p) != ours.get(p)
+                                 for p in set(game) | set(ours))))
+    print('units            %s' % (
+        'same pixels on all %d frames' % seen if not wrong else
+        'differ on %d of %d: %s' % (len(wrong), seen,
+                                    ' '.join('%d:%d' % w
+                                             for w in wrong[:40]))))
+    if sheet:
+        units_sheet(sheet, pairs)
+    return wrong
 
 
 def screen(data):
@@ -330,6 +421,9 @@ def main(argv):
             if name != 'tiles':
                 print('%-16s differs on %d: %s' % (name, len(at), at[:12]))
 
+    wrong = compare_units(spell, mine, frames, start,
+                          reach[len(mine) - 1][1] if reach else (),
+                          os.path.join(out, 'units.png'))
     # the game's screen beside ours drawn over the screen before the cast
     before = screen(frames[start - 1]['rgb'])
     rows = []
@@ -339,7 +433,7 @@ def main(argv):
         rows += [bytes(c for p in a[y] for c in p) + b[720 * y:720 * y + 720]
                  for y in range(160)]
     write_png(os.path.join(out, 'compare.png'), 480, len(rows), rows)
-    return 0 if reach and not any(bad.values()) else 1
+    return 0 if reach and not wrong and not any(bad.values()) else 1
 
 
 if __name__ == '__main__':

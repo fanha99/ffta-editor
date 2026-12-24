@@ -17,6 +17,7 @@ class Blizzard(Strike):
     MODELS, BASES = 0x083981C4, 0x083981D0
     SCRIPTS1, SCRIPTS2 = 0x083981AC, 0x083981B8
     BLENDS, SOUNDS = 0x083981D8, 0x08398220
+    REACTION = 0x083981E8, 0x083981FC
 
     def load(self):
         super().load()

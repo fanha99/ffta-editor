@@ -5,8 +5,8 @@ target (animations 79, 82, 109, 151, 172, 176, 180, 225, 226, 230, 253, 257,
 0x081064A4, 0x08106AF4, 0x08107130, 0x0810A55C, 0x0810B0DC.
 
 Each loads its tiles, most have the attacker take its pose and wait for an
-event of it, then start everything at once.  The attacker and the
-target's reaction are not drawn.
+event of it, then start everything at once.  The units are
+units.py's; the reaction of these skills is not drawn.
 """
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own, read as number
@@ -107,6 +107,11 @@ class Plain(Spell):
 
     def frames(self):
         _, over, begin = self._times()
+        if self.attack:
+            entries, animation, swings, _, *rest = self.attack
+            entry, unit = (rest + [0, ATTACKER[0]()][len(rest):])[:2]
+            self.struck(self.SETUP, self.SETUP, (unit, animation + 1),
+                        self.holds(entries), bool(swings))
         objects = self.objects(self._particles(), begin=begin + 1)
         scripts = {begin + t: v for t, v in
                    self.scripts([(s, None) for s in self.colours]).items()}

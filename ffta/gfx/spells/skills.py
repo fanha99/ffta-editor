@@ -9,8 +9,8 @@ Animation and routine: 85 0x080F41C8, 95 0x080F6060, 99 0x080F6A40,
 
 Each routine here is a generator written as its phases are: what it does
 between two `yield`s it does on one frame.  Drawn for an attacker of facing 1
-and one target, both at the captured unit's place.  The attacker, the reaction,
-the camera and the target's answer to 0x080DD580 (taken as yes) are not.
+and one target, both at the captured unit's place.  The camera is not drawn and
+the target's answer to 0x080DD580 is taken as yes; the units are units.py's.
 """
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num, Own
@@ -20,6 +20,7 @@ SETUP = Own('setup.skills', 1, 'frame the loader of a skill is done')
 CASTER = Own('caster.skills', 11, 'sprite set posing for 106, 117, 128, 329')
 BLANK = [0x3FF] * 1024          # a map sprite's picture once it is gone
 NEVER = 2000                    # a looping script's end, before it is stopped
+UNITS = 256 + 16 + 1            # the units' row in the colours of both
 
 
 class Task:
@@ -40,17 +41,25 @@ class Pose:
     def __init__(self, skill, t, animation, entries, count, unit=None):
         self.start, self.skill = t + 1, skill
         self.given = (unit, animation)
+        # the weapon's attack (command 0x8007)
+        self.weapon = animation == ATTACKER[1]()
         self.entries = [_at(skill.rom, '<4B', entries + 4 * i)
                         for i in range(count)]
         self._shape({e: d for kind, e, _, d in self.entries if kind == 1})
         self.stopped = next((e for kind, e, _, _ in self.entries
                              if kind > 1), None)
+        self._draw(t + 1)
+
+    def _draw(self, since):
+        holds = {e: d if kind == 1 else NEVER
+                 for kind, e, _, d in self.entries if kind}
+        self.skill.struck(since, self.start, self.unit, holds, self.weapon)
 
     def _shape(self, holds):
         number, animation = self.given
         stance = self.skill.stance or (number or ATTACKER[0](), animation)
-        self.events, self.length = self.skill.pose(holds,
-                                                   (stance[0], stance[1] + 1))
+        self.unit = stance[0], stance[1] + 1
+        self.events, self.length = self.skill.pose(holds, self.unit)
         self.last = self.skill.last_step
 
     def ready(self, t, i=0):
@@ -74,6 +83,7 @@ class Pose:
         self._shape({event: delay} if kind == 1 else {})
         self.start = t + 1 - held
         self.entries = [(kind, event, 0, delay)]
+        self._draw(t + 1)
 
 
 class Map:
@@ -194,11 +204,14 @@ class Skill(Spell):
             self.tasks.append((task, one))
         return one
 
-    def child(self, table, count, sound=None, wait=0):
+    def child(self, table, count, sound=None, wait=0, reacts=True):
         """The child most routines start: after `wait` frames, objects and
         for most a song on the target."""
+        began = self.t
         for _ in range(wait):
             yield
+        if reacts:
+            self.reacted(self.t, *self.REACTION, began)
         objects = self.particles(table, count)
         if sound:
             self.song(sound)
@@ -222,6 +235,7 @@ class Skill(Spell):
 
     def _run(self):
         self.t, self.oam, self.songs, self.lines = 0, [], [], []
+        self.acts, self.hits, self.flashes = {}, {}, {}
         self.blends, self.maps = [], []
         self.sorted = []        # engine sprites, in OAM order
         main = Task(NEVER)
@@ -257,12 +271,16 @@ class Skill(Spell):
         last = max(self.t, max(objects, default=0) + 2,     # then none
                    max(lines, default=0) + 1)
         colours = list(self.bg_base) + list(self.obj_base)
-        flash, out = (0, 0, 0), []
+        flash, tint, out = (0, 0, 0), (0, 0, 0), []
         for t in range(last):
             f = Frame()
             for first, line, change in lines.get(t, ()):
                 colours[first:first + len(line)] = line
                 flash = change or flash
+                # one that runs over the units' row of the objects
+                if change and first <= UNITS < first + len(line):
+                    tint = change
+            f.tint = tint
             f.bg_palette, f.flash = colours[:256], flash
             f.obj_palette = colours[256:]
             for start, control, values in self.blends:
@@ -303,6 +321,8 @@ class Nurse(Skill):
     DROP = Num(0x080F404A, what='pixels fallen')
     FALL = Num(0x080F4050, what='frames falling')
 
+    REACTION = 0x0839B008, Num(0x080F4162,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, 0x3C, 0x0839B01C, 2)
@@ -355,10 +375,16 @@ class MowDown(Skill):
     INDEX = Num(0x080F6278, what='frames before the second picture')
     DELAY = Num(0x080F62DC, what='palette script delay')
     POSE = Num(0x080F621E, what='attacker pose')
+    # the animation set as the first picture starts (0x080DE10C)
+    BEGINS = Num(0x080F614A, what='animation before the pose')
 
+    REACTION = 0x0839B780, Num(0x080F644E,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         first = self.sprite(0x088EF398, 0x3BF)
+        self.struck(self.t + 2, self.t + 2,
+                    (ATTACKER[0](), self.BEGINS + 1), {})
         blend = self.blend(0x0894D90C)
         self.particles(*self.FIRST)
         self.song(0x0839B798)
@@ -381,6 +407,8 @@ class MowDown(Skill):
         yield from self.until(script, pose)
         yield                       # no child for one target
         yield
+        # its own reaction: no child stands the target first
+        self.reacted(self.t, *self.REACTION, NEVER)
         last = self.particles(*self.LAST)
         self.song(0x0839B7A8)
         yield
@@ -396,6 +424,8 @@ class Whirlwind(Skill):
     INDEX = Num(0x080F6B94, what='frames before the targets')
     POSE = Num(0x080F6AE8, what='attacker pose')
 
+    REACTION = 0x0839B9D0, Num(0x080F69DC,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, self.POSE, 0x0839B9E4, 1)
@@ -423,7 +453,10 @@ class EarthRender(Skill):
     SEQUENCES = 0x08149D2C, 0x08149D30
     ORDERS = 0x08149D38, 0x08149D2C
     FLASH = 0x08949DD8
+    GLOW = Num(0x080F7020, what='effect id of the attacker\'s flash')
 
+    REACTION = 0x0839BA28, Num(0x080F6DF4,
+                               what='frames before the reaction', least=0)
     def load(self):
         super().load()
         if self.OTHER:
@@ -434,6 +467,7 @@ class EarthRender(Skill):
         pose = Pose(self, self.t, self.STANCE, 0x0839BA50, 2, self.unit())
         yield
         yield from self.ready(pose)
+        self.flashed(self.t, self.GLOW)
         self.song(0x0839BA58)
         yield
         yield from self.wait(self.TIMER)
@@ -458,6 +492,7 @@ class EarthRender(Skill):
                                         key=lambda one: one[0])]
         objects = self.particles(0, 0, entries=entries)
         script = self.script(self.FLASH)
+        self.reacted(self.t, *self.REACTION)
         self.song(0x0839BA60)
         yield
         yield from self.until(objects, script)
@@ -468,6 +503,9 @@ class Firestream(EarthRender):
     STANCE = Num(0x080F6FE4, what='attacker pose')
     OTHER = 0x088EAA30, 2
     FLASH = 0x0894848C
+    GLOW = Num(0x080F702A, what='effect id of the attacker\'s flash')
+
+    REACTION = 0x0839BA3C, EarthRender.REACTION[1]
 
     def unit(self):
         return CASTER()
@@ -482,8 +520,11 @@ class FarFist(Skill):
     STEP = Num(0x080F7D2E, what='frames before the picture')
     TIMER = Num(0x080F7E00, what='frames before the targets')
     FLASH = 0x0894ABF0
+    NUMBER = Num(0x080DCA74, what='frames the damage number takes')
     COLOURS = ()
 
+    REACTION = 0x0839BD8C, Num(0x080F7AC2,
+                               what='frames before the reaction', least=0)
     def load(self):
         super().load()
         for block, first, obj, row in self.COLOURS:
@@ -517,10 +558,11 @@ class FarFist(Skill):
 
     def reaction(self, table, count, sound):
         """This child ends with the target's reaction (0x080DCFE4), not with
-        its objects: before the picture does, how long before is not read."""
+        its objects: with the damage number, the last of it to end."""
+        self.reacted(self.t, *self.REACTION)
         self.particles(table, count)
         self.song(sound)
-        yield from ()
+        yield from self.wait(self.REACTION[1] + self.NUMBER)
 
 
 class BreathOfGod(FarFist):
@@ -529,6 +571,7 @@ class BreathOfGod(FarFist):
     # (block, its row, object palette, row)
     COLOURS = ((0x088EA7F0, 6, True, 6), (0x088EA81C, 1, True, 7),
                (0x088EA7F0, 6, True, 8), (0x088EAB24, 2, False, 6))
+    REACTION = 0x0839BDA0, FarFist.REACTION[1]
 
 
 class AirBlast(Skill):
@@ -541,6 +584,8 @@ class AirBlast(Skill):
     WAIT = Num(0x08149D5D, code='B', what='frames before one target')
     POSE = Num(0x080F8076, what='attacker pose')
 
+    REACTION = 0x0839BEBC, Num(0x080F8284,
+                               what='frames before the reaction', least=0)
     def load(self):
         self.load_sequence(_at(self.rom, '<I', self.SEQUENCES + 4)[0],
                            _at(self.rom, '<B', self.COUNTS + 1)[0])
@@ -556,11 +601,15 @@ class AirBlast(Skill):
         second = self.script(0x0894ACE0, self.DELAY)
         blend = self.blend(0x0894D69C)
         self.song(0x0839BED4)
-        child = self.spawn(self.child(*self.CHILD, 0x0839BEDC, self.WAIT))
+        child = self.spawn(self.child(*self.CHILD, 0x0839BEDC, self.WAIT,
+                                      reacts=False))
+        began = self.t
         yield
         yield from self.until(picture)
         self.off(2)
         yield from self.until(blend, first, second, child, pose)
+        # the routine's own, after its child
+        self.reacted(self.t, *self.REACTION, began)
 
 
 class WildSwing(Skill):
@@ -572,6 +621,8 @@ class WildSwing(Skill):
     CHILD = 0x0839C0C0, Num(0x080F8650, what='particles count')
     POSE = Num(0x080F87B0, what='attacker pose')
 
+    REACTION = 0x0839C0F0, Num(0x080F8688,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, self.POSE, 0x0839C104, 1)
@@ -602,12 +653,16 @@ class Warcry(Skill):
     DELAY = Num(0x080F92AC, what='palette script delay')
     INDEX = Num(0x080F92CE, what='frames before the targets')
     CHILD = 0x0839C410, Num(0x080F90E8, what='particles count')
+    GLOW = Num(0x080F9254, what='effect id of the attacker\'s flash')
 
+    REACTION = 0x0839C428, Num(0x080F9124,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, self.STANCE, 0x0839C43C, 2, CASTER())
         yield
         yield from self.ready(pose)
+        self.flashed(self.t, self.GLOW)
         yield                       # the flash, over before the next event
         yield from self.ready(pose, 1)
         self.box(0x088F58BC)
@@ -636,6 +691,8 @@ class BangaaCry(Skill):
     CHILD = 0x0839CB44, Num(0x080FAD52, what='particles count')
     WAIT = Num(0x08149D71, code='B', what='frames before one target')
 
+    REACTION = 0x0839CA0C, Num(0x080FAC5C,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, self.STANCE, 0x0839CB88, 1, CASTER())
@@ -659,6 +716,8 @@ class Swallowtail(Skill):
     CHILD = 0x0839D288, Num(0x080FC0A0, what='particles count')
     POSE = Num(0x080FC1FC, what='attacker pose')
 
+    REACTION = 0x0839D2B8, Num(0x080FC0D8,
+                               what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
         pose = Pose(self, self.t, self.POSE, 0x0839D2CC, 1)
@@ -697,6 +756,8 @@ class Piercethrough(Skill):
     TIMER = Num(0x080FC722, what='frames before the targets')
     CHILD = 0x0839D394, Num(0x080FC48C, what='particles count')
 
+    REACTION = 0x0839D3D0, Num(0x080FC4C6,
+                               what='frames before the reaction', least=0)
     def load(self):
         self.load_sequence(_at(self.rom, '<I', self.SEQUENCES + 4)[0],
                            _at(self.rom, '<B', self.COUNTS + 1)[0])

@@ -411,7 +411,8 @@ all 13 equal to mGBA in every frame):
 - A map sprite that is over is cleared from the map only while its background
   stays on (inferred from mGBA, 95 and 106).
 - Far Fist's and Breath of God's child ends with the reaction, not with its
-  objects (inferred: the reaction is not read).
+  objects: its last subtask is the damage number (30 frames). Read in code;
+  in the compared cast the pose outlasts it.
 - Poses 0x90 (106, 327), 0x98 (117, 128) and 0x54 (329) have no events in the
   captured caster's sprite set 31: the game's cast hangs there. They were
   compared with 0x34 patched in (`fire_capture.PATCHES`); the player poses
@@ -451,27 +452,53 @@ Each table has one entry per variant (id - 24):
   offset to the saved colours, 4 fades to a colour over the frames (untimed:
   sets it at once); a following fade starts from that colour as this one ends.
 
-Not the routine's, so not drawn: the caster's sparkle and sounds, the darkening,
-the hit reaction and the damage number. The sound is our own PCM mixer, not
-compared with the game.
+#### The units (`units.py`)
 
-Cure (`cure.py`) has no burst model: a 6x6 block of tiles on BG2, object lists
-around screen point (120, 96) and then at the target, on the same entry format.
+`units.add(spell, frames)` puts the attacker and the target into the frames;
+without it they are the effect alone. It adds frames where a reaction lasts
+past the effect.
 
-- Rotated or scaled BG2 (`0x080D73AC`, `0x080D6E30`): BG mode 1, 256-colour
-  tiles at VRAM `0x0600C000`, a 256x256 map of bytes at `0x06005800`, blank
-  255. Pattern bytes (`0x080D66F0`) are runs as in a text map, each value a
-  byte and runs padded to an even address. The matrix is BgAffineSet's; ours
-  is mGBA's float version (`spell.bg_affine`); the GBA BIOS takes a table and
-  may differ by one in the last place.
-- Matra Magic: BG3 is on inside the object window only. Its two window objects
-  start their steps again until removed (task flag 8, `0x080D61E4`).
-- Twister: BG2's hofs has a sine added per line (`0x080D8E00`: {u8 phase a
-  frame, a line, amplitude, phase}), from the frame after the picture shows.
-- Judge: the picture's script fades from BG palette row 6, which the routine
-  fills white as it starts (`0x080E5A70`).
+Read in code:
 
-Open: motion (code), new animations, more tiles per block, the other routines.
+- Reaction `0x080DCFE4(unit, script, kind, delay, flags, parent, amount)`: a
+  unit flagged as answering (+0x0C bit 7) gets task `0x080DC55C`, another only
+  the number. It waits `delay` frames, then runs the 20-byte script: {s16
+  frame, u8 effect id, u8 -, s16 frame, s16 action, s8 count, u8 sel[3], s16
+  frames[3], u8 -[2]}, a frame of -1 for none. It ends when all it started has.
+- Flash (`0x080DBB74`, `0x080DBB14`; task `0x080DAE7C`): the unit's palette to
+  its end colours over 6 frames, 4 held, 6 back. Effect id -> u8 {mode, colour}
+  at `0x08395574` + 4 x id (mode 1: grey); colour -> {u16 to, u8 of it, u8 of
+  its own} at `0x0839554C`, in sixteenths (`0x08147830`).
+- Actions: -2 the hit animation (animation 8 + facing), if the value hurts
+  (`0x080DC4E0`); -3, -4 a shake (`0x080DF7F8`, `0x080DEC84`: 2 or 1 pixels, 3
+  frames a side, 20 or 8 frames); -5 and effect ids: not drawn. Selectors:
+  damage number (30 frames), MP, status.
+- Script of a routine: `REACTION` of its class. A weapon record's +0x0B is -1
+  behind the unit, else in front. Routines flash their attacker too (100 effect
+  2, 329 effect 1, 117 effect 8).
+
+Measured in mGBA (`numbers.Own` or in the code's comment):
+
+- The reaction shows 2 frames after `delay`; a child's start stands its target
+  (the end of a pose on oneself).
+- The shadow is its own object, tile `0x0869AAB4` mirrored, at (-8, -4), and
+  shakes with the unit. Half of the shake's offset shows, +1 nothing down.
+
+`fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
+every frame: 24, 85, 99, 100, 106, 110, 141, 143, 327, 329. Differ:
+
+| Animation | Frames | Cause |
+|---|---|---|
+| 95 | 38, 40 | the second pose one frame early |
+| 107, 128, 231 | some before the hit | the standing target walks again; not read |
+| 117 | 138 | the same |
+| 181 | 0, 1 | the pose before the effect is not the player's |
+
+Not drawn: the caster's sparkle and sounds, the darkening, the damage number.
+The reaction is wired for 24..32, 85..181 of `skills.py` and `subdue.py`, and
+231..233; other routines show the attacker only, or nothing. Palette scripts do
+not colour the units. The idle animation starts at its first frame (the game's
+phase is its own). The sound is our own PCM mixer, not compared with the game.
 
 ## Editable spell data
 

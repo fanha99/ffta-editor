@@ -22,7 +22,7 @@ from ffta import playdata
 from ffta.gfx import spell
 from ffta.gfx import spells as players
 from ffta.gfx.spells import assets as spells
-from ffta.gfx.spells import casting, numbers, scene
+from ffta.gfx.spells import casting, numbers, scene, units
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 from ffta.core.memo import of_rom
@@ -90,14 +90,13 @@ def _compare(job):
         return players.effect(source, key)
 
     def drawn(played):
-        frames = played.frames()
+        frames = units.add(played, played.frames())
         return (played.sounds(),
                 [played.compose(f, GROUND) for f in frames])
 
     def cast(source):
         played = players.before(source, key)
-        return played and (played.sounds(),
-                           [played.compose(f, GROUND) for f in played.frames()])
+        return played and drawn(played)
 
     def of_scene(played):
         return (played.sounds(),
@@ -116,7 +115,8 @@ def _compare(job):
         return same, None
     painter = Painter(mine)
     return same, all(painter.draw(f) == picture
-                     for f, picture in zip(mine.frames(), of_rom[1]))
+                     for f, picture in zip(units.add(mine, mine.frames()),
+                                           of_rom[1]))
 
 
 def exported(rom):
@@ -145,6 +145,44 @@ def exported(rom):
     wrong = [a for a, (_, painted) in zip(players.PLAYABLE, plays)
              if not painted]
     t.check('the editor draws every frame as compose does', not wrong, wrong)
+
+
+def standing(rom):
+    """The units of a spell, drawn from the frame records of their sets."""
+    def cast(image, animation=231):
+        played = players.effect(image, animation)
+        return units.add(played, played.frames())
+
+    def pictures(frames):
+        return [f.units for f in frames]
+
+    def effects(frames):
+        return [(f.objects, f.bg_map, f.bg_palette) for f in frames]
+
+    mine = cast(rom)
+    alone = players.effect(rom, 231).frames()
+    t.check('without the units a spell is its effect alone',
+            not any(f.units for f in alone)
+            and effects(alone) == effects(mine[:len(alone)]))
+    played = players.effect(rom, 231)
+    record = played.anim_steps(31, 0x6D)[0][3] - B
+    moved = bytearray(rom)
+    moved[record + 0x0C] ^= 4           # the first pose record's x offset
+    other = cast(bytes(moved))
+    changed = [n for n, (a, b) in enumerate(zip(pictures(mine),
+                                                pictures(other))) if a != b]
+    # 8 frames long, from frame 1
+    t.check('a changed pose record moves the frames that show it, and only '
+            'them', changed == list(range(1, 9))
+            and effects(mine) == effects(other), changed)
+    flashed = bytearray(rom)
+    flashed[0x08397CE4 - B + 2] = 3     # the script's flash: another effect
+    other = cast(bytes(flashed))
+    changed = [n for n, (a, b) in enumerate(zip(pictures(mine),
+                                                pictures(other))) if a != b]
+    t.check('the reaction flashes in the colour its script names',
+            changed and changed[-1] - changed[0] == 14
+            and effects(mine) == effects(other), changed)
 
 
 def static(rom):
@@ -359,8 +397,8 @@ def playing(rom):
     lengths.update(dict.fromkeys((14, 334, 338), 159))      # Judge, Judge Sword
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
-    lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 102,
-                    327: 102, 107: 125, 110: 104, 117: 125, 128: 110,
+    lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 124,
+                    327: 124, 107: 125, 110: 104, 117: 125, 128: 110,
                     141: 122, 143: 139})                    # one pose, a child
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     mix = functools.cache(      # many animations share a song: mixed once
@@ -445,6 +483,7 @@ def boot(rom):
 if __name__ == '__main__':
     rom = t.rom()
     static(rom)
+    standing(rom)
     exported(rom)
     tiles(rom)
     playing(rom)

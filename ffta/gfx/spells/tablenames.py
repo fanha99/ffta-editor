@@ -21,11 +21,20 @@ _REACHED = {
     ('holy._turn', 'h'): ('sine table, by angle', (), ()),
     ('stop._turns', 'B'): ('a rotation of a palette script: its turns', (),
                            ()),
-    ('spell.pose', 'I'): ('a unit sprite\'s animations, or one of them '
-                          '(pointer)', (), ()),
-    ('spell.pose', 'H'): ('frames of a unit animation', (), (0,)),
-    ('spell.pose', '3B'): ('a frame of a unit animation: duration, command '
-                           '(8: event), value', (), ()),
+    ('spell.anim_steps', 'I'): ('a unit sprite\'s animations, or one of '
+                                'them (pointer)', (), ()),
+    ('spell.anim_steps', 'H'): ('frames of a unit animation', (), (0,)),
+    ('spell.anim_steps', '3B'): ('a frame of a unit animation: duration, '
+                                 'command (8: event), value', (), ()),
+    ('units.shadow', '32B'): ('the tile of the shadow under a unit', (), ()),
+    ('units.flash', '2B'): ('flash of an effect id: mode (1: grey), colour',
+                            (), ()),
+    ('units.flash', 'H2B'): ('a flash colour: to, sixteenths of it, of its '
+                             'own', (), ()),
+    ('units.add', 'hBBhh'): ('a reaction: frame of the flash, its effect id, '
+                             '-, frame of the action, action', (), ()),
+    ('units.add', 'b'): ('side of the unit a weapon is on: -1 behind', (),
+                         ()),
     ('spell.scripts', '2B'): ('operand of a rotation: turns, or colours; '
                               'up', (), ()),
     ('spell.scripts', '3h'): ('operand: added to red, green, blue', (), ()),

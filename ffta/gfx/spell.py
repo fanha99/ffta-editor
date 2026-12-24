@@ -115,6 +115,9 @@ class Frame:
         self.wave = None            # 160 pixels added to bg_map's hofs, a line
         self.affine = None          # (32x32 map of 256-colour tiles, (pa, pb,
                                     # pc, pd, x, y)) of a rotated or scaled BG2
+        self.units = []             # pictures {(x, y): colour} of the units,
+                                    # back to front (spells/units.py)
+        self.tint = (0, 0, 0)       # offset a script gives the units' colours
 
 
 class Spell:
@@ -136,6 +139,9 @@ class Spell:
         self.obj_base = [0] * 256
         self._under = (None, None)      # the background last drawn on
         self._pixels = (None, {})       # tiles: {map: its pixels}
+        self.acts = {}              # frame from which: the attacker's pose
+        self.hits = {}              # a child's frame: its target's reaction
+        self.flashes = {}           # frame: effect id of the attacker's flash
         self.load()
 
     def colour_rows(self, block):
@@ -185,6 +191,23 @@ class Spell:
 
     # ------------------------------------------------------------ the parts
 
+    def anim_steps(self, number, animation, layer=0):
+        """[(frames, command, value, record)] of an animation of a sprite set,
+        or of a layer over it; [] for a layer it has not."""
+        index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
+        actions = _at(self.rom, '<I', index + 4 * number)[0]
+        # two records a set of four facings: the front's and the back's
+        # (0x08021004)
+        record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
+        anim = _at(self.rom, '<I', actions + 12 * record + 4 * layer)[0]
+        if layer and not B <= anim < B + len(self.rom):
+            return []
+        out = []
+        for i in range(_at(self.rom, '<H', anim)[0]):
+            at = anim + 4 + 0x14 * i
+            out.append(_at(self.rom, '<3B', at + 8) + (at,))
+        return out
+
     def pose(self, holds, unit=None):
         """({event: frame}, frames) of an animation of a unit, `unit` its
         (sprite set, animation), from its first frame: where each event is
@@ -193,22 +216,28 @@ class Spell:
 
         The player has no attacker: it takes the captured battle's."""
         number, animation = unit or (ATTACKER[0](), ATTACKER[1]())
-        index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
-        actions = _at(self.rom, '<I', index + 4 * number)[0]
-        # two records a set of four facings: the front's and the back's
-        # (0x08021004)
-        record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
-        anim = _at(self.rom, '<I', actions + 12 * record)[0]
         t, events = 0, {}
-        for i in range(_at(self.rom, '<H', anim)[0]):
-            duration, command, value = _at(self.rom, '<3B',
-                                           anim + 4 + 0x14 * i + 8)
+        for duration, command, value, _ in self.anim_steps(number, animation):
             if command == 8:        # an event frame
                 events[value] = t
                 t += holds.get(value, 0)
             t += duration
         self.last_step = duration       # how long its last step stays
         return events, t
+
+    def struck(self, since, start, unit, holds, weapon=False):
+        """From frame `since` the attacker shows the animation `unit`, (sprite
+        set, animation), that began on frame `start`; `weapon`: it swings."""
+        self.acts[since] = (start, unit[0], unit[1], dict(holds), weapon)
+
+    def flashed(self, at, effect):
+        """The routine flashes its attacker from frame `at` (0x080DBB14)."""
+        self.flashes[at] = effect
+
+    def reacted(self, at, script, delay, began=None):
+        """A child, begun on frame `began`, on frame `at` starts its target's
+        reaction (0x080DCFE4) with that script, `delay` frames later."""
+        self.hits[at] = (script, delay, at if began is None else began)
 
     def holds(self, entries):
         """{event: frames} of the two {u8 type, event, repeat, delay} a
@@ -522,7 +551,19 @@ class Spell:
                      for c in set(under)}
             screen = [table[c] for c in under]
         mask = set()
-        for a0, a1, a2 in reversed(frame.objects):
+        order = list(reversed(frame.objects))
+        split = 0
+        if frame.units:             # their priority is 2: over those of 3
+            order.sort(key=lambda o: o[2] >> 10 & 3 != 3)
+            split = sum(o[2] >> 10 & 3 == 3 for o in order)
+        for i, (a0, a1, a2) in enumerate(order + [(None, 0, 0)]):
+            if i == split:
+                for picture in frame.units:
+                    for (x, y), colour in picture.items():
+                        if 0 <= x < 240 and 0 <= y < 160:
+                            screen[y * 240 + x] = colour
+            if a0 is None:
+                break
             x0, y0 = a1 & 0x1FF, a0 & 0xFF
             x0, y0 = x0 - 512 * (x0 >= 256), y0 - 256 * (y0 >= 160)
             for x, y, p in self._object_pixels(a0, a1, a2 & 0x3FF, x0, y0,
@@ -665,6 +706,7 @@ class Sparks(Spell):
     SEQUENCE, LOADED = 0, 2         # one loader sequence
     PARTICLES, COUNT = 0, 1
     SOUND = 0
+    REACTION = None                 # (script, frames before it)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None,) + tuple(self.IDS):
@@ -686,6 +728,8 @@ class Sparks(Spell):
         return {}
 
     def frames(self):
+        if self.REACTION:
+            self.reacted(0, *self.REACTION)
         particles = self.objects(self._particles())
         scripts, sounds, out = self._scripts(), self.sounds(), []
         bg, flash = list(self.bg_base), (0, 0, 0)
@@ -714,6 +758,7 @@ class Strike(Spell):
     SCRIPTS1 = 0                    # a palette script from the start, if any
     SCRIPTS2 = DELAYS2 = 0          # one after a u8 of frames
     ROW = 6                         # the BG palette row of the burst
+    REACTION = None                 # (script, u8s of the frames before it)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = self.FIRST if animation is None else animation
@@ -771,6 +816,10 @@ class Strike(Spell):
         return self.scripts(given)
 
     def frames(self):
+        if self.REACTION:
+            script, delays = self.REACTION
+            self.reacted(0, script,
+                         _at(self.rom, '<B', delays + self.v)[0])
         burst = self._burst_frames()
         particles = self.objects(self._particles())
         scripts = self._scripts()
