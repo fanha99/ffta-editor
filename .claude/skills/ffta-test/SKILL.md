@@ -60,13 +60,15 @@ screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
   The agent's report names what it ran and what it did not. A suite that passed
   is not run again unless files it covers changed since (a merge counts).
 - Slow suites (4 to 8 minutes when run together): `ui-*`, `workspace`,
-  `stage`, `review`. Name the one `ui-` part for the page edited.
+  `stage`, `review`; `spells` takes 15. Name the one `ui-` part for the page edited.
 - `all`: at the end of a large step or when the user asks, in the background.
 - Suites write to fixed folders under `build/test/`: never run the same one
   twice at once in one working tree. Agents working at the same time each need
   a worktree.
 - Code moved or merged with no intended change: compare its output before and
-  after instead of writing new tests. An intended change of output is a commit
+  after instead of writing new tests. For pictures: `python tests/golden.py save`
+  on the old code, `check` on the new (under a minute; units, portraits, maps,
+  PNGs, frames of 12 scenes). Only the coordinator saves. An intended change of output is a commit
   of its own.
 - A failing check is not edited to pass: the agent reports it, the coordinator
   decides whether the code or the check is wrong.

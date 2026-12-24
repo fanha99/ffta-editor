@@ -75,7 +75,7 @@ def exported(path, expected):
     if head[:8] != b'\x89PNG\r\n\x1a\n' or head[25] != 3:
         return None
     rows, pal = read_indexed(path)
-    for v in {v for row in rows for v in row if v}:
+    for v in set().union(*rows) - {0}:
         if v >= len(expected) or v >= len(pal) or tuple(pal[v]) != expected[v]:
             return None
     return rows

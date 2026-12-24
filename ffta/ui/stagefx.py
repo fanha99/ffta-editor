@@ -251,6 +251,17 @@ def _between(a, b, k, n):
     return a + step if b >= a else a - step
 
 
+@functools.lru_cache(maxsize=256)
+def _table(start, end, k, steps):
+    """The byte of an 8-bit channel -> the byte `tinted` puts for it."""
+    table = bytearray(256)
+    for value in range(256):
+        c = value >> 3
+        a, b = _scaled(c, start), _scaled(c, end)
+        table[value] = _between(a, b, k, steps) << 3
+    return bytes(table)
+
+
 def tinted(stage, actor, image):
     """`image`, one of the actor's sprite pieces (or its shadow), in the
     colours the actor has on this frame."""
@@ -262,15 +273,11 @@ def tinted(stage, actor, image):
         return _stone(stage.data, image)
     if start == end == 100:
         return image
-    table = bytearray(256)
-    for value in range(256):
-        c = value >> 3
-        a, b = _scaled(c, start), _scaled(c, end)
-        table[value] = _between(a, b, k, steps) << 3
+    table = _table(start, end, k, steps)
     out = image.convertToFormat(QImage.Format_ARGB32)
     data = bytearray(bytes(out.constBits()))
     alpha = data[3::4]
-    data = data.translate(bytes(table))
+    data = data.translate(table)
     data[3::4] = alpha
     return QImage(bytes(data), out.width(), out.height(), out.bytesPerLine(),
                   QImage.Format_ARGB32).copy()
@@ -282,14 +289,17 @@ def _stone(data, image):
     greys = sorted((c for c in _colours(data, 'stone')[1:]),
                    key=lambda c: (c >> 16) + (c >> 8 & 255) + (c & 255))
     out = image.convertToFormat(QImage.Format_ARGB32)
+    found = {}                      # colour -> its grey
     for y in range(out.height()):
         for x in range(out.width()):
             p = out.pixel(x, y)
             if p >> 24:
-                light = (p >> 16 & 255) + (p >> 8 & 255) + (p & 255)
-                out.setPixel(x, y, 0xFF000000
-                             | greys[min(light * len(greys) // 745,
-                                         len(greys) - 1)])
+                grey = found.get(p)
+                if grey is None:
+                    light = (p >> 16 & 255) + (p >> 8 & 255) + (p & 255)
+                    grey = found[p] = 0xFF000000 | greys[
+                        min(light * len(greys) // 745, len(greys) - 1)]
+                out.setPixel(x, y, grey)
     return out
 
 

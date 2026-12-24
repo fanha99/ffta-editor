@@ -22,6 +22,11 @@ def _signed(text):
     return v - 0x10000 if v >= 0x8000 else v
 
 
+def _bytes(path):
+    with open(path, 'rb') as f:
+        return f.read()
+
+
 class Sheets:
     def __init__(self, workspace):
         self.ws = workspace
@@ -57,8 +62,11 @@ class Sheets:
         path = self._original(number, sheets.SHEET) if original \
             else self.ws.find('sprites/%03d/%s' % (number, sheets.SHEET))
         meta = self.meta(number)
+        shipped = self._original(number, sheets.SHEET)
 
         def make():
+            if path != shipped and _bytes(path) == _bytes(shipped):
+                return self.read(number, True)      # decoded once
             rows, found = sheets.read(path, meta)
             colours = None if found is None \
                 else [(0, 0, 0)] + [ownpal.rgb(v) for v in found]

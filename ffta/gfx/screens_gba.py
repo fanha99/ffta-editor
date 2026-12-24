@@ -5,6 +5,7 @@ tiles, tilemaps, and a text-mode/OBJ renderer for screens_probe dumps.
   python -m ffta.gfx.screens_gba DUMPDIR FRAME OUTDIR    # one PNG per BG + OBJ
 """
 import os, struct, sys, zlib
+from itertools import chain
 
 SIZES = {(0, 0): (8, 8), (0, 1): (16, 16), (0, 2): (32, 32), (0, 3): (64, 64),
          (1, 0): (16, 8), (1, 1): (32, 8), (1, 2): (32, 16), (1, 3): (64, 32),
@@ -48,6 +49,29 @@ def write_indexed(path, rows, pal, transparent=None):
         f.write(b''.join(out))
 
 
+def _unfilter(f, line, prev, stride):
+    """Undo PNG filter f (1..4) of `line` in place, a byte a pixel step;
+    any other value leaves it as it is."""
+    if f == 1:
+        for i in range(1, stride):
+            line[i] = (line[i] + line[i - 1]) & 255
+    elif f == 2:
+        for i in range(stride):
+            line[i] = (line[i] + prev[i]) & 255
+    elif f == 3:
+        a = 0
+        for i in range(stride):
+            a = line[i] = (line[i] + (a + prev[i]) // 2) & 255
+    elif f == 4:
+        a = c = 0
+        for i in range(stride):
+            b = prev[i]
+            pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+            a = line[i] = (line[i] + (a if pa <= pb and pa <= pc
+                                      else b if pb <= pc else c)) & 255
+            c = b
+
+
 def read_indexed(path):
     """(rows, palette) of an 8-bit (or 1/2/4-bit) non-interlaced indexed PNG."""
     blob = open(path, 'rb').read()
@@ -70,29 +94,22 @@ def read_indexed(path):
     raw = zlib.decompress(idat)
     stride = (w * depth + 7) // 8
     prev = bytearray(stride)
+    if depth < 8:           # byte -> its pixels, left one in the high bits
+        unpacked = [[v >> s & (1 << depth) - 1
+                     for s in range(8 - depth, -1, -depth)]
+                    for v in range(256)]
     rows, q = [], 0
     for _ in range(h):
         f, line = raw[q], bytearray(raw[q + 1:q + 1 + stride])
         q += 1 + stride
-        for i in range(stride):
-            a = line[i - 1] if i else 0
-            b, c = prev[i], (prev[i - 1] if i else 0)
-            if f == 1:
-                line[i] = (line[i] + a) & 255
-            elif f == 2:
-                line[i] = (line[i] + b) & 255
-            elif f == 3:
-                line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        if f:
+            _unfilter(f, line, prev, stride)
         prev = line
         if depth == 8:
             rows.append(list(line))
         else:
-            per = 8 // depth
-            rows.append([(line[x // per] >> (8 - depth * (x % per + 1))) & ((1 << depth) - 1)
-                         for x in range(w)])
+            rows.append(list(chain.from_iterable(
+                map(unpacked.__getitem__, line)))[:w])
     return rows, pal
 
 
