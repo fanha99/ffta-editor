@@ -1,7 +1,8 @@
 # Picture viewer
 
 A window of its own that shows any picture of the game put together as on
-screen, and says where each dot comes from. Read only. Not written yet.
+screen, and says where each dot comes from. Read only. Written; tested off screen
+only (`tests/test.py view`).
 
     python -m ffta.view [ROM | WORKSPACE]      its own window
 
@@ -35,8 +36,11 @@ screen, and says where each dot comes from. Read only. Not written yet.
   unpacking, and says so.
 - `load` is the ROM layer of step 4 of the [library](picture-library.md): when a
   kind moves, its module takes the function over and the viewer calls it there.
-- The build runs off the window's thread. Its time is not measured yet; if it is
-  slow, only the picture steps are applied.
+- Build and index run off the window's thread. Index 3..6 s; a workspace 12 s to
+  open, 5..6 s to reload, 30..42 s on a freshly written folder: nearly all of it
+  compares files, so no build step is left out.
+- A workspace of an older export is brought up to date in a temporary copy
+  (150 s the first time, then as above).
 - The editor can hold the same window later.
 
 ## Order
@@ -50,3 +54,12 @@ screen, and says where each dot comes from. Read only. Not written yet.
 
 Maps, world map screens, spells and fonts are left out of the first version:
 the first two have their own drawers, the others are laid out by code.
+
+Limits:
+
+- Tilemapped screens (title, opening, ending, world map) are in no kind: an edit
+  of one is not marked.
+- Bank pictures are shown without their timed animations.
+- A modded ROM opened directly needs the shipped one in `rom/` to follow moved
+  blocks. Not tried on a GG workspace.
+- Marks are tested with edited screens, not with edited portraits or units.

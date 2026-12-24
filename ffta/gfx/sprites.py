@@ -141,10 +141,10 @@ def sprite_sets(rom, b):
     return sets
 
 
-def every(rom, b, number):
+def every(rom, b, number, sets=None):
     """[(key, address of its frames)] of a set: the actions, then their
-    layers."""
-    found = sprite_sets(rom, b)[number]
+    layers.  `sets` is sprite_sets(rom, b), for a caller that asks often."""
+    found = (sets or sprite_sets(rom, b))[number]
     out = [(a, anim) for a, anim in enumerate(found['actions'])
            if anim is not None]
     for k in (1, 2):
