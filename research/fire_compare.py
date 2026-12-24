@@ -53,13 +53,23 @@ TARGETS = {a: ((16, -8),) for a in range(239, 247)}
 
 # the pose fire_capture.py patches in: (animation, its sprite set 31)
 POSES = {280: 0x34}
+# the same for the skills of skills.py: the caster drawn and its pose
+STANCES = {a: (31, 0x34) for a in (106, 117, 128, 327, 329)}
+
+
+# the unit the game casts these on stands elsewhere in the captured battle
+PLACES = {100: (192, 128), 329: (192, 128)}
 
 
 def cast(rom, animation, **kwargs):
+    if animation in PLACES:
+        kwargs['x'], kwargs['y'] = PLACES[animation]
     spell = effect(rom, animation, **kwargs)
     if animation in TARGETS:
         spell.targets = TARGETS[animation]
-    if animation in POSES:
+    if animation in STANCES:
+        spell.stance = STANCES[animation]
+    elif animation in POSES:
         spell.attack = (spell.attack[0], POSES[animation]) + spell.attack[2:4]
     return spell
 

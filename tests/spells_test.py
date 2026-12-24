@@ -359,11 +359,19 @@ def playing(rom):
     lengths.update(dict.fromkeys((14, 334, 338), 159))      # Judge, Judge Sword
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
+    lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 102,
+                    327: 102, 107: 125, 110: 104, 117: 125, 128: 110,
+                    141: 122, 143: 139})                    # one pose, a child
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     mix = functools.cache(      # many animations share a song: mixed once
         lambda song: len(spell.song_pcm(rom, song)))
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
+    late = bytearray(rom)       # Nurse's last flower falls 10 frames later
+    late[0x08149D12 - B] += 10
+    t.check('the child after Nurse\'s flowers waits for the last of them',
+            [when for when, _ in players.effect(bytes(late), 85).sounds()]
+            == [when + 10 * (when > 40) for when, _ in played[85].sounds()])
     t.check('each has a song that mixes',
             all(mix(song) for s in played.values() for _, song in s.sounds()))
     ice = played[32].frames()

@@ -193,6 +193,17 @@ what)`, read by the players, ignored by a build.
 | `elixir.py` | 251 Elixir | `0x081060FC` |
 | `cureall.py` | 260 Cureall | `0x08106F38` |
 | `toad.py` | 65 Toad | `0x080F06A4` |
+| `skills.py` | 85 Nurse | `0x080F41C8`, `0x080F3F7C`, `0x080F40DC` |
+| `skills.py` | 95 Mow Down | `0x080F6060`, `0x080F5F7C` |
+| `skills.py` | 99 Whirlwind | `0x080F6A40`, `0x080F695C` |
+| `skills.py` | 100 Earth Render, 329 Firestream | `0x080F6E74`, `0x080F6C48` |
+| `skills.py` | 106 Far Fist, 327 Breath of God | `0x080F7B18`, `0x080F7A34` |
+| `skills.py` | 107 Air Blast | `0x080F7F70`, `0x080F7EC0` |
+| `skills.py` | 110 Wild Swing | `0x080F86EC`, `0x080F8608` |
+| `skills.py` | 117 Warcry | `0x080F9168`, `0x080F9094` |
+| `skills.py` | 128 Bangaa Cry | `0x080FADA8`, `0x080FACF8` |
+| `skills.py` | 141 Swallowtail | `0x080FC13C`, `0x080FC058` |
+| `skills.py` | 143 Piercethrough | `0x080FC504`, `0x080FC444` |
 | `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
 | `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
 | `flare.py` | 63 Flare | `0x080F01E0` |
@@ -384,6 +395,29 @@ routine are not played.
 - Water's window lines are not in a capture, so the compare checks the pixels
   inside them: all match up to frame 51; frames 52..61 differ where the target
   is in its hit pose.
+
+Skills of one pose and a child a target (`skills.py`; read in code unless said,
+all 13 equal to mGBA in every frame):
+
+- The routine takes a pose (`0x080DDF68`, table of {u8 type, event, repeat,
+  delay}), acts on its event, then starts a task on each target every 30 or 40
+  frames (particle objects, reaction `0x080DCFE4`, a song). Nurse's three
+  flowers start 16, 28 and 40 frames in (u8 at `0x08149D10`).
+- `0x080DE1F0` (the pose is over) also answers yes for an animation held at an
+  event. Inferred from mGBA (95 and 110): an animation that runs out is over as
+  its last step begins.
+- `0x080DDF68` entry types: 1 stays `delay` frames at the event, 3 (and 2)
+  stays until `0x080DE3BC` resumes it (Far Fist).
+- A map sprite that is over is cleared from the map only while its background
+  stays on (inferred from mGBA, 95 and 106).
+- Far Fist's and Breath of God's child ends with the reaction, not with its
+  objects (inferred: the reaction is not read).
+- Poses 0x90 (106, 327), 0x98 (117, 128) and 0x54 (329) have no events in the
+  captured caster's sprite set 31: the game's cast hangs there. They were
+  compared with 0x34 patched in (`fire_capture.PATCHES`); the player poses
+  sprite set 11 by default (`caster.skills`, its choice, not verified).
+- 100 and 329 are cast on a unit elsewhere in the captured battle
+  (`fire_compare.PLACES`).
 
 ### Black magic tables
 

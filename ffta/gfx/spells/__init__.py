@@ -42,6 +42,7 @@ sensor    Sensor, Blitz, Mog Peek, Take Aim
 greased   Greased Bolt, Faster
 ultima    the Ultima attacks
 plain     skills of particle objects, palette scripts and songs only
+skills    Nurse and the skills of one pose and a child a target
 casting   the casting effect before a spell (no animation id; `before`)
 
 The part the routines share is ffta/gfx/spell.py.
@@ -104,6 +105,19 @@ _FILES.update({231: ('shot', 'Fireshot'), 232: ('shot', 'Boltshot'),
                251: ('elixir', 'Elixir'),
                260: ('cureall', 'Cureall'),
                65: ('toad', 'Toad')})
+_FILES.update({85: ('skills', 'Nurse'),
+               95: ('skills', 'MowDown'),
+               99: ('skills', 'Whirlwind'),
+               100: ('skills', 'EarthRender'),
+               329: ('skills', 'Firestream'),
+               106: ('skills', 'FarFist'),
+               327: ('skills', 'BreathOfGod'),
+               107: ('skills', 'AirBlast'),
+               110: ('skills', 'WildSwing'),
+               117: ('skills', 'Warcry'),
+               128: ('skills', 'BangaaCry'),
+               141: ('skills', 'Swallowtail'),
+               143: ('skills', 'Piercethrough')})
 PLAYABLE = tuple(sorted(_FILES))
 
 

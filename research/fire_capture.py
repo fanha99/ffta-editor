@@ -43,7 +43,12 @@ IO, PRAM, OAM, VRAM, WRAM = 0x400, 0x800, 0xC00, 0x1000, 0x21000
 # the cast stops there, so it takes 0x34; so do the breaths (124..126)
 PATCHES = {181: {0x080F47DE: 0x46C0}, 280: {0x0810A5F0: 0x2434},
            **{a: {0x081087C4: 0x2634} for a in (124, 125, 126)},
-           **{a: {0x081055D6: 0x46C0} for a in range(234, 239)}}
+           **{a: {0x081055D6: 0x46C0} for a in range(234, 239)},
+           # poses the captured caster has no events for: the cast stops
+           # there, so they take 0x34
+           106: {0x080F7C34: 0x2434}, 327: {0x080F7C34: 0x2434},
+           117: {0x080F9228: 0x2234},
+           128: {0x080FAE7A: 0x2234}, 329: {0x080F6FE4: 0x2434}}
 
 
 def image(animation):

@@ -258,14 +258,6 @@ class Timed(Spell):
         model = p['model']
         return self.steps(model + _at(self.rom, '<H', model + 2)[0])
 
-    def _length(self, address, delay):
-        """Frames a palette script takes."""
-        _, _, own, commands = self._commands(address)
-        return 1 + (own if delay is None else delay) + sum(
-            length * (_at(self.rom, '<B', address + offset)[0]
-                      if op in (10, 11) else 1)
-            for op, _, length, offset in commands)
-
     def _plan(self):
         """({frame: objects}, {frame: script lines}, {frame: (map, scroll)},
         [(frame, song)], (BLDCNT, {frame: BLDALPHA}), frames)"""
@@ -295,7 +287,7 @@ class Timed(Spell):
                 continue
             # a script runs to the end of its last wait
             script_end = max(script_end, p['at'] + max(found),
-                             p['at'] + self._length(p['address'],
+                             p['at'] + self.script_length(p['address'],
                                                     p['delay']))
         # what the routine waits for before it takes the picture off
         shown = {}

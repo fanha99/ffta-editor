@@ -16,7 +16,8 @@ _REACHED = {
     ('spell._burst_steps', 'H'): ('where a model\'s steps are', (0,), ()),
     **{(reader, 'H'): ('where a model\'s steps are', (0,), ())
        for reader in ('aero._burst_steps', 'barrier._steps', 'barrier.frames',
-                      'holy._beam_steps', 'life._light', 'timed._steps')},
+                      'holy._beam_steps', 'life._light', 'skills.sprite',
+                      'timed._steps')},
     ('holy._turn', 'h'): ('sine table, by angle', (), ()),
     ('stop._turns', 'B'): ('a rotation of a palette script: its turns', (),
                            ()),
@@ -38,6 +39,15 @@ _REACHED = {
                              'it stays', (), ()),
     ('plain.sounds', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
     ('timed.songs', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
+    ('skills.song', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
+    **{(reader, '4B'): ('the caster\'s pose: type, event, repeat, frames it '
+                        'stays', (), ())
+       for reader in ('skills.__init__', 'skills.resume')},
+    ('skills.routine', 'IH'): ('a palette script (pointer) and its delay', (),
+                               ()),
+    ('skills.routine', 'B'): ('frames before each flower falls', (), ()),
+    ('skills.routine', 'b'): ('how far the arrow flies, by facing', (), ()),
+    ('skills.rocks', 'b'): ('sequence or order of a rock, by facing', (), ()),
 }
 
 # constant -> (fields, is it a count)

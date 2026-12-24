@@ -27,6 +27,8 @@ C must not be copied anywhere.
 | `0x08046200`, `0x08049500`, `0x08046A4C` | clan experience after a mission | ported (`clan.reward`) | assembly |
 | `0x0811CDCC` | `clip` 24..28 | ported (`ffta/scene/greyfx.py`) | assembly |
 | `0x080F4DFC` | Saint Cross group | not ported | not read |
+| `0x080F41C8` | Nurse (85) | ported (`ffta/gfx/spells/skills.py`); unmatched draft in `Parked/` | assembly |
+| `0x080F6E74`, `0x080F6C48` | Earth Render, Firestream (100, 329) and their child | ported (`skills.py`); unmatched drafts in `Parked/` | assembly, in part |
 | `0x080F9B14` | child of Jump and Life Render: moves the attacker's sprite | not ported | not read |
 | `0x080DF31C` | a unit dissolving into sparks (`clip` 19..21) | ported | not recorded |
 | `0x080F8E3C` | sword skills | not ported | not read |
