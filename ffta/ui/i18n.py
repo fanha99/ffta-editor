@@ -223,25 +223,6 @@ WORDS = {
                   'dùng chung nó.'),
     'spell_play': ('Play the effect', 'Xem hiệu ứng'),
     'spell_sound': ('Sound', 'Âm thanh'),
-    'spell_note': ('Only what the effect itself draws and plays: no casting, '
-                   'darkening or damage. The sound is approximate.',
-                   'Chỉ gồm phần do chính hiệu ứng vẽ và phát: không có niệm '
-                   'phép, tối màn hình hay sát thương. Âm thanh là gần đúng.'),
-    'spell_burst': ('Burst, each frame %d x %d:',
-                    'Vụ nổ, mỗi khung %d x %d:'),
-    'spell_glow': ('Glow, %d x %d:', 'Quầng sáng, %d x %d:'),
-    'spell_particles': ('Particles %d, each frame %d x %d:',
-                        'Hạt %d, mỗi khung %d x %d:'),
-    'anim_nothing': ('No colours or pictures are known for it.',
-                     'Chưa biết nó dùng màu hay hình nào.'),
-    'anim_colours': ('Colours (%d rows), from spells/palettes.tsv:',
-                     'Màu (%d dãy), trong spells/palettes.tsv:'),
-    'anim_pictures': ('Picture pieces (%d files in spells/tiles/, 8 x 8 tiles '
-                      'as stored, to edit; grey, the game colours and '
-                      'arranges them):',
-                      'Mảnh hình (%d file trong spells/tiles/, ô 8 x 8 đúng '
-                      'như lưu trong ROM, để sửa; màu xám, game tô màu và '
-                      'ghép khi chạy):'),
 
     'portraits': ('Portraits', 'Chân dung'),
     'text': ('Text', 'Lời thoại'),

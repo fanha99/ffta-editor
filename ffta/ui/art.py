@@ -1,18 +1,16 @@
 """Pictures the window shows: item icons (from the workspace's icons/ folder)
-and what a spell animation loads (from spells/).  Display only."""
+and a spell animation being played.  Display only."""
 import csv
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
 
 from ffta.gfx.screens_gba import read_indexed
 from ffta.gfx.spells import PLAYABLE
 from ffta.ui.spellview import SpellView
 
 ZOOM = 2        # every picture is shown at this multiple of its own size
-SHOWN = 12      # tile pictures and colour rows one preview holds at most
 
 
 def zoomed(picture):
@@ -57,58 +55,12 @@ class Animations:
         more = ' +%d' % (len(names) - 3) if len(names) > 3 else ''
         return '%d · %s%s' % (i, ', '.join(names[:3]), more)
 
-    def _using(self, name, i):
-        return [r for r in _table(self.ws.find('spells/' + name))
-                if str(i) in (r.get('animations') or '').split()]
-
-    def colours(self, i):
-        """[[RRGGBB]] the rows of colours animation `i` loads."""
-        return [[r['c%d' % k] for k in range(16) if r.get('c%d' % k)]
-                for r in self._using('palettes.tsv', i)]
-
-    def pictures(self, i):
-        """Paths of the tile pictures animation `i` loads."""
-        paths = [self.ws.find('spells/tiles/%s.png' % r['tiles'][2:])
-                 for r in self._using('tiles.tsv', i)]
-        return [p for p in paths if os.path.isfile(p)]
-
     def preview(self, i, tr):
-        box = QWidget()
-        column = QVBoxLayout(box)
-        column.setContentsMargins(0, 8, 0, 0)
-
-        def note(text):
-            label = QLabel(text)
-            label.setWordWrap(True)
-            column.addWidget(label)
-
-        if i in PLAYABLE:
-            column.addWidget(SpellView(self.ws, i, tr))
-        else:
-            note(tr('anim_note'))
-        colours, pictures = self.colours(i), self.pictures(i)
-        if not colours and not pictures:
-            note(tr('anim_nothing'))
-        if colours:
-            note(tr('anim_colours', len(colours)))
-        for row in colours[:SHOWN]:
-            strip = QPixmap(18 * len(row), 16)
-            strip.fill(Qt.transparent)
-            painter = QPainter(strip)
-            for k, value in enumerate(row):
-                painter.fillRect(18 * k, 0, 16, 16, QColor('#' + value))
-            painter.end()
-            label = QLabel()
-            label.setPixmap(strip)
-            column.addWidget(label)
-        if pictures:
-            note(tr('anim_pictures', len(pictures)))
-        for path in pictures[:SHOWN]:
-            picture = QPixmap(path)
-            label = QLabel()
-            label.setPixmap(zoomed(picture))
-            line = QHBoxLayout()
-            line.addWidget(label)
-            line.addStretch()
-            column.addLayout(line)
-        return box
+        """The effect's play button and sound box, dead for one that cannot be
+        played."""
+        view = SpellView(self.ws, i, tr)
+        if i not in PLAYABLE:
+            view.button.setEnabled(False)
+            view.audible.setEnabled(False)
+            view.button.setToolTip(tr('anim_note'))
+        return view

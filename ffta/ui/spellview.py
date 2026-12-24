@@ -1,15 +1,14 @@
 """An ability's effect, played as ffta/gfx/spells draws it, with the
-workspace's spells/ edits, and its cells at their real size.  It reads the
-workspace's spells/ and audio/ files (ffta.playdata), not the ROM.  Each frame is
+workspace's spells/ edits.  It reads the workspace's spells/ and audio/ files (ffta.playdata), not the ROM.  Each frame is
 drawn as it is shown and the sound mixed with it; nothing is stored."""
 import os
 import shutil
 import tempfile
 
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer
+from PySide6.QtCore import QElapsedTimer, QTimer
 from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QGridLayout, QHBoxLayout, QLabel,
-                               QPushButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
+                               QScrollArea, QVBoxLayout, QWidget)
 
 from ffta import playdata
 from ffta.core.build import RomBuilder
@@ -19,7 +18,6 @@ from ffta.gfx.spells import assets, before, effect, numbers, playfiles
 from ffta.sound import playfiles as soundfiles
 
 ZOOM = 2
-ACROSS = 4                      # cells of a part in one row
 GROUND = (32, 40, 56)           # what the frames are drawn over
 TAIL = 8                        # silent frames that let the sink play out
 _images = {}                    # play folder -> (stamp, image with edits)
@@ -106,7 +104,7 @@ def pixmap(data, wide, high):
 class SpellView(QWidget):
     def __init__(self, ws, animation, tr):
         super().__init__()
-        self.ws, self.animation, self.tr_ = ws, animation, tr
+        self.ws, self.animation = ws, animation
         self.frames = []
         self.sound, self.image, self.at = None, None, 0
         column = QVBoxLayout(self)
@@ -124,11 +122,10 @@ class SpellView(QWidget):
         self.screen_.setFixedSize(240 * ZOOM, 160 * ZOOM)
         self.screen_.hide()
         column.addWidget(self.screen_)
-        self.status = QLabel(tr('spell_note'))
+        self.status = QLabel()          # why it does not play
         self.status.setWordWrap(True)
+        self.status.hide()
         column.addWidget(self.status)
-        self.parts = QVBoxLayout()
-        column.addLayout(self.parts)
         self.clock = QElapsedTimer()
         self.timer = QTimer(self)
         self.timer.setInterval(10)
@@ -145,37 +142,28 @@ class SpellView(QWidget):
                            for one in (cast, played) if one
                            for painter in [Painter(one, GROUND)]
                            for frame in one.frames()]
-            parts = played.parts()
         except (Exception, SystemExit) as e:
             self.status.setText(str(e) or type(e).__name__)
+            self.status.show()
             return
         # stageplayer imports the pages that import this one
         from ffta.ui.stageplayer import Sound
         if image is not self.image:
             self.close_sound()
             self.sound, self.image = Sound(image), image
-        self.status.setText(self.tr_('spell_note'))
-        self.show_parts(parts)
+        self.status.clear()
+        self.status.hide()
         self.screen_.show()
+        QTimer.singleShot(0, self.reveal)       # once it has its place
         self.play()
 
-    def show_parts(self, parts):
-        while self.parts.count():
-            self.parts.takeAt(0).widget().deleteLater()
-        for name, (wide, high, pictures) in parts:
-            box = QWidget()
-            grid = QGridLayout(box)
-            grid.setContentsMargins(0, 8, 0, 0)
-            key, _, number = name.partition(' ')
-            grid.addWidget(QLabel(self.tr_('spell_' + key, *(
-                [int(number)] if number else []), wide, high)),
-                0, 0, 1, ACROSS)
-            for i, data in enumerate(pictures):
-                label = QLabel()
-                label.setPixmap(pixmap(data, wide, high))
-                grid.addWidget(label, 1 + i // ACROSS, i % ACROSS)
-            grid.setColumnStretch(ACROSS, 1)
-            self.parts.addWidget(box)
+    def reveal(self):
+        """Scroll the page so that the whole picture is in view."""
+        area = self.parentWidget()
+        while area is not None and not isinstance(area, QScrollArea):
+            area = area.parentWidget()
+        if area is not None:
+            area.ensureWidgetVisible(self.screen_, 0, 4)
 
     def play(self):
         self.close_sound()

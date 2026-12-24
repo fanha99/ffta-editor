@@ -1333,15 +1333,24 @@ class Window(QMainWindow):
         rest = [c for c in rest if c != 'copy']
         for key, fields in pages + (('advanced', rest),):
             body = QWidget()
-            form = QFormLayout(body)
-            for field in fields:
-                if field in table.columns:
+            whole = QVBoxLayout(body)
+            fields = [f for f in fields if f in table.columns]
+            plays = key != 'advanced' and 'animation' in fields
+            # two columns leave the effect room under the values
+            half = -(-len(fields) // 2) if plays else len(fields)
+            columns = QHBoxLayout()
+            for part in filter(None, (fields[:half], fields[half:])):
+                form = QFormLayout()
+                for field in part:
                     label = field if key == 'advanced' else tr(field)
                     form.addRow(label, self.editor(table, i, field,
                                                    key == 'advanced'))
-                    if field == 'animation' and key != 'advanced':
-                        value = self.number(table.get(i, field)) or 0
-                        form.addRow(self.animations.preview(value, tr))
+                columns.addLayout(form, 1)
+            whole.addLayout(columns)
+            if plays:
+                value = self.number(table.get(i, 'animation')) or 0
+                whole.addWidget(self.animations.preview(value, tr))
+            whole.addStretch()
             scroll = QScrollArea(widgetResizable=True)
             scroll.setWidget(body)
             tabs.addTab(scroll, tr(key))

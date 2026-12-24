@@ -23,15 +23,18 @@ if os.name != 'nt':
 try:
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QImage
-    from PySide6.QtWidgets import QApplication, QComboBox
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
+                                   QPushButton, QWidget)
 except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
 from ffta import modfile, workspace
+from ffta.gfx.spells import PLAYABLE
 from ffta.scene import scriptasm
 from ffta.ui import app, commands, data, i18n, pages, scenedata
 from ffta.ui.gamescenes import Context
+from ffta.ui.spellview import SpellView
 
 
 HERE = 'ui'             # this run's folder under build/test
@@ -1403,9 +1406,16 @@ def basics(qt, window, ws, errors):
     t.check('an animation is picked by ability name',
             isinstance(box, QComboBox) and 'Fire' in box.currentText(),
             box.currentText())
-    t.check('its colours and pictures are found',
-            window.animations.colours(number)
-            and window.animations.pictures(number))
+    shown = window.animations.preview(number, window.tr_)
+    kinds = [type(w) for w in shown.children() if isinstance(w, QWidget)
+             and not w.isHidden()]
+    t.check('under the values only a play button and a sound box',
+            isinstance(shown, SpellView) and shown.button.isEnabled()
+            and kinds == [QPushButton, QCheckBox], str(kinds))
+    still = next(i for i in window.animations.abilities if i not in PLAYABLE)
+    t.check('an effect that cannot be played has them dead',
+            not window.animations.preview(still, window.tr_)
+            .button.isEnabled())
     window.show_table('jobs', 2)
     t.check('nothing is edited by looking', not any(ws.status().values()))
 
