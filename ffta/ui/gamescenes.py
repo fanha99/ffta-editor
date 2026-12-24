@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView,
 
 from ffta.battle import battles
 from ffta.scene import cutscenes, newscene, scriptasm
-from ffta.strings import dialogue
 from ffta.ui import commands
 from ffta.ui.data import reference, script_lengths
 from ffta.ui.mapview import MapView, map_motion, map_picture
@@ -474,20 +473,23 @@ class GameScenes:
         column.addWidget(_note('\n'.join(about) or tr('scene_no_event')))
 
         if events:
+            plays = QHBoxLayout()
             quick = QPushButton(tr('stage_scene'))
             quick.setToolTip(tr('stage_help_button'))
             quick.clicked.connect(
                 lambda *_: QTimer.singleShot(
                     0, lambda: window.watch_own(events[0])))
             window.editors['quick_view'] = quick
-            column.addWidget(quick, 0, Qt.AlignLeft)
+            plays.addWidget(quick)
             watch = QPushButton(tr('preview_scene'))
             watch.setToolTip(tr('preview_help'))
             watch.clicked.connect(
                 lambda *_: QTimer.singleShot(
                     0, lambda: window.watch(events[0])))
             window.editors['preview'] = watch
-            column.addWidget(watch, 0, Qt.AlignLeft)
+            plays.addWidget(watch)
+            plays.addStretch()
+            column.addLayout(plays)
 
         lines = self.lines_of[key]
         shown = QTableWidget(len(lines), 2)
@@ -521,10 +523,13 @@ class GameScenes:
             lambda n, _: shown.cellWidget(n, 1).isEnabled() and edit(n))
         shown.setMinimumHeight(220)
         window.editors['steps'] = shown
-        column.addWidget(shown, 3)
+        row = QHBoxLayout()
+        row.addWidget(shown, 1)
+        column.addLayout(row, 3)
 
         buttons = {}
-        row = QHBoxLayout()
+        side = QVBoxLayout()            # beside the list, for its height
+        row.addLayout(side)
         for label, call in (
                 ('add_step',
                  lambda n: self.open_form(window, key, n, True)),
@@ -535,9 +540,8 @@ class GameScenes:
             button.clicked.connect(
                 lambda *_, call=call: call(shown.currentRow()))
             window.editors[label] = buttons[label] = button
-            row.addWidget(button)
-        row.addStretch()
-        column.addLayout(row)
+            side.addWidget(button)
+        side.addStretch()
 
         below = QWidget()
         under = QVBoxLayout(below)
