@@ -50,9 +50,26 @@ python tests/test.py all [--boot]
 One line per suite; only FAIL lines are expanded. Do not read the logs or the
 screenshots when a suite says `ok`. On FAIL, grep `build/test/<name>.log`.
 
-- Run after an edit: only the suites that cover the change, without `--boot`.
-  Do not repeat a suite a subagent already passed on the same files. `all` is
-  for an occasional full check, not for every change.
+- Who runs what:
+
+  | who | runs |
+  |---|---|
+  | agent coding one part | one quick check of that part: a suite under a minute, or the one test function that covers it. No `--boot`, no `all`, no slow suite |
+  | coordinator, or a session working alone | the suites that cover the change, once, after the last merge, in the background |
+
+  The agent's report names what it ran and what it did not. A suite that passed
+  is not run again unless files it covers changed since (a merge counts).
+- Slow suites (4 to 8 minutes when run together): `ui-*`, `workspace`,
+  `stage`, `review`. Name the one `ui-` part for the page edited.
+- `all`: at the end of a large step or when the user asks, in the background.
+- Suites write to fixed folders under `build/test/`: never run the same one
+  twice at once in one working tree. Agents working at the same time each need
+  a worktree.
+- Code moved or merged with no intended change: compare its output before and
+  after instead of writing new tests. An intended change of output is a commit
+  of its own.
+- A failing check is not edited to pass: the agent reports it, the coordinator
+  decides whether the code or the check is wrong.
 - `--boot` (about 1 to 3 minutes per suite): when the write path or the offsets
   changed. Frames are compared by hash; PNGs are under `build/test/`.
 - The ROM is the copy in `rom/`; `FFTA_ROM` overrides it.

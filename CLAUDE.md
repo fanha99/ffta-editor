@@ -28,7 +28,9 @@ State of the project: @docs/status.md
   separate assembled copies. Every picture is edited in that form and cut back
   into ROM data by the build.
 - `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
-- After changing `ffta/`, `research/` or `tests/`, run the suite (`ffta-test` skill).
+- After changing `ffta/`, `research/` or `tests/`, run only the suites that cover
+  the change, once (`ffta-test` skill). An agent given part of a task runs one
+  quick check of its own part; the coordinator runs the suites after the merge.
 - Keep docs short: reference facts and open unknowns. No account of failed
   attempts for things that are solved.
 - When a task is finished or a new gap is found, update `docs/status.md`: one
