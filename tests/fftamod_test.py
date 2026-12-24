@@ -28,7 +28,7 @@ import quest_test
 
 
 def ffta(*args):
-    return t.tool('ffta.workspace', *args)
+    return t.tool('ffta.workspace', *args, extract='kept')
 
 
 def read(path):
@@ -93,7 +93,7 @@ def main():
     rom = t.rom()
 
     code, out = t.tool(os.path.join(t.ROOT, 'demo', 'quest_mod.py'),
-                       mod, ws, '--rom', t.ROM)
+                       mod, ws, '--rom', t.ROM, extract='kept')
     t.check('the quest is made in a workspace and saved', code == 0, out[-800:])
     code, out = ffta('open', mod, again, '--rom', t.ROM)
     if not t.check('the .fftamod opens on a fresh folder', code == 0,

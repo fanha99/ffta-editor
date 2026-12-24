@@ -81,7 +81,6 @@ def _spells(rom):
     for animation in PLAYABLE:
         played = effect(rom, animation)
         played.frames()
-        played.parts()
         played.sounds()
         cast = before(rom, animation)
         if cast:
@@ -90,12 +89,10 @@ def _spells(rom):
     for kind in casting.KINDS:
         played = casting.Casting(rom, kind)
         played.frames()
-        played.parts()
         played.sounds()
     for clip in scene.CLIPS:
         played = scene.effect(rom, clip)
         played.frames()
-        played.parts()
         played.sounds()
     assets.read_animations(rom)
     for block in {p for found in assets.read_sequences(rom).values()

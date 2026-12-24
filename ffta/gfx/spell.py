@@ -121,7 +121,7 @@ class Spell:
     """An animation at target position (x, y) of the screen.
 
     A routine gives `load()` (graphics into vram and palettes), `frames()`,
-    `sounds()` and `parts()` (its cells, for looking at)."""
+    `sounds()`."""
 
     def __init__(self, rom, x=120, y=96, palette=None):
         for name in dir(type(self)):            # the routine's numbers
@@ -539,23 +539,32 @@ class Spell:
         mixed = {}
         for entries, (hofs, vofs), inside, tall in layers:
             wave = frame.wave if entries is frame.bg_map else None
-            for x, y, line, colour in (
-                    (x, y, line, colour)
-                    for x, y, colour in (
-                        self._affine_pixels(*frame.affine) if entries is None
-                        else self._cached_pixels(entries))
-                    for line in range(tall)):
-                y = (y - vofs) % 256 * tall + line
-                x = (x - hofs - (wave[y] if wave and y < 160 else 0)) % 256
-                at = y * 240 + x
-                if x < 240 and y < 160 and (inside is None or at in inside):
-                    key = colour, under_bg2.get(at, screen[at])
+            if entries is None:
+                pixels = self._affine_pixels(*frame.affine)
+            else:
+                pixels = self._cached_pixels(entries)
+            # plain loops: this is run for every pixel of every layer
+            lines = range(tall)
+            for x, y, colour in pixels:
+                for line in lines:
+                    row = (y - vofs) % 256 * tall + line
+                    if row >= 160:
+                        continue
+                    column = (x - hofs - (wave[row] if wave else 0)) % 256
+                    if column >= 240:
+                        continue
+                    at = row * 240 + column
+                    if inside is not None and at not in inside:
+                        continue
+                    below = under_bg2.get(at, screen[at]) if under_bg2 \
+                        else screen[at]
+                    key = colour << 16 | below
                     out = mixed.get(key)
                     if out is None:
                         top = _channels(frame.bg_palette[colour])
                         out = mixed[key] = _colour(
                             [(a * eva + b * evb) >> 4 for a, b in
-                             zip(top, _channels(key[1]))])
+                             zip(top, _channels(below))])
                     screen[at] = out
                     if inside is not None:
                         under_bg2[at] = frame.bg_palette[colour]
@@ -637,23 +646,6 @@ class Spell:
 
     # ------------------------------------------------------------ the cells
 
-    def map_dots(self, cell):
-        """{(x, y) from the target: colour} of a map_cell."""
-        entries, ax, ay = cell
-        return {(x - ax, y - ay): self.bg_base[i]
-                for x, y, i in self._map_pixels(entries)}
-
-    def object_dots(self, entry, k):
-        """{(x, y) from the object: colour} of cell k of a particle object."""
-        out = {}
-        for a0, a1, n, px, py in reversed(
-                self.object_cell(entry['resource'], k)):
-            number = entry['base'] + n + (entry['palette'] << 12)
-            for x, y, p in self._object_pixels(a0, a1, number & 0x3FF,
-                                               px, py):
-                out[x, y] = self.obj_base[(number >> 12 & 15) * 16 + p]
-        return out
-
 
 
 class Sparks(Spell):
@@ -699,12 +691,6 @@ class Sparks(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('particles %d' % (i + 1), boxed(
-            [self.object_dots(e, k)
-             for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]
 
 
 class Strike(Spell):
@@ -801,20 +787,6 @@ class Strike(Spell):
                 f.frost = frost
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        """[(name, (wide, high, [RGB]))]: the burst and each particle object,
-        each cell once, in the order it first shows."""
-        def once(steps):
-            return list(dict.fromkeys(c & 0x3F for c, _ in steps))
-
-        out = [('burst', boxed([self.map_dots(self._cell(k))
-                                for k in once(self._burst_steps())]))]
-        for i, e in enumerate(self._particles()):
-            out.append(('particles %d' % (i + 1),
-                        boxed([self.object_dots(e, k)
-                               for k in once(e['steps'])])))
         return out
 
 
@@ -928,26 +900,6 @@ class Box(Burst):
     def _scripts(self):
         """SCRIPTS are (address, frames before it) here."""
         return self.scripts(self.SCRIPTS)
-
-
-def boxed(cells, under=(24, 24, 32)):
-    """(wide, high, [RGB bytes]) of dot pictures on one common box, so each
-    keeps its size and place beside the others."""
-    dots = [d for d in cells if d]
-    if not dots:
-        return 0, 0, []
-    xs = [x for d in dots for x, _ in d]
-    ys = [y for d in dots for _, y in d]
-    left, top = min(xs), min(ys)
-    wide, high = max(xs) - left + 1, max(ys) - top + 1
-    out = []
-    for d in dots:
-        picture = bytearray(bytes(under) * (wide * high))
-        for (x, y), colour in d.items():
-            at = 3 * ((y - top) * wide + x - left)
-            picture[at:at + 3] = bytes(rgb(colour))
-        out.append(bytes(picture))
-    return wide, high, out
 
 
 # ------------------------------------------------------------------ sound

@@ -119,7 +119,7 @@ def read_names(rom):
 def read_recruits(rom):
     out = []
     for i in range(RECRUIT_COUNT):
-        r = rom[RECRUITS - B + i * RECRUIT_REC:][:RECRUIT_REC]
+        r = rom[RECRUITS - B + i * RECRUIT_REC:RECRUITS - B + i * RECRUIT_REC + RECRUIT_REC]
         out.append({'index': i, 'weight': r[0], 'level_offset': r[1] - 3,
                     'type': r[2], 'job': r[3],
                     'abilities': list(struct.unpack_from('<2H', r, 4)),
@@ -256,7 +256,7 @@ def main(argv):
     real = table_checks(rom, base, jobs, names, enc)
     real += code_checks(rom, jobs, names, recruits)
     real.append(check('FIELDS round-trips every record', (
-        (i, pack(r) == rom[base - B + i * REC:][:REC])
+        (i, pack(r) == rom[base - B + i * REC:base - B + i * REC + REC])
         for i, r in read_specials(rom).items())))
     show(real)
     failed += [c[0] for c in real if c[1] != c[2] or not c[2]]
@@ -285,7 +285,7 @@ def main(argv):
             start_job_name=job_name(r['start_job']),
             second_job_name=job_name(r['second_job']),
             hardcoded=HARDCODED.get(i), encounters=sorted(set(placed[i])),
-            raw=rom[base - B + i * REC:][:REC].hex(), **r))
+            raw=rom[base - B + i * REC:base - B + i * REC + REC].hex(), **r))
     story = [{'pool': p, 'special': movs(rom, a),
               'name': names[read_specials(rom)[movs(rom, a)]['name_id']],
               'job': movs(rom, j), 'job_name': jobs[movs(rom, j)]['name'],

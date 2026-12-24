@@ -1,6 +1,6 @@
 """Barrier (13): routine 0x080E56B0.  A burst on BG2 rises for two seconds,
 then a second, on BG3, takes its place while its colours roll."""
-from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08396FF4
@@ -73,18 +73,4 @@ class Barrier(Spell):
             f.objects = particles.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        dots = []
-        for model, base, row in (RISING, HELD):
-            cells = dict.fromkeys(c & 0x3F for c, _ in self._steps(model))
-            dots += [self.map_dots(self.map_cell(model, k, base, row))
-                     for k in cells]
-        out = [('burst', boxed(dots))]
-        tables = self._table(*PARTICLES[:2]) + self._table(*PARTICLES[2:])
-        for i, e in enumerate(tables):
-            cells = dict.fromkeys(c & 0x3F for c, _ in e['steps'])
-            out.append(('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k) for k in cells])))
         return out

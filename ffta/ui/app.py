@@ -424,7 +424,6 @@ class Window(QMainWindow):
         self.yours, self.picked = False, {}
         self.shelf, self.entry = ORIGIN, None
         self.undo.clear()
-        self.remember('workspace', ws.path)
         self.build()
         return True
 
@@ -1333,15 +1332,24 @@ class Window(QMainWindow):
         rest = [c for c in rest if c != 'copy']
         for key, fields in pages + (('advanced', rest),):
             body = QWidget()
-            form = QFormLayout(body)
-            for field in fields:
-                if field in table.columns:
+            whole = QVBoxLayout(body)
+            fields = [f for f in fields if f in table.columns]
+            plays = key != 'advanced' and 'animation' in fields
+            # two columns leave the effect room under the values
+            half = -(-len(fields) // 2) if plays else len(fields)
+            columns = QHBoxLayout()
+            for part in filter(None, (fields[:half], fields[half:])):
+                form = QFormLayout()
+                for field in part:
                     label = field if key == 'advanced' else tr(field)
                     form.addRow(label, self.editor(table, i, field,
                                                    key == 'advanced'))
-                    if field == 'animation' and key != 'advanced':
-                        value = self.number(table.get(i, field)) or 0
-                        form.addRow(self.animations.preview(value, tr))
+                columns.addLayout(form, 1)
+            whole.addLayout(columns)
+            if plays:
+                value = self.number(table.get(i, 'animation')) or 0
+                whole.addWidget(self.animations.preview(value, tr))
+            whole.addStretch()
             scroll = QScrollArea(widgetResizable=True)
             scroll.setWidget(body)
             tabs.addTab(scroll, tr(key))
@@ -1586,7 +1594,7 @@ def main(argv):
     app = QApplication.instance() or QApplication([])
     window = Window()
     window.show()
-    path = argv[0] if argv else window.setting('workspace')
-    if path and os.path.exists(os.path.join(path, 'mod.json')):
-        window.load(path)
+    # none is opened by itself: several windows may work on different ones
+    if argv and os.path.exists(os.path.join(argv[0], 'mod.json')):
+        window.load(argv[0])
     return app.exec()

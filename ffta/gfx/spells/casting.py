@@ -13,7 +13,7 @@ the low byte says which effect, bits 8..11 its colours.  Effects 0, 1, 2, 3 and
 Frame 0 is the pose's first.  The caster is not drawn: `ready` is the frame it
 stops on and `HOLD` how long, for who draws it.
 """
-from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, boxed
+from ffta.gfx.spell import ATTACKER, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own, read
 
 KINDS = (0, 1, 2, 3, 8)
@@ -99,10 +99,3 @@ class Casting(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return ([('glow', boxed([self.map_dots(self._picture())]))]
-                + [('particles %d' % (i + 1), boxed(
-                    [self.object_dots(e, k) for k in dict.fromkeys(
-                        c & 0x3F for c, _ in e['steps'])]))
-                   for i, e in enumerate(self._particles())])

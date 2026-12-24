@@ -4,7 +4,7 @@ per-target child 0x080E3AC8.
 A glow on BG2 and objects placed by the screen's middle, then objects and a
 second song at the target.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST = 2
@@ -90,16 +90,4 @@ class Cure(Spell):
             f.objects = cast.get(t, []) + hit.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        """The glow and each kind of object, as Strike.parts."""
-        glow = self._glow()
-        out = [('glow', boxed([self.map_dots(glow)]))]
-        entries = self._entries(CASTS, CAST_COUNTS) \
-            + self._entries(HITS, HIT_COUNTS)
-        for i, e in enumerate(entries):
-            out.append(('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k) for k in
-                 dict.fromkeys(c & 0x3F for c, _ in e['steps'])])))
         return out

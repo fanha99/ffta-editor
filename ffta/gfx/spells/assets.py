@@ -28,6 +28,7 @@ from ffta.gamedata.abilities import read_abilities, names_of
 from ffta.core.build import B, RomBuilder
 from ffta.core.find_callers import thumb_bl_graph
 from ffta.core.lz77 import compress, lz77
+from ffta.core.memo import of_rom
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import numbers
 from ffta.gamedata.stats import UI_NAMES
@@ -212,6 +213,7 @@ def _tile_entry(rom, at):
     return block, holder, size
 
 
+@of_rom
 def read_tiles(rom):
     """{block address: {bits a pixel, 8bpp, compressed, pixels, holders,
     entries}}.  A block is {u8 bits, u8 flags (1: 8bpp, 2: LZ77), u16, data}."""

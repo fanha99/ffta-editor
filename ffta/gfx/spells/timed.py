@@ -9,7 +9,7 @@ The attacker's pose and the target's reaction are not drawn.  Where a routine
 asks what kind the target is (0x080DD580) the answer is the captured unit's,
 yes.
 """
-from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, boxed
+from ffta.gfx.spell import ATTACKER, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 MAP = 0x5800
@@ -380,22 +380,4 @@ class Timed(Spell):
             f.objects = objects.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        out = []
-        for p in self.given:
-            if p['kind'] == 'box':
-                entries, ax, ay = self._picture(p)
-                out.append(('picture', boxed([self.map_dots(
-                    (entries, ax, ay))])))
-            elif p['kind'] == 'sprite':
-                out.append(('picture', boxed([self.map_dots(
-                    self._picture(p, k)) for k in dict.fromkeys(
-                        c for c, _ in self._steps(p))])))
-            elif p['kind'] == 'particles':
-                for e in self._objects(p):
-                    out.append(('particles %d' % len(out), boxed(
-                        [self.object_dots(e, k) for k in dict.fromkeys(
-                            c & 0x3F for c, _ in e['steps'])])))
         return out

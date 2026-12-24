@@ -6,7 +6,7 @@ it with them; then the screen flashes and more objects burst out.
 The target's reaction is not drawn.  The answer to "is the target shown"
 (0x080DD580) is the captured unit's, yes.
 """
-from ffta.gfx.spell import Frame, Spell, _at, _ramp, bg_affine, boxed
+from ffta.gfx.spell import Frame, Spell, _at, _ramp, bg_affine
 from ffta.gfx.spells.numbers import Num, Own
 
 JUDGE = 14
@@ -137,18 +137,3 @@ class Judge(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        image = self.affine_map(self.affine_screen(GROWN))
-        ax, ay = self._anchor(0)
-        dots = {(x - ax, y - ay): self.bg_base[c]
-                for y, row in enumerate(image)
-                for x, c in enumerate(row) if c}
-        bx, by = self._anchor(1)
-        return [('grown', boxed([dots])),
-                ('falling', boxed([self.map_dots(
-                    (self.screen_map(PICTURE), bx, by))]))] + [
-            ('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k)
-                 for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]

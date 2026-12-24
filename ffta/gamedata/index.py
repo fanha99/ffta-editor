@@ -94,7 +94,7 @@ def new_items(rom):
     if said:
         return list(newitems.IDS[:said[2]])
     base = address(rom, 'items') - B
-    return [i for i in newitems.IDS if any(rom[base + i * 0x20:][:0x20])]
+    return [i for i in newitems.IDS if any(rom[base + i * 0x20:base + i * 0x20 + 0x20])]
 
 
 def check(rom, original, tables):

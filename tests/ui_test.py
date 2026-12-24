@@ -23,15 +23,18 @@ if os.name != 'nt':
 try:
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QImage
-    from PySide6.QtWidgets import QApplication, QComboBox
+    from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
+                                   QPushButton, QWidget)
 except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
 from ffta import modfile, workspace
+from ffta.gfx.spells import PLAYABLE
 from ffta.scene import scriptasm
 from ffta.ui import app, commands, data, i18n, pages, scenedata
 from ffta.ui.gamescenes import Context
+from ffta.ui.spellview import SpellView
 
 
 HERE = 'ui'             # this run's folder under build/test
@@ -1403,9 +1406,16 @@ def basics(qt, window, ws, errors):
     t.check('an animation is picked by ability name',
             isinstance(box, QComboBox) and 'Fire' in box.currentText(),
             box.currentText())
-    t.check('its colours and pictures are found',
-            window.animations.colours(number)
-            and window.animations.pictures(number))
+    shown = window.animations.preview(number, window.tr_)
+    kinds = [type(w) for w in shown.children() if isinstance(w, QWidget)
+             and not w.isHidden()]
+    t.check('under the values only a play button and a sound box',
+            isinstance(shown, SpellView) and shown.button.isEnabled()
+            and kinds == [QPushButton, QCheckBox], str(kinds))
+    still = next(i for i in window.animations.abilities if i not in PLAYABLE)
+    t.check('an effect that cannot be played has them dead',
+            not window.animations.preview(still, window.tr_)
+            .button.isEnabled())
     window.show_table('jobs', 2)
     t.check('nothing is edited by looking', not any(ws.status().values()))
 
@@ -1872,6 +1882,35 @@ PARTS = {
 }
 
 
+def started(w):
+    """What the program opens by itself, with `w` remembered by an older one."""
+    opened = []
+
+    class Seen(app.Window):
+        def __init__(self):
+            super().__init__(settings=False)
+
+        def setting(self, key, default=''):
+            return w if key == 'workspace' else super().setting(key, default)
+
+        def show(self):
+            pass
+
+        def load(self, path):
+            opened.append(path)
+
+    real = app.Window, QApplication.exec
+    app.Window, QApplication.exec = Seen, lambda *_: 0
+    try:
+        app.main([])
+        alone = list(opened)
+        app.main([w])
+    finally:
+        app.Window, QApplication.exec = real
+    t.check('the program starts with no workspace, or with the one it is given',
+            (alone, opened) == ([], [w]), [alone, opened])
+
+
 def main():
     global HERE
     part = next((a for a in sys.argv[1:] if a in PARTS), None)
@@ -1903,6 +1942,8 @@ def main():
         t.check('a new workspace is made and opens', ws is not None
                 and not errors, errors or window.problems.count())
     ws = window.ws
+    if part in (None, 'main'):
+        started(w)
     for name in [part] if part else PARTS:
         for run in PARTS[name]:
             start = time.time()

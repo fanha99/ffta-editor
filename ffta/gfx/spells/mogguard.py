@@ -3,7 +3,7 @@
 A picture on BG2 at the target with a palette script, a blend and two songs.
 The attacker's pose and the lift of the target are not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import Frame, Spell, _at
 
 LOADERS = 0x0839CC74        # u32 by variant: loader sequence
 COUNTS = 0x0839CC7C         # u8 by variant
@@ -57,7 +57,3 @@ class MogGuard(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('picture', boxed(
-            [self.map_dots(self._picture())]))]

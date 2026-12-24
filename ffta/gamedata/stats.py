@@ -304,7 +304,7 @@ def rows(rom, table):
     if table == 'items':
         ids += added
     for i in ids:
-        rec = rom[base - B + i * stride:][:stride]
+        rec = rom[base - B + i * stride:base - B + i * stride + stride]
         n = struct.unpack_from('<H', rec, 0)[0]
         row = {'id': i, 'name': names[n] if n < len(names) else ''}
         if special_names and rec[0] < len(special_names):
@@ -335,9 +335,9 @@ def _copy_of(rom, table, ident):
         icon = icons.entry(ident)
         candidates = [i for i in candidates if icons.entry(i) == icon] \
             or candidates
-    rec = rom[base + ident * stride:][:stride]
+    rec = rom[base + ident * stride:base + ident * stride + stride]
     return min(candidates, key=lambda i: sum(
-        a != b for a, b in zip(rec, rom[base + i * stride:][:stride])))
+        a != b for a, b in zip(rec, rom[base + i * stride:base + i * stride + stride])))
 
 
 def _upto(field, table, job_end):
@@ -430,7 +430,7 @@ def _changed(rom, table, index, values):
     base, stride, count, fields, _ = TABLES[table]
     if not 0 <= index < count:
         return values                       # edit() reports it
-    rec = rom[base - B + index * stride:][:stride]
+    rec = rom[base - B + index * stride:base - B + index * stride + stride]
     known = {f[0]: f for f in fields}
     return {k: v for k, v in values.items()
             if k not in known or read_field(rec, known[k]) != v}
@@ -496,7 +496,7 @@ def add_abilities(builder, records):
     for source, values in records:
         if not 0 < source < ABILITY_COUNT:
             raise ValueError('copy: no ability %d' % source)
-        rec = bytearray(table[source * ABILITY_STRIDE:][:ABILITY_STRIDE])
+        rec = bytearray(table[source * ABILITY_STRIDE:source * ABILITY_STRIDE + ABILITY_STRIDE])
         for name, value in values.items():
             write_field(rec, 0, known[name], value)
         table += rec
@@ -533,11 +533,11 @@ def add_jobs(builder, records):
     if JOB_COUNT + len(records) - 1 > MAX_JOB:
         raise ValueError('a job id is at most %d' % MAX_JOB)
     known = {f[0]: f for f in JOB_FIELDS + [u16('name_id', 0x00)]}
-    table = bytearray(builder.buf[JOB - B:][:JOB_COUNT * JOB_STRIDE])
+    table = bytearray(builder.buf[JOB - B:JOB - B + JOB_COUNT * JOB_STRIDE])
     for source, values in records:
         if not 0 <= source < JOB_COUNT:
             raise ValueError('copy: no job %d' % source)
-        rec = bytearray(table[source * JOB_STRIDE:][:JOB_STRIDE])
+        rec = bytearray(table[source * JOB_STRIDE:source * JOB_STRIDE + JOB_STRIDE])
         for name, value in values.items():
             write_field(rec, 0, known[name], value)
         table += rec
@@ -558,7 +558,7 @@ def add_specials(builder, records):
                          % MAX_INDEX)
     known = {f[0]: _upto(f, 'specials', builder.job_end)
              for f in SPECIAL_FIELDS}
-    table = bytearray(builder.buf[SPECIAL - B:][:SPECIAL_END * SPECIAL_STRIDE])
+    table = bytearray(builder.buf[SPECIAL - B:SPECIAL - B + SPECIAL_END * SPECIAL_STRIDE])
     for values in records:
         rec = bytearray(SPECIAL_STRIDE)
         for name, value in values.items():

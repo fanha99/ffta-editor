@@ -5,8 +5,7 @@ A picture on BG2 at the target with two palette scripts and a song; then one
 window object, inside which BG3 shows, and a script over the map's colours.
 The target's reaction is not drawn.
 """
-from ffta.gfx.spell import (Frame, Spell, _at, _channels, _colour, _ramp,
-                            boxed)
+from ffta.gfx.spell import (Frame, Spell, _at, _channels, _colour, _ramp)
 from ffta.gfx.spells.numbers import Own
 
 LOADER, LOADED = 0x08396D34, 5
@@ -122,8 +121,3 @@ class Dispel(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('picture', boxed(
-            [self.map_dots((self.screen_map(MAP),) + _at(
-                self.rom, '<2x2B', PICTURE))]))]

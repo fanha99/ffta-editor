@@ -1,7 +1,7 @@
 """Holy (12): routine 0x080E54C8.  Twelve orbs, scaled sprites, close on the
 target (0x080E4EB0); then a pillar of light on BG2, its 40 lines shown four
 screen lines each (0x080E5310)."""
-from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08396DDC, 5
@@ -139,16 +139,4 @@ class Holy(Spell):
             f.objects = f.objects + rings.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        cells = dict.fromkeys(c & 0x3F for c, _ in self._beam_steps())
-        out = [('burst', boxed([self.map_dots(self._cell(k)) for k in cells]))]
-        resource, base, palette = ORB
-        orb = dict(resource=resource, base=base, palette=palette)
-        out.append(('particles 1', boxed([self.object_dots(orb, 0)])))
-        for i, e in enumerate(self._rings()):
-            cells = dict.fromkeys(c & 0x3F for c, _ in e['steps'])
-            out.append(('particles %d' % (i + 2), boxed(
-                [self.object_dots(e, k) for k in cells])))
         return out

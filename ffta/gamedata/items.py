@@ -82,7 +82,7 @@ def decode_record(raw):
 
 
 def read_records(rom, base=ITEM):
-    return [decode_record(rom[base - B + i * ITEM_STRIDE:][:ITEM_STRIDE])
+    return [decode_record(rom[base - B + i * ITEM_STRIDE:base - B + i * ITEM_STRIDE + ITEM_STRIDE])
             for i in range(ITEM_COUNT)]
 
 
@@ -273,7 +273,7 @@ def table_checks(rom, recs, ui):
         out = bytearray(ITEM_STRIDE)
         for n, o, f in FIELDS:
             struct.pack_into(f, out, o, r[n])
-        return out == rom[ITEM - B + i * ITEM_STRIDE:][:ITEM_STRIDE]
+        return out == rom[ITEM - B + i * ITEM_STRIDE:ITEM - B + i * ITEM_STRIDE + ITEM_STRIDE]
 
     return [
         row('FIELDS repacks every record byte for byte', ids, repacks),
@@ -417,7 +417,8 @@ def main(argv):
                     ITEM_TYPES[t] in j['equip_types']
                     and (j['race'] == 4 or not women))}),
             description=desc.get(i), raw=rom[
-                ITEM - B + i * ITEM_STRIDE:][:ITEM_STRIDE].hex(), **r))
+                ITEM - B + i * ITEM_STRIDE:
+                ITEM - B + (i + 1) * ITEM_STRIDE].hex(), **r))
 
     os.makedirs(out_dir, exist_ok=True)
     for fname, data in (('items', items),

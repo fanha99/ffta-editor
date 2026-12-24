@@ -4,7 +4,7 @@ while a palette script colours it.
 
 The target's reaction is not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import Frame, Spell, _at
 
 ANIMATION = 283
 SEQUENCE = 0x083A1CCC               # tiles of both and the map
@@ -57,11 +57,3 @@ class Matra(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('picture', boxed([self.map_dots((self.screen_map(MAP), 0,
-                                                  0))]))] + [
-            ('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k)
-                 for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]

@@ -79,7 +79,7 @@ def read_field(rec, field):
 
 
 def records(rom, base=MISSION, stride=STRIDE):
-    return [rom[base - B + i * stride:][:stride] for i in range(COUNT)]
+    return [rom[base - B + i * stride:base - B + i * stride + stride] for i in range(COUNT)]
 
 
 def strings(rom, table):
@@ -93,7 +93,7 @@ def mission_item_name(units, code):
 
 def job_name(rom, units, key):
     for i in range(43):
-        job, k = rom[JOB_KEYS - B + 2 * i:][:2]
+        job, k = rom[JOB_KEYS - B + 2 * i:JOB_KEYS - B + 2 * i + 2]
         if k == key:
             n = struct.unpack_from('<H', rom, 0x521A14 + job * 0x34)[0]
             return units[n]

@@ -8,7 +8,7 @@ Each loads its tiles, most have the attacker take its pose and wait for an
 event of it, then start everything at once.  The attacker and the
 target's reaction are not drawn.
 """
-from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at, boxed
+from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own, read as number
 
 
@@ -124,9 +124,3 @@ class Plain(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('particles %d' % (i + 1), boxed(
-            [self.object_dots(e, k)
-             for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]

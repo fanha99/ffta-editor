@@ -45,7 +45,7 @@ def read_jobs(rom, names=None, ui=None):
     reqs = read_requirements(rom)
     out = []
     for i in range(COUNT):
-        r = rom[JOB - B + i * STRIDE:][:STRIDE]
+        r = rom[JOB - B + i * STRIDE:JOB - B + i * STRIDE + STRIDE]
         h = lambda o: r[o] | r[o + 1] << 8
         elem = struct.unpack_from('<I', r, 0x12)[0]
         stats = int.from_bytes(r[0x1A:0x20], 'little')

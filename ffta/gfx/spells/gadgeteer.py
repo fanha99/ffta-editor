@@ -6,7 +6,7 @@ by a sine, scrolling), then sparkles on each target (child 0x0810578C).  The
 caster is at (x, y); `targets` are places from it.  The caster's pose, the
 targets' own reaction and the status text are not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import Frame, Spell, _at
 from ffta.gfx.spells.holy import SINES
 from ffta.gfx.spells.numbers import Num
 
@@ -116,15 +116,4 @@ class Gadgeteer(Spell):
             f.objects = shown.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        _, _, ax, ay = _at(self.rom, '<4B', self._word(MAPS))
-        out = [('picture', boxed([self.map_dots(
-            (self.screen_map(0x5800), ax, ay))]))]
-        for i, e in enumerate(self._entries(CASTER, 3) + [self._coin()]
-                              + self._entries(SPARKLES, 2)):
-            out.append(('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k) for k in
-                 dict.fromkeys(c & 0x3F for c, _ in e['steps'])])))
         return out
