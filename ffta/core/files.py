@@ -5,11 +5,17 @@
     found.listdir('screens/banks/worldmap')     # names in either
     found.rows('stats/jobs.tsv', keys=('id',))  # edited rows over the original
     found.was('dialogue.txt')       # as extracted: what an edit is told from
+    found.data('dialogue.txt')      # the bytes at find(), None without a file
+    found.was_data('dialogue.txt')  # the bytes at was()
 
 A workspace keeps what was extracted in .ffta/original; a file deleted from the
 root counts as unchanged.  An assets folder has no such copy and reads itself.
+`Files(folder, shipped=game)` takes the ROM itself in place of .ffta/original
+(ffta/shipped.py): then data(), was_data() and rows() write nothing on disk,
+while find() and was() put the game's file in a temporary folder.
 """
 import csv
+import io
 import os
 
 ORIGINAL = ('.ffta', 'original')
@@ -21,17 +27,32 @@ def read(path):
     """[{column: text}] of a spreadsheet, [] when there is none."""
     if not os.path.isfile(path):
         return []
-    with open(path, encoding='utf-8-sig', newline='') as f:
-        return list(csv.DictReader(
-            (x for x in f if not x.startswith('#')), delimiter='\t',
-            quoting=csv.QUOTE_NONE))
+    with open(path, 'rb') as f:
+        return parse(f.read())
+
+
+def parse(data):
+    """read() of the bytes of a spreadsheet; None is one that is not there."""
+    lines = io.StringIO((data or b'').decode('utf-8-sig'), newline='')
+    return list(csv.DictReader((x for x in lines if not x.startswith('#')),
+                               delimiter='\t', quoting=csv.QUOTE_NONE))
+
+
+def _bytes(path):
+    if not os.path.isfile(path):
+        return None
+    with open(path, 'rb') as f:
+        return f.read()
 
 
 class Files:
-    def __init__(self, folder, original=None):
-        """`original` is found in a workspace when not given."""
-        self.folder = folder
-        if original is None:
+    def __init__(self, folder, original=None, shipped=None):
+        """`original` is found in a workspace when not given; with `shipped`
+        (a shipped.Shipped) there is none."""
+        self.folder, self.shipped = folder, shipped
+        if shipped is not None:
+            original = None
+        elif original is None:
             found = os.path.join(folder, *ORIGINAL)
             original = found if os.path.isdir(found) else None
         self.original = original
@@ -39,16 +60,26 @@ class Files:
     def find(self, rel):
         """The path to read for `rel`, '/' between its parts."""
         path = os.path.join(self.folder, *rel.split('/'))
-        if self.original and not os.path.exists(path):
-            return os.path.join(self.original, *rel.split('/'))
+        if (self.shipped or self.original) and not os.path.exists(path):
+            return self.was(rel)
         return path
 
     def was(self, rel):
         """The path of `rel` as extracted."""
+        if self.shipped:
+            return self.shipped.path(rel)
         return os.path.join(self.original or self.folder, *rel.split('/'))
 
+    def data(self, rel):
+        path = os.path.join(self.folder, *rel.split('/'))
+        return _bytes(path) if os.path.exists(path) else self.was_data(rel)
+
+    def was_data(self, rel):
+        return self.shipped.read(rel) if self.shipped \
+            else _bytes(self.was(rel))
+
     def listdir(self, rel):
-        out = set()
+        out = set(self.shipped.listdir(rel)) if self.shipped else set()
         for root in (self.folder, self.original):
             path = root and os.path.join(root, *rel.split('/'))
             if path and os.path.isdir(path):
@@ -62,9 +93,10 @@ class Files:
         starts as that one, a new last row of a pair of keys as the one before
         it."""
         mine = os.path.join(self.folder, *rel.split('/'))
-        if not self.original:
+        if not (self.shipped or self.original):
             return read(mine)
-        out = {tuple(r.get(k) for k in keys): r for r in read(self.was(rel))}
+        out = {tuple(r.get(k) for k in keys): r
+               for r in parse(self.was_data(rel))}
         for row in read(mine):
             key = tuple(row.get(k) for k in keys)
             base = out.get(key)

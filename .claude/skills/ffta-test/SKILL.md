@@ -25,6 +25,7 @@ python tests/test.py all [--boot]
 | `stage` | the Python scene player: interpreter, drawing, sound; with `--boot`, frames against mGBA |
 | `review` | the player on a workspace's files: edits seen with no build |
 | `sheets` | sprite sheets and piece banks, sheet edits written back |
+| `shipped` | every export file served from the ROM, a workspace's own files over it (1 min) |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
 | `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |

@@ -41,7 +41,9 @@ from ffta import campaign, export_assets, modfile, playdata
 from ffta.export_assets import STEPS, read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
+from ffta.shipped import Shipped
 from ffta.core.build import ROM_SHA1, allow_base
+from ffta.core.files import Files
 
 FORMAT = 1
 
@@ -205,6 +207,7 @@ class Workspace:
             raise SystemExit('mod.json: format %r, this program reads %d'
                              % (self.mod.get('format'), FORMAT))
         self._rom_path, self._rom = rom_path, None
+        self._game = None
 
     def at(self, rel):
         return os.path.join(self.path, *rel.split('/'))
@@ -229,6 +232,14 @@ class Workspace:
                 self._rom = None
                 raise
         return self._rom
+
+    @property
+    def files(self):
+        """The workspace's own files over the ROM's, .ffta/original not
+        used."""
+        if self._game is None:
+            self._game = Files(self.path, shipped=Shipped(self.rom))
+        return self._game
 
     def need_original(self):
         """Extract the comparison copy again if it was deleted, and give a

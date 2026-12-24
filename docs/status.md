@@ -78,6 +78,7 @@ Roughly by how much each blocks a campaign.
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| Fast workspace | the ROM as the original, a workspace of edits only; step 1 of 5 done (any export file from the ROM, `shipped.py`), nothing uses it yet | [design](design/rom-as-original.md) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
 
 Game routines the decomp has no C for: [decomp gaps](decomp-gaps.md).
