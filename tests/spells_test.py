@@ -389,6 +389,7 @@ def playing(rom):
     lengths.update({108: 49, 178: 49, 282: 49})
     lengths.update({231: 89, 232: 92, 233: 118})            # the elemental shots
     lengths[62] = 290                                       # Meteor
+    lengths.update({21: 294, 312: 294})                     # Giga Flare
     lengths[297] = 73                                       # Devil Gaze
     lengths.update({251: 82})                  # Elixir
     lengths.update({260: 90})                  # Cureall
