@@ -13,6 +13,8 @@ in missionflow.py.  The 64-entry limit's evictions are not ported.  docs/formats
 """
 import os
 
+from ffta.gamedata import cards
+
 STORY_TYPES = (4, 5)
 DONE_FLAG = 0x2FF               # this + id: the mission is done
 REPEATS = 8                     # flags bit: offered again when done
@@ -30,6 +32,8 @@ SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set
 
 
 SHEETS = (('stats', 'missions.tsv'), ('battles', 'entries.tsv'))
+ROLLS = (('laws', 'law_table.tsv'), ('laws', 'law_sets.tsv'),
+         ('world', 'reward_pools.tsv'))
 
 
 def table(world):
@@ -48,10 +52,13 @@ def met(flag, value, flags, variables):
                 or flag not in flags and value == 1)
 
 
-def board(world, flags, variables, month, places, listed=()):
+def board(world, flags, variables, month, places, listed=(), rng=None,
+          rolled=None):
     """The list after one daily step: `listed` with the missions that now
     meet their conditions.  `places` holds the locations on the map.  An
-    export without stats/ and battles/ (the drawer's own) offers none."""
+    export without stats/ and battles/ (the drawer's own) offers none.
+    With `rng`, what the game rolls for each new entry, in id order, goes
+    into `rolled` {id: cards.roll_rewards}."""
     if not all(os.path.exists(world.at(*p)) for p in SHEETS):
         return list(listed)
     missions, entries = table(world)
@@ -74,6 +81,9 @@ def board(world, flags, variables, month, places, listed=()):
             continue
         if ident == 0x17F and any(f in flags for f in SKIPPED):
             continue
+        if rng is not None and all(os.path.exists(world.at(*p))
+                                   for p in ROLLS):
+            rolled[ident] = cards.roll_rewards(world, ident, flags, rng)
         item = ident, 0 if int(m['type']) in STORY_TYPES else 2
         if bits & FIRST_IN_LIST:
             out.insert(0, item)

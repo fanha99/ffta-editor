@@ -20,19 +20,21 @@ map screen", "World map menus"). Routines without decomp C:
 | drop of a new place | `world/motion.tsv` |
 | HELP boxes (SELECT) | `world/place_help.tsv`, `message_banks.tsv`, `rules.tsv`, `dialogue.txt`, `laws/`, `engine/` |
 | numbers | `world/rules.tsv` (written back), `screen.tsv` (drawer only) |
+| law card stock, reward cards (`cards.py`) | `laws/law_stock.tsv`, `law_table.tsv`, `law_sets.tsv`; `world/reward_pools.tsv` |
 
 ## Not ported or not drawn
 
-- The pub screen; card shop stock (`080CBF34`) and the random reward card
-  (`080D21A8`), whose tables are exported.
+- The pub screen and the card keeper's trade screen (`08052870`). Its stock and
+  the reward cards are computed (`cards.py`) but not held or drawn.
 - The marks clan law cards give on the Law window; System's Save, Load, Options
   and Back; confirm boxes and messages.
 - The Area List past 6 places (scroll arrows); Engage! and dust.
 - The camera's glide to the party between confirming a destination and the first
   step.
-- Missions: type 1's map marker, freeing an area, mission 0x17F, reward cards,
-  the modifier at `0201F4F9`, the 64-entry list's evictions (`080CEF78`). Reward
-  pools are rolled at the report; the game rolls them when the mission is listed.
+- Missions: type 1's map marker, freeing an area, mission 0x17F, putting reward
+  items and cards into the clan's hands, the modifier at `0201F4F9`, the
+  64-entry list's evictions (`080CEF78`). The walk rolls rewards at the listing
+  with its own dice (`state['rolled']`), not the game's seed.
 - The editor window: which calendar set a game is on (save `0x1F6A`) is not set
   (set 0), no held missions are passed, the story step is 0 so no clan spawns.
   A frame takes about 60 ms, so a walk skips frames.
@@ -41,6 +43,8 @@ map screen", "World map menus"). Routines without decomp C:
 
 - From the code only, not watched: clan behaviours 2..5, spawning, turf, the
   fifth clan leaving, a story mission starting on arrival.
+- What leads to the random item and card at `08047B4C`; the use of the
+  `rand % 310` a listed mission keeps.
 - `080D17C4`'s first branch (when `0800A5D4` says so).
 - The hand's script (timing measured); the sounds of the menus; what sets icon
   effect 3.

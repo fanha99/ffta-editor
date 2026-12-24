@@ -12,11 +12,13 @@ changed here: 'missions' [(id, status)], 'days' {id: left}, 'dispatch'
 {id: count}, 'accepted' {id: {'unit': slot, 'grade': n}}, 'units' [Member],
 'funds', 'mission_items' [codes of need_item], 'clan_levels' nine
 [level, points], 'flags', 'variables', 'places' {location: (slot, flags)},
-'party' (a slot).  Not ported: the map marker of a type 1 mission, freeing
-an area by a mission, what mission 0x17F does to the clan, and the reward
-cards.
+'party' (a slot).  'rolled' {id: what cards.roll_rewards gave} is what the
+listing settled; without it `reward` rolls then.  Not ported: the map marker
+of a type 1 mission, freeing an area by a mission, what mission 0x17F does to
+the clan, and putting reward items and cards into the clan's hands.
 """
 from ffta import savefile
+from ffta.gamedata import cards
 from ffta.gamedata import worldmission as wm
 from ffta.scene import clan
 
@@ -29,8 +31,6 @@ BOOST_VARIABLES = 1, 13
 CONSUMES = 0x10, 0x20           # flags bits: a win keeps need_item1, 2
 SCORE_ITEMS = 4                 # of the 5 a unit carries
 FREED = 3                       # place flags: placed and freed
-POOLED = 0xFFF1                 # reward_item from here: a random pool
-ANY_POOL = 0xFFFF, 7
 
 
 def _rows(world, table, key):
@@ -161,7 +161,7 @@ def accept(world, state, ident, unit=None, rng=None):
     if grade:
         chance = int(_rows(world, 'dispatch_grades',
                            'grade')[grade]['chance_in_256'])
-        if rng.randrange(256) >= chance:
+        if cards.below(rng, 256) >= chance:
             grade = 0
     taken['grade'] = grade
     return grade
@@ -233,7 +233,7 @@ def teach(unit, tables, gain):
 
 def reward(world, state, ident, grade, unit, rng):
     """What a dispatch of `grade` brings (08047870): the gil and AP with the
-    grade's bonus, the reward items and the clan's experience."""
+    grade's bonus, the reward items and cards and the clan's experience."""
     m = mission(world, ident)
     bonus = _rows(world, 'dispatch_grades', 'grade')[grade]
     gil = m['gil'] * (100 + int(bonus['gil_bonus_percent'])) // 100
@@ -242,14 +242,8 @@ def reward(world, state, ident, grade, unit, rng):
     state['funds'] = state.get('funds', 0) + gil
     if unit is not None:
         teach(unit, clan.tables(world), ap)
-    items = []
-    pools = _rows(world, 'reward_pools', 'pool')
-    for value in (m['reward_item1'], m['reward_item2']):
-        if value >= POOLED:
-            pool = ANY_POOL[1] if value == ANY_POOL[0] else value - POOLED
-            value = int(pools[pool]['items'].split()[rng.randrange(20)])
-        if value:
-            items.append(value)
+    rolled = state.get('rolled', {}).get(ident) or cards.roll_rewards(
+        world, ident, state.get('flags', ()), rng)
     numbers = clan.numbers(world)
     if numbers['flag_clan_experience'] in state.get('flags', ()):
         levels = {int(r['id']): bytes(int(r[s], 0) for s in savefile.SKILLS)
@@ -257,7 +251,9 @@ def reward(world, state, ident, grade, unit, rng):
         gains = bytes(m[k] for k in m if k.startswith('exp_'))
         state['clan_levels'] = clan.reward(state['clan_levels'], gains,
                                            levels.__getitem__)
-    return {'gil': gil, 'ap': ap * 10, 'items': items}
+    return {'gil': gil, 'ap': ap * 10,
+            'items': [v for v in rolled['items'] if v],
+            'cards': [v for v in rolled['cards'] if v]}
 
 
 def report(world, state, ident, rng):
