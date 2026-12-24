@@ -8,6 +8,7 @@ workspace, so parts can run at the same time.  --keep opens the workspace of the
 last run instead of making one, so the check of "new workspace" is left out.
 """
 import os
+import re
 import struct
 import shutil
 import sys
@@ -1797,6 +1798,175 @@ def toolbar(qt, window, ws, errors):
     t.check('a picture of the window', os.path.getsize(shot) > 5000, shot)
 
 
+def mouse_wheel(qt, window, ws, errors):
+    """The wheel over a drop-down or a number box changes nothing: it scrolls
+    the page around it."""
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import (QAbstractSpinBox, QScrollArea, QSpinBox,
+                                   QVBoxLayout)
+    from shiboken6 import isValid
+    path = ws.at('new_battles.json')
+    if os.path.exists(path):
+        os.remove(path)
+    window.load(ws.path)
+    window.setAttribute(Qt.WA_DontShowOnScreen)
+    window.resize(1100, 600)
+    window.show()
+
+    def boxes():
+        return [w for w in window.findChildren(QWidget)
+                if isinstance(w, (QComboBox, QAbstractSpinBox))
+                and w.isVisible() and w.isEnabled()]
+
+    def areas(box):
+        """The scroll areas around a box, the nearest first."""
+        found, w = [], box.parentWidget()
+        while w:
+            if isinstance(w, QScrollArea):
+                found.append(w)
+            w = w.parentWidget()
+        return found
+
+    def reveal(box):
+        for area in areas(box):
+            area.ensureWidgetVisible(box, 0, 0)
+            qt.processEvents()
+
+    def value(box):
+        return box.value() if isinstance(box, QSpinBox) else box.currentIndex()
+
+    def state():
+        text = None
+        if os.path.exists(path):
+            with open(path, 'rb') as f:
+                text = f.read()
+        return text, ws.status(), window.undo.index()
+
+    def turn(box, delta, top=window):
+        """As the mouse does it, so that Qt gives focus where it would; False
+        if the pointer would not be over the box."""
+        # near the left end: a wide box can reach past its page
+        at = box.mapTo(top, QPoint(12, box.height() // 2))
+        under = top.childAt(at)
+        QTest.wheelEvent(top.windowHandle(), QPointF(at), QPoint(0, delta))
+        qt.processEvents()
+        return under is not None and (under is box or box.isAncestorOf(under))
+
+    def turned(label):
+        """Every box in sight, turned both ways, held and not."""
+        wrong, numbers, lists = [], 0, 0
+        for n in range(len(boxes())):
+            for held in (False, True):
+                for delta in (120, -120):
+                    box = boxes()[n]
+                    reveal(box)
+                    if held:
+                        box.setFocus()
+                    elif window.focusWidget():
+                        window.focusWidget().clearFocus()
+                    focus, before = window.focusWidget(), (value(box), state())
+                    under = turn(box, delta)
+                    if (boxes()[n] is not box or not under
+                            or (value(box), state()) != before
+                            or window.focusWidget() is not focus
+                            or box.focusPolicy() != Qt.StrongFocus):
+                        wrong.append((n, type(box).__name__, held, delta))
+                        break
+                if wrong:
+                    break
+            if wrong:
+                break
+            numbers += isinstance(boxes()[n], QSpinBox)
+            lists += isinstance(boxes()[n], QComboBox)
+        t.check('%s: the wheel changes no box and takes no focus' % label,
+                not wrong and lists, wrong or [lists, numbers])
+        return numbers
+
+    def scrolls(label):
+        box = next(b for b in boxes() if areas(b))
+        bars = [a.verticalScrollBar() for a in areas(box)]
+        for bar in bars:
+            bar.setValue(0)
+        reveal(box)
+        was = [bar.value() for bar in bars]
+        room = any(bar.value() < bar.maximum() for bar in bars)
+        under = turn(box, -120)
+        # a box that takes the wheel changes, and the form is drawn again
+        now = [bar.value() if isValid(bar) else -1 for bar in bars]
+        t.check('%s: the wheel over a box scrolls its page' % label,
+                under and room and sum(now) > sum(was),
+                [under, room, was, now])
+
+    window.show_table('missions')
+    new(window, 'battles')
+    qt.processEvents()
+    scrolls('a new battle')
+    t.check('which has number boxes too', turned('a new battle') > 0)
+    window.show_table('jobs', 2)
+    qt.processEvents()
+    scrolls('a job')
+    turned('a job')
+
+    window.show_table('learn', '1 9')
+    qt.processEvents()
+    box = window.editors['name_id']
+    view, index = box.view(), box.currentIndex()
+    view.window().setAttribute(Qt.WA_DontShowOnScreen)
+    box.showPopup()
+    view.window().resize(view.window().width(), 300)     # shorter than the list
+    qt.processEvents()
+    bar = view.verticalScrollBar()
+    was = bar.value()
+    at = QPointF(view.viewport().rect().center())
+    QApplication.sendEvent(view.viewport(), QWheelEvent(
+        at, QPointF(view.viewport().mapToGlobal(at.toPoint())), QPoint(),
+        QPoint(0, -120), Qt.NoButton, Qt.NoModifier, Qt.NoScrollPhase, False))
+    qt.processEvents()
+    t.check('the opened list still scrolls',
+            bar.value() != was and box.currentIndex() == index,
+            [was, bar.value(), bar.maximum()])
+    box.hidePopup()
+
+    # a drop-down that is typed in: the wheel reaches the line inside it first
+    area = QScrollArea(widgetResizable=True)
+    body = QWidget()
+    column = QVBoxLayout(body)
+    picker = commands.Picker([(n, 'choice %d' % n) for n in range(9)], 4)
+    column.addWidget(picker)
+    for _ in range(30):
+        column.addWidget(QWidget(minimumHeight=20))
+    area.setWidget(body)
+    area.setAttribute(Qt.WA_DontShowOnScreen)
+    area.resize(400, 200)
+    area.show()
+    qt.processEvents()
+    under = turn(picker, -120, area)
+    t.check('nor does it change one that is typed in',
+            under and picker.currentIndex() == 4
+            and area.verticalScrollBar().value() > 0
+            and picker.focusPolicy() == Qt.StrongFocus,
+            [picker.currentIndex(), area.verticalScrollBar().value()])
+    area.close()
+
+    ui = os.path.dirname(app.__file__)
+    kinds = (r'Q(?:FontComboBox|ComboBox|SpinBox|DoubleSpinBox|DateEdit'
+             r'|TimeEdit|DateTimeEdit|Slider|Dial)\b')
+    plain = re.compile(r'\b%s\s*\(|class \w+\([^)]*\b%s' % (kinds, kinds))
+    found = []
+    for name in sorted(os.listdir(ui)):
+        if name.endswith('.py') and name != 'inputs.py':
+            with open(os.path.join(ui, name), encoding='utf-8') as f:
+                found += ['%s:%d' % (name, n) for n, line in enumerate(f, 1)
+                          if plain.search(line)]
+    t.check('every page makes its boxes from inputs.py', not found, found)
+    if os.path.exists(path):
+        os.remove(path)
+    window.hide()
+    window.load(ws.path)
+
+
 # the parts, each able to run by itself
 def dialogue_groups(qt, window, ws, errors):
     """The dialogue list, built a group at a time."""
@@ -2104,7 +2274,7 @@ PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
                 world_map, learn_page),
-    'quests': (quests, scene_page, battle_lists),
+    'quests': (quests, scene_page, battle_lists, mouse_wheel),
     'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
              new_sprites, job_pictures),
 }

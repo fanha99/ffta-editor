@@ -2,12 +2,13 @@
 ffta.gamedata.worldview and walked by worldwalk, with no build."""
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
 from ffta.gamedata import worldmenu, worldview, worldwalk
 from ffta.pic import bgr
+from ffta.ui.inputs import ComboBox
 
 ZOOM = 3
 NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
@@ -58,7 +59,7 @@ class WorldMapView(QWidget):
         column.setSizeConstraint(QLayout.SetFixedSize)
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('worldview_places')))
-        self.places = QComboBox()
+        self.places = ComboBox()
         self.places.addItem(tr('worldview_new_game'), False)
         self.places.addItem(tr('worldview_every'), True)
         self.places.activated.connect(lambda *_: self.restart())
@@ -70,7 +71,7 @@ class WorldMapView(QWidget):
         column.addLayout(row)
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('worldview_clan')))
-        self.clan = QComboBox()
+        self.clan = ComboBox()
         for behaviour in (1, 3, 0):
             self.clan.addItem(tr('worldview_clan_%d' % behaviour), behaviour)
         self.clan.addItem(tr('worldview_place'), NEW_PLACE)

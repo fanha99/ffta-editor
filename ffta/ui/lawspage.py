@@ -1,7 +1,7 @@
 """The pages of the laws, the calendar and the yellow-card penalties."""
 from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QGridLayout,
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QGridLayout,
                                QHBoxLayout, QLabel, QLineEdit, QVBoxLayout,
                                QWidget)
 
@@ -10,6 +10,7 @@ from ffta.ui import lawdata
 from ffta.ui.art import ZOOM
 from ffta.ui.data import name_texts, reference
 from ffta.ui.i18n import words
+from ffta.ui.inputs import ComboBox
 from ffta.ui.pages import _heading, _note
 
 CHANGED = 'background: #ffe9c7; color: black'
@@ -83,7 +84,7 @@ class LawsPage(lawdata.Laws):
                                   self.original[i].get(column, '')))
 
     def combo(self, window, choices, value):
-        box = QComboBox()
+        box = ComboBox()
         box.setMinimumWidth(220)
         box.setMaxVisibleItems(16)
         for choice in choices:

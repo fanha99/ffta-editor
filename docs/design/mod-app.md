@@ -16,6 +16,8 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
   id đó đổi theo), thêm cái mới rồi trỏ sang, hoặc gỡ chỗ gọi.
 - Mọi trang: ô tìm, **Mới…**, **Nhân đôi**, ba danh sách **Gốc**, **Của bạn**
   (đã thêm), **Đã sửa**. Trang không thêm được thì không có **Của bạn**.
+- Cuộn chuột không bao giờ đổi giá trị, chỉ cuộn trang: ô chọn và ô số tạo
+  từ `inputs.py`, không dùng thẳng `QComboBox`, `QSpinBox`.
 
 ## Các trang
 

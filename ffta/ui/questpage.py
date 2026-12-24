@@ -7,12 +7,13 @@ import copy
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
 from shiboken6 import isValid
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
+from PySide6.QtWidgets import (QCheckBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QSizePolicy, QSpinBox, QTabWidget, QVBoxLayout,
+                               QSizePolicy, QTabWidget, QVBoxLayout,
                                QWidget)
 
 from ffta.ui import mapsdata, unitform
+from ffta.ui.inputs import ComboBox, SpinBox
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note
 from ffta.ui.quests import MARCHE, Quests
@@ -123,7 +124,7 @@ class QuestPage(Quests):
 
     def combo(self, window, name, choices, value, done):
         """A drop-down of (value, label[, icon]) calling done(value)."""
-        box = QComboBox()
+        box = ComboBox()
         box.setMinimumWidth(220)
         box.setMaxVisibleItems(16)
         for choice in choices:
@@ -139,7 +140,7 @@ class QuestPage(Quests):
         return box
 
     def spin(self, window, name, low, high, value, done, step=1):
-        box = QSpinBox()
+        box = SpinBox()
         box.setRange(low, high)
         box.setSingleStep(step)
         box.setKeyboardTracking(False)
