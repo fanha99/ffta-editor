@@ -21,15 +21,15 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 
 | Trang | Ghi file | File code | Đã boot |
 |---|---|---|---|
-| Nhiệm vụ | `new_battles.json`, `stats/missions.tsv` | `quests.py`, `questpage.py`, `mapview.py` | một trận viết từ cửa sổ: thắng được; phái quân chưa |
-| Trận đấu | `units/units.tsv`, `battles/encounters.tsv` | `shipped.py`, `shippedpage.py`, `unitform.py` | trận mở màn: cấp mới và unit thêm; ô xuất phát chưa |
+| Nhiệm vụ | `new_battles.json`, `stats/missions.tsv` | `quests.py`, `questpage.py`, `mapview.py` | một trận viết từ cửa sổ: thắng được; tiền công phái quân: qua công cụ dòng lệnh |
+| Trận đấu | `units/units.tsv`, `battles/encounters.tsv` | `shipped.py`, `shippedpage.py`, `unitform.py` | trận mở màn: cấp mới và unit thêm; ô xuất phát: qua công cụ dòng lệnh |
 | Cảnh (của bạn) | `scenes/*.json` | `scenedata.py`, `scenepage.py` | một trận có cảnh mở màn: thắng được |
 | Cảnh (gốc) | `scripts.txt`, `dialogue.txt` | `gamescenes.py`, `commands.py` | hai câu thoại mới trong cảnh mở màn |
 | Thoại, chân dung | `dialogue.txt`, `portraits/` | `pages.py` | qua công cụ dòng lệnh |
 | Job, kỹ năng, vật phẩm, unit riêng, tên | `stats/*.tsv`, `names/` | `pages.py`, `jobview.py` | qua công cụ dòng lệnh; tên thành viên clan chưa |
 | Danh sách học | `learn.tsv` | `learnpage.py` | chưa |
 | Luật, lịch luật, án phạt | `laws/*.tsv` | `lawdata.py`, `lawspage.py` | lịch; án phạt chưa |
-| AI | `ai/*.tsv` | `aidata.py`, `aipage.py` | chưa |
+| AI | `ai/*.tsv` | `aidata.py`, `aipage.py` | qua công cụ dòng lệnh |
 | Bản đồ thế giới | `world/*.tsv` | `worlddata.py`, `worldpage.py`, `worldmapview.py` | qua công cụ dòng lệnh |
 | Bản đồ, bộ tile | `maps/newNN/`, `tilesets/` | `mapsdata.py`, `mapspage.py`, `tilesetpage.py` | map trống từ bộ tile của game, màu trời; địa hình tô trong cửa sổ, map từ ảnh thêm vào chưa |
 | Màn hình, sprite, hình phép, bài nhạc | thay file | `mediadata.py`, `mediapage.py`, `spellview.py` | qua công cụ dòng lệnh |

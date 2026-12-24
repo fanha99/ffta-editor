@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The AI's rule for each effect: when a computer unit wants a status move.
+"""The AI's rule for each effect: when a computer unit wants a move that has it.
 
     python -m ffta.battle.ai dump  <rom> <dir>
     python -m ffta.battle.ai apply <rom> <dir> <out.gba>

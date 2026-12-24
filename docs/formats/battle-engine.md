@@ -82,9 +82,10 @@ one function per bit), so a test can be pointed at another status.
 
 `ffta/battle/ai.py` writes all three: a routine's table word (judged like another
 routine), each roll's `n`, and the status each of the 67 tests reads. Checked by
-reading the edited image back; **not seen in a battle**.
+reading the edited image back. Seen in a battle: rule 21 (Goblin Punch and most
+attacks) judged like 14 makes a Goblin walk off instead of attacking.
 
-### What each rule wants (ours, from the code; none checked in play)
+### What each rule wants (ours, from the code; not checked in play)
 
 "Target" is the unit the move is aimed at. A rule that rolls must also pass.
 

@@ -16,25 +16,25 @@ frames; no campaign-length playthrough.
 |---|---|---|---|
 | Maps, terrain | read; an encounter's map changed (booted) | `maps.py`, `terrain.py` | [maps](formats/maps.md) |
 | New map slot | export a map, edit every part, import as a new slot (booted) | `mapdata.py`, `build.py` | [writing](formats/writing.md#a-new-map-slot-with-its-own-data) |
-| Maps in Tiled | to `.tmx` and back, all 162 (not booted) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
+| Maps in Tiled | to `.tmx` and back, all 162 (one booted, unedited and edited) | `tmx.py` | [writing](formats/writing.md#a-map-in-tiled) |
 | Picture to map | ground, heights, things that hide units (booted, also in a battle) | `picmap.py` | [writing](formats/writing.md#a-map-from-pictures) |
 | Dialogue, other text | any length, story and 27 other banks (booted) | `dialogue.py`, `textbanks.py` | [text](formats/text.md) |
 | Generic battle lines | read and write (booted) | `dialogue.py` | [text](formats/text.md#bank-61-lines-of-the-generic-battles) |
 | Cutscene scripts | read, write, insert anywhere (booted); 112 of 114 opcodes understood | `scriptasm.py` | [scripts](formats/scripts.md) |
 | New scenes | added to the archive, with a battle (booted) | `newscene.py` | [scripts](formats/scripts.md#adding-a-scene) |
-| Encounter units | read and change (booted) | `encounters.py`, `unitsheet.py` | [battles](formats/battles.md) |
+| Encounter units | read and change, start tiles too (booted) | `encounters.py`, `unitsheet.py` | [battles](formats/battles.md) |
 | Which battle happens | write (booted: the opening) | `battles.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
 | Other endings | survive, defeat one unit, protect (booted) | `endings.py` | [battles](formats/battles.md#other-endings) |
 | Script against encounter | warns of a unit the encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
-| Jobs, abilities, items, missions | written from sheets (job move and item attack booted; abilities, missions not) | `stats.py` | [game data](formats/game-data.md) |
+| Jobs, abilities, items, missions | written from sheets (job move, item attack and a dispatch's pay booted; abilities not) | `stats.py` | [game data](formats/game-data.md) |
 | New jobs, items, abilities | jobs 116.. (enemies, special units), abilities 347.., 12 items (booted) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Special units | written, ids 95..127 added (booted) | `stats.py` | [game data](formats/game-data.md#special-units-named-characters) |
 | Recruits, clan levels, gifts | written (shop discount and a story recruit booted) | `stats.py` | [game data](formats/game-data.md#recruitment) |
 | Laws, judges | read and write (calendar booted) | `laws.py` | [game data](formats/game-data.md#laws) |
 | World map data | places, facilities, clans, names, pictures (booted) | `worldmap.py`, `worldpics.py` | [game data](formats/game-data.md#world-map) |
 | Story flags | cross-reference (storage booted) | `flags.py` | [game data](formats/game-data.md#story-flags-and-variables) |
-| AI rules per effect | write (read back) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
+| AI rules per effect | write (booted: an attack rule set to never) | `ai.py` | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 | The clan | starting clan, its numbers and records in Python and written back (booted) | `clan.py`, `clanrules.py` | [save](formats/save.md#the-clan) |
 | Save file | read, edit, create, jump to a story mission (booted) | `savefile.py` | [save](formats/save.md) |
 
@@ -43,7 +43,7 @@ frames; no campaign-length playthrough.
 | Area | State | Tools | Details |
 |---|---|---|---|
 | Portraits | any size, as PNG (booted) | `portraits.py` | [graphics](formats/graphics.md#character-portraits) |
-| Unit sprites | one sheet a set, written back (read back); new sets in 11 free slots (booted) | `sheets.py`, `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
+| Unit sprites | one sheet a set, written back (booted); new sets in 11 free slots (booted) | `sheets.py`, `spritewrite.py` | [graphics](formats/graphics.md#writing-unit-sprites) |
 | Own colours | a new palette for a special unit's sprite or a portrait (PNGs booted) | `ownpal.py` | [graphics](formats/graphics.md#own-palettes) |
 | Menu, title, world map pictures | tiles and tilemaps written (booted); put together as sheets (read back) | `screens_import.py`, `bankimport.py` | [graphics](formats/graphics.md#sheets-and-writing-them-back) |
 | Spells: colours, tiles, data | files of `spells/`, written back (one edit of each kind booted) | `spells/assets.py`, `playfiles.py` | [battle engine](formats/battle-engine.md#editable-spell-data) |
@@ -64,8 +64,9 @@ frames; no campaign-length playthrough.
 | Area | State | Tools | Details |
 |---|---|---|---|
 | One build of every edit | refuses two steps changing a byte (booted: new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
-| Workspace | holds only the edited files, the rest comes from the ROM; older ones converted (builds compared; not booted since) | `workspace.py`, `shipped.py` | [workspace](workspace.md) |
+| Workspace | holds only the edited files, the rest comes from the ROM; older ones converted (four kinds of edit booted) | `workspace.py`, `shipped.py` | [workspace](workspace.md) |
 | `.fftamod`, reopening a build | the edits alone, as a file or inside the image | `modfile.py` | [workspace](workspace.md#fftamod) |
+| Learn lists page | what the jobs of each race learn, added abilities too (off screen; not booted) | `ffta/ui/learnpage.py` | [design](design/mod-app.md) |
 | Modded ROMs | as a base (FFTA GG Beta 0.993), report of what a mod changes | `modreport.py`, `index.py` | [workspace](workspace.md#on-top-of-a-mod) |
 | FFTA Editor | Windows program, English and Vietnamese, a page for every kind of edit (off screen; some results booted) | `ffta/ui/` | [design](design/mod-app.md) |
 | The `.exe` | 0.2.0 released, 35 MB, sound heard; not tried on another PC | `release/` | [tools](tools.md#build-the-editor-as-an-exe) |
@@ -78,9 +79,9 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items, shops selling new items; a learn-list page in the window | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
-| Editor | drawing tiles; scenes without a battle; facing-only, gesture, parallel and box-corner steps; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
-| To boot | a build of a workspace as it is now; painted terrain, AI, start tiles, penalties and dispatches from the window; a Tiled map; an edited sprite sheet | |
+| New records, further | jobs for the player's clan (new code, out of scope for now), longer learn lists, more than 12 items, shops selling new items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Editor | drawing tiles; scenes without a battle; several commands in one parallel branch, names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
+| To boot | painted terrain; law penalties (no test route breaks a law); a learned added ability; the new scene steps | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Other battle triggers | reaching a tile needs code; why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
