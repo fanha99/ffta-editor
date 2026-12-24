@@ -19,6 +19,11 @@ whoever the script creates with `place` (a scene's cast).
 
 So the original ROM reports nothing.  It is a comparison, not a proof: an actor
 a script creates for itself can be reported after such an edit.
+
+Also reported, for a unit the shipped encounter does not have with that id and
+facing: a judge's id (no side counts it, so a battle with no other enemy is won
+at once) and an id whose sprite set has no standing picture for that facing
+(it is invisible).  See docs/formats/battles.md, "Unit ids".
 """
 import struct
 import sys
@@ -26,10 +31,15 @@ import sys
 from ffta.scene import cutscenes as cs
 from ffta.core.build import B, DEF_REC, DEFS, ENC_REC, UNIT
 from ffta.battle.encounters import table_base
+from ffta.gamedata import specials
+from ffta.gfx import sprites
 
 ENTRIES = 256
 GENERIC = (0, 1)        # unit byte +0x00: no unit, or one with no actor id
 SELECTORS = 128         # actor operands from here up name no unit
+JUDGES = range(0x14, 0x18)      # func_080C9644 flags them 0x1000
+FRONT_ONLY = 0x52               # battle setup turns this unit to facing 0
+BACK = (1, 2)                   # facings drawn with a set's second action
 PLACE, SET_UNIT_BIT, KEPT = 0x1F, 0x2D, 47
 SETMAP = 0x0C
 PUTS = (0x1F, 0x20, 0x21, 0x2F)     # place, place5, actor_to_spot, teleport
@@ -91,13 +101,54 @@ def battle_entries(rom):
             yield i, event, roster or encounter
 
 
-def unit_actors(rom, encounter):
+def unit_places(rom, encounter):
+    """{(unit byte +0x00, facing)} of an encounter's units."""
     o = table_base(rom) - B + encounter * ENC_REC
     count = struct.unpack_from('<H', rom, o)[0]
     units = struct.unpack_from('<I', rom, o + 4)[0] - B
     if not 0 <= units <= len(rom) - count * UNIT:
         return set()
-    return {rom[units + k * UNIT] for k in range(count)} - set(GENERIC)
+    return {(rom[units + k * UNIT], rom[units + k * UNIT + 7] & 3)
+            for k in range(count)}
+
+
+def unit_actors(rom, encounter):
+    return {u for u, _ in unit_places(rom, encounter)} - set(GENERIC)
+
+
+def drawn(rom, unit, facing):
+    """Whether special unit `unit` has a standing picture when it faces
+    `facing`.  False for an id with no record."""
+    base = specials.table_base(rom)
+    if unit >= specials.END and (base == specials.TABLE
+                                 or unit > specials.MAX_INDEX):
+        return False
+    at = base - B + unit * specials.REC
+    number = specials.unpack(rom[at:at + specials.REC])['sprite']
+    sets = sprites.sprite_sets(rom, sprites.bases(rom))
+    action = int(unit != FRONT_ONLY and facing in BACK)
+    if number >= len(sets):
+        return False
+    actions = sets[number]['actions']
+    return action < len(actions) and actions[action] is not None
+
+
+def unit_problems(original, built):
+    """[(entry, event, encounter, [unit id], 'judge' or 'unseen')]."""
+    out = []
+    count = (len(original) - (table_base(original) - B)) // ENC_REC
+    for entry, event, encounter in battle_entries(built):
+        new = unit_places(built, encounter)
+        if encounter < count:
+            new -= unit_places(original, encounter)
+        for unit, facing in sorted(new):
+            if unit in GENERIC:
+                continue
+            if unit in JUDGES:
+                out.append((entry, event, encounter, [unit], 'judge'))
+            if not drawn(built, unit, facing):
+                out.append((entry, event, encounter, [unit], 'unseen'))
+    return out
 
 
 def scene_overrides(rom):
@@ -116,7 +167,8 @@ def scene_overrides(rom):
 
 
 def check(original, built):
-    """[(entry, event, encounter, sorted missing actor ids)]."""
+    """[(entry, event, encounter, sorted missing actor ids)], then
+    unit_problems()."""
     shipped = {}                        # event -> actors its encounters had
     for _, event, encounter in battle_entries(original):
         shipped.setdefault(event, set()).update(
@@ -134,11 +186,19 @@ def check(original, built):
         missing = {u for u in missing if u < SELECTORS}
         if missing:
             out.append((entry, event, encounter, sorted(missing)))
-    return out
+    return out + unit_problems(original, built)
 
 
 def describe(problem):
-    entry, event, encounter, missing = problem
+    entry, event, encounter, missing, *kind = problem
+    if kind == ['judge']:
+        return ('battle entry %d: unit %d of encounter %d is a judge and on '
+                'neither side; with no other enemy the battle is won at once'
+                % (entry, missing[0], encounter))
+    if kind == ['unseen']:
+        return ('battle entry %d: unit %d of encounter %d has no picture for '
+                'the way it faces and is invisible'
+                % (entry, missing[0], encounter))
     return ('battle entry %d: the script of event %d names actor(s) %s, which '
             'encounter %d does not have; the game can hang there'
             % (entry, event, ', '.join(map(str, missing)), encounter))
@@ -155,8 +215,7 @@ def main(argv):
     problems = check(original, built)
     for p in problems:
         print(describe(p))
-    print('%d battle entr%s with missing actors'
-          % (len(problems), 'y' if len(problems) == 1 else 'ies'))
+    print('%d problem%s' % (len(problems), '' if len(problems) == 1 else 's'))
     return 1 if problems else 0
 
 

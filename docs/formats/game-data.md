@@ -458,6 +458,10 @@ encounter unit record. 0 = no unit, 1 = generic unit, **2..0x5E = 93 records**.
 `0x0841A560` (or `0x0841BB40`/`0x0841B060`, chosen by `0x02002FC2 & 3`), loaded into
 the named bank. All records use one only in banks 3 and 4.
 
+**Encounter ids that behave differently.** 20..23 are judges to the code and on
+neither side of a battle; several records' sprite sets have no picture from
+behind ([unit ids](battles.md#unit-ids)).
+
 **Jobs.** Job data come from unit +0x05. Jobs 80, 81, 82 and 85 have redirect 0xFF,
 so for Marche, Ritz, Montblanc and Shara the data follow unit +0x07, the job they
 are changed to. The sprite, portrait and name come from this table whatever the job.
