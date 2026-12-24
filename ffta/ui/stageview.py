@@ -304,14 +304,12 @@ class View:
 
     def shadow(self, palette, rows):
         if (palette, rows) not in self.shadows:
-            colour = self._colours(palette)[1]
             middle = max(rows)
-            image = QImage(2 * middle, len(rows), QImage.Format_ARGB32)
-            image.fill(0)
+            numbers = np.zeros((len(rows), 2 * middle), np.uint8)
             for row, half in enumerate(rows):
-                for column in range(middle - half, middle + half):
-                    image.setPixel(column, row, colour)
-            self.shadows[palette, rows] = image
+                numbers[row, middle - half:middle + half] = 1
+            self.shadows[palette, rows] = qpic.image(
+                numbers, self._colours(palette))
         return self.shadows[palette, rows]
 
     # ---- drawing ------------------------------------------------------------

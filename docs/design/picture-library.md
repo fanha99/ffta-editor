@@ -98,7 +98,7 @@ in the scene player.
 | 1 | `gba.py`, `model.py`, `draw.py`, `png.py` | **done**: equal to the present code on every bank picture, sprite frame, portrait, tilemapped screen and map (`tests/test.py pic`) |
 | 2 | `cut.py` | **done**: same changes and refusals as `bankimport.plan` and `sheetimport.plan` on random edits; neither uses it yet |
 | 3 | `colour.py`, `ui/qpic.py` in the scene player: units as `Indexed8`, tint, stone, grey, shade by colour table; banner, card by array; the dialogue box drawn once a page | **done**: no pixel differs; scene 28 has no frame over 16.7 ms where 9% were |
-| 4 | the stone tint by palette index, as the game does | compared with mGBA in scene 95; own commit, the picture changes |
+| 4 | the stone tint by palette index, faded in as the game does | **done**: the unit of scene 95 equals mGBA on 13 frames of the fade and after |
 | 5 | one RGB conversion | an edited workspace of export 28 builds the same bytes; own commit |
 
 Then the viewer, then the kinds one by one ([to do](../status.md#to-do)).

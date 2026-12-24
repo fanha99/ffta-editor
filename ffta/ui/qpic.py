@@ -14,6 +14,13 @@ def image(numbers, colours):
     return out
 
 
+def repainted(picture, colours):
+    """A copy of an Indexed8 `picture` with other ARGB `colours`."""
+    out = picture.copy()
+    out.setColorTable(list(colours))
+    return out
+
+
 def recoloured(picture, change):
     """A copy of `picture` in other colours.  `change` takes a bytearray of
     blue, green, red, alpha and returns as many bytes: the colour table of an

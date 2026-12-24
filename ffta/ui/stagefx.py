@@ -226,21 +226,23 @@ def banner(screen, stage):
 # ---- actor colours -------------------------------------------------------------
 def tint(stage, actor):
     """(from, to, step, steps) of the actor's colours now, or None.  `from`
-    and `to` are percentages, or 'stone'."""
-    for frame, name, args in _last(stage, 'actor_palette',
-                                   'actor_palette_set', 'reset_palette'):
-        if stage.find(args[0]) is not actor or frame < actor.since:
-            continue
-        if name == 'reset_palette':
-            return None
-        k = stage.frame - frame - 1
-        if name == 'actor_palette':
-            steps = max(args[3], 1)
-            return args[1], args[2], min(max(k, 0), steps), steps
-        if args[1] == 1 and k >= args[2]:
-            return 'stone', 'stone', 1, 1
+    and `to` are percentages, or 'stone': palette 15."""
+    found = [(frame, name, args) for frame, name, args in _last(
+        stage, 'actor_palette', 'actor_palette_set', 'reset_palette')
+        if stage.find(args[0]) is actor and frame >= actor.since]
+    if not found or found[0][1] == 'reset_palette':
         return None
-    return None
+    frame, name, args = found[0]
+    if name == 'actor_palette':
+        ends, steps = args[1:3], args[3]
+    elif args[1] == 1:
+        ends, steps = (100, 'stone'), args[2]
+    elif found[1:] and found[1][1] == name and found[1][2][1] == 1:
+        ends, steps = ('stone', 100), args[2]       # back to its own
+    else:
+        return None
+    steps = max(steps, 1)
+    return (*ends, min(max(stage.frame - frame - 1, 0), steps), steps)
 
 
 @functools.lru_cache(maxsize=256)
@@ -261,27 +263,24 @@ def tinted(stage, actor, image):
     if how is None:
         return image
     start, end, k, steps = how
-    if start == 'stone':
-        return _stone(stage.data, image)
+    if 'stone' in (start, end):
+        return _stone(stage.data, image, k if end == 'stone' else steps - k,
+                      steps)
     if start == end == 100:
         return image
     return stageclip.shaded(image, _table(start, end, k, steps))
 
 
-def _stone(data, image):
-    """Each colour replaced by one of palette 15 as light as it is (the game
-    swaps the palette by index; this goes by lightness)."""
-    greys = sorted((c for c in _colours(data, 'stone')[1:]),
-                   key=lambda c: (c >> 16) + (c >> 8 & 255) + (c & 255))
-
-    def change(found):
-        colours = np.frombuffer(found, '<u4')   # blue, green, red, alpha
-        light = (colours >> 16 & 255) + (colours >> 8 & 255) + (colours & 255)
-        at = np.minimum(light * len(greys) // 745, len(greys) - 1)
-        grey = 0xFF000000 | np.array(greys, np.uint32)[at]
-        return np.where(colours >> 24, grey, colours).astype('<u4').tobytes()
-
-    return qpic.recoloured(image, change)
+def _stone(data, image, k, steps):
+    """`image` with each colour `k` of `steps` steps on its way to the one of
+    the same number in palette 15 (func_08126764)."""
+    out = [0]
+    for own, stone in zip(image.colorTable()[1:16],
+                          _colours(data, 'stone')[1:]):
+        out.append(0xFF000000 | sum(between(
+            own >> at & 31, stone >> at & 31, k, steps) << at
+            for at in (3, 11, 19)))
+    return qpic.repainted(image, out)
 
 
 # ---- weather, shake, see-through actors ---------------------------------------

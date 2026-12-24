@@ -202,7 +202,9 @@ Poses and paths:
   end), (a tile, z1 + 8) and lands on z1. A climb of two levels or more waits 8
   frames before and after, such a drop 8 before (`path.crouch`).
 - `actor_palette a from to frames` (`0x0812682C`): percent, 0 black, 200 white;
-  no wait. Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
+  no wait. `actor_palette_set a 1 n` (`0x08126910`, `0x08126764`): each colour
+  goes in n frames to the one of its number in palette 15, stone; `a 0 n` back
+  to its own (read, no scene uses it). Mission banner: tiles `0x083C11BC`, palettes `0x0841A280` (kind 0)
   and `0x0841A260` (kind 1).
 - `weather n` (+0x1CA of `*0x020101F0`; task `0x080BCDF8`, from `0x080BD06C`):
   1 rain (`0x080BCB2C`), 2 snow (`0x080BCC70`), 16 drops at most, x y dx dy in
@@ -634,7 +636,7 @@ label operands are `i16`.
 | `29` | `set_facing` | `u8 u8` | write the facing byte, no redraw | handler |
 | `2A` | `restore` | `u8` | current HP and MP back to maximum | handler |
 | `2B` | `actor_palette` | `u8 u8 u8 u8` | tint an actor for a number of frames | screen |
-| `2C` | `actor_palette_set` | `u8 u8 u8` | the same without an end: actor, keep, delay | screen |
+| `2C` | `actor_palette_set` | `u8 u8 u8` | fade an actor to stone: actor, 1 (0: back), frames | screen |
 | `2D` | `set_unit_bit` | `u8 u8 u8` | set or clear bit n at unit +0xE8; n 0 also zeroes HP, MP; n 47 keeps it on the deploy screen | handler |
 | `2E` | `move_by` | `u8 i16 i16 i16` | add to the actor's position: x, y, height | screen |
 | `2F` | `teleport` | `u8 keep keep` | put on a tile; keep leaves a coordinate | screen |
