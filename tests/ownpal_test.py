@@ -171,7 +171,7 @@ def static(rom):
         good.append(
             new.check() is None and new.count == shipped + 1
             and all(new.colors(i) == old.colors(i) for i in range(shipped))
-            and sorted(set(got) - {(0, 0, 0)}) == sorted(tuple(v & 248 for v in c) for c in inks))
+            and sorted(set(got) - {(0, 0, 0)}) == sorted(ownpal.rgb(ownpal.bgr555(c)) for c in inks))
     t.check('all three archives keep their palettes and hold the new one',
             all(good), good)
     users = [j for j in range(ownpal.JOB_COUNT)

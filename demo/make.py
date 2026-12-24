@@ -64,6 +64,8 @@ def character_palette(rom, portrait_index):
     best = None
     for n in range(arc.count):
         colours = arc.colors(n)
+        # art.FACE was chosen against the 5 bits alone, not the shown colour
+        colours = colours and [tuple(v & 0xF8 for v in c) for c in colours]
         if colours is None:
             continue
         colours = colours[1:]               # entry 0 is not drawn

@@ -25,6 +25,7 @@ from ffta.field.picmap import read_png
 from ffta.gamedata import specials
 from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.pic.bgr import rgb, same, word as bgr555
 
 B = 0x08000000
 UNIT_TABLES = (0x0841A560, 0x0841BB40, 0x0841B060)
@@ -38,15 +39,6 @@ JOBS, JOB_REC, JOB_COUNT = 0x08521A14, 0x34, 116
 # sets drawing from the same tiles as another: recolouring one changes both
 SHARED_TILES = {45: 84, 84: 45, 86: 106, 106: 86, 122: 123, 123: 122,
                 126: 187, 187: 126}
-
-
-def rgb(v):
-    """A BGR555 colour as the exporters show it."""
-    return tuple((v >> s & 31) * 255 // 31 for s in (0, 5, 10))
-
-
-def bgr555(c):
-    return c[0] >> 3 | c[1] >> 3 << 5 | c[2] >> 3 << 10
 
 
 def load(path):
@@ -69,14 +61,15 @@ def load(path):
 
 
 def exported(path, expected):
-    """The colour numbers of `path` if it uses palette `expected`, else None."""
+    """The colour numbers of `path` if it uses palette `expected`, to the 5 bits
+    of a channel, else None."""
     with open(path, 'rb') as f:
         head = f.read(26)
     if head[:8] != b'\x89PNG\r\n\x1a\n' or head[25] != 3:
         return None
     rows, pal = read_indexed(path)
     for v in set().union(*rows) - {0}:
-        if v >= len(expected) or v >= len(pal) or tuple(pal[v]) != expected[v]:
+        if v >= len(expected) or v >= len(pal) or not same(pal[v], expected[v]):
             return None
     return rows
 

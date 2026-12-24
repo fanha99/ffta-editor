@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ffta.field import mapdata, picmap, tilesets
+from ffta.pic.bgr import rgb
 from ffta.ui.art import ZOOM
 from ffta.ui.data import reference
 from ffta.ui.i18n import words
@@ -20,9 +21,9 @@ FOLDER = 'tilesets'
 
 def _picture(tiles, palette, banks, first=0):
     """The tiles from number `first` on, 32 a row, each in its bank."""
-    colours = [(v & 31) << 3 | (v & 0x3E0) << 6 | (v & 0x7C00) << 9
-               for v in (int.from_bytes(palette[i:i + 2], 'little')
-                         for i in range(0, len(palette), 2))]
+    colours = [r << 16 | g << 8 | b for r, g, b in
+               (rgb(int.from_bytes(palette[i:i + 2], 'little'))
+                for i in range(0, len(palette), 2))]
     count = len(tiles) // 32
     wide, high = 8 * tilesets.ACROSS, 8 * max(1, -(-count // tilesets.ACROSS))
     image = QImage(wide, high, QImage.Format_RGB32)

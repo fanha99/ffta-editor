@@ -19,6 +19,7 @@ import sys
 
 from ffta.core.arcfmt import BASE
 from ffta.core.png import write_png
+from ffta.pic.bgr import rgb
 
 SPRITE_INDEX_PTR = 0x0802102C
 TILE_BASE_PTR = 0x08021048
@@ -77,8 +78,7 @@ def palette(rom, base, i):
     out = []
     for k in range(16):
         v = rom[o + k * 2] | rom[o + k * 2 + 1] << 8
-        out.append((((v & 31) * 255) // 31, (((v >> 5) & 31) * 255) // 31,
-                    (((v >> 10) & 31) * 255) // 31))
+        out.append(rgb(v))
     return out
 
 

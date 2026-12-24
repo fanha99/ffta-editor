@@ -27,6 +27,7 @@ from ffta.core.ffta_lzss import decompress
 from ffta.core.png import write_png
 from ffta.gfx import ownpal
 from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.pic.bgr import same
 
 PORTRAITS = 0x083E105C
 FRAMES = 0x08417F88
@@ -237,7 +238,7 @@ def tiles_from_picture(rom, i, rows, pal):
         if v >= len(colours):
             raise ValueError('portrait %d: colour number %d, the palette ends '
                              'at %d' % (i, v, len(colours) - 1))
-        if v and (v >= len(pal) or tuple(pal[v]) != tuple(colours[v])):
+        if v and (v >= len(pal) or not same(pal[v], colours[v])):
             raise ValueError('portrait %d: the palette was changed or reordered '
                              '(colour %d); only pixels can be written' % (i, v))
         tiles[o] = v + PAL_BASE if v else 0

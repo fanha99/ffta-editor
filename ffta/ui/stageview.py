@@ -30,6 +30,7 @@ from PySide6.QtGui import QColor, QImage, QPainter
 
 from ffta.gfx import sprites
 from ffta.gfx import sheets as sheetfile
+from ffta.pic.bgr import rgb
 from ffta.scene import assetdata, romdata
 from ffta.scene import castfx
 from ffta.scene import clipfx
@@ -217,9 +218,8 @@ class View:
 
     @staticmethod
     def _argb(colours):
-        return [0xFF000000 | (v & 31) * 255 // 31 << 16
-                | (v >> 5 & 31) * 255 // 31 << 8
-                | (v >> 10 & 31) * 255 // 31 for v in colours]
+        return [0xFF000000 | r << 16 | g << 8 | b
+                for r, g, b in map(rgb, colours)]
 
     def _frames(self, number, palette, action, facing, records=None):
         if records is None:
@@ -947,7 +947,17 @@ class View:
                 screen = faded(screen, *stage.darkness())
         else:
             stagefx.card(screen, stage, eva)
-        return stagebox.paint(screen, stage)
+        return finished(stagebox.paint(screen, stage))
+
+
+def finished(screen):
+    """`screen` with every colour byte as the console shows its 5 bits, v ->
+    (v >> 3) << 3 | v >> 5, in place: the effects work on v >> 3 and leave the
+    low bits as they fall."""
+    words = np.frombuffer(screen.bits(), np.uint32)
+    top = words & 0x00F8F8F8
+    words[:] = words & 0xFF000000 | top | top >> 5 & 0x00070707
+    return screen
 
 
 def pixels(screen):

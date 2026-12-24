@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QHBoxLayout, QLabel,
                                QWidget)
 
 from ffta.gamedata import worldmenu, worldview, worldwalk
+from ffta.pic import bgr
 
 ZOOM = 3
 NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
@@ -166,9 +167,7 @@ class WorldMapView(QWidget):
             for c in row:
                 rgb = colours.get(c)
                 if rgb is None:
-                    rgb = colours[c] = bytes(
-                        (c >> s & 31) * 8 + (c >> s & 31) // 4
-                        for s in (0, 5, 10))
+                    rgb = colours[c] = bytes(bgr.rgb(c))
                 data += rgb
         self.image = QImage(bytes(data), worldview.W, worldview.H,
                             3 * worldview.W, QImage.Format_RGB888).copy()

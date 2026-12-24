@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
 
 from ffta.gfx import portraits, spritewrite
 from ffta.gfx.screens_gba import read_indexed
+from ffta.pic.bgr import rgb, same
 from ffta.ui.art import zoomed
 from ffta.ui.data import engine, reference
 from ffta.ui.spritesheet import Sheets
@@ -62,8 +63,7 @@ class Standing(QImage):
 
 def _colours(words):
     """RGB triples of the BGR555 words of a sprite palette."""
-    return [tuple((v >> 5 * k & 31) * 255 // 31 for k in range(3))
-            for v in (int(w, 16) for w in words.split())]
+    return [rgb(int(w, 16)) for w in words.split()]
 
 
 class Looks:
@@ -94,8 +94,9 @@ class Looks:
         """The portrait PNG at `path` in the job's palette `entry`.  A picture
         with colours of its own is shown as it is."""
         rows, colours = read_indexed(path)
-        if [tuple(c) for c in colours] == self.usual(number) \
-                and entry < len(self.faces):
+        usual = self.usual(number)
+        if usual and len(usual) == len(colours) \
+                and all(map(same, colours, usual)) and entry < len(self.faces):
             colours = portraits.png_palette(
                 [tuple(c) for c in self.faces[entry]])
         return image(rows, colours)

@@ -16,6 +16,7 @@ from ffta.gfx import banks
 from ffta.gfx import screens_assets as A
 from ffta.gfx import screens_export as X
 from ffta.gfx.screens_gba import read_indexed, tile
+from ffta.pic.bgr import same
 
 INDEX = 'banks/coverage.json'
 
@@ -192,7 +193,7 @@ def _read(path, p):
                             p.height))
     for v in sorted({v for row in rows for v in row}):
         clear = not v % 16 if p.bpp == 4 else not v
-        if not clear and (v >= len(pal) or pal[v] != tuple(p.colours[v])):
+        if not clear and (v >= len(pal) or not same(pal[v], p.colours[v])):
             raise ValueError('%s: the palette was changed (colour %d); keep '
                              'the exported palette' % (p.name, v))
     if p.bpp == 4:

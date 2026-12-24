@@ -24,6 +24,7 @@ import sys
 from ffta import export_assets
 from ffta.core.ffta_lzss import decompress
 from ffta.core.lz77 import lz77
+from ffta.pic.bgr import rgb
 from ffta.field.terrain import grid_of
 from ffta.field.bglayer import layer_buffer
 from ffta.strings.text import decode as decode_text, pointer_table
@@ -109,8 +110,7 @@ def main(rom_path):
         else:
             size = struct.unpack_from('<I', rom, TOFF + prel)[0] >> 8
             pal = rom[TOFF + prel + 4: TOFF + prel + 4 + size]
-        colors = [(((v) & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3)
-                  for v, in struct.iter_unpack('<H', pal)]
+        colors = [rgb(v) for v, in struct.iter_unpack('<H', pal)]
         json.dump({'map': i, 'palettes': len(colors) // 16,
                    'colors': [list(c) for c in colors]},
                   open(f'assets/palettes/map{i:03d}.json', 'w'))

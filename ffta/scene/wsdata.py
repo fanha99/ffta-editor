@@ -27,6 +27,7 @@ from ffta.gfx import sprites as sp
 from ffta.gfx.spells import assets as spells, playfiles
 from ffta.gfx.spells import numbers as own
 from ffta.gfx.screens_gba import read_indexed
+from ffta.pic.bgr import rgb
 from ffta.scene import assetdata, newscene, romdata, scriptasm
 from ffta.sound import midisong
 from ffta.strings import dialogue, textcodec
@@ -748,7 +749,7 @@ class WsData(assetdata.AssetData):
                                        (len(was[0]), len(was)), covered)
                 colours = notes.own_portraits[number]
                 self._faces[number] = [        # as A7Archive.colors
-                    ((v & 31) << 3, (v >> 5 & 31) << 3, (v >> 10 & 31) << 3)
+                    rgb(v)
                     for v in [0, *colours, *[0] * (47 - len(colours))]]
             elif (len(rows), len(rows[0])) != (len(was), len(was[0])):
                 raise ValueError('portrait %d is %dx%d'

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout,
                                QVBoxLayout, QWidget)
 
 from ffta.field import mapdata
+from ffta.pic.bgr import rgb
 from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 from ffta.ui.data import engine
@@ -408,8 +409,7 @@ class MapsPage(mapsdata.Maps):
                                           for w in r['lines'].split()]
                           for r in engine(self.workspace, 'skies')}
         for y, v in enumerate(self.skies[number]):
-            image.setPixel(0, y, QColor((v & 31) << 3, (v >> 5 & 31) << 3,
-                                        (v >> 10 & 31) << 3).rgb())
+            image.setPixel(0, y, QColor(*rgb(v)).rgb())
         return QPixmap.fromImage(image.scaled(width, height))
 
     def sky_row(self, window, i, column):

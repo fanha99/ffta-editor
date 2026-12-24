@@ -21,6 +21,7 @@ from ffta.gamedata import worldscreen as ws
 from ffta.gfx import screens_assets as A
 from ffta.gfx.screens_export import sheet_layout
 from ffta.gfx.screens_gba import put_tile, read_indexed, tile, write_indexed
+from ffta.pic.bgr import rgb
 
 W, H = 240, 160
 OBJ_VRAM = 0x06010000
@@ -465,8 +466,6 @@ def new_state():
 def write_png(path, rows):
     colours = sorted({c for row in rows for c in row})
     number = {c: i for i, c in enumerate(colours)}
-    def rgb(c):
-        return tuple((c >> s & 31) * 8 + (c >> s & 31) // 4 for s in (0, 5, 10))
     if len(colours) > 256:
         raise ValueError('%d colours' % len(colours))
     write_indexed(path, [bytes(number[c] for c in row) for row in rows],

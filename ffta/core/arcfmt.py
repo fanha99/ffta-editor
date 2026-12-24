@@ -5,6 +5,8 @@ Layouts: docs/formats/compression.md ("Two archive containers").
 """
 import struct
 
+from ffta.pic.bgr import rgb
+
 BASE = 0x08000000
 
 
@@ -144,7 +146,7 @@ class A7Archive:
         out = []
         for k in range(n):
             v = body[2 * k] | body[2 * k + 1] << 8
-            out.append(((v & 31) << 3, ((v >> 5) & 31) << 3, ((v >> 10) & 31) << 3))
+            out.append(rgb(v))
         return out
 
 

@@ -99,7 +99,7 @@ in the scene player.
 | 2 | `cut.py` | **done**: same changes and refusals as `bankimport.plan` and `sheetimport.plan` on random edits; neither uses it yet |
 | 3 | `colour.py`, `ui/qpic.py` in the scene player: units as `Indexed8`, tint, stone, grey, shade by colour table; banner, card by array; the dialogue box drawn once a page | **done**: no pixel differs; scene 28 has no frame over 16.7 ms where 9% were |
 | 4 | the stone tint by palette index, faded in as the game does | **done**: the unit of scene 95 equals mGBA on 13 frames of the fade and after |
-| 5 | one RGB conversion | an edited workspace of export 28 builds the same bytes; own commit |
+| 5 | one RGB conversion, `pic/bgr.py` (no NumPy); palettes compared by 5 bits | **done**: an edited workspace of export 28 builds the same bytes; pictures the same by 5 bits, but blended dots of 56 scene frames, one step off |
 
 Then the [viewer](picture-viewer.md), then the kinds one by one ([to do](../status.md#to-do)).
 

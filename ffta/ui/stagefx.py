@@ -151,8 +151,8 @@ def _blend(screen, pixels, alpha):
     alpha = np.asarray(alpha, np.int32)[:, None]
     out = np.uint32(0xFF000000)
     for s in (0, 8, 16):
-        c = (under >> s & 255).astype(np.int32)
-        top = (pixels >> s & 255).astype(np.int32)
+        c = (under >> s & 0xF8).astype(np.int32)
+        top = (pixels >> s & 0xF8).astype(np.int32)
         c = c + (top - c) * alpha // 16 & 0xF8
         out = out | c.astype(np.uint32) << s
     mixed = (pixels != 0) & (alpha != 0)

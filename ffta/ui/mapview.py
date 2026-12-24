@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
 from ffta.field import mapdata, terrain
+from ffta.pic.bgr import rgb
 from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 
@@ -115,9 +116,9 @@ def _shipped(workspace, folder):
 
 
 def _colours(palette):
-    return [0xFF000000 | (v & 31) << 19 | (v >> 5 & 31) << 11
-            | (v >> 10 & 31) << 3
-            for v, in struct.iter_unpack('<H', bytes(palette))]
+    return [0xFF000000 | r << 16 | g << 8 | b
+            for r, g, b in (rgb(v) for v, in
+                            struct.iter_unpack('<H', bytes(palette)))]
 
 
 class _Cells:
