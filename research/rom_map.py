@@ -392,7 +392,10 @@ DOCUMENTED = (
     # battle-engine.md: spell routines (the second table as far as it is filled)
     (0x083947D8, 341, 8), (0x08395280, 35, 8),
     # code-map.md: CRC-32 table, penalties
-    (0x08393318, 256, 4), (0x083A8260, 30, 1),
+    (0x08393318, 256, 4), (0x083A8260, 36, 1),
+    # game-data.md: laws (card stock, extra cards, statuses); icon palettes
+    (0x08528C86, 7, 58), (0x0839475C, 7, 4), (0x083A8C3C, 21, 1),
+    (0x083C7FE8, 392, 2), (0x083D3D18, 38, 2),
     # game-data.md: ability effects, grants, jobs and dispatch
     (0x083A87B0, 93, 12), (0x083A8604, 29, 4), (0x083A8678, 32, 4),
     (0x083A86F8, 46, 4), (0x08520080, 225, 0x14), (0x085231A4, 20, 4),
