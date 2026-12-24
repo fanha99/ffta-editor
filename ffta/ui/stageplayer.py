@@ -21,6 +21,7 @@ from ffta.sound import mixer
 from ffta.scene import stage as scene
 from ffta.ui import stageview
 from ffta.ui.i18n import words
+from ffta.ui.player import pause_button
 
 SCALE = 3
 # an edited sheet here shows in the scene, without a build
@@ -131,8 +132,7 @@ class StagePlayer(QWidget):
         buttons = QHBoxLayout()
         self.restart = QPushButton(self.tr_('player_restart'))
         self.restart.clicked.connect(lambda *_: self.again())
-        self.pause = QPushButton(self.tr_('player_pause'))
-        self.pause.setCheckable(True)
+        self.pause = pause_button(self.tr_)
         self.step_ = QPushButton(self.tr_('stage_step'))
         self.step_.clicked.connect(lambda *_: self.one())
         self.auto = QCheckBox(self.tr_('player_auto'))

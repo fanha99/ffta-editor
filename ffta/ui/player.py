@@ -35,6 +35,18 @@ def core_path():
                         os.path.basename(mgba.CORE))
 
 
+def pause_button(tr):
+    """A button that stays down while paused, and then says what a press does."""
+    button = QPushButton(tr('player_play'))
+    wide = button.sizeHint().width()
+    button.setText(tr('player_pause'))      # as wide with either word
+    button.setMinimumWidth(max(wide, button.sizeHint().width()))
+    button.setCheckable(True)
+    button.toggled.connect(lambda paused: button.setText(
+        tr('player_play' if paused else 'player_pause')))
+    return button
+
+
 class Player(QWidget):
     def __init__(self, core, language):
         super().__init__()
@@ -51,8 +63,7 @@ class Player(QWidget):
         row = QHBoxLayout()
         self.restart = QPushButton(self.tr_('player_restart'))
         self.restart.clicked.connect(lambda *_: self.rewind())
-        self.pause = QPushButton(self.tr_('player_pause'))
-        self.pause.setCheckable(True)
+        self.pause = pause_button(self.tr_)
         self.auto = QCheckBox(self.tr_('player_auto'))
         self.speed = QCheckBox(self.tr_('player_fast'))
         for widget in (self.restart, self.pause, self.auto, self.speed):

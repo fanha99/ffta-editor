@@ -26,6 +26,7 @@ WORDS = {
     'player_loading': ('Loading…', 'Đang tải…'),
     'player_restart': ('⟲ From the start', '⟲ Xem lại từ đầu'),
     'player_pause': ('Pause', 'Tạm dừng'),
+    'player_play': ('Play', 'Phát'),
     'player_auto': ('Advance the dialogue by itself', 'Tự chuyển thoại'),
     'player_fast': ('4× speed', 'Tua nhanh 4×'),
     'player_help': ('X, Space or a click: next line (A). Z: B. Enter: Start. Arrows, A, S: the pad and L, R. Tab held: fast. No sound. A scene from the middle of the story is set up roughly: units stand where the battle starts them and no story flags are set.', 'X, phím cách hoặc bấm chuột: thoại tiếp theo (nút A). Z: B. Enter: Start. Mũi tên, A, S: phím hướng và L, R. Giữ Tab: tua nhanh. Không có tiếng. Cảnh ở giữa cốt truyện được dựng gần đúng: quân đứng ở chỗ bắt đầu trận và các cờ cốt truyện chưa bật.'),

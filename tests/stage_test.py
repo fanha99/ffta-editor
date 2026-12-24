@@ -97,6 +97,11 @@ def window_checks(rom):
     window.seek(100)
     t.check('it goes back to an earlier frame', window.stage.frame == 100
             and window.pause.isChecked(), window.stage.frame)
+    paused = window.pause.text()
+    window.pause.click()
+    t.check('the pause button says Play while paused, then Pause again',
+            (paused, window.pause.text()) == ('Play', 'Pause')
+            and not window.pause.isChecked(), paused)
     window.again()
     for _ in range(600):
         window.advance()
