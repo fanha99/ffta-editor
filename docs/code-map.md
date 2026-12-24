@@ -40,14 +40,18 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `080D0590` | picks and orders what a pub shows (`worldmission.pub_board`) | mission records, save `0x1F69` through `08036350` | mGBA |
 | `080D1218` | missions a place's Info and town menu list: held, running, at the location, without flag `0x400`; an attacked area's turf battle | `08563A70`, `085653F0` | read |
 | `080D29D4` | adds every mission whose icon value is 3 | mission records | partly |
-| `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | mGBA (dispatch) |
+| `080D0B48` | accepting a mission: binds a unit, places a marker (type 1) or rolls the dispatch result (type 0) | `08564670`, `08527E4A` | mGBA (dispatch, marker) |
 | `080CF310` | dispatch score of one unit against a mission, gives grade 0..5 | `08527E2A` (nine weight pairs) | mGBA |
 | `080D1C94` | counts a running dispatch down | mission +0x0E bits 19..29 | read; mGBA |
 | `080D1E70`, `080D0F74` | apply the win or lose effects, set the done flag `0x2FF + id` | mission +0x12 | read |
-| `080CF118`, `0812C030` | return or consume mission items, free the unit | | read |
+| `080CF118`, `0812C030` | return or consume mission items, free the unit, send the marker away | save `0x2B08`, `0x2E34` | mGBA (items, marker) |
 | `080CF51C` | once a day: expiry and the wait before a mission returns | | mGBA |
 | `080D0ED4` | drops a mission, keeping the wait time | | read |
-| `080CEECC` | do you hold the items and clan skill level? | | read |
+| `080CEECC` | has the clan the items and skill level a mission needs? (as the list asks, an item never counts) | mission +0x36..+0x39 | mGBA |
+| `080CEDC8`, `080CEF78` | which entry of a full mission list gives way | save `0x21C8` | mGBA |
+| `08045DF4` | mission report: queues the reward items and cards | | read |
+| `0803890C`, `080CA900` | puts the queued rewards into the clan's hands; one item into its bank | save `0x1940`, `0x1EE4`, `0x1F3C`, `0x2B08` | mGBA |
+| `0805EF44`.., `080D2D54`, `080D0ED4` | accepting in the pub; mission `0x17F` ends others | | read; mGBA (the ending) |
 | `0805DF94` | the accept screen: fee, items, clan skill, job checks | | read |
 | `080CEC78` | fee after the location discount | `08528984` | partly |
 | `08046200`, `08049500`, `08046854` | show and apply clan experience: level and points byte pairs at save `0x21B4`, the clan's then the eight skills'; 100 points a level, at most 99; a new clan level adds its row's skill levels; only with story flag 0x203 (`clan.reward`; `savefile.py set --done` applies it) | mission +0x2A..0x32, `08527E62` | booted; read |
@@ -275,8 +279,8 @@ Decoded with `ffta/battle/laws.py`.
 | `0802F040` | play a card | active list | read |
 | `080CCA80`, `080CCAAC`, `080CC2B4`, `080CB27C` | count, add, compact, sort held cards | `02001F3C` | read |
 | `080CCA20` | rank of a card | +0x00, `0839475C` | read |
-| `080CC218` | market value of a card | +0x00, +0x0E | read (use guessed) |
-| `080CC0DC`, `080CC198` | roll the market's up / down categories | `02002E5E` | read |
+| `080CC218` | market value of a card | +0x00, +0x0E | mGBA |
+| `080CC0DC`, `080CC198` | roll the market's up / down categories | `02002E5E` | mGBA |
 | `080CBF34` | refill the card stock at `02002E64` | `08528C86` | mGBA |
 | `08124F24` | after a battle: refills the card stock (scene `finish 4`) | `0200F424` | read |
 | `080D2114` | random item | | read |
@@ -284,7 +288,7 @@ Decoded with `ffta/battle/laws.py`.
 | `080BB5C4` | who earns judge points from an action | | partly |
 | `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
 | `08099544` | "is there a judge", asked before every law effect | | read |
-| `08052870` | card keeper trade screen; `080531AC` is the price gate | stock `02002E64` | partly |
+| `08052870` | card keeper trade screen; `080530A0` marks a card, `080531AC` is the price gate | stock `02002E64` | partly |
 
 ## World map
 
@@ -352,7 +356,7 @@ Decoded with `ffta/gamedata/worldmap.py`.
 | `0803A07C` | treasure hunt screen: turns codes into rewards, hands them over | those tables, `08391C78` | partly |
 | `080CECF4` | number of placed and freed areas | save `0x2CC0` | read |
 | `080CFAD4` | daily turf step for locations 7..30: countdown, attack roll, loss | `085653F0`, variables 20+n | read |
-| `080CFA48` | mark area n freed, restart its countdown, set flag `0x59F` when all are | `085653F0` | read |
+| `080CFA48` | mark area n freed, restart its countdown, set flag `0x59F` when all are | `085653F0` | mGBA |
 | `080D2FD8` | take the freed state off an area, set flag `0x580`+n | save `0x2CB4` | read |
 | `080CF7F4` | maybe spawn a wandering clan, weighted by place | `08563A4C`, `08563A50`, `085644FC`, `08564670` | partly |
 | `080CF690` | ages the five clan records and picks one to remove | save `0x2E34` | read |
