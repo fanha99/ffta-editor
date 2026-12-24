@@ -85,10 +85,10 @@ class Table:
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:              # a deleted file means "no change"
-            self.columns, self.rows = list(self.original_columns), {}
-        else:
-            self.columns, self.rows = _read(self.path, self.key)
+        # no file means "no change": the first edit writes the whole sheet, so
+        # that undoing it gives the game's file again
+        self.columns, self.rows = _read(
+            self.path if self.stamp else self.original_path, self.key)
 
     def reload_if_changed(self):
         """True if another program wrote the file since it was read."""
@@ -272,7 +272,7 @@ def users(workspace, table, i):
         'abilities': {'learn.tsv': ('ref',)},
     }[table]
     for rel, columns in sheets.items():
-        path = workspace.at(rel)
+        path = workspace.find(rel)
         if os.path.isfile(path):
             with open(path, encoding='utf-8-sig', newline='') as f:
                 if any((r.get(c) or '').strip() == number

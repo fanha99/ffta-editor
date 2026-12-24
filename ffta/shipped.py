@@ -5,21 +5,24 @@
     game.listdir('maps')            # names, [] when there is no such folder
     game.path('maps/005/tiles.png') # the same file on disk, for what needs a path
 
-It stands where a workspace's .ffta/original does (ffta/core/files.py).  The
-files are those export_assets writes, by the same functions, but one part at a
+It is what a workspace's files are compared with and lie over (ffta/core/files.py).
+The files are those export_assets writes, by the same functions, but one part at a
 time: a map, a sprite set, a picture, or a step of the export.  A part stays in
-memory.
+memory; the one that takes half a minute is also kept in the temporary folder.
 The pictures of whole maps (picture, ground and props.png) are left out: they
 are only to be looked at, and nothing reads them.
 """
 import contextlib
+import hashlib
 import io
 import os
 import struct
+import sys
 import tempfile
 import threading
+import zipfile
 
-from ffta import export_assets
+from ffta import __version__, export_assets
 from ffta.core.arcfmt import OffsetArchive
 from ffta.field import mapdata
 from ffta.gfx import (bankimport, banks, portraits, screens_assets,
@@ -72,6 +75,54 @@ def _taken(folder):
                 out[os.path.relpath(path, folder).replace(os.sep, '/')] = \
                     f.read()
     return out
+
+
+# parts that take long, kept on disk for the next process
+SLOW = ('play data',)
+_KEPT = 4                           # files of them, of other ROMs and versions
+
+
+def _kept_path(rom, part):
+    """Where a slow part of this ROM, made by this very code, is kept."""
+    digest = hashlib.sha1(('%s %s ' % (__version__, part)).encode())
+    digest.update(hashlib.sha1(rom).digest())
+    here = os.path.dirname(os.path.abspath(__file__))
+    found = [sys.executable] if getattr(sys, 'frozen', False) else [
+        os.path.join(top, n) for top, _, names in os.walk(here)
+        for n in names if n.endswith(('.py', '.json', '.tsv'))]
+    for path in sorted(found):
+        s = os.stat(path)
+        digest.update(b'%s %d %d\n' % (path.encode('utf-8', 'replace'),
+                                       s.st_size, s.st_mtime_ns))
+    return os.path.join(tempfile.gettempdir(), 'ffta-parts',
+                        digest.hexdigest() + '.zip')
+
+
+def _read_kept(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            return {name: z.read(name) for name in z.namelist()}
+    except (OSError, zipfile.BadZipFile):
+        return None
+
+
+def _keep(path, files):
+    """Best effort: a folder that cannot be written keeps none."""
+    folder = os.path.dirname(path)
+    temp = '%s.%d.tmp' % (path, os.getpid())
+    try:
+        os.makedirs(folder, exist_ok=True)
+        with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED) as z:
+            for name, data in files.items():
+                z.writestr(name, data)
+        os.replace(temp, path)
+        old = sorted((os.path.join(folder, n) for n in os.listdir(folder)
+                      if n.endswith('.zip')), key=os.path.getmtime)
+        for path in old[:-_KEPT]:
+            os.remove(path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
 
 
 _last = [None]
@@ -222,6 +273,11 @@ class Shipped:
         """{name: bytes} of a part; ValueError if the image has it not in the
         form the tools read (a modded one)."""
         with self._lock:
+            kept = part not in self._parts and part in SLOW \
+                and _kept_path(self.rom, part)
+            found = kept and _read_kept(kept)
+            if found:
+                self._parts[part] = found
             if part not in self._parts:
                 with tempfile.TemporaryDirectory(prefix='ffta-part-') as temp:
                     try:
@@ -236,6 +292,8 @@ class Shipped:
                     self._parts[part] = {
                         rel: data for rel, data in _taken(temp).items()
                         if self._part(rel) == part}
+                if kept:
+                    _keep(kept, self._parts[part])
             return self._parts[part]
 
     # ---- what is asked -------------------------------------------------------
@@ -269,6 +327,46 @@ class Shipped:
                        for name in self._files(part)
                        if name.startswith(inside))
         return sorted(out)
+
+    def names(self, rel=''):
+        """Every file under folder `rel`, or [rel] if it is a file."""
+        inside = self.listdir(rel)
+        if not inside:
+            return [rel] if rel and self.read(rel) is not None else []
+        return [name for n in inside
+                for name in self.names(rel + '/' + n if rel else n)]
+
+    def write(self, rel, out):
+        """Put every file of names(rel) under the folder `out`."""
+        for name in self.names(rel):
+            path = os.path.join(out, *name.split('/'))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, 'wb') as f:
+                f.write(self.read(name))
+
+    def problems(self):
+        """[(step of the export, why it cannot be read from this image)] of the
+        steps every workspace needs, up to the music."""
+        def maps():
+            for number in self._numbers('maps'):
+                self.map(number)
+        pictures = {'portraits': 'portraits/', 'screens': 'screens/',
+                    'spell colours': 'spells/'}
+        out = []
+        steps = export_assets.STEPS
+        for label in steps[:steps.index('music') + 1]:
+            try:
+                if label == 'maps':
+                    maps()
+                elif label == 'unit sprites':
+                    self._numbers('sprites')
+                elif label in PLACES.values():
+                    if label in pictures:
+                        self._places(pictures[label])
+                    self._files(label)
+            except Exception as e:      # whatever a changed table leads to
+                out.append((label, str(e) or type(e).__name__))
+        return out
 
     def path(self, rel):
         """Where `rel` is on disk, in a folder that goes with this object.  The

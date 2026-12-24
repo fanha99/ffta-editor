@@ -58,7 +58,8 @@ or makes one from a picture, and paints heights and terrain flags. **Map tiles**
 shows the game's tile sets, adds a picture as one, and starts an empty map with a set. **Screens**, **World map pictures**,
 **Unit sprites**, **Spell tiles** and **Songs** each show their files and replace one with a file
 of yours. The window writes to the workspace's files; drawing is done in your own
-editor, and what has no page is edited in the files.
+editor, and what has no page is edited in the files: **Export to edit…** (*Xuất
+để sửa…*) puts the game's there ([layout](workspace.md#layout)).
 
 ## Look at pictures (the viewer)
 
@@ -168,7 +169,7 @@ routine handles what.
 
 ```sh
 python -m ffta.workspace create projects/MyMod
-# edit any file with any program
+python -m ffta.workspace export projects/MyMod stats       # files to edit with any program
 python -m ffta.workspace status projects/MyMod
 python -m ffta.modreport their.gba -o report.txt      # what a mod changes (--full, --asm)
 python -m ffta.workspace build projects/MyMod      # build/mod.gba, .bps, .ips

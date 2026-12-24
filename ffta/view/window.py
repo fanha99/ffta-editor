@@ -317,10 +317,7 @@ class Window(QMainWindow):
         self._turn += 1
         self.busy = True
         self.reload_action.setEnabled(False)
-        text = self.tr_('reading', self.source.path)
-        if self.source.workspace and not source._current(self.source.path):
-            text += '  ' + self.tr_('old_export')
-        self.statusBar().showMessage(text)
+        self.statusBar().showMessage(self.tr_('reading', self.source.path))
         threading.Thread(target=self._work, daemon=True,
                          args=(self._turn, self.source)).start()
         self._poll.start()

@@ -37,7 +37,8 @@ ROM gốc không bao giờ bị ghi đè.
 - Bản đồ: chép hoặc tạo từ ảnh, tô địa hình, mở bằng Tiled. Địa điểm trên bản
   đồ thế giới.
 
-Vẽ hình và soạn nhạc làm bằng phần mềm của bạn, rồi thay file trong cửa sổ.
+Vẽ hình và soạn nhạc làm bằng phần mềm của bạn, rồi thay file trong cửa sổ;
+nút **Xuất để sửa…** đưa file của game vào workspace để sửa.
 
 ### Chia sẻ mod
 
@@ -86,7 +87,8 @@ Your ROM is never written to.
 - Maps: copy one or make one from a picture, paint terrain, open it in Tiled.
   Places on the world map.
 
-Drawing and composing are done in your own programs; the window replaces files.
+Drawing and composing are done in your own programs; the window replaces files,
+and **Export to edit…** puts the game's files into the workspace to be edited.
 
 ### Sharing a mod
 

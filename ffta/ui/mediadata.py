@@ -280,6 +280,7 @@ class Media:
             if data is None:            # the original, not yet read
                 self._keep(self.original_path(rel))
                 data = self.contents[digest]
+            os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'wb') as f:
                 f.write(data)
         elif os.path.isfile(path):      # undo of putting a lost file back

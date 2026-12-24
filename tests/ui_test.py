@@ -315,8 +315,7 @@ def law_page(qt, window, ws, errors):
         box.activated.emit(box.currentIndex())
 
     def read(name):
-        with open(ws.at('laws/%s.tsv' % name), 'rb') as f:
-            return f.read()
+        return ws.files.data('laws/%s.tsv' % name)
     dumped = {n: read(n) for n in ('law_sets', 'law_table', 'law_fines')}
     pick('day1', 5)
     t.check('a day of the calendar gets another law',
@@ -394,8 +393,7 @@ def law_page(qt, window, ws, errors):
     t.check('a build error leads to its law', window.table is page
             and window.current == 'law 5', error)
     for name in ('law_sets', 'law_table', 'law_fines'):
-        shutil.copyfile(os.path.join(ws.original, 'laws', name + '.tsv'),
-                        ws.at('laws/%s.tsv' % name))
+        workspace.restore(ws, 'laws/%s.tsv' % name)
     window.load(ws.path)
 
 
@@ -408,8 +406,7 @@ def scene_page(qt, window, ws, errors):
 
     # every shipped script line survives the form's model
     lens = scriptasm.lengths(ws.rom)
-    with open(os.path.join(ws.original, 'scripts.txt'),
-              encoding='utf-8') as f:
+    with open(ws.was('scripts.txt'), encoding='utf-8') as f:
         blocks = f.read().split('[script ')[1:]
     differ, total = [], 0
     for block in blocks:
@@ -1063,8 +1060,7 @@ def maps_page(qt, window, ws, errors):
     window.editors['map_tmx_export'].click()
     t.check('exporting again sets the earlier one aside',
             os.path.isfile(ws.at('build/removed/tiled-001/map.tmx')))
-    shutil.copy(os.path.join(ws.original, 'maps', '001', 'layer1.tsv'),
-                ws.at('maps/001/layer1.tsv'))
+    shutil.copy(ws.was('maps/001/layer1.tsv'), ws.at('maps/001/layer1.tsv'))
     mapspage.QDesktopServices = desk
     mapspage.QFileDialog.getOpenFileName = ask
 
@@ -1116,7 +1112,7 @@ def media_page(qt, window, ws, errors):
             and not any(ws.status().values()))
 
     def other(name, change):
-        picture = QImage(ws.at(screen))
+        picture = QImage(ws.find(screen))
         change(picture)
         path = os.path.join(ws.path, '.ffta', name)
         picture.save(path, 'PNG')
@@ -1131,7 +1127,7 @@ def media_page(qt, window, ws, errors):
             ws.status()['modified'] == [screen]
             and '\u25cf' in window.list.currentItem().text())
     window.show_table('songs', 'music/00.mid')
-    songs.replace(window, 'music/00.mid', ws.at('music/02.mid'))
+    songs.replace(window, 'music/00.mid', ws.find('music/02.mid'))
     t.check('so is a song', 'music/00.mid' in ws.status()['modified'])
     t.check('and they build', not window.checked())
     window.restore_row()
@@ -1151,6 +1147,7 @@ def sheet_pictures(qt, window, ws, errors):
     t.check('a set the game has is replaced as its sheet only',
             page.files['sprites/000'] == ['sprites/000/sheet.png']
             and window.tables['sprites'].ids()[-1] not in ('sprites/112',))
+    ws.export('sprites/000/sheet.png')
     sheet = ws.at('sprites/000/sheet.png')
     with open(sheet, 'rb') as f:
         was = f.read()
@@ -1239,8 +1236,7 @@ def new_units(qt, window, ws, errors):
     """Special units past the shipped table: added, edited, built, removed."""
     window.load(ws.path)
     path = ws.at(data.FILES['specials'])
-    with open(path, 'rb') as f:
-        dumped = f.read()
+    dumped = ws.files.data(data.FILES['specials'])
     window.show_table('specials', 15)
     table = window.table
     t.check('special units have a button to add',
@@ -1296,8 +1292,7 @@ def more_records(qt, window, ws, errors):
                                       ('items', 5, 1000, 'attack')):
         window.load(ws.path)
         path = ws.at(data.FILES[name])
-        with open(path, 'rb') as f:
-            dumped = f.read()
+        dumped = ws.files.data(data.FILES[name])
         window.show_table(name, shown)
         new(window)
         table = window.table
@@ -1419,8 +1414,7 @@ def basics(qt, window, ws, errors):
     t.check('nothing is edited by looking', not any(ws.status().values()))
 
     path = ws.at(data.FILES['jobs'])
-    with open(path, 'rb') as f:
-        dumped = f.read()
+    dumped = ws.files.data(data.FILES['jobs'])
     hp = window.table.get(2, 'hp')
     window.commit('hp', '77')
     t.check('a typed value reaches the file',
@@ -1492,8 +1486,7 @@ def basics(qt, window, ws, errors):
     shutil.copyfile(window.tables['jobs'].original_path, path)
     for name in data.FILES:
         window.tables[name].load()
-    with open(ws.at('dialogue.txt'), 'rb') as f:
-        dumped = f.read()
+    dumped = ws.files.data('dialogue.txt')
     window.show_table('dialogue')
     lines = window.tables['dialogue']
     t.check('every line survives the editor\'s form of it', len(lines.ids()) > 6000
@@ -1847,35 +1840,54 @@ def edit_game_scene(qt, window, ws):
 
 
 def rom_only(qt, window, ws, errors):
-    """What the window shows of the game is from the ROM: .ffta/original is
-    only there to tell what was edited."""
-    read, on = [], [True]
-    was = os.path.normcase(os.path.join(ws.original, ""))
+    """What the window shows of the game is from the ROM: a new workspace has
+    none of its files, and looking at the pages puts none there."""
+    before = workspace._files(ws.path)
+    opened = window.load(ws.path)
+    for name, table in window.tables.items():
+        ids = list(table.ids())
+        window.show_table(name)
+        for i in ids[1:3] + ids[-1:]:
+            window.show_table(name, i)
+            qt.processEvents()
+    t.check('every page opens in a workspace without the game\'s files',
+            opened and not errors and list(before) == ['mod.json']
+            and workspace._files(ws.path) == before,
+            errors or list(workspace._files(ws.path))[:5])
 
-    def hook(event, args):
-        if on and event in ('open', 'os.listdir', 'os.scandir') \
-                and isinstance(args[0], str) \
-                and os.path.normcase(os.path.abspath(args[0])).startswith(was):
-            read.append(args[0])
 
-    ws.status()         # the list of what is edited is up to date
-    sys.addaudithook(hook)
+def export_files(qt, window, ws, errors):
+    """The button that puts files of the game there to be edited elsewhere."""
+    window.load(ws.path)
+    desk, shown = app.QDesktopServices.openUrl, []
+    app.QDesktopServices.openUrl = lambda url: shown.append(url.toLocalFile())
+    ask = app.QInputDialog.getItem
     try:
-        opened = window.load(ws.path)
-        for name, table in window.tables.items():
-            ids = list(table.ids())
-            window.show_table(name)
-            for i in ids[1:3] + ids[-1:]:
-                window.show_table(name, i)
-                qt.processEvents()
+        window.show_table('songs', 'music/00.mid')
+        window.editors['export_files'].click()
+        finish(qt, window)
+        window.show_table('maps', 5)
+        window.editors['export_files'].click()
+        finish(qt, window)
+        app.QInputDialog.getItem = lambda *a: ('laws', True)
+        window.actions_['export_files'].trigger()
+        finish(qt, window)
     finally:
-        on.clear()
-    t.check('every page opens without .ffta/original', opened and not read
-            and not errors, errors or read[:5])
+        app.QDesktopServices.openUrl, app.QInputDialog.getItem = desk, ask
+    names = workspace._files(ws.path)
+    t.check('a song, a map and a folder are exported, their folders shown',
+            'music/00.mid' in names and 'music/01.mid' not in names
+            and 'maps/005/tiles.png' in names and 'laws/law_sets.tsv' in names
+            and [os.path.basename(p) for p in shown]
+            == ['music', '005', 'laws'], (shown, len(names)))
+    t.check('which is no edit', not any(ws.status().values()) and not errors,
+            errors)
+    for rel in ('music', 'maps', 'laws'):
+        workspace.restore(ws, rel)
 
 
 PARTS = {
-    'main': (rom_only, basics, dialogue_groups, new_lines, game_scenes, toolbar),
+    'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
                 world_map),
     'quests': (quests, scene_page, battle_lists),
@@ -1934,8 +1946,7 @@ def main():
         t.check('the workspace opens', window.load(w), errors)
         ws = window.ws
         for rel in ws.status()['modified']:
-            shutil.copyfile(os.path.join(ws.original, *rel.split('/')),
-                            ws.at(rel))
+            workspace.restore(ws, rel)
         window.load(w)
     else:
         window.new_workspace()

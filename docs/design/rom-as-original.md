@@ -27,16 +27,20 @@ image. From the ROM a map is read in 4 ms, a portrait, icon or sprite set in 1 t
 | 1 | `ffta/shipped.py`: any file of an export from the ROM, one part at a time; `core/files.py` takes it (`Workspace.files`) | **done**: every file equal to the export's (`tests/test.py shipped`) |
 | 2 | scene player, spells, sound, world map | **done**: scenes, spells and sound play an image built in memory (`Workspace.image`, `scene/built.py`; `wsdata.py` is gone), the world map reads `Workspace.files` |
 | 3 | editor pages: maps and sprites, then tables, dialogue | **done**: nothing under `ffta/ui/` reads `.ffta/original`; what the pages show of two workspaces (unedited, nearly every kind of file edited) compared with the code before |
-| 4 | `create` writes `mod.json` only; what is edited is told from the ROM; export to edit; old workspaces converted | |
-| 5 | `.ffta/original`, the pictures of whole maps and other unused exports dropped | |
+| 4 | `create` writes `mod.json` only; what is edited is told from the ROM; export to edit; old workspaces converted | **done**: 334 edits, one per kind of file, and a workspace with 116 edited or added files build the same bytes as before; the pages show the same (2,667 items) |
+| 5 | reading an `.ffta/original` in `core/files.py`, the pictures of whole maps and other unused exports dropped | |
 
 ## Known
 
 - Opening a scene: 0.3 s unedited, 0.1 s again; 3.7 s the first time and 2.3 s
   after a change with nearly every kind of file edited. A spell image 0.2 s, the
   world map 1.8 s the first time.
-- What was edited is still told from `.ffta/original`: `Workspace.edited`,
-  `status` and `ffta/modfile.py` (step 4).
+- Creating a workspace 0.6 s and 4 files, was 90 s and 5,233 (twice); on a modded
+  image 9 s, to refuse one that cannot be read. The first look at the edits of a
+  converted workspace took 8.6 s, later ones read nothing again.
+- `spells/data/` and `scene/data/` take 20 to 40 s to make, so they are kept in the
+  temporary folder, by ROM and code.
+- Not booted; the `.exe` not rebuilt.
 - Opening the Maps page for the first time: 0.24 s, 28 files opened, was 3,960
   (1.1 s with the files in the disk cache, 9 to 12 s without). Opening a workspace
   2.2 s, 0.6 s again in the same window, was 1.4 s; the Screens and World map pictures

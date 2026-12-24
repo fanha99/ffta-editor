@@ -91,14 +91,19 @@ class MediaPage(mediadata.Media):
 
         row = QHBoxLayout()
 
-        def button(key, url):
+        def button(key, call):
             b = QPushButton(tr(key))
-            b.clicked.connect(lambda *_: QDesktopServices.openUrl(
-                QUrl.fromLocalFile(url)))
+            b.clicked.connect(lambda *_: call())
+            window.editors[key] = b
             row.addWidget(b)
         if kind == 'song':
-            button('media_listen', self.workspace.at(i))
-        button('map_folder', self.workspace.at(files[0].rsplit('/', 1)[0]))
+            button('media_listen', lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(self.workspace.find(i))))
+        if self.is_new(i):
+            button('map_folder', lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(self.workspace.at(i))))
+        else:
+            button('export_files', lambda: window.export_files(files[0]))
         row.addStretch()
         column.addLayout(row)
         return page

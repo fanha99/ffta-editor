@@ -22,7 +22,7 @@ import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
-from ffta import modfile, workspace
+from ffta import export_assets, modfile, workspace
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.core.rompath import MISSING, default_rom
 from ffta.gamedata import index, stats
@@ -165,10 +165,10 @@ def extract(path, out, modded, step):
         try:
             allow_base(rom)
         except ValueError as e:
-            if step == workspace.STEPS[0]:      # say it once
+            if step == export_assets.STEPS[0]:      # say it once
                 failed.append(('writing tools', str(e)))
     with contextlib.redirect_stdout(io.StringIO()):
-        workspace._extract(rom, out, failed, only=step)
+        export_assets.export(rom, out, failed, only=step)
     return failed
 
 
@@ -267,7 +267,7 @@ def report(original_path, mod_path, full=False, asm=False):
         folders = [os.path.join(temp, n) for n in ('original', 'mod')]
         with ProcessPoolExecutor(min(8, os.cpu_count() or 2)) as pool:
             jobs = [[pool.submit(extract, path, folder, modded, step)
-                     for step in workspace.STEPS]
+                     for step in export_assets.STEPS]
                     for path, folder, modded in
                     zip((original_path, mod_path), folders, (False, True))]
             failed = [[f for j in side for f in j.result()] for side in jobs]

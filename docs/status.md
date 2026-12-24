@@ -1,6 +1,6 @@
 # Status
 
-Last updated 2026-12-21. **You can rewrite the game, add a map, and add a battle
+Last updated 2026-12-24. **You can rewrite the game, add a map, and add a battle
 mission on it that is accepted in a pub and won, all in one build.** "Booted" = checked in the emulator. On hardware only a
 new title song has been run (a real NDS); nothing past about 30,000 frames; no campaign-length playthrough.
 
@@ -30,7 +30,7 @@ new title song has been run (a real NDS); nothing past about 30,000 frames; no c
 | New battle mission | pub to victory, also on a new map slot (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
 | Other battle endings | survive N turns, defeat one unit (or bring its HP down), protect a unit (booted) | `endings.py`, `newbattle.py` | [battles](formats/battles.md#other-endings) |
 | One build of every edit | all write tools on one image; refuses two steps changing a byte (combined image booted only as new map + new battle) | `campaign.py` | [writing](formats/writing.md#one-build-of-every-edit) |
-| Workspace | extract every editable asset to one folder, edit with any program, build it back; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
+| Workspace | a folder of the edited files alone, the rest from the ROM; `export` puts a file, a folder or everything there to edit with any program; built back; older workspaces converted when opened; a replaced shipped map booted | `workspace.py`, `unitsheet.py` | [workspace](workspace.md) |
 | Reopen a built ROM | a build keeps its edits in the image; `open` makes the same workspace and the same bytes (also over a modded base; not tried in the window); images built earlier cannot be opened | `modfile.py`, `workspace.py` | [workspace](workspace.md#opening-a-built-rom) |
 | Workspace on a mod | a modded image as the base of a workspace and the editor, if it has not moved what the tools find by address (FFTA GG Beta 0.993: sheets apply back unchanged, edited build boots; new content not seen; GG moved the job requirement table to `0x08A39940` zeroed the law calendar and rewrote the law-list routine `0x0802DA00`, neither followed) | `workspace.py`, `ui/` | [workspace](workspace.md#on-top-of-a-mod) |
 | Mod report | what a modded image changes: records, moved addresses, code by routine, new blocks (run on FFTA GG Beta 0.993; not on Maeson) | `modreport.py` | [workspace](workspace.md#what-a-mod-changes) |
@@ -78,7 +78,7 @@ Roughly by how much each blocks a campaign.
 | Screens and tiles | screens keep their size and tile count (VRAM); a sprite over 24 tiles needs code; no tool for interface piece lists and animations | [graphics](formats/graphics.md) |
 | Spell motion | code, one routine per family; no new animations or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
-| Fast workspace | the ROM as the original, a workspace of edits only; steps 1 to 3 of 5 done (any export file from the ROM, `shipped.py`; scenes, spells, sound, world map and every page of the editor read the ROM); next `create` writes only edits. Creating a workspace is not faster yet | [design](design/rom-as-original.md) |
+| Fast workspace | the ROM as the original, a workspace of edits only; steps 1 to 4 of 5 done (any export file from the ROM, `shipped.py`; a new workspace is empty, 0.6 s, was 90 s); left: code and pictures nothing uses any more, the `.exe` not rebuilt | [design](design/rom-as-original.md) |
 | Other battle triggers | reaching a tile has no trigger opcode (code); why some unit ids draw nothing and 20 wins at once; a placed clan unit falling is not seen | [battles](formats/battles.md#other-endings) |
 
 Game routines the decomp has no C for: [decomp gaps](decomp-gaps.md).

@@ -1,8 +1,9 @@
 """`.fftamod`: a zip of what a workspace changes, and nothing else.
 
 A spreadsheet keeps its changed and added rows, dialogue.txt and scripts.txt
-their changed blocks, any other file is kept whole.  mod.json lists under
-"removed" the files the workspace no longer has.  Layout: docs/workspace.md.
+their changed blocks, any other file is kept whole.  "removed" in mod.json is
+from when a workspace had every file of the game: [], and not read.  Layout:
+docs/workspace.md.
 
 A workspace build also carries the same zip inside the image, in free space the
 game never reads, so the built ROM can be opened again.
@@ -25,9 +26,13 @@ MAGIC = b'FFTAMOD1'
 BLOCK = struct.Struct('<8sI20s')
 
 
+def _text_of(data):
+    return data.decode('utf-8-sig').replace('\r\n', '\n')
+
+
 def _read(path):
-    with open(path, encoding='utf-8-sig') as f:
-        return f.read()
+    with open(path, 'rb') as f:
+        return _text_of(f.read())
 
 
 # ------------------------------------------------------------- spreadsheets
@@ -70,11 +75,10 @@ def _rows_diff(was, now):
     new_header, new = _table(now)
     key = _key_columns(header, old)
     by_key = {_key(r, key): r for r in old}
-    every = set(header) | set(new_header)
     out = []
     for r in new:
         base = by_key.get(_key(r, key))
-        if base is None or any(r.get(c, '') != base.get(c, '') for c in every):
+        if base is None or any(r.get(c, '') != base.get(c, '') for c in new_header):
             out.append(r)
     return _notes(now) + _text(new_header, out) if out else None
 
@@ -141,7 +145,7 @@ def pack(ws, status):
     for rel in status['modified'] + status['added']:
         kind = _kind(rel) if rel in status['modified'] else None
         if kind:
-            part = kind[0](_read(os.path.join(ws.original, rel)),
+            part = kind[0](_text_of(ws.files.was_data(rel)),
                            _read(ws.at(rel)))
             if part is None:
                 continue
@@ -150,7 +154,7 @@ def pack(ws, status):
             with open(ws.at(rel), 'rb') as f:
                 files[rel] = f.read()
     mod = dict(ws.mod, rom_sha1=hashlib.sha1(ws.rom).hexdigest(),
-               removed=status['missing'])
+               removed=[])
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, 'w') as z:
         for rel, data in [('mod.json', json.dumps(mod, indent=2))] \
@@ -244,26 +248,24 @@ def made_on_modded(path):
         return False
 
 
-def overlay(z, folder):
-    """Put the files of an open .fftamod over a fresh workspace."""
+def overlay(z, ws):
+    """Put the files of an open .fftamod into a fresh workspace: what it keeps
+    of a sheet or a text goes over the game's."""
     mod = read_mod(z)
-    removed = mod.pop('removed', [])
+    mod.pop('removed', None)
     names = [n for n in z.namelist()
              if n != 'mod.json' and not n.endswith('/')]
     for rel in names:
-        path = os.path.join(folder, *rel.split('/'))
+        path = ws.at(rel)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         data = z.read(rel)
         kind = _kind(rel)
-        if kind and os.path.exists(path):
-            data = kind[1](_read(path),
+        was = ws.files.was_data(rel) if kind else None
+        if was is not None:
+            data = kind[1](_text_of(was),
                            data.decode('utf-8-sig')).encode('utf-8')
         with open(path, 'wb') as f:
             f.write(data)
-    for rel in removed:
-        path = os.path.join(folder, *rel.split('/'))
-        if os.path.isfile(path):
-            os.remove(path)
-    with open(os.path.join(folder, 'mod.json'), 'w', encoding='utf-8') as f:
+    with open(ws.at('mod.json'), 'w', encoding='utf-8') as f:
         json.dump(mod, f, indent=2)
     return names

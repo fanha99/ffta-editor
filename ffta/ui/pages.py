@@ -102,10 +102,8 @@ class Dialogue:
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:              # a deleted file means "no change"
-            self.lines, self.texts, self.where = [], {}, {}
-        else:
-            self.lines, self.texts, self.where = self._read(self.path)
+        self.lines, self.texts, self.where = self._read(    # none: "no change"
+            self.path if self.stamp else self.workspace.was('dialogue.txt'))
         self.rows = {k for k, v in self.texts.items()
                      if v != self.original.get(k, {}).get('text')}
         self._group()
@@ -265,9 +263,9 @@ class People:
 
     def __init__(self, workspace):
         self.path = workspace.at('names/people.tsv')
-        original = workspace.was('names/people.tsv')
+        self.shipped = workspace.was('names/people.tsv')
         self.original = {i: {'text': v}
-                         for i, v in self._read(original)[1].items()}
+                         for i, v in self._read(self.shipped)[1].items()}
         self.load()
 
     @staticmethod
@@ -291,10 +289,8 @@ class People:
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:              # a deleted file means "no change"
-            self.lines, self.texts, self.where = [], {}, {}
-        else:
-            self.lines, self.texts, self.where = self._read(self.path)
+        self.lines, self.texts, self.where = self._read(    # none: "no change"
+            self.path if self.stamp else self.shipped)
         self.rows = {i for i, v in self.texts.items()
                      if v != self.original.get(i, {}).get('text')}
 
@@ -338,6 +334,7 @@ class People:
         n = self.where[i]
         end = '\r' if self.lines[n].endswith('\r') else ''
         self.lines[n] = '%d\t%s%s' % (i, text, end)
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
         temp = self.path + '.tmp'
         with open(temp, 'w', encoding='utf-8', newline='') as f:
             f.write('\n'.join(self.lines))

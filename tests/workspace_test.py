@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A workspace: extract, edit files by hand, build, read the ROM back.
+"""A workspace: export files, edit them by hand, build, read the ROM back.
 
     python tests/workspace_test.py [--boot]
 
@@ -11,6 +11,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import time
 
 import testlib as t
 from ffta.gfx import spritewrite
@@ -28,7 +29,10 @@ if os.path.exists(W):
     shutil.rmtree(W, onexc=lambda call, path, e: (os.chmod(path, stat.S_IWRITE),
                                                   call(path)))
 code, out = t.tool('ffta.workspace', 'create', t.ROM, W)
-t.check('create', code == 0, out[-600:])
+made = sorted(os.path.relpath(os.path.join(top, n), W).replace(os.sep, '/')
+              for top, _, names_ in os.walk(W) for n in names_)
+t.check('create writes no file of the game', code == 0 and made == [
+    '.ffta/rom.txt', '.gitattributes', '.gitignore', 'mod.json'], out[-600:])
 
 
 def at(rel):
@@ -73,7 +77,7 @@ sys.path.insert(0, sys.argv[1])
 from ffta import workspace
 root, opened = os.path.abspath(sys.argv[2]), []
 own = {os.path.join(root, *n.split('/')) for n in
-       ('mod.json', '.ffta/files.jsonl', '.ffta/original.done')}
+       ('mod.json', '.ffta/files.jsonl', '.ffta/rom.txt')}
 def hook(event, args):
     if event in ('open', 'os.scandir') and isinstance(args[0], str):
         path = os.path.abspath(args[0])
@@ -81,18 +85,15 @@ def hook(event, args):
             return
         if event == 'open':
             opened.append(path)
-        elif path.startswith(os.path.join(root, '.ffta', 'original')):
-            opened.append('walked ' + path)
 ws = workspace.Workspace(root)
 sys.addaudithook(hook)
 status = ws.status()
-print(json.dumps([status, len(opened),
-                  sum(n.startswith('walked') for n in opened)]))
+print(json.dumps([status, len(opened)]))
 """
 
 
 def fresh():
-    """(status, files opened, originals walked) of a new process."""
+    """(status, files of the workspace opened) of a new process."""
     done = subprocess.run([sys.executable, '-c', COUNT, t.ROOT, W],
                           capture_output=True, text=True, check=True)
     return json.loads(done.stdout)
@@ -101,16 +102,14 @@ def fresh():
 def by_bytes():
     """status() the slow way: every byte of every file."""
     ws = workspace.Workspace(W)
-    was, now = workspace._files(ws.original), workspace._files(W)
+    now = workspace._files(W)
     now.pop('mod.json', None)
-    out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
-                           'readonly')}
-    for name in sorted(was.keys() | now.keys()):
-        if name not in now:
-            out['missing'].append(name)
-        elif name not in was:
+    out = {k: [] for k in ('modified', 'added', 'unknown', 'readonly')}
+    for name in sorted(now):
+        was = ws.files.was_data(name)
+        if was is None:
             out['added' if ws._may_add(name) else 'unknown'].append(name)
-        elif get(name) != get('.ffta/original/' + name):
+        elif get(name) != was:
             out['readonly' if workspace.read_only(name)
                 else 'modified'].append(name)
     return out
@@ -139,15 +138,40 @@ def clean(status):
     return not any(status.values())
 
 
-status, opened, walked = fresh()
-t.check('after create a new process finds nothing edited and reads next to '
-        'nothing', clean(status) and opened < 20 and not walked,
-        str((status, opened, walked)))
+def lay(*names_):
+    """`export` of these files and folders."""
+    done = [run('export', name) for name in names_]
+    return not any(code for code, _ in done), done
+
+
+PARTS = ('stats', 'names', 'units', 'dialogue.txt', 'scripts.txt', 'maps/001',
+         'maps/005', 'maps/006', 'sprites/000', 'music', 'portraits')
+ok, done = lay(*PARTS)
+put('stats/items.tsv', b'mine')
+again = run('export', 'stats')
+t.check('export puts files of the game there and leaves those already there',
+        ok and os.path.isfile(at('maps/005/clip0.tsv'))
+        and os.path.isfile(at('music/00.mid')) and again[0] == 0
+        and get('stats/items.tsv') == b'mine', done)
+code, out = run('export', 'stats/none.tsv')
+t.check('a name the game has not is refused', code != 0 and 'no file' in out,
+        out)
+code, out = run('restore', 'stats')
+t.check('restore takes the folder away again', code == 0
+        and not os.path.exists(at('stats')), out)
+lay('stats')
+
+status, opened = fresh()
+time.sleep(2.1)                 # until then a file is too young to be recorded
+fresh()
+t.check('exported files are not edits, and once looked at are not read again',
+        clean(status) and opened > 100 and fresh() == [status, 0],
+        str((status, opened)))
 
 one, two = 'stats/items.tsv', 'stats/jobs.tsv'
 first, second = get(one), get(two)
 put(one, flip(first))
-t.check('an edit of the same size made right after create is found',
+t.check('an edit of the same size made right after a look is found',
         fresh()[0]['modified'] == [one])
 put(two, flip(second))
 t.check('and one made right after a status()',
@@ -160,16 +184,16 @@ found()
 with open(LISTED, encoding='ascii') as f:
     line = next(x for x in f if x.startswith('["%s"' % two))
 t.check('a file just written is not recorded as settled',
-        os.stat(at(two)).st_mtime_ns != json.loads(line)[4], line)
+        os.stat(at(two)).st_mtime_ns != (json.loads(line) + [None] * 2)[4], line)
 put(two, second)
 
 # times moved, the bytes did not (as after a git checkout)
 for name in (one, two):
     os.utime(at(name), ns=(os.stat(at(name)).st_mtime_ns - 7200 * 10 ** 9,) * 2)
-status, opened, walked = fresh()
+status, opened = fresh()
 again = fresh()
 t.check('new times without new bytes are read once, then recorded',
-        clean(status) and 0 < opened < 20 and not walked
+        clean(status) and 0 < opened < 20
         and again[1] == 0 and clean(again[0]), str((status, opened, again)))
 
 gone = 'stats/abilities.tsv'
@@ -178,20 +202,15 @@ os.remove(at(gone))
 put('portraits/stray.png', b'x')
 put('new_battles.json', b'[]')
 status = found()
-t.check('missing, added and unknown files are told',
-        status == by_bytes() and status['missing'] == [gone]
+t.check('added and unknown files are told, one that is not there is no edit',
+        status == by_bytes() and not status['modified']
         and status['added'] == ['new_battles.json']
         and status['unknown'] == ['portraits/stray.png'], status)
-code, out = run('restore', gone)
 os.remove(at('portraits/stray.png'))
 os.remove(at('new_battles.json'))
-status, opened, walked = fresh()
-t.check('a restored file is there, unedited and recorded',
-        code == 0 and get(gone) == kept and clean(status) and not opened,
-        str((out, status, opened)))
-os.remove(at(gone))
-t.check('and deleted again is missing', found()['missing'] == [gone])
-put(gone, kept)
+code, out = run('export', gone)
+t.check('exported again it is as it was',
+        code == 0 and get(gone) == kept and clean(found()), out)
 
 # edits of many kinds: the list, no list and the bytes say the same
 edits = {name: get(name) for name in (
@@ -231,7 +250,7 @@ t.check('a damaged, cut or empty list is made again', all(
         b'\n'.join(rows[:5] + rows[6:]),
         whole.replace(b'true]', b'false]', 1))))
 head = json.loads(rows[0])
-for key, value in (('export', '1'), ('format', 0), ('done', [0, 0])):
+for key, value in (('export', '1'), ('format', 0), ('rom', '0')):
     other = dict(head, **{key: value})
     t.check('a list of another %s is made again' % key, with_damaged(
         b'\n'.join([json.dumps(other).encode()] + rows[1:])))
@@ -261,7 +280,7 @@ finally:
 for name, data in edits.items():
     put(name, data)
 os.remove(at('portraits/stray.png'))
-run('restore', 'portraits/portrait001.png')
+lay('portraits/portrait001.png')
 t.check('all put back', clean(found()) and clean(by_bytes()))
 
 code, out = run('status')
@@ -340,8 +359,8 @@ os.remove(at('portraits/portrait001.png'))
 code, out = run('status')
 t.check('status sorts edits, unknown and missing files',
         all(s in out for s in ('modified (', 'units/units.tsv', 'unknown (1)',
-                               'portraits/stray.png', 'missing (2)',
-                               'maps/005/clip0.tsv', 'added (')), out)
+                               'portraits/stray.png', 'added ('))
+        and 'clip0.tsv (' not in out and 'missing' not in out, out)
 code, out = run('diff', 'stats/jobs.tsv')
 t.check('diff shows the edited row', '+' in out and '-' in out, out[:400])
 code, out = run('build')
@@ -391,25 +410,72 @@ t.check('a change of the same size is seen, and its undoing',
         found == edited == [False, True, False], (found, edited))
 found = seen.status()
 t.check('edited() and edited_in() tell the same files as status()',
-        [r for r in sorted(workspace._files(seen.original)) if seen.edited(r)]
-        == sorted(found['modified'] + found['readonly'])
+        [r for r in sorted(workspace._files(W)) if seen.edited(r)]
+        == sorted(sum(found.values(), ['mod.json']))
         and [r for r in found['modified'] if r.startswith('stats/')]
         == ['stats/' + n for n in seen.edited_in('stats')], found)
 
-code, out = run('restore', 'maps/005/clip0.tsv')
-t.check('restore brings a file back',
-        code == 0 and os.path.exists(at('maps/005/clip0.tsv')), out)
+code, out = run('restore', 'maps/006')
+t.check('restore of a folder takes it away', code == 0
+        and not os.path.exists(at('maps/006')), out)
 
-# a workspace made before people.tsv was extracted
-kept = lines('names/people.tsv')
-for path in (at('names/people.tsv'), at('.ffta/original/names/people.tsv')):
-    os.remove(path)
-open(at('.ffta/original.done'), 'w').close()    # as an older export left it
-found = seen.status()
-t.check('a workspace without people.tsv is given it, unedited',
-        os.path.isfile(at('names/people.tsv'))
-        and not any('names/people.tsv' in v for v in found.values()), found)
-save('names/people.tsv', kept)
+# a workspace of an older version: every file of the game, and .ffta/original
+OLD = t.work('workspace', 'old')
+shutil.rmtree(OLD, ignore_errors=True)
+game = workspace.Workspace(W).files.shipped
+plain, sheet = 'names/people.tsv', 'stats/items.tsv'
+for part in (plain, sheet, 'maps/005', 'sprites/003', 'laws'):
+    for folder in (OLD, os.path.join(OLD, '.ffta', 'original')):
+        game.write(part, folder)
+
+
+def old(rel, data=None):
+    path = os.path.join(OLD, *rel.split('/'))
+    if data is None:
+        with open(path, 'rb') as f:
+            return f.read()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f:
+        f.write(data)
+
+
+# as its version exported it: not what the ROM gives now, nor an edit
+for top in ('', '.ffta/original/'):
+    old(top + plain, b'id\ttext\n')
+old('.ffta/original.done', b'29')
+old(sheet, flip(old(sheet)))
+old('maps/new1/map.json', b'{}')
+old('notes/mine.doc', b'kept')
+old('mod.json', json.dumps({'format': 1, 'campaign': {'sprites': [
+    {'set': 248, 'donor': 3, 'dir': 'sprites/003'}]}}).encode())
+want = {'modified': [sheet], 'added': ['maps/new1/map.json'],
+        'unknown': ['notes/mine.doc'], 'readonly': []}
+
+
+def held():
+    return sorted(os.path.join(top, n) for top, _, names_ in os.walk(OLD)
+                  for n in names_)
+
+
+before = held()
+found = workspace.Workspace(OLD, t.ROM, keep_list=False).status()
+t.check('an older workspace is read without being touched',
+        found == want and held() == before, found)
+try:
+    workspace.Workspace(OLD, at('mod.json')).status()
+    said = ''
+except SystemExit as e:
+    said = str(e)
+t.check('without its ROM nothing is taken out of it',
+        'not the ROM' in said and held() == before, said)
+found = workspace.Workspace(OLD, t.ROM).status()
+left = {n for n in workspace._files(OLD)}
+t.check('converted, it holds the edits and what is not the game\'s',
+        found == want and left == {
+            'mod.json', sheet, 'maps/new1/map.json', 'notes/mine.doc'}
+        | {'sprites/003/' + n for n in game.listdir('sprites/003')}
+        and not os.path.exists(os.path.join(OLD, '.ffta', 'original'))
+        and not os.path.exists(os.path.join(OLD, 'laws')), (found, left))
 
 # invalid data: every bad file is named, and the last build is left alone
 before = built()

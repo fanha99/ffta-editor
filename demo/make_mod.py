@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, '..'))
 
 import make
-from quest_mod import NAME_IDS, set_cells
+from quest_mod import NAME_IDS, path_in, set_cells
 from ffta import workspace
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
@@ -41,9 +41,7 @@ def write(path, text):
 
 def edit(rom, ws, art):
     def at(*parts):
-        path = os.path.join(ws, *parts)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return path
+        return path_in(ws, *parts)
 
     make.build(rom, art)                    # writes the pictures not there yet
 

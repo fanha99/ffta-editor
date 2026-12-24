@@ -1,7 +1,8 @@
 # Workspace: one folder per mod
 
 ```sh
-python -m ffta.workspace create projects/MyMod         # about 100 s, 110 MB
+python -m ffta.workspace create projects/MyMod         # empty: under a second
+python -m ffta.workspace export projects/MyMod stats   # the game's files, to edit them
 python -m ffta.workspace status projects/MyMod
 python -m ffta.workspace build  projects/MyMod         # build/mod.gba .bps .ips
 ```
@@ -15,14 +16,22 @@ or the `.fftamod`).
 
 ## Layout
 
-A workspace holds what `extract_all` writes to `assets/`, by the same function
-(`ffta/export_assets.py`): the folder itself is the copy to edit,
-`.ffta/original/` the pristine one. Whatever reads a workspace takes a file
-from the folder, else from the ROM, sheets row by row
-(`ffta/core/files.py`: the world map screen and `savefile.py --data`; an assets
-folder reads the same). A workspace of
-an older export gets the new files when next opened; files you have not edited
-are replaced by the new export.
+A workspace holds only what is edited; every other file is the ROM's. The files
+are those `extract_all` writes to `assets/`, by the same functions
+(`ffta/export_assets.py`, `ffta/shipped.py`). Whatever reads a workspace takes a
+file from the folder, else from the ROM, sheets row by row
+(`ffta/core/files.py`; an assets folder reads itself).
+
+To edit a file in another program, put it there first: `export DIR FILE`, a
+folder (`maps/005`, `stats`) or nothing for everything (about a minute), or
+**Export to edit…** (*Xuất để sửa…*) in the window, on the toolbar and on the
+pages of pictures, songs and maps. A file already there is not touched, and one
+exported but not edited is no change.
+
+A workspace made before 2026-12-24 has every file of the game and
+`.ffta/original/`. When next opened, the files that were not edited are taken out
+of it, and that folder; edits, added files and files the program does not know
+stay. Needs the ROM.
 
 | Path | Edit | Format |
 |---|---|---|
@@ -49,36 +58,35 @@ are replaced by the new export.
 
 For reference only: `spells/animations.tsv`, `screens/preview/`,
 `screens/index.json`, `screens/**/*.json`, `icons/`, `font/`, `engine/`,
-`sprites/NNN/sprite.json` and the `picture.png`, `ground.png`, `props.png` of a
-map.
+`sprites/NNN/sprite.json`. The `picture.png`, `ground.png` and `props.png` of a
+map are only in an `extract_all` folder.
 
 ## What reads it
 
-The window reads a file that can be edited from the folder, one that is deleted
-and the game's own values from the ROM (`Workspace.find`, `was`, `files`), so a
-workspace cannot be opened without it. `.ffta/original` only tells what was
-edited (`Workspace.edited`). Scenes, spells and sound are played from the ROM with the workspace's
+The window reads a file from the folder if it is there, else from the ROM, as the
+game's own values (`Workspace.find`, `was`, `files`), so a workspace cannot be
+opened without it. Scenes, spells and sound are played from the ROM with the workspace's
 edits built into it in memory, and the world map window reads the workspace's
 files over the ROM's.
 
 ## What counts as a change
 
-Each file is compared with `.ffta/original/` (extracted again if deleted).
-`.ffta/files.jsonl` keeps the size and SHA-1 of every original and what the last
-look found, so only a file whose size or time changed is read again; it is made
-again when missing or damaged. A program that writes other bytes of the same
-size and keeps the old time is not noticed, nor is a hand edit of
-`.ffta/original/`.
+Each file in the folder is compared with the ROM's. `.ffta/files.jsonl` keeps the
+size and SHA-1 of the ROM's and what the last look found, so only a file whose
+size or time changed is read again; it is made again when missing or damaged. A
+program that writes other bytes of the same size and keeps the old time is not
+noticed. The first file of `spells/data/` or `scene/data/` takes 20 to 40 s to
+compare; the result is kept in the temporary folder (`ffta-parts/`).
 
 | State | Meaning | Build |
 |---|---|---|
 | modified | differs | only values that differ from the ROM are written |
 | added | `maps/newX/`, `tilesets/tNN.png`, a new `music/NN.mid`, `scenes/X.json`, `new_battles.json`, files of a `"sprites"` folder | included |
-| missing | deleted or renamed | the ROM's version is used |
 | unknown | a name the program does not know | ignored, with a warning |
 | readonly | a reference file was changed | ignored, with a warning |
 
-A deleted row in a TSV also means no change. The build reports each kind of
+A file that is not there, or a row a TSV lacks, means no change; `restore DIR
+FILE` takes an edited file or folder out. The build reports each kind of
 file that fails, and writes nothing if any does.
 
 ## Opening a built ROM
@@ -109,6 +117,8 @@ In the window: **New from modded ROM** (*Tạo từ ROM đã mod*). The modded i
 is then what the workspace is compared with and built on; `mod.json` keeps its
 SHA-1 as `base_sha1`, and another image is refused.
 
+- Making one takes about 10 s: the tables, texts, maps and pictures are read once,
+  and an image they cannot be read from is refused.
 - Accepted: a USA image whose code still holds the shipped addresses of the
   tables and archives the tools use (`FOUND_BY` in `core/build.py`), with free
   space left before `0x08E00000`. New data goes after what the mod keeps there.
@@ -138,8 +148,7 @@ old place. It says where code changed, not what the change does.
 A workspace can be a git repository. `create` writes `.gitignore` (`.ffta/`,
 `build/`) and `.gitattributes` (no line-end rewriting); names starting with a
 dot are not part of the mod. The assets come from the ROM: do not push them to a
-public repository, share the `.fftamod` instead. A clone extracts
-`.ffta/original` again on first use.
+public repository, share the `.fftamod` instead.
 
 ## `.fftamod`
 
@@ -148,8 +157,8 @@ python -m ffta.workspace save projects/MyMod [mine.fftamod]   # default: build/M
 python -m ffta.workspace open mine.fftamod projects/Theirs    # a new workspace
 ```
 
-A zip of the changes only: `mod.json` (with the ROM's SHA-1 and a `removed`
-list), the changed and added rows of each TSV (matched by its leading columns),
+A zip of the changes only: `mod.json` (with the ROM's SHA-1; `removed` is always
+empty now and not read), the changed and added rows of each TSV (matched by its leading columns),
 the changed blocks of `dialogue.txt` and `scripts.txt`, and every other changed
 or added file whole. `unknown` and `readonly` files are not saved. A sprite or
 portrait PNG may use any colours: the build gives it

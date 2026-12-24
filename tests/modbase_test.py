@@ -45,13 +45,14 @@ mine = ARENA - B, ARENA - B + 0x1800
 mod[mine[0]:mine[1]] = bytes(range(256)) * 24
 MOD = put('mod.gba', mod)
 
-# the extraction this suite is about is made for real; `open` below copies it
-code, out = t.tool('ffta.workspace', 'create', MOD, W, extract='real')
+code, out = t.tool('ffta.workspace', 'create', MOD, W)
 t.check('create from a modded image', code == 0 and 'modded' in out, out[-600:])
 code, out = t.tool('ffta.workspace', 'build', W)
 t.check('an unedited workspace builds the modded image itself',
         code == 0 and read(at('build/mod.gba')) == mod, out[-600:])
 
+code, out = t.tool('ffta.workspace', 'export', W, 'names')
+t.check('its names are exported to edit', code == 0, out[-600:])
 with open(at('names/units.tsv'), encoding='utf-8') as f:
     rows = f.read().split('\n')
 rows[1 + 1] = '1\tA Much Longer Name'
@@ -73,8 +74,7 @@ t.check('save the edits', code == 0, out[-600:])
 code, out = t.tool('ffta.workspace', 'open', saved, again, '--rom', t.ROM)
 t.check('the .fftamod does not open on the shipped ROM',
         code != 0 and 'another ROM' in out and not os.path.exists(again), out)
-code, out = t.tool('ffta.workspace', 'open', saved, again, '--rom', MOD,
-                   extract='kept')
+code, out = t.tool('ffta.workspace', 'open', saved, again, '--rom', MOD)
 t.check('it opens on the image it was made on', code == 0, out[-600:])
 code, out = t.tool('ffta.workspace', 'build', again)
 t.check('and builds the same image',
@@ -84,7 +84,7 @@ t.check('and builds the same image',
 # the built image holds the edits, over the mod it was built on
 third = os.path.join(ROOT, 'third')
 code, out = t.tool('ffta.workspace', 'open', at('build/mod.gba'), third,
-                   '--rom', MOD, extract='kept')
+                   '--rom', MOD)
 t.check('the built image opens on the modded image', code == 0, out[-600:])
 code, out = t.tool('ffta.workspace', 'build', third)
 t.check('and builds itself again',

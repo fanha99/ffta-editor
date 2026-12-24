@@ -14,6 +14,8 @@ SKY = 'sky'                 # the column "day night" of map.json
 def new_maps(workspace):
     """Folder names of the added maps, in the order the build gives them ids."""
     root = workspace.at('maps')
+    if not os.path.isdir(root):
+        return []
     return sorted(n for n in os.listdir(root) if n.startswith(NEW)
                   and os.path.isfile(os.path.join(root, n, 'map.json')))
 
@@ -141,7 +143,9 @@ class Maps:
 
     def set_sky(self, i, text):
         folder = self.folder(i)
-        meta = mapdata.read_meta(folder)
+        meta = mapdata.read_meta(os.path.dirname(self.workspace.find(
+            'maps/%s/map.json' % os.path.basename(folder))))
+        os.makedirs(folder, exist_ok=True)
         meta['sky'] = [int(v) for v in text.split()]
         if not self.is_new(i):
             was = self.workspace.was('maps/%03d/map.json' % i)

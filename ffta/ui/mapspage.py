@@ -285,8 +285,12 @@ class MapsPage(mapsdata.Maps):
         column.addWidget(area, 1)
 
         row = QHBoxLayout()
-        button(row, 'map_folder', lambda: QDesktopServices.openUrl(
-            QUrl.fromLocalFile(self.folder(i))))
+        if self.is_new(i):
+            button(row, 'map_folder', lambda: QDesktopServices.openUrl(
+                QUrl.fromLocalFile(self.folder(i))))
+        else:
+            button(row, 'export_files',
+                   lambda: window.export_files('maps/%03d' % i))
         row.addStretch()
         if not self.is_new(i):
             button(row, 'restore', window.restore_row)

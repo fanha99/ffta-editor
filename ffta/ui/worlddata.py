@@ -33,11 +33,9 @@ class Sheet(data.Table):
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:
-            self.columns, self.rows = list(self.original_columns), {}
-        else:
-            self.columns, self.rows = data._read(self.path, self.key,
-                                                 self.number)
+        self.columns, self.rows = data._read(
+            self.path if self.stamp else self.original_path, self.key,
+            self.number)
 
     def check(self, column, text):
         return text                     # World.check has done it

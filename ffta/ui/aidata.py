@@ -19,11 +19,9 @@ class Sheet(data.Table):
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:
-            self.columns, self.rows = list(self.original_columns), {}
-        else:
-            self.columns, self.rows = data._read(
-                self.path, self.key, lambda text: int(text, 0))
+        self.columns, self.rows = data._read(
+            self.path if self.stamp else self.original_path, self.key,
+            lambda text: int(text, 0))
 
     def check(self, column, text):
         return text                     # Ai.check has done it

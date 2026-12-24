@@ -275,9 +275,9 @@ def export(rom, outdir, only=None):
 
 class AssetData:
     def __init__(self, folder, base=None):
-        """A file `folder` lacks is read from `base` (a workspace and its
-        .ffta/original)."""
-        self.files = files.Files(folder, base)
+        """A file `folder` lacks is read from the folder `base`; one a
+        workspace lacks, from the ROM."""
+        self.files = files.Files(folder, base) if base else files.of(folder)
         self.folder, self.base = folder, self.files.original
         self._cache = {}
         self.lens = [int(r['length'])
@@ -318,7 +318,7 @@ class AssetData:
         return self._once((key, parts), lambda: {
             int(r[key]): r
             for r in (self.files.rows('/'.join(parts), (key,))
-                      if self.files.original else _table(self._at(*parts)))
+                      if self.files.original or self.files.shipped else _table(self._at(*parts)))
             if r[key].isdigit()})
 
     def _by(self, name, make):
@@ -651,10 +651,15 @@ def weather_tiles(path):
 
 def take_source(argv):
     """(what the player reads, the other arguments): the folder `--assets`
-    names, else the ROM image."""
+    names, or the workspace there with its edits; else the ROM image."""
     if '--assets' in argv:
         at = argv.index('--assets')
-        return AssetData(argv[at + 1]), argv[:at] + argv[at + 2:]
+        folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
+        if os.path.isfile(os.path.join(folder, 'mod.json')):
+            from ffta.scene import built
+            from ffta.workspace import Workspace
+            return built.of(Workspace(folder)), argv
+        return AssetData(folder), argv
     path, argv = take_rom(argv)
     with open(path, 'rb') as f:
         return f.read(), argv

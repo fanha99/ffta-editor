@@ -12,7 +12,7 @@ from PySide6.QtGui import (QAction, QColor, QDesktopServices, QIcon,
                            QKeySequence, QPixmap, QUndoCommand, QUndoStack)
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QHBoxLayout,
-    QLabel,
+    QInputDialog, QLabel,
     QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox,
     QPlainTextEdit,
     QProgressDialog, QPushButton, QScrollArea, QSplitter, QTabBar, QTabWidget,
@@ -284,6 +284,7 @@ class Window(QMainWindow):
         action('check', self.check)
         action('play', self.play)
         action('export', self.export)
+        action('export_files', self.choose_files)
         bar.addSeparator()
         action('undo', self.undo.undo, shortcut=QKeySequence.Undo)
         action('redo', self.undo.redo, shortcut=QKeySequence.Redo)
@@ -392,7 +393,7 @@ class Window(QMainWindow):
         """Show the workspace at `path`; False (and why) if it is not one."""
         try:
             ws = workspace.Workspace(path)
-            ws.need_original()
+            ws.convert()
             tables = {name: Table(ws, name) for name in FILES}
             tables.update(dialogue=Dialogue(ws), portraits=Portraits(ws),
                           quests=QuestPage(ws),
@@ -430,6 +431,14 @@ class Window(QMainWindow):
     def choose_workspace(self):
         path = QFileDialog.getExistingDirectory(self, self.tr_('choose_folder'))
         if path:
+            self.open_folder(path)
+
+    def open_folder(self, path):
+        """load(), a workspace of before converted first, which takes a while."""
+        if os.path.isdir(os.path.join(path, '.ffta', 'original')):
+            self.run(lambda: workspace.Workspace(path).convert(),
+                     lambda _: self.load(path), 'converting')
+        else:
             self.load(path)
 
     def rom_path(self):
@@ -463,7 +472,7 @@ class Window(QMainWindow):
         out = rom and self._new_folder()
         if out:
             self.run(lambda: workspace.create(rom, out),
-                     lambda _: self.load(out), 'extracting')
+                     lambda _: self.load(out))
 
     def open_mod(self):
         mod = QFileDialog.getOpenFileName(self, self.tr_('open_mod'), '',
@@ -473,7 +482,7 @@ class Window(QMainWindow):
         out = rom and self._new_folder()
         if out:
             self.run(lambda: workspace.open_mod(mod, out, rom),
-                     lambda _: self.load(out), 'extracting')
+                     lambda _: self.load(out))
 
     def save_mod(self):
         self.flush()
@@ -575,6 +584,26 @@ class Window(QMainWindow):
             self.tell(self.tr_('exported', folder))
             QDesktopServices.openUrl(QUrl.fromLocalFile(folder))
         self.run(lambda: workspace.write_build(self.ws), then)
+
+    def choose_files(self):
+        """Ask which of the game's files to put into the workspace."""
+        names = self.ws.files.shipped.listdir()
+        every = self.tr_('export_files_all')
+        name, taken = QInputDialog.getItem(
+            self, self.tr_('export_files'), self.tr_('export_files_which'),
+            names + [every], names.index('stats'), False)
+        if taken:
+            self.export_files('' if name == every else name)
+
+    def export_files(self, rel):
+        """Put the game's files of `rel` into the workspace and show their
+        folder."""
+        path = self.ws.at(rel) if rel else self.ws.path
+
+        def then(_):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(
+                path if os.path.isdir(path) else os.path.dirname(path)))
+        self.run(lambda: self.ws.export(rel), then)
 
     def play(self):
         def build():

@@ -26,7 +26,8 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import testlib as t
 
 HOME = os.path.join(t.ROOT, 'build', 'golden')
-WS = os.path.join(HOME, 'ws')
+WS = os.path.join(HOME, 'unedited')         # a workspace
+ASSETS = os.path.join(HOME, 'assets')       # every picture of an export
 SAVED = os.path.join(HOME, 'digests.json')
 WORKERS = 6
 SETS, FACES, MAPS = 248, 103, 162
@@ -61,7 +62,7 @@ def of_png(path):
 def pngs(paths):
     out = {}
     for path in paths:
-        rel = os.path.relpath(path, WS).replace(os.sep, '/')
+        rel = os.path.relpath(path, ASSETS).replace(os.sep, '/')
         try:
             out['png ' + rel] = of_png(path)
         except ValueError as e:
@@ -184,7 +185,7 @@ def one(job):
 
 
 def jobs():
-    found = [p for p in sorted(glob.glob(WS + '/**/*.png', recursive=True))]
+    found = [p for p in sorted(glob.glob(ASSETS + '/**/*.png', recursive=True))]
     out = [('scenes', [n]) for n in SCENES]
     for part, items, size in (('units', range(SETS), 16),
                               ('pngs', found, 100), ('maps', range(1, MAPS + 1),
@@ -196,18 +197,24 @@ def jobs():
 
 
 def ready():
-    """The workspace, made again when the export's format has changed."""
-    from ffta import workspace
+    """The workspace, and an export of the format there is now."""
+    from ffta import export_assets, workspace
+    os.makedirs(HOME, exist_ok=True)
+    if not os.path.exists(WS):
+        workspace.create(t.ROM, WS)
+    done = os.path.join(HOME, 'assets.done')
     try:
-        with open(os.path.join(WS, '.ffta', 'original.done')) as f:
+        with open(done) as f:
             if f.read() == workspace.EXPORT:
                 return
     except FileNotFoundError:
         pass
-    if os.path.exists(WS):
-        sys.exit('%s is of another export: remove it, then save again' % WS)
-    os.makedirs(HOME, exist_ok=True)
-    workspace.create(t.ROM, WS)
+    if os.path.exists(ASSETS):
+        sys.exit('%s is of another export: remove it, then save again'
+                 % ASSETS)
+    export_assets.export(t.rom(), ASSETS)
+    with open(done, 'w') as f:
+        f.write(workspace.EXPORT)
 
 
 def main(argv):

@@ -88,6 +88,11 @@ def recolour(path):
 
 def apply_edits(ws):
     at = ws.at
+    for rel in ('dialogue.txt', 'scripts.txt', 'maps/001', 'units', 'stats',
+                'names', 'music', 'portraits', 'sprites/056', 'sprites/057',
+                'sprites/058', 'spells/palettes.tsv',
+                'spells/tiles/088FAC64.png', 'screens/ending'):
+        ws.export(rel)
     # dialogue, script
     edit(at('dialogue.txt'), '[story 1:0 ', '[story 1:0 ', 1)
     with open(at('dialogue.txt'), encoding='utf-8') as f:
@@ -114,7 +119,7 @@ def apply_edits(ws):
     os.remove(at('maps/001/layer1.tsv'))
     # a new map, on an encounter
     shutil.copytree(at('maps/001'), at('maps/newa'))
-    shutil.copy(os.path.join(ws.original, 'maps', '001', 'layer1.tsv'),
+    shutil.copy(ws.was('maps/001/layer1.tsv'),
                 at('maps/newa/layer1.tsv'))
     repaint(at('maps/newa/tiles.png'), (0, 48, 128, 96), 5)
     # units: one moved, one added, a battle's deployment tiles

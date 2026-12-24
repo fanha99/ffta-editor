@@ -36,11 +36,8 @@ only (`tests/test.py view`).
   unpacking, and says so.
 - `load` is the ROM layer of step 4 of the [library](picture-library.md): when a
   kind moves, its module takes the function over and the viewer calls it there.
-- Build and index run off the window's thread. Index 3..6 s; a workspace 12 s to
-  open, 5..6 s to reload, 30..42 s on a freshly written folder: nearly all of it
-  compares files, so no build step is left out.
-- A workspace of an older export is brought up to date in a temporary copy
-  (150 s the first time, then as above).
+- Build and index run off the window's thread. Index 3..6 s.
+- A workspace of an older version is read as it is, not converted.
 - The editor can hold the same window later.
 
 ## Order

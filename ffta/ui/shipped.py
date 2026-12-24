@@ -56,10 +56,9 @@ class _Sheet:
 
     def load(self):
         self.stamp = self._stamp()
-        if self.stamp is None:              # a deleted file means "no change"
-            self.rows, self.notes, self.file_columns = {}, [], []
-            return
-        columns, self.rows, self.notes = self._read(self.path)
+        # no file means "no change": the first edit writes the whole sheet
+        columns, self.rows, self.notes = self._read(
+            self.path if self.stamp else self.was)
         self.columns = columns + [c for c in self.columns if c not in columns]
         self.file_columns = columns
 

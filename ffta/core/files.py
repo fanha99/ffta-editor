@@ -1,18 +1,18 @@
 """A data file as the workspace has it: every feature reads through this.
 
     found = files.of(folder)        # a workspace, or an assets folder
-    found.find('stats/jobs.tsv')    # the root's file, else .ffta/original's
+    found.find('stats/jobs.tsv')    # the root's file, else the game's
     found.listdir('screens/banks/worldmap')     # names in either
     found.rows('stats/jobs.tsv', keys=('id',))  # edited rows over the original
     found.was('dialogue.txt')       # as extracted: what an edit is told from
     found.data('dialogue.txt')      # the bytes at find(), None without a file
     found.was_data('dialogue.txt')  # the bytes at was()
 
-A workspace keeps what was extracted in .ffta/original; a file deleted from the
-root counts as unchanged.  An assets folder has no such copy and reads itself.
-`Files(folder, shipped=game)` takes the ROM itself in place of .ffta/original
-(ffta/shipped.py): then data(), was_data() and rows() write nothing on disk,
-while find() and was() put the game's file in a temporary folder.
+A workspace holds what is edited; the rest is the ROM's own
+(`Files(folder, shipped=game)`, ffta/shipped.py): data(), was_data() and rows()
+write nothing on disk, find() and was() put the game's file in a temporary
+folder.  An assets folder reads itself.  A folder with an .ffta/original has
+the game's files there.
 """
 import contextlib
 import csv
@@ -150,6 +150,10 @@ def of(source):
     """The Files of a folder, a workspace.Workspace or a Files."""
     if isinstance(source, Files):
         return source
-    if hasattr(source, 'original'):
-        return Files(source.path, source.original)
+    if hasattr(source, 'files'):
+        return source.files
+    if os.path.isfile(os.path.join(source, 'mod.json')) \
+            and not os.path.isdir(os.path.join(source, *ORIGINAL)):
+        from ffta.workspace import Workspace    # it reads this module
+        return Workspace(source).files
     return Files(source)

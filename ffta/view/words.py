@@ -44,10 +44,6 @@ WORDS = {
     'no_block': ('no block of the ROM', 'không thuộc khối ROM nào'),
     'used_by': ('used by: %s', 'dùng bởi: %s'),
     'reading': ('Reading %s…', 'Đang đọc %s…'),
-    'old_export': ('This workspace is of an older version: a copy is brought '
-                   'up to date first, which takes a few minutes.',
-                   'Workspace này thuộc phiên bản cũ: phải cập nhật một bản '
-                   'sao trước, mất vài phút.'),
     'indexing': ('Finding shared tiles…', 'Đang tìm tile dùng chung…'),
     'ready': ('%s: ready', '%s: xong'),
     'ready_changed': ('%s: %d picture(s) changed', '%s: %d hình đã sửa'),

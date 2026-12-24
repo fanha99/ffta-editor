@@ -194,8 +194,17 @@ WORDS = {
     'no_problems': ('Check passed: the mod builds.',
                     'Kiểm tra xong: mod build được.'),
     'working': ('Working…', 'Đang xử lý…'),
-    'extracting': ('Extracting the game’s data (a few minutes)…',
-                   'Đang trích dữ liệu từ game (vài phút)…'),
+    'converting': ('This workspace is of an older version. Taking out the '
+                   'files that were not edited…',
+                   'Workspace này thuộc phiên bản cũ. Đang bỏ các file chưa sửa…'),
+    'export_files': ('Export to edit…', 'Xuất để sửa…'),
+    'export_files_which': (
+        'Files of the game to put into the workspace, to be edited in another '
+        'program. Files already there are not touched.',
+        'Các file của game sẽ được đưa vào workspace để sửa bằng chương trình '
+        'khác. File đã có sẵn thì giữ nguyên.'),
+    'export_files_all': ('Everything (about a minute)',
+                         'Tất cả (khoảng một phút)'),
     'changed': ('%d record(s) edited in this table',
                 '%d mục đã sửa trong bảng này'),
     'modified': ('edited', 'đã sửa'),

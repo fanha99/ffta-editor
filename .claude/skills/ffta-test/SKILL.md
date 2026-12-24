@@ -28,8 +28,8 @@ python tests/test.py all [--boot]
 | `shipped` | every export file served from the ROM, a workspace's own files over it (1 min) |
 | `tracks` | music track events |
 | `mapdata` | map data written as a new slot |
-| `workspace` | extract, edit, status, build, bad input; with `--boot`, a replaced map (2 min) |
-| `modbase` | a workspace from a modded image: free space kept, refusals, `.fftamod` (2 min) |
+| `workspace` | create, export, edit, status, build, an older workspace converted, bad input; with `--boot`, a replaced map (1 min) |
+| `modbase` | a workspace from a modded image: free space kept, refusals, `.fftamod` (1 min) |
 | `modreport` | the report of what a mod changes: record, code, moved table, new block (1 min) |
 | `ui` | FFTA Editor off screen: edit, undo, check, export, problem to record; runs `ui-main`, `ui-records`, `ui-quests`, `ui-maps` at once, or name the one for the page edited (skipped without PySide6) |
 | `story` | recruitment, clan skills, bank 61, `auto_advance` |

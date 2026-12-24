@@ -121,11 +121,11 @@ Một file zip, cùng tên thư mục như workspace, nhưng chỉ có phần kh
  "campaign": {"encounter_maps": {"30": 163}}, "removed": []}
 ```
 
-- **Mở** `.fftamod`: extract mới từ ROM, chép đè phần trong file lên, rồi xoá
-  các file ghi trong `removed`.
-- **File bị xoá:** lúc save, so danh sách file của bản gốc với workspace; file
-  thiếu được ghi vào `removed` trong `mod.json`. Build vẫn dùng bản trong ROM.
-- **Save**: so với bản gốc giữ trong `.ffta/original`, ghi phần khác.
+- **Mở** `.fftamod`: tạo workspace trống, ghi các file trong đó; bảng và chữ thì
+  ghép lên bản của ROM.
+- **File không có** nghĩa là không sửa, build dùng bản trong ROM. `removed` luôn
+  rỗng, chỉ còn để file cũ mở được.
+- **Save**: so với bản lấy từ ROM, ghi phần khác.
 - Khối script và ảnh đã sửa vẫn mang một phần dữ liệu gốc của game. Ít hơn nhiều
   so với full dump, nhưng không phải bằng không.
 

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""A mod workspace: every editable asset in one folder, built back into a ROM.
+"""A mod workspace: a folder of what is edited, built back into a ROM.
 
-    python -m ffta.workspace create DIR   extract everything into DIR
-    python -m ffta.workspace status DIR         what was edited, added, removed
+    python -m ffta.workspace create DIR         an empty workspace
+    python -m ffta.workspace export DIR [FILE]  the game's files, to edit them:
+                                                a file, a folder, or all
+    python -m ffta.workspace status DIR         what was edited, added
     python -m ffta.workspace diff DIR [FILE]    the edited cells and lines
     python -m ffta.workspace restore DIR FILE   bring back the ROM's version
     python -m ffta.workspace check DIR          build in memory, report errors
@@ -16,13 +18,12 @@ A workspace may also be made from a modded image (`create --rom`): it is then
 compared with that image and built on it.
 
 Edit the files with any program: what changed is found by comparing each file
-with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file whose
-size and time are those in DIR/.ffta/files.jsonl is not read again.  A file that
-is missing means "no change".  `--rom PATH` names a ROM other than
+in DIR with the ROM's (ffta/shipped.py).  A file whose size and time are those in
+DIR/.ffta/files.jsonl is not read again.  A file that is not there means "no
+change".  `--rom PATH` names a ROM other than
 rom/Final Fantasy Tactics Advance (USA).gba (FFTA_ROM does the same).  Folder layout: docs/workspace.md.
 """
 import contextlib
-import csv
 import difflib
 import glob
 import hashlib
@@ -37,13 +38,13 @@ import threading
 import time
 import zipfile
 
-from ffta import campaign, export_assets, modfile
-from ffta.export_assets import STEPS, read_only
+from ffta import campaign, modfile
+from ffta.export_assets import read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
 from ffta import shipped
 from ffta.core.build import ROM_SHA1, allow_base
-from ffta.core.files import Files
+from ffta.core.files import ORIGINAL, Files
 from ffta.gfx.spells import playfiles as spellfiles
 
 FORMAT = 1
@@ -56,8 +57,9 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
-# the format of .ffta/original: raised when the export writes new files
-EXPORT = '30'
+# raised when the export writes a file otherwise: what .ffta/files.jsonl says of
+# the game's files is then found again
+EXPORT = '31'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
@@ -79,21 +81,6 @@ def _allow(rom):
         return allow_base(rom)
     except ValueError as e:
         raise SystemExit(str(e))
-
-
-def _extract(rom, out, failed=None, only=None):
-    """export_assets.export; on a modded image a step that only makes
-    reference files may fail."""
-    if hashlib.sha1(rom).hexdigest() == ROM_SHA1 or failed is not None:
-        return export_assets.export(rom, out, failed, only)
-    errors = []
-    export_assets.export(rom, out, errors, only)
-    needed = [e for e in errors
-              if STEPS.index(e[0]) <= STEPS.index('music')]
-    if needed:
-        raise SystemExit('cannot extract %s: %s' % needed[0])
-    for label, why in errors:
-        print('warning: no %s from this ROM (%s)' % (label, why))
 
 
 def _files(root):
@@ -125,15 +112,14 @@ def _files(root):
 
 
 # What an earlier look found, so that an unchanged file is not read again:
-# first a line about the list, then a line for each file of .ffta/original:
-# [name, its size, its SHA-1] and, once the workspace's own file has been read,
-# [.., that file's size, its mtime_ns, whether the two were equal]
+# first a line about the list, then a line for each file looked at: [name, size
+# and SHA-1 of the game's (null: the game has none), the size and mtime_ns of the
+# workspace's, whether the two were equal]
 LIST = '.ffta/files.jsonl'
-LIST_FORMAT = 1
+LIST_FORMAT = 2
 _SETTLED = 2 * 10 ** 9          # ns; a younger file can change within its stamp
-_BACKDATE = 3600 * 10 ** 9      # ns
 # the same for files looked at by this process, which may save no list:
-# file -> (its stamp, its original's SHA-1, whether they were equal)
+# file -> (its stamp, SHA-1 of the game's, whether they were equal)
 _compared = {}
 
 
@@ -142,32 +128,22 @@ def _hash(path):
         return hashlib.sha1(f.read()).hexdigest()
 
 
-def _backdate(paths):
-    """Give files just written a time an hour old, each its own: the stamp can
-    be recorded at once, and any later write changes it."""
-    then = time.time_ns() - _BACKDATE
-    for i, path in enumerate(paths):
-        os.utime(path, ns=(then - 1000 * i,) * 2)
+def _same(a, b):
+    with open(a, 'rb') as x, open(b, 'rb') as y:
+        return x.read() == y.read()
 
 
-def _mark(folder):
-    """The stamp of original.done: a list made before another extraction has
-    another."""
-    s = os.stat(os.path.join(folder, '.ffta', 'original.done'))
-    return [s.st_mtime_ns, s.st_size]
-
-
-def _head(mark, body):
-    return {'format': LIST_FORMAT, 'export': EXPORT, 'done': mark,
+def _head(rom, body):
+    return {'format': LIST_FORMAT, 'export': EXPORT, 'rom': rom,
             'sha1': hashlib.sha1(body).hexdigest()}
 
 
-def _read_list(folder, mark):
+def _read_list(folder, rom):
     """{name: the rest of its line}, None if there is no list to trust."""
     try:
         with open(os.path.join(folder, *LIST.split('/')), 'rb') as f:
             head, _, body = f.read().partition(b'\n')
-        if json.loads(head) != _head(mark, body):
+        if json.loads(head) != _head(rom, body):
             return None
         return {row[0]: row[1:]
                 for row in map(json.loads, body.splitlines())}
@@ -175,15 +151,16 @@ def _read_list(folder, mark):
         return None
 
 
-def _write_list(folder, listed, mark):
+def _write_list(folder, listed, rom):
     """Replace the list at once; a folder that cannot be written keeps none."""
     body = ''.join(json.dumps([rel] + listed[rel]) + '\n'
                    for rel in sorted(listed)).encode('ascii')
     path = os.path.join(folder, *LIST.split('/'))
     temp = '%s.%d-%d.tmp' % (path, os.getpid(), threading.get_ident())
     try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(temp, 'wb') as f:
-            f.write(json.dumps(_head(mark, body)).encode('ascii') + b'\n'
+            f.write(json.dumps(_head(rom, body)).encode('ascii') + b'\n'
                     + body)
         os.replace(temp, path)
     except OSError:
@@ -196,6 +173,7 @@ class Workspace:
         """`keep_list` False: the list of files is used but never written."""
         self.keep_list = keep_list
         self.path = os.path.abspath(path)
+        # the whole export an older version kept beside the workspace
         self.original = os.path.join(self.path, '.ffta', 'original')
         try:
             with open(self.at('mod.json'), encoding='utf-8-sig') as f:
@@ -208,7 +186,7 @@ class Workspace:
             raise SystemExit('mod.json: format %r, this program reads %d'
                              % (self.mod.get('format'), FORMAT))
         self._rom_path, self._rom = rom_path, None
-        self._game = self._listed = None
+        self._game = self._listed = self._digest = None
         self._built = {}        # image(): steps -> (stamp, what it gives)
 
     def at(self, rel):
@@ -237,61 +215,79 @@ class Workspace:
 
     @property
     def files(self):
-        """The workspace's own files over the ROM's, .ffta/original not
-        used."""
+        """The workspace's own files over the ROM's."""
         if self._game is None:
             self._game = Files(self.path, shipped=shipped.of(self.rom))
         return self._game
 
-    def need_original(self):
-        """Extract the comparison copy again if it was deleted, and give a
-        workspace of an older export what that one lacks."""
-        done = self.at('.ffta/original.done')
-        try:
-            with open(done) as f:
-                found = f.read().strip()
-        except FileNotFoundError:
-            self._forget()
-            _extract(self.rom, self.original)
-        else:
-            if found == EXPORT:
-                return
-            self._forget()
-            self._upgrade()
-        with open(done, 'w') as f:
-            f.write(EXPORT)
-        if self.keep_list:
-            self._compare()
-
-    def _forget(self):
-        """Drop the list before .ffta/original changes."""
+    # ---- a workspace of before, with every file of the game -----------------
+    def convert(self):
+        """Take the files that are as they were extracted out of a workspace
+        made with all of them, and .ffta/original: the ROM has them.  Returns
+        how many, None for a workspace that has no .ffta/original."""
+        if not os.path.isdir(self.original):
+            return None
+        self.rom                        # without it nothing may go
+        gone = [rel for rel in _files(self.path)
+                if rel != 'mod.json' and self._as_extracted(rel)
+                and not self._named(rel)]
+        self._remove(gone)
+        for name in ('original.done', 'files.jsonl'):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(self.at('.ffta/' + name))
+        shutil.rmtree(self.at('.ffta/cache'), ignore_errors=True)
+        shutil.rmtree(self.original)    # last: until then it is converted again
         self._listed = None
-        with contextlib.suppress(OSError):
-            os.remove(self.at(LIST))
+        return len(gone)
 
-    def _upgrade(self):
-        """Export again; a file the user has not edited becomes the new one,
-        an edited one stays as it is and keeps its old original."""
-        written = []
-        with tempfile.TemporaryDirectory() as temp:
-            _extract(self.rom, temp)
-            for rel in _files(temp):
-                new = os.path.join(temp, *rel.split('/'))
-                was = os.path.join(self.original, *rel.split('/'))
-                mine = self.at(rel)
-                if not os.path.exists(was):
-                    targets = [was] if os.path.exists(mine) else [was, mine]
-                elif not _same(new, was) and os.path.exists(mine) \
-                        and _same(mine, was):
-                    targets = [was, mine]
-                else:
-                    continue
-                for target in targets:
-                    os.makedirs(os.path.dirname(target), exist_ok=True)
-                    shutil.copyfile(new, target)
-                if mine in targets:
-                    written.append(mine)
-        _backdate(written)
+    def _as_extracted(self, rel):
+        """Whether `rel` is a file an older version extracted, unedited."""
+        was, mine = os.path.join(self.original, *rel.split('/')), self.at(rel)
+        try:
+            return os.path.getsize(was) == os.path.getsize(mine) \
+                and _same(was, mine)
+        except OSError:
+            return False
+
+    def _named(self, rel):
+        """Whether `rel` is in a folder mod.json names, which the build reads
+        as it is."""
+        own = self.mod.get('campaign', {})
+        named = [row.get('dir') for row in own.get('sprites', [])]
+        if isinstance(own.get('redrawn_screens'), str):
+            named.append(own['redrawn_screens'])
+        return any(n and rel.startswith(n.replace('\\', '/').rstrip('/') + '/')
+                   for n in named)
+
+    def _remove(self, names):
+        """Delete these files, and the folders that leaves empty."""
+        folders = set()
+        for rel in names:
+            os.remove(self.at(rel))
+            while '/' in rel:
+                rel = rel.rpartition('/')[0]
+                folders.add(rel)
+        for rel in sorted(folders, key=len, reverse=True):
+            with contextlib.suppress(OSError):      # something is left in it
+                os.rmdir(self.at(rel))
+
+    # ---- the game's files ---------------------------------------------------
+    def export(self, rel=''):
+        """Put the game's files of `rel`, a file or a folder ('' for all),
+        into the workspace to be edited.  A file already there stays.  Returns
+        the names written."""
+        game, out = self.files.shipped, []
+        found = game.names(rel)
+        if not found:
+            raise SystemExit('the game has no file %s' % rel)
+        for name in found:
+            path = self.at(name)
+            if not os.path.exists(path):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(game.read(name))
+                out.append(name)
+        return out
 
     def find(self, rel):
         """The file to read for `rel`: the workspace's own, else (deleted
@@ -325,55 +321,66 @@ class Workspace:
                               (s.st_size, s.st_mtime_ns)))
 
     def _differs(self, rel, stamp):
+        return self._judge(rel, stamp)[0] != 'same'
+
+    def _judge(self, rel, stamp):
+        """(whether the workspace's `rel` is the 'same' as the game's, 'edited'
+        or its 'own' where the game has none, whether the list learned
+        something).  `stamp` is its size and mtime_ns, None for a file that
+        cannot be looked at."""
+        if os.path.isdir(self.original) and self._as_extracted(rel):
+            return 'same', False        # not converted: nothing may be written
         if self._listed is None:
-            self._listed = _read_list(self.path, _mark(self.path)) or {}
-        if rel not in self._listed:
-            try:
-                path = os.path.join(self.original, *rel.split('/'))
-                self._listed[rel] = [os.path.getsize(path), _hash(path)]
-            except OSError:             # not one of the game's files
-                return True
-        return not self._equal(rel, self._listed[rel], stamp)[0]
+            self._listed = _read_list(self.path, self._rom_sha1()) or {}
+        learned = rel not in self._listed
+        if learned:
+            data = self._game_data(rel)
+            self._listed[rel] = [None, None] if data is None else [
+                len(data), hashlib.sha1(data).hexdigest()]
+        row = self._listed[rel]
+        if row[1] is None:
+            return 'own', learned
+        equal, told = self._equal(rel, row, stamp)
+        if told:
+            self._listed[rel] = row[:2] + [*stamp, equal]
+        return 'same' if equal else 'edited', learned or told
+
+    def _rom_sha1(self):
+        if self._digest is None:
+            self._digest = hashlib.sha1(self.rom).hexdigest()
+        return self._digest
+
+    def _game_data(self, rel):
+        try:
+            return self.files.was_data(rel)
+        except ValueError as e:         # a modded image that lacks this part
+            if read_only(rel):
+                return None
+            raise SystemExit(str(e))
 
     def status(self):
-        """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
-        self.need_original()
-        return self._compare()
-
-    def _compare(self):
-        """status(), of .ffta/original as it is.  The originals are read only
-        when there is no list of them."""
-        mark = _mark(self.path)
-        listed = _read_list(self.path, mark)
-        learned = listed is None
-        if learned:
-            listed = {rel: [stamp[0], _hash(os.path.join(self.original, rel))]
-                      for rel, stamp in _files(self.original).items()}
+        """{'modified' | 'added' | 'unknown' | 'readonly': [rel]}"""
+        if self.keep_list:
+            self.convert()
         now = _files(self.path)
         now.pop('mod.json', None)
-        out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
-                               'readonly')}
-        for rel in sorted(listed.keys() | now.keys()):
-            if rel not in now:
-                out['missing'].append(rel)
-                continue
-            if rel not in listed:
-                out['added' if self._may_add(rel) else 'unknown'].append(rel)
-                continue
-            equal, told = self._equal(rel, listed[rel], now[rel])
-            if told:
-                listed[rel] = listed[rel][:2] + [*now[rel], equal]
-                learned = True
-            if not equal:
-                out['readonly' if read_only(rel) else 'modified'].append(rel)
+        out = {k: [] for k in ('modified', 'added', 'unknown', 'readonly')}
+        learned = False
+        for rel in sorted(now):
+            how, told = self._judge(rel, now[rel])
+            learned |= told
+            if how == 'own' and self._may_add(rel):
+                out['added'].append(rel)
+            elif how != 'same':
+                out['readonly' if read_only(rel) else 'modified'
+                    if how == 'edited' else 'unknown'].append(rel)
         if learned and self.keep_list:
-            _write_list(self.path, listed, mark)
+            _write_list(self.path, self._listed, self._rom_sha1())
         return out
 
     def _equal(self, rel, row, stamp):
-        """(whether the workspace's `rel` is the original of the list's `row`,
-        whether the list may be told so).  `stamp` is its size and mtime_ns,
-        None for a file that cannot be looked at."""
+        """(whether the workspace's `rel` is the game's file of the list's
+        `row`, whether the list may be told so)."""
         size, digest, *seen = row
         if stamp and stamp[0] != size:
             return False, False
@@ -408,33 +415,49 @@ class Workspace:
     def _pictures(self, number):
         """The file names a shipped set's single pictures have.  An export has
         none (they are in sheet.png), one put there is still written."""
-        path = os.path.join(self.original, 'sprites', number, 'sprite.json')
-        if not os.path.isfile(path):
+        data = self._game_data('sprites/%s/sprite.json' % number)
+        if data is None:
             return ()
-        with open(path, encoding='utf-8') as f:
-            return {cell['picture'] + '.png' for row in json.load(f)['rows']
-                    for cell in row['frames'] if cell['cell']}
+        return {cell['picture'] + '.png' for row in json.loads(data)['rows']
+                for cell in row['frames'] if cell['cell']}
 
     def project(self, temp):
-        """The campaign description of what was edited.  A map folder with a
-        file removed is completed from the original, under `temp`."""
+        """The campaign description of what was edited.  Each step gets a
+        folder under `temp` with the edited files alone, or with the game's
+        beside them where it reads those too."""
         status = self.status()
         changed = status['modified'] + status['added']
+        game = self.files.shipped
         project = {}
+
+        def lay(names):
+            for rel in names:
+                path = os.path.join(temp, *rel.split('/'))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, 'wb') as f:
+                    f.write(self.files.data(rel))
+
         for key, where in WHOLE.items():
-            if any(r == where or r.startswith(where + '/') for r in changed):
-                project[key] = self.at(where)
+            names = [r for r in changed
+                     if r == where or r.startswith(where + '/')]
+            if not names:
+                continue
+            if key in ('spells', 'scene'):
+                names = spellfiles.wanted(names)
+            elif key == 'audio':        # its rows are told from the game's
+                game.write('audio', os.path.join(temp, *ORIGINAL))
+            lay(names)
+            project[key] = os.path.join(temp, *where.split('/'))
 
         def unit_of(top):
             return sorted({r.split('/')[1] for r in changed
                            if r.startswith(top + '/') and r.count('/') == 2})
 
         def merged(rel):
-            out = os.path.join(temp, *rel.split('/'))
-            if os.path.isdir(os.path.join(self.original, rel)):
-                shutil.copytree(os.path.join(self.original, rel), out)
-            shutil.copytree(self.at(rel), out, dirs_exist_ok=True)
-            return out
+            """The game's folder with the edited files put over it."""
+            game.write(rel, temp)
+            lay(r for r in changed if r.startswith(rel + '/'))
+            return os.path.join(temp, *rel.split('/'))
 
         maps = unit_of('maps')
         edited = {str(int(n)): merged('maps/' + n)
@@ -448,14 +471,14 @@ class Workspace:
         added = {int(r['set']) for r in
                  self.mod.get('campaign', {}).get('sprites', [])}
         # a set's single pictures, and its sheet
-        sets = {str(int(n)): self.at('sprites/' + n)
+        sets = {str(int(n)): merged('sprites/' + n)
                 for n in unit_of('sprites')
                 if n.isdigit() and int(n) not in added
                 and any(r.startswith('sprites/%s/' % n)
                         and not r.endswith('/sheet.png') for r in changed)}
         if sets:
             project['sprite_edits'] = sets
-        drawn = [self.at('sprites/' + n) for n in unit_of('sprites')
+        drawn = [merged('sprites/' + n) for n in unit_of('sprites')
                  if n.isdigit() and int(n) not in added
                  and 'sprites/%s/sheet.png' % n in changed]
         if drawn:
@@ -478,22 +501,6 @@ class Workspace:
         project.update(extra)
         return project, status
 
-    def _only_edited(self, project, status, temp):
-        """Point the steps that would read hundreds of unedited pictures at a
-        folder with the edited ones alone."""
-        changed = status['modified'] + status['added']
-        for key in ('spells', 'portraits', 'screens'):
-            if key not in project:
-                continue
-            names = [r for r in changed if r.startswith(WHOLE[key] + '/')]
-            if key == 'spells':
-                names = spellfiles.wanted(names)
-            for rel in names:
-                out = os.path.join(temp, *rel.split('/'))
-                os.makedirs(os.path.dirname(out), exist_ok=True)
-                shutil.copyfile(self.find(rel), out)
-            project[key] = os.path.join(temp, WHOLE[key])
-
     def image(self, steps):
         """(the ROM with the edits of these steps of campaign.build, {name of
         a new scene: its event}), kept until a file changes."""
@@ -515,7 +522,6 @@ class Workspace:
             project, status = self.project(temp)
             if steps is not None:
                 project = {k: v for k, v in project.items() if k in steps}
-            self._only_edited(project, status, temp)
             try:
                 b, done = campaign.build(self.rom, project, self.path)
             except (Exception, SystemExit) as first:
@@ -549,28 +555,8 @@ def _why(e):
         else '%s: %s' % (type(e).__name__, text)
 
 
-def _same(a, b):
-    with open(a, 'rb') as x, open(b, 'rb') as y:
-        return x.read() == y.read()
-
-
-def _copy_hashed(source, out):
-    """Copy the files of `source` into `out`, reading each once: {name: [its
-    size, its SHA-1]}."""
-    listed = {}
-    for rel in sorted(_files(source)):
-        with open(os.path.join(source, rel), 'rb') as f:
-            data = f.read()
-        path = os.path.join(out, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'wb') as f:
-            f.write(data)
-        listed[rel] = [len(data), hashlib.sha1(data).hexdigest()]
-    return listed
-
-
 def create(rom_path, out):
-    """Extract a workspace from the shipped ROM, or from a modded image of it,
+    """A workspace without edits on the shipped ROM, or on a modded image of it,
     which then is what the workspace is compared with and built on."""
     with open(rom_path, 'rb') as f:
         rom = f.read()
@@ -588,16 +574,13 @@ def create(rom_path, out):
                   'with those edits')
     if os.path.exists(out) and os.listdir(out):
         raise SystemExit('%s is not empty' % out)
-    original = os.path.join(out, '.ffta', 'original')
-    _extract(rom, original)
-    listed = _copy_hashed(original, out)
-    _backdate([os.path.join(out, rel) for rel in listed])
-    made = _files(out)      # before anything else can edit them
+    if digest != ROM_SHA1:
+        for label, why in shipped.of(rom).problems():
+            raise SystemExit('cannot read %s: %s' % (label, why))
+    os.makedirs(os.path.join(out, '.ffta'), exist_ok=True)
     with open(os.path.join(out, '.ffta', 'rom.txt'), 'w',
               encoding='utf-8') as f:
         f.write(os.path.abspath(rom_path))
-    with open(os.path.join(out, '.ffta', 'original.done'), 'w') as f:
-        f.write(EXPORT)
     mod = {'format': FORMAT, 'name': os.path.basename(os.path.abspath(out)),
            'version': '0.1', 'author': '', 'campaign': {}}
     if digest != ROM_SHA1:
@@ -610,16 +593,12 @@ def create(rom_path, out):
                        ('.gitattributes', '* -text\n')):
         with open(os.path.join(out, name), 'w', newline='\n') as f:
             f.write(text)
-    for rel, row in listed.items():
-        row += [*made[rel], True]
-    _write_list(out, listed, _mark(out))
-    print('%d files -> %s' % (len(_files(out)), out))
+    print('a workspace without edits -> %s' % out)
 
 
 def report(status):
     notes = {'readonly': 'read only, the build ignores the change',
-             'unknown': 'not a name the build knows: ignored',
-             'missing': 'the ROM\'s version is used; `restore` brings it back'}
+             'unknown': 'not a name the build knows: ignored'}
     if not any(status.values()):
         print('no changes')
     for kind, names in status.items():
@@ -639,32 +618,24 @@ def diff(ws, only=None):
         if not rel.endswith(('.tsv', '.txt', '.json')):
             print('%s: binary file changed' % rel)
             continue
-        sides = []
-        for path in (os.path.join(ws.original, rel), ws.at(rel)):
-            with open(path, encoding='utf-8-sig', errors='replace') as f:
-                sides.append(f.read().splitlines())
+        sides = [data.decode('utf-8-sig', 'replace').splitlines()
+                 for data in (ws.files.was_data(rel), ws.files.data(rel))]
         for line in difflib.unified_diff(*sides, 'rom/' + rel, rel, n=1,
                                          lineterm=''):
             print(line)
 
 
 def restore(ws, rel):
-    ws.need_original()
+    """Take the workspace's own version of a file or folder of the game away:
+    the ROM's is used again.  What was added stays."""
+    ws.convert()
     rel = rel.replace('\\', '/').rstrip('/')
-    source = os.path.join(ws.original, *rel.split('/'))
     if rel.startswith(('.', '/')) or '..' in rel.split('/') \
-            or not os.path.exists(source):
-        raise SystemExit('%s was not extracted from the ROM' % rel)
-    if os.path.isdir(source):
-        shutil.copytree(source, ws.at(rel), dirs_exist_ok=True)
-        written = [ws.at(rel + '/' + n) for n in sorted(_files(source))]
-    else:
-        os.makedirs(os.path.dirname(ws.at(rel)), exist_ok=True)
-        shutil.copyfile(source, ws.at(rel))
-        written = [ws.at(rel)]
-    _backdate(written)
-    if ws.keep_list:
-        ws._compare()
+            or not ws.files.shipped.names(rel):
+        raise SystemExit('%s is not a file of the game' % rel)
+    ws._remove([r for r in _files(ws.path)
+                if (r == rel or r.startswith(rel + '/'))
+                and ws._game_data(r) is not None])
     print('restored %s' % rel)
 
 
@@ -672,7 +643,7 @@ def write_build(ws):
     b, done, status = ws.build()
     # "embed": false in mod.json leaves the sources out of the image
     if done and ws.mod.get('embed', True) and any(
-            status[k] for k in ('modified', 'added', 'missing')):
+            status[k] for k in ('modified', 'added')):
         try:
             modfile.embed(b, modfile.pack(ws, status)[1])
         except ValueError as e:
@@ -724,10 +695,10 @@ def open_mod(mod_path, out, rom_path):
             with open(rom_path, 'rb') as f:
                 modfile.read_mod(z, f.read())   # refuse before extracting
             create(rom_path, out)
-            count = len(modfile.overlay(z, out))
+            count = len(modfile.overlay(z, Workspace(out, rom_path)))
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as e:
         raise SystemExit('%s: %s' % (mod_path, e))
-    print('%d file(s) from %s put over it' % (count, mod_path))
+    print('%d file(s) from %s' % (count, mod_path))
 
 
 def emulator(rom):
@@ -756,7 +727,7 @@ def main(argv):
         del argv[i:i + 2]
     takes = {'create': (2, 3), 'status': (2,), 'diff': (2, 3), 'restore': (3,),
              'check': (2,), 'build': (2,), 'play': (2,), 'save': (2, 3),
-             'open': (3,)}
+             'open': (3,), 'export': (2, 3)}
     if not argv or len(argv) not in takes.get(argv[0], ()):
         print(__doc__)
         return 2
@@ -775,6 +746,14 @@ def main(argv):
         report(ws.status())
     elif command == 'diff':
         diff(ws, argv[2].replace('\\', '/') if len(argv) == 3 else None)
+    elif command == 'export':
+        try:
+            names = ws.export(argv[2].replace('\\', '/').strip('/')
+                              if len(argv) == 3 else '')
+        except ValueError as e:
+            raise SystemExit(str(e))
+        print('%d file(s) written to %s; those already there are as they were'
+              % (len(names), ws.path))
     elif command == 'restore':
         restore(ws, argv[2])
     elif command == 'check':

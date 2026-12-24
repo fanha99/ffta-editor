@@ -3,7 +3,6 @@
 It asks of the window what pages.py's pages ask.  Each change is one undo step
 over the scene's file and, when a mission names the scene, new_battles.json."""
 import json
-import os
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
@@ -325,10 +324,9 @@ class ScenePage(scenedata.Scenes):
         if op == 'wait':
             number('frames', 255)
         if op == 'music':
-            folder = self.workspace.at('music')
-            songs = sorted(int(n[:-4]) for n in os.listdir(folder)
-                           if n.endswith('.mid') and n[:-4].isdigit()) \
-                if os.path.isdir(folder) else []
+            songs = sorted(int(n[:-4])
+                           for n in self.workspace.files.listdir('music')
+                           if n.endswith('.mid') and n[:-4].isdigit())
             beside('song', self.combo(
                 window, 'song',
                 [('default', tr('song_default'))]

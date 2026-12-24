@@ -16,13 +16,12 @@ os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
 import numpy as np
 
-from ffta import export_assets
+from ffta import shipped
 from ffta.core.ffta_lzss import decompress
 from ffta.gfx import banks, icons, portraits, screens_assets, screens_export
 from ffta.gfx import sheets
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.view import index, kinds, source
-from ffta.workspace import EXPORT
 
 B = kinds.B
 
@@ -181,14 +180,11 @@ def panel_b(rom, reader, found):
 # --------------------------------------------------------------- workspace
 
 def small_workspace(rom):
-    """A workspace holding the screens only: what is missing is unchanged."""
+    """A workspace with one sheet put there to be edited."""
     path = fresh('ws')
-    original = os.path.join(path, '.ffta', 'original')
-    for step in ('screens', 'piece banks'):
-        export_assets.export(rom, original, only=step)
-    shutil.copytree(original, path, dirs_exist_ok=True)
-    for name, text in (('.ffta/original.done', EXPORT),
-                       ('.ffta/rom.txt', t.ROM),
+    shipped.of(rom).write('screens/menu/panel_a.png', path)
+    os.makedirs(os.path.join(path, '.ffta'))
+    for name, text in (('.ffta/rom.txt', t.ROM),
                        ('mod.json', '{"format": 1, "name": "v"}')):
         with open(os.path.join(path, name), 'w') as f:
             f.write(text)

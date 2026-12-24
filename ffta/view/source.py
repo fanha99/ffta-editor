@@ -1,18 +1,15 @@
 """What the viewer shows: a ROM, or a workspace built to an image, and which
 pictures of the image differ from its base ROM.  No Qt.  Nothing is written in
 the folder or the ROM."""
-import filecmp
 import hashlib
 import os
-import shutil
-import tempfile
 import time
 from typing import NamedTuple
 
 from ffta.core.build import ROM_SHA1
 from ffta.core.rompath import default_rom
 from ffta.view import kinds
-from ffta.workspace import EXPORT, Workspace, _files
+from ffta.workspace import Workspace
 
 
 class State(NamedTuple):
@@ -83,66 +80,6 @@ def _pinned():
     return rom if hashlib.sha1(rom).hexdigest() == ROM_SHA1 else None
 
 
-def _current(path):
-    """Whether the workspace's comparison copy is of this export, so that
-    reading the workspace writes nothing."""
-    try:
-        with open(os.path.join(path, '.ffta', 'original.done')) as f:
-            return f.read().strip() == EXPORT
-    except OSError:
-        return False
-
-
-class _Mirror:
-    """A workspace of another export, copied aside and brought up to date by
-    the workspace's own code.  Later builds copy only what changed since: a
-    file not edited becomes the new export's, as Workspace._upgrade has it."""
-
-    def __init__(self, path, rom_path):
-        self.path, self.rom_path = path, rom_path
-        self.temp = tempfile.TemporaryDirectory(prefix='ffta-view-')
-        self.copy = os.path.join(self.temp.name, 'ws')
-        self.seen = None            # {name: stamp} as last copied
-
-    def build(self):
-        now = _files(self.path)
-        if self.seen is None:
-            def skip(folder, names):
-                if folder == self.path:
-                    return [n for n in names if n in ('build', '.git')]
-                return ['cache'] if os.path.basename(folder) == '.ffta' else []
-
-            shutil.copytree(self.path, self.copy, ignore=skip,
-                            dirs_exist_ok=True)
-        else:
-            for rel in sorted(now.keys() | self.seen.keys()):
-                if now.get(rel) != self.seen.get(rel):
-                    self._take(rel)
-            shutil.copyfile(os.path.join(self.path, 'mod.json'),
-                            os.path.join(self.copy, 'mod.json'))
-        try:
-            image = Workspace(self.copy, self.rom_path).build()[0].result()
-        except SystemExit as e:
-            raise SystemExit(str(e).replace(self.copy + os.sep, ''))
-        self.seen = now
-        return image
-
-    def _take(self, rel):
-        """Put the workspace's file `rel` into the copy."""
-        mine = os.path.join(self.path, rel)
-        target = os.path.join(self.copy, rel)
-        old = os.path.join(self.path, '.ffta', 'original', rel)
-        new = os.path.join(self.copy, '.ffta', 'original', rel)
-        if os.path.exists(mine):
-            if os.path.exists(old) and os.path.exists(new) \
-                    and filecmp.cmp(mine, old, shallow=False):
-                mine = new
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            shutil.copyfile(mine, target)
-        elif os.path.exists(target):
-            os.remove(target)
-
-
 class Source:
     """A ROM file or a workspace folder.  refresh() reads or builds it again
     and gives a State; an edit that does not build leaves the last image."""
@@ -154,18 +91,12 @@ class Source:
         self.state = None
         self._ref = _pinned()
         self._base = None           # (Reader, all_inputs of it or None)
-        self._mirror = None
 
     def _build(self):
         """(base ROM, image) of the workspace."""
-        # reads mod.json only; the folder's list of files is not written
+        # nothing is written: no list of files, no older workspace converted
         ws = Workspace(self.path, self.rom_path, keep_list=False)
-        base = ws.rom                                   # refuses another ROM
-        if _current(ws.path):
-            return base, ws.build()[0].result()
-        if self._mirror is None:
-            self._mirror = _Mirror(ws.path, self.rom_path)
-        return base, self._mirror.build()
+        return ws.rom, ws.build()[0].result()
 
     def _reader(self, rom):
         return kinds.Reader(rom, self._ref)

@@ -155,13 +155,10 @@ class GameScenes:
 
     def _read(self):
         self.stamp = self._stamp()
-        if self.stamp is None:          # a deleted file means "no change"
-            self.before, self.blocks = [], {}
-            source = self.shipped_blocks
-        else:
-            self.before, self.blocks = read_document(self.path)
-            source = self.blocks
-        self.lines_of = {k: script_lines(b) for k, (_, b) in source.items()}
+        self.before, self.blocks = read_document(       # none: "no change"
+            self.path if self.stamp else self.workspace.was('scripts.txt'))
+        self.lines_of = {k: script_lines(b)
+                         for k, (_, b) in self.blocks.items()}
         self.rows = {k for k in self.lines_of if self.changed(k)}
 
     def reload_if_changed(self):
@@ -673,10 +670,8 @@ class Context:
         return [m.group(1) for m in found if m]
 
     def songs(self):
-        folder = self.scenes.workspace.at('music')
-        if not os.path.isdir(folder):
-            return []
-        return sorted(int(f[:-4]) for f in os.listdir(folder)
+        return sorted(int(f[:-4])
+                      for f in self.scenes.workspace.files.listdir('music')
                       if f.endswith('.mid') and f[:-4].isdigit())
 
     def maps(self):

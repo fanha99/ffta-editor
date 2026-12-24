@@ -30,6 +30,16 @@ NAME_IDS = 106, 105     # character names no record of the game uses
 SPELL_NAME = 'Sao Bang BN'
 
 
+def path_in(folder, *parts):
+    """The path of a workspace's file to edit; a sheet or a text of the game is
+    put there first."""
+    path = os.path.join(folder, *parts)
+    if path.endswith(('.tsv', '.txt')) and not os.path.exists(path):
+        workspace.Workspace(folder).export('/'.join(parts))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    return path
+
+
 def rows(path):
     with open(path, encoding='utf-8') as f:
         return [line.split('\t') for line in f.read().splitlines()]
@@ -68,9 +78,7 @@ def add_row(path, **values):
 
 def edit(rom, ws):
     def at(*parts):
-        path = os.path.join(ws, *parts)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        return path
+        return path_in(ws, *parts)
 
     # quest.py draws its pictures in the game's own colours while it builds
     work = os.path.dirname(at('build', 'art-source', 'x'))

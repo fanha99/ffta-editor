@@ -28,7 +28,7 @@ import quest_test
 
 
 def ffta(*args):
-    return t.tool('ffta.workspace', *args, extract='kept')
+    return t.tool('ffta.workspace', *args)
 
 
 def read(path):
@@ -93,7 +93,7 @@ def main():
     rom = t.rom()
 
     code, out = t.tool(os.path.join(t.ROOT, 'demo', 'quest_mod.py'),
-                       mod, ws, '--rom', t.ROM, extract='kept')
+                       mod, ws, '--rom', t.ROM)
     t.check('the quest is made in a workspace and saved', code == 0, out[-800:])
     code, out = ffta('open', mod, again, '--rom', t.ROM)
     if not t.check('the .fftamod opens on a fresh folder', code == 0,
@@ -144,13 +144,23 @@ def main():
     t.check('as a base it is refused with what to do instead',
             code != 0 and '`open` it' in out, out[-400:])
 
-    # a deleted file stays deleted, and a bad name is refused
-    os.remove(os.path.join(again, 'portraits', 'portrait000.png'))
-    ffta('save', again, at('less.fftamod'))
-    code, out = ffta('open', at('less.fftamod'), at('less'), '--rom', t.ROM)
-    t.check('a removed file is removed again on open', code == 0
-            and not os.path.exists(at('less', 'portraits', 'portrait000.png')),
-            out[-800:])
+    # one saved when a workspace had every file, and a bad name
+    with zipfile.ZipFile(mod) as z, zipfile.ZipFile(at('old.fftamod'),
+                                                    'w') as old:
+        for name in z.namelist():
+            data = z.read(name)
+            if name == 'mod.json':
+                data = json.dumps(dict(json.loads(data), removed=[
+                    'portraits/portrait000.png']))
+            old.writestr(name, data)
+    code, out = ffta('open', at('old.fftamod'), at('less'), '--rom', t.ROM)
+    code2, out2 = ffta('save', at('less'), at('less.fftamod'))
+    t.check('one that lists removed files opens to the same edits',
+            code == code2 == 0 and read(at('less.fftamod')) == read(mod),
+            out[-400:] + out2[-400:])
+    t.check('an opened workspace holds the edits only',
+            not os.path.exists(at('less', 'scripts.txt'))
+            and not os.path.exists(at('less', '.ffta', 'original')))
     with zipfile.ZipFile(at('bad.fftamod'), 'w') as z:
         z.writestr('mod.json', json.dumps(
             {'format': 1, 'rom_sha1': modfile.ROM_SHA1}))
