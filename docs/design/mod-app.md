@@ -27,6 +27,7 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 | Cảnh (gốc) | `scripts.txt`, `dialogue.txt` | `gamescenes.py`, `commands.py` | hai câu thoại mới trong cảnh mở màn |
 | Thoại, chân dung | `dialogue.txt`, `portraits/` | `pages.py` | qua công cụ dòng lệnh |
 | Job, kỹ năng, vật phẩm, unit riêng, tên | `stats/*.tsv`, `names/` | `pages.py`, `jobview.py` | qua công cụ dòng lệnh; tên thành viên clan chưa |
+| Danh sách học | `learn.tsv` | `learnpage.py` | chưa |
 | Luật, lịch luật, án phạt | `laws/*.tsv` | `lawdata.py`, `lawspage.py` | lịch; án phạt chưa |
 | AI | `ai/*.tsv` | `aidata.py`, `aipage.py` | chưa |
 | Bản đồ thế giới | `world/*.tsv` | `worlddata.py`, `worldpage.py`, `worldmapview.py` | qua công cụ dòng lệnh |
@@ -50,13 +51,16 @@ Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Pytho
 - Câu thoại thêm vào lấy số tiếp theo của bank; chỉ bỏ được câu cuối chưa cảnh
   nào dùng. Set sprite và map thêm cũng chỉ bỏ được cái cuối.
 - Không thêm được chân dung và tên thành viên clan.
+- Danh sách học giữ nguyên độ dài (không thêm, xoá mục). Kỹ năng mới dùng mô
+  tả của một kỹ năng có sẵn. Vật phẩm nào dạy mục nào (`stats/grants.tsv`) sửa
+  trong file.
 - Vị trí, đường đi, kho báu và thẻ của bản đồ thế giới sửa trong file.
 - Nhập từ Tiled giữ map trước đó trong `build/removed/`
   ([cách sửa](../tiled.md)).
 
 ## Chưa có
 
-- Vẽ tile trong cửa sổ; cảnh không đi kèm trận; trang danh sách học kỹ năng.
+- Vẽ tile trong cửa sổ; cảnh không đi kèm trận.
 - Bước cảnh chạy song song: chỉ từng lệnh một (đi, quay, quay về ai, cử chỉ,
   camera); một nhánh nhiều lệnh nối nhau vẫn là dòng lệnh rời. Cử chỉ chọn
   bằng số, chưa có tên.

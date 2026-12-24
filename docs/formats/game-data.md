@@ -53,9 +53,10 @@ the undead. Fire is one.
 Damage (`0x0812FE38`): base from attack and defence, times power/100 (or a weapon term), then the
 target's resistance to the element: 0 weak x1.5, 1 normal, 2 immune, 3 absorb, 4 half; then variance.
 
-Race learn list entry: `u16 name, u16 (unread), u16 ref, u8 type, u8 AP/10`. Type 1 and 4: `ref` is
+Race learn list entry: `u16 name, u16 description, u16 ref, u8 type, u8 AP/10`. Type 1 and 4: `ref` is
 an ability id. Type 2 reaction, 3 support, 5 combo: `ref` is that family's own id (what those do is
-code, not decoded here). List 0 is the item commands, 1..5 the playable races (Human 142, Bangaa 77,
+code, not decoded here). The description is a message id: 105..477 text bank `table 17`, 478 on
+`table 19` (from the data, no reader traced). List 0 is the item commands, 1..5 the playable races (Human 142, Bangaa 77,
 Nu Mou 95, Viera 85, Moogle 88 entries), 6..23 monsters. Lengths are a switch in `func_080C9ED8`.
 Other readers: `func_080CD480` (learn list), `func_080C8D14` (equipment),
 `func_0812F230` / `func_0812F328` (effect lookup).

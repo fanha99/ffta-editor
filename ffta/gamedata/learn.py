@@ -1,8 +1,9 @@
 """The race learn lists as one spreadsheet, one row per entry.
 
-`name_id` and `text_id` are rows of names/ui.tsv; `ref` is an ability id for
-types 1 and 4; `ap` is in steps of 10.  Only what differs from the ROM is
-written.  A list keeps its length.  docs/formats/game-data.md.
+`name_id` is a row of names/ui.tsv and `text_id` the message id of the
+description; `ref` is an ability id for types 1 and 4; `ap` is in steps of
+10.  Only what differs from the ROM is written.  A list keeps its
+length.  docs/formats/game-data.md.
 
     learn.dump(rom, path)      learn.apply(builder, path)
 """
@@ -32,6 +33,18 @@ def _row(rom, address, i):
     return row
 
 
+def pack(row):
+    """The 8 bytes of an entry, `row` as the sheet has it (numbers, ap in
+    points); ValueError if it does not fit."""
+    if row['ap'] % 10:
+        raise ValueError('ap is a multiple of 10')
+    row = dict(row, ap=row['ap'] // 10)
+    try:
+        return ENTRY.pack(*[row[k] for k in FIELDS])
+    except struct.error as e:
+        raise ValueError(str(e))
+
+
 def dump(rom, path):
     ui = pointer_table(rom, UI_NAMES)
     with open(path, 'w', encoding='utf-8', newline='') as f:
@@ -59,12 +72,8 @@ def apply(builder, path):
                 new = {k: int(row[k], 0) for k in FIELDS}
                 if new == old:
                     continue
-                if new['ap'] % 10:
-                    raise ValueError('ap is a multiple of 10')
-                new['ap'] //= 10
-                builder.write(lists[race][0] + i * ENTRY.size,
-                              ENTRY.pack(*[new[k] for k in FIELDS]))
+                builder.write(lists[race][0] + i * ENTRY.size, pack(new))
                 total += 1
-            except (ValueError, KeyError, TypeError, struct.error) as e:
+            except (ValueError, KeyError, TypeError) as e:
                 raise ValueError('%s line %d: %s' % (path, line, e))
     return total
