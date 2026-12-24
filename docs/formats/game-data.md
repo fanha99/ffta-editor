@@ -357,7 +357,10 @@ The tab is `func_080CBD34(id)`: slot 3, slot 4, weapon, type 20, type 28/29 or
 slot 5, ids 362..375; else 255, no tab. "Weapon" is id 1..252 (`func_080CB1F4`,
 and the same test inline at `0x080CAD04` in the equip rules), so an **added weapon**
 is in no tab of the shop, and by the code in none of the inventory. An added
-consumable gets 255 too and goes to the wrong inventory bank.
+consumable gets 255 too and goes to the wrong inventory bank. In the shipped
+table ids 1..252 are exactly the items of type 1..19, so a test of the type
+(`func_080CA7A4(id, 3)`) gives the same answer for them and fits in the 28 bytes
+of `func_080CB1F4` (not built).
 
 The list is 380 x `{u16 id, u8 owned, u8 equipped}` at `*(0x0200F428) + 0x4504`;
 a walk up to id 391 cannot fill it. Selling lists the inventory by the same

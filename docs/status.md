@@ -83,6 +83,7 @@ Roughly by how much each blocks a campaign.
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); a learned added ability; the new scene steps | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
+| Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried | [tools](tools.md) |
 | Other battle triggers | reaching a tile needs code; why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 5, 10, 11; numbers measured, not read | [design](design/scene-player.md#unknowns) |
