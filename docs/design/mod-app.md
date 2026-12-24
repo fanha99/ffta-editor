@@ -25,7 +25,7 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 |---|---|---|---|
 | Nhiệm vụ | `new_battles.json`, `stats/missions.tsv` | `quests.py`, `questpage.py`, `mapview.py` | một trận viết từ cửa sổ: thắng được; tiền công phái quân: qua công cụ dòng lệnh |
 | Trận đấu | `units/units.tsv`, `battles/encounters.tsv` | `shipped.py`, `shippedpage.py`, `unitform.py` | trận mở màn: cấp mới và unit thêm; ô xuất phát: qua công cụ dòng lệnh |
-| Cảnh (của bạn) | `scenes/*.json` | `scenedata.py`, `scenepage.py` | một trận có cảnh mở màn: thắng được |
+| Cảnh (của bạn) | `scenes/*.json` | `scenedata.py`, `scenepage.py`, `commands.py` | một trận có cảnh mở màn: thắng được |
 | Cảnh (gốc) | `scripts.txt`, `dialogue.txt` | `gamescenes.py`, `commands.py` | hai câu thoại mới trong cảnh mở màn |
 | Thoại, chân dung | `dialogue.txt`, `portraits/` | `pages.py` | qua công cụ dòng lệnh |
 | Job, kỹ năng, vật phẩm, unit riêng, tên | `stats/*.tsv`, `names/` | `pages.py`, `jobview.py` | qua công cụ dòng lệnh; tên thành viên clan chưa |
@@ -35,6 +35,14 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 | Bản đồ thế giới | `world/*.tsv` | `worlddata.py`, `worldpage.py`, `worldmapview.py` | qua công cụ dòng lệnh |
 | Bản đồ, bộ tile | `maps/newNN/`, `tilesets/` | `mapsdata.py`, `mapspage.py`, `tilesetpage.py` | map trống từ bộ tile của game, màu trời; địa hình tô trong cửa sổ, map từ ảnh thêm vào chưa |
 | Màn hình, sprite, hình phép, bài nhạc | thay file | `mediadata.py`, `mediapage.py`, `spellview.py` | qua công cụ dòng lệnh |
+
+Cảnh của bạn: các bước hay dùng có ô riêng; **Lệnh khác…** và **Mọi ô…** mở
+form của trang Cảnh gốc (`commands.py`), đủ mọi lệnh trừ `message` (là bước
+**Lời thoại**). Bước **Không chờ** mở một nhánh; **Cùng nhánh với bước ngay
+trên** nối thêm bước vào nhánh đó, danh sách đóng ngoặc `┌│└` cả nhánh. Nhảy,
+nhãn, chờ nhánh, kết thúc và nạp bản đồ không vào nhánh được. Script không ráp
+được (kể cả kèm đoạn mở trận) bị từ chối; nhân vật chưa lên bản đồ, `end` trước
+trận, unit tạo bằng `spawn_actor` mà không gỡ thì chỉ cảnh báo.
 
 Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Python
 (`stageplayer.py`, [thiết kế](scene-player.md)).
@@ -63,8 +71,8 @@ Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Pytho
 ## Chưa có
 
 - Vẽ tile trong cửa sổ; cảnh không đi kèm trận.
-- Bước cảnh chạy song song: chỉ từng lệnh một (đi, quay, quay về ai, cử chỉ,
-  camera); một nhánh nhiều lệnh nối nhau vẫn là dòng lệnh rời. Cử chỉ chọn
-  bằng số, chưa có tên.
+- Nhánh có nhảy hoặc nhãn bên trong vẫn là dòng lệnh rời. Cử chỉ chọn bằng
+  số, chưa có tên. Bản đồ ở bước không tính `place5`, `teleport`. Cảnh viết
+  bằng lệnh ngoài các bước hay dùng chưa boot.
 - Gộp hai `.fftamod` (để sau).
 - BPS chép từ ROM gốc, để patch mang ít dữ liệu gốc hơn.

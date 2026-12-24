@@ -6,14 +6,16 @@ their operands; any other stays {'op': 'other', 'line': ..}, so a script
 written by hand keeps every byte of its meaning.
 
 A step with 'side' runs alongside what follows it: a child script, written
-where it starts and jumped over ("At the same time").  A 'join' step waits for
+where it starts and jumped over ("At the same time").  Neighbouring steps with
+the same 'side' labels are one branch, run in order.  A 'join' step waits for
 such children."""
 import json
 import os
 import re
 
 from ffta.ui.data import script_lengths
-from ffta.scene import scriptasm
+from ffta.battle import actors
+from ffta.scene import newscene, scriptasm
 from ffta.strings import textcodec as tc
 
 FOLDER = 'scenes'
@@ -54,8 +56,25 @@ _KEYS = {
 }
 
 
-# the commands that hold the script until done, which a step may run alongside
-ALONGSIDE = ('walk', 'turn', 'look', 'gesture', 'camera')
+# commands that no branch holds: they start, end or wait for a part of the
+# script, or build the map under it.  Jumps and labels are out too.
+NOT_IN_BRANCH = ('end', 'finish', 'goto', 'spawn', 'spawn_as', 'wait_all',
+                 'wait_kind', 'stop_children', 'setmap', 'maptype',
+                 'load_units')
+
+
+def branchable(line):
+    """Whether a script line may be part of a branch."""
+    name = (line.split() or [''])[0]
+    return name in scriptasm.BY_NAME and name not in NOT_IN_BRANCH \
+        and not name.startswith(('if_', 'unless_'))
+
+
+def line_of(step, n=0):
+    """The script line of a step, `n` being its message number."""
+    if step['op'] == 'other':
+        return step['line']
+    return _LINES[step['op']][1].format(**dict(step, n=n))
 
 
 def _step(line, texts):
@@ -76,22 +95,24 @@ def _step(line, texts):
     return None
 
 
-def _alongside(lines, texts):
-    """The six lines of a step run alongside -> the step, or None."""
-    if len(lines) < 6:
+def _branch(lines, at, texts):
+    """The branch written at `at` -> (its steps, the line after it), or None."""
+    if at + 6 > len(lines):
         return None
-    start = re.fullmatch(r'spawn @(\w+)', lines[0])
-    past = re.fullmatch(r'goto @(\w+)', lines[1])
+    start = re.fullmatch(r'spawn @(\w+)', lines[at])
+    past = re.fullmatch(r'goto @(\w+)', lines[at + 1])
     if not start or not past:
         return None
     a, b = start.group(1), past.group(1)
-    if a == b or [lines[2], lines[4], lines[5]] != [
-            '@%s:' % a, 'end', '@%s:' % b]:
+    if a == b or lines[at + 2] != '@%s:' % a or 'end' not in lines[at + 3:]:
         return None
-    step = _step(lines[3], texts)
-    if step is None or step['op'] not in ALONGSIDE:
+    end = lines.index('end', at + 3)
+    body = lines[at + 3:end]
+    if not body or lines[end + 1:end + 2] != ['@%s:' % b] \
+            or not all(map(branchable, body)):
         return None
-    return dict(step, side=[a, b])
+    return [dict(_step(x, texts) or {'op': 'other', 'line': x}, side=[a, b])
+            for x in body], end + 2
 
 
 def parse(script, texts):
@@ -99,53 +120,143 @@ def parse(script, texts):
     lines = [' '.join(line.split()) for line in script]
     steps, at = [], 0
     while at < len(lines):
-        step = _alongside(lines[at:at + 6], texts)
-        if step:
-            at += 6
+        found = _branch(lines, at, texts)
+        if found:
+            steps += found[0]
+            at = found[1]
         else:
-            step = _step(lines[at], texts) or {'op': 'other',
-                                               'line': lines[at]}
+            steps.append(_step(lines[at], texts)
+                         or {'op': 'other', 'line': lines[at]})
             at += 1
-        steps.append(step)
     return steps
 
 
-def lines_of(steps):
-    """Steps -> (script, texts).  A 'side' of True gets labels of its own."""
-    script, texts = [], []
-    used = set()
+def fresh_side(steps, taken=()):
+    """Two labels for a new branch, taken by no step nor in `taken`."""
+    used = {label for side in taken for label in side}
     for step in steps:
         label = step['op'] == 'other' and scriptasm.DEFINE.match(step['line'])
         if label:
             used.add(label.group(1))
-        elif isinstance(step.get('side'), list):
+        if isinstance(step.get('side'), list):
             used.update(step['side'])
+    n = 1
+    while {'side%d' % n, 'side%d_done' % n} & used:
+        n += 1
+    return ['side%d' % n, 'side%d_done' % n]
 
-    def fresh():
-        n = 1
-        while {'side%d' % n, 'side%d_done' % n} & used:
-            n += 1
-        names = ['side%d' % n, 'side%d_done' % n]
-        used.update(names)
-        return names
 
-    for step in steps:
-        if step['op'] == 'other':
-            script.append(step['line'])
-            continue
-        values = dict(step)
-        if step['op'] == 'say':
-            values['n'] = len(texts)
-            texts.append(step['text'])
-        line = _LINES[step['op']][1].format(**values)
-        side = step.get('side')
+def block(steps, at):
+    """range() of the branch step `at` is in; of the step alone otherwise."""
+    side = steps[at].get('side')
+    start, stop = at, at + 1
+    if isinstance(side, list):
+        while start and steps[start - 1].get('side') == side:
+            start -= 1
+        while stop < len(steps) and steps[stop].get('side') == side:
+            stop += 1
+    return range(start, stop)
+
+
+def move(steps, at, by):
+    """(steps, where step `at` is now) after moving it one up or down.  Inside
+    its branch it changes places; past the end, the whole branch moves, and a
+    branch in the way is jumped over, so that no branch is cut in two."""
+    new, mine, to = list(steps), block(steps, at), at + by
+    if to in mine:
+        new[at], new[to] = new[to], new[at]
+        return new, to
+    other = block(steps, to)
+    first, second = sorted((mine, other), key=lambda r: r.start)
+    new[first.start:second.stop] = (steps[second.start:second.stop]
+                                    + steps[first.start:first.stop])
+    return new, at + by * len(other)
+
+
+def leave(steps, at):
+    """(steps, where step `at` is now) with it waited for again.  From the
+    middle of a branch it goes below it."""
+    new, mine = [dict(s) for s in steps], block(steps, at)
+    step = new[at]
+    del step['side']
+    if mine.start < at < mine.stop - 1:
+        del new[at]
+        at = mine.stop - 1
+        new.insert(at, step)
+    return new, at
+
+
+def join_above(steps, at):
+    """Step `at` in the branch of the step above it."""
+    new = [dict(s) for s in steps]
+    new[at]['side'] = steps[at - 1]['side']
+    return new
+
+
+def split_branch(steps, at):
+    """Step `at` and the rest of its branch as a branch of their own."""
+    new, side = [dict(s) for s in steps], fresh_side(steps)
+    for n in range(at, block(steps, at).stop):
+        new[n]['side'] = side
+    return new
+
+
+def lines_of(steps):
+    """Steps -> (script, texts).  A 'side' of True gets labels of its own."""
+    script, texts, done, at = [], [], [], 0
+    while at < len(steps):
+        side = steps[at].get('side')
+        run = [steps[n] for n in block(steps, at)] if side else [steps[at]]
+        at += len(run)
         if side:
-            a, b = fresh() if side is True else side
-            script += ['spawn @' + a, 'goto @' + b, '@%s:' % a, line, 'end',
-                       '@%s:' % b]
-        else:
-            script.append(line)
+            # labels of its own for a new branch, or one found cut in two
+            if side is True or side in done:
+                side = fresh_side(steps, done)
+            done.append(side)
+            script += ['spawn @' + side[0], 'goto @' + side[1],
+                       '@%s:' % side[0]]
+        for step in run:
+            script.append(line_of(step, len(texts)))
+            if step['op'] == 'say':
+                texts.append(step['text'])
+        if side:
+            script += ['end', '@%s:' % side[1]]
     return script, texts
+
+
+def problems(steps):
+    """What would build and still go wrong: [(kind, step number, actor)]."""
+    there, others, found = set(), {}, []    # others: left by no `remove`
+    everyone = False                        # the battle's units are on the map
+    for n, step in enumerate(steps):
+        words = line_of(step).split()
+        name = words[0]
+        if name in ('end', 'finish') and not step.get('side'):
+            found.append(('ends', n + 1, None))
+        if name == 'spawn_encounter_units':
+            everyone = True
+        if name not in scriptasm.BY_NAME or len(words) < 2:
+            continue
+        actor = words[2 if name == 'spawn_actor' else 1:][:1]
+        actor = int(actor[0]) if actor and actor[0].isdigit() else None
+        if name in ('place', 'place5', 'spawn_actor', 'actor_to_spot'):
+            there.add(actor)
+            if name in ('spawn_actor', 'actor_to_spot'):
+                others[actor] = n + 1
+        elif name == 'remove_actor':
+            there = there - {actor} if actor else set()
+            others = {a: k for a, k in others.items() if actor and a != actor}
+        elif step['op'] == 'other' and _names_actor(name) and not everyone \
+                and actor is not None and 1 < actor < 128 \
+                and actor not in there:
+            found.append(('absent', n + 1, actor))
+    return found + [('stays', n, a) for a, n in others.items()]
+
+
+def _names_actor(name):
+    """Whether the first operand of command `name` is a character on the map."""
+    return scriptasm.BY_NAME[name] in actors.ACTOR_OPERANDS \
+        and name not in ('clip_actor',)
 
 
 def unjoined(steps):
@@ -268,7 +379,8 @@ class Scenes:
 
     def with_steps(self, key, steps):
         script, texts = lines_of(steps)
-        self.check_script(script, len(texts))
+        self.check_script(script, len(texts),
+                          self.files[key].get('battle'))
         spec = dict(self.files[key], script=script, text=texts)
         return json.dumps(spec, ensure_ascii=False, indent=1) + '\n'
 
@@ -282,7 +394,10 @@ class Scenes:
         return ('scene%d.json' % n,
                 json.dumps(spec, ensure_ascii=False, indent=1) + '\n')
 
-    def check_script(self, script, texts):
+    def check_script(self, script, texts, battle=False):
+        """As the build assembles it: with the battle's lines after."""
+        if battle:
+            script = script + newscene.BATTLE + ['end']
         try:
             source = '\n'.join(script).format(*range(texts))
             scriptasm.loads(source, self.lens)

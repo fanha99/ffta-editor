@@ -10,8 +10,10 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit,
                                QListWidget, QPushButton, QScrollArea,
                                QSizePolicy, QVBoxLayout, QWidget)
 
-from ffta.ui import scenedata
+from ffta.scene import scriptasm
+from ffta.ui import commands, scenedata
 from ffta.ui.commands import BOX, FACING
+from ffta.ui.gamescenes import Context, GameScenes
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note, join, split
 from ffta.ui.questpage import QuestPage
@@ -28,6 +30,8 @@ class ScenePage(scenedata.Scenes):
     restorable = False
     # the widgets QuestPage builds the same way
     combo, spin = QuestPage.combo, QuestPage.spin
+    # the characters a line names, as the game's scenes read it
+    actors_of = GameScenes.actors_of
 
     def __init__(self, workspace, quests):
         super().__init__(workspace)
@@ -100,14 +104,46 @@ class ScenePage(scenedata.Scenes):
 
     # ---- changes ------------------------------------------------------------
     def put_steps(self, window, key, steps, widget=None, field='step'):
+        """Store the steps; the reason when they cannot be."""
         try:
             text = self.with_steps(key, steps)
         except ValueError as e:
             if widget is not None:
                 window.refused(widget, field, e)
-            return
+            else:
+                window.statusBar().showMessage(
+                    window.tr_('bad_value', window.tr_(field), e))
+            return str(e)
         if text != self.text_of(key):
             window.store_scene(key, text, None, key, key)
+
+    def formable(self, line):
+        """Whether the command form can show a line.  A line of dialogue it
+        cannot: the text of one belongs to its "say" step."""
+        command, words = commands.split_line(line) if line else (None, [])
+        if command is None or command == 'message':
+            return False
+        if command == commands.LABEL:
+            return True
+        source = ['@%s:' % w[1:] for w in words if w.startswith('@')] + [line]
+        try:
+            scriptasm.loads('\n'.join(source), self.lens)
+        except (ValueError, scriptasm.AsmError):
+            return False
+        return True
+
+    def open_command(self, window, key, new):
+        """The command form for the selected step, or for one to go below
+        it."""
+        context = CommandContext(self, window, key, new)
+        line = None if new else scenedata.line_of(context.steps[self.step])
+        dialog = commands.CommandDialog(
+            window, context, line, context.apply,
+            window.tr_('new_step' if new else 'edit_step',
+                       self.files[key]['name']))
+        dialog.finished.connect(dialog.deleteLater)
+        window.editors['dialog'] = dialog
+        dialog.open()
 
     def add(self, window, actor=MARCHE):
         tr = window.tr_
@@ -157,6 +193,16 @@ class ScenePage(scenedata.Scenes):
         line = self._describe(window, step)
         return window.tr_('line_side', line) if step.get('side') else line
 
+    def listed(self, window, steps, n):
+        """Step `n` as the list shows it: a branch of several is bracketed."""
+        line = self.describe(window, steps[n])
+        run = scenedata.block(steps, n)
+        if len(run) > 1:
+            mark = '┌' if n == run.start else \
+                '└' if n == run.stop - 1 else '│'
+            line = '%s %s' % (mark, line)
+        return '%2d. %s' % (n + 1, line)
+
     @staticmethod
     def facings(window):
         at = 2 if window.language == 'vi' else 1
@@ -191,7 +237,12 @@ class ScenePage(scenedata.Scenes):
             own = step['map'] == scenedata.SCENE_MAP
             return tr('line_map', tr('battle_map') if own else step['map'])
         if op == 'other':
-            return step['line']
+            line = step['line']
+            command = commands.split_line(line)[0] if line else None
+            if command == commands.LABEL or not self.formable(line):
+                return line
+            return '%s  —  %s' % (commands.title(command, window.language)
+                                  .rsplit('  (', 1)[0], line)
         return tr('line_' + op)
 
     # ---- the form -----------------------------------------------------------
@@ -218,8 +269,8 @@ class ScenePage(scenedata.Scenes):
         steps = self.steps(key)
         self.step = max(0, min(self.step, len(steps) - 1))
         shown = QListWidget()
-        shown.addItems(['%2d. %s' % (n + 1, self.describe(window, s))
-                        for n, s in enumerate(steps)])
+        shown.addItems([self.listed(window, steps, n)
+                        for n in range(len(steps))])
         shown.setCurrentRow(self.step)
         shown.setMinimumHeight(130)
 
@@ -236,10 +287,7 @@ class ScenePage(scenedata.Scenes):
         column.addWidget(shown, 2)
 
         def move(by):
-            new = list(steps)
-            at = self.step
-            new[at], new[at + by] = new[at + by], new[at]
-            self.step = at + by
+            new, self.step = scenedata.move(steps, self.step, by)
             self.put_steps(window, key, new)
 
         def drop():
@@ -252,8 +300,12 @@ class ScenePage(scenedata.Scenes):
                       if s.get('actor')), MARCHE)
 
         def add():
+            if self.adding == 'other':
+                self.open_command(window, key, True)
+                return
             step = scenedata.new_step(self.adding, actor, tr('new_line'))
-            at = self.step + 1 if steps else 0
+            # below the whole branch, never inside it
+            at = scenedata.block(steps, self.step).stop if steps else 0
             self.step = at
             self.put_steps(window, key, steps[:at] + [step] + steps[at:])
 
@@ -276,6 +328,14 @@ class ScenePage(scenedata.Scenes):
         if scenedata.unjoined(steps):
             warning = _note(tr('side_unjoined'))
             window.editors['side_warning'] = warning
+            column.addWidget(warning)
+        found = [tr('warn_' + kind, n, *([] if who is None
+                    else [self.actor_name(window, who)]))
+                 for kind, n, who in scenedata.problems(steps)
+                 if kind != 'ends' or self.files[key].get('battle')]
+        if found:
+            warning = _note('\n'.join(found))
+            window.editors['step_warning'] = warning
             column.addWidget(warning)
 
         if steps:
@@ -381,7 +441,18 @@ class ScenePage(scenedata.Scenes):
                 step['map'], lambda v: put('map', v)))
         row.addStretch()
         column.addLayout(row)
-        if op in scenedata.ALONGSIDE:
+        line = scenedata.line_of(step)
+        formed = self.formable(line)
+        if op == 'other' and formed or op != 'other' and formed \
+                and len(line.split()) > 1:
+            name = 'edit_command' if op == 'other' else 'all_fields'
+            button = QPushButton(tr('edit_step_button' if op == 'other'
+                                    else name))
+            button.clicked.connect(
+                lambda *_: self.open_command(window, key, False))
+            window.editors[name] = button
+            column.addWidget(button, 0, Qt.AlignLeft)
+        if step.get('side') or scenedata.branchable(line):
             self.side_box(window, key, steps, column)
         if op in ('gesture', 'pose'):
             column.addWidget(_note(tr('gesture_help')))
@@ -406,13 +477,17 @@ class ScenePage(scenedata.Scenes):
             window.editors['text'] = text
             column.addWidget(text)
             column.addWidget(_note(tr('text_help')))
-        if op == 'other':
+        if op == 'other' and not formed:
             line = QLineEdit(step['line'])
 
             def other():
                 new = line.text().strip()
-                if new and new != step['line']:
-                    put('line', new, line)
+                if not new or new == step['line']:
+                    return
+                if step.get('side') and not scenedata.branchable(new):
+                    window.refused(line, 'line', tr('not_in_branch'))
+                    return
+                put('line', new, line)
 
             line.editingFinished.connect(other)
             line.pending = other
@@ -423,31 +498,53 @@ class ScenePage(scenedata.Scenes):
             self.map_of(window, key, steps, column)
 
     def side_box(self, window, key, steps, column):
-        """Whether the script waits for the selected step."""
-        box = QCheckBox(window.tr_('side'))
-        box.setChecked(bool(steps[self.step].get('side')))
+        """Whether the script waits for the selected step, and which branch
+        it is in."""
+        tr = window.tr_
+        at = self.step
+        step = steps[at]
+        side = step.get('side')
+
+        def check(name, on, change):
+            box = QCheckBox(tr(name))
+            box.setChecked(on)
+            box.toggled.connect(lambda on: QTimer.singleShot(
+                0, window, lambda: change(on)))
+            window.editors[name] = box
+            column.addWidget(box)
 
         def put(on):
-            new = [dict(s) for s in steps]
             if on:
-                new[self.step]['side'] = True
+                new = [dict(s) for s in steps]
+                new[at]['side'] = True
                 # somewhere it is waited for, in the list to be moved
                 if scenedata.unjoined(new):
                     new.append(scenedata.new_step('join', MARCHE))
             else:
-                del new[self.step]['side']
+                new, self.step = scenedata.leave(steps, at)
             self.put_steps(window, key, new)
 
-        box.toggled.connect(
-            lambda on: QTimer.singleShot(0, window, lambda: put(on)))
-        window.editors['side'] = box
-        column.addWidget(box)
+        def same(on):
+            change = scenedata.join_above if on else scenedata.split_branch
+            new = change(steps, at)
+            if on and scenedata.unjoined(new):
+                new.append(scenedata.new_step('join', MARCHE))
+            self.put_steps(window, key, new)
 
-    def map_of(self, window, key, steps, column):
-        """Who stands where at the selected step; a click moves them."""
-        tr = window.tr_
-        step = steps[self.step]
-        maps = [s['map'] for s in steps[:self.step + 1] if s['op'] == 'map']
+        check('side', bool(side), put)
+        above = at and steps[at - 1].get('side')
+        if above:
+            check('side_same', above == side, same)
+        run = scenedata.block(steps, at)
+        if len(run) > 1:
+            info = _note(tr('branch_info', run.start + 1, run.stop))
+            window.editors['branch_info'] = info
+            column.addWidget(info)
+
+    def map_view(self, window, key, steps, index, tile=None, actor=None):
+        """The map as it is after step `index`, with `actor` on `tile` if
+        given; (None, None) when there is no map."""
+        maps = [s['map'] for s in steps[:index + 1] if s['op'] == 'map']
         map_id = maps[-1] if maps else scenedata.SCENE_MAP
         if map_id == scenedata.SCENE_MAP:
             battles = self.users(self.files[key]['name'])
@@ -456,10 +553,11 @@ class ScenePage(scenedata.Scenes):
         game = self.quests.game
         grid = game.terrain(map_id) if isinstance(map_id, int) else None
         if not grid:
-            column.addWidget(_note(tr('scene_no_map')))
-            return
-        there = scenedata.actors_before(steps, self.step)
-        facing = scenedata.facing_before(steps, self.step)
+            return None, None
+        there = scenedata.actors_before(steps, index)
+        if actor is not None and tile is not None:
+            there[actor] = tile
+        facing = scenedata.facing_before(steps, index)
         specials = window.tables['specials']
         units = [{'x': x, 'y': y,
                   'label': self.actor_name(window, a)[:2],
@@ -467,11 +565,22 @@ class ScenePage(scenedata.Scenes):
                                                  facing.get(a, 0))
                   if a > 1 and a in specials.ids() else None}
                  for a, (x, y) in there.items()]
-        selected = list(there).index(step['actor']) \
-            if step['actor'] in there else -1
+        selected = list(there).index(actor) if actor in there else -1
         view = MapView(map_picture(self.workspace, map_id), grid, units,
                        [], selected).animate(
             map_motion(self.workspace, map_id))
+        x, y = tile or there.get(actor, (8, 8))
+        return view, view.spot(x, y)
+
+    def map_of(self, window, key, steps, column):
+        """Who stands where at the selected step; a click moves them."""
+        tr = window.tr_
+        step = steps[self.step]
+        view, spot = self.map_view(window, key, steps, self.step,
+                                   actor=step['actor'])
+        if view is None:
+            column.addWidget(_note(tr('scene_no_map')))
+            return
         if step['op'] in ('place', 'walk'):
             column.addWidget(_note(tr('click_tile')))
 
@@ -488,7 +597,59 @@ class ScenePage(scenedata.Scenes):
         area.setWidget(view)
         area.setAlignment(Qt.AlignCenter)
         column.addWidget(area, 3)
-        x, y = there.get(step['actor'], (8, 8))
-        spot = view.spot(x, y)
         QTimer.singleShot(30, area, lambda: area.ensureVisible(
             int(spot.x()), int(spot.y()), 200, 100))
+
+
+class CommandContext(Context):
+    """What the command form has to choose from for a step of a new scene."""
+
+    offered = [m for m in commands.COMMANDS if m != 'message']
+
+    def __init__(self, page, window, key, new):
+        self.scenes, self.window, self.key = page, window, key
+        self.new = new
+        self.steps = page.steps(key)
+        self.n = page.step
+        self.was = page.text_of(key)
+        self.lines = scenedata.lines_of(self.steps)[0]
+        self.character = next(
+            (a for s in reversed(self.steps[:self.n + 1])
+             for a in page.actors_of(scenedata.line_of(s))
+             if a not in (0, 255)), MARCHE)
+        self.made = None
+
+    def labels(self):
+        """Those written by hand: a branch's own are not to jump to."""
+        found = (scriptasm.DEFINE.match(scenedata.line_of(s))
+                 for s in self.steps)
+        return [m.group(1) for m in found if m]
+
+    def messages(self):
+        return []
+
+    def map_view(self, tile, actor):
+        return self.scenes.map_view(self.window, self.key, self.steps, self.n,
+                                    tile, actor)
+
+    def apply(self, line, dialog):
+        """Put `line` in the scene; the reason when it cannot be."""
+        page, tr = self.scenes, self.window.tr_
+        if page.text_of(self.key) != self.was:
+            return tr('script_changed')
+        step = {'op': 'other', 'line': line}
+        at = self.n
+        if self.new:
+            at = scenedata.block(self.steps, at).stop if self.steps else 0
+        else:
+            side = self.steps[at].get('side')
+            if side:
+                if not scenedata.branchable(line):
+                    return tr('not_in_branch')
+                step['side'] = side
+        new = self.steps[:at] + [step] + self.steps[at + (not self.new):]
+        before, page.step = page.step, at
+        why = page.put_steps(self.window, self.key, new)
+        if why:
+            page.step = before
+        return why
