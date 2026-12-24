@@ -9,7 +9,9 @@ battles/entries.tsv.  `listed` is [(mission id, status)] in the game's order;
 status 0 is running (a story or place mission, types 4 and 5), 2 offered in a
 pub.  The days of each entry run out in expire (080CF51C) and a dispatched
 unit's count in dispatches (080D1C94); accepting and finishing a mission are
-in missionflow.py.  The 64-entry limit's evictions are not ported.  docs/formats/game-data.md ("World map").
+in missionflow.py.  The list holds 64; what gives way to a new entry is
+make_room (080CEF78, 080CEDC8).  The turf battle the pub adds for an attacked
+area (080D1218) is not ported.  docs/formats/game-data.md ("World map").
 """
 import os
 
@@ -22,13 +24,15 @@ HIDDEN = 0x400                  # flags bit: not listed at its place
 NO_LIMIT = 0xFF                 # days left of an entry without a limit
 SEEN, OFFERED, WAITING = 1, 2, 3    # status; 0 is running
 PRIORITY = 2                    # the icon a pub always shows one of
+ENTRIES = 64                    # the list's records
 BATTLE_FLAG = 0x45              # story flag the battle counts wait for
 # 080D1218: ids it leaves out (080D2FB8), the types it lists, in this order
 DUMMIES = range(0x150, 0x167)
 AT_PLACE = ((4, 5), (2, 3))
 FIRST_IN_LIST = 1               # flags bit
 VARIABLE = 0x600                # condition targets from here are variables
-SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set
+SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set,
+ONCE_ALONE = 0x17F              # and the pub leaves it out (080D0590)
 
 
 SHEETS = (('stats', 'missions.tsv'), ('battles', 'entries.tsv'))
@@ -52,18 +56,69 @@ def met(flag, value, flags, variables):
                 or flag not in flags and value == 1)
 
 
+def needs_met(world, ident, clan_levels=None):
+    """Whether the clan has what mission `ident` asks for, as the list and
+    its evictions ask (080CEECC), with the clan skill levels of
+    `clan_levels`, nine [level, points].  A mission that needs an item never
+    does, whatever is held: the game looks for the item's id (375 + code)
+    among the codes, bytes."""
+    missions, _ = table(world)
+    return _met_by(missions[ident], clan_levels)
+
+
+def _met_by(m, clan_levels):
+    if int(m['need_item1']) or int(m['need_item2']):
+        return False
+    skill = int(m['need_skill'])
+    return not skill or (clan_levels[skill][0] if clan_levels else 0) \
+        >= int(m['need_skill_level'])
+
+
+def make_room(listed, able):
+    """The index of the entry of a full list that gives way to a new one, or
+    None (080CFCD0 with 080CEF78): from the end, one offered (status 2) whose
+    needs are not met (`able(id)`), then one seen (1) likewise, never the
+    first; then from the start one waiting (3), never the last."""
+    for status in (OFFERED, SEEN):
+        for i in range(len(listed) - 1, 0, -1):
+            ident, now = listed[i]
+            if now == status and ident not in DUMMIES and not able(ident):
+                return i
+    return next((i for i, (ident, now) in enumerate(listed[:-1])
+                 if now == WAITING and ident not in DUMMIES), None)
+
+
 def board(world, flags, variables, month, places, listed=(), rng=None,
-          rolled=None):
+          rolled=None, clan_levels=None, evicted=None):
     """The list after one daily step: `listed` with the missions that now
     meet their conditions.  `places` holds the locations on the map.  An
     export without stats/ and battles/ (the drawer's own) offers none.
     With `rng`, what the game rolls for each new entry, in id order, goes
-    into `rolled` {id: cards.roll_rewards}."""
+    into `rolled` {id: cards.roll_rewards}.
+
+    The list holds 64.  A mission listed first then takes the place of the
+    last entry that is not running, never of the first one (080CEDC8).  Any
+    other is left out unless its needs are met (needs_met, with
+    `clan_levels`) and make_room finds an entry.  Both roll their rewards
+    first.  Ids that gave way go into the list `evicted`."""
     if not all(os.path.exists(world.at(*p)) for p in SHEETS):
         return list(listed)
     missions, entries = table(world)
+
+    def able(ident):
+        return _met_by(missions[ident], clan_levels)
+
     out = list(listed)
     have = {i for i, _ in out}
+
+    def drop(i):
+        ident = out.pop(i)[0]
+        have.discard(ident)         # its own turn, if to come, lists it anew
+        if rolled is not None:
+            rolled.pop(ident, None)
+        if evicted is not None:
+            evicted.append(ident)
+
     for ident in sorted(missions):
         m = missions[ident]
         bits = int(m['flags'])
@@ -79,16 +134,29 @@ def board(world, flags, variables, month, places, listed=(), rng=None,
         if not all(met(int(m['cond%d_flag' % k]), int(m['cond%d_value' % k]),
                        flags, variables) for k in (1, 2, 3)):
             continue
-        if ident == 0x17F and any(f in flags for f in SKIPPED):
+        if ident == ONCE_ALONE and any(f in flags for f in SKIPPED):
             continue
+        roll = None
         if rng is not None and all(os.path.exists(world.at(*p))
                                    for p in ROLLS):
-            rolled[ident] = cards.roll_rewards(world, ident, flags, rng)
-        item = ident, 0 if int(m['type']) in STORY_TYPES else 2
+            roll = cards.roll_rewards(world, ident, flags, rng)
+        item = ident, 0 if int(m['type']) in STORY_TYPES else OFFERED
+        if len(out) >= ENTRIES:
+            if bits & FIRST_IN_LIST:
+                i = next((i for i in range(len(out) - 1, 0, -1)
+                          if out[i][1]), None)
+            else:
+                i = make_room(out, able) if able(ident) else None
+            if i is None:
+                continue
+            drop(i)
         if bits & FIRST_IN_LIST:
             out.insert(0, item)
         else:
             out.append(item)
+        have.add(ident)
+        if roll is not None:
+            rolled[ident] = roll
     return out
 
 
@@ -145,7 +213,8 @@ def dispatches(world, listed, countdown, flags):
     return back
 
 
-def pub_board(world, listed, location, places, records=0, limit=16):
+def pub_board(world, listed, location, places, records=0, limit=16,
+              flags=()):
     """What the pub at `location` lists (080D0590), in order: (ids, listed
     with the statuses after it: shown entries SEEN; unless the list is full,
     those no longer shown OFFERED).  `places` holds the locations on the map, `records` the clan
@@ -201,6 +270,9 @@ def pub_board(world, listed, location, places, records=0, limit=16):
             if (ident not in DUMMIES and ident not in shown
                     and offered(ident, status) and reachable(ident)
                     and int(missions[ident]['icon']) == wanted
+                    # only this turn asks (080D0590)
+                    and not (ident == ONCE_ALONE
+                             and any(f in flags for f in SKIPPED))
                     and take(ident)):
                 wanted, dry = 1 - wanted, False
                 break

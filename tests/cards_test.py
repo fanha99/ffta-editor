@@ -8,21 +8,12 @@ the rewards of the missions a listing adds.  Under a minute.
 Needs the mGBA core (thirdparty/README.md).
 """
 import shutil
-import struct
 
 import testlib as t
 from ffta import export_assets
-from ffta.core import mgba
 from ffta.gamedata import cards, worldmission, worldview
 
 STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules')
-
-# the serialized state of mGBA: registers, CPSR, the two words fetched ahead
-REGS, PREFETCH = 0x20, 0x2F8
-IWRAM, EWRAM = 0x19000, 0x21000
-SYSTEM_THUMB_NO_IRQ = 0xFF
-LOOP = 0x0203F000                   # "b .", where a called routine returns to
-STACK = 0x03007E00
 
 SEED = 0x030034B0                   # the generator's state
 STAGE, STOCK = 0x02001F6A, 0x02002E64
@@ -32,68 +23,8 @@ SET_FLAG, REFILL, CHOOSE_SET, REWARD_CARD, LIST_MISSIONS = (
     0x080C9574, 0x080CBF34, 0x08035E04, 0x080D21A8, 0x080CFCD0)
 
 
-class Machine:
-    """The game a few seconds after power on, its save block cleared, to
-    call single routines in."""
-
-    def __init__(self, path, rom):
-        self.rom = rom
-        self.core = mgba.Core(mgba.CORE, path)
-        for _ in range(300):
-            self.core.lib.retro_run()
-        self.base = bytearray(self.core.state())
-        self.base[EWRAM:EWRAM + 0x3400] = bytes(0x3400)
-        self.base[self.at(LOOP):self.at(LOOP) + 2] = b'\xfe\xe7'
-        self.fresh()
-
-    def fresh(self):
-        self.now = bytearray(self.base)
-
-    def at(self, address):
-        if address >> 24 == 2:
-            return EWRAM + (address & 0x3FFFF)
-        return IWRAM + (address & 0x7FFF)
-
-    def read(self, address, size=1):
-        at = self.at(address)
-        return int.from_bytes(self.now[at:at + size], 'little')
-
-    def write(self, address, value, size=1):
-        at = self.at(address)
-        self.now[at:at + size] = value.to_bytes(size, 'little')
-
-    def call(self, routine, *args):
-        state = bytearray(self.now)
-        regs = list(args) + [0] * (4 - len(args))
-        struct.pack_into('<4I', state, REGS, *regs)
-        struct.pack_into('<3I', state, REGS + 13 * 4, STACK, LOOP | 1,
-                         routine + 2)
-        struct.pack_into('<I', state, REGS + 64, SYSTEM_THUMB_NO_IRQ)
-        offset = routine - 0x08000000
-        struct.pack_into('<2I', state, PREFETCH, *struct.unpack_from(
-            '<2H', self.rom, offset))
-        self.core.load_state(bytes(state))
-        for _ in range(60):                 # a listing takes more than one
-            self.core.lib.retro_run()
-            self.now = bytearray(self.core.state())
-            result, pc = (struct.unpack_from('<I', self.now, REGS + 4 * n)[0]
-                          for n in (0, 15))
-            if LOOP <= pc <= LOOP + 4:
-                break
-        else:
-            raise SystemExit('routine %08X did not return (pc %08X)'
-                             % (routine, pc))
-        return result
-
-    def stock(self):
-        return [self.read(STOCK + i) for i in range(cards.STOCK_SLOTS)]
-
-
-def differs(pairs):
-    """The first (case, game, port) whose two sides differ, and how many."""
-    bad = [p for p in pairs if p[1] != p[2]]
-    return not bad and bool(pairs), '%d of %d: %s' % (len(bad), len(pairs),
-                                                      bad[:1])
+def stock(game):
+    return [game.read(STOCK + i) for i in range(cards.STOCK_SLOTS)]
 
 
 def seeds(n):
@@ -108,12 +39,12 @@ def refills(world, game):
             game.write(SEED, seed, 4)
             game.call(REFILL)
             rng = cards.game_dice(world, seed)
-            stock = cards.card_stock(world, stage, rng)
-            pairs.append(((stage, seed), (game.stock(), game.read(SEED, 4)),
-                          (stock, rng.state)))
-            stocks.append(stock)
+            drawn = cards.card_stock(world, stage, rng)
+            pairs.append(((stage, seed), (stock(game), game.read(SEED, 4)),
+                          (drawn, rng.state)))
+            stocks.append(drawn)
     t.check('the card stock, its order and the generator after it equal the '
-            'game\'s (7 stages, 24 seeds)', *differs(pairs))
+            'game\'s (7 stages, 24 seeds)', *t.differs(pairs))
     drawn = [c for s in stocks for c in s if c]
     counts = {sum(map(bool, s)) for s in stocks}
     t.check('the cases hold 10 to 20 cards, doubles, antilaw and R cards',
@@ -140,11 +71,11 @@ def law_sets(world, game):
         game.call(CHOOSE_SET)
         stage = cards.law_set(set(flags))
         rng = cards.game_dice(world, 77)
-        pairs.append((flags, (game.read(STAGE), game.stock(),
+        pairs.append((flags, (game.read(STAGE), stock(game),
                               game.read(SEED, 4)),
                       (stage, cards.card_stock(world, stage, rng), rng.state)))
     t.check('the story flags choose the game\'s law set, and a change '
-            'refills the stock', *differs(pairs))
+            'refills the stock', *t.differs(pairs))
 
 
 def reward_cards(world, game):
@@ -164,7 +95,7 @@ def reward_cards(world, game):
                           (mine, rng.state)))
             got.append(mine)
     t.check('the random reward card and the generator after it equal the '
-            'game\'s (%d flag sets, 30 seeds)' % len(cases), *differs(pairs))
+            'game\'s (%d flag sets, 30 seeds)' % len(cases), *t.differs(pairs))
     t.check('the cases give law, antilaw and group cards',
             any(c <= 85 for c in got) and any(85 < c <= 170 for c in got)
             and any(c > 170 for c in got))
@@ -234,7 +165,7 @@ def listings(world, game):
             pooled += int(missions[i]['reward_item1']) >= cards.POOLED
     t.check('a listing\'s missions, their rolled items and cards and the '
             'generator equal the game\'s (%s missions)' % sizes,
-            *differs(pairs))
+            *t.differs(pairs))
     t.check('those listings roll random cards and pool items, none past the '
             '64 the list holds', random_cards > 50 and pooled > 10
             and max(sizes) <= 64, (random_cards, pooled, max(sizes)))
@@ -247,7 +178,7 @@ def main():
     for step in STEPS:
         export_assets.export(rom, work, only=step)
     world = worldview.World(work)
-    game = Machine(t.ROM, rom)
+    game = t.Machine(t.ROM, rom)
     refills(world, game)
     law_sets(world, game)
     reward_cards(world, game)

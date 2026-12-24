@@ -1,18 +1,22 @@
 """The law cards the game rolls, from exported files only: the card keeper's
-stock (080CBF34), the random reward card (080D21A8) and what a mission's
-rewards are when it is listed (080CFCD0).  docs/formats/game-data.md
+stock (080CBF34), the random reward card (080D21A8), what a mission's
+rewards are when it is listed (080CFCD0), and the card keeper's trade: the
+price of a stock card (080CC218), the market (080CC0DC, 080CC198) and the
+exchange itself (08052870).  docs/formats/game-data.md
 ("Laws", "Card keeper stock and reward cards").
 
     stage = law_set(flags)                       # 08035E04
     stock = card_stock(world, stage, rng)        # 20 cards, 0 past the last
     card = random_card(world, flags, rng)
     rolled = roll_rewards(world, ident, flags, rng)
+    done = trade(world, d, marked, index)        # d: a save's slot
 
 `world` is a worldview.World on a workspace: laws/, stats/missions.tsv and
 world/reward_pools.tsv.  `rng` is the game's generator (scene.clan.Rand):
 the same state gives the same cards, by the same calls in the same order.
 A random.Random may stand in for it where the game's seed is not tracked.
 """
+from ffta import savefile
 from ffta.scene import clan
 
 STOCK_SLOTS = 20
@@ -32,6 +36,7 @@ STAGE_FLAGS = ((0x36, 6), (0x215, 5), (0x211, 4), (0x20C, 3), (0x209, 2),
 REWARD_FLAGS = ((0x206, 1), (0x209, 2), (0x20C, 3), (0x211, 4), (0x215, 5),
                 (0x21D, 6))
 
+NEVER_HOT = 3, 5                # categories the market does not roll
 NUMBERS = 310                   # the first draw of a listed mission
 ROLL_CARD = 0xFF                # reward_card: a random one
 POOLED = 0xFFF1                 # reward_item from here: a random pool
@@ -144,3 +149,87 @@ def roll_rewards(world, ident, flags, rng):
             value = random_card(world, flags, rng)
         cards.append(value)
     return {'number': number, 'items': items, 'cards': cards}
+
+
+def card_rank(world, card):
+    """What a card pays in a trade (080CCA20); an antilaw card has its
+    law's rank."""
+    if card >= GROUP_CARD:
+        rows, key, ident = 'laws/law_cards.tsv', 'card', card
+    else:
+        rows, key = 'laws/law_table.tsv', 'id'
+        ident = card - LAWS if card > LAWS else card
+    return next(int(r['rank']) for r in world.files.rows(rows, (key,))
+                if int(r[key]) == ident)
+
+
+def price(world, d, card):
+    """The points a card of the stock asks (080CC218): twice its rank; four
+    times in the market's up category, once in its down category.  A group
+    antilaw card (R1..R6, Allmighty) asks 4 times, and 8 or 2 times when the
+    up or down category is 9."""
+    up, down = d[savefile.MARKET], d[savefile.MARKET + 1]
+    rank = card_rank(world, card)
+    if card >= GROUP_CARD:
+        times = 8 if up == 9 else 2 if down == 9 else 4
+    else:
+        law = card - LAWS if card > LAWS else card
+        category = next(int(r['market_category']) for r in
+                        world.files.rows('laws/law_table.tsv')
+                        if int(r['id']) == law)
+        times = 4 if category == up else 1 if category == down else 2
+    return rank * times & 0xFF
+
+
+def trade(world, d, marked, index):
+    """Give the hand cards at places `marked` for stock card `index`.  False
+    (nothing changes) while their ranks do not reach the price.  All marked
+    cards go, however much they are over; the hand closes up without being
+    sorted and the new card takes its first empty place."""
+    stock = savefile.CARD_STOCK
+    hand, card = savefile.hand(d), d[stock + index]
+    paid = sum(card_rank(world, hand[i]) for i in set(marked) if hand[i])
+    if price(world, d, card) > paid & 0xFF:
+        return False
+    kept = [c for i, c in enumerate(hand) if c and i not in set(marked)]
+    kept = kept + [card] + [0] * savefile.CARD_COUNT
+    for i in range(savefile.CARD_COUNT):
+        savefile.put(d, savefile.CARDS + 2 * i, 2, kept[i])
+    d[stock + index] = 0
+    left = [c for c in d[stock:stock + savefile.STOCK_COUNT] if c]
+    d[stock:stock + savefile.STOCK_COUNT] = bytes(left).ljust(
+        savefile.STOCK_COUNT, b'\0')
+    return True
+
+
+def _category(rng, taken=()):
+    """A market category, rolled until it is one and not in `taken`."""
+    while True:
+        n = below(rng, 9) + 1
+        if n not in NEVER_HOT and n not in taken:
+            return n
+
+
+def new_market(d, rng):
+    """The market of a new game (080CC0DC).  The second category may be 3 or
+    5: its test reads the fourth byte as it was, not the one rolled."""
+    market = savefile.MARKET
+    up = _category(rng)
+    if d[market + 3] in NEVER_HOT:
+        raise ValueError('the game would draw for ever')
+    down = below(rng, 9) + 1
+    while down == up:
+        down = below(rng, 9) + 1
+    next_up = _category(rng)
+    next_down = _category(rng, (next_up,))
+    d[market:market + 4] = bytes((up, down, next_up, next_down))
+
+
+def next_market(d, rng):
+    """The next categories come into force and two more are rolled
+    (080CC198)."""
+    market = savefile.MARKET
+    next_up = _category(rng)
+    d[market:market + 4] = bytes((d[market + 2], d[market + 3], next_up,
+                                  _category(rng, (next_up,))))
+

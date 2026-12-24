@@ -45,6 +45,10 @@ C must not be copied anywhere.
 |---|---|---|
 | `0x0803197C` | world map state machine | assembly, parts |
 | `0x08044E44` | clan steps and neighbours | assembly |
+| `0x08045DF4` | mission report: builds the queue of rewards | assembly, parts |
+| `0x0804B1AC` area (to `0x0804B7FF`) | discard screen of what found no room | assembly, parts |
+| `0x0805EF44` area | accepting in the pub; mission 0x17F | assembly, parts |
+| `0x080530A0` | card keeper: mark a card, price gate (Parked) | assembly |
 | `0x080447B4` | walking task and day | Parked |
 | `0x0804BB5C`, `0x0804BBC0` | route choice | Parked |
 | `0x0804C044` | draws the sprite entries | Parked |

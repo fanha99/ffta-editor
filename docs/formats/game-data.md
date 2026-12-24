@@ -287,6 +287,78 @@ trains the clan (booted: Montblanc's dispatch, the clan's 18 bytes and the AP
 he masters, as `savefile.py` computes them); the wandering-clan case is read,
 not booted.
 
+### Rewards, the list, areas and markers
+
+`missionflow.py`, `worldmission.board`, `savefile.py`. **Compared with mGBA**
+(`tests/missions_test.py`) except where marked **read**.
+
+**Queue of rewards** (**read**, `08045DF4`): item 1, item 2 (an id over 375 is
+mission item id - 375), then card 1, card 2 only while flag 0x207 is set. The
+work block at [0x03002810] holds 16 entries of 8 bytes at +0x914
+{u16 id, u16 kind 0 item / 1 mission item / 2 card, u16 quantity}, count at
++0x913.
+
+**Handing over** (`0803890C`, the first 8 entries in order):
+
+* Item 0x33, 0x94, 0x12E, 0x11E already in the first bank: story variable
+  1, 2, 3, 4 goes up by 1 (to 255) and no item is given.
+* Other items (`080CA900`): bank 1 (ids 1..361, save 0x1940) or bank 2 (ids
+  362..375, 0x1EE4), {u16 id, u8 owned, u8 equipped}, one record an id. Over 99
+  is lost.
+* Mission item: flag 0x5AA set, first record with item 0 of the 64 at 0x2B08.
+  None free: it waits.
+* Card: first empty of the 20, then the hand is closed up and sorted by id
+  (`080CB27C`) after each. Hand full: it waits.
+
+What waits goes to the discard screen (**read** `0804B1xx..0804B7xx`; the
+swaps `08038524`, `0803865C` compared): the player exchanges it for a held one,
+which waits instead; leaving drops the rest and sorts the hand. Mission items
+held by a mission are greyed there.
+
+**Mission item records**: {u8 item, u8 held, u16 mission}. Accepting reserves a
+free record of each needed item (**read**, `0805DF94`). When the mission ends
+(`080CF118`) its records are freed; a win empties the one of need item 1 with
+mission flag 0x10 and of need item 2 with 0x20.
+
+**What a listing asks of the clan** (`080CEECC`): the clan skill level. A
+mission with a needed item is always refused here: the routine compares item id
+375 + code with the records' codes, which never match. This only matters when
+the list is full.
+
+**The list holds 64** (`080CFCD0`). Rewards are rolled before the room test.
+When full: a mission with flags bit 1 removes the last entry that is not
+running, the head excepted (`080CEDC8`). Another one needs `080CEECC` true and
+evicts (`080CEF78`) from the end, head excepted, a status 2 entry with unmet
+needs, else such a status 1 one, else from the head a status 3 one, tail
+excepted; else it is skipped. An evicted id can be listed again in the same
+pass. (`080CEF78` mode 2, any status 2 entry, is used by the pub's turf "Help"
+insert, **read**, not ported.)
+
+**Freeing an area**: a mission effect of kind "clear flag" on flag
+0x587 + n (missions 0xFF..0x116 have it) that leaves the flag clear calls
+`080CFA48(7 + n)` (**read**, `080D1E70`; the routine compared): place flags
+lose 8 (attacked) and gain 2, place byte +2 = 0, the turf countdown and story
+variable 20 + location become `attack_interval + rand % (interval / 2)` (u8, 0
+is 1), and flag 0x59F is set when all 30 places have flags & 3 = 3.
+
+**Marker of a type 1 mission** (`080D0B48`): the first of the 5 records at
+0x02002E34 with figure 0, else the last (figure then 6). Record, 6 bytes, low
+bit first: figure 0..2, set 3, looks 4..5, behaviour 6..9, goal 10..14, hidden
+15, slot 16..20, announce 21, leaving 22, entry 23..30, mission 32..40, days
+41..47 (120). Looks and behaviour are offer `talk_first` and `marker_type`; the
+goal is the low 5 bits of `marker_dest` (the routine first turns a location
+into its slot and then overwrites it with the number). Slot is that of the
+entry's location. Hidden when a figure on the screen or a shown record stands
+there. At the mission's end (`080CF118`) the record with that mission, else the
+last, gets leaving and mission 0, and is emptied if still to be announced.
+
+**Mission 0x17F** "Memories": its effects are empty. Accepting it (**read**,
+`0805EF7C`) clears story flag 0x36 and ends, as `080D2D54` finds them and
+`080D0ED4` does (compared), every listed mission of id 0x184..0x18C or flags bit
+0x1000 that is not waiting: held items and marker released, then
+`wait_after_loss` days or removed. No lose effects. The pub omits 0x17F in its
+icon 1/0 turns while a flag 0x258..0x25C is set (`080D0590`).
+
 ## New jobs, items and abilities
 
 A row numbered past the last record in `stats/jobs.tsv`, `items.tsv` or
@@ -599,11 +671,6 @@ Routines: `func_081343C8` (the test), `func_0802DA00` (today's laws),
 Penalty tier is from yellow + 2*red (under 3, 7, 12, more). Prison term is half
 that, plus one, in battles.
 
-Card keeper price (**read**, `func_080CC218`; not seen on screen): the card you
-take costs 2 x rank points (4 x hot market category, 1 x cold; antilaw cards
-4 x, 8 x or 2 x by category 9); each card you hand over pays its rank. No change
-is given.
-
 ### Card keeper stock and reward cards
 
 `ffta/gamedata/cards.py`, from the exported files. All rolls use the game's
@@ -658,6 +725,32 @@ menu first asks for the judge (08099544). All jagd encounters have 0 (**checked*
 `python -m ffta.battle.laws <rom>` checks the tables; `dump DIR` / `apply DIR OUT`
 edit them as spreadsheets. **Boot-tested:** setting every day of every calendar
 set to law 1 turns the world-map Law list into that law on every row.
+
+### Card keeper trade
+
+`cards.price`, `trade`, `new_market`, `next_market`. **Compared with mGBA**
+(`tests/missions_test.py`): market bytes and generator, price, the hand and
+stock after a yes. The screen is `08052870`; it is not drawn.
+
+**Market**: four bytes at save 0x2E5E, categories 1..9 {up, down, next up,
+next down}. 3 and 5 are not rolled (`rand % 9 + 1` again). A new game
+(`080CC0DC`) rolls all four; its test for `down` only asks that it differ from
+`up` and reads the old fourth byte for 3 and 5, so `down` may be 3 or 5 (a
+fourth byte already 3 or 5 would never end). `080CC198` (from the day step,
+`08036146`) moves next to current and rolls two new ones.
+
+**Price** of a stock card (`080CC218`, u8): 2 x its rank; 4 x when its law's
+category is `up`, 1 x when `down`. An antilaw card 86..170 has its law's rank
+and category. Cards 171..177: 4 x, 8 x when `up` is 9, else 2 x when `down`
+is 9.
+
+**Exchange** (**read**): the screen needs a hand that is not empty. A marks or
+unmarks a hand card; after either, when the u8 sum of the marked cards' ranks
+is at least the price it asks to confirm (`080531AC`). Yes: marked cards are
+emptied (`08051048`), the hand closed up in order, not sorted (`080CC2B4`), the
+stock card put in the first empty place (`080CCAAC`), the stock entry zeroed
+and the stock closed up (`080CC300`). No change is given. A no clears the
+marks.
 
 ## World map
 

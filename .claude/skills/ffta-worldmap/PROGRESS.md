@@ -24,17 +24,18 @@ map screen", "World map menus"). Routines without decomp C:
 
 ## Not ported or not drawn
 
-- The pub screen and the card keeper's trade screen (`08052870`). Its stock and
-  the reward cards are computed (`cards.py`) but not held or drawn.
+- The pub screen and the card keeper's trade screen (`08052870`). Its stock,
+  market, prices and exchange are computed (`cards.py`), nothing is drawn.
 - The marks clan law cards give on the Law window; System's Save, Load, Options
   and Back; confirm boxes and messages.
 - The Area List past 6 places (scroll arrows); Engage! and dust.
 - The camera's glide to the party between confirming a destination and the first
   step.
-- Missions: type 1's map marker, freeing an area, mission 0x17F, putting reward
-  items and cards into the clan's hands, the modifier at `0201F4F9`, the
-  64-entry list's evictions (`080CEF78`). The walk rolls rewards at the listing
-  with its own dice (`state['rolled']`), not the game's seed.
+- Missions: turf battles (`080D1218`'s insert, `080D2FD8`), a marker's end
+  after its battle (`080D0F74`), the modifier at `0201F4F9`, the report's
+  random item (`080D2114`). The walk rolls rewards at the listing with its own
+  dice (`state['rolled']`), not the game's seed, and does not keep the marker
+  and mission item records of `state['save']` in step.
 - The editor window: which calendar set a game is on (save `0x1F6A`) is not set
   (set 0), no held missions are passed, the story step is 0 so no clan spawns.
   A frame takes about 60 ms, so a walk skips frames.
