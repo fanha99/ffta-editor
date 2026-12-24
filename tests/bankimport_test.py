@@ -194,4 +194,17 @@ with Edit((name, x, y, v)) as e:
     t.check('a piece bank sheet is written',
             e.error is None and rows_of(e.image, name, e.log)[y][x] == v,
             str(e.error))
+
+# rectangles the code lays out
+name = 'banks/menu/ability_labels/sheet'
+p = composed[name]
+t.check('every tile of the rectangles is a piece of its own block',
+        len(p.pieces) == 33 and len({off for _, off, *_ in p.pieces}) == 33)
+x, y = next(at for at, s in sorted(p.places.items())
+            if bankimport._shown(p, s, {})[1])
+v = other(p, x, y)
+with Edit((name, x, y, v)) as e:
+    t.check('a picture of rectangles is written',
+            e.error is None and rows_of(e.image, name, e.log)[y][x] == v,
+            str(e.error))
 t.finish()

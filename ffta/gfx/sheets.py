@@ -96,10 +96,10 @@ def picture(rom, b, record):
     return out
 
 
-def actions(rom, b, number):
+def actions(rom, b, number, sets=None):
     """[(action, [[duration, record or None for a blank]])] of a set."""
     out = []
-    for action, anim in sp.every(rom, b, number):
+    for action, anim in sp.every(rom, b, number, sets):
         frames = []
         for f in range(sp.u16(rom, anim)):
             record = anim + 4 + sp.FRAME_REC * f

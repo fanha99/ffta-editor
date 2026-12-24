@@ -60,6 +60,20 @@ shows the game's tile sets, adds a picture as one, and starts an empty map with 
 of yours. The window writes to the workspace's files; drawing is done in your own
 editor, and what has no page is edited in the files.
 
+## Look at pictures (the viewer)
+
+```sh
+python -m ffta.view                    # the ROM in rom/; or a ROM, or a workspace folder
+```
+
+Shows portraits, unit sprites, screen pictures, tile sheets and icons put
+together as on screen, in any palette the game uses them with. Under the
+pointer: the tile, its ROM address and every other picture that shows it. The
+**Tile** tab greys the tiles no picture shows. A workspace is built to memory
+and its changed pictures are marked, with before and after; **Reload**
+(*Nạp lại*) after saving a file. Nothing is written
+([design and limits](design/picture-viewer.md)). Not in the `.exe`.
+
 ## Build the editor as an .exe
 
 ```sh

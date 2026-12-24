@@ -3,9 +3,10 @@
 
     python -m ffta.gfx.banks OUTDIR
 
-A bank is one of three things the ROM holds: a piece bank ("bank"), bare
-piece lists the code names one by one ("lists") or background tilemaps of a
-size the code knows ("maps").
+A bank is one of four things: a piece bank ("bank"), bare piece lists the code
+names one by one ("lists"), background tilemaps of a size the code knows
+("maps"), or rectangles of tiles the code lays out itself ("rects": for every
+picture its [first tile, palette bank, x, y, wide, high], in tiles).
 
 sheet.png holds the pictures of the bank that show something, in order, eight
 to a row, in cells of one size with the bank's anchor at the same place;
@@ -63,11 +64,20 @@ def cells_of(rom, m):
     return out
 
 
+def rect_cells(rects):
+    """Rectangles of consecutive tiles, row by row, as pieces of one tile."""
+    return [(first + q * wide + c, (x + c) * 8, (y + q) * 8, 1, 1, 0, 0, bank, 4)
+            for first, bank, x, y, wide, high in rects
+            for q in range(high) for c in range(wide)]
+
+
 def pictures(rom, entry):
     """[[(tile, x, y, wide, high, hflip, vflip, palette bank, bpp), ...]] for
     every picture of a bank, empty ones too: scripts name them by index."""
     if 'maps' in entry:
         return [cells_of(rom, m) for m in entry['maps']]
+    if 'rects' in entry:
+        return [rect_cells(rects) for rects in entry['rects']]
     out = []
     for at in lists(rom, entry):
         objects = []
