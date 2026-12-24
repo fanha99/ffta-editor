@@ -3,7 +3,8 @@
 
     python -m ffta.gfx.screens_import ROM DIR OUT.gba [--force] [--remap]
 
-DIR is an export directory; PNGs that are missing are left alone, and so are
+DIR is an export directory; the bank sheets under DIR/banks are written too
+(ffta/gfx/bankimport.py).  PNGs that are missing are left alone, and so are
 pixels that still match the ROM, so an untouched export gives a byte-identical
 image.  --force stores every compressed block again even when unchanged, which
 exercises the compressors and relocation (the pictures must not change).
@@ -28,6 +29,7 @@ import struct
 import sys
 
 
+from ffta.gfx import bankimport
 from ffta.gfx import screens_assets as A
 from ffta.gfx import screens_export as E
 from ffta.gfx.screens_codec import Writer
@@ -224,8 +226,15 @@ def apply(rom, indir, force=False, builder=None, redraw=False):
                 fail('%s and %s are one tile, edited two ways'
                      % (edits[key][1], where))
             edits[key] = (got, where)
+    try:
+        pixels, sheeted = bankimport.plan(rom, store, indir, edits)
+    except ValueError as e:
+        fail(str(e))
     for (r, off, bpp), (rows, _) in edits.items():
         put_tile(r.data, off // (8 * bpp), bpp, rows)
+    for source, v in pixels.items():
+        bankimport.put(source, v)
+    changed += sheeted
     if redrawn:
         load(rom, store)
         drawn = shown(rom, store)
@@ -235,9 +244,15 @@ def apply(rom, indir, force=False, builder=None, redraw=False):
                 images.setdefault(item.name, E.render_picture(store, item))
             remap(store, group, images, drawn)
     refuse_shared_bytes(rom, store)
+    also = bankimport.affected(rom, store, indir)
     w = Writer(rom, builder)
     for r in list(store.cache.values()):
         r.store(w, force)
+    if also:
+        line = 'also changes through shared tiles: ' + ', '.join(also)
+        w.log.append(line)
+        if builder is not None:
+            builder.notes = getattr(builder, 'notes', []) + [line]
     return w, changed
 
 

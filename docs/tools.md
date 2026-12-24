@@ -193,10 +193,11 @@ python -m ffta.gfx.sheets assets/sprites            # or: ... assets/sprites 2 8
 python -m ffta.gfx.sheetimport assets/sprites/002 out.gba
 ```
 
-Edit `sheet.png`, keeping its size and colour numbers. The quick view shows an
-edited sheet of `assets/sprites/` at once, without a build. Import writes the
-tiles in place and names what else shares them. It refuses a pixel outside the
-original OAM objects, two colours for one tile pixel, and a changed palette.
+Edit `sheet.png`, keeping its size. The quick view shows an edited sheet at
+once, without a build. Import writes the tiles in place and names what else
+shares them. It refuses a pixel outside the original OAM objects and two colours
+for one tile pixel. A sheet saved in other colours (changed palette, RGB, RGBA)
+gives the set [a palette of its own](formats/graphics.md#own-palettes).
 Extracting again overwrites edited sheets.
 
 ### Adding a battle mission
@@ -313,12 +314,12 @@ controls. Read the note in `boot_test.py` on what a matching hash means.
 | Path | Contents |
 |---|---|
 | `assets/maps/NNN/` | each map (1..162): `picture.png`, `ground.png`, `props.png`, and the editable tiles, layers, palette, terrain |
-| `assets/sprites/NNN/` | each unit sprite set, one PNG a frame |
+| `assets/sprites/NNN/` | each unit sprite set: `sheet.png`, `sprite.json`, `frames.tsv` |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/spells/` | spell palettes and tiles |
 | `assets/scene/` | the scene player's [numbers](design/scene-player.md#numbers) |
 | `assets/sprites/NNN/sheet.png`, `sprite.json` | the same set as one sheet: a row an action, its pictures in order, every cell the same size with the unit at the same point ([editing](#sprite-sheets)) |
-| `assets/screens/banks/` | the game's piece lists drawn, a `sheet.png` and `bank.json` a bank; blank pictures get no cell (export only) |
+| `assets/screens/banks/` | screen pictures whole (piece banks, piece lists, menu tilemaps): a `sheet.png` and `bank.json` each; an edited sheet is written back by `screens_import.py` and the build |
 | `assets/clan/rules.tsv` | the [clan's numbers](formats/save.md#the-clans-numbers): seed, generic names, flags |
 | `assets/engine/` | what the scene player reads that nothing else exports ([data](design/scene-player.md#data)) |
 | `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
@@ -393,6 +394,7 @@ the ROM each fact came from.
 | `ffta/scene/flags.py` | where every story flag and variable is used |
 | `ffta/gfx/icons.py` | item and UI icons as PNG |
 | `ffta/gfx/screens_export.py`, `ffta/gfx/screens_import.py` | world map, title, menu and ending pictures as PNG, and back; `--remap` redraws a picture anew |
+| `ffta/gfx/banks.py`, `ffta/gfx/bankimport.py` | the bank sheets: draw, and write edits back into the tiles |
 | `research/probe_*.py`, `research/diag_bg.py` | diagnostic probes |
 
 ## Provenance

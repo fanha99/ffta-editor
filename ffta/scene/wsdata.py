@@ -188,6 +188,7 @@ class WsData(assetdata.AssetData):
             self._edit_set(int(number), folder)
         if 'sheets' in project:
             self._load_sheets(project['sheets'])
+        self._give_colours()
         if 'portraits' in project:
             self._load_portraits(changed)
 
@@ -474,29 +475,54 @@ class WsData(assetdata.AssetData):
         return self._at('sprites', '%03d' % number)
 
     def _pictures_of(self, number):
-        folder = self._folder(number)
-        return sorted(n for n in os.listdir(folder)
-                      if n.endswith('.png') and n != sheets.SHEET)
+        """The names of the pictures of a shipped set."""
+        listed = assetdata.AssetData._listed(self, number)
+        return sorted({f[6][0] for frames in listed.values()
+                       for f in frames if f[6]})
 
-    def _numbered(self, number, paths):
-        """{name: rows of colour numbers} of {name: PNG}; colours of its own
-        are reduced to a palette for set `number`, as ownpal.prepare does."""
-        shared = read_indexed(os.path.join(
-            self._folder(0), self._pictures_of(0)[0]))[1]
-        found = {n: ownpal.exported(p, shared) for n, p in paths.items()}
+    def _picture(self, number, name):
+        """Rows of colour numbers of a shipped picture, as its PNG has them:
+        its pieces from the sheet put back together."""
+        objects = self._objects(name)
+        left = min(o[0] for o in objects)
+        top = min(o[1] for o in objects)
+        rows = [bytearray(max(o[0] + o[2] for o in objects) - left)
+                for _ in range(max(o[1] + o[3] for o in objects) - top)]
+        for x, y, w, h, piece in assetdata.AssetData.pieces(
+                self, number, (name, left, top)):
+            for n, line in enumerate(piece):
+                for column, v in enumerate(line):
+                    if v:
+                        rows[y - top + n][x - left + column] = v
+        return rows
+
+    def _numbered(self, number, sources):
+        """{name: rows of colour numbers} of {name: PNG, or such rows in the
+        game's palette}; colours of its own are reduced to a palette for set
+        `number`, as ownpal.prepare does."""
+        shared = [ownpal.rgb(v) for v in self.sprite_palette(False, 0)]
+        found = {n: ownpal.exported(p, shared) if isinstance(p, str) else p
+                 for n, p in sources.items()}
         if all(rows is not None for rows in found.values()):
             return found
-        pictures = [ownpal.load(p) for p in paths.values()]
+        pictures = [ownpal.load(p) if isinstance(p, str) else
+                    [[shared[v] if v else None for v in row] for row in p]
+                    for p in sources.values()]
         ownpal._background(pictures)
         colours, numbered = ownpal.quantize(pictures, 15)
         self._colours[OWN + number] = [0, *colours] \
             + [0] * (15 - len(colours))
-        return dict(zip(paths, numbered))
+        return dict(zip(sources, numbered))
 
-    def _give_colours(self, number):
-        """As ownpal._write_units: every special unit that draws the set."""
-        if OWN + number not in self._colours:
-            return
+    def _give_colours(self):
+        """As ownpal._write_units: for every set in colours of its own, in the
+        order of their numbers, the special units that draw it."""
+        given = 0
+        for number in sorted(n - OWN for n in self._colours):
+            given = self._give_set(number, given)
+
+    def _give_set(self, number, given):
+        """`given` counts the units' sets that needed a bank; the new count."""
         for job, row in self._rows('id', 'stats', 'jobs.tsv').items():
             if job < 116 and int(row['sprite']) == number:
                 raise ValueError(
@@ -508,10 +534,12 @@ class WsData(assetdata.AssetData):
             raise ValueError(
                 'sprite set %d has colours of its own, but no special unit '
                 'draws it' % number)
+        old = [int(rows[i]['palette_bank']) for i in users
+               if int(rows[i]['custom_palette'])]
+        bank = old[0] if old else ownpal.BANKS[given % len(ownpal.BANKS)]
         for ident in users:
-            bank = int(rows[ident]['palette_bank']) \
-                if int(rows[ident]['custom_palette']) else ownpal.BANKS[0]
             self._own[ident] = number, bank, OWN + number + 1
+        return given + (not old)
 
     def sprite_palette(self, own, index):
         if own and index in self._colours:
@@ -524,18 +552,18 @@ class WsData(assetdata.AssetData):
                  if os.path.isfile(os.path.join(folder, n))}
         if not paths:
             return
-        every = {n: os.path.join(self._folder(number), n)
+        every = {n: self._picture(number, n)
                  for n in self._pictures_of(number)}
         rows = self._numbered(number, {**every, **paths})
         edits = {}
         for name in paths:
-            was = read_indexed(every[name])[0]
+            was = every[name]
             now = rows[name]
             if len(now) != len(was) or len(now[0]) != len(was[0]) \
                     or max(map(max, now)) > 15:
                 raise ValueError('sprites/%03d/%s: keep the size and colours '
                                  '0..15' % (number, name))
-            if now == was:
+            if [bytes(r) for r in now] == [bytes(r) for r in was]:
                 continue
             objects = self._objects(name)
             left = min(o[0] for o in objects)
@@ -550,11 +578,10 @@ class WsData(assetdata.AssetData):
                                              'is edited two ways'
                                              % (number, name))
         self._paint.update(edits)
-        self._give_colours(number)
 
     def _load_sheets(self, folders):
         """The edited sheets, as sheetimport.py writes them."""
-        values, changes = {}, []
+        values, changes, own = {}, [], {}
         for folder in folders:
             number = int(os.path.basename(folder))
             with open(os.path.join(self._folder(number), sheets.META)) as f:
@@ -562,13 +589,15 @@ class WsData(assetdata.AssetData):
             was = read_indexed(os.path.join(self._folder(number),
                                             sheets.SHEET))[0]
             path = os.path.join(folder, sheets.SHEET)
-            now, palette = read_indexed(path)
-            if (len(now), len(now[0])) != (len(was), len(was[0])):
-                raise ValueError('%s: the sheet must stay %dx%d'
-                                 % (path, len(was[0]), len(was)))
+            now, colours = sheets.read(path, meta)
+            if colours is not None:
+                if number in ownpal.SHARED_TILES:
+                    raise ValueError(
+                        'set %d shares its tiles with set %d: keep the exported '
+                        'palette' % (number, ownpal.SHARED_TILES[number]))
+                own[number] = colours
             width, height = meta['cell']
             ax, ay = meta['anchor']
-            colours = [tuple(c) for c in meta['palettes'][0]['colours']]
             listed = assetdata.AssetData._listed(self, number)
             frames = {}             # cell -> the frame it shows
             for row in meta['rows']:
@@ -576,17 +605,11 @@ class WsData(assetdata.AssetData):
                 for frame, cell in zip(shown, row['frames']):
                     if cell['cell']:
                         frames[tuple(cell['cell'])] = frame
-            for y, (old_line, line) in enumerate(zip(was, now)):
-                if old_line == line:
-                    continue
-                for x, (old, v) in enumerate(zip(old_line, line)):
-                    cell = x // width, y // height
-                    if v and (v > 15 or v >= len(palette)
-                              or palette[v] != colours[v]):
-                        raise ValueError('%s: keep the exported palette' % path)
-                    if v and cell not in frames:
-                        raise ValueError('%s: drawn in a cell that has no '
-                                         'picture' % path)
+            for y, line in enumerate(now):
+                if any(v and (x // width, y // height) not in frames
+                       for x, v in enumerate(line)):
+                    raise ValueError('%s: drawn in a cell that has no picture'
+                                     % path)
             for (column, row), frame in sorted(frames.items(),
                                                key=lambda c: c[0][::-1]):
                 differ = [(x, y) for y in range(height) for x in range(width)
@@ -607,6 +630,9 @@ class WsData(assetdata.AssetData):
                                     % (path, row, column), x, y, sources,
                                     old, v))
         self._paint.update(sheetimport.resolve(values.__getitem__, changes))
+        for number, colours in own.items():
+            self._colours[OWN + number] = [0, *colours] \
+                + [0] * (15 - len(colours))
 
     def _layers(self, number, frame, values):
         """sheetimport.layers of a frame; `values` gets what each tile pixel
@@ -684,7 +710,7 @@ class WsData(assetdata.AssetData):
             names_ = self._pictures_of(donor)
             paths = {n: os.path.join(folder, n)
                      if os.path.isfile(os.path.join(folder, n))
-                     else os.path.join(self._folder(donor), n)
+                     else self._picture(donor, n)
                      for n in names_}
             drawn = self._numbered(number, paths)
             for a, frames in enumerate(given):
@@ -702,7 +728,6 @@ class WsData(assetdata.AssetData):
                                       for line in rows[y - top:y - top + h]])
                         for x, y, w, h, _ in self._objects(name)]
         self._made[number] = actions, pieces
-        self._give_colours(number)
 
     # ---- portraits -----------------------------------------------------------
     def _load_portraits(self, changed):

@@ -13,6 +13,7 @@ import struct
 import time
 
 import testlib as t
+from ffta.gfx import spritewrite
 from ffta import workspace
 from ffta.core.arcfmt import A7Archive
 from ffta.field import bglayer, mapdata, terrain
@@ -150,20 +151,26 @@ def apply_edits(ws):
         own = [x for x in f.read().split('\n') if x.startswith('31\t')]
     tsv(at('units/units.tsv'), (31, 0), {},
         append={'unit': len(own), 'x': 8, 'y': 8})
-    # sprites: single pictures of one set, the sheet of another
-    for name in os.listdir(at('sprites/056')):
-        if name.endswith('.png') and name != sheets.SHEET:
-            repaint(at('sprites/056/' + name), (0, 0, 64, 12), 2)
+    # sprites: a sheet in colours of its own, single pictures put into the
+    # folder of a second set, the sheet of a third
+    path = at('sprites/056/sheet.png')
+    repaint(path, (0, 0, 10000, 14), 2)
+    recolour(path)
+    spritewrite.export(t.rom(), 57, at('pictures'))
+    for name in os.listdir(at('pictures')):
+        if name.endswith('.png'):
+            repaint(at('pictures/' + name), (0, 0, 64, 12), 2)
+            shutil.copy(at('pictures/' + name), at('sprites/057/' + name))
+    shutil.rmtree(at('pictures'))
     path = at('sprites/058/sheet.png')
     repaint(path, (0, 0, 10000, 14), 3)
     # a portrait repainted, another in colours of its own
     repaint(at('portraits/portrait056.png'), (0, 0, 200, 20), 7)
     recolour(at('portraits/portrait057.png'))
     # a new set, a special unit and a job that are new, a name
-    os.makedirs(at('hero'))
-    for name in os.listdir(at('sprites/046')):
-        if name.endswith('.png') and name != sheets.SHEET:
-            shutil.copy(at('sprites/046/' + name), at('hero/' + name))
+    spritewrite.export(t.rom(), 46, at('hero'))
+    for name in os.listdir(at('hero')):
+        if name.endswith('.png'):
             repaint(at('hero/' + name), (0, 10, 64, 20), 4)
             recolour(at('hero/' + name))    # special 95 gets its own palette
     tsv(at('stats/specials.tsv'), (2,), {}, append={'id': 95, 'sprite': 248})
@@ -316,7 +323,7 @@ def main():
         t.check('portrait %d has the build\'s pixels' % number,
                 [list(r) for r in mine[0]] == [list(r) for r in theirs[0]]
                 and mine[1:] == theirs[1:])
-    for number in (56, 58, 248):
+    for number in (56, 57, 58, 248):
         pictures = [[f[6] for frames in source.actions(number) if frames
                      for f in frames if f[6] is not None]
                     for source in (data, built)]
@@ -328,6 +335,13 @@ def main():
             for p, q in zip(*pictures))
         t.check('set %d has the build\'s pixels' % number,
                 same and pictures[0])
+    for ident in (24, 26):              # the units that draw set 56
+        mine, theirs = data.special(ident), built.special(ident)
+        colours = [source.sprite_palette(True, found[2] - 1)
+                   for source, found in ((data, mine), (built, theirs))]
+        t.check('unit %d has the recoloured sheet\'s palette' % ident,
+                mine[:2] == theirs[:2] and colours[0] == colours[1]
+                and mine[2] != plain.special(ident)[2], (mine, theirs))
     mine, theirs = data.special(95), built.special(95)
     colours = [source.sprite_palette(True, found[2] - 1) for source, found in
                ((data, mine), (built, theirs))]

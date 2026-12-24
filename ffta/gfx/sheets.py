@@ -19,6 +19,9 @@ sprite.json:
             at the anchor, facing 3; back shows facing 1 and, mirrored, 2.
             A null cell is a blank frame.
   sha1      of sheet.png as written, to tell an edited one
+
+A sheet saved with other colours than it was written with (changed palette
+entries, or RGB or RGBA) has colours of its own: read() reduces them to 15.
 """
 import hashlib
 import json
@@ -27,8 +30,9 @@ import struct
 import sys
 
 from ffta.core.rompath import take_rom
+from ffta.gfx import ownpal
 from ffta.gfx import sprites as sp
-from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.gfx.screens_gba import write_indexed
 
 SHEET, META = 'sheet.png', 'sprite.json'
 
@@ -112,9 +116,30 @@ def actions(rom, b, number):
     return out
 
 
+def read(path, meta):
+    """(rows of colour numbers, None) of a sheet in the exported palette, else
+    (rows, its own colours: at most 15 BGR555 of the numbers 1..).  ValueError
+    for a sheet of another size."""
+    expected = [tuple(c) for c in meta['palettes'][0]['colours']]
+    try:
+        rows, colours = ownpal.exported(path, expected), None
+        if rows is None:
+            pictures = [ownpal.load(path)]
+            ownpal._background(pictures)
+            colours, (rows,) = ownpal.quantize(pictures, 15)
+    except IndexError:
+        raise ValueError('%s: a pixel has a colour the palette lacks' % path)
+    width, height = meta['cell']
+    want = across(meta) * width, len(meta['rows']) * height
+    if (len(rows[0]), len(rows)) != want:
+        raise ValueError('%s: the sheet is %dx%d, it must stay %dx%d'
+                         % ((path, len(rows[0]), len(rows)) + want))
+    return rows, colours
+
+
 def edited(folder):
-    """(meta, rows, palette) of a sheet changed since it was written, else
-    None."""
+    """(meta, rows, own colours or None) of a sheet changed since it was
+    written, else None."""
     try:
         with open(os.path.join(folder, META)) as f:
             meta = json.load(f)
@@ -124,13 +149,7 @@ def edited(folder):
                 return None
     except OSError:
         return None
-    rows, pal = read_indexed(path)
-    width, height = meta['cell']
-    want = (across(meta) * width, len(meta['rows']) * height)
-    if (len(rows[0]), len(rows)) != want:
-        raise ValueError('%s: the sheet is %dx%d, it was %dx%d'
-                         % ((path, len(rows[0]), len(rows)) + want))
-    return meta, rows, pal
+    return (meta, *read(path, meta))
 
 
 def across(meta):

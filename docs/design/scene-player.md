@@ -21,7 +21,9 @@ build; what the editor's quick view uses, compared with the built image by
 `tests/review_test.py`). On unedited data ROM and folder give the same pictures
 over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
-sines, skies, names).
+sines, skies, names). A unit's
+picture is cut out of `sprites/NNN/sheet.png` object by object (`sprite.json`
+and `frames.tsv` say where); there are no PNGs of single pictures.
 
 Sound and spells: `spells/` (tiles, palettes, numbers, `data/`), `scene/data/`
 and `audio/` are put into an otherwise empty image of the ROM's size

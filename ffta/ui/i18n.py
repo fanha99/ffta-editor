@@ -755,6 +755,7 @@ WORDS = {
     'media_replace': ('Replace with a file…', 'Thay bằng file khác…'),
     'media_listen': ('Play in the system player', 'Nghe bằng trình phát của máy'),
     'media_help_picture': ('Draw over the picture with any program: an indexed PNG of the same size, keeping its colours. Check says whether the game can take it.', 'Vẽ đè bằng phần mềm bất kỳ: PNG dạng bảng màu (indexed), cùng kích thước, giữ nguyên bảng màu. Nút Kiểm tra cho biết game có nhận được không.'),
+    'media_help_sheet': ('sheet.png holds every picture of the set: a row is an action, a cell a picture. Draw over it with any program and keep its size. With its colours kept it stays an indexed PNG; saved with other colours, the set gets 15 colours of its own, which only special units can draw.', 'sheet.png chứa mọi hình của bộ: mỗi hàng là một động tác, mỗi ô là một hình. Vẽ đè bằng phần mềm bất kỳ và giữ nguyên kích thước. Giữ bảng màu thì để PNG dạng indexed; lưu với màu khác thì bộ có 15 màu riêng, chỉ nhân vật đặc biệt vẽ được.'),
     'media_help_song': ('A MIDI file takes the place of the song; the game plays it with the instruments of that slot.', 'Một file MIDI sẽ thay bài nhạc; game chơi nó bằng nhạc cụ của vị trí đó.'),
     'world_chance_help': ('Positions on the map, roads, treasure and the law cards on sale are edited in the files under world/.', 'Vị trí trên bản đồ, đường đi, kho báu và thẻ luật bán ra thì sửa trong các file ở thư mục world/.'),
     'gear': ('ABILITIES & ITEMS', 'KỸ NĂNG & VẬT PHẨM'),

@@ -17,7 +17,10 @@ class MediaPage(mediadata.Media):
     tr_ = staticmethod(words('en'))     # the window sets its own
 
     def label(self, i):
-        name = i.rsplit('/', 1)[1].rsplit('.', 1)[0]
+        parts = i.split('/')
+        # a piece bank's sheet is named by its folder
+        name = parts[-2 if parts[:2] == ['screens', 'banks'] else -1]
+        name = name.rsplit('.', 1)[0]
         return '%s  %s' % (self.tr_('media_' + self.kinds[i]), name)
 
     def searched(self, i):
@@ -70,7 +73,9 @@ class MediaPage(mediadata.Media):
         column.addWidget(_heading(heading))
         kind = self.kinds[i]
         column.addWidget(_note(tr(
-            'media_help_song' if kind == 'song' else 'media_help_picture')))
+            'media_help_song' if kind == 'song' else
+            'media_help_sheet' if kind == 'sprite' and not self.is_new(i)
+            else 'media_help_picture')))
 
         files = self.files[i]
         body = QWidget()

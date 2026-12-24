@@ -12,7 +12,7 @@ from ffta import playdata
 from ffta.core.arcfmt import BASE, A7Archive
 from ffta.field import mapdata, render_maps, tilesets
 from ffta.gamedata import clanrules, learn, names, stats, worldmap
-from ffta.gfx import banks, icons, portraits, screens_export, sheets, sprites
+from ffta.gfx import bankimport, banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
 from ffta.gfx.spells import assets as spells
@@ -36,7 +36,7 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
 
 # what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/preview/', 'screens/index.json',
-              'screens/banks/', 'icons/', 'font/', 'engine/',
+              'icons/', 'font/', 'engine/',
              'spells/data/layout.tsv', 'spells/data/blocks.tsv',
              'spells/data/code.tsv', 'spells/data/from_effects.tsv',
              'scene/data/layout.tsv')
@@ -46,6 +46,7 @@ def read_only(rel):
     """Whether the '/'-separated file of an export is for reference only."""
     parts = rel.split('/')
     return (rel.startswith(_READ_ONLY)
+            or parts[0] == 'screens' and rel.endswith('.json')
             or parts[0] == 'maps' and parts[-1] in ('picture.png',
                                                     'ground.png', 'props.png')
             or parts[0] == 'sprites' and parts[-1] == 'sprite.json')
@@ -205,7 +206,8 @@ def export(rom, out, failed=None, only=None):
         count = len(sprites.sprite_sets(rom, sprites.bases(rom)))
         for i in range(count):
             if spritewrite.pictures(rom, i):
-                spritewrite.export(rom, i, folder('sprites', '%03d' % i))
+                spritewrite.export_frames(
+                    rom, i, folder('sprites', '%03d' % i))
 
     def music():
         folder('music')
@@ -217,6 +219,7 @@ def export(rom, out, failed=None, only=None):
 
     def piece_banks():
         done = banks.export(rom, folder('screens', 'banks'))
+        bankimport.export_coverage(rom, folder('screens'))
         return sum(1 for count in done.values() if count)
 
     steps = {

@@ -6,6 +6,7 @@
 --boot shows the demo scene's two characters in the game's palettes and in
 new ones of their own.
 """
+import json
 import os
 import shutil
 import struct
@@ -21,7 +22,8 @@ from ffta.core.arcfmt import A7Archive
 from ffta.core.build import RomBuilder
 from ffta.field.picmap import read_png
 from ffta.gamedata import specials, stats
-from ffta.gfx import ownpal
+from ffta.core.png import write_png
+from ffta.gfx import ownpal, sheetimport, sheets
 from ffta.gfx import portraits as P
 from ffta.gfx import spritewrite
 from ffta.gfx import sprites as sp
@@ -142,6 +144,8 @@ def static(rom):
     t.check('recolouring a set that shares tiles is refused',
             refused(lambda: spritewrite.apply(RomBuilder(rom), 122, shared)))
 
+    sheet_checks(rom)
+
     # a portrait in colours of its own
     where, (w, h) = P.pixels(rom, FACE)
     covered = {(x, y) for x, y, _ in where}
@@ -175,6 +179,54 @@ def static(rom):
     t.check('jobs with that portrait take the palette too',
             all(b.u8(ownpal.JOBS + j * ownpal.JOB_REC + 14) == shipped
                 for j in users), users)
+
+
+def sheet_checks(rom):
+    """A sheet saved in other colours, as sheetimport reads it."""
+    base = os.path.dirname(t.work('ownpal', 'sheets', 'x'))
+    shutil.rmtree(base, ignore_errors=True)
+    sheets.export(rom, base, [1, 56, 122])
+
+    def recoloured(number, rgb=False):
+        folder = os.path.join(base, '%03d' % number)
+        path = os.path.join(folder, sheets.SHEET)
+        rows, pal = read_indexed(path)
+        if rgb:
+            write_png(path, len(rows[0]), len(rows), [
+                bytes(c for v in row for c in
+                      (pal[v] if v else (255, 0, 255))) for row in rows])
+        else:
+            write_indexed(path, rows, [(b, r, g) for r, g, b in pal],
+                          transparent=[0])
+        return folder
+
+    b = RomBuilder(rom)
+    sheetimport.apply(b, [recoloured(56)])
+    ownpal.write(b)
+    record = b.u32(specials.LITERALS[0]) + 24 * specials.REC
+    slot = (b.u16(record + 8) >> 4 & 255) - 1
+    meta_path = os.path.join(base, '056')
+    sheets.export(bytes(b.buf), os.path.join(base, 'again'), [56])
+    again = read_indexed(os.path.join(base, 'again', '056', sheets.SHEET))[0]
+    with open(os.path.join(meta_path, sheets.META)) as f:
+        rows, colours = sheets.read(os.path.join(meta_path, sheets.SHEET),
+                                    json.load(f))
+    t.check('a recoloured sheet gives the unit its palette and new numbers',
+            slot in ownpal.UNIT_SLOTS
+            and unit_colours(b, ownpal.UNIT_TABLES[0], slot)[1:len(colours) + 1]
+            == colours and [list(r) for r in again] == [list(r) for r in rows])
+    other = RomBuilder(rom)
+    sheetimport.apply(other, [recoloured(56, rgb=True)])
+    ownpal.write(other)
+    t.check('an RGB save of it gives the same image', other.buf == b.buf)
+
+    def job():
+        b = RomBuilder(rom)
+        sheetimport.apply(b, [recoloured(1)])
+        ownpal.write(b)
+    t.check('a recoloured sheet of a set a job draws is refused', refused(job))
+    t.check('and of one that shares its tiles', refused(
+        lambda: sheetimport.apply(RomBuilder(rom), [recoloured(122)])))
 
 
 def boot(rom):

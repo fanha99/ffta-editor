@@ -128,9 +128,10 @@ the unit's own palette from `0x0841A560` (`0x080CBBC0`).
 
 ### Own palettes
 
-`ffta/gfx/ownpal.py`. A sprite or portrait PNG that does not use the exported
-palette is reduced to 15 (all pictures of a set together) or 47 colours (median
-cut; transparency from alpha or index 0, else the top-left colour), and a new
+`ffta/gfx/ownpal.py`. A sprite sheet, sprite picture or portrait PNG that does
+not use the exported palette is reduced to 15 (a whole sheet, or all pictures of
+a set together) or 47 colours (median cut; transparency from alpha or index 0,
+else the top-left colour), and a new
 palette is written to all three COLOR MODE tables, so every mode shows the same
 colours. Outside a portrait's sprites, pixels are dropped with a warning.
 
@@ -406,8 +407,33 @@ readers; `python -m ffta.gfx.banks` draws them.
   the word is part of the background instead.
 - Tile loads mostly have a fixed size in the code, so a larger picture needs
   free VRAM and that number changed; the opening's come from the decompressor.
-- Unknown: tiles of banks `0x0894EB4C` and `0x0894EB58` (no pointer to them);
-  the tilemaps at `0x0894F7DC`..`0x0894FFC4`.
+- Unknown: tiles of banks `0x0894EB4C` and `0x0894EB58` (no pointer to them).
+
+### Sheets and writing them back
+
+`ffta/gfx/banks_*.json` names three kinds of picture data, each drawn as
+`screens/banks/<name>/sheet.png` + `bank.json`: an offset-table bank, bare
+piece lists the code names one by one (`banks_screens.json`: title words,
+logo letters, opening captions, menu buttons and marks), and background
+tilemaps of a fixed size:
+
+| tilemap | size | added | copied by |
+|---|---|---|---|
+| `0x0894F7DC` | 16x12 | 254 | `func_08075620` |
+| `0x0894F95C` | 28x8 | 254 | `func_0808BA08` |
+| `0x0894FB1C`, `0x0894FC18` | 18x7 | 0 | `func_080735E0` |
+| `0x0894FD14` | 32x9 | 0 | `func_080753C8` |
+| `0x0894FF54` | 13x2 | 50 | `func_080870A8` |
+| `0x0894FF88`, `0x0894FFC4` | 30x1 | 347 | `func_0807411C` |
+
+Their tiles are in BG charblock 2 as `08087300` loads it: window pieces at
+tile 0, `panel_a` 82, `panel_b` 148, `panel_c_party` 347. Widths are judged by
+what reads right; the counts and added numbers are the code's.
+
+The build writes an edited sheet back (`bankimport.py`): changed pixels only,
+into the tile each comes from. Refused: two changes of one tile pixel (also
+from a tile sheet in `screens/`), a pixel no piece covers, another size or
+palette. A tile block that no longer fits is moved and its literals repointed.
 
 `python research/rom_map.py` lists the ROM's unaccounted stretches: 58.8% of
 bytes are accounted for, 36.1% are padding, 5.1% are not (2026-12-23).

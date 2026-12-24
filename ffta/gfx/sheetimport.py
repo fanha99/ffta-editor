@@ -6,19 +6,22 @@
 Only pixels that differ from what the ROM draws are written, in place: tiles,
 objects and frames stay as they are.  A tile pixel that shows in several cells
 takes the one change made to it; two different changes are refused, as are
-pixels no object of the frame covers, colours past 15, another sheet size and
-changed palette colours.  Other frames that change because they share tiles are
-listed.  Nothing is written if anything is refused.
+pixels no object of the frame covers and another sheet size.  A sheet saved in
+other colours (changed palette, RGB, RGBA) is reduced to 15, all the set's
+tiles are renumbered and the special units that draw it get that palette
+(ffta/gfx/ownpal.py, which refuses a set a job draws).  Other frames that
+change because they share tiles are listed.  Nothing is written if anything is
+refused.
 """
 import json
 import os
 import struct
 import sys
 
+from ffta.core.build import RomBuilder
 from ffta.core.rompath import take_rom
-from ffta.gfx import sheets
+from ffta.gfx import ownpal, sheets
 from ffta.gfx import sprites as sp
-from ffta.gfx.screens_gba import read_indexed
 
 
 def layers(rom, b, record):
@@ -64,18 +67,14 @@ def _shown(value, sources, wanted):
 
 
 def _read(rom, b, folder):
-    """(meta, {(column, row): (record, {(x, y): colour})}) of a set folder,
-    x and y from the unit's position."""
+    """(meta, {(column, row): (record, {(x, y): colour})}, own colours or
+    None) of a set folder, x and y from the unit's position."""
     with open(os.path.join(folder, sheets.META)) as f:
         meta = json.load(f)
     path = os.path.join(folder, sheets.SHEET)
-    rows, pal = read_indexed(path)
+    rows, own = sheets.read(path, meta)
     width, height = meta['cell']
     columns = sheets.across(meta)
-    want = columns * width, len(meta['rows']) * height
-    if (len(rows[0]), len(rows)) != want:
-        raise ValueError('%s: the sheet is %dx%d, it must stay %dx%d'
-                         % ((path, len(rows[0]), len(rows)) + want))
 
     # the frames of the ROM, which the sheet has to be of
     number = meta['set']
@@ -85,8 +84,10 @@ def _read(rom, b, folder):
         raise other
     listed = {r['action'] for r in meta['rows']}
     # a sheet exported before the layers lacks their rows
-    found = [f for f in sheets.actions(rom, b, number)
-             if f[0] < sp.LAYER or f[0] in listed]
+    every = sheets.actions(rom, b, number)
+    found = [f for f in every if f[0] < sp.LAYER or f[0] in listed]
+    if own is not None and len(found) != len(every):
+        raise other                     # every tile is to be renumbered
     if [a for a, _ in found] != [r['action'] for r in meta['rows']]:
         raise other
     records = {}
@@ -110,7 +111,6 @@ def _read(rom, b, folder):
             column += 1
 
     left, top = -meta['anchor'][0], -meta['anchor'][1]
-    colours = [tuple(c) for c in meta['palettes'][0]['colours']]
     cells = {}
     for row in range(len(meta['rows'])):
         for column in range(columns):
@@ -123,29 +123,38 @@ def _read(rom, b, folder):
                 for x, v in enumerate(line):
                     if not v:
                         continue
-                    where = '%s: row %d, column %d, pixel %d,%d' % (
-                        folder, row, column, x, y)
-                    if v > 15:
-                        raise ValueError('%s: colour %d, only 0..15 can be '
-                                         'stored' % (where, v))
-                    if v >= len(pal) or pal[v] != colours[v]:
-                        raise ValueError('%s: colour %d of the palette was '
-                                         'changed; keep the exported palette'
-                                         % (where, v))
                     if (column, row) not in records:
-                        raise ValueError('%s: drawn in a cell that has no '
-                                         'picture' % where)
+                        raise ValueError(
+                            '%s: row %d, column %d, pixel %d,%d: drawn in a '
+                            'cell that has no picture' % (folder, row, column,
+                                                          x, y))
                     pixels[x + left, y + top] = v
             if (column, row) in records:
                 cells[column, row] = records[column, row], pixels
-    return meta, cells
+    return meta, cells, own
 
 
-def plan(rom, folders):
+def plan(rom, folders, own=None):
     """({(offset, high nibble): colour}, side effects) for the set folders.
-    Raises ValueError for anything that cannot be stored."""
+    `own` gets {set: colours} of the sheets in colours of their own, which are
+    refused without it.  Raises ValueError for anything that cannot be
+    stored."""
     b = sp.bases(rom)
-    read = [(folder,) + _read(rom, b, folder) for folder in folders]
+    read, palettes = [], {}
+    for folder in folders:
+        meta, cells, colours = _read(rom, b, folder)
+        read.append((folder, meta, cells))
+        if colours is None:
+            continue
+        number = meta['set']
+        if own is None:
+            raise ValueError('%s: the palette was changed; keep the exported '
+                             'palette' % folder)
+        if number in ownpal.SHARED_TILES:
+            raise ValueError('set %d shares its tiles with set %d: keep the '
+                             'exported palette'
+                             % (number, ownpal.SHARED_TILES[number]))
+        palettes[number] = colours
     drawn = {}                      # record -> layers()
 
     def of(record):
@@ -176,7 +185,10 @@ def plan(rom, folders):
                 changes.append((who, x, y, places[p], old, v))
 
     edits = resolve(lambda source: _value(rom, source), changes)
-    return edits, _side_effects(rom, b, edits, read)
+    effects = _side_effects(rom, b, edits, read)
+    if own is not None:
+        own.update(palettes)
+    return edits, effects
 
 
 def resolve(value, changes):
@@ -277,8 +289,9 @@ def describe(effects):
 
 def apply(builder, folders):
     """Write the folders into a core.build.RomBuilder, all of them or, with a
-    ValueError, none.  Returns (tile pixels changed, side effects)."""
-    edits, effects = plan(builder.src, folders)
+    ValueError, none.  Returns (tile pixels changed, side effects).  Own
+    colours are left in builder.own_sets for ownpal.write."""
+    edits, effects = plan(builder.src, folders, builder.own_sets)
     new = patched(builder.src, edits)
     for at in sorted({at for at, _ in edits}):
         builder.set_u8(sp.BASE + at, new[at])
@@ -296,13 +309,22 @@ def main(argv):
     with open(rom_path, 'rb') as f:
         rom = f.read()
     try:
-        edits, effects = plan(rom, folders)
+        own = {}
+        edits, effects = plan(rom, folders, own)
+        image = patched(rom, edits)
+        if own:
+            builder = RomBuilder(rom)
+            builder.own_sets.update(own)
+            for at in sorted({at for at, _ in edits}):
+                builder.set_u8(sp.BASE + at, image[at])
+            ownpal.write(builder)
+            image = builder.result()
     except (ValueError, OSError) as e:
         raise SystemExit(str(e))
     for line in describe(effects):
         print(line)
     with open(out, 'wb') as f:
-        f.write(patched(rom, edits))
+        f.write(image)
     print('%d tile pixel(s) changed -> %s' % (len(edits), out))
     return 0
 

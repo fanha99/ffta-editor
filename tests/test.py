@@ -69,6 +69,7 @@ SUITES = {
     'fftamod': ('fftamod_test.py', []),
     'banks': ('banks_test.py', []),
     'index': ('index_test.py', []),
+    'bankimport': ('bankimport_test.py', []),
 }
 # a name standing for several suites, which then run at the same time
 GROUPS = {'ui': [n for n in SUITES if n.startswith('ui-')]}

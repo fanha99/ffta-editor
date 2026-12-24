@@ -23,6 +23,10 @@ State of the project: @docs/status.md
   `rom/Final Fantasy Tactics Advance (USA).gba` (never committed). Build tools
   and tests read it there unless `FFTA_ROM` or `--rom` says otherwise
   (`ffta/core/rompath.py`). Tools never write to it.
+- Exported pictures (assets and workspace): one sheet per set plus a JSON/TSV
+  saying which piece goes where. No per-frame or per-tile small files, no
+  separate assembled copies. Every picture is edited in that form and cut back
+  into ROM data by the build.
 - `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
 - After changing `ffta/`, `research/` or `tests/`, run the suite (`ffta-test` skill).
 - Keep docs short: reference facts and open unknowns. No account of failed

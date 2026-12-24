@@ -1141,6 +1141,50 @@ def media_page(qt, window, ws, errors):
             not any(ws.status().values()))
 
 
+def sheet_pictures(qt, window, ws, errors):
+    """What the window draws of a set comes from its sheet.png."""
+    window.load(ws.path)
+    ws = window.ws
+    page = window.tables['sprites']
+    t.check('a set the game has is replaced as its sheet only',
+            page.files['sprites/000'] == ['sprites/000/sheet.png']
+            and window.tables['sprites'].ids()[-1] not in ('sprites/112',))
+    sheet = ws.at('sprites/000/sheet.png')
+    with open(sheet, 'rb') as f:
+        was = f.read()
+
+    def pixels(picture):
+        return [bytes(f.constBits()) for f, _ in picture.frames]
+    before = window.looks.standing(0, 0)
+    enemy = window.looks.standing(0, 1)
+    edited = QImage(sheet)
+    for x in range(edited.width()):
+        for y in range(edited.height()):
+            if edited.pixelIndex(x, y):
+                edited.setPixel(x, y, edited.pixelIndex(x, y) % 15 + 1)
+    edited.save(sheet, 'PNG')
+    after = window.looks.standing(0, 0)
+    t.check('an edited sheet shows, in the palette asked for',
+            pixels(after) != pixels(before)
+            and pixels(after) != pixels(window.looks.standing(0, 1)))
+    own = QImage(sheet).convertToFormat(QImage.Format_ARGB32)
+    for x in range(own.width()):
+        for y in range(own.height()):
+            if own.pixel(x, y) >> 24:
+                own.setPixel(x, y, 0xFFFF00FF)
+    own.save(sheet, 'PNG')
+    mine = window.looks.standing(0, 0)
+    t.check('a sheet with colours of its own shows in those',
+            mine and pixels(mine) == pixels(window.looks.standing(0, 1))
+            and any(f.pixel(x, y) == 0xFFFF00FF for f, _ in mine.frames
+                    for x in range(f.width()) for y in range(f.height())))
+    with open(sheet, 'wb') as f:
+        f.write(was)
+    t.check('put back, it is as before',
+            pixels(window.looks.standing(0, 0)) == pixels(before)
+            and pixels(window.looks.standing(0, 1)) == pixels(enemy))
+
+
 def new_sprites(qt, window, ws, errors):
     """A sprite set added as a copy: replaced, built, packed, removed."""
     window.load(ws.path)
@@ -1155,6 +1199,11 @@ def new_sprites(qt, window, ws, errors):
             and window.list.count() == 1 and not page.modified(made)
             and ws.mod['campaign']['sprites'][0]['donor'] == 0,
             (errors, window.current))
+    names = os.listdir(ws.at(made))
+    t.check('its single pictures are cut out of the sheet',
+            'frames.tsv' in names and 'sheet.png' not in names
+            and len(page.files[made]) > 10
+            and window.looks.standing(112, 0) is not None, len(names))
     rel = page.files[made][0]
     picture = QImage(ws.at(rel))
     picture.setPixel(0, 0, (picture.pixelIndex(0, 0) + 1) % 16)
@@ -1818,8 +1867,8 @@ PARTS = {
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
                 world_map),
     'quests': (quests, scene_page, battle_lists),
-    'maps': (shipped_page, maps_page, tiles_page, media_page, new_sprites,
-             job_pictures),
+    'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
+             new_sprites, job_pictures),
 }
 
 

@@ -18,6 +18,9 @@ font/, stats/, battles/, units/), so an edit to one of those files shows.
     portraits.json                  where a portrait sits; portrait palettes
     skies.tsv, paths.tsv, sines.tsv
     palettes.tsv, tiles/*.png       the dialogue box and the mission banner
+
+The pixels of a unit's picture are cut out of sprites/NNN/sheet.png, where
+sprite.json and frames.tsv say a frame shows it.
 """
 import json
 import os
@@ -30,6 +33,7 @@ from ffta import playdata
 from ffta.core.rompath import take_rom
 from ffta.field import mapdata
 from ffta.gfx import screens_assets, screens_export, sprites
+from ffta.gfx import sheets as sheetfile
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.scene import cutscenes as cs
@@ -478,15 +482,64 @@ class AssetData:
             return out
         return self._once(('listed', number), make)
 
+    @property
+    def sheets(self):
+        """Where a view looks for edited sheets: these sprite sets."""
+        return os.path.join(self.folder, 'sprites')
+
+    def _sheet(self, number):
+        """(anchor, cell size, rows of sheet.png, {picture name: (cell or
+        None, dx, dy, flip_x, flip_y) of a frame that shows it})."""
+        def make():
+            path = self._at('sprites', '%03d' % number, sheetfile.SHEET)
+            with open(self._at('sprites', '%03d' % number,
+                               sheetfile.META)) as f:
+                meta = json.load(f)
+            rows, _ = sheetfile.read(path, meta)
+            width, height = meta['cell']
+            listed = AssetData._listed(self, number)
+            told = {r['action']: r['frames'] for r in meta['rows']}
+            found = {}
+            for action, frames in listed.items():
+                shown = [f for f in frames if f[0] != sprites.EVENT]
+                if action not in told:
+                    if any(f[6] for f in shown):
+                        raise ValueError(
+                            '%s lacks action %d: it was extracted by an older '
+                            'version' % (path, action))
+                    continue
+                for f, cell in zip(shown, told[action]):
+                    if f[6] and not found.get(f[6][0], (None,))[0]:
+                        found[f[6][0]] = (cell['cell'], *f[2:6])
+            return meta['anchor'], (width, height), rows, found
+        return self._once(('sheet', number), make)
+
     def pieces(self, number, picture):
-        name, left, top = picture
+        """As romdata.RomData.pieces, cut out of the set's sheet: a cell
+        shows its picture with the frame's flips and offset."""
+        name = picture[0]
 
         def make():
-            rows, _ = read_indexed(self._at('sprites', '%03d' % number, name))
-            objects = self._read_json('sprites.json')[name]
-            return [(x, y, w, h, [bytes(line[x - left:x - left + w]) for line
-                                  in rows[y - top:y - top + h]])
-                    for x, y, w, h, *_ in objects]
+            (ax, ay), (width, height), rows, found = self._sheet(number)
+            cell, dx, dy, flip_x, flip_y = found[name]
+            out = []
+            for x, y, w, h, *_ in self._read_json('sprites.json')[name]:
+                piece = [bytearray(w) for _ in range(h)]
+                if cell:            # None: nothing of it shows
+                    column, row = cell
+                    left = (-x - w if flip_x else x) + dx + ax
+                    top = (-y - h if flip_y else y) + dy + ay
+                    first, last = max(left, 0), min(left + w, width)
+                    for n in range(max(top, 0), min(top + h, height)):
+                        at = column * width
+                        piece[n - top][first - left:last - left] = \
+                            rows[row * height + n][at + first:at + last]
+                    if flip_x:
+                        piece = [line[::-1] for line in piece]
+                    if flip_y:
+                        piece.reverse()
+                out.append((x, y, w, h, [bytes(line) for line in piece]))
+            return out
         return self._once(('pieces', number, name), make)
 
     def sprite_palette(self, own, index):

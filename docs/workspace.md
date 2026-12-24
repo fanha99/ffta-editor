@@ -36,19 +36,19 @@ are replaced by the new export.
 | `scene/` | `numbers.tsv`: the scene player's numbers; only `rom` rows are built. `effects/`: the [data of battle effects](design/scene-player.md#effect-files) | [design](design/scene-player.md#numbers) |
 | `spells/` | `palettes.tsv`, `tiles/*.png`, `numbers.tsv`, `player.tsv` (the player's only) | [battle engine](formats/battle-engine.md) |
 | `dialogue.txt`, `scripts.txt` | text lines, script blocks | [text](formats/text.md), [scripts](formats/scripts.md) |
-| `portraits/`, `screens/` | indexed PNGs | [graphics](formats/graphics.md) |
-| `sprites/NNN/sheet.png` | the whole set as one picture; keep its size and colour numbers | [tools](tools.md#sprite-sheets) |
+| `portraits/`, `screens/` | indexed PNGs; `screens/banks/<name>/sheet.png` is a screen picture put together: edit it rather than loose tiles | [graphics](formats/graphics.md) |
+| `sprites/NNN/sheet.png` | the whole set as one picture; keep its size; other colours make [a palette of its own](formats/graphics.md#own-palettes) | [tools](tools.md#sprite-sheets) |
 | `tilesets/tNN.png` | pictures added as tile sets; only the maps made from them are built | [writing](formats/writing.md#an-empty-map-from-a-tile-set) |
 | `maps/NNN/` | replaces shipped map NNN | [maps](formats/maps.md) |
 | `maps/newX/` | added as map 163, 164... in name order; copy a map folder | [writing](formats/writing.md) |
-| `sprites/NNN/` | the PNGs of set NNN (`frames.tsv` only for a `"sprites"` entry with `"build"`); a folder named by a `"sprites"` entry is a new set, not an edit of NNN | [graphics](formats/graphics.md#writing-unit-sprites) |
+| `sprites/NNN/` | a shipped set is edited in `sheet.png`; a single picture put here under its `spritewrite export` name is written too. A folder named by a `"sprites"` entry is a new set, not an edit of NNN | [graphics](formats/graphics.md#writing-unit-sprites) |
 | `audio/` | samples (WAV), voices, key tables, song table and tracks | [audio](formats/audio.md#editable-files) |
 | `music/NN.mid` | song slot NN; an imported song loops from its start | [audio](formats/audio.md) |
 | `new_battles.json` | new missions | [tools](tools.md#adding-a-battle-mission) |
 | `.ffta/`, `build/` | the program's own | |
 
 For reference only: `spells/animations.tsv`, `screens/preview/`,
-`screens/index.json`, `screens/banks/`, `icons/`, `font/`, `engine/`,
+`screens/index.json`, `screens/**/*.json`, `icons/`, `font/`, `engine/`,
 `sprites/NNN/sprite.json` and the `picture.png`, `ground.png`, `props.png` of a
 map.
 

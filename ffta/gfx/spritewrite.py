@@ -125,6 +125,12 @@ def _export_sheet(rom, number, found, folder):
         f.write('\n'.join(lines) + '\n')
 
 
+def export_frames(rom, number, folder):
+    """export() without the pictures: an export folder has them in sheet.png."""
+    os.makedirs(folder, exist_ok=True)
+    _export_sheet(rom, number, pictures(rom, number), folder)
+
+
 def _edits(rom, found, folder):
     """({(address, high nibble): colour}, pictures changed) for `folder`."""
     edits, changed = {}, 0

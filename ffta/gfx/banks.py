@@ -3,10 +3,15 @@
 
     python -m ffta.gfx.banks OUTDIR
 
+A bank is one of three things the ROM holds: a piece bank ("bank"), bare
+piece lists the code names one by one ("lists") or background tilemaps of a
+size the code knows ("maps").
+
 sheet.png holds the pictures of the bank that show something, in order, eight
 to a row, in cells of one size with the bank's anchor at the same place;
 bank.json the anchor, the cell size and, for every picture, its cell ([column,
-row], null if it shows nothing) and its pieces.  Which tiles and colours go
+row], null if it shows nothing) and its pieces.  An edited sheet.png goes back
+into the tiles by ffta/gfx/bankimport.py (part of screens_import).  Which tiles and colours go
 with a bank is in banks_*.json beside this file.
 """
 import glob
@@ -21,8 +26,8 @@ from ffta.gfx import screens_export as X
 from ffta.gfx.screens_gba import tile, write_indexed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OBJ_VRAM = 0x06010000
-ACROSS = 8
+OBJ_VRAM = 0x06010000          # or the entry's "vram_base"
+ACROSS = 8                      # or the entry's "across"
 # (cells wide, cells high) by OAM shape and size
 OBJ_CELLS = (((1, 1), (2, 2), (4, 4), (8, 8)), ((2, 1), (4, 1), (4, 2), (8, 4)),
              ((1, 2), (1, 4), (2, 4), (4, 8)))
@@ -37,13 +42,34 @@ def known():
     return out
 
 
-def pictures(rom, address):
+def lists(rom, entry):
+    """ROM offset of every piece list of an entry."""
+    if 'lists' in entry:
+        return [int(a, 16) - B for a in entry['lists']]
+    base = int(entry['bank'], 16) - B
+    return [base + struct.unpack_from('<I', rom, base + 4 * i)[0]
+            for i in range(struct.unpack_from('<I', rom, base)[0] // 4)]
+
+
+def cells_of(rom, m):
+    """A tilemap as pieces of one tile each.  "add" is what the code adds to
+    every entry (the tile the first one of the map stands for)."""
+    base = int(m['source'], 16) - B
+    out = []
+    for i in range(m['width'] * m['height']):
+        e = struct.unpack_from('<H', rom, base + 2 * i)[0] + m.get('add', 0)
+        out.append((e & 1023, i % m['width'] * 8, i // m['width'] * 8, 1, 1,
+                    e >> 10 & 1, e >> 11 & 1, e >> 12 & 15, 4))
+    return out
+
+
+def pictures(rom, entry):
     """[[(tile, x, y, wide, high, hflip, vflip, palette bank, bpp), ...]] for
     every picture of a bank, empty ones too: scripts name them by index."""
-    base = address - B
+    if 'maps' in entry:
+        return [cells_of(rom, m) for m in entry['maps']]
     out = []
-    for i in range(struct.unpack_from('<I', rom, base)[0] // 4):
-        at = base + struct.unpack_from('<I', rom, base + 4 * i)[0]
+    for at in lists(rom, entry):
         objects = []
         for k in range(struct.unpack_from('<H', rom, at)[0]):
             a0, a1, a2 = struct.unpack_from('<3H', rom, at + 2 + 6 * k)
@@ -59,15 +85,20 @@ def pictures(rom, address):
 
 
 def vram(store, entry):
-    """OBJ VRAM with the entry's tiles in it."""
+    """The VRAM block of the entry's tiles (OBJ, or a background's) with
+    them in it."""
     out = bytearray(0x8000)
     for t in entry['tiles']:
         size = t['length'] if t['codec'] == 'raw' else None
         data = store.get(int(t['source'], 16), t['codec'], size).data
         data = data[:t['length']]
-        at = int(t['vram'], 16) - OBJ_VRAM
+        at = int(t['vram'], 16) - vram_base(entry)
         out[at:at + len(data)] = data
     return out[:0x8000]
+
+
+def vram_base(entry):
+    return int(entry.get('vram_base', '0x%08X' % OBJ_VRAM), 16)
 
 
 def draw(data, objects, add):
@@ -91,27 +122,43 @@ def draw(data, objects, add):
     return out
 
 
+def layout(rom, data, entry):
+    """Where the pictures of a bank sit in sheet.png, or None if none shows
+    anything: found (the pieces), drawn, left, top, width, height, across and
+    cells ([column, row] or None for every picture).  `data` is vram()."""
+    found = pictures(rom, entry)
+    drawn = [draw(data, objects, entry.get('tile_add', 0))
+             for objects in found]
+    points = [p for pixels in drawn for p in pixels]
+    if not points:
+        return None
+    left, top = min(x for x, _ in points), min(y for _, y in points)
+    shown = [i for i, pixels in enumerate(drawn) if pixels]
+    across = min(entry.get('across', ACROSS), len(shown))
+    cells = [None] * len(drawn)
+    for n, i in enumerate(shown):
+        cells[i] = [n % across, n // across]
+    return dict(found=found, drawn=drawn, left=left, top=top,
+                width=max(x for x, _ in points) - left + 1,
+                height=max(y for _, y in points) - top + 1,
+                across=across, rows=(len(shown) + across - 1) // across,
+                shown=shown, cells=cells)
+
+
 def export_bank(rom, store, entry, folder):
     """Write one bank; the number of pictures with something in them."""
     data = vram(store, entry)
     colours = X.colours(rom, [(int(p['source'], 16), p['first'], p['count'])
                               for p in entry['palette']])
-    found = pictures(rom, int(entry['bank'], 16))
-    drawn = [draw(data, objects, entry.get('tile_add', 0))
-             for objects in found]
-    points = [p for pixels in drawn for p in pixels]
-    if not points:
+    made = layout(rom, data, entry)
+    if made is None:
         return 0
-    left, top = min(x for x, _ in points), min(y for _, y in points)
-    width = max(x for x, _ in points) - left + 1
-    height = max(y for _, y in points) - top + 1
-    shown = [i for i, pixels in enumerate(drawn) if pixels]
-    across = min(ACROSS, len(shown))
-    rows = (len(shown) + across - 1) // across
+    found, drawn, left, top, width, height, across, rows, shown, cells = (
+        made[k] for k in ('found', 'drawn', 'left', 'top', 'width', 'height',
+                          'across', 'rows', 'shown', 'cells'))
     sheet = [bytearray(across * width) for _ in range(rows * height)]
-    cells = [None] * len(drawn)
-    for n, i in enumerate(shown):
-        column, row = cells[i] = [n % across, n // across]
+    for i in shown:
+        column, row = cells[i]
         for (x, y), v in drawn[i].items():
             sheet[row * height + y - top][column * width + x - left] = v
     write_indexed(os.path.join(folder, 'sheet.png'), sheet, colours,

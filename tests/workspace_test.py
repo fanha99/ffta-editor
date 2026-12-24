@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 import testlib as t
+from ffta.gfx import spritewrite
 from ffta import workspace
 from ffta.battle.encounters import read_encounters
 from ffta.core.build import RomBuilder
@@ -117,9 +118,14 @@ os.remove(at('maps/005/clip0.tsv'))          # missing means unchanged
 shutil.copytree(at('maps/005'), at('maps/new1'))
 shutil.copy(at('maps/006/clip0.tsv'), at('maps/new1/clip0.tsv'))
 
-picture = next(n for n in sorted(os.listdir(at('sprites/000')))
-               if n.endswith('.png'))
-rows, pal = read_indexed(at('sprites/000/' + picture))
+t.check('a sprite set is exported as one sheet, no picture by itself',
+        sorted(os.listdir(at('sprites/000')))
+        == ['frames.tsv', 'sheet.png', 'sprite.json'])
+# a single picture put there is still written
+single = t.work('workspace', 'single', 'x')[:-2]
+spritewrite.export(rom, 0, single)
+picture = next(n for n in sorted(os.listdir(single)) if n.endswith('.png'))
+rows, pal = read_indexed(os.path.join(single, picture))
 rows = [list(r) for r in rows]
 rows[0][0] = (rows[0][0] + 1) % 16
 write_indexed(at('sprites/000/' + picture), rows, pal, transparent=[0])

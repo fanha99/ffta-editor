@@ -6,6 +6,9 @@ import os
 import shutil
 import struct
 
+from ffta.gfx import sheets
+from ffta.ui.spritesheet import Sheets
+
 SCREENS = ('title', 'menu', 'opening', 'ending', 'worldmap')
 # the empty sprite sets, in the order the game's tables take them
 FREE_SETS = (112, 117, 186) + tuple(range(248, 256))
@@ -50,13 +53,14 @@ class Media:
         self.name, self.workspace = section, workspace
         self.files, self.kinds = {}, {}     # entry -> its files, its kind
         self.donors = {}                    # added sprite set -> the copied
-        for folder in SCREENS:
-            self._each('screens/' + folder, '.png', 'screens_' + folder)
+        self._screens()
+        # a set the game has is edited as its sheet, one added as its PNGs
+        self.sheets = Sheets(workspace)
+        self.cuts = {}          # donor -> the folder of its unedited PNGs
         for n in self._names('sprites'):
-            files = ['sprites/%s/%s' % (n, f)
-                     for f in self._names('sprites/' + n) if f.endswith('.png')]
-            if files:
-                self._add('sprites/' + n, 'sprite', files)
+            if sheets.SHEET in self._names('sprites/' + n):
+                self._add('sprites/' + n, 'sprite',
+                          ['sprites/%s/%s' % (n, sheets.SHEET)])
         self._each('spells/tiles', '.png', 'spell')
         self._each('music', '.mid', 'song')
         self.columns = {f for files in self.files.values() for f in files}
@@ -75,7 +79,8 @@ class Media:
         entry = 'sprites/%03d' % number
         folder = self.workspace.at(entry)
         files = ['%s/%s' % (entry, f) for f in sorted(os.listdir(folder))
-                 if f.endswith('.png')] if os.path.isdir(folder) else []
+                 if f.endswith('.png') and f != sheets.SHEET] \
+            if os.path.isdir(folder) else []
         if files:
             self.donors[entry] = donor
             self._add(entry, 'sprite', files)
@@ -95,7 +100,8 @@ class Media:
         return next((n for n in FREE_SETS if n not in used), None)
 
     def add_set(self, source):
-        """A new set with the pictures of entry `source`; returns its entry."""
+        """A new set with the pictures of entry `source`, cut out of its
+        sheet if the game has it; returns its entry."""
         number = self.free()
         if number is None:
             raise ValueError('no room for another sprite set')
@@ -103,7 +109,10 @@ class Media:
         donor = self.donors.get(source, int(source.rsplit('/', 1)[1]))
         if os.path.exists(self.workspace.at(entry)):
             raise ValueError('%s is in the way' % entry)
-        shutil.copytree(self.workspace.at(source), self.workspace.at(entry))
+        if source in self.donors:
+            shutil.copytree(self.workspace.at(source), self.workspace.at(entry))
+        else:
+            self.sheets.write(donor, self.workspace.at(entry))
         self.workspace.mod.setdefault('campaign', {}).setdefault(
             'sprites', []).append(
                 {'set': number, 'donor': donor, 'dir': entry})
@@ -154,6 +163,38 @@ class Media:
         if kind in SECTIONS[self.name]:
             self.files[entry], self.kinds[entry] = files, kind
 
+    def _screens(self):
+        """The screens' files, the bank sheets first (ffta/gfx/banks), then
+        the rest; a tile sheet they cover only if it was edited."""
+        for folder in SCREENS:
+            kind = 'screens_' + folder
+            for name in self._names('screens/banks/' + folder):
+                rel = 'screens/banks/%s/%s/sheet.png' % (folder, name)
+                if os.path.isfile(os.path.join(self.workspace.original, rel)):
+                    self._add(rel, kind, [rel])
+        try:
+            with open(os.path.join(self.workspace.original,
+                                   'screens/banks/coverage.json')) as f:
+                covered = {'screens/%s.png' % n
+                           for n in json.load(f)['covered']}
+        except FileNotFoundError:
+            covered = set()
+        for folder in SCREENS:
+            for name in self._names('screens/' + folder):
+                rel = 'screens/%s/%s' % (folder, name)
+                if name.endswith('.png') and (
+                        rel not in covered or self.digest_differs(rel)):
+                    self._add(rel, 'screens_' + folder, [rel])
+
+    def digest_differs(self, rel):
+        """Whether the workspace's `rel` is there and not as extracted."""
+        try:
+            with open(self.workspace.at(rel), 'rb') as f, \
+                    open(os.path.join(self.workspace.original, rel), 'rb') as g:
+                return f.read() != g.read()
+        except OSError:
+            return False
+
     def _each(self, folder, suffix, kind):
         for name in self._names(folder):
             if name.endswith(suffix):
@@ -166,8 +207,17 @@ class Media:
     def original_path(self, rel):
         entry, _, name = rel.rpartition('/')
         if entry in self.donors:        # an added set starts as its donor
-            rel = 'sprites/%03d/%s' % (self.donors[entry], name)
+            return os.path.join(self._cut(self.donors[entry]), name)
         return os.path.join(self.workspace.original, rel)
+
+    def _cut(self, donor):
+        """A folder of the donor's pictures as they were extracted, which an
+        added set is compared with and restored from."""
+        if donor not in self.cuts:
+            folder = self.workspace.at('.ffta/cut/%03d' % donor)
+            self.sheets.write(donor, folder, original=True)
+            self.cuts[donor] = folder
+        return self.cuts[donor]
 
     def digest(self, path):
         """Of the file at `path`, '' when there is none."""

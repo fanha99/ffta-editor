@@ -14,6 +14,8 @@ from ffta.gfx import portraits, spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.ui.art import zoomed
 from ffta.ui.data import engine, reference
+from ffta.ui.spritesheet import Sheets
+from ffta.ui.spritesheet import Sheets
 
 MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
 SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
@@ -67,6 +69,7 @@ def _colours(words):
 class Looks:
     def __init__(self, workspace):
         self.ws = workspace
+        self.sheets = Sheets(workspace)
         self.jobs = [{c: int(v) for c, v in r.items()}
                      for r in reference(workspace, 'job_looks')]
         with open(os.path.join(workspace.original, 'engine', 'portraits.json'),
@@ -100,40 +103,22 @@ class Looks:
     def standing(self, number, palette, own=0, facing=0):
         """Sprite set `number` standing and facing `facing` (0..3), from the
         workspace, in palette `palette`, or in own palette `own` (1-based) if
-        not 0.  As the game does: action 0, 1, 1, 0 for facing 0..3 (front,
-        back, back, front), mirrored for 2 and 3."""
-        folder = 'sprites/%03d/' % number
-        sheet = self.ws.find(folder + spritewrite.SHEET)
-        if not os.path.isfile(sheet):
-            return None
-        with open(sheet, encoding='utf-8-sig', newline='') as f:
-            rows = list(csv.DictReader(f, delimiter='\t'))
+        not 0; a sheet with colours of its own is shown in those.  As the game
+        does: action 0, 1, 1, 0 for facing 0..3 (front, back, back, front),
+        mirrored for 2 and 3.  None where there is no picture to show."""
         action = (0, 1, 1, 0)[facing & 3]
-        pose = [r for r in rows if r.get('action') == str(action)]
-        if not any(r.get('picture', '-') != '-' for r in pose):
-            # a set without that action stands still as its first picture
-            pose = [r for r in rows if r.get('picture', '-') != '-'][:1]
         colours = self.palettes.get(('own', own - 1) if own
                                     else ('shared', palette))
-        if colours is None:             # no unit of the game has it
+        added = self.ws.mod.get('campaign', {}).get('sprites', [])
+        try:
+            if any(int(r['set']) == number for r in added):
+                parts = self._single(number, action, colours)
+            elif self.sheets.has(number):
+                parts = self._of_sheet(number, action, colours)
+            else:
+                return None
+        except (OSError, ValueError, KeyError):     # an edit nothing can show
             return None
-
-        read, shown, parts = {}, None, []
-        for r in pose:
-            name = r.get('picture', '-')
-            if name != '-':
-                path = self.ws.find(folder + name)
-                if not os.path.isfile(path):
-                    return None
-                if name not in read:
-                    read[name] = image(read_indexed(path)[0], colours)
-                shown = read[name], _int(r, 'x'), _int(r, 'y')
-            if shown:               # a row with no picture only moves it
-                picture, x, y = shown
-                if _int(r, 'flip_x'):
-                    picture = picture.mirrored(True, False)
-                parts.append((picture, x + _int(r, 'dx'), y + _int(r, 'dy'),
-                              _int(r, 'duration')))
         if not parts:
             return None
         left = min(x for _, x, _, _ in parts)
@@ -151,6 +136,64 @@ class Looks:
                 whole = whole.mirrored(True, False)
             frames.append((whole, ticks))
         return Standing(frames)
+
+    def _of_sheet(self, number, action, colours):
+        """[(picture, x, y, screen frames)] of a shipped set's pose."""
+        meta = self.sheets.meta(number)
+        rows, own_colours = self.sheets.read(number)
+        colours = own_colours or colours
+        if colours is None:             # no unit of the game has it
+            return []
+        pose = next(([(r['action'], k, f) for k, f in enumerate(r['frames'])]
+                     for r in meta['rows'] if r['action'] == action), [])
+        if not any(f['cell'] for _, _, f in pose):
+            # a set without that action stands still as its first picture
+            pose = next(([(r['action'], k, f)]
+                         for r in meta['rows']
+                         for k, f in enumerate(r['frames']) if f['cell']), [])
+        was = self.sheets.read(number, True)[0]
+        places = self.sheets.places(number)
+        boxes = [f['cell'] and self.sheets.box(f['picture'] + '.png',
+                                               places[of, k])
+                 for of, k, f in pose]
+        box = next((b for b in boxes if b), None)
+        parts = []
+        for (of, k, frame), own_box in zip(pose, boxes):
+            box = own_box or box    # a blank frame takes a neighbour's size
+            if box:
+                name = frame['cell'] and frame['picture'] + '.png'
+                picture = image(self.sheets.shown(
+                    number, rows, was, name, frame['cell'], box,
+                    places[of, k]), colours)
+                parts.append((picture, box[0], box[1], frame['duration']))
+        return parts
+
+    def _single(self, number, action, colours):
+        """As _of_sheet, of an added set: its frames.tsv and single PNGs."""
+        folder = 'sprites/%03d/' % number
+        with open(self.ws.find(folder + spritewrite.SHEET),
+                  encoding='utf-8-sig', newline='') as f:
+            rows = list(csv.DictReader(f, delimiter='\t'))
+        pose = [r for r in rows if r.get('action') == str(action)]
+        if not any(r.get('picture', '-') != '-' for r in pose):
+            pose = [r for r in rows if r.get('picture', '-') != '-'][:1]
+        if colours is None:
+            return []
+        read, shown, parts = {}, None, []
+        for r in pose:
+            name = r.get('picture', '-')
+            if name != '-':
+                if name not in read:
+                    path = self.ws.find(folder + name)
+                    read[name] = image(read_indexed(path)[0], colours)
+                shown = read[name], _int(r, 'x'), _int(r, 'y')
+            if shown:               # a row with no picture only moves it
+                picture, x, y = shown
+                if _int(r, 'flip_x'):
+                    picture = picture.mirrored(True, False)
+                parts.append((picture, x + _int(r, 'dx'), y + _int(r, 'dy'),
+                              _int(r, 'duration')))
+        return parts
 
     def menu(self, number, palette):
         """The small picture of the menus; None for a set that has none."""

@@ -212,10 +212,13 @@ class View:
 
     def _colours(self, palette):
         """The 16 colours of a sprite palette as ARGB, the first clear."""
-        return [0] + [0xFF000000 | (v & 31) * 255 // 31 << 16
-                      | (v >> 5 & 31) * 255 // 31 << 8
-                      | (v >> 10 & 31) * 255 // 31
-                      for v in self.data.sprite_palette(*palette)[1:]]
+        return [0] + self._argb(self.data.sprite_palette(*palette)[1:])
+
+    @staticmethod
+    def _argb(colours):
+        return [0xFF000000 | (v & 31) * 255 // 31 << 16
+                | (v >> 5 & 31) * 255 // 31 << 8
+                | (v >> 10 & 31) * 255 // 31 for v in colours]
 
     def _frames(self, number, palette, action, facing, records=None):
         if records is None:
@@ -224,28 +227,24 @@ class View:
                 return []
             records = actions[action]
         sheet = self.sheet(number)
-        if sheet:
-            found = self._from_sheet(sheet, palette, action, facing)
-            if found is not None:
-                return found
+        cells = sheet and self._cells(sheet, palette, action)
         colours = self._colours(palette)
-        frames = []
+        frames, shown = [], 0
         for command, duration, dx, dy, flip_x, flip_y, picture \
                 in records:
-            if command == sprites.BLANK or (command != sprites.EVENT
-                                             and picture is None):
-                frames.append((duration, []))
-                continue
             if command == sprites.EVENT:
                 if frames:              # the picture before stays
                     frames[-1] = (frames[-1][0] + duration, frames[-1][1])
                 continue
-            mirror = flip_x != bool(facing & 2)
+            cell = cells[0][shown] if cells and shown < len(cells[0]) \
+                else None
+            shown += 1
+            if command == sprites.BLANK or picture is None \
+                    or cells and cell is None:
+                frames.append((duration, []))
+                continue
             out = []
             for x, y, w, h, rows in self.data.pieces(number, picture):
-                pixels = array('I', (colours[v] for row in rows for v in row))
-                image = QImage(pixels.tobytes(), w, h,
-                               QImage.Format_ARGB32).copy()
                 # a frame's flips turn each object about the unit's place,
                 # its offset is added after; facing 2 and 3 mirror the whole
                 if flip_x:
@@ -253,10 +252,19 @@ class View:
                 if flip_y:
                     y = -y - h
                 x, y = x + dx, y + dy
+                if cell is None:
+                    pixels = array('I', (colours[v] for row in rows
+                                         for v in row))
+                    image = QImage(pixels.tobytes(), w, h,
+                                   QImage.Format_ARGB32).copy()
+                    if flip_x or flip_y:
+                        image = image.mirrored(flip_x, flip_y)
+                else:           # the cell has the flips and the offset
+                    ax, ay = cells[1]
+                    image = cell.copy(x + ax, y + ay, w, h)
                 if facing & 2:
                     x = -x - w
-                if flip_x or facing & 2 or flip_y:
-                    image = image.mirrored(mirror, flip_y)
+                    image = image.mirrored(True, False)
                 out.append((image, x, y))
             frames.append((duration, out))
         return frames
@@ -271,22 +279,21 @@ class View:
                 self.problems.append(str(e))
         return self.edited.get(number)
 
-    def _from_sheet(self, sheet, palette, action, facing):
-        """[(duration, pieces)] as `_frames` gives, a cell a piece.  The
-        colours are the game's: an import keeps the numbers only."""
-        meta, rows, _ = sheet
+    def _cells(self, sheet, palette, action):
+        """([QImage or None of each frame of an action in an edited sheet],
+        anchor); None when the sheet has no such action.  The colours are the
+        game's, unless the sheet has its own."""
+        meta, rows, own = sheet
         row = next((r for r in meta['rows'] if r['action'] == action), None)
         if row is None:
             return None
-        table = self._colours(palette)
+        table = self._colours(palette) if own is None \
+            else [0] + self._argb(own)
         table += [0] * (256 - len(table))
         width, height = meta['cell']
-        x, y = -meta['anchor'][0], -meta['anchor'][1]
-        if facing & 2:
-            x = -x - width
-        frames = []
+        cells = []
         for frame in row['frames']:
-            pieces = []
+            image = None
             if frame['cell']:
                 column, line = frame['cell']
                 pixels = array('I', (
@@ -294,11 +301,8 @@ class View:
                     for v in r[column * width:(column + 1) * width]))
                 image = QImage(pixels.tobytes(), width, height,
                                QImage.Format_ARGB32).copy()
-                if facing & 2:
-                    image = image.mirrored(True, False)
-                pieces.append((image, x, y))
-            frames.append((frame['duration'], pieces))
-        return frames
+            cells.append(image)
+        return cells, meta['anchor']
 
     def shadow(self, palette, rows):
         if (palette, rows) not in self.shadows:

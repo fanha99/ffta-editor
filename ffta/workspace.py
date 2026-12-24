@@ -52,7 +52,7 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
 # the format of .ffta/original: raised when the export writes new files
-EXPORT = '26'
+EXPORT = '28'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
@@ -256,7 +256,19 @@ class Workspace:
                 and parts[1].startswith('new')
                 or any(d and rel.startswith(d.rstrip('/') + '/') for d in own)
                 or len(parts) == 2 and parts[0] == 'music'
-                and parts[1].endswith('.mid') and parts[1][:-4].isdigit())
+                and parts[1].endswith('.mid') and parts[1][:-4].isdigit()
+                or len(parts) == 3 and parts[0] == 'sprites'
+                and parts[2] in self._pictures(parts[1]))
+
+    def _pictures(self, number):
+        """The file names a shipped set's single pictures have.  An export has
+        none (they are in sheet.png), one put there is still written."""
+        path = os.path.join(self.original, 'sprites', number, 'sprite.json')
+        if not os.path.isfile(path):
+            return ()
+        with open(path, encoding='utf-8') as f:
+            return {cell['picture'] + '.png' for row in json.load(f)['rows']
+                    for cell in row['frames'] if cell['cell']}
 
     def project(self, temp):
         """The campaign description of what was edited.  A map folder with a
@@ -333,6 +345,7 @@ class Workspace:
                 needs = {'music': ('music_voices',),
                          'new_battles': ('maps', 'scenes'),
                          'sprites': ('stats',), 'sprite_edits': ('stats',),
+                         'sheets': ('stats',),
                          'portraits': ('stats',)}
                 for key, value in project.items():
                     if key == 'music_voices':
@@ -481,6 +494,8 @@ def write_build(ws):
 
 
 def warn(ws, b, status):
+    for line in getattr(b, 'notes', ()):
+        print('note: ' + line)
     for kind in ('unknown', 'readonly'):
         for name in status[kind]:
             print('warning: %s is ignored (%s)' % (name, kind))

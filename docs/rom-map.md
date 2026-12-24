@@ -78,7 +78,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Sprite đơn vị | `0x08852E7C` | bản ghi khung ở 0x088540FC, tile ở 0x0869B89C |
 | Chân dung | `0x08417F88` | tile ở 0x083E105C |
 | Hai bảng chưa rõ tile | `0x0894EB4C, 0x0894EB58` | không có con trỏ nào tới |
-| Tilemap chưa lần | `0x0894F7DC–0x0894FFC4` |  |
+| Tilemap menu (nhãn, khung, nút) | `0x0894F7DC–0x08950000` | 9 tilemap, `ffta/gfx/banks_screens.json` |
 
 ## Bảng địa chỉ
 

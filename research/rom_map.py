@@ -116,6 +116,13 @@ def piece_banks(rom):
                 screens_export.Store(rom).get(at, t['codec'])
                 r = screens_export.Store(rom).get(at, t['codec'])
                 add(at, at + r.packed)
+        for m in e.get('maps', ()):
+            at = int(m['source'], 16)
+            add(at, at + 2 * m['width'] * m['height'])
+        for at in [int(a, 16) for a in e.get('lists', ())]:
+            add(at, at + 2 + 6 * struct.unpack_from('<H', rom, at - B)[0])
+        if 'bank' not in e:
+            continue
         bank = int(e['bank'], 16)
         n = struct.unpack_from('<I', rom, bank - B)[0] // 4
         offs = struct.unpack_from('<%dI' % n, rom, bank - B)

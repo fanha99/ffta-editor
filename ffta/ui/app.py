@@ -1433,11 +1433,9 @@ class Window(QMainWindow):
         return None
 
     def sprite_picture(self, value):
-        folder = self.ws.at('sprites/%03d' % value)
-        if not os.path.isdir(folder):
-            return QPixmap()
-        names = sorted(n for n in os.listdir(folder) if n.endswith('.png'))
-        return QPixmap(os.path.join(folder, names[0])) if names else QPixmap()
+        """Set `value` standing, in the first shared palette."""
+        standing = self.looks.standing(value, 0)
+        return QPixmap.fromImage(standing) if standing else QPixmap()
 
     def editor(self, table, i, field, plain):
         value = table.get(i, field)

@@ -155,9 +155,8 @@ def refusal_checks(rom, base, temp):
     found = Set(source)
     at = min(found.cells)
     found.put(*at, min(found.pixels(*at)), 16)
-    t.check('colour 16 is refused', *refused(
-        rom, [found.save(os.path.join(temp, 'colour'))],
-        'row %d, column %d' % at[::-1], '0..15'))
+    t.check('a colour the palette lacks is refused', *refused(
+        rom, [found.save(os.path.join(temp, 'colour'))], 'palette lacks'))
 
     found = Set(source)
     found.rows = [row + [0] for row in found.rows]
