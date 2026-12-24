@@ -3,9 +3,9 @@ Thunder and Blizzard (0x080E7F4C, 0x080E8384, 0x080E87C0) with another start.
 
 The attacker first strikes its pose (0x080DDF68); a few frames after the
 pose's event the spell's child is started on the target, as for the spell of
-the first strength.  The attacker is not drawn.
+the first strength.  The units are units.py's.
 """
-from ffta.gfx.spell import SWING, Burst, Frame
+from ffta.gfx.spell import ATTACKER, SWING, Burst, Frame
 from ffta.gfx.spells.blizzard import Blizzard
 from ffta.gfx.spells.fire import Fire
 from ffta.gfx.spells.numbers import Num, Own
@@ -43,6 +43,10 @@ class Shot:
             f.sounds = [SWING()] if t == ready + 1 else []
             before.append(f)
         rest = super().frames()
+        self.hits = {lead + at: (script, delay, lead + began)
+                     for at, (script, delay, began) in self.hits.items()}
+        self.struck(self.SETUP, self.SETUP, (ATTACKER[0](), ATTACKER[1]()),
+                    Burst.holds(self, self.POSES), True)
         rest[0].bg_palette = list(self.under)
         return before + rest
 

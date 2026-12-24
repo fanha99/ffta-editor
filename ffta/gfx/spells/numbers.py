@@ -152,7 +152,9 @@ def _players():
                 continue
             for attribute, value in vars(cls).items():
                 for num in _flat(value):
-                    for a in played.get((module.__name__.split('.')[-1], name), ['scene']):
+                    short = module.__name__.split('.')[-1]
+                    for a in played.get((short, name), [
+                            'units' if short == 'units' else 'scene']):
                         out.append((num, a, num.what or attribute.lower()))
     return out
 

@@ -86,6 +86,9 @@ class Casting(Spell):
         control, alpha = self.blend_values(BLEND)
         alpha = alpha[:-1]      # the glow's tiles are cleared as it ends
         sounds, out = self.sounds(), []
+        unit = self.caster[0], self.POSE + self.caster[1]
+        events, _ = self.pose({}, unit)
+        self.struck(0, 0, unit, {min(events, key=events.get): self.HOLD})
         end = max(max(objects) + 2, begin + len(alpha) + 1, self.ready + self.HOLD)
         for t in range(end):
             f = Frame()

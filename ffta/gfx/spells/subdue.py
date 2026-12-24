@@ -2,8 +2,8 @@
 0x080F4614.
 
 Two particle objects on the target and a song; Hunting adds a third with its
-own song.  Drop Weapon loads two other object colour rows.  The attacker's
-movement and the target's reaction are not drawn.
+own song.  Drop Weapon loads two other object colour rows.  The attacker's pose
+before the effect and its movement are not drawn.
 """
 from ffta.gfx.spell import Sparks, _at
 from ffta.gfx.spells.numbers import Num
@@ -21,9 +21,14 @@ class Subdue(Sparks):
     PARTICLES, SOUND = OBJECTS, SOUND
     COUNT = Num(0x080F4788, what='particles count')
 
+    # 0x080DCFE4's scripts, 20 bytes each, and the frames before it
+    SCRIPTS = {181: 0x0839B13C, 87: 0x0839B150, 92: 0x0839B164}
+    DELAY = Num(0x080F47CA, what='frames before the reaction', least=0)
+
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         self.animation = 87 if animation is None else animation
         super().__init__(rom, animation, x, y, palette)
+        self.REACTION = self.SCRIPTS[self.animation], self.DELAY
 
     def load(self):
         super().load()

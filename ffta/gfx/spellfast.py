@@ -74,6 +74,12 @@ class Painter:
                 dots, np.int32).reshape(-1, 3).T
         return found
 
+    def _units(self, flat, pictures):
+        for picture in pictures:
+            for (x, y), colour in picture.items():
+                if 0 <= x < 240 and 0 <= y < 160:
+                    flat[y * 240 + x] = colour
+
     def draw(self, frame):
         base = self.spell.bg_base
         if any(base[1:96]):
@@ -86,7 +92,16 @@ class Painter:
         flat = screen.reshape(-1)
         mask = np.zeros(160 * 240, bool)
         obj = np.array(frame.obj_palette, np.int32)
-        for a0, a1, a2 in reversed(frame.objects):
+        order = list(reversed(frame.objects))
+        split = -1
+        if frame.units:             # as compose: over those of priority 3
+            order.sort(key=lambda o: o[2] >> 10 & 3 != 3)
+            split = sum(o[2] >> 10 & 3 == 3 for o in order)
+        for i, (a0, a1, a2) in enumerate(order + [(None, 0, 0)]):
+            if i == split:
+                self._units(flat, frame.units)
+            if a0 is None:
+                break
             x0, y0 = a1 & 0x1FF, a0 & 0xFF
             x0, y0 = x0 - 512 * (x0 >= 256), y0 - 256 * (y0 >= 160)
             x, y, p = self._object(a0, a1, a2 & 0x3FF, frame.matrix)

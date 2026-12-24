@@ -14,7 +14,7 @@ import sys
 from contextlib import contextmanager
 
 from ffta.gfx.spells import (PLAYABLE, assets, before, casting, effect,
-                             playfiles as spellfiles, scene)
+                             playfiles as spellfiles, scene, units)
 from ffta.scene import castfx
 from ffta.scene import changefx
 from ffta.scene import clipfx
@@ -79,11 +79,11 @@ def _spells(rom):
     """Every playable animation, and what the colour and tile writer reads."""
     for animation in PLAYABLE:
         played = effect(rom, animation)
-        played.frames()
+        units.add(played, played.frames())
         played.sounds()
         cast = before(rom, animation)
         if cast:
-            cast.frames()
+            units.add(cast, cast.frames())
             cast.sounds()
     for kind in casting.KINDS:
         played = casting.Casting(rom, kind)

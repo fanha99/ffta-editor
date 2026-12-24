@@ -14,6 +14,7 @@ class Thunder(Strike):
     MODELS, BASES = 0x08397F3C, 0x08397F48
     SCRIPTS2, DELAYS2 = 0x08397F50, 0x08397F5C
     BLENDS, SOUNDS = 0x08397F60, 0x08397FB0
+    REACTION = 0x08397F78, 0x08397F8C
 
     def _particles(self):
         entries = self._word(PARTICLES)
