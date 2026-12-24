@@ -282,6 +282,21 @@ Poses and paths:
   the palette is the game's on every frame; the script starts 3 frames after
   the instruction (measured); the filled cells show as above; after `clip 6`
   the map's colours have no row 9, so they stay black.
+- `clip` 10 and 11 (`0x0811BB08`, effects 372 and 373; events 26, 197 and 41,
+  198; not drawn): a round window on a picture in which the unit of the record
+  comes down, then stands on the map. Read in the code, not compared: loader
+  entries `0x083A6B64` / `0x083A6B94` (4 each; colour records `0x083A6B24`,
+  tile blocks `0x0893926C` and `0x08937970` / `0x08938624`, layout
+  `0x083A6B54` / `0x083A6B5C` with maps `0x088F65D4` / `0x088F6620`); the map
+  point of the window (s16 x, y at `0x08149F94` + 4 each: 336,288 and 240,224),
+  the unit's way in it (dx s16 at `0x08149F9C`: 0, -16; dy at `0x08149FA0`: 44,
+  44). Picture on BG2 (`0x080D72C8`), unit at (x, y + 12) (`0x080D49FC`), an
+  object of model `0x088F1B34` at tile `0x3F7` (`0x080D4B64`), blend
+  `0x0894DD98`, palette script `0x0894C850`, wave record `0x083A6BC4`
+  (`0x080D979C`), sound record `0x083A6BD4` (song 487). The window's radius
+  goes 0 to 94 over 40 frames; 60 frames after its start the unit goes to
+  (x + dx, y + dy + 12) over 80; the radius closes over 40; then BG2 goes off,
+  the unit is shown on the map (`0x080DBEB4`) and blend `0x083A6BC8` runs.
 - `clip` 14, 15 and 18: `0x0811C2E8` (effects 376, 377, 380), a unit flies to
   its place. The unit is the second byte of its `0x083A8194` record (28, 29,
   32). Its picture is copied to BG3 (`0x080DB00C`), which scrolls so that the
