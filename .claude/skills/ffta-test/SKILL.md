@@ -24,7 +24,7 @@ to 6 minutes: run it when the write path or the offsets changed.
 | ROM building, dialogue, scripts, encounters | `core`, `text`, `scripts`, `labels` (b), `banks` (b: text outside the archives), `generic` (b: battle lines), `slots` (b) |
 | game data sheets | `index`, `newjobs`, `newitems`, `newabilities` (b), `specials` (b), `clan` (b: recruits, clan levels, gifts), `story` (b), `battles` (b), `laws` (b), `ai`, `flags` (50, b), `smalls` |
 | missions, saves | `newbattle` (b), `campaign` (b), `quest` (b), `progress` (b), `roster` (b: the clan) |
-| world map | `worldmap` (b), `ui-records` (its window), `cards` (stock, reward cards; needs the mGBA core) |
+| world map | `worldmap` (b), `ui-records` (its window), `cards` (stock, reward cards; needs the mGBA core), `missions` (rewards into the clan's hands, the mission list, areas, card trade; needs the mGBA core) |
 | maps | `mapdata` (b), `tmx`, `picture` (b: from pictures, new sprite sets) |
 | edits seen in game | `builds` (b: sprite sheet, Tiled map, start tiles, AI rule, dispatch pay, scene steps, a learnt added ability) |
 | pictures | `pic` (80: the library), `sheets`, `bankimport`, `portraits` (b), `ownpal` (b), `icons` (b), `screens` (33, b), `view` (130: the viewer) |

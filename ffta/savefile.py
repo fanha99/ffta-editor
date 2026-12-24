@@ -49,9 +49,22 @@ SLOT_SIZE = {0: 0x2FC4, 1: 0x2FC4, 2: 0x3CA8}
 
 UNIT, UNIT_STRIDE, UNIT_COUNT = 0x80, 0x108, 24
 ITEMS, ITEM_SLOTS = 0x1940, 361
+EXTRA_ITEMS, EXTRA_SLOTS = 0x1EE4, 14       # items 362..375 (080CB210)
+ITEM_TOP = 99                               # of one item (080CA900)
+MISSION_ITEMS, MISSION_ITEM_SLOTS = 0x2B08, 64   # {u8 item, u8 held, u16}
+MARKERS, MARKER_COUNT, MARKER_REC = 0x2E34, 5, 6    # who stands on the map
+# name: (first bit, bits) of a marker record
+MARKER_FIELDS = {
+    'figure': (0, 3), 'set': (3, 1), 'looks': (4, 2), 'behaviour': (6, 4),
+    'goal': (10, 5), 'hidden': (15, 1), 'slot': (16, 5), 'announce': (21, 1),
+    'leaving': (22, 1), 'entry': (23, 8), 'mission': (32, 9), 'days': (41, 7),
+}
 ITEM_FIELDS = ['item1', 'item2', 'item3', 'item4', 'item5']
 MONEY = 0x1F64
 CARDS, CARD_COUNT = 0x1F3C, 20
+# the card keeper: the market's categories {up, down, next up, next down},
+# a byte each, and the stock, a byte a card
+MARKET, CARD_STOCK, STOCK_COUNT = 0x2E5E, 0x2E64, 20
 MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
 CLAN_LEVEL = 0x21B4
 SKILLS = ('combat', 'magic', 'smithing', 'craft', 'appraise', 'gather',
@@ -220,7 +233,7 @@ def info(sav, data=None):
             '%d%s x%d/%d' % (n, ' ' + name('items', n) if data else '',
                                 q, e)
             for n, q, e in bag if n))
-        cards = [get(d, CARDS + 2 * i, 2) for i in range(CARD_COUNT)]
+        cards = hand(d)
         print('  law cards: %s' % (' '.join(str(x) for x in cards if x) or '-'))
         print('  missions done: %s' % (' '.join(
             str(m) for m in range(1, 512)
@@ -240,6 +253,143 @@ def check(sav):
             c.error or 'checksum %08X' % c.crc))
         bad += bool(c.error)
     return 1 if bad else 0
+
+
+# ---------------------------------------------------------------- holdings
+# What the game puts into the clan's hands, as its own routines do it.  `d` is
+# a slot's data, or the game's memory from 0x02000000.  A mission item is
+# named by its code: item id - 375.
+
+def item_bank(ident):
+    """(offset, records) of the bank item `ident` is kept in (080CB210)."""
+    if ITEM_SLOTS < ident < ITEM_SLOTS + 1 + EXTRA_SLOTS:
+        return EXTRA_ITEMS, EXTRA_SLOTS
+    return ITEMS, ITEM_SLOTS
+
+
+def add_item(d, ident, quantity=1):
+    """`quantity` of item `ident` into the bag (080CA900): into its record,
+    else the first empty one, up to 99.  Returns 0, what was over 99 (lost),
+    or -1 when nothing was added."""
+    if not quantity or not ident:
+        return -1
+    at, count = item_bank(ident)
+    records = range(at, at + 4 * count, 4)
+    found = next((o for o in records if get(d, o, 2) == ident), None)
+    if found is None:
+        found = next((o for o in records if not get(d, o, 2)), None)
+    if found is None:
+        return -1
+    put(d, found, 2, ident)
+    total = d[found + 2] + quantity & 0xFF
+    d[found + 2] = min(total, ITEM_TOP)
+    return max(0, total - ITEM_TOP)
+
+
+def item_count(d, ident):
+    """How many of item `ident` the first bank holds (080388C8: the second
+    is not looked at)."""
+    return next((d[o + 2] for o in range(ITEMS, ITEMS + 4 * ITEM_SLOTS, 4)
+                 if get(d, o, 2) == ident), 0)
+
+
+def mission_items(d):
+    """[(code, 1 if held by a mission, that mission)] of the 64 records."""
+    return [(d[o], d[o + 1], get(d, o + 2, 2))
+            for o in range(MISSION_ITEMS,
+                           MISSION_ITEMS + 4 * MISSION_ITEM_SLOTS, 4)]
+
+
+def add_mission_item(d, code):
+    """Into the first record without an item (080384F0); only the item byte
+    is written.  False when all 64 are taken."""
+    for i, (held, _, _) in enumerate(mission_items(d)):
+        if not held:
+            d[MISSION_ITEMS + 4 * i] = code & 0xFF
+            return True
+    return False
+
+
+def swap_mission_item(d, code, index):
+    """`code` into record `index`, returning the item it had (08038524): the
+    record's hold by a mission stays."""
+    at = MISSION_ITEMS + 4 * index
+    old, d[at] = d[at], code & 0xFF
+    return old
+
+
+def reserve_mission_item(d, code, ident):
+    """Hold a free record of item `code` for mission `ident` (0805DD0C,
+    0805DF94).  Returns the code, 0 when there is none."""
+    for i, (held, _, mission_) in enumerate(mission_items(d)):
+        if held == code and held and not mission_:
+            d[MISSION_ITEMS + 4 * i + 1] |= 1
+            put(d, MISSION_ITEMS + 4 * i + 2, 2, ident)
+            return code
+    return 0
+
+
+def release_mission_items(d, ident, held, consumed=(0, 0)):
+    """Mission `ident` gives back the two codes it holds (080CF118).
+    `consumed` are the codes a win takes away: need_item1 and need_item2
+    where the mission's flags say so, else 0."""
+    taken = [False, False]
+    for code in held:
+        if not code:
+            continue
+        for i, (item, _, mission_) in enumerate(mission_items(d)):
+            if item != code or mission_ != ident:
+                continue
+            at = MISSION_ITEMS + 4 * i
+            d[at + 1:at + 4] = bytes(3)
+            for n in range(2):
+                if consumed[n] == d[at] and not taken[n]:
+                    d[at:at + 4] = bytes(4)
+                    taken[n] = True
+            break
+
+
+def hand(d):
+    """The 20 law cards in hand, 0 for none."""
+    return [get(d, CARDS + 2 * i, 2) for i in range(CARD_COUNT)]
+
+
+def add_card(d, card):
+    """Into the first empty place of the hand (08038628); False when full."""
+    cards = hand(d)
+    if 0 not in cards:
+        return False
+    put(d, CARDS + 2 * cards.index(0), 2, card)
+    return True
+
+
+def swap_card(d, card, index):
+    """`card` into place `index`, returning what was there (0803865C)."""
+    old = get(d, CARDS + 2 * index, 2)
+    put(d, CARDS + 2 * index, 2, card)
+    return old
+
+
+def sort_cards(d):
+    """The hand closed up and put in order of card ids (080CB27C)."""
+    cards = sorted(c for c in hand(d) if c)
+    for i, card in enumerate(cards + [0] * (CARD_COUNT - len(cards))):
+        put(d, CARDS + 2 * i, 2, card)
+
+
+def marker(d, index):
+    """{field: value} of marker record `index`; figure 0 is a free one."""
+    value = get(d, MARKERS + MARKER_REC * index, MARKER_REC)
+    return {name: value >> bit & (1 << bits) - 1
+            for name, (bit, bits) in MARKER_FIELDS.items()}
+
+
+def put_marker(d, index, fields):
+    """Write marker record `index`; what `fields` lacks is 0."""
+    value = 0
+    for name, (bit, bits) in MARKER_FIELDS.items():
+        value |= (fields.get(name, 0) & (1 << bits) - 1) << bit
+    put(d, MARKERS + MARKER_REC * index, MARKER_REC, value)
 
 
 def pair(text):

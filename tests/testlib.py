@@ -11,6 +11,7 @@ if any failed.  Paths come from the environment, with this machine's defaults:
 import hashlib
 import os
 import shutil
+import struct
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -32,6 +33,83 @@ RECOMP = os.environ.get('RECOMP') or (
     shutil.which('recomp') or 'E:/BGA/out/windows/recomp.exe')
 
 failed = []
+
+
+# the serialized state of mGBA: registers, CPSR, the two words fetched ahead
+REGS, PREFETCH = 0x20, 0x2F8
+IWRAM, EWRAM = 0x19000, 0x21000
+SYSTEM_THUMB_NO_IRQ = 0xFF
+LOOP = 0x0203F000                   # "b .", where a called routine returns to
+STACK = 0x03007E00
+
+
+class Machine:
+    """The game a few seconds after power on, its save block cleared, to
+    call single routines in."""
+
+    def __init__(self, path, rom):
+        self.rom = rom
+        self.core = mgba.Core(mgba.CORE, path)
+        for _ in range(300):
+            self.core.lib.retro_run()
+        self.base = bytearray(self.core.state())
+        self.base[EWRAM:EWRAM + 0x3400] = bytes(0x3400)
+        self.base[self.at(LOOP):self.at(LOOP) + 2] = b'\xfe\xe7'
+        self.fresh()
+
+    def fresh(self):
+        self.now = bytearray(self.base)
+
+    def at(self, address):
+        if address >> 24 == 2:
+            return EWRAM + (address & 0x3FFFF)
+        return IWRAM + (address & 0x7FFF)
+
+    def put(self, address, data):
+        at = self.at(address)
+        self.now[at:at + len(data)] = data
+
+    def get(self, address, size):
+        at = self.at(address)
+        return bytes(self.now[at:at + size])
+
+    def read(self, address, size=1):
+        at = self.at(address)
+        return int.from_bytes(self.now[at:at + size], 'little')
+
+    def write(self, address, value, size=1):
+        at = self.at(address)
+        self.now[at:at + size] = value.to_bytes(size, 'little')
+
+    def call(self, routine, *args):
+        state = bytearray(self.now)
+        regs = list(args) + [0] * (4 - len(args))
+        struct.pack_into('<4I', state, REGS, *regs)
+        struct.pack_into('<3I', state, REGS + 13 * 4, STACK, LOOP | 1,
+                         routine + 2)
+        struct.pack_into('<I', state, REGS + 64, SYSTEM_THUMB_NO_IRQ)
+        offset = routine - 0x08000000
+        struct.pack_into('<2I', state, PREFETCH, *struct.unpack_from(
+            '<2H', self.rom, offset))
+        self.core.load_state(bytes(state))
+        for _ in range(60):                 # a listing takes more than one
+            self.core.lib.retro_run()
+            self.now = bytearray(self.core.state())
+            result, pc = (struct.unpack_from('<I', self.now, REGS + 4 * n)[0]
+                          for n in (0, 15))
+            if LOOP <= pc <= LOOP + 4:
+                break
+        else:
+            raise SystemExit('routine %08X did not return (pc %08X)'
+                             % (routine, pc))
+        return result
+
+
+def differs(pairs):
+    """The first (case, game, port) whose two sides differ, and how many."""
+    bad = [p for p in pairs if p[1] != p[2]]
+    return not bad and bool(pairs), '%d of %d: %s' % (len(bad), len(pairs),
+                                                      bad[:1])
 
 
 def check(label, ok, detail=''):

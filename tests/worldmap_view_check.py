@@ -54,7 +54,7 @@ def taken_missions(rom, work, world):
         return {'missions': [(128, 0)], 'days': {128: 255}, 'funds': 5000,
                 'units': [], 'clan_levels': [[1, 0]] * 9, 'flags': {0x203},
                 'places': {}, 'accepted': {128: {'grade': 4}},
-                'mission_items': [], 'variables': {}}
+                'variables': {}}
 
     walked = {'menu': {'kind': 'info', 'place': 5}, 'places': {5: (18, 1)},
               'missions': [(65, 0), (78, 0)], 'days': {65: 5}}

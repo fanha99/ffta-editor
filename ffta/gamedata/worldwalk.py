@@ -398,12 +398,16 @@ class Walk:
             self.world, self.state.get('missions', ()),
             self.state.get('days', {}))
         old = {i for i, _ in listed}
+        gone = []
         listed = worldmission.board(
             self.world, flags, self.state.get('variables', {}), self.month,
             set(self.state['places']), listed, self.rng,
-            self.state.setdefault('rolled', {}))
+            self.state.setdefault('rolled', {}),
+            self.state.get('clan_levels'), gone)
+        for i in gone:
+            days.pop(i, None)
         for i, _ in listed:
-            if i not in old:
+            if i not in old or i in gone:
                 days[i] = worldmission.days_of(self.world, i)
         self.state['missions'], self.state['days'] = listed, days
         self.state['returned'] = worldmission.dispatches(

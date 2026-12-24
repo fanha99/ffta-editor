@@ -21,6 +21,7 @@ SUITES = {
     'laws': ('laws_test.py', []),
     'worldmap': ('worldmap_test.py', []),
     'cards': ('cards_test.py', []),
+    'missions': ('missions_test.py', []),
     'battles': ('battles_test.py', []),
     'flags': ('flags_test.py', []),
     'icons': ('icons_test.py', []),

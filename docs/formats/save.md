@@ -43,10 +43,10 @@ only.
 | off | contents | status |
 |---|---|---|
 | 0x0080 | 24 units x 0x108 | checked (6 occupied; level, HP, job, items) |
-| 0x1940 | inventory, 361 x {u16 id, u8 owned, u8 equipped} | checked |
-| 0x1EE4 | consumables, 4 bytes each | note |
+| 0x1940 | inventory, 361 x {u16 id, u8 owned, u8 equipped} (ids 1..361) | checked |
+| 0x1EE4 | second item bank, 14 records as at 0x1940 (ids 362..375) | read (080CB210) |
 | 0x1F1C | hero name | checked |
-| 0x1F3C | law cards, 20 x u16 | note (ffta/battle/laws.py agrees) |
+| 0x1F3C | law cards, 20 x u16 | read, mGBA |
 | 0x1F64 | u32 gil | checked in game (edited value displayed) |
 | 0x1F70 | story flags, LSB first (080C9540) | read |
 | 0x1FD0 | mission-done = flags 0x2FF + id | read (0813B9F8 counts them) |
@@ -54,9 +54,13 @@ only.
 | 0x2182 | u8, which kind of place the save is from | partly |
 | 0x21A0 | clan name | checked |
 | 0x21B4 | clan level, +1 points; then a level and points pair for each of the eight skills | checked (level) |
-| 0x21C8 | mission data used when building the list | partly |
-| 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
+| 0x21C8 | mission list, 64 x 16 bytes: u32 id bits 0..9, days 10..17, status 18..20; +4, +5 held mission items; +8..+0xE rolled rewards | read, mGBA |
+| 0x25C8 | list order, 64 x {record, previous, next} pointers | read, mGBA |
+| 0x28C8 | pointer to the first node | read, mGBA |
 | 0x2CC0 | 30 locations x 12 bytes (ffta/gamedata/worldmap.py) | not checked here |
+| 0x2B08 | mission items, 64 x {u8 item, u8 held, u16 mission} | read, mGBA |
+| 0x2E34 | [map markers](game-data.md#rewards-the-list-areas-and-markers), 5 x 6 bytes | read, mGBA |
+| 0x2E5E | card market: up, down, next up, next down, a byte each | read, mGBA |
 | 0x2E64 | [card keeper stock](game-data.md#card-keeper-stock-and-reward-cards), 20 x u8 card ids | checked (RAM) |
 | 0x2E78 | 20 x 16-byte compact unit records (name ref converted like units) | read, contents unknown |
 | 0x2FBA | u8 read by the mission list builder (month?) | guessed |
