@@ -2,7 +2,7 @@
 songs; then two sprite objects circle the target.  The target's reaction is
 not drawn.
 """
-from ffta.gfx.spell import Sparks, _at, boxed
+from ffta.gfx.spell import Sparks, _at
 from ffta.gfx.spells.numbers import Num
 
 OBJECTS = 0x084F6130, 0x36E, 6      # resource, tile, palette of the circling
@@ -28,12 +28,6 @@ class Cureall(Sparks):
         for t, pieces in self.objects(self._circling()).items():
             out[t].objects = out[t].objects + pieces
         return out
-
-    def parts(self):
-        return super().parts() + [('circling', boxed(
-            [self.object_dots(e, k) for k in dict.fromkeys(
-                c & 0x3F for c, _ in e['steps'])]))
-            for e in self._circling()]
 
     def sounds(self):
         return [e for i in range(3)

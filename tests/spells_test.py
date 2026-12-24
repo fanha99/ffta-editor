@@ -91,7 +91,7 @@ def _compare(job):
 
     def drawn(played):
         frames = played.frames()
-        return (played.sounds(), played.parts(),
+        return (played.sounds(),
                 [played.compose(f, GROUND) for f in frames])
 
     def cast(source):
@@ -320,9 +320,6 @@ def playing(rom):
             any(f.objects for f in frames) and not frames[-1].objects
             and frames[-1].flash == (0, 0, 0))
     pcm = spell.song_pcm(rom, 222)
-    t.check('the burst and the particles come out as whole pictures',
-            all(w and h and all(len(p) == 3 * w * h for p in pictures)
-                for _, (w, h, pictures) in fire.parts()))
     t.check('its song mixes to sound', len(pcm) and max(map(abs, pcm)) > 0)
     lengths = {20: 198, 22: 96, 5: 90, 9: 63, 10: 63, 36: 131, 8: 110, 96: 110, 38: 197,
                313: 197, 41: 65, 63: 127, 2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 33: 103, 59: 63, 64: 65,
@@ -367,11 +364,8 @@ def playing(rom):
         lambda song: len(spell.song_pcm(rom, song)))
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
-    t.check('each has its cells as whole pictures and a song that mixes',
-            all(all(w and h and all(len(p) == 3 * w * h for p in pictures)
-                    for _, (w, h, pictures) in s.parts())
-                and all(mix(song) for _, song in s.sounds())
-                for s in played.values()))
+    t.check('each has a song that mixes',
+            all(mix(song) for s in played.values() for _, song in s.sounds()))
     ice = played[32].frames()
     t.check('Blizzaga shows its frost only inside its window objects',
             any(f.frost for f in ice) and all(

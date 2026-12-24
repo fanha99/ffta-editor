@@ -121,7 +121,7 @@ class Spell:
     """An animation at target position (x, y) of the screen.
 
     A routine gives `load()` (graphics into vram and palettes), `frames()`,
-    `sounds()` and `parts()` (its cells, for looking at)."""
+    `sounds()`."""
 
     def __init__(self, rom, x=120, y=96, palette=None):
         for name in dir(type(self)):            # the routine's numbers
@@ -646,23 +646,6 @@ class Spell:
 
     # ------------------------------------------------------------ the cells
 
-    def map_dots(self, cell):
-        """{(x, y) from the target: colour} of a map_cell."""
-        entries, ax, ay = cell
-        return {(x - ax, y - ay): self.bg_base[i]
-                for x, y, i in self._map_pixels(entries)}
-
-    def object_dots(self, entry, k):
-        """{(x, y) from the object: colour} of cell k of a particle object."""
-        out = {}
-        for a0, a1, n, px, py in reversed(
-                self.object_cell(entry['resource'], k)):
-            number = entry['base'] + n + (entry['palette'] << 12)
-            for x, y, p in self._object_pixels(a0, a1, number & 0x3FF,
-                                               px, py):
-                out[x, y] = self.obj_base[(number >> 12 & 15) * 16 + p]
-        return out
-
 
 
 class Sparks(Spell):
@@ -708,12 +691,6 @@ class Sparks(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('particles %d' % (i + 1), boxed(
-            [self.object_dots(e, k)
-             for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]
 
 
 class Strike(Spell):
@@ -810,20 +787,6 @@ class Strike(Spell):
                 f.frost = frost
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        """[(name, (wide, high, [RGB]))]: the burst and each particle object,
-        each cell once, in the order it first shows."""
-        def once(steps):
-            return list(dict.fromkeys(c & 0x3F for c, _ in steps))
-
-        out = [('burst', boxed([self.map_dots(self._cell(k))
-                                for k in once(self._burst_steps())]))]
-        for i, e in enumerate(self._particles()):
-            out.append(('particles %d' % (i + 1),
-                        boxed([self.object_dots(e, k)
-                               for k in once(e['steps'])])))
         return out
 
 
@@ -937,26 +900,6 @@ class Box(Burst):
     def _scripts(self):
         """SCRIPTS are (address, frames before it) here."""
         return self.scripts(self.SCRIPTS)
-
-
-def boxed(cells, under=(24, 24, 32)):
-    """(wide, high, [RGB bytes]) of dot pictures on one common box, so each
-    keeps its size and place beside the others."""
-    dots = [d for d in cells if d]
-    if not dots:
-        return 0, 0, []
-    xs = [x for d in dots for x, _ in d]
-    ys = [y for d in dots for _, y in d]
-    left, top = min(xs), min(ys)
-    wide, high = max(xs) - left + 1, max(ys) - top + 1
-    out = []
-    for d in dots:
-        picture = bytearray(bytes(under) * (wide * high))
-        for (x, y), colour in d.items():
-            at = 3 * ((y - top) * wide + x - left)
-            picture[at:at + 3] = bytes(rgb(colour))
-        out.append(bytes(picture))
-    return wide, high, out
 
 
 # ------------------------------------------------------------------ sound

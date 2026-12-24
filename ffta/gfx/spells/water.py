@@ -1,7 +1,7 @@
 """Water (16): routine 0x080E6590, its child 0x080E61E4.  A ball of water
 fills from the bottom: two backgrounds of one colour each, cut out by the two
 windows line by line.  BG3 is the body, BG2 the surface, an ellipse."""
-from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x0839735C               # palettes, tiles, then the two maps
@@ -123,24 +123,4 @@ class Water(Spell):
             f.objects = drops.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        half_way = len(self._spans()) // 2
-        body, surface = self._water(half_way, half_way)
-        full = self._water(0)[0]
-
-        def dots(pixels, entries):
-            colour = self.bg_base[next(self._map_pixels(entries))[2]]
-            return {(p % 240 - self.x, p // 240 - self.y): colour
-                    for p in pixels}
-
-        body_map, surface_map = map(self._map, MAPS)
-        half = dots(body, body_map)
-        half.update(dots(surface, surface_map))
-        out = [('burst', boxed([half, dots(full, body_map)]))]
-        drops = self._drops()[0]
-        cells = dict.fromkeys(c & 0x3F for c, _ in drops['steps'])
-        out.append(('particles 1', boxed(
-            [self.object_dots(drops, k) for k in cells])))
         return out

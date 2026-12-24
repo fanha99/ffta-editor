@@ -1,6 +1,6 @@
 """Life, Full-Life, Revive (6, 7, 102): routine 0x080E41E4.  A light comes
 down on the target on BG2, two objects circle it, and a glow on BG3 bursts."""
-from ffta.gfx.spell import BLANK, Frame, Spell, _at, boxed
+from ffta.gfx.spell import BLANK, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x08396A24          # u32 per variant; Revive takes Life's
@@ -129,14 +129,4 @@ class Life(Spell):
             f.objects = particles.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        light = dict.fromkeys(c & 0x3F for c, _ in self._light())
-        out = [('burst', boxed([self.map_dots(self._cell(k)) for k in light]
-                               + [self.map_dots(self._glow())]))]
-        for i, e in enumerate(self._particles() + self._circling()):
-            cells = dict.fromkeys(c & 0x3F for c, _ in e['steps'])
-            out.append(('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k) for k in cells])))
         return out

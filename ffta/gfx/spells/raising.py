@@ -4,7 +4,7 @@
 Life's light comes down on the target while objects play, a glow from the
 loader's map takes its place on BG3, then two objects circle the target.
 """
-from ffta.gfx.spell import Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num, Own
 
 SEQUENCE, LOADED = 0x08397718, 6
@@ -104,14 +104,4 @@ class Raise(Spell):
             f.objects = particles.get(t, [])
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
-        return out
-
-    def parts(self):
-        light = dict.fromkeys(c & 0x3F for c, _ in self._light())
-        out = [('burst', boxed([self.map_dots(self._cell(k)) for k in light]
-                               + [self.map_dots(self._glow())]))]
-        for i, e in enumerate(self._particles() + self._circling()):
-            cells = dict.fromkeys(c & 0x3F for c, _ in e['steps'])
-            out.append(('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k) for k in cells])))
         return out

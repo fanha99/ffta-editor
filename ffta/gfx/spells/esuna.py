@@ -27,14 +27,3 @@ class Esuna(Box):
     def _last(self):
         end = max(self.objects(self._particles()))
         return max(end, max(self._scripts())) + 2
-
-    def parts(self):
-        """The box in the fullest colours its script gives it: none are
-        loaded."""
-        loaded = self.bg_base
-        self.bg_base = max((f.bg_palette for f in self.frames() if f.bg_map),
-                           key=lambda p: sum(map(bool, p[96:112])))
-        try:
-            return super().parts()
-        finally:
-            self.bg_base = loaded

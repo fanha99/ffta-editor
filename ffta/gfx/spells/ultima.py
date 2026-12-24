@@ -8,7 +8,7 @@ target: two windows cut out a flat disc (BG3, one tile) and a plasma (BG2, one
 goes white and clears, and particles fall.  The poses, the target's own white
 flash and the darkening are not drawn.
 """
-from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, _ramp, boxed
+from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, _ramp
 from ffta.gfx.spells.water import _ellipse
 from ffta.gfx.spells.numbers import Num
 
@@ -181,12 +181,6 @@ class Ultima(Spell):
             out.append(f)
         return out
 
-    def parts(self):
-        return [('particles %d' % (i + 1), boxed(
-            [self.object_dots(e, k)
-             for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(map(self._particle, (GATHER, FALL)))]
-
 
 class Gather(Ultima):
     """The casting alone, as `clip 29` plays it (effect 391): the particles on
@@ -206,7 +200,4 @@ class Gather(Ultima):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return super().parts()[:1]
 

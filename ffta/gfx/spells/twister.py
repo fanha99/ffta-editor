@@ -5,7 +5,7 @@ blend; when that is done three particle objects on each target.
 
 The target's reaction is not drawn.
 """
-from ffta.gfx.spell import Frame, Spell, _at, boxed
+from ffta.gfx.spell import Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST, SECOND = 273, 278
@@ -82,12 +82,3 @@ class Twister(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        _, _, ax, ay = _at(self.rom, '<4B', ANCHOR)
-        return [('picture', boxed([self.map_dots(
-            (self.screen_map(MAP), ax, ay))]))] + [
-            ('particles %d' % (i + 1), boxed(
-                [self.object_dots(e, k)
-                 for k in dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]

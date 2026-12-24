@@ -1,7 +1,7 @@
 """Bio (animation 22): routine 0x080E7C04 and its per-target child
 0x080E7B04.  Six groups of particle objects and a song, nothing else.
 """
-from ffta.gfx.spell import Frame, Spell, boxed
+from ffta.gfx.spell import Frame, Spell
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08397A50
@@ -42,9 +42,3 @@ class Bio(Spell):
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)
         return out
-
-    def parts(self):
-        return [('particles %d' % (i + 1), boxed(
-            [self.object_dots(e, k) for k in
-             dict.fromkeys(c & 0x3F for c, _ in e['steps'])]))
-            for i, e in enumerate(self._particles())]

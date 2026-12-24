@@ -48,6 +48,3 @@ class Breath(Burst):
 
     def _particles(self):
         return []
-
-    def parts(self):
-        return super().parts()[:1]
