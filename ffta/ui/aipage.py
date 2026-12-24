@@ -1,11 +1,12 @@
 """The AI page: when a computer unit wants to use each effect."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QComboBox, QFormLayout, QScrollArea,
+from PySide6.QtWidgets import (QFormLayout, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from ffta.ui import aidata
 from ffta.ui.i18n import words
+from ffta.ui.inputs import ComboBox
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.pages import _heading, _note
 
@@ -94,7 +95,7 @@ class AiPage(aidata.Ai):
         for name in self.parts(i, 'check'):
             test = self.sheets['check'].original[int(name.split()[1], 0)]
             label = tr('ai_test_' + (test['wants'] or 'any'))
-            box = QComboBox()
+            box = ComboBox()
             box.setMaxVisibleItems(16)
             for status in self.statuses:
                 box.addItem(status, status)

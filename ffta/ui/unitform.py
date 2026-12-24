@@ -4,13 +4,14 @@ A unit here is {column: value} with unitsheet.py's columns: numbers, and
 `abilities` as hex."""
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox,
+from PySide6.QtWidgets import (QDialog, QDialogButtonBox,
                                QFormLayout, QGroupBox, QHBoxLayout, QLabel,
                                QListWidget,
                                QListWidgetItem, QMessageBox, QPushButton,
                                QSpinBox, QVBoxLayout)
 
 from ffta.battle import unitsheet
+from ffta.ui.inputs import ComboBox, SpinBox
 from ffta.ui.pages import _note
 from ffta.ui.quests import _rows
 
@@ -187,7 +188,7 @@ class UnitForm(QDialog):
         box.setCurrentIndex(box.findData(value))
 
     def combo(self, form, column, label, choices):
-        box = QComboBox()
+        box = ComboBox()
         box.setMinimumWidth(180)
         box.setMaxVisibleItems(16)
         self.fill(box, choices, self.unit[column])
@@ -195,7 +196,7 @@ class UnitForm(QDialog):
         form.addRow(self.label(label), box)
 
     def spin(self, form, column, label, top, zero=None):
-        box = QSpinBox()
+        box = SpinBox()
         box.setRange(0, max(top, self.unit[column]))
         if zero:
             box.setSpecialValueText(zero)

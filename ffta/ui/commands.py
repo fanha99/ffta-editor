@@ -8,9 +8,10 @@ from PySide6.QtCore import QTimer, Qt
 from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog,
                                QDialogButtonBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QPushButton, QScrollArea,
-                               QSpinBox, QVBoxLayout, QWidget)
+                               QVBoxLayout, QWidget)
 
 from ffta.scene import scriptasm
+from ffta.ui.inputs import ComboBox, SpinBox
 
 LABEL = 'label'         # an `@name:` line: a place jumps land on
 RANGES = {'u8': (0, 255), 'i8': (-128, 127), 'i16': (-32768, 32767),
@@ -314,7 +315,7 @@ def title(mnemonic, language):
     return '%s  (%s)' % (vi if language == 'vi' else en, mnemonic)
 
 
-class Picker(QComboBox):
+class Picker(ComboBox):
     """A drop-down of (value, label) that can be typed in to narrow it; only
     what is on the list can be taken."""
 
@@ -472,7 +473,7 @@ class CommandDialog(QDialog):
             return widget, lambda: str(widget.value())
 
         def spin(low, high, value):
-            widget = QSpinBox()
+            widget = SpinBox()
             widget.setRange(low, high)
             widget.setValue(value)
             return widget, lambda: str(widget.value())

@@ -46,6 +46,7 @@ from ffta.ui.battleunits import BattleUnits
 from ffta.ui.shippedpage import ShippedPage
 from ffta.ui.tilesetpage import TilesetsPage
 from ffta.ui.gamescenes import GameScenes
+from ffta.ui.inputs import ComboBox
 from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
 from ffta.ui.worldmapview import WorldMapView
@@ -290,7 +291,7 @@ class Window(QMainWindow):
         action('undo', self.undo.undo, shortcut=QKeySequence.Undo)
         action('redo', self.undo.redo, shortcut=QKeySequence.Redo)
         bar.addSeparator()
-        language = QComboBox()
+        language = ComboBox()
         language.addItem('Tiếng Việt', 'vi')
         language.addItem('English', 'en')
         language.setCurrentIndex(language.findData(self.language))
@@ -1023,7 +1024,7 @@ class Window(QMainWindow):
 
     def ask_copy(self, key, records, current, hint, add, label='new_copy'):
         """The form for a record that starts from one picked in a list."""
-        box = QComboBox()
+        box = ComboBox()
         for i, text in records:
             box.addItem(text, i)
         box.setCurrentIndex(max(0, box.findData(current)))
@@ -1487,7 +1488,7 @@ class Window(QMainWindow):
         line.setContentsMargins(0, 0, 0, 0)
         choices = None if plain else self.choices(field)
         if choices:
-            box = QComboBox()
+            box = ComboBox()
             box.setMinimumWidth(220)
             box.setMaxVisibleItems(16)
             size = QSize()      # the largest picture in the list

@@ -7,7 +7,7 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (QColor, QDesktopServices, QIcon, QImage, QPainter,
                            QPen, QPixmap)
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QHBoxLayout,
-                               QLabel, QPushButton, QScrollArea, QSpinBox,
+                               QLabel, QPushButton, QScrollArea,
                                QVBoxLayout, QWidget)
 
 from ffta.field import mapdata
@@ -16,6 +16,7 @@ from ffta.ui import mapsdata
 from ffta.ui.art import ZOOM
 from ffta.ui.data import engine
 from ffta.ui.i18n import words
+from ffta.ui.inputs import ComboBox, SpinBox
 from ffta.ui.mapview import (MapView, animate, map_motion, map_picture,
                              tile_picture)
 from ffta.ui.pages import _heading, _note
@@ -206,7 +207,7 @@ class MapsPage(mapsdata.Maps):
             return b
 
         def spin(row, value, top, put, name):
-            box = QSpinBox()
+            box = SpinBox()
             box.setRange(0, top)
             box.setValue(value)
             box.valueChanged.connect(put)
@@ -220,7 +221,7 @@ class MapsPage(mapsdata.Maps):
 
         row = QHBoxLayout()
         row.addWidget(QLabel(tr('map_view')))
-        views = QComboBox()
+        views = ComboBox()
         for name in VIEWS:
             views.addItem(tr('map_view_' + name), name)
         views.setCurrentIndex(VIEWS.index(self.view))
@@ -323,7 +324,7 @@ class MapsPage(mapsdata.Maps):
             return holder
 
         def listed(choices, value):
-            box = QComboBox()
+            box = ComboBox()
             for n, label in choices:
                 box.addItem(label, n)
             box.setCurrentIndex(max(0, box.findData(value)))
@@ -337,7 +338,7 @@ class MapsPage(mapsdata.Maps):
                       or window.picked.get(('maps', False)))
         tiles = listed([(n, sets.label(n).strip()) for n in sets.ids()],
                        self.tileset)
-        colours = QComboBox()
+        colours = ComboBox()
 
         def chosen():
             self.tileset = tiles.currentData()
@@ -350,7 +351,7 @@ class MapsPage(mapsdata.Maps):
 
         area, spins = [QLabel(tr('map_area'))], {}
         for k, name in enumerate(('x0', 'y0', 'x1', 'y1')):
-            box = spins['area_' + name] = QSpinBox()
+            box = spins['area_' + name] = SpinBox()
             box.setRange(0, 15)
             box.setValue(self.area[k])
             box.valueChanged.connect(
@@ -423,7 +424,7 @@ class MapsPage(mapsdata.Maps):
         boxes = []
         for k, name in enumerate(('day', 'night')):
             row.addWidget(QLabel(tr('sky_' + name)))
-            box = QComboBox()
+            box = ComboBox()
             box.setIconSize(QSize(24, 24))
             for n in range(mapdata.SKIES):
                 box.addItem(QIcon(self.sky_picture(n, 24, 24)), str(n), n)
@@ -458,7 +459,7 @@ class MapsPage(mapsdata.Maps):
         if not here:
             row.addWidget(QLabel(tr('none')))
         else:
-            box = QComboBox()
+            box = ComboBox()
             box.setMinimumWidth(220)
             box.setSizeAdjustPolicy(
                 QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -490,7 +491,7 @@ class MapsPage(mapsdata.Maps):
         if not here:
             row.addWidget(QLabel(tr('none')))
         else:
-            box = QComboBox()
+            box = ComboBox()
             box.setMinimumWidth(220)
             for e in here:
                 box.addItem(shipped.label(e).strip(), e)

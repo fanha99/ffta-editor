@@ -6,7 +6,7 @@ import shutil
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ffta.field import picmap, tilesets
@@ -14,6 +14,7 @@ from ffta.pic.bgr import rgb
 from ffta.ui.art import ZOOM
 from ffta.ui.data import reference
 from ffta.ui.i18n import words
+from ffta.ui.inputs import ComboBox
 from ffta.ui.pages import _heading, _note
 
 FOLDER = 'tilesets'
@@ -204,7 +205,7 @@ class TilesetsPage:
         if here:
             row = QHBoxLayout()
             row.addWidget(QLabel(tr('tiles_used')))
-            box = QComboBox()
+            box = ComboBox()
             for m in here:
                 box.addItem(self.maps.label(m).strip(), m)
             window.editors['tiles_maps'] = box
@@ -217,7 +218,7 @@ class TilesetsPage:
         if len(palettes) > 1:
             row = QHBoxLayout()
             row.addWidget(QLabel(tr('tiles_palette')))
-            box = QComboBox()
+            box = ComboBox()
             box.addItems(palettes)
             box.setCurrentIndex(self.palette)
 
