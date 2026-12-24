@@ -26,7 +26,7 @@ frames; no campaign-length playthrough.
 | Which battle happens | write (booted: the opening) | `battles.py` | [battles](formats/battles.md) |
 | New battle mission | pub to victory, also on a new map (booted) | `newbattle.py` | [battles](formats/battles.md#adding-a-battle) |
 | Other endings | survive, defeat one unit, protect (booted) | `endings.py` | [battles](formats/battles.md#other-endings) |
-| Script against encounter | warns of a unit the encounter lacks | `actors.py` | [battles](formats/battles.md#boot-tests) |
+| Script against encounter | warns of a unit the encounter lacks, one that is invisible, a judge as the only enemy | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Jobs, abilities, items, missions | written from sheets (job move, item attack and a dispatch's pay booted; abilities not) | `stats.py` | [game data](formats/game-data.md) |
 | New jobs, items, abilities | jobs 116.. (enemies, special units), abilities 347.., 12 items (booted) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Special units | written, ids 95..127 added (booted) | `stats.py` | [game data](formats/game-data.md#special-units-named-characters) |
@@ -82,7 +82,6 @@ Roughly by how much each blocks a campaign.
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); scenes with commands outside the usual steps, branches of several commands | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
-| Battles, unknown | why some unit ids draw nothing and 20 wins at once | [battles](formats/battles.md#other-endings) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 10, 11 (routine read, not drawn); numbers measured, not read | [design](design/scene-player.md#unknowns) |
@@ -101,6 +100,7 @@ code exactly; these wait until the user picks one.
 | New weapons in a menu tab | the game knows a weapon by id 1..252; ask for type 1..19 instead, in the same 28 bytes (not built; a longer routine was booted) | [game data](formats/game-data.md#what-a-shop-sells) |
 | New consumables | ids 362..375 have an inventory bank of their own; a new one goes to the wrong bank | [game data](formats/game-data.md#what-a-shop-sells) |
 | More new records | jobs for the player's clan, longer learn lists, more than 12 items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
+| Unit picker | mark ids drawn from the front only and the judges 20..23; warn of "destroy all targets" without a target id | [battles](formats/battles.md#unit-ids) |
 | Win by reaching a tile | needs new code | [battles](formats/battles.md#other-endings) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 

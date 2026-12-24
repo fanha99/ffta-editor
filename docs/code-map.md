@@ -388,7 +388,10 @@ Decoded with `ffta/battle/battles.py`; `research/battles_consumers.py` lists rea
 | `08124BB4` | place enemy units on spawn spots | encounter +0x14 | read |
 | `080C84F4`, `080C8530` | where the judge stands | encounter +0x1C | read |
 | `080B91DC`, `0802BA40`, `08075574` | deploy limit | encounter +0x20 | read |
-| `08009E9C`, `0809A7B8` | win test by objective; defeat test | encounter +0x22, +0x24 | read |
+| `08009E9C` | win and loss test by objective | encounter +0x22, +0x24 | mGBA (objectives 1, 3) |
+| `0809A7B8`, `0809A77C`, `0809A848`, `0809A8C8`, `08098BB0` | count the units of a side still standing; objective 3 only the ids of `080C84C0` | | mGBA (`0809A77C`, `0809A848`), else read |
+| `08092440`, `080C9644` | a battle unit's map object goes on the clan list, the enemy list or, a judge (ids 20..23), neither | unit +0x28 bit 0x1000 | mGBA |
+| `080975DC`, `08021618`, `08021004` | action record of a sprite set by animation and facing; null: no sprite | `08390E44` | mGBA (standing) |
 | `080338E4`, `0803E3B4` | marker dialogue menu; its cost | `08564670` | read |
 | `08046A4C`, `080330DE`, `0804834E` | the result screen: what happened is world-map state +0xA9; money, lose effects, story flag, the clan's experience (not for a wandering clan) | `08564670` | partly |
 | `080354AC` | window kind and message index for an offer | | partly |
