@@ -262,7 +262,7 @@ Decoded with `ffta/battle/laws.py`.
 | `0802DBA0` | battle setup: clears the log, builds the list | | read |
 | `0802D764`, `0802D7A0` | count / compact the active list | `02003C34` | read |
 | `0802D824`, `0802D934` | clear per-battle law flags on units | unit +0x28 | partly |
-| `08035E04` | choose the law set from story flags | `02001F6A/6B` | read |
+| `08035E04` | choose the law set from story flags; a change refills the card stock | `02001F6A/6B` | mGBA |
 | `080360F8` | advance the day and month; re-roll card market every 4th day | `02002FBA/BB` | read |
 | `08122EF8` | cutscene `op_1D`: set the law-mode / stage byte | `02002190` | read |
 | `08039424` | screen listing the 20-day set with both laws | `08528E1C` | partly |
@@ -274,12 +274,14 @@ Decoded with `ffta/battle/laws.py`.
 | `080CCA20` | rank of a card | +0x00, `0839475C` | read |
 | `080CC218` | market value of a card | +0x00, +0x0E | read (use guessed) |
 | `080CC0DC`, `080CC198` | roll the market's up / down categories | `02002E5E` | read |
-| `080CBF34` | refill the card stock | `08528C86` | read |
-| `080D21A8` | random reward card | `08528E1C` | read |
+| `080CBF34` | refill the card stock at `02002E64` | `08528C86` | mGBA |
+| `08124F24` | after a battle: refills the card stock (scene `finish 4`) | `0200F424` | read |
+| `080D2114` | random item | | read |
+| `080D21A8` | random reward card | `08528E1C`, `08528F34` | mGBA |
 | `080BB5C4` | who earns judge points from an action | | partly |
 | `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
 | `08099544` | "is there a judge", asked before every law effect | | read |
-| `08052870` | card keeper trade screen; `080531AC` is the price gate | `08528C86` | partly |
+| `08052870` | card keeper trade screen; `080531AC` is the price gate | stock `02002E64` | partly |
 
 ## World map
 

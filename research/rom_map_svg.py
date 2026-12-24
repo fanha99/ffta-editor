@@ -113,7 +113,7 @@ DIAGRAMS = {
             'calendar': (0, 1, 'data', 'Lịch luật', '0x08528E1C · 7 × 20 × 2',
                          '7 bộ theo cốt truyện'),
             'mission': (0, 2, 'story', 'Nhiệm vụ', '0x0855AE4C · 512 × 0x46',
-                        'thẻ thưởng'),
+                        'thẻ thưởng; 0xFF: rút từ lịch luật'),
             'extra': (1, 0, 'data', 'Hạng của 7 thẻ thêm',
                       '0x0839475C · 7 × 4', 'thẻ 171..177'),
             'law': (1, 1, 'data', 'Luật', '0x08528F34 · 86 × 0x10',

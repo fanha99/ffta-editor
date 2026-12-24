@@ -57,7 +57,7 @@ frames; no campaign-length playthrough.
 | Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
 | Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
 | Spell player | 187 animations and the casting effect; frames equal mGBA's, sound not compared | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
-| World map | screen, walk, windows, missions on offer and dispatches (mGBA); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `missionflow.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
+| World map | screen, walk, windows, missions on offer and dispatches, card keeper stock and reward cards (mGBA); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
 
 ### The editor and builds
 
@@ -87,7 +87,7 @@ Roughly by how much each blocks a campaign.
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 5, 10, 11; numbers measured, not read | [design](design/scene-player.md#unknowns) |
 | Spells, the rest | about 150 animations not played; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| World map, the rest | pub screen, card shop stock (`080CBF34`), random reward card (`080D21A8`) | [game data](formats/game-data.md#the-screen-at-run-time) |
+| World map, the rest | pub screen, card keeper trade screen (`08052870`), rewards put into the clan's hands | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
 
 ## Suggestions

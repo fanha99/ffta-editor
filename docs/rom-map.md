@@ -159,12 +159,12 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Thế giới | Cơ sở trong thị trấn (quán rượu, cửa hàng, nhà tù...) | 0 | `0x08391D1C` | `0x08391D44` | 5 × 8 | địa điểm - 2 | game-data.md |
 | Nhân vật | Điều kiện mở job | 0 | `0x085231A4` | `0x085231F4` | 20 × 4 | job +0x30; giữ {job, số kỹ năng} × 2 | game-data.md |
 | World map | Khoá nghề của unit đi dispatch | 0 | `0x085231F4` | `0x0852324A` |  | `world/job_keys.tsv` | game-data.md |
-| World map | Nhóm vật phẩm thưởng ngẫu nhiên | 0 | `0x08529494` | `0x085295D4` |  | `world/reward_pools.tsv` | game-data.md |
+| World map | Nhóm vật phẩm thưởng ngẫu nhiên | 0 | `0x08529494` | `0x085295D4` | 8 × 20 × 2 | nhiệm vụ +0x22, +0x24 (0xFFF1.., 0xFFFF) | game-data.md |
 | World map | Message mô tả của địa điểm (HELP) | 410 (29% là 0x00/0xFF) | `0x0839191C` | `0x0839195A` |  | `world/place_help.tsv` | game-data.md |
 | World map | Dải message id theo bank | 824 (55% là 0x00/0xFF) | `0x0836DA1C` | `0x0836DA6C` |  | `world/message_banks.tsv` | game-data.md |
 | Quy tắc | Tuyển quân theo cấp clan | 0 | `0x08527E62` | `0x0852824A` | 100 × 10 |  | game-data.md |
 | Quy tắc | Giảm giá, hàng mới và phí nhiệm vụ theo thị trấn | 1.166 (82% là 0x00/0xFF) | `0x085289E4` | `0x08528C24` | 6 × 96 (địa điểm 1..6; dòng 1 trống) | địa điểm | game-data.md |
-| Quy tắc | Kho thẻ của người bán thẻ | 98 (1% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58 | `laws/law_stock.tsv` | game-data.md |
+| Quy tắc | Kho thẻ của người bán thẻ | 98 (1% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58; cột 46..57 bằng 0, không được đọc | bộ luật (theo cờ cốt truyện); thẻ rút ra nằm ở save 0x2E64 | game-data.md |
 | Quy tắc | Lịch luật | 0 | `0x08528E1C` | `0x08528F34` | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | 0 | `0x08528F34` | `0x08529494` | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
 | Quy tắc | Tuyển quân | 400 (50% là 0x00/0xFF) | `0x08529764` | `0x08529EE4` | 160 × 12 | theo cấp clan | game-data.md |

@@ -57,6 +57,7 @@ only.
 | 0x21C8 | mission data used when building the list | partly |
 | 0x25C8, 0x28C8, 0x2E34 | runtime mission state (0x28C8 = list head pointer) | partly |
 | 0x2CC0 | 30 locations x 12 bytes (ffta/gamedata/worldmap.py) | not checked here |
+| 0x2E64 | [card keeper stock](game-data.md#card-keeper-stock-and-reward-cards), 20 x u8 card ids | checked (RAM) |
 | 0x2E78 | 20 x 16-byte compact unit records (name ref converted like units) | read, contents unknown |
 | 0x2FBA | u8 read by the mission list builder (month?) | guessed |
 | 0x2FBC | u16 hours, u8 minutes, u8 seconds (0813BBB8) | read |
