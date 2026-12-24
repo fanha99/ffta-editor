@@ -49,6 +49,12 @@ agent starts knowing nothing, so the brief holds:
 - the goal, what must stay as it is, and which files other agents own;
 - for the editor: strings in English and Vietnamese, inputs from
   `ffta/ui/inputs.py` (they ignore the mouse wheel), reuse of existing forms;
+- files and pictures only through the project's libraries, no reader, parser,
+  decoder or writer of its own: `ffta/core/files.py` (workspace and assets
+  files), `ffta/playdata.py` and the `playfiles.py` of spells and sound,
+  `ffta/scene/effectfiles.py` and `numbers.py` (scene effects), `ffta/pic/`
+  (PNG, colours, tiles, pieces, drawing). What a library lacks is added there or
+  reported. The report lists which calls read and write the new data;
 - the environment:
   `FFTA_ROM="E:/FFTA-MOD/rom/Final Fantasy Tactics Advance (USA).gba"`,
   `FFTA_MGBA_CORE="E:/FFTA-MOD/thirdparty/mGBA/libretro/mgba_libretro.dll"`,
@@ -73,8 +79,10 @@ context.
 
 ## 6. Review and merge, one branch at a time
 
-1. `git diff master...wt-NAME`: read all of it. Look for a second copy of
-   something that exists, checks that cannot fail, untranslated strings, plain Qt
+1. `git diff master...wt-NAME`: read all of it. Look for files read or written
+   outside those libraries (search the diff for `open(`, `csv`, `json`,
+   `Image.open`, `struct.unpack`, `os.path.join`), a second copy of something
+   that exists, checks that cannot fail, untranslated strings, plain Qt
    inputs, claims in the docs that the report does not support.
 2. Look yourself at the frames behind a claim that something shows in the game.
 3. Send faults back to the same agent; fix only trifles yourself.
