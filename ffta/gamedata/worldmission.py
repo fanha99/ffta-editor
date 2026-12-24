@@ -286,6 +286,27 @@ def pub_board(world, listed, location, places, records=0, limit=16,
                    for i, s in listed]
 
 
+def rumors(world, location, flags, variables):
+    """What the pub at `location` tells (080D1B80), in the table's order: the
+    rows of world/rumors.tsv whose pub is that or 0, whose first condition
+    holds (as a mission's) and whose second does not."""
+    out = []
+    for r in world.table('rumors'):
+        title, pub, flag, value, until, at = (int(r[k]) for k in (
+            'title', 'pub', 'flag', 'value', 'until_flag', 'until_value'))
+        if not title or pub not in (0, location) \
+                or not met(flag, value, flags, variables):
+            continue
+        if until >= VARIABLE:
+            if variables.get(until - VARIABLE, 0) >= at:
+                continue
+        elif until and (until in flags and at == 1
+                        or until not in flags and at == 0):
+            continue
+        out.append(dict(r, rumor=int(r['rumor']), title=title))
+    return out
+
+
 def at_place(world, held, location):
     """What a place's Info window and town menu list (080D1218): of `held`,
     [(mission id, status, days left)] in the game's order, the running

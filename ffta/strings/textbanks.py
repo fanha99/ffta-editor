@@ -25,6 +25,9 @@ FIXED = (
     (0x0803F6B8,),
     (0x08013D98, 0x08013DE0, 0x08013E34, 0x08013E98),
     (0x0812AD98, 0x0812B4DC),
+    # mission descriptions: ids 1..200, then 201 on (func_08013C20, code 0x80)
+    (0x08013CD8,),
+    (0x08013CC0,),
 )
 # literals naming a bank that the table also holds, by table id
 ALSO = {

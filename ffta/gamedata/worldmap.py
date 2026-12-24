@@ -284,6 +284,41 @@ SCREEN = [
     ('treasure_icon_row', '1', 'colour row of the chest; not found'),
     ('hand_swing', '5 20 6 9 7 6 6 5',
      'the menu hand: tile, frames, ... (timed in mGBA)'),
+    # the pub (0805CF5C); instructions not traced unless said
+    ('pub_event', '162', 'scene that sets up the room: its map and units'),
+    ('pub_keeper', '53', 'the unit whose portrait speaks (08061028)'),
+    ('pub_blend', '14 9', 'weights of a window inside: itself, the room'),
+    ('pub_funds_at', '20 17', 'tile of the funds panel'),
+    ('pub_titles', '3 10 12 24 25 27 28',
+     'titles.tsv: MENU LIST PRICE RUMORS MEMBERS MISSION EQUIP'),
+    ('pub_menu', '41 42 43 44', 'ui strings of the menu (0805FD38)'),
+    ('pub_icons', '15 6 28',
+     'set2.png: a mission icon 0 (0805FEA8), a type 1 mission, NEW'),
+    ('pub_gil_icon', '392', 'icons/items.png: the coin of the reward line'),
+    ('pub_mission_icon', '394 376',
+     'icons/items.png: a mission item is this plus its item_icons kind; '
+     'the first mission item (08015DAC)'),
+    ('pub_cancel_shift', '1',
+     'tile rows the cancel line sits lower (measured)'),
+    ('pub_equip_right', '12', 'last column of the EQUIP window'),
+    ('pub_notice', '1 2', 'message table and message: accept it?'),
+    ('pub_notice_box', '2 2 26 6 2',
+     'column, row, width, height of that box and its title (NOTICE)'),
+    ('pub_orb', '5', 'obj_small: the mark on the answer'),
+    ('pub_box', '0 1 30 8 3',
+     'the keeper\'s box: column, row, width, rows, column of its text'),
+    ('pub_item_names', '123', 'units.tsv id of the name of item n, less n'),
+    ('pub_card_names', '625', 'the same of a reward card (its law)'),
+    ('pub_skill_names', '98', 'ui.tsv id of the first clan skill'),
+    ('pub_descriptions', '4 5',
+     'fixed banks of the mission descriptions, ids to 200 and above'),
+    ('pub_price_column', '17', 'title PRICE, from the list window'),
+    ('pub_arrow', '4', 'obj_small: the arrow of a list that goes on'),
+    ('pub_text_arrow', '2 116 143',
+     'obj_small tile and place: a text that goes on'),
+    ('pub_page_arrows', '16 208 6', 'x of the L and of the R arrow, y'),
+    ('pub_banner_tiles', '47 51 54 30',
+     'banner_tiles of RANK, PAGE and its slash; frame_tiles of digit 0'),
 ]
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
@@ -302,6 +337,13 @@ HELP_RULES = [
      [(0x08039C46, 0x21, 0)])]
 PLACE_HELP = 0x0839191C                 # u16 message by location
 MESSAGE_BANKS = 0x0836DA1C, 10          # {u8 bank, 0, u16 first, u16 last, 0}
+# items by id, 16 bytes; +2 of a mission item picks its icon (08015DAC)
+ITEM_ICONS = 0x0851FAA4 + 2, 376, 502
+RUMORS = 0x085573F4, 128                # 8 bytes a rumour (080D1B80), 1..127
+# the pub's list windows by kind 1..7 (0805FB9C), 16 bytes each, and the top
+# row of a rumour or mission list by how many lines it has
+PUB_WINDOWS = 0x08393890, 8
+PUB_HEIGHTS = 0x08393910, 8
 NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),     # movs r0, r1
            (0x08030130, 0x2000), (0x08030132, 0x2100)]
 NEWGAME_AWARD = 0x080306D4                                 # movs r1, #loc
@@ -1172,6 +1214,26 @@ def tables(rom):
         'bank': num(base + 8 * n, 1, 0, 26),
         'first': num(base + 8 * n + 2, 2),
         'last': num(base + 8 * n + 4, 2)}) for n in range(count)])
+    out['item_icons'] = (['item'], [((n,), None, {
+        'kind': num(ITEM_ICONS[0] + 16 * n)})
+        for n in range(ITEM_ICONS[1], ITEM_ICONS[2])])
+    out['rumors'] = (['rumor'], [((n,), None, {
+        'title': num(RUMORS[0] + 8 * n, 1, 0, 91),
+        'pub': num(RUMORS[0] + 8 * n + 1, 1, 0, N),
+        'flag': num(RUMORS[0] + 8 * n + 2, 2),
+        'value': num(RUMORS[0] + 8 * n + 4),
+        'until_flag': num(RUMORS[0] + 8 * n + 5, 2),
+        'until_value': num(RUMORS[0] + 8 * n + 7)})
+        for n in range(1, RUMORS[1])])
+    out['pub_windows'] = (['window'], [((n,), None, {
+        'x': num(PUB_WINDOWS[0] + 16 * n, 1, 0, 29),
+        'y': num(PUB_WINDOWS[0] + 16 * n + 1, 1, 0, 19),
+        'width': num(PUB_WINDOWS[0] + 16 * n + 2, 1, 1, 28),
+        'rows': num(PUB_WINDOWS[0] + 16 * n + 3, 1, 1, 8)})
+        for n in range(1, PUB_WINDOWS[1])])
+    out['pub_heights'] = (['lines'], [((n,), None, {
+        'y': num(PUB_HEIGHTS[0] + n, 1, 0, 17)})
+        for n in range(PUB_HEIGHTS[1])])
     out['job_keys'] = (['job'], [((j,), None, {
         'key': num(JOB_KEYS + 2 * j + 1, 1, 0, 63)}) for j in range(43)])
     out['reward_pools'] = (['pool'], [((n,), None, {

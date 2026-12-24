@@ -362,6 +362,33 @@ which text bank holds a message number.  mGBA: every pixel of six states.
 `world/menus.tsv`, `words.tsv`, `lawmaps.tsv`, `titles.tsv` and `titles/NN.png` are written
 back by `worldmap.py apply`.
 
+### The pub
+
+The room is event 162 (`screen.tsv` `pub_event`: map 63 and its units), drawn
+by the scene player; the windows are ours (`ffta/gamedata/worldpub.py`), the
+keeper's box `ffta/ui/worldpub.py`.  The town menu's Pub row opens it.
+
+| What | Where |
+|---|---|
+| list windows by kind 1..7 (menu, rumours, missions, members, -, -, quit) | `0x08393890`, 16 bytes: x, y, width, rows (`world/pub_windows.tsv`) |
+| top row of a list by its length (rumours to 8: length - 1; missions, quit to 6: length) | `0x08393910`, 8 bytes (`pub_heights.tsv`) |
+| L and R arrows of a mission's pages | `0x083BE6B4`, 4 tiles (`screens/worldmap/menu_arrows`); `0802B8E8` copies `0x420` bytes from there |
+| RANK, PAGE | BG tiles of `screens/worldmap/banner_tiles_alt` |
+| icon of an item in a text | `08015DAC`: item to 375 its own; a mission item 394 + `item_icons` kind; gil 392 |
+
+A window is its width + 2 columns; the menu's starts a column off the screen.
+Picked line: BG palette 11; the others 12.  Numbers in texts are the glyphs
+`0x118` on.
+
+mGBA (`research/worldmap_pub_compare.py`): the confirm box, both answers, every
+pixel.  Other states differ only in what moves (hand, orb, arrows, a torch of
+the map, letters still appearing), and: the picked rumour title, whose
+`@>(03)` `names/misc.tsv` reads as a space.
+
+Not drawn: the member's preview and R Info, the EQUIP window and the mission
+item messages (88, 89), Quit Mission's cancelling.  Members are a new game's
+clan.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32

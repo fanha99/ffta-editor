@@ -6,8 +6,10 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
-from ffta.gamedata import worldmenu, worldview, worldwalk
+from ffta.gamedata import worldmenu, worldpub, worldview, worldwalk
 from ffta.pic import bgr
+from ffta.scene import clan
+from ffta.ui import worldpub as pubview
 from ffta.ui.inputs import ComboBox
 
 ZOOM = 3
@@ -52,6 +54,7 @@ class WorldMapView(QWidget):
         self.ws, self.tr_ = workspace, tr
         self.world, self.state, self.frames = None, None, None
         self.walk, self.image = None, None
+        self.room, self.members = None, ()     # the pub, once entered
         self.stay = False
         self.setWindowTitle(tr('worldview_title'))
         self.setFocusPolicy(Qt.StrongFocus)
@@ -104,6 +107,7 @@ class WorldMapView(QWidget):
         self.status.setText(str(error) or type(error).__name__)
 
     def reload(self):
+        self.room = None
         try:
             self.world = worldview.World(self.ws.files)
         except Exception as e:          # a file edited into something else
@@ -158,6 +162,9 @@ class WorldMapView(QWidget):
 
     def show_state(self, state):
         try:
+            if (state.get('menu') or {}).get('kind') == 'pub':
+                self.show_image(self.room.draw(state, self.members))
+                return
             rows = self.world.draw(state)
         except Exception as e:
             self.fail(e)
@@ -170,8 +177,11 @@ class WorldMapView(QWidget):
                 if rgb is None:
                     rgb = colours[c] = bytes(bgr.rgb(c))
                 data += rgb
-        self.image = QImage(bytes(data), worldview.W, worldview.H,
-                            3 * worldview.W, QImage.Format_RGB888).copy()
+        self.show_image(QImage(bytes(data), worldview.W, worldview.H,
+                               3 * worldview.W, QImage.Format_RGB888).copy())
+
+    def show_image(self, image):
+        self.image = image
         self.screen_.setPixmap(QPixmap.fromImage(self.image).scaled(
             self.screen_.size()))
 
@@ -196,6 +206,13 @@ class WorldMapView(QWidget):
             return
         menu = self.state.get('menu')
         try:
+            if menu is not None and menu['kind'] == 'pub':
+                if not worldpub.press(self.world, self.state, key,
+                                      self.members):
+                    self.open_town(menu['place'])
+                    return
+                self.show_state(self.state)
+                return
             if menu is not None and (menu['kind'] == 'help'
                                      or menu.get('help') is not None):
                 if key in ('a', 'b'):
@@ -248,6 +265,9 @@ class WorldMapView(QWidget):
                     return
                 if menu['kind'] == 'list':
                     self.pick_place(what)
+                    return
+                if menu['kind'] == 'town' and what[2] == 'pub':
+                    self.open_pub(menu['place'])
                     return
             self.show_state(self.state)
         except Exception as e:
@@ -306,6 +326,14 @@ class WorldMapView(QWidget):
     def open_town(self, location):
         """What arriving at a town, or A on it, opens."""
         self.state['menu'] = {'kind': 'town', 'place': location, 'row': 0}
+        self.show_state(self.state)
+
+    def open_pub(self, location):
+        """The pub of a town: its own screen until it is left."""
+        if self.room is None:
+            self.room = pubview.Room(self.world)
+            self.members = clan.new_game(self.room.data).members
+        worldpub.open(self.world, self.state, location)
         self.show_state(self.state)
 
     def open_menu(self, kind):
