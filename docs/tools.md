@@ -85,8 +85,9 @@ python release/make_exe.py             # build/exe/FFTA Editor.exe and FFTA-Edit
 One Windows program that needs no Python; the zip adds
 [a note for its user](../release/README.txt). It holds no game data: the user picks
 their own ROM, and puts mGBA in `thirdparty/mGBA/` beside the exe for play test.
-With a ROM in `rom/`, the build runs the new exe once: workspace, every page,
-export.
+With a ROM in `rom/`, the build runs the new exe once: workspace, every page, a
+scene and a spell with sound, export. What is left out to keep it small is in
+`release/editor.spec`: a new import of one of those needs its line removed.
 
 ## Layout
 

@@ -1,4 +1,4 @@
-FFTA Editor 0.1.0
+FFTA Editor 0.2.0
 ===========
 
 Tiếng Việt
@@ -15,7 +15,7 @@ Chương trình KHÔNG kèm ROM hay dữ liệu game.
 Nút chơi thử cần giả lập mGBA (https://mgba.io/downloads.html, bản portable
 cho Windows): giải nén vào thirdparty\mGBA\ đặt cạnh file exe.
 
-Nút "Xem cảnh này" cần lõi mGBA libretro (mgba_libretro.dll, tại
+Nút "Xem bằng mGBA" ở trang Cảnh cần lõi mGBA libretro (mgba_libretro.dll, tại
 https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zip):
 đặt file dll cạnh file exe.
 
@@ -35,7 +35,7 @@ No ROM or game data is included.
 Play test needs mGBA (https://mgba.io/downloads.html, the Windows portable
 build) unpacked in thirdparty\mGBA\ next to the exe.
 
-"Preview this scene" needs the mGBA libretro core (mgba_libretro.dll, from
+"In mGBA" on the Scenes page needs the mGBA libretro core (mgba_libretro.dll, from
 https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zip):
 put the dll next to the exe.
 

@@ -47,7 +47,7 @@ sửa). Đừng chia sẻ ROM hay thư mục workspace vì chúng chứa dữ li
 
 ### Lưu ý
 
-Đây là bản 0.1.0. Hầu hết chỉ mới được thử trên giả lập, chưa chơi trọn một
+Đây là bản 0.2.0. Hầu hết chỉ mới được thử trên giả lập, chưa chơi trọn một
 campaign, và không phải trang nào cũng đã được thử trong game. Hãy giữ bản sao
 file save.
 
@@ -97,7 +97,7 @@ Do not share a ROM or a workspace folder: they hold game data.
 
 ### Note
 
-This is version 0.1.0. Most of it has only been tried in an emulator, no
+This is version 0.2.0. Most of it has only been tried in an emulator, no
 campaign-length playthrough has been made, and not every page has been checked
 in game. Keep a copy of your save.
 

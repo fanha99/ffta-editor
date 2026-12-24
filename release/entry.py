@@ -1,13 +1,44 @@
 """What FFTA Editor.exe runs.
 
 `--self-check ROM REPORT` is for make_exe.py: without a window, make a
-workspace, show every page and export it, then write "ok" or the traceback to
-REPORT.
+workspace, show every page, play a scene and a spell, and export it, then write
+"ok" or the traceback to REPORT.
 """
 import os
 import sys
 import tempfile
 import traceback
+
+
+def check_players(ws):
+    """The parts that say nothing, or little, when the program lacks a file."""
+    from PySide6.QtMultimedia import QAudioSink, QMediaDevices  # noqa: F401
+    from ffta.gfx import banks
+    from ffta.scene import preview
+    from ffta.ui import spellview, stageplayer
+    from ffta.ui.i18n import words
+
+    if not banks.known():
+        raise RuntimeError('no piece banks')
+    player = stageplayer.StagePlayer(*preview.workspace_scene_data(ws, 1),
+                                     'en')
+    player.clock.stop()
+    player.auto.setChecked(True)
+    for _ in range(600):
+        player.advance()
+    player.draw()
+    if player.stage.error or player.stage.frame < 600 \
+            and not player.stage.over:
+        raise RuntimeError('the scene stops: %s' % player.stage.error)
+    if not QMediaDevices.defaultAudioOutput().isNull() \
+            and player.sound.sink is None:
+        raise RuntimeError('no sound')
+    player.close()
+    view = spellview.SpellView(ws, 24, words('en'))
+    view.load()
+    if not view.frames:
+        raise RuntimeError('no spell: %s' % view.status.text())
+    view.close()
 
 
 def self_check(rom):
@@ -30,6 +61,8 @@ def self_check(rom):
         for page in PAGES:
             window.show_table(page)
         app.processEvents()
+        check_players(window.ws)
+        window.ws.export('stats')
         window.checked()
         workspace.write_build(window.ws)
         window.close()

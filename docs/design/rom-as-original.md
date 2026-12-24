@@ -40,7 +40,7 @@ image. From the ROM a map is read in 4 ms, a portrait, icon or sprite set in 1 t
   converted workspace took 8.6 s, later ones read nothing again.
 - `spells/data/` and `scene/data/` take 20 to 40 s to make, so they are kept in the
   temporary folder, by ROM and code.
-- Not booted; the `.exe` not rebuilt.
+- Not booted.
 - Opening the Maps page for the first time: 0.24 s, 28 files opened, was 3,960
   (1.1 s with the files in the disk cache, 9 to 12 s without). Opening a workspace
   2.2 s, 0.6 s again in the same window, was 1.4 s; the Screens and World map pictures
