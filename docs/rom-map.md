@@ -22,11 +22,35 @@ Với mục trận đấu có `+4` khác 0 (49 bản ghi), đội địch lấy 
 
 Bản ghi dữ liệu giữ một chỉ mục vào bảng chuỗi. Script giữ id tin nhắn; bank lấy từ dòng event của scene. Màn hình giao diện lấy chuỗi bằng chỉ mục nằm trong mã, và chưa có bản đồ cho biết màn nào dùng bank ngoài kho nào.
 
+## Job, danh sách học và kỹ năng
+
+![sơ đồ](rom-map/ky-nang-hoc.svg)
+
+Job giữ tộc (chọn danh sách) và mục đầu, mục cuối của mình trong đó. Vật phẩm dạy theo cặp job và số mục. Khung nét đứt là mã hoặc bảng con trỏ hàm.
+
+## Bản đồ thế giới
+
+![sơ đồ](rom-map/the-gioi.svg)
+
+Phần lớn bảng xếp theo số địa điểm n. Địa điểm nằm ở ô nào là do người chơi đặt, nên liên kết đó ở trong save.
+
+## Luật và thẻ
+
+![sơ đồ](rom-map/luat-the.svg)
+
+Tham số của luật trỏ tới bảng nào là tuỳ kiểu kiểm tra ở +4.
+
+## Hình và lệnh script
+
+![sơ đồ](rom-map/hinh-script.svg)
+
+Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng thì thêm một dòng vào danh sách trong đó; script báo lỗi nếu địa chỉ chưa có trong bảng địa chỉ bên dưới.
+
 ## Còn bao nhiêu chưa biết
 
 Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 9.999.234 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 9.999.494 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
@@ -101,8 +125,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Kỹ năng | Bảng hàm của phép | 0 | `0x083947D8` | `0x08395398` | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
 | Thế giới | Ảnh tên địa điểm (A7) | 537 (58% là 0x00/0xFF) | `0x083AB42C` | ? | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
 | Thế giới | Ảnh tên tháng (A7) | 1 (100% là 0x00/0xFF) | `0x083ACD68` | ? | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
-| Đồ họa | Bảng màu của icon vật phẩm | 6 (33% là 0x00/0xFF) | `0x083C7FE8` | `0x083C82F8` | 392 × 2 | id vật phẩm | graphics.md |
-| Đồ họa | Icon vật phẩm (A7) | 260 (51% là 0x00/0xFF) | `0x083C83FC` | ? |  | id vật phẩm; màu ở `0x0841A100` | graphics.md |
+| Đồ họa | Bảng màu của icon vật phẩm | 6 (33% là 0x00/0xFF) | `0x083C7FE8` | `0x083C83FC` | 522 × 2 | id vật phẩm | graphics.md |
+| Đồ họa | Icon vật phẩm (A7) | 0 | `0x083C83FC` | ? | 522 | id vật phẩm; màu ở `0x0841A100` | graphics.md |
 | Đồ họa | Icon giao diện: bảng màu, rồi kho hình (A7) | 887 (68% là 0x00/0xFF) | `0x083D3D18` | ? | 38 | hình ở `0x083D3D64` | graphics.md |
 | Đồ họa | Chân dung | 926 (6% là 0x00/0xFF) | `0x083E105C` | ? | 103 | unit đặc biệt +0xB | graphics.md |
 | Đồ họa | Màu của icon vật phẩm | 0 | `0x0841A100` | `0x0841A160` | 3 × 32 byte | bảng màu của icon | graphics.md |
@@ -131,8 +155,9 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Trọng số điểm dispatch | 1.340 (14% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |
 | World map | Tỉ lệ thành công theo grade | 0 | `0x08527E4E` | `0x08527E5F` |  | `world/dispatch_grades.tsv` | game-data.md |
 | World map | Thưởng gil và AP theo grade | 260 (88% là 0x00/0xFF) | `0x08391B60` | `0x08391B74` |  | `world/dispatch_grades.tsv` | game-data.md |
-| Thế giới | Phần thưởng kho báu theo kiểu ô xung quanh | 72 (53% là 0x00/0xFF) | `0x08391BBC` | `0x08391D1C` | 5 bảng rời | kiểu của các ô | game-data.md |
+| Thế giới | Phần thưởng kho báu theo kiểu ô xung quanh; kiểu vùng của địa điểm (`0x08391CA4`, 30 × 4) | 72 (53% là 0x00/0xFF) | `0x08391BBC` | `0x08391D1C` | 5 bảng rời | kiểu của các ô | game-data.md |
 | Thế giới | Cơ sở trong thị trấn (quán rượu, cửa hàng, nhà tù...) | 0 | `0x08391D1C` | `0x08391D44` | 5 × 8 | địa điểm - 2 | game-data.md |
+| Nhân vật | Điều kiện mở job | 0 | `0x085231A4` | `0x085231F4` | 20 × 4 | job +0x30; giữ {job, số kỹ năng} × 2 | game-data.md |
 | World map | Khoá nghề của unit đi dispatch | 0 | `0x085231F4` | `0x0852324A` |  | `world/job_keys.tsv` | game-data.md |
 | World map | Nhóm vật phẩm thưởng ngẫu nhiên | 0 | `0x08529494` | `0x085295D4` |  | `world/reward_pools.tsv` | game-data.md |
 | World map | Message mô tả của địa điểm (HELP) | 410 (29% là 0x00/0xFF) | `0x0839191C` | `0x0839195A` |  | `world/place_help.tsv` | game-data.md |

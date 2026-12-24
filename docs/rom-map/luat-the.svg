@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 936 270" width="936" height="270" role="img" aria-label="Lịch luật, thẻ luật, luật và những gì một luật cấm hoặc phạt.">
+<rect width="936" height="270" fill="#ffffff" />
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b6e6a" /></marker></defs>
+<rect x="10" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="20" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Kho thẻ của người bán thẻ</text>
+<text x="20" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08528C86 · 7 × 58</text>
+<text x="20" y="62" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">cột 45: mọi thẻ 1..177</text>
+<rect x="10" y="104" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="20" y="123" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Lịch luật</text>
+<text x="20" y="139" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08528E1C · 7 × 20 × 2</text>
+<text x="20" y="154" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">7 bộ theo cốt truyện</text>
+<rect x="10" y="196" width="236" height="62" rx="5" fill="#e8e1f5" stroke="#c9cfda" />
+<text x="20" y="215" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Nhiệm vụ</text>
+<text x="20" y="231" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0855AE4C · 512 × 0x46</text>
+<text x="20" y="246" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">thẻ thưởng</text>
+<rect x="350" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Hạng của 7 thẻ thêm</text>
+<text x="360" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0839475C · 7 × 4</text>
+<text x="360" y="62" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">thẻ 171..177</text>
+<rect x="350" y="104" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="123" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Luật</text>
+<text x="360" y="139" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08528F34 · 86 × 0x10</text>
+<text x="360" y="154" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">+4 kiểu kiểm tra  +5.. tham số</text>
+<rect x="350" y="196" width="236" height="62" rx="5" fill="#f8dde0" stroke="#c9cfda" />
+<text x="360" y="215" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Chuỗi &quot;units&quot;</text>
+<text x="360" y="231" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08526680 · 753</text>
+<rect x="690" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Nhóm lệnh của job</text>
+<text x="700" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08527244 · 4 B mỗi dòng</text>
+<rect x="690" y="104" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="123" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Trạng thái mà luật xét</text>
+<text x="700" y="139" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083A8C3C · 21 × 1</text>
+<rect x="690" y="196" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="215" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Án phạt thẻ vàng</text>
+<text x="700" y="231" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083A8260 · 4 mức</text>
+<text x="700" y="246" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">mức: thẻ vàng + 2 × thẻ đỏ</text>
+<line x1="246" y1="32.6667" x2="350" y2="43" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="53.3333" x2="350" y2="119.5" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="135" x2="350" y2="135" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="227" x2="350" y2="150.5" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="468" y1="166" x2="468" y2="196" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="119.5" x2="690" y2="43" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="135" x2="690" y2="135" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="150.5" x2="690" y2="227" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<text x="304.24" y="35.4533" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">cột 45</text><text x="304.24" y="35.4533" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">cột 45</text>
+<text x="304.24" y="87.3867" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">id luật</text><text x="304.24" y="87.3867" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">id luật</text>
+<text x="304.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">id luật</text><text x="304.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">id luật</text>
+<text x="304.24" y="181.16" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">+0x26, +0x28</text><text x="304.24" y="181.16" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">+0x26, +0x28</text>
+<text x="474" y="185" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">625 + id</text><text x="474" y="185" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="start">625 + id</text>
+<text x="644.24" y="73.66" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">kiểu 1, 20</text><text x="644.24" y="73.66" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">kiểu 1, 20</text>
+<text x="644.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">kiểu 16</text><text x="644.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">kiểu 16</text>
+<text x="644.24" y="190.34" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">+0xD</text><text x="644.24" y="190.34" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">+0xD</text>
+</svg>

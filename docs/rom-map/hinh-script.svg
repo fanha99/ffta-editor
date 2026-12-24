@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1276 638" width="1276" height="638" role="img" aria-label="Hình của unit và vật phẩm; bảng lệnh của hai loại script.">
+<rect width="1276" height="638" fill="#ffffff" />
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#0b6e6a" /></marker></defs>
+<rect x="10" y="104" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="20" y="123" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Số bộ sprite</text>
+<text x="20" y="139" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">job +7 · unit đặc biệt +4</text>
+<rect x="10" y="288" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="20" y="307" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Vật phẩm</text>
+<text x="20" y="323" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0851D180 · 376 × 0x20</text>
+<rect x="10" y="472" width="236" height="62" rx="5" fill="#dbe9f7" stroke="#c9cfda" />
+<text x="20" y="491" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Script cutscene</text>
+<text x="20" y="507" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x089A5D54 · 62 nhóm</text>
+<rect x="10" y="564" width="236" height="62" rx="5" fill="#dbe9f7" stroke="#c9cfda" />
+<text x="20" y="583" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Script kích hoạt (VM nhỏ)</text>
+<text x="20" y="599" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08A1A908 · 8 bank</text>
+<rect x="350" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Con trỏ hành động của bộ sprite</text>
+<text x="360" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08390E44 · 248 × 4</text>
+<rect x="350" y="104" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="123" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Số tile VRAM của bộ sprite</text>
+<text x="360" y="139" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08391224 · 248 × 2</text>
+<text x="360" y="154" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">16 hoặc 24</text>
+<rect x="350" y="196" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="215" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Hình nhỏ của bộ sprite</text>
+<text x="360" y="231" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08393F0C · 248 × 2</text>
+<rect x="350" y="288" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="307" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Icon vật phẩm</text>
+<text x="360" y="323" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083C83FC · A7</text>
+<rect x="350" y="380" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="360" y="399" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Bảng màu của icon vật phẩm</text>
+<text x="360" y="415" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083C7FE8 · 522 × 2</text>
+<rect x="350" y="472" width="236" height="62" rx="5" fill="#e6e6e6" stroke="#c9cfda" stroke-dasharray="4 3" />
+<text x="360" y="491" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Lệnh của script cảnh</text>
+<text x="360" y="507" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083A7EE4 · 114 × 6</text>
+<text x="360" y="522" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">độ dài, hàm</text>
+<rect x="350" y="564" width="236" height="62" rx="5" fill="#e6e6e6" stroke="#c9cfda" stroke-dasharray="4 3" />
+<text x="360" y="583" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Lệnh của script kích hoạt</text>
+<text x="360" y="599" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0836D5A4 · 17 × 6</text>
+<text x="360" y="614" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">độ dài, hàm</text>
+<rect x="690" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Khung hình và mảnh</text>
+<text x="700" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x08852E7C</text>
+<text x="700" y="62" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">bản ghi khung ở 0x088540FC</text>
+<rect x="690" y="196" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="215" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Hình nhỏ</text>
+<text x="700" y="231" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083B5A5C</text>
+<rect x="690" y="288" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="307" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Icon giao diện</text>
+<text x="700" y="323" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083D3D18 · 38</text>
+<text x="700" y="338" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">hình ở 0x083D3D64</text>
+<rect x="690" y="380" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="399" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Màu của icon</text>
+<text x="700" y="415" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0841A100 · 3 × 32 B</text>
+<rect x="690" y="472" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="491" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Trang danh sách người làm</text>
+<text x="700" y="507" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x083A832C</text>
+<text x="700" y="522" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">hình ở 0x08A1BEDC</text>
+<rect x="690" y="564" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="700" y="583" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Màu của băng nhiệm vụ</text>
+<text x="700" y="599" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0841A260 · 2 × 32 B</text>
+<text x="700" y="614" font-size="11" font-weight="400" font-family="Segoe UI, Arial, sans-serif" fill="#5b6577">hình ở 0x083C11BC</text>
+<rect x="1030" y="12" width="236" height="62" rx="5" fill="#fbe9cf" stroke="#c9cfda" />
+<text x="1040" y="31" font-size="13" font-weight="600" font-family="Segoe UI, Arial, sans-serif" fill="#1c2330">Tile của sprite</text>
+<text x="1040" y="47" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#1c2330">0x0869B89C</text>
+<line x1="246" y1="119.5" x2="350" y2="43" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="135" x2="350" y2="135" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="150.5" x2="350" y2="227" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="43" x2="690" y2="43" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="926" y1="43" x2="1030" y2="43" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="227" x2="690" y2="227" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="308.667" x2="350" y2="319" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="329.333" x2="350" y2="411" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="411" x2="690" y2="411" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="808" y1="350" x2="808" y2="380" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="503" x2="350" y2="503" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="246" y1="595" x2="350" y2="595" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="492.667" x2="690" y2="503" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<line x1="586" y1="513.333" x2="690" y2="595" marker-end="url(#ah)" stroke="#0b6e6a" stroke-width="1.6" />
+<text x="304.24" y="73.66" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số bộ</text><text x="304.24" y="73.66" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">số bộ</text>
+<text x="304.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số bộ</text><text x="304.24" y="132" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">số bộ</text>
+<text x="304.24" y="190.34" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số bộ</text><text x="304.24" y="190.34" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">số bộ</text>
+<text x="644.24" y="40" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">con trỏ</text><text x="644.24" y="40" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">con trỏ</text>
+<text x="984.24" y="40" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">con trỏ</text><text x="984.24" y="40" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">con trỏ</text>
+<text x="644.24" y="224" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số hình</text><text x="644.24" y="224" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">số hình</text>
+<text x="304.24" y="311.453" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">id</text><text x="304.24" y="311.453" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">id</text>
+<text x="304.24" y="372.067" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">id</text><text x="304.24" y="372.067" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">id</text>
+<text x="644.24" y="408" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số bảng</text><text x="644.24" y="408" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">số bảng</text>
+<text x="814" y="369" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">số bảng</text><text x="814" y="369" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="start">số bảng</text>
+<text x="304.24" y="500" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">mã lệnh</text><text x="304.24" y="500" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">mã lệnh</text>
+<text x="304.24" y="592" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">mã lệnh</text><text x="304.24" y="592" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">mã lệnh</text>
+<text x="644.24" y="495.453" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">lệnh</text><text x="644.24" y="495.453" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">lệnh</text>
+<text x="644.24" y="556.067" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#ffffff" text-anchor="middle" stroke="#ffffff" stroke-width="4" stroke-linejoin="round">lệnh</text><text x="644.24" y="556.067" font-size="11" font-weight="500" font-family="Consolas, monospace" fill="#0b6e6a" text-anchor="middle">lệnh</text>
+</svg>
