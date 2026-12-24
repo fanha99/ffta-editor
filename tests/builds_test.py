@@ -7,6 +7,7 @@
 deployment screen, with and without each edit.  PNGs are under
 build/test/builds/run/.
 """
+import copy
 import os
 import shutil
 import sys
@@ -90,6 +91,32 @@ def tiled():
             images['tmx-edit'] != images['tmx-same'])
 
 
+def deploy():
+    """The start tiles of the template encounter, two of them moved, in a
+    battle that states none of its own."""
+    folder = os.path.join(W, 'battles')
+    code, out = t.tool('ffta.battle.battles', t.ROM, 'dump', folder)
+    if not t.check('the battle sheets are written', code == 0, out[-400:]):
+        return
+    plain = copy.deepcopy(SPEC)
+    del plain['battles'][0]['encounter']['deploy']
+    images['deploy-same'] = build(battles=folder, new_battles=plain)
+    t.check('unedited battle sheets change nothing',
+            images['deploy-same'] == build(new_battles=plain))
+    path = os.path.join(folder, 'encounters.tsv')
+    with open(path, encoding='utf-8-sig') as f:
+        rows = [r.split('\t') for r in f.read().split('\n')]
+    cell = next(r for r in rows if r[0] == str(TEMPLATE))
+    column = rows[0].index('deploy')
+    tiles = cell[column].split()
+    cell[column] = ' '.join(['9,8', '9,9'] + tiles[2:])
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(map('\t'.join, rows)))
+    images['deploy-edit'] = build(battles=folder, new_battles=plain)
+    t.check('the moved start tiles are written',
+            images['deploy-edit'] != images['deploy-same'])
+
+
 def boot():
     game = wm.Game(t.RECOMP, os.path.join(W, 'run'))
     with open(t.new_game_save(), 'rb') as f:
@@ -122,10 +149,14 @@ def boot():
     t.check('tiles changed in the .tmx show',
             len(found) > 500 and all(y < 110 for _, y in found),
             len(found))
+    found = changed('deploy-edit', 'deploy-same')
+    t.check('moved start tiles show on the deployment screen',
+            len(found) > 500, len(found))
 
 
 sheet()
 tiled()
+deploy()
 if '--boot' in sys.argv:
     boot()
 t.finish()

@@ -45,4 +45,5 @@ unedited workspace builds the ROM's bytes.
 
 `tests/builds_test.py --boot`, frame 15,100 of `newbattle_test.py`'s battle: the
 Goblin's sprite sheet in other colours changes only the Goblin. The battle's map
-exported to Tiled and imported looks the same; tiles changed in the `.tmx` show.
+exported to Tiled and imported looks the same; tiles changed in the `.tmx` show. Two of the template encounter's start tiles
+moved in `battles/encounters.tsv` move on the deployment screen.
