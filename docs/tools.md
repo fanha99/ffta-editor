@@ -28,7 +28,7 @@ In a terminal in the repository folder (here `E:\FFTA-MOD`):
 
 ```sh
 pip install -r requirements-ui.txt     # once
-python -m ffta.ui                      # opens the last workspace used
+python -m ffta.ui                      # then New workspace or Open workspace
 ```
 
 The first time, press **New workspace** (*Tạo workspace*) and choose an empty

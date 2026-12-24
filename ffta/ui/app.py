@@ -424,7 +424,6 @@ class Window(QMainWindow):
         self.yours, self.picked = False, {}
         self.shelf, self.entry = ORIGIN, None
         self.undo.clear()
-        self.remember('workspace', ws.path)
         self.build()
         return True
 
@@ -1595,7 +1594,7 @@ def main(argv):
     app = QApplication.instance() or QApplication([])
     window = Window()
     window.show()
-    path = argv[0] if argv else window.setting('workspace')
-    if path and os.path.exists(os.path.join(path, 'mod.json')):
-        window.load(path)
+    # none is opened by itself: several windows may work on different ones
+    if argv and os.path.exists(os.path.join(argv[0], 'mod.json')):
+        window.load(argv[0])
     return app.exec()

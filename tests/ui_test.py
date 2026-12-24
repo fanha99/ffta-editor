@@ -1882,6 +1882,35 @@ PARTS = {
 }
 
 
+def started(w):
+    """What the program opens by itself, with `w` remembered by an older one."""
+    opened = []
+
+    class Seen(app.Window):
+        def __init__(self):
+            super().__init__(settings=False)
+
+        def setting(self, key, default=''):
+            return w if key == 'workspace' else super().setting(key, default)
+
+        def show(self):
+            pass
+
+        def load(self, path):
+            opened.append(path)
+
+    real = app.Window, QApplication.exec
+    app.Window, QApplication.exec = Seen, lambda *_: 0
+    try:
+        app.main([])
+        alone = list(opened)
+        app.main([w])
+    finally:
+        app.Window, QApplication.exec = real
+    t.check('the program starts with no workspace, or with the one it is given',
+            (alone, opened) == ([], [w]), [alone, opened])
+
+
 def main():
     global HERE
     part = next((a for a in sys.argv[1:] if a in PARTS), None)
@@ -1913,6 +1942,8 @@ def main():
         t.check('a new workspace is made and opens', ws is not None
                 and not errors, errors or window.problems.count())
     ws = window.ws
+    if part in (None, 'main'):
+        started(w)
     for name in [part] if part else PARTS:
         for run in PARTS[name]:
             start = time.time()
