@@ -129,6 +129,17 @@ ROM = {
                    'height units the judge comes down'),
     'judge.sfx': ([(MOV, 0x0812BB82)], 0, 0, 255, 'sound of the judge'),
     'leave.sfx': ([(MOV, 0x08121B34)], 0, 0, 255, 'sound of leave_scene'),
+    'descent.radius': ([(MOV + 2, 0x0811BCD2), (MOV + 1, 0x0811BDD8)], 0, 1,
+                       255, 'clip 10 11: the window\'s radius'),
+    'descent.grow': ([(MOV + 3, 0x0811BCD4), (MOV + 3, 0x0811BDDC)], 0, 1,
+                     255, 'clip 10 11: frames it opens and closes'),
+    'descent.wait': ([(MOV, 0x0811BCDA)], 0, 1, 255,
+                     'clip 10 11: frames before the unit comes down'),
+    'descent.fall': ([(MOV + 3, 0x0811BCF8), (MOV + 3, 0x0811BD1C)], 0, 1,
+                     255, 'clip 10 11: frames it comes down'),
+    'descent.below': ([(ADD, 0x0811BC1C), (ADD + 1, 0x0811BD06),
+                       (ADD + 2, 0x0811BD16)], 0, 0, 255,
+                      'clip 10 11: the unit is this far under the middle'),
     'fly.glide': ([(MOV + 3, 0x0811C41C), (MOV + 3, 0x0811C42E)], 0, 1, 255,
                   'clip 14 15 18: frames of the flight'),
     'fly.wait': ([(MOV, 0x0811C4AE)], 0, 1, 255,
@@ -323,6 +334,7 @@ PLAYER = {
     'shadow.rows': ((4, 7, 8, 8, 8, 7, 4), 'half widths of the shadow'),
     'shadow.large': ((3, 6, 8, 9, 9, 8, 6, 3), 'and of the wider one'),
     'quench.lead': (3, 'clip 5: before the palette script'),
+    'descent.lead': (13, 'clip 10 11: before the first blend step'),
     'darken.frames': (20, 'clip 45 46: steps'),
     'darken.late': (2, 'clip 45 46: frames to step 0'),
     **{'banner.shape%02d' % i: ((t, *rows), 'mission banner: frame, then how '
@@ -510,7 +522,9 @@ def _shipped():
         'ritual.pillar': 10, 'ritual.swap': 20, 'ritual.tail': 40,
         'depart.wait': 25, 'depart.white': 8, 'depart.whiten': 150,
         'depart.up': 16, 'depart.rise': 150, 'depart.map_y': 24,
-        'depart.first_y': 36, 'depart.second_y': 24})
+        'depart.first_y': 36, 'depart.second_y': 24,
+        'descent.radius': 94, 'descent.grow': 40, 'descent.wait': 60,
+        'descent.fall': 80, 'descent.below': 12})
     return out
 
 
