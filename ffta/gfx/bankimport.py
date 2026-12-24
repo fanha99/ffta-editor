@@ -18,7 +18,9 @@ from ffta.gfx import banks
 from ffta.gfx import screens_assets as A
 from ffta.gfx import screens_export as X
 from ffta.gfx.screens_gba import read_indexed, tile
+from ffta.pic import cut, gba
 from ffta.pic.bgr import same
+from ffta.pic.model import Piece, Tiles
 
 INDEX = 'banks/coverage.json'
 
@@ -48,13 +50,15 @@ def pixel(r, off, bpp, i, j):
 
 class Picture:
     """A bank's sheet.png.  name: its path under screens/ without '.png'.
-    pieces: (resource, byte offset, x, y, hflip, vflip, palette bank) of the
-    8x8 tiles, the bottom one first."""
+    cells: [((left, top, width, height), pieces)], the pieces (resource, byte
+    offset, x, y, hflip, vflip, palette bank) of the 8x8 tiles, the bottom one
+    first.  What of a piece reaches past its cell is not written."""
 
-    def __init__(self, name, bpp, width, height, colours, pieces):
+    def __init__(self, name, bpp, width, height, colours, cells):
         self.name, self.bpp = name, bpp
         self.width, self.height = width, height
-        self.colours, self.pieces = colours, pieces
+        self.colours, self.cells = colours, cells
+        self.pieces = [q for _, found in cells for q in found]
         self._places = None
 
     def _inside(self, x, y):
@@ -73,28 +77,44 @@ class Picture:
                         rows[y + j][x + i] = v + 16 * bank
         return rows
 
+    def lying(self, changed=None):
+        """The cut.Places of the cells where the bool array `changed` is set,
+        of all cells without it."""
+        out = cut.Places({}, {}, self.bpp)
+        for (left, top, width, height), pieces in self.cells:
+            if changed is not None \
+                    and not changed[top:top + height, left:left + width].any():
+                continue
+            found = self._cell((left, top, width, height), pieces)
+            out.under.update(((x + left, y + top), under)
+                             for (x, y), under in found.under.items())
+            out.values.update(found.values)
+        return out
+
+    def _cell(self, box, pieces):
+        """cut.places of one cell, the tiles of its pieces put side by side."""
+        bpp, size = self.bpp, 8 * self.bpp
+        blocks = {}                 # (resource, offset) -> tile number here
+        laid = []
+        for r, off, x, y, hf, vf, bank in reversed(pieces):     # front first
+            n = blocks.setdefault((r, off), len(blocks))
+            laid.append(Piece(x, y, 8, 8, n * (bpp // 4), bank, hf, vf, bpp))
+        data = b''.join(bytes(r.data[off:off + size]) for r, off in blocks)
+        found = list(blocks)
+
+        def key(i):
+            r, off = found[i // 64]
+            return pixel(r, off, bpp, i % 8, i % 64 // 8)
+
+        return cut.places(Tiles(gba.tiles(data, bpp), bpp, self.name), laid,
+                          box, key)
+
     @property
     def places(self):
         """{(x, y): [(pixel, palette bank), ...]} bottom first."""
         if self._places is None:
-            self._places = out = {}
-            for r, off, x, y, hf, vf, bank in self.pieces:
-                for j in range(8):
-                    for i in range(8):
-                        if self._inside(x + i, y + j):
-                            out.setdefault((x + i, y + j), []).append((pixel(
-                                r, off, self.bpp, 7 - i if hf else i,
-                                7 - j if vf else j), bank))
+            self._places = self.lying().under
         return self._places
-
-
-def _shown(picture, sources, wanted):
-    """(index, pixel that gives it) with the edits `wanted` made."""
-    for source, bank in reversed(sources):
-        v = wanted[source][0] if source in wanted else value(source)
-        if v:
-            return v + 16 * bank if picture.bpp == 4 else v, source
-    return 0, None
 
 
 def picture(rom, store, entry):
@@ -111,8 +131,9 @@ def picture(rom, store, entry):
             backing[at + k] = r, k
     add = entry.get('tile_add', 0)
     width, height = made['width'], made['height']
-    pieces, bpp = [], 4
+    cells, bpp = [], 4
     for n in made['shown']:
+        pieces = []
         column, row = made['cells'][n]
         cx = column * width - made['left']
         cy = row * height - made['top']
@@ -133,11 +154,12 @@ def picture(rom, store, entry):
                         pieces.append((r, off, cx + x + 8 * c,
                                        cy + y + 8 * q, hf, vf,
                                        bank if bpp == 4 else 0))
+        cells.append(((column * width, row * height, width, height), pieces))
     colours = X.colours(rom, [(int(p['source'], 16), p['first'], p['count'])
                               for p in entry['palette']])
     return Picture('banks/%s/sheet' % entry['name'], bpp,
                    made['across'] * width, made['rows'] * height, colours,
-                   pieces)
+                   cells)
 
 
 def pictures(rom, store):
@@ -228,12 +250,18 @@ def _read(path, p):
     return rows
 
 
+def _array(rows):
+    """uint8 (h, w) of rows of colour numbers."""
+    return np.frombuffer(b''.join(map(bytes, rows)),
+                         np.uint8).reshape(len(rows), -1)
+
+
 def plan(rom, store, indir, loose):
     """(edits, changed): {tile pixel: colour} of the bank sheets under `indir`
     that were edited, and their names.  `loose` is what the tile sheets and
     tilemapped pictures change already, {(resource, offset, bpp): (rows,
     where)}.  Raises ValueError for what cannot be stored; writes nothing."""
-    changes, changed = [], []
+    edited, changed = [], []        # (name, Places, was, now), names
     if not os.path.isdir(os.path.join(indir, 'banks')):
         return {}, []
     for p in pictures(rom, store):
@@ -244,70 +272,19 @@ def plan(rom, store, indir, loose):
         if all(bytes(a) == bytes(b) for a, b in zip(was, new)):
             continue
         changed.append(p.name)
-        for y in range(p.height):
-            for x in range(p.width):
-                if new[y][x] == was[y][x]:
-                    continue
-                if (x, y) not in p.places:
-                    raise ValueError('%s, pixel %d,%d: no piece covers it, it '
-                                     'cannot be stored' % (p.name, x, y))
-                changes.append((p, x, y, p.places[x, y], was[y][x],
-                                new[y][x]))
-    if not changes:
+        was, new = _array(was), _array(new)
+        edited.append((p.name, p.lying(was != new), was, new))
+    if not edited:
         return {}, changed
 
-    wanted = {}                     # tile pixel -> (colour, where)
+    already = {}                    # tile pixel -> (colour, where)
     for (r, off, bpp), (rows, where) in loose.items():
         for j in range(8):
             for i in range(8):
                 s = pixel(r, off, bpp, i, j)
                 if rows[j][i] != value(s):
-                    wanted[s] = rows[j][i], where
-
-    def want(source, v, who):
-        first = wanted.setdefault(source, (v, who))
-        if first[0] != v:
-            raise ValueError('one tile pixel is changed two ways: %s (colour '
-                             '%d) and %s (colour %d)'
-                             % (first[1], first[0], who, v))
-
-    def where(p, x, y):
-        return '%s, pixel %d,%d' % (p.name, x, y)
-
-    def wrong(p, x, y, v):
-        return ValueError('%s: colour %d is not of the palette bank of the '
-                          'piece there' % (where(p, x, y), v))
-
-    later = []                      # drawn where nothing showed
-    for p, x, y, sources, old, v in changes:
-        if not v:
-            for source, _ in sources:
-                want(source, 0, where(p, x, y))
-        elif old:
-            source = _shown(p, sources, {})[1]
-            bank = next(b for s, b in reversed(sources) if s == source)
-            if p.bpp == 4 and v >> 4 != bank:
-                raise wrong(p, x, y, v)
-            want(source, v & 15 if p.bpp == 4 else v, where(p, x, y))
-        else:
-            later.append((p, x, y, sources, v))
-    for p, x, y, sources, v in later:
-        fit = [s for s, b in sources if p.bpp == 8 or b == v >> 4]
-        if not fit:
-            raise wrong(p, x, y, v)
-        c = v & 15 if p.bpp == 4 else v
-        best = next((s for s in reversed(fit)
-                     if s in wanted and wanted[s][0] == c), fit[-1])
-        want(best, c, where(p, x, y))
-    for p, x, y, sources, _, v in changes:
-        got, source = _shown(p, sources, wanted)
-        if got != v:
-            raise ValueError('overlapping pieces are changed two ways: %s '
-                             '(colour %d) and %s (colour %d)'
-                             % (wanted[source][1] if source in wanted
-                                else 'what lies over it', got,
-                                where(p, x, y), v))
-    return {s: w[0] for s, w in wanted.items() if w[0] != value(s)}, changed
+                    already[s] = rows[j][i], where
+    return cut.changes(edited, already), changed
 
 
 def affected(rom, store, indir):

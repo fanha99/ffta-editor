@@ -75,7 +75,8 @@ def picture(rom, b, record):
     mirror = bool(rom[record - sp.BASE + 0x11])
     flip = bool(rom[record - sp.BASE + 0x12])
     out = {}
-    for x, y, w, h, tile in sp.frame_sprites(rom, b['oam'] + oam):
+    # the first object is in front, so it is drawn last
+    for x, y, w, h, tile in reversed(sp.frame_sprites(rom, b['oam'] + oam)):
         y = y - 256 if y >= 128 else y
         # a frame's flips turn each object about the unit's place; the
         # offset is added after

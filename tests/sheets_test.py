@@ -7,6 +7,7 @@ the way back into the tiles, and what it refuses.
 import json
 import os
 import shutil
+import struct
 from array import array
 
 import testlib as t
@@ -120,8 +121,9 @@ def covered(rom, b, found, column, row):
     """The places of a cell that an object lies on, those in the cell."""
     record = records(rom, b, found.meta['set'])[column, row]
     ax, ay = found.meta['anchor']
-    return {p: s for p, s in sheetimport.layers(rom, b, record).items()
-            if 0 <= p[0] + ax < found.width and 0 <= p[1] + ay < found.height}
+    found = sheetimport.places(rom, b, record,
+                               (-ax, -ay, found.width, found.height))
+    return {(x - ax, y - ay): s for (x, y), s in found.under.items()}
 
 
 def records(rom, b, number):
@@ -202,6 +204,41 @@ def refusal_checks(rom, base, temp):
                         source, out, '--rom', t.ROM)
     t.check('nothing is written when a folder is refused',
             code and not os.path.exists(out), text)
+
+
+def stacked_checks(rom, base, temp):
+    """No shipped frame puts an object on another: here the second object of
+    one is moved onto the first."""
+    b = sp.bases(rom)
+    for (column, row), record in sorted(records(rom, b, 0).items()):
+        at = b['oam'] - sp.BASE + struct.unpack_from(
+            '<I', rom, record - sp.BASE + 4)[0]
+        if len(sp.frame_sprites(rom, at + sp.BASE)) > 1:
+            break
+    image = bytearray(rom)
+    image[at + 8:at + 12] = rom[at + 2:at + 6]      # y, shape; x, size
+    image = bytes(image)
+    x, y, w, h, _ = sp.frame_sprites(image, at + sp.BASE)[0]
+    lone = bytearray(image)
+    lone[at] = 1                                    # the first object alone
+    first = sheets.picture(bytes(lone), b, record)
+    both = sheets.picture(image, b, record)
+    t.check('of two objects on each other the first is in front',
+            first and all(both[p] == v for p, v in first.items()))
+
+    sheets.export(image, os.path.join(temp, 'stacked'), [0])
+    found = Set(os.path.join(temp, 'stacked', '000'))
+    p, v = min((p, v) for p, v in found.pixels(column, row).items()
+               if first.get(p) == v)
+    found.put(column, row, p, v % 15 + 1)
+    edits, _ = sheetimport.plan(image, [found.save(os.path.join(temp, 'front'))])
+    new = sheetimport.patched(image, edits)
+    t.check('and a pixel drawn there is written into the first',
+            len(edits) == 1
+            and sheets.picture(bytes(new), b, record)[p] == v % 15 + 1
+            and sheets.picture(
+                bytes(sheetimport.patched(bytes(lone), edits)), b,
+                record)[p] == v % 15 + 1)
 
 
 def edit_checks(rom, base, temp):
@@ -286,6 +323,7 @@ def main():
             and sheetimport.patched(rom, edits) == rom, len(edits))
 
     edit_checks(rom, base, temp)
+    stacked_checks(rom, base, temp)
     refusal_checks(rom, base, temp)
     t.finish()
 
