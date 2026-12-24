@@ -14,6 +14,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 from ffta import campaign
+from ffta.core.build import B, ENC_REC, ENCOUNTERS
+from ffta.field import mapdata, tmx
 from ffta.gfx import sheets, sprites as sp
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 import newbattle_test as nb
@@ -22,6 +24,7 @@ import worldmap_data_boot as wm
 GOBLIN_SET = 88
 FRAME = 15100               # nobody placed yet, the Goblin on the screen
 SPEC = {'battles': nb.SPEC['battles'][:1]}
+TEMPLATE = SPEC['battles'][0]['encounter']['template']
 
 rom = t.rom()
 W = t.work('builds', 'x')[:-2]
@@ -54,6 +57,39 @@ def sheet():
     t.check('the recoloured sheet is written', images['sheet'] != base)
 
 
+def tiled():
+    """The battle's map through Tiled and back, then with a block of its
+    ground layer filled with one tile."""
+    folder = os.path.join(W, 'tiled')
+    number = rom[ENCOUNTERS - B + TEMPLATE * ENC_REC + 2]
+    mapdata.write_dir(mapdata.read_map(rom, number),
+                      os.path.join(folder, 'map'))
+    tmx.export(os.path.join(folder, 'map'), folder)
+    path = os.path.join(folder, 'map.tmx')
+
+    def through(name):
+        out = os.path.join(folder, name)
+        tmx.import_(path, out)
+        return build(edited_maps={str(number): out})
+
+    images['tmx-same'] = through('same')
+
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    start = text.index('<data encoding="csv">', text.index('name="ground"'))
+    start = text.index('\n', start) + 1
+    end = text.rindex('\n', start, text.index('</data>', start))
+    rows = [r.rstrip(',').split(',') for r in text[start:end].split('\n')]
+    tile = rows[42][42]                 # around the deployment tile
+    for row in rows[40:48]:
+        row[36:48] = [tile] * 12
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(text[:start] + ',\n'.join(map(','.join, rows)) + text[end:])
+    images['tmx-edit'] = through('edit')
+    t.check('the edit made in the .tmx is written',
+            images['tmx-edit'] != images['tmx-same'])
+
+
 def boot():
     game = wm.Game(t.RECOMP, os.path.join(W, 'run'))
     with open(t.new_game_save(), 'rb') as f:
@@ -80,9 +116,16 @@ def boot():
             found and all(88 <= x < 124 and 44 <= y < 88 for x, y in found),
             '%d pixels, %s..%s' % (len(found), min(found, default=None),
                                    max(found, default=None)))
+    t.check('a map through Tiled and back looks the same',
+            not changed('tmx-same'))
+    found = changed('tmx-edit')
+    t.check('tiles changed in the .tmx show',
+            len(found) > 500 and all(y < 110 for _, y in found),
+            len(found))
 
 
 sheet()
+tiled()
 if '--boot' in sys.argv:
     boot()
 t.finish()
