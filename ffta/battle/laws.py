@@ -130,7 +130,7 @@ def describe(rom, ui, type_, params):
         return [STATUS_BITS.get(p, 'status %d' % p) for p in ps]
     if type_ == 16:
         return [STATUS_BITS.get(p, 'status %d' % p)
-                for p in rom[STATUS_LIST - B:][:STATUS_COUNT]]
+                for p in rom[STATUS_LIST - B:STATUS_LIST - B + STATUS_COUNT]]
     if type_ == 17:
         return [RACES.get(p, 'race %d' % p) for p in (ps or [0])]
     return ps
@@ -139,7 +139,7 @@ def describe(rom, ui, type_, params):
 def read_laws(rom, names, ui, base=LAWS):
     out = []
     for i in range(COUNT):
-        r = rom[base - B + i * STRIDE:][:STRIDE]
+        r = rom[base - B + i * STRIDE:base - B + i * STRIDE + STRIDE]
         flags = r[2] | r[3] << 8
         type_ = r[4]
         try:
@@ -164,7 +164,7 @@ def read_sets(rom, base=SETS):
 
 
 def read_stock(rom):
-    return [list(rom[STOCK - B + STOCK_LEN * r:][:STOCK_LEN])
+    return [list(rom[STOCK - B + STOCK_LEN * r:STOCK - B + STOCK_LEN * r + STOCK_LEN])
             for r in range(STOCK_ROWS)]
 
 
@@ -177,11 +177,11 @@ def read_penalties(rom, names, ui):
         'kinds': {k: {'name': ui[716 + k], 'effect': v}
                   for k, v in PENALTIES.items()},
         'tier': 'yellow + 2*red: under 3, under 7, under 12, 12 or more',
-        'stat_divisor': list(rom[STAT_DIVISORS - B:][:4]),
-        'cards_taken': list(rom[CARD_FINE - B:][:4]),
+        'stat_divisor': list(rom[STAT_DIVISORS - B:STAT_DIVISORS - B + 4]),
+        'cards_taken': list(rom[CARD_FINE - B:CARD_FINE - B + 4]),
         'items_taken_from': [[item_name(rom, names, i)
                               for i in u16(rom, a, n)] for a, n in ITEM_FINE],
-        'gil': [GIL_FINE // d for d in rom[STAT_DIVISORS - B:][:4]],
+        'gil': [GIL_FINE // d for d in rom[STAT_DIVISORS - B:STAT_DIVISORS - B + 4]],
         'prison_battles': '(yellow + 2*red) // 2 + 1',
     }
 
@@ -298,7 +298,7 @@ def run_checks(rom, laws, names, ui):
                    for t, c in enumerate(counts[:3]))
     r.append(check('card fine counts equal the numbers in ui 738..740',
                    card_strings(pen['cards_taken']), 3,
-                   card_strings(list(rom[CARD_FINE - B + 1:][:4]))))
+                   card_strings(list(rom[CARD_FINE - B + 1:CARD_FINE - B + 1 + 4]))))
     pools = [i for p in pen['items_taken_from'][1:] for i in p]
     healing = ('Potion', 'Hi-Potion', 'X-Potion', 'Ether', 'Elixir',
                'Antidote', 'Eye Drops', 'Echo Screen', 'Maiden Kiss', 'Soft',

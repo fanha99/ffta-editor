@@ -62,15 +62,23 @@ def work(*parts):
     return path
 
 
-def tool(script, *args):
-    """Run tests/x.py or a module (ffta.x.y); returns (exit code, output)."""
+def tool(script, *args, extract=None):
+    """Run tests/x.py or a module (ffta.x.y); returns (exit code, output).
+
+    With `extract`, ffta.workspace or a script that makes a workspace runs
+    under cached.py: 'kept' copies an extraction already made of that ROM with
+    this code, 'real' makes it and keeps it for those."""
+    env = None
     if script.endswith('.py'):
         command = [os.path.join(TESTS, script)]
     else:
         command = ['-m', script]
+    if extract:
+        command = [os.path.join(TESTS, 'cached.py'), command[-1]]
+        env = dict(os.environ, EXTRACT_REAL='1' if extract == 'real' else '')
     p = subprocess.run([sys.executable, *command, *args],
                        capture_output=True, text=True, encoding='utf-8', errors='replace',
-                       cwd=ROOT)
+                       cwd=ROOT, env=env)
     return p.returncode, p.stdout + p.stderr
 
 

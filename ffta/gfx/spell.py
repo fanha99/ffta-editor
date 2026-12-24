@@ -539,23 +539,32 @@ class Spell:
         mixed = {}
         for entries, (hofs, vofs), inside, tall in layers:
             wave = frame.wave if entries is frame.bg_map else None
-            for x, y, line, colour in (
-                    (x, y, line, colour)
-                    for x, y, colour in (
-                        self._affine_pixels(*frame.affine) if entries is None
-                        else self._cached_pixels(entries))
-                    for line in range(tall)):
-                y = (y - vofs) % 256 * tall + line
-                x = (x - hofs - (wave[y] if wave and y < 160 else 0)) % 256
-                at = y * 240 + x
-                if x < 240 and y < 160 and (inside is None or at in inside):
-                    key = colour, under_bg2.get(at, screen[at])
+            if entries is None:
+                pixels = self._affine_pixels(*frame.affine)
+            else:
+                pixels = self._cached_pixels(entries)
+            # plain loops: this is run for every pixel of every layer
+            lines = range(tall)
+            for x, y, colour in pixels:
+                for line in lines:
+                    row = (y - vofs) % 256 * tall + line
+                    if row >= 160:
+                        continue
+                    column = (x - hofs - (wave[row] if wave else 0)) % 256
+                    if column >= 240:
+                        continue
+                    at = row * 240 + column
+                    if inside is not None and at not in inside:
+                        continue
+                    below = under_bg2.get(at, screen[at]) if under_bg2 \
+                        else screen[at]
+                    key = colour << 16 | below
                     out = mixed.get(key)
                     if out is None:
                         top = _channels(frame.bg_palette[colour])
                         out = mixed[key] = _colour(
                             [(a * eva + b * evb) >> 4 for a, b in
-                             zip(top, _channels(key[1]))])
+                             zip(top, _channels(below))])
                     screen[at] = out
                     if inside is not None:
                         under_bg2[at] = frame.bg_palette[colour]

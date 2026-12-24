@@ -97,15 +97,15 @@ def u32(rom, a):
 
 
 def entry_raw(rom, i):
-    return bytes(rom[ENTRY - B + i * ENTRY_SIZE:][:ENTRY_SIZE])
+    return bytes(rom[ENTRY - B + i * ENTRY_SIZE:ENTRY - B + i * ENTRY_SIZE + ENTRY_SIZE])
 
 
 def offer_raw(rom, i):
-    return bytes(rom[OFFER - B + i * OFFER_SIZE:][:OFFER_SIZE])
+    return bytes(rom[OFFER - B + i * OFFER_SIZE:OFFER - B + i * OFFER_SIZE + OFFER_SIZE])
 
 
 def enc_raw(rom, i):
-    return bytes(rom[ENC - B + i * ENC_SIZE:][:ENC_SIZE])
+    return bytes(rom[ENC - B + i * ENC_SIZE:ENC - B + i * ENC_SIZE + ENC_SIZE])
 
 
 def unpack(raw, fields):
@@ -298,11 +298,11 @@ def apply(rom, src, builder=None):
             i = int(row['index'])
             if not lo <= i < hi:
                 raise ValueError('%s: no record %d' % (name, i))
-            old = bytes(rom[base - B + i * size:][:size])
+            old = bytes(rom[base - B + i * size:base - B + i * size + size])
             vals = numbers(row, fields, name)
             was = unpack(old, fields)
             vals = {k: v for k, v in vals.items() if was[k] != v}
-            now = bytes(out[base - B + i * size:][:size])
+            now = bytes(out[base - B + i * size:base - B + i * size + size])
             for key in READ_ONLY:
                 if key in vals and vals[key] != unpack(old, fields)[key]:
                     raise ValueError('%s index %d: %s is read-only'
@@ -438,7 +438,7 @@ def checks(rom):
               and entries[i]['event'] == 168 for i in clan),
           all(entries[i - 1]['location'] == i - 225 for i in clan))
 
-    mis = [rom[0x55AE4C + 0x46 * m:][:0x46] for m in range(512)]
+    mis = [rom[0x55AE4C + 0x46 * m:0x55AE4C + 0x46 * m + 0x46] for m in range(512)]
     story = [(m, r[0x45]) for m, r in enumerate(mis)
              if r[2] & 7 in (4, 5) and r[0x45]]
     check('type 4/5 missions with an entry have mission id == entry (%d)'

@@ -76,7 +76,7 @@ def label(names, i):
 def read_abilities(rom, ui, base=ABILITY):
     out = []
     for i in range(ABILITY_COUNT):
-        r = rom[base - B + i * ABILITY_STRIDE:][:ABILITY_STRIDE]
+        r = rom[base - B + i * ABILITY_STRIDE:base - B + i * ABILITY_STRIDE + ABILITY_STRIDE]
         name, flags = struct.unpack_from('<H', r, 0)[0], \
             struct.unpack_from('<I', r, 0x10)[0]
         anim, msg = struct.unpack_from('<HH', r, 0x14)
@@ -105,7 +105,7 @@ def read_abilities(rom, ui, base=ABILITY):
 def read_effects(rom, base=EFFECT):
     out = []
     for i in range(EFFECT_COUNT):
-        t, k, h, p = rom[base - B + i * 4:][:4]
+        t, k, h, p = rom[base - B + i * 4:base - B + i * 4 + 4]
         out.append({'id': i, 'target': t, 'routine': k, 'hit': h, 'power': p})
     return out
 
@@ -212,7 +212,7 @@ def read_unit_abilities(rom, unit_names, races):
         if not units or not 0 < cnt <= 64:
             continue
         for k in range(cnt):
-            r = rom[units - B + k * 0x30:][:0x30]
+            r = rom[units - B + k * 0x30:units - B + k * 0x30 + 0x30]
             kind, job = r[0], r[1]
             if kind == 1:
                 base_job = sub_job = job

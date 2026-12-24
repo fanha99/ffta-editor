@@ -44,9 +44,12 @@ picks its map".
 import re
 import sys
 
+from ffta.core.memo import of_rom
+
 B = 0x08000000
 
 
+@of_rom
 def thumb_bl_graph(rom):
     """{target: [call sites]} for every Thumb BL pair in the ROM."""
     out = {}

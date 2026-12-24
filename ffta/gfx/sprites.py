@@ -111,12 +111,25 @@ def _shipped(v):
 
 
 def sprite_sets(rom, b):
+    """_sprite_sets(), kept for the ROM last asked about; a fresh list each
+    time, so a caller may change it."""
+    if type(rom) is not bytes:
+        return _sprite_sets(rom, b['index'])
+    if _kept[0] is not rom or _kept[1] != b['index']:
+        _kept[:] = rom, b['index'], _sprite_sets(rom, b['index'])
+    return [{'addr': s['addr'], 'actions': list(s['actions'])}
+            for s in _kept[2]]
+
+
+_kept = [None, None, None]
+
+
+def _sprite_sets(rom, idx):
     """[{actions: [frame-address or None]}] for all 248 sets.
 
     A set's action table runs to where the next set's begins, which is how
     many actions it has - the ROM states the count nowhere else.
     """
-    idx = b['index']
     tbl = []
     i = 0
     while True:

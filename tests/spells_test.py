@@ -7,11 +7,12 @@
 given Fire's animation, once as shipped and once with Fire's colours turned.
 """
 import csv
+import functools
 import os
 import shutil
 import struct
 import sys
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import testlib as t
 
@@ -24,15 +25,32 @@ from ffta.gfx.spells import assets as spells
 from ffta.gfx.spells import casting, numbers, scene
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
+from ffta.core.memo import of_rom
 
 FIRE, POTION_ABILITY = 24, 251
 FIRE_PALETTES = [0x088E9C0C, 0x088E9C14]
+WORKERS = min(4, os.cpu_count() or 1)      # processes that draw
+
+
+_dumped = []
+
+
+def copied(rom, name):
+    """A dump of `rom` in spells/<name>: dumped once in a run, then copied."""
+    d = os.path.dirname(t.work('spells', name, 'x'))
+    if not _dumped:
+        source = os.path.dirname(t.work('spells', 'dumped', 'x'))
+        shutil.rmtree(source)
+        spells.dump(rom, source)
+        _dumped.append(source)
+    shutil.rmtree(d)
+    shutil.copytree(_dumped[0], d)
+    return d
 
 
 def folder(rom, name, edit):
     """A dump of `rom` with edit(rows) applied to palettes.tsv."""
-    d = os.path.dirname(t.work('spells', name, 'x'))
-    spells.dump(rom, d)
+    d = copied(rom, name)
     path = os.path.join(d, 'palettes.tsv')
     with open(path, encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f, delimiter='\t'))
@@ -49,59 +67,93 @@ def turn_fire(rows):
         row['hue'] = '180' if str(FIRE) in row['animations'].split() else ''
 
 
+GROUND = [[(32, 40, 56)] * 240] * 160
+_sources = []       # in a drawing process: the ROM, the image of the files
+
+
+def _open(d):
+    _sources[:] = t.rom(), playdata.image(d)
+
+
+def _compare(job):
+    """(whether the ROM and the files give the same, whether the editor's
+    drawing is compose's or None with no numpy) of one casting effect,
+    animation or effect of a scene."""
+    kind, key = job
+    rom, image = _sources
+
+    def play(source):
+        if kind == 'casting':
+            return casting.Casting(source, key)
+        if kind == 'scene':
+            return scene.effect(source, key)
+        return players.effect(source, key)
+
+    def drawn(played):
+        frames = played.frames()
+        return (played.sounds(), played.parts(),
+                [played.compose(f, GROUND) for f in frames])
+
+    def cast(source):
+        played = players.before(source, key)
+        return played and (played.sounds(),
+                           [played.compose(f, GROUND) for f in played.frames()])
+
+    def of_scene(played):
+        return (played.sounds(),
+                [played.compose(f, GROUND) for f in played.frames()])
+
+    mine = play(rom)
+    if kind == 'casting':
+        return drawn(mine) == drawn(play(image)), None
+    if kind == 'scene':
+        return of_scene(mine) == of_scene(play(image)), None
+    of_rom = drawn(mine)
+    same = of_rom == drawn(play(image)) and cast(rom) == cast(image)
+    try:
+        from ffta.gfx.spellfast import Painter
+    except ImportError:
+        return same, None
+    painter = Painter(mine)
+    return same, all(painter.draw(f) == picture
+                     for f, picture in zip(mine.frames(), of_rom[2]))
+
+
 def exported(rom):
     """Every animation from the exported files is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
     shutil.rmtree(d)        # export keeps a spells/ that is already there
     playdata.export(rom, d)
-    image = playdata.image(d)
-    ground = [[(32, 40, 56)] * 240] * 160
-
-    def drawn(source, animation):
-        played = players.effect(source, animation)
-        frames = played.frames()
-        return (played.sounds(), played.parts(),
-                [played.compose(f, ground) for f in frames])
-
-    def drawn_casting(source, kind):
-        played = casting.Casting(source, kind)
-        return (played.sounds(), played.parts(),
-                [played.compose(f, ground) for f in played.frames()])
-
-    def cast(source, animation):
-        played = players.before(source, animation)
-        return played and (played.sounds(),
-                           [played.compose(f, ground) for f in played.frames()])
-
-    wrong = [a for a in players.PLAYABLE if drawn(rom, a) != drawn(image, a)
-             or cast(rom, a) != cast(image, a)]
+    playdata.image(d)       # made once, the drawing processes read it
+    with ProcessPoolExecutor(WORKERS, initializer=_open,
+                             initargs=(d,)) as pool:
+        casts = pool.map(_compare, [('casting', k) for k in casting.KINDS])
+        plays = pool.map(_compare,
+                         [('animation', a) for a in players.PLAYABLE])
+        scenes = pool.map(_compare, [('scene', c) for c in scene.CLIPS])
+        casts, plays, scenes = list(casts), list(plays), list(scenes)
     t.check('the casting effects play the same from the exported files',
-            all(drawn_casting(rom, k) == drawn_casting(image, k)
-                for k in casting.KINDS))
+            all(same for same, _ in casts))
+    wrong = [a for a, (same, _) in zip(players.PLAYABLE, plays) if not same]
     t.check('all %d animations play the same from the exported files'
             % len(players.PLAYABLE), not wrong, wrong)
-    def of_scene(source, clip):
-        played = scene.effect(source, clip)
-        return (played.sounds(),
-                [played.compose(f, ground) for f in played.frames()])
-
     t.check('the effects of scenes play the same from the exported files',
-            all(of_scene(rom, c) == of_scene(image, c) for c in scene.CLIPS))
-    try:
-        from ffta.gfx.spellfast import Painter
-    except ImportError:
+            all(same for same, _ in scenes))
+    if any(painted is None for _, painted in plays):
         print('(no numpy: the fast drawing is not compared)')
         return
-    wrong = []
-    for a in players.PLAYABLE:
-        played = players.effect(rom, a)
-        frames, painter = played.frames(), Painter(played)
-        if any(painter.draw(f) != played.compose(f, ground) for f in frames):
-            wrong.append(a)
+    wrong = [a for a, (_, painted) in zip(players.PLAYABLE, plays)
+             if not painted]
     t.check('the editor draws every frame as compose does', not wrong, wrong)
 
 
 def static(rom):
+    first = of_rom(lambda image: image[0])
+    other = bytearray(b'c')
+    seen = [first(b'a'), first(b'b'), first(other)]
+    other[0] = ord('d')
+    t.check('what is kept of a ROM is read anew for another image',
+            seen + [first(other)] == list(b'abcd'))
     sequences = spells.read_sequences(rom)
     blocks = {p for ps in sequences.values() for p in ps}
     t.check('294 palette loads of 205 colour blocks',
@@ -243,8 +295,7 @@ def tiles(rom):
     t.check('every one of the %d formats takes a new picture and reads it back'
             % len(kinds), good)
 
-    d = os.path.dirname(t.work('spells', 'tiles', 'x'))
-    spells.dump(rom, d)
+    d = copied(rom, 'tiles')
     b = RomBuilder(rom)
     t.check('an unedited tile dump changes nothing',
             spells.apply(b, d) == 0 and b.result()[:len(rom)] == rom)
@@ -312,13 +363,14 @@ def playing(rom):
     lengths[15] = 145                                       # Break
     lengths.update({37: 29, 97: 29})                        # Expert Guard
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
+    mix = functools.cache(      # many animations share a song: mixed once
+        lambda song: len(spell.song_pcm(rom, song)))
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
     t.check('each has its cells as whole pictures and a song that mixes',
             all(all(w and h and all(len(p) == 3 * w * h for p in pictures)
                     for _, (w, h, pictures) in s.parts())
-                and all(len(spell.song_pcm(rom, song))
-                        for _, song in s.sounds())
+                and all(mix(song) for _, song in s.sounds())
                 for s in played.values()))
     ice = played[32].frames()
     t.check('Blizzaga shows its frost only inside its window objects',
