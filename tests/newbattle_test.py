@@ -15,6 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
+from ffta.battle import actors
 from ffta.battle import newbattle
 from ffta.scene import newscene
 from ffta import savefile
@@ -290,6 +291,28 @@ def ending_static(rom):
             t.check('refused: ' + label, True)
 
 
+def unit_static(rom):
+    def found(*units):
+        one = dict(SPEC['battles'][0])
+        one['encounter'] = dict(one['encounter'], units=[
+            dict(GOBLIN, id=u, facing=f, x=10 - 2 * k)
+            for k, (u, f) in enumerate(units)])
+        out = newbattle.build(rom, {'battles': [one]})[0].result()
+        return [(p[3][0], p[4]) for p in actors.unit_problems(rom, out)]
+
+    t.check('the shipped ROM has no such unit to warn of',
+            not actors.unit_problems(rom, rom))
+    t.check('a judge as the only enemy is reported, beside another not',
+            found((20, 0)) == [(20, 'judge')] and not found((20, 0), (1, 0)))
+    t.check('front-only sets are invisible from behind, not from the front',
+            found((30, 1), (83, 2)) == [(30, 'unseen'), (83, 'unseen')]
+            and not found((30, 0), (83, 3)))
+    t.check('full sets, the box and a generic unit are not reported',
+            not found((13, 1), (40, 2), (82, 1), (1, 1)))
+    t.check('an id with no record is reported', found((100, 0))
+            == [(100, 'unseen')])
+
+
 def boot(rom):
     # one battle only, so the pub offers one mission and the buttons find it
     new = newbattle.build(rom, {'battles': SPEC['battles'][:1]})[0].result()
@@ -373,6 +396,7 @@ if __name__ == '__main__':
     static(rom)
     survive_static(rom)
     ending_static(rom)
+    unit_static(rom)
     if '--boot' in sys.argv:
         boot(rom)
     t.finish()

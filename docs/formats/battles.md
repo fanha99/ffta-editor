@@ -258,9 +258,8 @@ Three keys on a battle (`ffta/battle/endings.py`):
 
 A unit is named by its id, byte +0x00 of the encounter record; a unit of the
 spec takes `"id"`. 1 is generic; any other is a special unit
-([game data](game-data.md)), and the unit takes its look. Booted on one record:
-13 and 40 are drawn; 30, 60 and 100 (not added) are invisible; 20 ends the
-battle as won at its start (cause unknown). Boot any new id.
+([game data](game-data.md)), and the unit takes its look. Some ids are
+invisible from behind, and a judge's id counts for no side ([unit ids](#unit-ids)).
 
 - Defeating every enemy still wins, and Marche's fall still loses.
 - Tests run when a turn starts (bank 3) and after what banks 5..7 cover; a fall
@@ -279,6 +278,54 @@ of scripts 61:0..61:4 and of group 61's end triggers. At most 8 distinct rules a
 build. Booted (`newbattle_test.py --boot`): survive both forms, defeat, defeat
 by HP at 100, protect of an enemy-side unit. A placed clan unit's fall has not
 been seen.
+
+### Unit ids
+
+What byte +0x00 does to a unit of a new battle. `actors.py` warns, for a unit
+the shipped encounter did not have, of an invisible one and of a judge that is
+the only enemy.
+
+**Drawn or not.** The sprite set is the special record's +0x04 (`080CB714`). A
+set is a list of 12-byte action records; the standing one is record 0 facing 0
+or 3 and record 1 facing 1 or 2 (`080975DC` -> `08021618` -> `08021004`). A
+record with a null pointer makes no sprite: the unit is there, plays and counts,
+unseen. Facing is byte +0x07 of the unit record (unit +0xF8); jobs with flag 2 at
++0x31 (99, 100, 109..111) read the copy the map object took of it (`0809716C`).
+Id 0x52 is turned to facing 0 at battle setup (`08124BB4`, `081256D4`).
+
+| Ids | Standing picture |
+|---|---|
+| 2..18, 20..29, 32..47, 56, 71..82, 85..94 | every facing |
+| 19, 30, 31, 48..55, 57..70, 83, 84 | facing 0 and 3 only |
+| 95 and up | no record; added ones follow their sprite set |
+
+Booted (mGBA, facing as said): drawn 3, 5, 6, 9, 13, 14, 18, 27, 28, 33, 40, 77,
+81, 85, 90, 93, 94 facing 1; 7, 20, 36, 93 facing 2; 82 facing 1 and 2; 19, 30,
+48 facing 0 and 3; 50, 61, 83, 84 facing 0. Invisible: 31, 48, 55, 57, 66
+facing 1; 19, 30, 48 facing 1 and 2; 50, 61, 83, 84 facing 1. Ids 95 and up are
+not shipped; 100 reads another table, and a clan unit beside it was not drawn
+either.
+
+Other actions have their own records (walk 2, 3; animation 12, used when weak,
+6, 7); the front-only sets lack most. Not booted.
+
+**Won at the start.** `080C9644` flags ids 0x14..0x17 (20..23) as judges, unit
++0x28 bit 0x1000 (a record's +0x2A can set it too). `08092440` puts a judge's
+map object, and that of a unit with +0xED bit 6, on neither the clan's nor the
+enemy's list. The win test `08009E9C` walks those lists (`08098BB0`), so
+"defeat all" (objective 1) with no other enemy is won before the first turn.
+
+| Test | List | Does not count |
+|---|---|---|
+| clan wiped out (+0x24 = 0), `0809A7B8` | clan | fallen (HP 0 without +0xE8 bit 2), +0xE8 bit 6, +0xED bit 6, unit flag 0x2000 |
+| objective 1, 2, `0809A77C` | enemy | the same, without the 0x2000 clause |
+| objective 3, `0809A848` | enemy | those, and every id not in `080C84C0`: 30, 31, 57..70, 82..84 |
+| objective 0, `0809A8C8` | enemy | those, and units without flag 0x4000 |
+
+Booted: a lone enemy 20, 21, 22 or 23 wins at once; a lone 1, 19, 24 or 26 does
+not. A Goblin with 20 or 23 beside it: not won at the start, won by knocking out
+the Goblin alone (two Goblins are not). Objective 3: a lone Goblin wins at once,
+a lone 83 does not. The other rows are read, not booted.
 
 ### Boot tests
 
