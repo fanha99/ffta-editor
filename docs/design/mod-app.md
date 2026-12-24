@@ -57,6 +57,8 @@ Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Pytho
 ## Chưa có
 
 - Vẽ tile trong cửa sổ; cảnh không đi kèm trận; trang danh sách học kỹ năng.
-- Bước cảnh: chỉ quay mặt, cử chỉ, chạy song song, góc khung thoại.
+- Bước cảnh chạy song song: chỉ từng lệnh một (đi, quay, quay về ai, cử chỉ,
+  camera); một nhánh nhiều lệnh nối nhau vẫn là dòng lệnh rời. Cử chỉ chọn
+  bằng số, chưa có tên.
 - Gộp hai `.fftamod` (để sau).
 - BPS chép từ ROM gốc, để patch mang ít dữ liệu gốc hơn.

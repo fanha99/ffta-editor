@@ -30,7 +30,7 @@ except ModuleNotFoundError:
 
 from ffta import modfile, workspace
 from ffta.gfx.spells import PLAYABLE
-from ffta.scene import scriptasm
+from ffta.scene import preview, scriptasm, stage
 from ffta.ui import app, commands, data, i18n, pages, scenedata
 from ffta.ui.gamescenes import Context
 from ffta.ui.spellview import SpellView
@@ -397,6 +397,59 @@ def law_page(qt, window, ws, errors):
     window.load(ws.path)
 
 
+def new_steps(lens, blocks):
+    """Facing, gestures, box corners and steps run alongside, as lines."""
+    corners = set()
+    for block in blocks:
+        for line in block.partition('\n')[2].splitlines():
+            words = scriptasm.OFFSET.sub('', line).split()
+            if words[:1] == ['message']:
+                corners.add(int(words[3]))
+    lines = ['message {0} 2 %d' % v for v in sorted(corners | {0, 7, 64})]
+    steps = scenedata.parse(lines, ['x'])
+    again = scenedata.lines_of(steps)[0]
+    t.check('every box corner survives, shipped or not', corners >= {128, 130}
+            and [s['op'] for s in steps] == ['say'] * len(lines)
+            and [a.split()[-1] for a in again]
+            == [b.split()[-1] for b in lines], (sorted(corners), again))
+
+    script = ['place 2 8/8 0 0/2 0', 'facing 2 3 1', 'animate 2 8 0',
+              'set_animation 2 0 0', 'refresh 2', 'spawn @a', 'goto @b', '@a:',
+              'walk_to 2 9 8 0 0 1', 'end', '@b:', 'wait_all']
+    steps = scenedata.parse(script, [])
+    t.check('each new step reads and writes back its lines',
+            [s['op'] for s in steps] == ['place', 'turn', 'gesture', 'pose',
+                                         'stand', 'walk', 'join']
+            and steps[5]['side'] == ['a', 'b']
+            and scenedata.lines_of(steps)[0] == script, steps)
+    other = ['facing 2 3 0', 'facing 2 7 1', 'spawn @a', 'wait 5']
+    t.check('what the form cannot show stays a line',
+            [s['op'] for s in scenedata.parse(other, [])]
+            == ['other', 'other', 'other', 'wait'])
+    t.check('the facing follows a turn',
+            scenedata.facing_before(steps, 0) == {2: 0}
+            and scenedata.facing_before(steps, 1) == {2: 3})
+    mine = dict(scenedata.new_step('walk', 2), side=True)
+    made = scenedata.lines_of([{'op': 'other', 'line': '@side1:'}, mine,
+                               mine])[0]
+    labels = [x for x in made if x.startswith('@')]
+    t.check('new labels are not taken twice',
+            len(set(labels)) == len(labels) == 5
+            and scriptasm.loads('\n'.join(made), lens), labels)
+
+
+def plays(ws, name):
+    """Our own scene player runs a new scene to its battle."""
+    data, event = preview.workspace_scene_data(ws, name)
+    played = stage.Stage.of_event(data, event, tap=20)
+    over = played.run()
+    seen = {x[2] for x in played.seen}
+    t.check('the scene player plays the new steps', over and not played.error
+            and {'spawn', 'facing', 'animate', 'set_animation', 'refresh',
+                 'wait_all'} <= seen and not played.skipped,
+            (over, played.error, dict(played.skipped)))
+
+
 def scene_page(qt, window, ws, errors):
     """The page of new scenes, and the mission that plays one."""
     shutil.rmtree(ws.at('scenes'), ignore_errors=True)
@@ -421,6 +474,7 @@ def scene_page(qt, window, ws, errors):
             differ.append(head)
     t.check('the shipped scripts keep their bytes as steps',
             total > 200 and not differ, (total, differ[:3]))
+    new_steps(lens, blocks)
 
     window.show_table('scenes')
     page = window.tables['scenes']
@@ -477,8 +531,64 @@ def scene_page(qt, window, ws, errors):
     line.setText('no_such_command 1')
     line.editingFinished.emit()
     t.check('a command that does not assemble is refused',
-            steps()[-1]['line'] == 'wait_all', steps()[-1])
+            steps()[-1]['line'] == 'shake_off', steps()[-1])
     window.editors['step_drop'].click()
+
+    def add(kind):
+        pick('add_kind', kind)
+        window.editors['add_step'].click()
+
+    before = page.text_of(key)
+    n = len(steps())
+    box = window.editors.get('flags')
+    pick('flags', 146)
+    t.check('the box corner is chosen by name', box is not None
+            and steps()[-1]['flags'] == 146
+            and window.editors['flags'].currentText()
+            in commands.BOX[3][1:], steps()[-1])
+    add('walk')
+    window.editors['side'].setChecked(True)
+    qt.processEvents()
+    t.check('a walk that is not waited for gets a step that waits',
+            [s['op'] for s in steps()[n:]] == ['walk', 'join']
+            and steps()[n]['side'] and 'side_warning' not in window.editors,
+            steps()[n:])
+    add('turn')
+    pick('facing', 2)
+    t.check('a character is turned', steps()[n + 1] == {
+        'op': 'turn', 'actor': steps()[n]['actor'], 'facing': 2},
+        steps()[n + 1])
+    add('gesture')
+    pick('mode', 1)
+    window.editors['anim'].setValue(34)
+    add('pose')
+    window.editors['picture'].setValue(2)
+    add('stand')
+    who = steps()[n]['actor']
+    script = page.files[key]['script']
+    t.check('gestures are written', all(line in script for line in (
+        'animate %d 34 1' % who, 'set_animation %d 0 2' % who,
+        'refresh %d' % who)), script)
+    with open(ws.at('scenes/' + key), encoding='utf-8') as f:
+        stored = f.read()
+    t.check('storing the steps again keeps the file',
+            page.with_steps(key, steps()) == stored)
+    plays(ws, page.files[key]['name'])
+    select(next(i for i, s in enumerate(steps()) if s.get('side')))
+    window.editors['side'].setChecked(False)
+    qt.processEvents()
+    t.check('and can be waited for again',
+            not any(s.get('side') for s in steps()))
+    window.editors['side'].setChecked(True)
+    qt.processEvents()
+    select(next(i for i, s in enumerate(steps()) if s['op'] == 'join'))
+    window.editors['step_drop'].click()
+    t.check('a step left without a wait is warned about',
+            'side_warning' in window.editors)
+    window.undo.undo()
+    t.check('the new steps build', not window.checked())
+    while page.text_of(key) != before:
+        window.undo.undo()
     window.flush()
     t.check('and it builds', not window.checked())
 

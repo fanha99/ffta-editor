@@ -308,6 +308,43 @@ WORDS = {
     'line_setup': ('(set up the scene)', '(chuẩn bị cảnh)'),
     'line_units': ('The battle’s units appear', 'Quân của trận xuất hiện'),
     'line_fade': ('Fade in', 'Hiện dần màn hình'),
+    # scene steps: facing, gestures, box corner, at the same time
+    'step_turn': ('Turn to a direction', 'Quay sang một hướng'),
+    'step_gesture': ('Gesture', 'Làm động tác'),
+    'step_pose': ('Hold a pose (do not wait)', 'Giữ một tư thế (không chờ)'),
+    'step_stand': ('Stand normally again', 'Trở lại đứng bình thường'),
+    'step_join': ('Wait for all to finish', 'Chờ mọi người làm xong'),
+    'line_turn': ('%s turns: %s', '%s quay: %s'),
+    'line_gesture': ('%s: gesture %d', '%s: động tác %d'),
+    'line_gesture_loop': ('%s: gesture %d, over and over',
+                          '%s: động tác %d, lặp lại'),
+    'line_pose': ('%s holds gesture %d, picture %d',
+                  '%s giữ động tác %d, hình %d'),
+    'line_stand': ('%s stands normally', '%s đứng bình thường'),
+    'line_join': ('Wait for all to finish', 'Chờ mọi người làm xong'),
+    'line_side': ('%s (meanwhile)', '%s (cùng lúc)'),
+    'turn_way': ('Facing', 'Hướng'),
+    'box_corner': ('Box corner', 'Vị trí khung thoại'),
+    'box_default': ('default (top left)', 'mặc định (trên trái)'),
+    'gesture_number': ('Gesture number', 'Số động tác'),
+    'gesture_how': ('How', 'Cách làm'),
+    'gesture_once': ('once, wait for it', 'một lần, chờ xong'),
+    'gesture_loop': ('over and over, go on', 'lặp lại, đi tiếp luôn'),
+    'pose_picture': ('Picture', 'Hình thứ'),
+    'gesture_help': (
+        'What a number shows depends on the character’s sprite: try it with '
+        '“Watch this scene”. “Stand normally again”, a turn or a walk ends it.',
+        'Mỗi số là động tác gì thì tuỳ sprite của nhân vật: hãy xem thử bằng '
+        '“Xem cảnh này”. Bước “Trở lại đứng bình thường”, quay hoặc đi sẽ kết '
+        'thúc động tác.'),
+    'side': ('Do not wait: the next steps happen at the same time',
+             'Không chờ: các bước sau diễn ra cùng lúc'),
+    'side_unjoined': (
+        'A step that is not waited for has no “Wait for all to finish” after '
+        'it: the scene may end, or take the character away, before it is '
+        'done.',
+        'Có bước không chờ mà phía sau chưa có “Chờ mọi người làm xong”: cảnh '
+        'có thể kết thúc, hoặc nhân vật bị gỡ đi, khi bước đó chưa xong.'),
     'battle_map': ('the battle’s own', 'bản đồ của trận'),
     'speaker': ('Speaker', 'Người nói'), 'actor': ('Character', 'Nhân vật'),
     'other_actor': ('Towards', 'Về phía'),

@@ -6,19 +6,20 @@ import json
 
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import (QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QPushButton, QScrollArea, QSizePolicy,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QLineEdit,
+                               QListWidget, QPushButton, QScrollArea,
+                               QSizePolicy, QVBoxLayout, QWidget)
 
 from ffta.ui import scenedata
+from ffta.ui.commands import BOX, FACING
 from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import Editor, _heading, _note, join, split
 from ffta.ui.questpage import QuestPage
 
 MARCHE = 2
 # what the "add" drop-down offers, in its order
-ADDABLE = ('say', 'place', 'walk', 'remove', 'look', 'camera', 'wait',
-           'music', 'other')
+ADDABLE = ('say', 'place', 'walk', 'turn', 'look', 'gesture', 'pose', 'stand',
+           'remove', 'camera', 'wait', 'join', 'music', 'other')
 
 
 class ScenePage(scenedata.Scenes):
@@ -153,6 +154,15 @@ class ScenePage(scenedata.Scenes):
         return specials.get(i, 'name') if i in specials.ids() else str(i)
 
     def describe(self, window, step):
+        line = self._describe(window, step)
+        return window.tr_('line_side', line) if step.get('side') else line
+
+    @staticmethod
+    def facings(window):
+        at = 2 if window.language == 'vi' else 1
+        return [(row[0], row[at]) for row in FACING]
+
+    def _describe(self, window, step):
         tr = window.tr_
         op = step['op']
         who = 'actor' in step and self.actor_name(window, step['actor'])
@@ -161,8 +171,16 @@ class ScenePage(scenedata.Scenes):
             return '%s: “%s”' % (who, line)
         if op in ('place', 'walk'):
             return tr('line_' + op, who, step['x'], step['y'])
-        if op in ('remove', 'camera'):
+        if op in ('remove', 'camera', 'stand'):
             return tr('line_' + op, who)
+        if op == 'turn':
+            return tr('line_turn', who,
+                      dict(self.facings(window))[step['facing']])
+        if op == 'gesture':
+            return tr('line_gesture_loop' if step['mode'] else 'line_gesture',
+                      who, step['anim'])
+        if op == 'pose':
+            return tr('line_pose', who, step['anim'], step['picture'])
         if op == 'look':
             return tr('line_look', who, self.actor_name(window, step['other']))
         if op == 'wait':
@@ -255,6 +273,10 @@ class ScenePage(scenedata.Scenes):
             row.addWidget(button)
         row.addStretch()
         column.addLayout(row)
+        if scenedata.unjoined(steps):
+            warning = _note(tr('side_unjoined'))
+            window.editors['side_warning'] = warning
+            column.addWidget(warning)
 
         if steps:
             self.step_editor(window, key, steps, column)
@@ -307,6 +329,11 @@ class ScenePage(scenedata.Scenes):
                 window, field, 0, high, step[field],
                 lambda v: put(field, v)))
 
+        def choice(field, choices, label):
+            # `combo` adds a value written by hand that is not on the list
+            beside(label, self.combo(window, field, choices, step[field],
+                                     lambda v: put(field, v)))
+
         if 'actor' in step:
             beside('speaker' if op == 'say' else 'actor', self.combo(
                 window, 'actor', cast, step['actor'],
@@ -318,9 +345,21 @@ class ScenePage(scenedata.Scenes):
         if op in ('place', 'walk'):
             number('x', 15)
             number('y', 15)
-            number('facing', 3)
+        if op in ('place', 'walk', 'turn'):
+            choice('facing', self.facings(window), 'turn_way')
         if op == 'walk':
             number('speed', 65535, 'walk_speed')
+        if op == 'say':
+            at = 2 if window.language == 'vi' else 1
+            choice('flags', [(0, tr('box_default'))]
+                   + [(row[0], row[at]) for row in BOX], 'box_corner')
+        if op in ('gesture', 'pose'):
+            number('anim', 65535, 'gesture_number')
+        if op == 'gesture':
+            choice('mode', [(0, tr('gesture_once')), (1, tr('gesture_loop'))],
+                   'gesture_how')
+        if op == 'pose':
+            number('picture', 255, 'pose_picture')
         if op == 'wait':
             number('frames', 255)
         if op == 'music':
@@ -342,6 +381,10 @@ class ScenePage(scenedata.Scenes):
                 step['map'], lambda v: put('map', v)))
         row.addStretch()
         column.addLayout(row)
+        if op in scenedata.ALONGSIDE:
+            self.side_box(window, key, steps, column)
+        if op in ('gesture', 'pose'):
+            column.addWidget(_note(tr('gesture_help')))
 
         if op == 'say':
             body, tail = split(step['text'])
@@ -378,6 +421,27 @@ class ScenePage(scenedata.Scenes):
             column.addWidget(_note(tr('other_help')))
         if 'actor' in step:
             self.map_of(window, key, steps, column)
+
+    def side_box(self, window, key, steps, column):
+        """Whether the script waits for the selected step."""
+        box = QCheckBox(window.tr_('side'))
+        box.setChecked(bool(steps[self.step].get('side')))
+
+        def put(on):
+            new = [dict(s) for s in steps]
+            if on:
+                new[self.step]['side'] = True
+                # somewhere it is waited for, in the list to be moved
+                if scenedata.unjoined(new):
+                    new.append(scenedata.new_step('join', MARCHE))
+            else:
+                del new[self.step]['side']
+            self.put_steps(window, key, new)
+
+        box.toggled.connect(
+            lambda on: QTimer.singleShot(0, window, lambda: put(on)))
+        window.editors['side'] = box
+        column.addWidget(box)
 
     def map_of(self, window, key, steps, column):
         """Who stands where at the selected step; a click moves them."""

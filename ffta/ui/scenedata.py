@@ -3,7 +3,11 @@
 
 A step is one script line.  The lines the form knows become {'op': ..} with
 their operands; any other stays {'op': 'other', 'line': ..}, so a script
-written by hand keeps every byte of its meaning."""
+written by hand keeps every byte of its meaning.
+
+A step with 'side' runs alongside what follows it: a child script, written
+where it starts and jumped over ("At the same time").  A 'join' step waits for
+such children."""
 import json
 import os
 import re
@@ -21,6 +25,12 @@ _LINES = {
               'place {actor} {x}/{y} {facing} {mode} {height}'),
     'walk': (r'walk_to (\d+) (\d+) (\d+) (\d+) (\d+) (\d+)',
              'walk_to {actor} {x} {y} {facing} {route} {speed}'),
+    'turn': (r'facing (\d+) ([0-3]) 1', 'facing {actor} {facing} 1'),
+    'gesture': (r'animate (\d+) (\d+) (\d+)', 'animate {actor} {anim} {mode}'),
+    'pose': (r'set_animation (\d+) (\d+) (\d+)',
+             'set_animation {actor} {anim} {picture}'),
+    'stand': (r'refresh (\d+)', 'refresh {actor}'),
+    'join': (r'wait_all', 'wait_all'),
     'remove': (r'remove_actor (\d+)', 'remove_actor {actor}'),
     'look': (r'lookat (\d+) (\d+)', 'lookat {actor} {other}'),
     'camera': (r'camera_on (\d+) (\d+) (\d+)',
@@ -36,39 +46,89 @@ _KEYS = {
     'say': ('n', 'actor', 'flags'),
     'place': ('actor', 'x', 'y', 'facing', 'mode', 'height'),
     'walk': ('actor', 'x', 'y', 'facing', 'route', 'speed'),
+    'turn': ('actor', 'facing'), 'gesture': ('actor', 'anim', 'mode'),
+    'pose': ('actor', 'anim', 'picture'), 'stand': ('actor',),
     'remove': ('actor',), 'look': ('actor', 'other'),
     'camera': ('actor', 'mode', 'amount'), 'wait': ('frames',),
     'music': ('song',), 'map': ('map',),
 }
 
 
+# the commands that hold the script until done, which a step may run alongside
+ALONGSIDE = ('walk', 'turn', 'look', 'gesture', 'camera')
+
+
+def _step(line, texts):
+    """One line -> the step the form knows, or None."""
+    for op, (pattern, _) in _LINES.items():
+        m = re.fullmatch(pattern, line)
+        if not m:
+            continue
+        step = {'op': op}
+        for key, value in zip(_KEYS.get(op, ()), m.groups()):
+            step[key] = int(value) if value.isdigit() else value
+        if op == 'say':
+            n = step.pop('n')
+            if n >= len(texts):
+                return None
+            step['text'] = texts[n]
+        return step
+    return None
+
+
+def _alongside(lines, texts):
+    """The six lines of a step run alongside -> the step, or None."""
+    if len(lines) < 6:
+        return None
+    start = re.fullmatch(r'spawn @(\w+)', lines[0])
+    past = re.fullmatch(r'goto @(\w+)', lines[1])
+    if not start or not past:
+        return None
+    a, b = start.group(1), past.group(1)
+    if a == b or [lines[2], lines[4], lines[5]] != [
+            '@%s:' % a, 'end', '@%s:' % b]:
+        return None
+    step = _step(lines[3], texts)
+    if step is None or step['op'] not in ALONGSIDE:
+        return None
+    return dict(step, side=[a, b])
+
+
 def parse(script, texts):
     """The script's lines and texts -> steps."""
-    steps = []
-    for line in script:
-        line = ' '.join(line.split())
-        for op, (pattern, _) in _LINES.items():
-            m = re.fullmatch(pattern, line)
-            if not m:
-                continue
-            step = {'op': op}
-            for key, value in zip(_KEYS.get(op, ()), m.groups()):
-                step[key] = int(value) if value.isdigit() else value
-            if op == 'say':
-                n = step.pop('n')
-                if n >= len(texts):
-                    continue
-                step['text'] = texts[n]
-            break
+    lines = [' '.join(line.split()) for line in script]
+    steps, at = [], 0
+    while at < len(lines):
+        step = _alongside(lines[at:at + 6], texts)
+        if step:
+            at += 6
         else:
-            step = {'op': 'other', 'line': line}
+            step = _step(lines[at], texts) or {'op': 'other',
+                                               'line': lines[at]}
+            at += 1
         steps.append(step)
     return steps
 
 
 def lines_of(steps):
-    """Steps -> (script, texts)."""
+    """Steps -> (script, texts).  A 'side' of True gets labels of its own."""
     script, texts = [], []
+    used = set()
+    for step in steps:
+        label = step['op'] == 'other' and scriptasm.DEFINE.match(step['line'])
+        if label:
+            used.add(label.group(1))
+        elif isinstance(step.get('side'), list):
+            used.update(step['side'])
+
+    def fresh():
+        n = 1
+        while {'side%d' % n, 'side%d_done' % n} & used:
+            n += 1
+        names = ['side%d' % n, 'side%d_done' % n]
+        used.update(names)
+        return names
+
     for step in steps:
         if step['op'] == 'other':
             script.append(step['line'])
@@ -77,8 +137,26 @@ def lines_of(steps):
         if step['op'] == 'say':
             values['n'] = len(texts)
             texts.append(step['text'])
-        script.append(_LINES[step['op']][1].format(**values))
+        line = _LINES[step['op']][1].format(**values)
+        side = step.get('side')
+        if side:
+            a, b = fresh() if side is True else side
+            script += ['spawn @' + a, 'goto @' + b, '@%s:' % a, line, 'end',
+                       '@%s:' % b]
+        else:
+            script.append(line)
     return script, texts
+
+
+def unjoined(steps):
+    """Whether a step run alongside has no 'join' after it."""
+    waiting = False
+    for step in steps:
+        if step.get('side'):
+            waiting = True
+        elif step['op'] == 'join':
+            waiting = False
+    return waiting
 
 
 def new_step(op, actor, text=''):
@@ -89,10 +167,14 @@ def new_step(op, actor, text=''):
                   'mode': '0/2', 'height': 0},
         'walk': {'actor': actor, 'x': 8, 'y': 8, 'facing': 0, 'route': 0,
                  'speed': 1},
+        'turn': {'actor': actor, 'facing': 0},
+        'gesture': {'actor': actor, 'anim': 8, 'mode': 0},
+        'pose': {'actor': actor, 'anim': 0, 'picture': 0},
+        'stand': {'actor': actor}, 'join': {},
         'remove': {'actor': actor}, 'look': {'actor': actor, 'other': actor},
         'camera': {'actor': actor, 'mode': 0, 'amount': 2},
         'wait': {'frames': 30}, 'music': {'song': 'default'},
-        'other': {'line': 'wait_all'},
+        'other': {'line': 'shake_off'},
     }[op], op=op)
 
 
@@ -123,7 +205,7 @@ def actors_before(steps, index):
 def facing_before(steps, index):
     """{actor: 0..3} as it stands after step `index`."""
     return {s['actor']: s['facing'] for s in steps[:index + 1]
-            if s['op'] in ('place', 'walk')}
+            if s['op'] in ('place', 'walk', 'turn')}
 
 
 class Scenes:
