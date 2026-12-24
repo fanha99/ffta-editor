@@ -73,6 +73,7 @@ SUITES = {
     'bankimport': ('bankimport_test.py', []),
     'pic': ('pic_test.py', []),
     'view': ('view_test.py', []),
+    'builds': ('builds_test.py', []),
 }
 # a name standing for several suites, which then run at the same time
 GROUPS = {'ui': [n for n in SUITES if n.startswith('ui-')]}

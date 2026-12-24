@@ -38,3 +38,15 @@ with the Potion given Fire's animation; turning Fire's colours changes the burst
 
 `selftest.py` section [7] checks that the dump-and-apply tools produce the exact
 bytes of `dlggrow` and `scriptgrow0`.
+
+`tests/workspace_test.py --boot`: a new workspace with a title picture, a line,
+a portrait and map 1's colours edited; all four show (frames 600 and 2,400). An
+unedited workspace builds the ROM's bytes.
+
+`tests/builds_test.py --boot`, frame 15,100 of `newbattle_test.py`'s battle: the
+Goblin's sprite sheet in other colours changes only the Goblin. The battle's map
+exported to Tiled and imported looks the same; tiles changed in the `.tmx` show. Two of the template encounter's start tiles
+moved in `battles/encounters.tsv` move on the deployment screen. AI rule 21
+judged like rule 14 (never): the Goblin walks off instead of attacking (frame
+20,100, every turn a Wait); rule 2 changed the same way does nothing. A dispatch held in the save returns
+after travel and pays the 1,000 gil added in `stats/missions.tsv` (RAM).
