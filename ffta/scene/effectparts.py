@@ -54,9 +54,9 @@ def cue(clip):
                   ('other', 'B')), 1, 'the units of the clip\'s record')
 
 
-def entries(address, count):
+def entries(address, count, name='entries'):
     """The loader entries that put tiles up."""
-    return Fixed('entries', address,
+    return Fixed(name, address,
                  (('kind', 'B'), ('other', 'B'), ('size', 'H'),
                   ('source', 'I'), ('dest', 'I')), count,
                  'the loader\'s tile entries: bytes and place of each')
@@ -616,6 +616,7 @@ class Played(Spell):
         start = first + (256 if flags & 2 else 0)
         base = self.bg_base, self.obj_base
         colours = list(self.bg_base) + list(self.obj_base)
+        commands = self._whitened(head, commands)
         cuts = [i + 1 for i, (a, b) in enumerate(zip(commands, commands[1:]))
                 if a[1] == 12 and b[1] != 12]
         out = {}
@@ -629,6 +630,28 @@ class Played(Spell):
                     colours[start:start + len(new)] = new
             delay = max(made, default=delay + 1) - 1
         self.bg_base, self.obj_base = base
+        return out
+
+    def _whitened(self, head, commands):
+        """`commands` with each operation 8, every channel `words[0]`
+        sixteenths towards white (0x081482D4), as operation 0 to the colours
+        that gives: those before it are what the commands before it leave."""
+        _, first, flags, count, (delay,) = head
+        start = first + (256 if flags & 2 else 0)
+        out = list(commands)
+        for i, (n, op, timed, length, words) in enumerate(commands):
+            if op != 8:
+                continue
+            made = self.scripts([(self.place(Script.blob(
+                [(-1, first, flags, count, (delay,))] + out[:i])), None)])
+            colours = (list(self.bg_base) + list(self.obj_base))[
+                start:start + count]
+            for k in sorted(made):
+                colours = made[k][-1][1]
+            much = words[0] & 0xFF
+            out[i] = (n, 0, timed, length, tuple(sum(
+                min(31, (c >> at & 31) + ((31 - (c >> at & 31)) * much >> 4))
+                << at for at in (0, 5, 10)) for c in colours))
         return out
 
     def weights(self, blend):
@@ -652,6 +675,13 @@ class Played(Spell):
 
     def object_cell(self, resource, k):
         return self.cells[resource].get(k, [])
+
+
+def weighted(blend):
+    """Spell.blend_values of a Blend part's values, without a Spell."""
+    reader = Played.__new__(Played)
+    reader.rom = bytearray()
+    return reader.weights(blend)
 
 
 def picture(spell, offset, rows):

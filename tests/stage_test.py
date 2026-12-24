@@ -636,7 +636,15 @@ def main():
                                        (193, 1543, 1501, 160),
                                        (190, 848, 795, 24),
                                        (188, 373, 332, 50),
-                                       (191, 197, 196, 84)):
+                                       (191, 197, 196, 84),
+                                       # `clip 10` and `11`: the window on
+                                       # its picture, then the unit fading in
+                                       (197, 129, 128, 38),
+                                       (197, 129, 128, 103),
+                                       (197, 129, 128, 190),
+                                       (198, 130, 127, 38),
+                                       (198, 130, 127, 103),
+                                       (198, 130, 127, 190)):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, event, theirs + k),
                 scene_shot.our_frame(rom, event, ours + k))
