@@ -116,7 +116,7 @@ def _compare(job):
         return same, None
     painter = Painter(mine)
     return same, all(painter.draw(f) == picture
-                     for f, picture in zip(mine.frames(), of_rom[2]))
+                     for f, picture in zip(mine.frames(), of_rom[1]))
 
 
 def exported(rom):
