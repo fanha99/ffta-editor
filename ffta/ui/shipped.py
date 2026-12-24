@@ -28,7 +28,7 @@ class _Sheet:
 
     def __init__(self, workspace, rel, key, quoting):
         self.path = workspace.at(rel)
-        self.was = os.path.join(workspace.original, *rel.split('/'))
+        self.was = workspace.was(rel)
         self.key, self.quoting = key, quoting
         self.columns, self.original, _ = self._read(self.was)
         self.extracted = list(self.columns)     # what the extraction wrote
@@ -159,10 +159,7 @@ class Shipped:
         missions = {int(m.get('encounter_entry') or 0): m['name']
                     for m in self.game.missions.values()
                     if m['name'] not in ('', '-', 'dummy')}
-        path = self.workspace.at('battles/entries.tsv')
-        if not os.path.isfile(path):
-            path = os.path.join(self.workspace.original, 'battles',
-                                'entries.tsv')
+        path = self.workspace.find('battles/entries.tsv')
         self.called, self.where, self.entries = {}, {}, {}
         for entry in battles.read_tsv(path):
             e = int(entry['encounter'])

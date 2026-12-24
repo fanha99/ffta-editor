@@ -2,7 +2,6 @@
 
 One record per place, plus one for the rules of the wandering clans.  Map
 positions, paths, treasure and the law card stock are left to the files."""
-import os
 
 from ffta.gamedata import worldmap
 from ffta.ui import data
@@ -27,8 +26,7 @@ class Sheet(data.Table):
         self.name, self.key, self.fields = name, key, {}
         self.number = number
         self.path = workspace.at('world/%s.tsv' % name)
-        self.original_path = os.path.join(workspace.original, 'world',
-                                          name + '.tsv')
+        self.original_path = workspace.was('world/%s.tsv' % name)
         self.original_columns, self.original = data._read(self.original_path,
                                                           key, number)
         self.load()

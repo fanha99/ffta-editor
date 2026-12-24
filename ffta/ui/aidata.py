@@ -3,7 +3,6 @@
 One record per effect rule.  Besides `judged_like` it shows the dice rolls and
 status tests of the rule it is judged like; these belong to that routine, so
 every rule judged like it sees the same value."""
-import os
 
 from ffta.battle import ai
 from ffta.ui import data
@@ -13,8 +12,7 @@ class Sheet(data.Table):
     def __init__(self, workspace, name, key):
         self.name, self.key, self.fields = name, key, {}
         self.path = workspace.at('ai/%s.tsv' % name)
-        self.original_path = os.path.join(workspace.original, 'ai',
-                                          name + '.tsv')
+        self.original_path = workspace.was('ai/%s.tsv' % name)
         self.original_columns, self.original = data._read(
             self.original_path, key, lambda text: int(text, 0))
         self.load()

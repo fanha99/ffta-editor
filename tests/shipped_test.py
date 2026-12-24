@@ -137,6 +137,18 @@ def under_a_workspace():
     names = found.listdir('maps')
     t.check('added maps are listed with the ROM\'s',
             'newA' in names and '162' in names and len(names) == 163)
+    os.makedirs(os.path.join(folder, 'maps', '001'))
+    with open(os.path.join(folder, 'maps', '001', 'terrain.tsv'), 'w') as f:
+        f.write('mine')
+    with found.whole('maps/001') as whole:
+        got = {n: files._bytes(os.path.join(whole, n))
+               for n in os.listdir(whole)}
+    want = {n: found.was_data('maps/001/' + n)
+            for n in found.shipped.listdir('maps/001')}
+    t.check('a folder with one edited file is completed from the ROM',
+            got == {**want, 'terrain.tsv': b'mine'} and len(want) > 5
+            and os.listdir(os.path.join(folder, 'maps', '001'))
+            == ['terrain.tsv'], str(sorted(got)))
     left = [n for n in os.listdir(folder)
             if n not in ('mod.json', 'stats', 'maps')]
     t.check('reading writes nothing in the workspace', not left, str(left))

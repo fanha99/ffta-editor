@@ -14,9 +14,12 @@ root counts as unchanged.  An assets folder has no such copy and reads itself.
 (ffta/shipped.py): then data(), was_data() and rows() write nothing on disk,
 while find() and was() put the game's file in a temporary folder.
 """
+import contextlib
 import csv
 import io
 import os
+import shutil
+import tempfile
 
 ORIGINAL = ('.ffta', 'original')
 # cells that are text of their own form, so not read as numbers
@@ -85,6 +88,33 @@ class Files:
             if path and os.path.isdir(path):
                 out.update(os.listdir(path))
         return sorted(out)
+
+    @contextlib.contextmanager
+    def whole(self, rel):
+        """A folder with every file of folder `rel`: the root's own, or a
+        temporary copy completed with the original's when it lacks some."""
+        own = os.path.join(self.folder, *rel.split('/'))
+        lacks = [n for n in self.shipped.listdir(rel)
+                 if not os.path.exists(os.path.join(own, n))]
+        if not lacks:
+            yield own
+            return
+        with tempfile.TemporaryDirectory(prefix='ffta-whole-') as temp:
+            out = os.path.join(temp, os.path.basename(own))
+            if os.path.isdir(own):
+                shutil.copytree(own, out)
+            self.complete(rel, out)
+            yield out
+
+    def complete(self, rel, out=None):
+        """Write the files folder `rel` lacks, as the ROM has them."""
+        out = out or os.path.join(self.folder, *rel.split('/'))
+        os.makedirs(out, exist_ok=True)
+        for name in self.shipped.listdir(rel):
+            path = os.path.join(out, name)
+            if not os.path.exists(path):
+                with open(path, 'wb') as f:
+                    f.write(self.was_data(rel + '/' + name))
 
     def rows(self, rel, keys=('id',)):
         """The rows of a spreadsheet: the root's over the original's, told

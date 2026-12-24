@@ -12,7 +12,6 @@ import struct
 import shutil
 import sys
 import time
-import traceback
 
 import testlib as t
 
@@ -1847,16 +1846,20 @@ def edit_game_scene(qt, window, ws):
     qt.processEvents()
 
 
-def files_only(qt, window, ws, errors):
-    """The window shows the game from the workspace's files, not the ROM."""
-    read = []
-    was = workspace.Workspace.rom
+def rom_only(qt, window, ws, errors):
+    """What the window shows of the game is from the ROM: .ffta/original is
+    only there to tell what was edited."""
+    read, on = [], [True]
+    was = os.path.normcase(os.path.join(ws.original, ""))
 
-    def rom(self):
-        read.append(traceback.extract_stack()[-2])
-        return was.fget(self)
+    def hook(event, args):
+        if on and event in ('open', 'os.listdir', 'os.scandir') \
+                and isinstance(args[0], str) \
+                and os.path.normcase(os.path.abspath(args[0])).startswith(was):
+            read.append(args[0])
 
-    workspace.Workspace.rom = property(rom)
+    ws.status()         # the list of what is edited is up to date
+    sys.addaudithook(hook)
     try:
         opened = window.load(ws.path)
         for name, table in window.tables.items():
@@ -1866,14 +1869,13 @@ def files_only(qt, window, ws, errors):
                 window.show_table(name, i)
                 qt.processEvents()
     finally:
-        workspace.Workspace.rom = was
-    t.check('every page opens without the ROM', opened and not read
-            and not errors, errors or ['%s:%d' % (f.filename, f.lineno)
-                                       for f in read[:5]])
+        on.clear()
+    t.check('every page opens without .ffta/original', opened and not read
+            and not errors, errors or read[:5])
 
 
 PARTS = {
-    'main': (files_only, basics, dialogue_groups, new_lines, game_scenes, toolbar),
+    'main': (rom_only, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
                 world_map),
     'quests': (quests, scene_page, battle_lists),

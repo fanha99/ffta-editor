@@ -12,6 +12,8 @@ sheets the banks cover.
 import json
 import os
 
+import numpy as np
+
 from ffta.gfx import banks
 from ffta.gfx import screens_assets as A
 from ffta.gfx import screens_export as X
@@ -148,25 +150,50 @@ def pictures(rom, store):
 def coverage(rom, store, shown):
     """{tile sheet: (covered, non-blank)}: a tile is covered when every pixel
     it draws is on top somewhere in a bank's sheet."""
-    seen = set()
+    seen = {}                   # (resource, bpp) -> which pixels are on top
     for p in shown:
-        for sources in p.places.values():
-            source = _shown(p, sources, {})[1]
-            if source:
-                seen.add(source)
+        _on_top(p, seen)
     out = {}
     for sheet in A.SHEETS:
         r, a, b = store.tiles(sheet.tiles)
         size = 8 * sheet.bpp
-        covered = total = 0
-        for off in range(a, b - size + 1, size):
-            drawn = [s for s in (pixel(r, off, sheet.bpp, i, j)
-                                 for j in range(8) for i in range(8))
-                     if value(s)]
-            total += bool(drawn)
-            covered += bool(drawn) and all(s in seen for s in drawn)
-        out[sheet.name] = covered, total
+        count = max(0, (b - a) // size)
+        dots = _dots(r, sheet.bpp)
+        first = a * 8 // sheet.bpp
+        drawn = dots[first:first + 64 * count].reshape(count, 64) != 0
+        top = seen.get((r, sheet.bpp), np.zeros(len(dots), bool))
+        top = top[first:first + 64 * count].reshape(count, 64)
+        used = drawn.any(1)
+        out[sheet.name] = (int((used & (top | ~drawn).all(1)).sum()),
+                           int(used.sum()))
     return out
+
+
+def _dots(r, bpp):
+    """The colour number of every pixel of a resource."""
+    data = np.frombuffer(bytes(r.data), np.uint8)
+    return data if bpp == 8 else np.stack((data & 15, data >> 4), 1).ravel()
+
+
+def _on_top(p, seen):
+    """Note in `seen` the pixels of tiles that show in Picture `p`."""
+    shown = np.full((p.height + 16, p.width + 16), -1)
+    places, start, dots = {}, 0, {}
+    square = np.arange(64).reshape(8, 8)
+    for r, off, x, y, hf, vf, _ in p.pieces:
+        if r not in places:
+            dots[r] = _dots(r, p.bpp)
+            places[r] = start
+            start += len(dots[r])
+        if not (-8 < x < p.width and -8 < y < p.height):
+            continue
+        at = square[::-1 if vf else 1, ::-1 if hf else 1] + off * 8 // p.bpp
+        part = shown[y + 8:y + 16, x + 8:x + 16]
+        part[:] = np.where(dots[r][at] != 0, places[r] + at, part)
+    shown = np.unique(shown[8:8 + p.height, 8:8 + p.width])
+    for r, first in places.items():
+        mine = shown[(shown >= first) & (shown < first + len(dots[r]))] - first
+        seen.setdefault((r, p.bpp), np.zeros(len(dots[r]), bool))[mine] = True
 
 
 def export_coverage(rom, out):

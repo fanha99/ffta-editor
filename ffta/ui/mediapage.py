@@ -47,7 +47,7 @@ class MediaPage(mediadata.Media):
         holder = QWidget()
         column = QVBoxLayout(holder)
         if rel.endswith('.png'):
-            picture = QPixmap(self.workspace.at(rel))
+            picture = QPixmap(self.workspace.find(rel))
             label = QLabel()
             label.setPixmap(zoomed(picture))
             column.addWidget(label, 0, Qt.AlignLeft | Qt.AlignTop)

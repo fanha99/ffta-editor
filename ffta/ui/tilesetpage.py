@@ -9,7 +9,7 @@ from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-from ffta.field import mapdata, picmap, tilesets
+from ffta.field import picmap, tilesets
 from ffta.pic.bgr import rgb
 from ffta.ui.art import ZOOM
 from ffta.ui.data import reference
@@ -49,7 +49,7 @@ class TilesetsPage:
     def __init__(self, workspace, maps):
         self.workspace, self.maps = workspace, maps
         self.palette = 0
-        self.drawn, self.read = {}, {}
+        self.drawn = {}
         self.sets = []              # [[maps of each palette]] of each set
         for r in reference(workspace, 'tilesets'):
             if int(r['palette']) == 0:
@@ -63,10 +63,7 @@ class TilesetsPage:
 
     def _map(self, map_id):
         """Shipped map `map_id` as the game has it: the sets are the game's."""
-        if map_id not in self.read:
-            self.read[map_id] = mapdata.read_dir(os.path.join(
-                self.workspace.original, 'maps', '%03d' % map_id))
-        return self.read[map_id]
+        return self.workspace.files.shipped.map(map_id)
 
     def _listing(self):
         root = self.workspace.at(FOLDER)

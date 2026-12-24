@@ -3,13 +3,13 @@
 A cell is written straight to the workspace's TSV, in the layout `dump` gives,
 so a table put back to the ROM's values is the extracted file again.
 
-The window reads the game's data from the workspace's files, never from the
-ROM: a file that can be edited through `Workspace.find`, the game's own values
-from .ffta/original."""
+The window reads a file that can be edited through `Workspace.find`, the game's
+own values through `Workspace.was`, which has them from the ROM."""
 import csv
 import json
 import os
 
+from ffta.core import files
 from ffta.gamedata import newitems, stats
 from ffta.gamedata.specials import END as NEW_FIRST, MAX_INDEX as NEW_LAST
 
@@ -21,18 +21,12 @@ FILES = {t: 'stats/%s.tsv' % t
 def reference(workspace, name):
     """[{column: text}] of engine/editor/`name`.tsv: what the game has that no
     file to edit says (ffta/export_assets.editor_data)."""
-    path = os.path.join(workspace.original, 'engine', 'editor', name + '.tsv')
-    with open(path, encoding='utf-8') as f:
-        return list(csv.DictReader(f, delimiter='\t',
-                                   quoting=csv.QUOTE_NONE))
+    return engine(workspace, 'editor/' + name)
 
 
 def engine(workspace, name):
     """The rows of engine/`name`.tsv, as ffta/scene/assetdata.py writes it."""
-    path = os.path.join(workspace.original, 'engine', name + '.tsv')
-    with open(path, encoding='utf-8') as f:
-        return list(csv.DictReader(f, delimiter='\t',
-                                   quoting=csv.QUOTE_NONE))
+    return files.parse(workspace.files.was_data('engine/%s.tsv' % name))
 
 
 def script_lengths(workspace):
@@ -74,8 +68,7 @@ class Table:
     def __init__(self, workspace, name):
         self.name = name
         self.path = workspace.at(FILES[name])
-        self.original_path = os.path.join(workspace.original,
-                                          *FILES[name].split('/'))
+        self.original_path = workspace.was(FILES[name])
         self.fields = {f[0]: f for f in stats.TABLES[name][3]}
         self.name_ids = {
             int(r['id']): r['name_id']

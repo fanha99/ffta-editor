@@ -378,14 +378,23 @@ with open(at(rel), 'rb') as f:
 hour_ago = (os.stat(at(rel)).st_mtime_ns - 3600 * 10 ** 9,) * 2
 os.utime(at(rel), ns=hour_ago)
 found = [rel in seen.status()['modified']]
+edited = [seen.edited(rel)]
 with open(at(rel), 'wb') as f:          # the same size
     f.write(data[:-2] + bytes([data[-2] ^ 1]) + data[-1:])
+edited.append(seen.edited(rel))
 found.append(rel in seen.status()['modified'])
 with open(at(rel), 'wb') as f:
     f.write(data)
+edited.append(seen.edited(rel))
 found.append(rel in seen.status()['modified'])
 t.check('a change of the same size is seen, and its undoing',
-        found == [False, True, False], found)
+        found == edited == [False, True, False], (found, edited))
+found = seen.status()
+t.check('edited() and edited_in() tell the same files as status()',
+        [r for r in sorted(workspace._files(seen.original)) if seen.edited(r)]
+        == sorted(found['modified'] + found['readonly'])
+        and [r for r in found['modified'] if r.startswith('stats/')]
+        == ['stats/' + n for n in seen.edited_in('stats')], found)
 
 code, out = run('restore', 'maps/005/clip0.tsv')
 t.check('restore brings a file back',

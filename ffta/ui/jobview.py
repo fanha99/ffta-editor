@@ -2,20 +2,20 @@
 player and as enemy, and the small picture of the menus.  A job with no look of
 its own shows the special units that are of it.  Display only."""
 import csv
-import json
 import os
+import struct
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
-from ffta.gfx import portraits, spritewrite
+from ffta.core.arcfmt import A7Archive
+from ffta.gfx import portraits, sheets, sprites, spritewrite
 from ffta.gfx.screens_gba import read_indexed
 from ffta.pic.bgr import rgb, same
 from ffta.ui.art import zoomed
 from ffta.ui.data import engine, reference
-from ffta.ui.spritesheet import Sheets
 from ffta.ui.spritesheet import Sheets
 
 MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
@@ -72,23 +72,30 @@ class Looks:
         self.sheets = Sheets(workspace)
         self.jobs = [{c: int(v) for c, v in r.items()}
                      for r in reference(workspace, 'job_looks')]
-        with open(os.path.join(workspace.original, 'engine', 'portraits.json'),
-                  encoding='utf-8') as f:
-            self.faces = json.load(f)['colours']    # by palette entry
+        self.palettes_of_faces = A7Archive(workspace.rom,
+                                           portraits.PAL_ARCHIVES[0])
         # (own palette or shared, number) -> colours
         self.palettes = {
             (r['table'], int(r['index'])): _colours(r['colours'])
             for r in engine(workspace, 'sprite_palettes')}
         self.default = {}
+        self.game = {}          # (set, action) -> _pose_of_rom()
+        self.stood = {}         # standing() of the sets that are not edited
 
     def usual(self, number):
         """The colours portrait `number` was extracted with, or None."""
         if number not in self.default:
-            path = os.path.join(self.ws.original, 'portraits',
-                                'portrait%03d.png' % number)
+            path = self.ws.was('portraits/portrait%03d.png' % number)
             self.default[number] = [tuple(c) for c in read_indexed(path)[1]] \
                 if os.path.isfile(path) else None
         return self.default[number]
+
+    def _face_colours(self, entry):
+        """The colours of a portrait palette entry, or None."""
+        try:
+            return self.palettes_of_faces.colors(entry)
+        except (ValueError, IndexError, struct.error):
+            return None
 
     def portrait(self, path, number, entry):
         """The portrait PNG at `path` in the job's palette `entry`.  A picture
@@ -96,9 +103,10 @@ class Looks:
         rows, colours = read_indexed(path)
         usual = self.usual(number)
         if usual and len(usual) == len(colours) \
-                and all(map(same, colours, usual)) and entry < len(self.faces):
-            colours = portraits.png_palette(
-                [tuple(c) for c in self.faces[entry]])
+                and all(map(same, colours, usual)):
+            entries = self._face_colours(entry)
+            if entries:
+                colours = portraits.png_palette(entries)
         return image(rows, colours)
 
     def standing(self, number, palette, own=0, facing=0):
@@ -107,17 +115,29 @@ class Looks:
         not 0; a sheet with colours of its own is shown in those.  As the game
         does: action 0, 1, 1, 0 for facing 0..3 (front, back, back, front),
         mirrored for 2 and 3.  None where there is no picture to show."""
-        action = (0, 1, 1, 0)[facing & 3]
+        asked = number, palette, own, facing & 3
+        added = self.ws.mod.get('campaign', {}).get('sprites', [])
+        if any(int(r['set']) == number for r in added) \
+                or not self.sheets.plain(number):
+            return self._standing(*asked)
+        if asked not in self.stood:
+            self.stood[asked] = self._standing(*asked)
+        return self.stood[asked]
+
+    def _standing(self, number, palette, own, facing):
+        action = (0, 1, 1, 0)[facing]
         colours = self.palettes.get(('own', own - 1) if own
                                     else ('shared', palette))
         added = self.ws.mod.get('campaign', {}).get('sprites', [])
         try:
             if any(int(r['set']) == number for r in added):
                 parts = self._single(number, action, colours)
-            elif self.sheets.has(number):
-                parts = self._of_sheet(number, action, colours)
-            else:
+            elif not self.sheets.has(number):
                 return None
+            elif self.sheets.plain(number):
+                parts = self._of_rom(number, action, colours)
+            else:
+                parts = self._of_sheet(number, action, colours)
         except (OSError, ValueError, KeyError):     # an edit nothing can show
             return None
         if not parts:
@@ -137,6 +157,55 @@ class Looks:
                 whole = whole.mirrored(True, False)
             frames.append((whole, ticks))
         return Standing(frames)
+
+    def _of_rom(self, number, action, colours):
+        """As _of_sheet, of a set nothing was changed in."""
+        if colours is None:             # no unit of the game has it
+            return []
+        if (number, action) not in self.game:
+            self.game[number, action] = self._pose_of_rom(number, action)
+        return [(image(rows, colours), x, y, duration)
+                for rows, x, y, duration in self.game[number, action]]
+
+    def _pose_of_rom(self, number, action):
+        """[(rows of colour numbers, x, y, screen frames)] of a pose."""
+        rom = self.ws.rom
+        bases = sprites.bases(rom)
+        rows = sheets.actions(rom, bases, number)
+        drawn = {}
+
+        def pixels(record):
+            if record not in drawn:
+                drawn[record] = sheets.picture(rom, bases, record) \
+                    if record else {}
+            return drawn[record]
+
+        pose = next((frames for a, frames in rows if a == action), [])
+        if not any(pixels(record) for _, record in pose):
+            # a set without that action stands still as its first picture
+            pose = next(([f] for _, frames in rows for f in frames
+                         if pixels(f[1])), [])
+        boxes = [pixels(record) and self._box(rom, bases, record)
+                 for _, record in pose]
+        box = next((b for b in boxes if b), None)
+        out = []
+        for (duration, record), own_box in zip(pose, boxes):
+            box = own_box or box    # a blank frame takes a neighbour's size
+            if box:
+                left, top, right, bottom = box
+                rows = [bytearray(right - left) for _ in range(bottom - top)]
+                for (x, y), v in pixels(record).items():
+                    rows[y - top][x - left] = v
+                out.append((rows, left, top, duration))
+        return out
+
+    def _box(self, rom, bases, record):
+        at = record - sprites.BASE
+        tiles, oam = struct.unpack_from('<2I', rom, at)
+        dx, dy = struct.unpack_from('<2h', rom, at + 0x0C)
+        return self.sheets.box(
+            spritewrite._name(bases['tiles'] + tiles, bases['oam'] + oam),
+            (rom[at + 0x11], rom[at + 0x12], dx, dy))
 
     def _of_sheet(self, number, action, colours):
         """[(picture, x, y, screen frames)] of a shipped set's pose."""
@@ -198,8 +267,7 @@ class Looks:
 
     def menu(self, number, palette):
         """The small picture of the menus; None for a set that has none."""
-        path = os.path.join(self.ws.original, 'engine', 'editor', 'menu',
-                            '%03d.png' % number)
+        path = self.ws.was('engine/editor/menu/%03d.png' % number)
         if not os.path.isfile(path):
             return None
         return image(read_indexed(path)[0], self.palettes['shared', palette])

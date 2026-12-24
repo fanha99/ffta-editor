@@ -41,7 +41,7 @@ from ffta import campaign, export_assets, modfile
 from ffta.export_assets import STEPS, read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
-from ffta.shipped import Shipped
+from ffta import shipped
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.core.files import Files
 from ffta.gfx.spells import playfiles as spellfiles
@@ -208,7 +208,7 @@ class Workspace:
             raise SystemExit('mod.json: format %r, this program reads %d'
                              % (self.mod.get('format'), FORMAT))
         self._rom_path, self._rom = rom_path, None
-        self._game = None
+        self._game = self._listed = None
         self._built = {}        # image(): steps -> (stamp, what it gives)
 
     def at(self, rel):
@@ -240,7 +240,7 @@ class Workspace:
         """The workspace's own files over the ROM's, .ffta/original not
         used."""
         if self._game is None:
-            self._game = Files(self.path, shipped=Shipped(self.rom))
+            self._game = Files(self.path, shipped=shipped.of(self.rom))
         return self._game
 
     def need_original(self):
@@ -265,6 +265,7 @@ class Workspace:
 
     def _forget(self):
         """Drop the list before .ffta/original changes."""
+        self._listed = None
         with contextlib.suppress(OSError):
             os.remove(self.at(LIST))
 
@@ -294,10 +295,45 @@ class Workspace:
 
     def find(self, rel):
         """The file to read for `rel`: the workspace's own, else (deleted
-        means unchanged) the one extracted from the ROM."""
-        path = self.at(rel)
-        return path if os.path.exists(path) \
-            else os.path.join(self.original, *rel.split('/'))
+        means unchanged) the ROM's, in a temporary folder."""
+        return self.files.find(rel)
+
+    def was(self, rel):
+        """The ROM's own `rel`, in a temporary folder."""
+        return self.files.was(rel)
+
+    def edited(self, rel):
+        """Whether the workspace has a `rel` of its own that is not the
+        game's.  Reads a file only if it changed since it was last looked at."""
+        try:
+            s = os.stat(self.at(rel))
+        except OSError:
+            return False
+        return self._differs(rel, (s.st_size, s.st_mtime_ns))
+
+    def edited_in(self, folder):
+        """The names of the files right in `folder` that are edited(), but for
+        those no build takes."""
+        try:
+            with os.scandir(self.at(folder)) as entries:
+                found = [(e.name, e.stat()) for e in entries if e.is_file()]
+        except OSError:
+            return []
+        return sorted(
+            name for name, s in found if not read_only(folder + '/' + name)
+            and self._differs(folder + '/' + name,
+                              (s.st_size, s.st_mtime_ns)))
+
+    def _differs(self, rel, stamp):
+        if self._listed is None:
+            self._listed = _read_list(self.path, _mark(self.path)) or {}
+        if rel not in self._listed:
+            try:
+                path = os.path.join(self.original, *rel.split('/'))
+                self._listed[rel] = [os.path.getsize(path), _hash(path)]
+            except OSError:             # not one of the game's files
+                return True
+        return not self._equal(rel, self._listed[rel], stamp)[0]
 
     def status(self):
         """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
@@ -315,7 +351,6 @@ class Workspace:
                       for rel, stamp in _files(self.original).items()}
         now = _files(self.path)
         now.pop('mod.json', None)
-        young = time.time_ns() - _SETTLED
         out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
                                'readonly')}
         for rel in sorted(listed.keys() | now.keys()):
@@ -325,26 +360,33 @@ class Workspace:
             if rel not in listed:
                 out['added' if self._may_add(rel) else 'unknown'].append(rel)
                 continue
-            size, digest, *seen = listed[rel]
-            stamp = now[rel]
-            if stamp and stamp[0] != size:
-                equal = False
-            elif stamp and seen[:2] == list(stamp):
-                equal = seen[2]
-            else:
-                path = self.at(rel)
-                known = _compared.get(path)
-                equal = known[2] if known and known[:2] == (stamp, digest) \
-                    else _hash(path) == digest
-                if stamp and stamp[1] < young:
-                    _compared[path] = stamp, digest, equal
-                    listed[rel] = [size, digest, *stamp, equal]
-                    learned = True
+            equal, told = self._equal(rel, listed[rel], now[rel])
+            if told:
+                listed[rel] = listed[rel][:2] + [*now[rel], equal]
+                learned = True
             if not equal:
                 out['readonly' if read_only(rel) else 'modified'].append(rel)
         if learned and self.keep_list:
             _write_list(self.path, listed, mark)
         return out
+
+    def _equal(self, rel, row, stamp):
+        """(whether the workspace's `rel` is the original of the list's `row`,
+        whether the list may be told so).  `stamp` is its size and mtime_ns,
+        None for a file that cannot be looked at."""
+        size, digest, *seen = row
+        if stamp and stamp[0] != size:
+            return False, False
+        if stamp and seen[:2] == list(stamp):
+            return seen[2], False
+        path = self.at(rel)
+        known = _compared.get(path)
+        equal = known[2] if known and known[:2] == (stamp, digest) \
+            else _hash(path) == digest
+        settled = bool(stamp) and stamp[1] < time.time_ns() - _SETTLED
+        if settled:
+            _compared[path] = stamp, digest, equal
+        return equal, settled
 
     def _may_add(self, rel):
         parts = rel.split('/')

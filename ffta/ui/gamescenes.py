@@ -139,7 +139,7 @@ class GameScenes:
                 self.shared_bank = bank
         self.message_key = message_keys(self.workspace)
         self.lens = script_lengths(self.workspace)
-        original = os.path.join(self.workspace.original, 'scripts.txt')
+        original = self.workspace.was('scripts.txt')
         self.shipped_blocks = read_document(original)[1]
         self.original = {k: {'script': '\n'.join(script_lines(b))}
                          for k, (_, b) in self.shipped_blocks.items()}

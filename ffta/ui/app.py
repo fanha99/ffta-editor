@@ -774,7 +774,7 @@ class Window(QMainWindow):
         size = QSize(16, 16) * ZOOM        # an item icon
         if name == 'portraits':
             for i in ids:
-                size = size.expandedTo(QPixmap(self.table.path(i)).size())
+                size = size.expandedTo(self.table.picture(i).size())
         self.list.setIconSize(size)
         self.shown = self.arranged(name)
         for i in self.shown:
@@ -1397,7 +1397,7 @@ class Window(QMainWindow):
             return None
 
     def choices(self, field):
-        """[(value, label, icon path)] for a field picked by name, or None."""
+        """[(value, label, icon or picture)] for a field picked by name, or None."""
         tr, table = self.tr_, self.table.name
         if field in ('element', 'innate_element'):
             return [(k, tr('resist_' + e) if e else tr('none'), None)
@@ -1436,7 +1436,7 @@ class Window(QMainWindow):
             return [(k, v or tr('none'), None)
                     for k, v in enumerate(ITEM_TYPES)]
         if field == 'portrait':
-            return [(i, str(i), self.ws.at('portraits/portrait%03d.png' % i))
+            return [(i, str(i), self.tables['portraits'].picture(i))
                     for i in range(103)]
         return None
 
@@ -1458,9 +1458,8 @@ class Window(QMainWindow):
             box.setMaxVisibleItems(16)
             size = QSize()      # the largest picture in the list
             for k, label, icon in choices:
-                if isinstance(icon, str):       # a PNG: QIcon never enlarges
-                    picture = QPixmap(icon)
-                    icon = None
+                if isinstance(icon, QPixmap):   # QIcon never enlarges it
+                    picture, icon = icon, None
                     if not picture.isNull():
                         icon = QIcon(picture)
                         size = size.expandedTo(picture.size())

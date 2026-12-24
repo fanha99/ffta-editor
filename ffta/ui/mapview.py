@@ -3,7 +3,6 @@
 The picture is the shipped map's two tile layers; tile (x, y) at height h is a
 32x16 diamond centred on (256 + 16*(x-y), 244 + 8*(x+y) - 8*(h-2)) on it
 (docs/guide.md)."""
-import os
 import struct
 from array import array
 
@@ -86,33 +85,22 @@ def _art(workspace, map_id):
     folder = mapsdata.folder_of(workspace, map_id)
     if folder is None:
         return None
-    art = ()
-    if os.path.isdir(folder):
-        art = tuple(x for x in mapsdata.stamp(folder)
-                    if x[0] not in ('terrain.tsv', 'map.json'))
+    if map_id <= terrain.COUNT:
+        rel = 'maps/%03d' % map_id
+        game = workspace.files.shipped
+        if not set(workspace.edited_in(rel)) - {'terrain.tsv', 'map.json'}:
+            return (game, map_id), lambda: game.map(map_id)
 
-    def read():
-        if map_id <= terrain.COUNT and _shipped(workspace, folder):
-            return mapdata.read_dir(os.path.join(
-                workspace.original, 'maps', os.path.basename(folder)))
-        return mapdata.read_dir(folder)
+        def read():
+            with workspace.files.whole(rel) as whole:
+                return mapdata.read_dir(whole)
+    else:
+        def read():
+            return mapdata.read_dir(folder)
 
+    art = tuple(x for x in mapsdata.stamp(folder)
+                if x[0] not in ('terrain.tsv', 'map.json'))
     return (folder, art), read
-
-
-def _shipped(workspace, folder):
-    """Whether the art of a shipped map's folder is as it was extracted."""
-    was = os.path.join(workspace.original, 'maps', os.path.basename(folder))
-    for name in os.listdir(was):
-        if name in ('terrain.tsv', 'map.json'):
-            continue
-        path = os.path.join(folder, name)
-        if not os.path.isfile(path):
-            return True             # the build completes it from the original
-        with open(path, 'rb') as a, open(os.path.join(was, name), 'rb') as b:
-            if a.read() != b.read():
-                return False
-    return True
 
 
 def _colours(palette):

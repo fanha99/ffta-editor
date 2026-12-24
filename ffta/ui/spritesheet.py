@@ -1,9 +1,8 @@
 """The pictures of a shipped sprite set, from its sheet.png (gfx/sheets.py).
 
-sheet.png is the workspace's own; sprite.json and frames.tsv are the
-extracted ones it was drawn for.  A picture is cut out of its cell by the
-object rectangles of engine/sprites.json: that is how an added set gets its
-single pictures.  A single picture put into a shipped set's folder is still
+sheet.png is the workspace's own; sprite.json and frames.tsv are the game's,
+which it was drawn for.  A picture is cut out of its cell by the rectangles of
+its objects: that is how an added set gets its single pictures.  A single picture put into a shipped set's folder is still
 built, so it shows, with what the sheet changes drawn over it."""
 import csv
 import json
@@ -22,11 +21,6 @@ def _signed(text):
     return v - 0x10000 if v >= 0x8000 else v
 
 
-def _bytes(path):
-    with open(path, 'rb') as f:
-        return f.read()
-
-
 class Sheets:
     def __init__(self, workspace):
         self.ws = workspace
@@ -43,10 +37,22 @@ class Sheets:
         return self.seen[key][1]
 
     def _original(self, number, name):
-        return os.path.join(self.ws.original, 'sprites', '%03d' % number, name)
+        return self.ws.was('sprites/%03d/%s' % (number, name))
 
     def has(self, number):
-        return os.path.isfile(self._original(number, sheets.META))
+        return self.ws.files.shipped.has('sprites/%03d' % number)
+
+    def plain(self, number):
+        """Whether the set looks as the game has it: its sheet is not edited
+        and no single picture was put beside it."""
+        folder = 'sprites/%03d' % number
+        try:
+            names = os.listdir(self.ws.at(folder))
+        except OSError:
+            return True
+        return all(n == sheets.SHEET or not n.endswith('.png')
+                   for n in names) \
+            and not self.ws.edited(folder + '/' + sheets.SHEET)
 
     def meta(self, number):
         path = self._original(number, sheets.META)
@@ -59,14 +65,12 @@ class Sheets:
     def read(self, number, original=False):
         """(rows of colour numbers, own colours or None) of the sheet, as
         the build reads it: saved in other colours, it is reduced to 15."""
-        path = self._original(number, sheets.SHEET) if original \
-            else self.ws.find('sprites/%03d/%s' % (number, sheets.SHEET))
+        rel = 'sprites/%03d/%s' % (number, sheets.SHEET)
+        path = self.ws.at(rel) if not original and self.ws.edited(rel) \
+            else self.ws.was(rel)
         meta = self.meta(number)
-        shipped = self._original(number, sheets.SHEET)
 
         def make():
-            if path != shipped and _bytes(path) == _bytes(shipped):
-                return self.read(number, True)      # decoded once
             rows, found = sheets.read(path, meta)
             colours = None if found is None \
                 else [(0, 0, 0)] + [ownpal.rgb(v) for v in found]
@@ -94,12 +98,9 @@ class Sheets:
 
     def objects(self, name):
         """[(x, y, w, h)] of picture `name`, from the unit's position."""
-        path = os.path.join(self.ws.original, 'engine', 'sprites.json')
-
-        def make():
-            with open(path, encoding='utf-8') as f:
-                return json.load(f)
-        return [tuple(o[:4]) for o in self._once(path, make)[name]]
+        oam = int(name.split('.')[0].split('_')[1], 16)
+        return [(x, y - 256 if y >= 128 else y, w, h)
+                for x, y, w, h, _ in sp.frame_sprites(self.ws.rom, oam)]
 
     def box(self, name, place):
         """(left, top, right, bottom) of picture `name` as a frame places it,

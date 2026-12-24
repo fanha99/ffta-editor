@@ -44,6 +44,8 @@ picks its map".
 import re
 import sys
 
+import numpy as np
+
 from ffta.core.memo import of_rom
 
 B = 0x08000000
@@ -53,13 +55,11 @@ B = 0x08000000
 def thumb_bl_graph(rom):
     """{target: [call sites]} for every Thumb BL pair in the ROM."""
     out = {}
-    for i in range(0, len(rom) - 3, 2):
-        hi = rom[i] | rom[i + 1] << 8
-        if (hi & 0xF800) != 0xF000:
-            continue
-        lo = rom[i + 2] | rom[i + 3] << 8
-        if (lo & 0xF800) != 0xF800:
-            continue
+    half = np.frombuffer(bytes(rom[:len(rom) & ~1]), '<u2')
+    found = np.flatnonzero((half[:-1] & 0xF800 == 0xF000)
+                           & (half[1:] & 0xF800 == 0xF800))
+    for i, hi, lo in zip((found * 2).tolist(), half[found].tolist(),
+                         half[found + 1].tolist()):
         off = ((hi & 0x7FF) << 12) | ((lo & 0x7FF) << 1)
         if off & 0x400000:
             off -= 0x800000

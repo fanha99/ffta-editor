@@ -18,7 +18,7 @@ or the `.fftamod`).
 A workspace holds what `extract_all` writes to `assets/`, by the same function
 (`ffta/export_assets.py`): the folder itself is the copy to edit,
 `.ffta/original/` the pristine one. Whatever reads a workspace takes a file
-from the folder, else from `.ffta/original/`, sheets row by row
+from the folder, else from the ROM, sheets row by row
 (`ffta/core/files.py`: the world map screen and `savefile.py --data`; an assets
 folder reads the same). A workspace of
 an older export gets the new files when next opened; files you have not edited
@@ -54,13 +54,12 @@ map.
 
 ## What reads it
 
-The window reads the workspace's files, not the ROM: what can be edited from the
-folder (a deleted file from `.ffta/original`), the game's own values from
-`.ffta/original`, including `engine/editor/` (written for the window, read
-only). Scenes, spells and sound are played from the ROM with the workspace's
+The window reads a file that can be edited from the folder, one that is deleted
+and the game's own values from the ROM (`Workspace.find`, `was`, `files`), so a
+workspace cannot be opened without it. `.ffta/original` only tells what was
+edited (`Workspace.edited`). Scenes, spells and sound are played from the ROM with the workspace's
 edits built into it in memory, and the world map window reads the workspace's
-files over the ROM's, so these need the ROM, as do check, build, playing in mGBA
-and making or upgrading a workspace.
+files over the ROM's.
 
 ## What counts as a change
 

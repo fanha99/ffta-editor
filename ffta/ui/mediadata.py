@@ -1,5 +1,6 @@
 """The art and music files of a workspace: screens, unit sprites, spell tiles
 and songs.  A file is replaced by another; its content is what is edited."""
+import functools
 import hashlib
 import json
 import os
@@ -30,7 +31,7 @@ def size_of(data):
 
 
 class _Original:
-    """{entry: {file: digest}} of the extracted files, read when asked."""
+    """{entry: {file: digest}} of the game's own files, read when asked."""
 
     def __init__(self, media):
         self.media = media
@@ -51,25 +52,48 @@ class Media:
 
     def __init__(self, workspace, section):
         self.name, self.workspace = section, workspace
-        self.files, self.kinds = {}, {}     # entry -> its files, its kind
-        self.donors = {}                    # added sprite set -> the copied
-        self._screens()
-        # a set the game has is edited as its sheet, one added as its PNGs
         self.sheets = Sheets(workspace)
         self.cuts = {}          # donor -> the folder of its unedited PNGs
-        for n in self._names('sprites'):
-            if sheets.SHEET in self._names('sprites/' + n):
-                self._add('sprites/' + n, 'sprite',
-                          ['sprites/%s/%s' % (n, sheets.SHEET)])
-        self._each('spells/tiles', '.png', 'spell')
-        self._each('music', '.mid', 'song')
-        self.columns = {f for files in self.files.values() for f in files}
         self.seen = {}          # path -> ((mtime, size), digest)
         self.contents = {}      # digest -> the bytes, for undo
         self.original = _Original(self)
-        if section == 'sprites':
+
+    # ---- what there is, found when the page is first opened -----------------
+    @functools.cached_property
+    def _found(self):
+        """(entry -> its files, entry -> its kind, added sprite set -> the
+        copied one)"""
+        self._found = files, kinds, donors = {}, {}, {}
+        if self.name in ('screens', 'worldart'):
+            self._screens()
+        elif self.name == 'sprites':
+            # a set the game has is edited as its sheet, one added as its PNGs
+            for n in self._names('sprites'):
+                self._add('sprites/' + n, 'sprite',
+                          ['sprites/%s/%s' % (n, sheets.SHEET)])
             for row in self._new_sets():
                 self._take(int(row['set']), int(row['donor']))
+        elif self.name == 'spells':
+            self._each('spells/tiles', '.png', 'spell')
+        elif self.name == 'songs':
+            self._each('music', '.mid', 'song')
+        return self._found
+
+    @property
+    def files(self):
+        return self._found[0]
+
+    @property
+    def kinds(self):
+        return self._found[1]
+
+    @property
+    def donors(self):
+        return self._found[2]
+
+    @property
+    def columns(self):
+        return {f for files in self.files.values() for f in files}
 
     # ---- added sprite sets: mod.json "campaign" "sprites" -------------------
     def _new_sets(self):
@@ -84,7 +108,6 @@ class Media:
         if files:
             self.donors[entry] = donor
             self._add(entry, 'sprite', files)
-            self.columns |= set(files)
         return entry
 
     def _write_mod(self):
@@ -156,8 +179,10 @@ class Media:
         del self.files[i], self.kinds[i], self.donors[i]
 
     def _names(self, rel):
-        path = os.path.join(self.workspace.original, rel)
-        return sorted(os.listdir(path)) if os.path.isdir(path) else []
+        try:
+            return self.workspace.files.shipped.listdir(rel)
+        except ValueError:          # a modded image that has them elsewhere
+            return []
 
     def _add(self, entry, kind, files):
         if kind in SECTIONS[self.name]:
@@ -167,33 +192,21 @@ class Media:
         """The screens' files, the bank sheets first (ffta/gfx/banks), then
         the rest; a tile sheet they cover only if it was edited."""
         for folder in SCREENS:
-            kind = 'screens_' + folder
             for name in self._names('screens/banks/' + folder):
                 rel = 'screens/banks/%s/%s/sheet.png' % (folder, name)
-                if os.path.isfile(os.path.join(self.workspace.original, rel)):
-                    self._add(rel, kind, [rel])
+                self._add(rel, 'screens_' + folder, [rel])
         try:
-            with open(os.path.join(self.workspace.original,
-                                   'screens/banks/coverage.json')) as f:
-                covered = {'screens/%s.png' % n
-                           for n in json.load(f)['covered']}
-        except FileNotFoundError:
+            covered = {'screens/%s.png' % n for n in json.loads(
+                self.workspace.files.was_data(
+                    'screens/banks/coverage.json'))['covered']}
+        except ValueError:
             covered = set()
         for folder in SCREENS:
             for name in self._names('screens/' + folder):
                 rel = 'screens/%s/%s' % (folder, name)
                 if name.endswith('.png') and (
-                        rel not in covered or self.digest_differs(rel)):
+                        rel not in covered or self.workspace.edited(rel)):
                     self._add(rel, 'screens_' + folder, [rel])
-
-    def digest_differs(self, rel):
-        """Whether the workspace's `rel` is there and not as extracted."""
-        try:
-            with open(self.workspace.at(rel), 'rb') as f, \
-                    open(os.path.join(self.workspace.original, rel), 'rb') as g:
-                return f.read() != g.read()
-        except OSError:
-            return False
 
     def _each(self, folder, suffix, kind):
         for name in self._names(folder):
@@ -208,10 +221,10 @@ class Media:
         entry, _, name = rel.rpartition('/')
         if entry in self.donors:        # an added set starts as its donor
             return os.path.join(self._cut(self.donors[entry]), name)
-        return os.path.join(self.workspace.original, rel)
+        return self.workspace.was(rel)
 
     def _cut(self, donor):
-        """A folder of the donor's pictures as they were extracted, which an
+        """A folder of the donor's pictures as the game has them, which an
         added set is compared with and restored from."""
         if donor not in self.cuts:
             folder = self.workspace.at('.ffta/cut/%03d' % donor)
@@ -274,8 +287,11 @@ class Media:
         self.seen.pop(path, None)
 
     def changed(self, i, rel):
-        return rel in self.files.get(i, ()) and \
-            self.digest(self.workspace.at(rel)) != \
+        if rel not in self.files.get(i, ()):
+            return False
+        if i not in self.donors:
+            return self.workspace.edited(rel)
+        return self.digest(self.workspace.at(rel)) != \
             self.digest(self.original_path(rel))
 
     def modified(self, i):

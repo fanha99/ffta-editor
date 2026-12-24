@@ -157,11 +157,17 @@ def job_records(rom, at=None, count=None):
     return out
 
 
-def palettes(rom, mode=0):
-    """{portrait: its 48 entries}, as named by a special unit, else a job."""
+def _palette_entries(rom):
+    """{portrait: palette entry}, as named by a special unit, else a job."""
     by = {}
     for rec in character_records(rom) + job_records(rom):
         by.setdefault(rec['portrait'], rec['palette_a'])
+    return by
+
+
+def palettes(rom, mode=0):
+    """{portrait: its 48 entries}."""
+    by = _palette_entries(rom)
     arc = A7Archive(rom, PAL_ARCHIVES[mode])
     return {i: arc.colors(entry) for i, entry in by.items()}
 
@@ -227,7 +233,8 @@ def numbers(rom, i, at=None):
 
 def picture(rom, i):
     """(rows of colour numbers, palette) of portrait i."""
-    return numbers(rom, i), png_palette(palettes(rom)[i])
+    return numbers(rom, i), png_palette(
+        A7Archive(rom, PAL_ARCHIVES[0]).colors(_palette_entries(rom)[i]))
 
 
 def tiles_from_picture(rom, i, rows, pal):

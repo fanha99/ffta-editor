@@ -188,6 +188,8 @@ def _sprites(data, out):
             {'actions': len(data.actions(number)), 'present': folder})
     _json(os.path.join(out, 'sprites.json'), pictures)
 
+
+def _sprite_colours(data, out):
     own = 0
     for ident in range(128):
         own = max(own, data.special(ident)[2])
@@ -198,6 +200,8 @@ def _sprites(data, out):
     _write(os.path.join(out, 'sprite_palettes.tsv'),
            ('table', 'index', 'colours'), rows)
 
+
+def _job_colours(data, out):
     rows = []
     number = 0
     while data.job(number) is not None:
@@ -254,15 +258,16 @@ def _pictures(data, out):
 
 
 def export(rom, outdir, only=None):
-    """Write outdir/engine/; `only` names some of its steps."""
+    """Write outdir/engine/; `only` names some of its steps, () none but the
+    opcodes."""
     data = romdata.RomData(rom)
     out = os.path.join(outdir, ENGINE)
     os.makedirs(out, exist_ok=True)
     _write(os.path.join(out, 'opcodes.tsv'), ('opcode', 'length'),
            list(enumerate(data.lens)))
-    for step in (_events, _messages, _names, _sprites, _portraits,
-                 _pictures):
-        if step in (only or (step,)):
+    for step in (_events, _messages, _names, _sprites, _sprite_colours,
+                 _job_colours, _portraits, _pictures):
+        if only is None or step in only:
             step(data, out)
 
 

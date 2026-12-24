@@ -351,7 +351,15 @@ def abilities_by_animation(rom):
     return out
 
 
-def dump(rom, outdir):
+def write_tiles(rom, outdir, block, tile):
+    """Write tiles/<block>.png; `tile` is the block's in read_tiles()."""
+    colours = 1 << tile['bits']
+    greys = [(v * 255 // (colours - 1),) * 3 for v in range(colours)]
+    write_indexed(os.path.join(outdir, 'tiles', '%08X.png' % block),
+                  read_picture(rom, block, tile), greys, transparent=[0])
+
+
+def dump(rom, outdir, pictures=True):
     os.makedirs(outdir, exist_ok=True)
     used = abilities_by_animation(rom)
     entries = routine_entries(rom)
@@ -394,10 +402,8 @@ def dump(rom, outdir):
 
     rows = []
     for block, tile in sorted(tiles.items()):
-        colours = 1 << tile['bits']
-        greys = [(v * 255 // (colours - 1),) * 3 for v in range(colours)]
-        write_indexed(os.path.join(outdir, 'tiles', '%08X.png' % block),
-                      read_picture(rom, block, tile), greys, transparent=[0])
+        if pictures:
+            write_tiles(rom, outdir, block, tile)
         used_by = tile_users.get(block, ())
         rows.append(['0x%08X' % block, tile['bits'], 8 if tile['eight'] else 4,
                      (tile['pixels'] + 63) // 64,

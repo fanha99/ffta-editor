@@ -7,7 +7,8 @@
 
 It stands where a workspace's .ffta/original does (ffta/core/files.py).  The
 files are those export_assets writes, by the same functions, but one part at a
-time: a map, a sprite set, a screen picture, or a step of the export.  A part stays in memory.
+time: a map, a sprite set, a picture, or a step of the export.  A part stays in
+memory.
 The pictures of whole maps (picture, ground and props.png) are left out: they
 are only to be looked at, and nothing reads them.
 """
@@ -19,10 +20,12 @@ import tempfile
 import threading
 
 from ffta import export_assets
+from ffta.core.arcfmt import OffsetArchive
 from ffta.field import mapdata
-from ffta.gfx import (bankimport, banks, screens_assets, screens_export,
-                      sheets, sprites, spritewrite)
+from ffta.gfx import (bankimport, banks, portraits, screens_assets,
+                      screens_export, sheets, sprites, spritewrite)
 from ffta.gfx.screens_gba import write_indexed
+from ffta.gfx.spells import assets as spells
 from ffta.scene import assetdata
 from ffta.sound import playfiles
 
@@ -40,14 +43,23 @@ PLACES = {
     'audio/': 'audio', 'font/': 'font', 'engine/': 'engine data',
     'engine/editor/': 'editor data', 'clan/': 'clan rules',
 }
-# files of engine/ that take little time by themselves
-for _name in ('names.tsv', 'clan_names.tsv'):
-    PLACES['engine/' + _name] = 'engine names'
-for _name in ('skies.tsv', 'paths.tsv', 'sines.tsv', 'palettes.tsv', 'tiles/'):
-    PLACES['engine/' + _name] = 'engine pictures'
-STEPS = {'engine names': assetdata._names,
-         'engine pictures': assetdata._pictures}
+# the steps of engine/, each a part: label -> (the function, its files)
+STEPS = {
+    'engine opcodes': (None, ('opcodes.tsv',)),
+    'engine events': (assetdata._events, ('events.tsv',)),
+    'engine messages': (assetdata._messages, ('messages.tsv',)),
+    'engine names': (assetdata._names, ('names.tsv', 'clan_names.tsv')),
+    'engine sprites': (assetdata._sprites, ('sprites.json',)),
+    'sprite colours': (assetdata._sprite_colours, ('sprite_palettes.tsv',)),
+    'job colours': (assetdata._job_colours, ('job_colours.tsv',)),
+    'engine portraits': (assetdata._portraits, ('portraits.json',)),
+    'engine pictures': (assetdata._pictures, (
+        'skies.tsv', 'paths.tsv', 'sines.tsv', 'palettes.tsv', 'tiles/')),
+}
+PLACES.update(('engine/' + name, label)
+              for label, (_, names) in STEPS.items() for name in names)
 NUMBERED = ('maps', 'sprites')      # a part for each folder NNN
+PICTURES = ('screens', 'portraits', 'spells')   # a part for each picture
 
 
 def _taken(folder):
@@ -62,12 +74,24 @@ def _taken(folder):
     return out
 
 
+_last = [None]
+
+
+def of(rom):
+    """The Shipped of an image: the last one again for the same image."""
+    if _last[0] is None or _last[0].rom != rom:
+        _last[0] = Shipped(rom)
+    return _last[0]
+
+
 class Shipped:
     def __init__(self, rom):
         self.rom = bytes(rom)
         self._parts = {}        # part -> {name: bytes}
-        self._sets = self._colours = None
-        self._screens = self._store = None
+        self._asked = {}        # sprite set -> whether it has pictures
+        self._maps = {}         # number -> read_map()
+        self._sets = self._colours = self._store = None
+        self._apart = {}        # folder of PICTURES -> _places() of it
         self._folder = None     # of path(), made when first needed
         self._lock = threading.RLock()      # the editor builds in a thread
 
@@ -84,28 +108,57 @@ class Shipped:
                               if spritewrite.pictures(self.rom, n)]
             return self._sets
 
+    def _has(self, top, number):
+        """`number in _numbers(top)`, of the one."""
+        if top == 'maps' or self._sets is not None:
+            return number in self._numbers(top)
+        if number not in self._asked:
+            count = len(sprites.sprite_sets(self.rom, sprites.bases(self.rom)))
+            self._asked[number] = number < count and bool(
+                spritewrite.pictures(self.rom, number))
+        return self._asked[number]
+
+    def has(self, rel):
+        """Whether there is a part for `rel`, which is not made."""
+        return self._part(rel) is not None
+
     def _places(self, rel):
-        """PLACES, and for screens/ each picture and each piece bank apart."""
-        if rel and rel.partition('/')[0] != 'screens':
+        """PLACES, and each picture and piece bank of a folder of PICTURES."""
+        top = rel.partition('/')[0]
+        if not rel:
+            return PLACES
+        if top not in PICTURES:
             return PLACES
         with self._lock:
-            if self._screens is None:
+            if top not in self._apart:
                 try:
-                    self._items = {
-                        x.name: x for x in screens_export.pictures(self.rom)
-                        + screens_assets.SHEETS}
-                    self._store = screens_export.Store(self.rom)
+                    found = getattr(self, '_' + top)()
                 except (ValueError, IndexError, struct.error) as e:
-                    raise ValueError('cannot read screens from this ROM: %s'
-                                     % e) from e
-                # an item holds lists: a part has its name
-                found = {'screens/%s.png' % name: ('screen', name)
-                         for name in self._items}
-                self._banks = {'screens/banks/%s/' % e['name']: e
-                               for e in banks.known()}
-                found.update((p, ('bank', p)) for p in self._banks)
-                self._screens = {**PLACES, **found}
-            return self._screens
+                    raise ValueError('cannot read %s from this ROM: %s'
+                                     % (top, e)) from e
+                self._apart[top] = {**PLACES, **found}
+            return self._apart[top]
+
+    def _portraits(self):
+        count = OffsetArchive(self.rom, portraits.PORTRAITS).count
+        return {'portraits/portrait%03d.png' % i: ('portrait', i)
+                for i in range(count)}
+
+    def _spells(self):
+        return {'spells/tiles/%08X.png' % block: ('spell tiles', block)
+                for block in spells.read_tiles(self.rom)}
+
+    def _screens(self):
+        self._items = {x.name: x for x in screens_export.pictures(self.rom)
+                       + screens_assets.SHEETS}
+        self._store = screens_export.Store(self.rom)
+        # an item holds lists: a part has its name
+        found = {'screens/%s.png' % name: ('screen', name)
+                 for name in self._items}
+        self._banks = {'screens/banks/%s/' % e['name']: e
+                       for e in banks.known()}
+        found.update((p, ('bank', p)) for p in self._banks)
+        return found
 
     def _part(self, rel):
         """The part a file, or a folder within one part, is in; or None."""
@@ -113,7 +166,7 @@ class Shipped:
         if top in NUMBERED:
             number = rest.partition('/')[0]
             if len(number) == 3 and number.isdecimal() \
-                    and int(number) in self._numbers(top):
+                    and self._has(top, int(number)):
                 return top, int(number)
             return None
         places = self._places(rel)
@@ -129,7 +182,17 @@ class Shipped:
         elif part == 'bank coverage':
             bankimport.export_coverage(rom, os.path.join(out, 'screens'))
         elif part in STEPS:
-            assetdata.export(rom, out, only=(STEPS[part],))
+            step = STEPS[part][0]
+            assetdata.export(rom, out, only=(step,) if step else ())
+        elif part == 'spell colours':
+            spells.dump(rom, os.path.join(out, 'spells'), pictures=False)
+        elif part[0] == 'spell tiles':
+            spells.write_tiles(rom, os.path.join(out, 'spells'), part[1],
+                               spells.read_tiles(rom)[part[1]])
+        elif part[0] == 'portrait':
+            write_indexed(
+                os.path.join(out, 'portraits', 'portrait%03d.png' % part[1]),
+                *portraits.picture(rom, part[1]), transparent=[0])
         elif part[0] == 'screen':
             item = self._items[part[1]]
             render = screens_export.render_sheet \
@@ -176,6 +239,13 @@ class Shipped:
             return self._parts[part]
 
     # ---- what is asked -------------------------------------------------------
+    def map(self, number):
+        """mapdata.read_map() of a map, not to be changed."""
+        with self._lock:
+            if number not in self._maps:
+                self._maps[number] = mapdata.read_map(self.rom, number)
+            return self._maps[number]
+
     def read(self, rel):
         part = self._part(rel)
         return None if part is None else self._files(part).get(rel)
@@ -190,7 +260,11 @@ class Shipped:
         if not rel:
             return sorted(out.union(NUMBERED))
         part = self._part(rel)
-        if part is not None:
+        # pictures that are parts are named above, no need to draw them
+        if part is not None and not (
+                rel in ('portraits', 'spells/tiles')
+                or rel.startswith('screens/') and isinstance(part, str)
+                and not rel.startswith('screens/preview')):
             out.update(name[len(inside):].split('/')[0]
                        for name in self._files(part)
                        if name.startswith(inside))

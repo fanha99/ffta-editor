@@ -3,7 +3,6 @@
 A page each for the laws ('law 1', law_table), the calendar ('set 0',
 law_sets) and the penalty tiers ('fine 0', law_fines).  Card stock, antilaw card ranks, the status
 list and the judges are left to the files."""
-import os
 
 from ffta.battle import laws
 from ffta.ui import data
@@ -25,8 +24,7 @@ class Sheet(data.Table):
     def __init__(self, workspace, name, key):
         self.name, self.key, self.fields = name, key, {}
         self.path = workspace.at('laws/%s.tsv' % name)
-        self.original_path = os.path.join(workspace.original, 'laws',
-                                          name + '.tsv')
+        self.original_path = workspace.was('laws/%s.tsv' % name)
         self.original_columns, self.original = data._read(self.original_path,
                                                           key)
         self.load()

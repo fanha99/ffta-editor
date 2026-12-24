@@ -68,7 +68,7 @@ class Dialogue:
         self.workspace = workspace
         self.path = workspace.at('dialogue.txt')
         self.banks = None           # engine/editor/banks.tsv, when asked
-        original = os.path.join(workspace.original, 'dialogue.txt')
+        original = workspace.was('dialogue.txt')
         self.original = {k: {'text': v}
                          for k, v in self._read(original)[1].items()}
         self.load()
@@ -265,7 +265,7 @@ class People:
 
     def __init__(self, workspace):
         self.path = workspace.at('names/people.tsv')
-        original = os.path.join(workspace.original, 'names', 'people.tsv')
+        original = workspace.was('names/people.tsv')
         self.original = {i: {'text': v}
                          for i, v in self._read(original)[1].items()}
         self.load()
@@ -386,6 +386,13 @@ class People:
         return page
 
 
+def _pixmap(png):
+    """The QPixmap of a PNG's bytes, a null one if it is none."""
+    out = QPixmap()
+    out.loadFromData(png)
+    return out
+
+
 def _odd(path):
     """Whether a portrait PNG is there and ends in another colour than the
     export's palettes do."""
@@ -396,6 +403,19 @@ def _odd(path):
     return tuple(colours[-1]) != tuple(portraits.STRAY)
 
 
+class _GamePortraits:
+    """{portrait: {'png': bytes}} of the ROM's own, drawn when asked."""
+
+    def __init__(self, page):
+        self.page = page
+
+    def get(self, i, default=None):
+        return self[i] if 0 <= i < self.page.COUNT else default
+
+    def __getitem__(self, i):
+        return {'png': self.page.workspace.files.was_data(self.page.rel(i))}
+
+
 class Portraits:
     name = 'portraits'
     columns = ['png']
@@ -404,40 +424,42 @@ class Portraits:
     def __init__(self, workspace):
         self.workspace = workspace
         self.folder = workspace.at('portraits')
-        self.source = os.path.join(workspace.original, 'portraits')
-        for folder in (self.folder, self.source):
-            # a PNG whose last colour is not the export's may be from an old
-            # export, whose palettes only the ROM still tells
-            if any(_odd(os.path.join(folder, self.file(i)))
-                   for i in range(self.COUNT)):
-                portraits.upgrade(workspace.rom, folder)
-        self.original = {i: {'png': self._bytes(self.source, i)}
-                         for i in range(self.COUNT)}
+        self.original = _GamePortraits(self)
+        self.drawn = {}             # portrait -> (its file's stamp, QPixmap)
+        # a PNG whose last colour is not the export's may be from an old
+        # export, whose palettes only the ROM still tells
+        if any(_odd(os.path.join(self.folder, name))
+               for name in workspace.edited_in('portraits')):
+            portraits.upgrade(workspace.rom, self.folder)
         self.load()
 
     @staticmethod
     def file(i):
         return 'portrait%03d.png' % i
 
-    def path(self, i):
-        p = os.path.join(self.folder, self.file(i))
-        if os.path.isfile(p):
-            return p
-        return os.path.join(self.source, self.file(i))
+    @classmethod
+    def rel(cls, i):
+        return 'portraits/' + cls.file(i)
 
-    def _bytes(self, folder, i):
-        with open(os.path.join(folder, self.file(i)), 'rb') as f:
-            return f.read()
+    def path(self, i):
+        return self.workspace.find(self.rel(i))
+
+    def picture(self, i):
+        """Portrait `i` as the workspace has it, a QPixmap."""
+        now = self._stamp(i)
+        if i not in self.drawn or self.drawn[i][0] != now:
+            self.drawn[i] = now, _pixmap(self.get(i))
+        return self.drawn[i][1]
+
+    def _stamp(self, i):
+        try:
+            s = os.stat(os.path.join(self.folder, self.file(i)))
+        except FileNotFoundError:
+            return None
+        return s.st_mtime_ns, s.st_size
 
     def _stamps(self):
-        out = []
-        for i in range(self.COUNT):
-            try:
-                out.append(os.stat(os.path.join(
-                    self.folder, self.file(i))).st_mtime_ns)
-            except FileNotFoundError:
-                out.append(None)
-        return out
+        return [self._stamp(i) for i in range(self.COUNT)]
 
     def load(self):
         self.stamps = self._stamps()
@@ -453,11 +475,10 @@ class Portraits:
         return list(range(self.COUNT))
 
     def get(self, i, column='png'):
-        with open(self.path(i), 'rb') as f:
-            return f.read()
+        return self.workspace.files.data(self.rel(i))
 
     def changed(self, i, column='png'):
-        return self.get(i) != self.original[i]['png']
+        return self.workspace.edited(self.rel(i))
 
     def modified(self, i):
         return self.changed(i)
@@ -496,7 +517,7 @@ class Portraits:
         return str(i)
 
     def icon(self, i):
-        return QIcon(QPixmap(self.path(i)))
+        return QIcon(self.picture(i))
 
     def choose(self, window, i):
         path = QFileDialog.getOpenFileName(window, window.tr_('replace'), '',
@@ -523,21 +544,21 @@ class Portraits:
         column.addWidget(_heading('%s %d%s' % (tr('portrait'), i, (
             '   ● ' + tr('modified')) if self.changed(i) else '')))
         pictures = QHBoxLayout()
-        shown = [(tr('now'), self.path(i))]
+        game = _pixmap(self.original[i]['png'])
+        shown = [(tr('now'), self.picture(i))]
         if self.changed(i):
-            shown.append((tr('original'),
-                          os.path.join(self.source, self.file(i))))
-        for title, path in shown:
+            shown.append((tr('original'), game))
+        for title, drawn in shown:
             side = QVBoxLayout()
             side.addWidget(QLabel(title))
             picture = QLabel()
-            picture.setPixmap(QPixmap(path))
+            picture.setPixmap(drawn)
             side.addWidget(picture)
             side.addStretch()
             pictures.addLayout(side)
         pictures.addStretch()
         column.addLayout(pictures)
-        size = QPixmap(os.path.join(self.source, self.file(i))).size()
+        size = game.size()
         column.addWidget(_note(tr('portrait_help', size.width(),
                                   size.height())))
         buttons = QHBoxLayout()

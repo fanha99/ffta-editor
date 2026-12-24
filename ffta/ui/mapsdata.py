@@ -38,17 +38,14 @@ def stamp(folder):
 
 def _sky(workspace, folder):
     """"day night" of a map folder: its own, else its template's."""
-    if not os.path.isfile(os.path.join(folder, 'map.json')):    # deleted
-        folder = os.path.join(workspace.original, 'maps',
-                              os.path.basename(folder))
-    meta = mapdata.read_meta(folder)
-    sky = meta.get('sky') or mapdata.read_meta(os.path.join(
-        workspace.original, 'maps', '%03d' % meta['template']))['sky']
+    meta = mapdata.read_meta(os.path.dirname(workspace.find(
+        'maps/%s/map.json' % os.path.basename(folder))))
+    sky = meta.get('sky') or mapdata.sky_of(workspace.rom, meta['template'])
     return '%d %d' % tuple(sky)
 
 
 class _Original:
-    """{map: {column: text}} of the extracted maps, read when asked."""
+    """{map: {column: text}} of the ROM's maps, read when asked."""
 
     def __init__(self, workspace):
         self.workspace, self.seen = workspace, {}
@@ -57,9 +54,11 @@ class _Original:
         if not 1 <= i <= terrain.COUNT:
             return default
         if i not in self.seen:
-            folder = os.path.join(self.workspace.original, 'maps', '%03d' % i)
-            self.seen[i] = _cells(os.path.join(folder, 'terrain.tsv'))
-            self.seen[i][SKY] = _sky(self.workspace, folder)
+            data = self.workspace.files.shipped.map(i)
+            grid = data['terrain']
+            self.seen[i] = {c: '%d/%d' % (grid[2 * n], grid[2 * n + 1])
+                            for n, c in enumerate(CELLS)}
+            self.seen[i][SKY] = '%d %d' % tuple(data['sky'])
         return self.seen[i]
 
     def __getitem__(self, i):
@@ -84,7 +83,7 @@ class Maps:
     def __init__(self, workspace):
         self.workspace = workspace
         self.original = _Original(workspace)
-        self.read, self.compared = {}, {}
+        self.read = {}
         self.listed = self._listing()
 
     # ---- which maps there are -----------------------------------------------
@@ -105,8 +104,7 @@ class Maps:
     def cells(self, i):
         path = os.path.join(self.folder(i), 'terrain.tsv')
         if not self.is_new(i) and not os.path.isfile(path):     # deleted
-            path = os.path.join(self.workspace.original, 'maps', '%03d' % i,
-                                'terrain.tsv')
+            return self.original[i]
         s = os.stat(path)
         key = s.st_mtime_ns, s.st_size
         if path not in self.read or self.read[path][0] != key:
@@ -146,22 +144,20 @@ class Maps:
         meta = mapdata.read_meta(folder)
         meta['sky'] = [int(v) for v in text.split()]
         if not self.is_new(i):
-            was = os.path.join(self.workspace.original, 'maps', '%03d' % i)
-            rest = dict(mapdata.read_meta(was))
+            was = self.workspace.was('maps/%03d/map.json' % i)
+            rest = dict(mapdata.read_meta(os.path.dirname(was)))
             rest.pop('sky', None)
             if text == self.original[i][SKY] \
                     and rest == {k: v for k, v in meta.items() if k != 'sky'}:
                 # back to the game's: the very file that was extracted
-                shutil.copyfile(os.path.join(was, 'map.json'),
-                                os.path.join(folder, 'map.json'))
+                shutil.copyfile(was, os.path.join(folder, 'map.json'))
                 return
         mapdata.write_meta(folder, meta)
 
     def set(self, i, column, text):
         if column == SKY:
             return self.set_sky(i, text)
-        cells = dict(self.cells(i))
-        cells[column] = text
+        cells = {**self.cells(i), column: text}
         rows = ['\t'.join(cells['cell %d %d' % (x, y)] for x in range(16))
                 for y in range(16)]
         path = os.path.join(self.folder(i), 'terrain.tsv')
@@ -177,23 +173,8 @@ class Maps:
 
     def modified(self, i):
         """A new map, or any file of a shipped one differs."""
-        if self.is_new(i):
-            return True
-        folder = self.folder(i)
-        now = stamp(folder)
-        if i not in self.compared or self.compared[i][0] != now:
-            was = os.path.join(self.workspace.original, 'maps', '%03d' % i)
-            differs = False
-            for name in os.listdir(was):
-                path = os.path.join(folder, name)
-                if not os.path.isfile(path):
-                    differs = True
-                    continue
-                with open(path, 'rb') as a, \
-                        open(os.path.join(was, name), 'rb') as b:
-                    differs = differs or a.read() != b.read()
-            self.compared[i] = now, differs
-        return self.compared[i][1]
+        return self.is_new(i) or bool(
+            self.workspace.edited_in('maps/%03d' % i))
 
     @property
     def rows(self):
@@ -223,8 +204,11 @@ class Maps:
 
     def copy(self, i):
         """A new map that starts as map `i`; returns its id."""
-        source = self.folder(i)
-        shutil.copytree(source, self._new_folder())
+        if self.is_new(i):
+            shutil.copytree(self.folder(i), self._new_folder())
+        else:
+            with self.workspace.files.whole('maps/%03d' % i) as source:
+                shutil.copytree(source, self._new_folder())
         return self.ids()[-1]
 
     def from_picture(self, path, area):
@@ -264,6 +248,11 @@ class Maps:
         return out
 
     # ---- Tiled --------------------------------------------------------------
+    def _complete(self, i):
+        """The .tmx names the map's folder, so that one has to have it all."""
+        if not self.is_new(i):
+            self.workspace.files.complete('maps/%03d' % i)
+
     def tiled_path(self, i):
         """Where map `i` is exported to."""
         return self.workspace.at('build/tiled/%s/map.tmx'
@@ -271,6 +260,7 @@ class Maps:
 
     def export_tiled(self, i):
         """(the .tmx of map `i`, where an earlier export went, or None)."""
+        self._complete(i)
         path = self.tiled_path(i)
         out, old = os.path.dirname(path), None
         if os.path.exists(out):         # it may hold work done in Tiled
@@ -282,6 +272,7 @@ class Maps:
     def import_tiled(self, i, path):
         """Read a .tmx into map `i`; returns (new tiles, tiles recoloured,
         where the folder as it was is kept)."""
+        self._complete(i)
         folder = self.folder(i)
         kept = self._aside('before-import-' + os.path.basename(folder))
         shutil.copytree(folder, kept)
