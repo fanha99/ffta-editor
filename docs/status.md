@@ -56,7 +56,7 @@ frames; no campaign-length playthrough.
 |---|---|---|---|
 | Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
 | Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
-| Spell player | 200 animations and the casting effect; frames equal mGBA's, sound not compared | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
+| Spell player | 200 animations and the casting effect; frames equal mGBA's, sound not compared; the units on request (`units.py`): the attacker's pose, the target's reaction for 25 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
 | World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA, no screens); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
 
 ### The editor and builds
@@ -85,7 +85,7 @@ Roughly by how much each blocks a campaign.
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 10, 11 (routine read, not drawn); numbers measured, not read | [design](design/scene-player.md#unknowns) |
-| Spells, the rest | about 140 animations not played; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
+| Spells, the rest | about 140 animations not played; the units: show them in the editor, reactions of the other routines, damage numbers, a walk the target resumes before some hits; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
 | World map, the rest | screens of the pub, the card keeper (`08052870`) and the discard; turf battles (`080D1218`, `080D2FD8`), a marker's end after its battle (`080D0F74`) | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
 

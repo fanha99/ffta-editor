@@ -117,6 +117,7 @@ The save chip library is Nintendo's `FLASH512_V130` (string at `0836CE28`).
 | `0811C860`, `080DF31C` | `clip` 19..21: rays out of a unit; the dissolve of a unit into sparks (`080DF31C`, no C) |
 | `0811C50C`, `080DE4B0`, `080DDA94`, `08097478` | `clip` 20: a light over a unit that takes another sprite set; a task waiting for an event of a pose, and holding it there |
 | `080DDF68`, `080DE1F0`, `080DE3BC` | an attacker's pose: start, over or held at an event, go on; the skills of one pose and a child a target are in [battle engine](formats/battle-engine.md#playing-spells-ours) |
+| `080DCFE4`, `080DC55C`, `080DAE7C`, `080DF7F8`, `080DEC84` | a unit's reaction to an animation: its script; flash; shake | `08395574`, `0839554C` | mGBA |
 | `0811C6B0`, `0811C644`, `0801BB0C` | `clip` 21: eight objects circle out and in; `0801BB0C` moves the camera |
 | `0811DDF0`, `080D6098`, `080D4DEC`, `080DBEB4` | `clip` 23: sparks and a light by a unit, two units go; `080DBEB4` hides or shows a unit |
 | `0811D4A0`, `0811D218`, `080DAB84`, `080DAC40`, `080E5694`, `080E5310` | `clip` 30: white rings (two window discs), then Holy's pillar, one unit for another |

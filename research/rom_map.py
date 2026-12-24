@@ -325,6 +325,13 @@ def tables(rom):
             ('scene effects', 0x0894CB14, 0x0894CB4C),
             ('scene effects', 0x0894D690, 0x0894D6A6),
             ('scene effects', 0x0894DDD0, 0x0894DDDA),
+            ('unit reactions', 0x0839554C, 0x083955A4),
+            ('unit reactions', 0x0869AAB4, 0x0869AAD4),
+            *(('unit reactions', a, a + 20) for a in (
+                0x08397CE4, 0x08397F78, 0x083981E8, 0x0839B008, 0x0839B13C,
+                0x0839B150, 0x0839B164, 0x0839B780, 0x0839B9D0, 0x0839BA28,
+                0x0839BA3C, 0x0839BD8C, 0x0839BDA0, 0x0839BEBC, 0x0839C0F0,
+                0x0839C428, 0x0839CA0C, 0x0839D2B8, 0x0839D3D0)),
             ('spell player numbers', 0x08149E38, 0x08149E3D),
             ('spell player numbers', 0x08149E56, 0x08149E58),
             ('spell player numbers', 0x08949224, 0x08949238),

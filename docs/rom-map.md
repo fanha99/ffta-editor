@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 10.003.740 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 10.004.345 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
@@ -123,6 +123,9 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Đồ họa | Hình nhỏ của bộ sprite | 0 | `0x08393F0C` | `0x083940FC` | 248 × 2 | số bộ sprite; hình ở `0x083B5A5C` | graphics.md |
 | Quy tắc | Hạng của 7 thẻ luật thêm (171..177) | 1.632 (44% là 0x00/0xFF) | `0x0839475C` | `0x08394778` | 7 × 4 | số thẻ | game-data.md |
 | Kỹ năng | Bảng hàm của phép | 0 | `0x083947D8` | `0x08395398` | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
+| Kỹ năng | Phản ứng của mục tiêu: màu nháy, id hiệu ứng | 436 (38% là 0x00/0xFF) | `0x0839554C` | `0x083955A4` | 10 × 4 + 12 × 4 byte | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
+| Kỹ năng | Phản ứng của mục tiêu: script | 4 (25% là 0x00/0xFF) | `0x08397CE4` | `0x0839D3E4` | 19 × 20 byte, rời | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
+| Đồ họa | Bóng dưới chân nhân vật | 388 (41% là 0x00/0xFF) | `0x0869AAB4` | `0x0869AAD4` | 32 byte (1 tile) | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
 | Thế giới | Ảnh tên địa điểm (A7) | 537 (58% là 0x00/0xFF) | `0x083AB42C` | ? | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
 | Thế giới | Ảnh tên tháng (A7) | 1 (100% là 0x00/0xFF) | `0x083ACD68` | ? | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
 | Đồ họa | Bảng màu của icon vật phẩm | 6 (33% là 0x00/0xFF) | `0x083C7FE8` | `0x083C83FC` | 522 × 2 | id vật phẩm | graphics.md |
@@ -152,7 +155,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | 0 | `0x0836D6E4` | ? |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | 2 (100% là 0x00/0xFF) | `0x085668B0` | `0x08566A00` |  | `world/words.tsv` | game-data.md |
 | World map | Tilemap cửa sổ Law | 2.048 (24% là 0x00/0xFF) | `0x08955EB8` | ? |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
-| World map | Trọng số điểm dispatch | 1.340 (14% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |
+| World map | Trọng số điểm dispatch | 1.316 (13% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |
 | World map | Tỉ lệ thành công theo grade | 0 | `0x08527E4E` | `0x08527E5F` |  | `world/dispatch_grades.tsv` | game-data.md |
 | World map | Thưởng gil và AP theo grade | 260 (88% là 0x00/0xFF) | `0x08391B60` | `0x08391B74` |  | `world/dispatch_grades.tsv` | game-data.md |
 | Thế giới | Phần thưởng kho báu theo kiểu ô xung quanh; kiểu vùng của địa điểm (`0x08391CA4`, 30 × 4) | 72 (53% là 0x00/0xFF) | `0x08391BBC` | `0x08391D1C` | 5 bảng rời | kiểu của các ô | game-data.md |
@@ -175,7 +178,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Số của màn world map: khung hình, cờ menu, chỗ đặt nút/ngày tháng/biểu tượng, độ pha màu, camera, mảng đất, chữ menu thị trấn, ảnh biểu tượng nhiệm vụ, tiêu đề DAYS, ngày bang thứ năm rời đi | 0 | `0x08030F5A` | `0x080CF770` | hằng số trong mã (lệnh/literal rời) | `world/rules.tsv` | game-data.md |
 | Quy tắc | Luật AI theo hiệu ứng (bảng nhảy trong mã) | 0 | `0x080C3624` | `0x080C3794` | 92 × 4 | routine của hiệu ứng, `ai/ai_rules.tsv` | battle-engine.md |
 | Cảnh | Số của scene player: âm thanh, số khung hình và khoảng cách của các hiệu ứng `clip` | 0 | `0x080DF4E0` | `0x0812BB84` | hằng số trong mã (32 lệnh rời) | `scene/numbers.tsv` | scripts.md |
-| Cảnh | Dữ liệu các hiệu ứng `clip` 20, 21, 23, 32, 50 (bảng nạp, vật thể, script palette, blend; nhiều đoạn rời) | 660 (44% là 0x00/0xFF) | `0x0839562C` | `0x0894DDDA` | `effectfiles.py` | `scene/effects/` | scripts.md |
+| Cảnh | Dữ liệu các hiệu ứng `clip` 20, 21, 23, 32, 50 (bảng nạp, vật thể, script palette, blend; nhiều đoạn rời) | 136 (62% là 0x00/0xFF) | `0x0839562C` | `0x0894DDDA` | `effectfiles.py` | `scene/effects/` | scripts.md |
 | Cảnh | Đoạn phim Grimoire (`clip` 51): bảng nạp, mô hình sách, hình vẽ, màu, script (nhiều đoạn rời) | 0 | `0x083A7374` | `0x0894DF60` | nhiều đoạn rời | `scene/effects/` | scripts.md |
 | Cốt truyện | Lệnh của script cảnh (độ dài, hàm) | 1.200 (87% là 0x00/0xFF) | `0x083A7EE4` | `0x083A8190` | 114 × 6 | mã lệnh | scripts.md |
 | Quy tắc | Án phạt thẻ vàng: ước số, số thẻ, vật phẩm bị lấy | 18 (83% là 0x00/0xFF) | `0x083A8260` | `0x083A8284` | 4 mức | `laws/law_fines.tsv` | game-data.md |

@@ -452,6 +452,24 @@ Each table has one entry per variant (id - 24):
   offset to the saved colours, 4 fades to a colour over the frames (untimed:
   sets it at once); a following fade starts from that colour as this one ends.
 
+Cure (`cure.py`) has no burst model: a 6x6 block of tiles on BG2, object lists
+around screen point (120, 96) and then at the target, on the same entry format.
+
+- Rotated or scaled BG2 (`0x080D73AC`, `0x080D6E30`): BG mode 1, 256-colour
+  tiles at VRAM `0x0600C000`, a 256x256 map of bytes at `0x06005800`, blank
+  255. Pattern bytes (`0x080D66F0`) are runs as in a text map, each value a
+  byte and runs padded to an even address. The matrix is BgAffineSet's; ours
+  is mGBA's float version (`spell.bg_affine`); the GBA BIOS takes a table and
+  may differ by one in the last place.
+- Matra Magic: BG3 is on inside the object window only. Its two window objects
+  start their steps again until removed (task flag 8, `0x080D61E4`).
+- Twister: BG2's hofs has a sine added per line (`0x080D8E00`: {u8 phase a
+  frame, a line, amplitude, phase}), from the frame after the picture shows.
+- Judge: the picture's script fades from BG palette row 6, which the routine
+  fills white as it starts (`0x080E5A70`).
+
+Open: motion (code), new animations, more tiles per block, the other routines.
+
 #### The units (`units.py`)
 
 `units.add(spell, frames)` puts the attacker and the target into the frames;
