@@ -322,8 +322,15 @@ def window(rom, path):
             others[0] and w.current == others[0][:2], str(others))
     w.tabs.setCurrentIndex(1)
     w.show_picture('tilesheets', 'menu/panel_b')
-    t.check('the tile view greys what no picture shows',
-            len(w.tile_canvas.shaded) >= 100, str(len(w.tile_canvas.shaded)))
+    from ffta.gfx import bankimport
+    store = screens_export.Store(rom)
+    covered, drawn = bankimport.coverage(
+        rom, store, bankimport.pictures(rom, store))['menu/panel_b']
+    grey = [r for r in w.tile_canvas.shaded if w.drawn.numbers[
+        r.y():r.y() + 8, r.x():r.x() + 8].any()]
+    t.check('the tile view greys what no picture shows, as coverage.json '
+            'counts', len(grey) == drawn - covered > 0,
+            '%d, %d' % (len(grey), drawn - covered))
     w.tabs.setCurrentIndex(0)
     w.search.setText('0x083B4214')
     left = [which for which, item in w.items.items() if not item.isHidden()]

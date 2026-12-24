@@ -431,21 +431,24 @@ tile 0, `panel_a` 82, `panel_b` 148, `panel_c_party` 347. Widths are judged by
 what reads right; the counts and added numbers are the code's.
 
 Parts of `menu/panel_b` (`0x083B4214`) that code lays out itself, without a
-piece list or tilemap (read, not drawn by us yet; `w x h` tiles, row by row):
+piece list or tilemap (`w x h` tiles, row by row). They are the `"rects"` of
+`banks_screens.json`: `menu/ability_labels`, `equip_tabs`, `ability_icons`,
+`unit_marks`.
 
 | tiles of the block | picture | palette row | drawn by |
 |---|---|---|---|
 | 10..13 | 2x2 card | 14 | `080753C8` |
-| 82..105 | six 2x2 tabs, `u8[0x08393B46 + kind]` is the picture | selected or not, by the caller | `0806EE98` |
-| 184, 185 | 2x1 | 15 | `080670B4` |
+| 55..70 | A, R, S, C: 2x2 icons beside the ability slots | 13, 14, 13, 14 | `08074A54` |
+| 82..105 | six 2x2 tabs, `u8[0x08393B46 + kind]` is the picture | 15 selected, else 9 | `0806EE98`, `0807974C`, `0808BE0C` |
+| 184, 185 | 2x1 AP | 15 | `080670B4` |
 | 186..189 | 2x2 | 15 | `080753C8` |
 | 190, 191 | 2x1 | 12 | `08075620` |
 | 192 | 1x1 | 13 | `08075620`, `08080D38` |
-| 196..203, 204..210, 211..218, 219..226 | ability kinds 1, 2, 3, 5: 3, 2, 3, 3 tiles, then 5 on the next line, same column | 13 | `080670B4` |
+| 196..203, 204..210, 211..218, 219..226 | Action, Reaction, Support, Combo (ability kinds 1, 2, 3, 5): 3, 2, 3, 3 tiles, then 5 on the next line, same column | 13 | `080670B4` |
 
 `08066C98` loads 196..226 as tiles 0x230.. and 184, 185 as 0x24F; `0806E960`
-82..105 as 0x10E. No reader found for 1..3, 6..8, 23..26, 31, 32, 61, 65..75,
-77..81, 193..195 (32 tiles).
+82..105 as 0x10E. No reader found for 1..3, 6..8, 23..26, 31, 32, 71..75,
+77..81, 193..195 (25 tiles).
 
 The build writes an edited sheet back (`bankimport.py`): changed pixels only,
 into the tile each comes from. Refused: two changes of one tile pixel (also

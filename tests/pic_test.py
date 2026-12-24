@@ -22,7 +22,7 @@ from ffta.gfx import sheetimport, sheets
 from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import rgb as old_rgb
 from ffta.pic import cut, draw, gba
-from ffta.pic.model import Frame, Tiles
+from ffta.pic.model import Frame, Piece, Tiles
 
 wrong_source = []
 drawn_count = [0]
@@ -95,22 +95,28 @@ def same_rows(drawn, rows):
     return old.shape == drawn.numbers.shape and (old == drawn.numbers).all()
 
 
+def pieces_of(rom, entry):
+    """[[Piece]] of every picture of a bank, read by ffta.pic."""
+    if 'rects' in entry:
+        return [[Piece((x + c) * 8, (y + q) * 8, 8, 8, first + q * w + c, bank)
+                 for first, bank, x, y, w, h in rects
+                 for q in range(h) for c in range(w)]
+                for rects in entry['rects']]
+    if 'maps' in entry:
+        return [gba.map_pieces(struct.unpack_from(
+            '<%dH' % (m['width'] * m['height']), rom,
+            int(m['source'], 16) - banks.B), m['width'], m.get('add', 0))
+            for m in entry['maps']]
+    return [gba.piece_list(rom, at) for at in banks.lists(rom, entry)]
+
+
 def bank_pictures(rom, store):
     count, bad = {4: 0, 8: 0}, []
     for entry in banks.known():
         data = banks.vram(store, entry)
         pixels = {bpp: gba.tiles(data, bpp) for bpp in (4, 8)}
         add = entry.get('tile_add', 0)
-        maps = 'maps' in entry
-        mine = [] if maps else [gba.piece_list(rom, at)
-                                for at in banks.lists(rom, entry)]
-        if maps:
-            for m in entry['maps']:
-                at = int(m['source'], 16) - banks.B
-                words = struct.unpack_from(
-                    '<%dH' % (m['width'] * m['height']), rom, at)
-                mine.append(gba.map_pieces(words, m['width'],
-                                           m.get('add', 0)))
+        mine = pieces_of(rom, entry)
         for n, objects in enumerate(banks.pictures(rom, entry)):
             if not objects:
                 continue
@@ -232,7 +238,7 @@ def field_maps(rom):
 def shipped_lists(rom):
     """The offset of every shipped OAM list."""
     for entry in banks.known():
-        if 'maps' not in entry:
+        if 'bank' in entry or 'lists' in entry:
             yield from banks.lists(rom, entry)
     b = sp.bases(rom)
     for number in range(len(sp.sprite_sets(rom, b))):
@@ -294,20 +300,13 @@ def bank_cut(rom, store, entry):
         at = int(tiles['vram'], 16) - banks.vram_base(entry)
         for k in range(min(tiles['length'], len(r.data))):
             backing[at + k] = r, k
-    pieces = []
+    pieces, mine = [], pieces_of(rom, entry)
     for n in reversed(made['shown']):           # the later cell is on top
         column, row = made['cells'][n]
-        if 'maps' in entry:
-            m = entry['maps'][n]
-            words = struct.unpack_from('<%dH' % (m['width'] * m['height']),
-                                       rom, int(m['source'], 16) - banks.B)
-            found = gba.map_pieces(words, m['width'], m.get('add', 0))
-        else:
-            found = gba.piece_list(rom, banks.lists(rom, entry)[n])
         pieces += [p._replace(
             tile=p.tile + entry.get('tile_add', 0),
             x=p.x + column * made['width'] - made['left'],
-            y=p.y + row * made['height'] - made['top']) for p in found]
+            y=p.y + row * made['height'] - made['top']) for p in mine[n]]
     bpp = pieces[0].bpp
     size = 8 * bpp
 

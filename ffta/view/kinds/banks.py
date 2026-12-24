@@ -4,6 +4,7 @@ import struct
 from ffta.gfx import banks
 from ffta.gfx import screens_export as X
 from ffta.pic import gba
+from ffta.pic.model import Piece
 from ffta.view.kinds import B, Block, Loaded, Palette, Shot
 
 
@@ -50,6 +51,10 @@ def _pieces(rom, entry):
                 '<%dH' % (m['width'] * m['height']), rom,
                 int(m['source'], 16) - B)
             found.append(gba.map_pieces(words, m['width'], m.get('add', 0)))
+    elif 'rects' in entry:
+        found = [[Piece(x, y, 8 * w, 8 * h, tile, bank, bool(hf), bool(vf), bpp)
+                  for tile, x, y, w, h, hf, vf, bank, bpp
+                  in banks.rect_cells(rects)] for rects in entry['rects']]
     else:
         found = [gba.piece_list(rom, at) for at in banks.lists(rom, entry)]
     return [[p._replace(tile=p.tile + add) for p in pieces]

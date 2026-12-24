@@ -48,7 +48,7 @@ only (`tests/test.py view`).
 | # | task | proof |
 |---|---|---|
 | 1 | kinds: screen banks, tile sheets, portraits, unit sprites, icons | every picture equals the present export, by colour number |
-| 2 | index | tiles of `menu/panel_b` in no picture: the 100 of `banks/coverage.json` |
+| 2 | index | tiles of `menu/panel_b` in no picture: those `banks/coverage.json` counts |
 | 3 | workspace source | unedited: no picture marked; one edited shared tile marks every picture the index gives for it; a refused edit is reported and the old pictures stay; the workspace and its ROM are unchanged |
 | 4 | window | opened off screen on each kind; time to show a picture under 0.2 s |
 
