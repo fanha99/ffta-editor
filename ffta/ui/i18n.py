@@ -170,9 +170,9 @@ WORDS = {
                      'Job mới chép từ job đang chọn, cho địch và unit riêng '
                      '(menu đổi job của người chơi không có). Id 116..255.'),
     'add_abilities_tip': ('A new ability, a copy of the one selected. A unit '
-                          'learns it through an entry of learn.tsv.',
+                          'learns it through an entry of the Learn lists page.',
                           'Kỹ năng mới chép từ kỹ năng đang chọn. Unit học nó '
-                          'qua một dòng trong learn.tsv.'),
+                          'qua một mục ở trang Danh sách học.'),
     'add_items_tip': ('A new item, a copy of the one selected. At most 12; no '
                       'shop sells it.',
                       'Vật phẩm mới chép từ vật phẩm đang chọn. Tối đa 12; cửa '
@@ -764,6 +764,43 @@ WORDS = {
     'new_map_tiles': ('Empty map with a tile set', 'Bản đồ trống với một bộ tile'),
     'new_map_tiles_help': ('Flat ground to stand on; draw it in Tiled.', 'Nền phẳng đứng được; vẽ hình bằng Tiled.'),
     'new_map_picture': ('From a picture…', 'Từ ảnh…'),
+
+    # the learn lists page
+    'learn': ('Learn lists', 'Danh sách học'),
+    'learn_items': ('Item commands', 'Lệnh dùng vật phẩm'),
+    'learn_free': ('(free place)', '(chỗ trống)'),
+    'learn_reserved': ('(reserved: the game’s “none”)',
+                       '(để dành: ô “không có” của game)'),
+    'learn_entry': ('%s · entry %d', '%s · mục %d'),
+    'learn_type_0': ('Empty (free place)', 'Trống (chỗ trống)'),
+    'learn_type_1': ('Action ability', 'Kỹ năng hành động'),
+    'learn_type_2': ('Reaction', 'Phản ứng'),
+    'learn_type_3': ('Support', 'Hỗ trợ'),
+    'learn_type_4': ('Action ability, kind 4 (monsters)',
+                     'Kỹ năng hành động, loại 4 (quái)'),
+    'learn_type_5': ('Combo', 'Combo'),
+    'learn_kind': ('Kind', 'Loại'),
+    'ref': ('What is learned', 'Học được gì'),
+    'learn_pick': ('(not chosen)', '(chưa chọn)'),
+    'text_id': ('Description', 'Mô tả'),
+    'learn_name': ('Shown name', 'Tên hiện trong game'),
+    'learn_jobs': ('Jobs that have this entry: %s',
+                   'Job có mục này: %s'),
+    'learn_no_job': ('No job of this race has this entry, so nobody learns '
+                     'it.', 'Không job nào của tộc này có mục này, nên không '
+                     'ai học được.'),
+    'learn_taught': ('Items that teach it: %s', 'Vật phẩm dạy mục này: %s'),
+    'learn_no_item': ('No item teaches it.', 'Không vật phẩm nào dạy mục này.'),
+    'learn_help': (
+        'The lists keep their length: an entry cannot be added, duplicated or '
+        'removed, only changed. Choosing what is learned also fills in its '
+        'name, description and AP; you can change them afterwards. A new '
+        'ability has no description of its own and takes that of the ability '
+        'it was copied from.',
+        'Danh sách giữ nguyên độ dài: không thêm, nhân đôi hay xoá mục, chỉ '
+        'sửa. Khi chọn thứ được học, tên, mô tả và AP được điền theo; sau đó '
+        'bạn vẫn sửa được. Kỹ năng mới không có mô tả riêng mà dùng mô tả của '
+        'kỹ năng gốc đã chép.'),
 }
 
 

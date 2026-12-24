@@ -33,6 +33,7 @@ from ffta.ui.data import FILES, GROWS, Table, name_texts, users
 from ffta.ui.i18n import words
 from ffta.ui.jobview import Looks
 from ffta.ui.lawdata import SECTIONS as LAWS
+from ffta.ui.learnpage import LearnPage
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.mapspage import MapsPage
 from ffta.ui.mediadata import SECTIONS as MEDIA
@@ -54,7 +55,7 @@ MENU = (
     ('mission_group', ('missions', 'shipped')),   # battle_units: hidden for now
     ('story', ('game_scenes', 'dialogue')),
     ('characters', ('jobs', 'specials', 'people', 'portraits', 'sprites')),
-    ('gear', ('abilities', 'items', 'spells')),
+    ('gear', ('abilities', 'learn', 'items', 'spells')),
     ('world', ('maps', 'tilesets', 'worldmap', 'worldart')),
     ('rules', tuple(LAWS) + ('ai',)),
     ('media', ('screens', 'songs')),
@@ -96,7 +97,7 @@ TABS = {
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
                         'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped',
-                        'battle_units') + tuple(LAWS) + tuple(MEDIA)
+                        'battle_units', 'learn') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 MATCHES = 400               # dialogue lines a search lists at most
 # a mission's `type` -> the mark it wears in the list
@@ -399,7 +400,7 @@ class Window(QMainWindow):
                           quests=QuestPage(ws),
                           ai=AiPage(ws), worldmap=WorldPage(ws),
                           maps=MapsPage(ws), shipped=ShippedPage(ws),
-                          people=People(ws))
+                          people=People(ws), learn=LearnPage(ws))
             tables['tilesets'] = TilesetsPage(ws, tables['maps'])
             tables['battle_units'] = BattleUnits(tables['shipped'])
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
@@ -788,7 +789,7 @@ class Window(QMainWindow):
         if row not in ids:      # the first records of most tables are blanks
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
                      'quests': 0, 'scenes': 0, 'people': 0,
-                     'worldmap': 0, 'game_scenes': 0,
+                     'worldmap': 0, 'game_scenes': 0, 'learn': '1 1',
                      **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(self.shown.index(row))
@@ -827,6 +828,8 @@ class Window(QMainWindow):
     def heading_text(self, name, key):
         if name == 'people':
             return self.tr_('people_' + key[0])
+        if name == 'learn':
+            return self.tables[name].race_name(key[0])
         if name == 'game_scenes':
             table = self.tables[name]
             maps = [m for k in table.ids() if int(k.split(':')[0]) == key[0]
@@ -950,6 +953,8 @@ class Window(QMainWindow):
         if name == 'dialogue' and self.shelf == ORIGIN:
             return self.dialogue_list()
         ids = self.listed(name, self.shelf)
+        if name == 'learn':
+            return self.tables[name].arranged(ids)
         if name == 'game_scenes':
             out, group = [], None
             for i in ids:

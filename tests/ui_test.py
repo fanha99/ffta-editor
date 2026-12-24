@@ -29,6 +29,7 @@ except ModuleNotFoundError:
     sys.exit(0)
 
 from ffta import modfile, workspace
+from ffta.gamedata import learn
 from ffta.gfx.spells import PLAYABLE
 from ffta.scene import scriptasm
 from ffta.ui import app, commands, data, i18n, pages, scenedata
@@ -1330,6 +1331,109 @@ def more_records(qt, window, ws, errors):
     errors.clear()
 
 
+def learn_page(qt, window, ws, errors):
+    """The Learn lists page, which writes learn.tsv."""
+    window.load(ws.path)
+    window.show_table('abilities', 23)
+    new(window)
+    added = window.current
+    window.show_table('learn')
+    page = window.tables['learn']
+    path, dumped = ws.at('learn.tsv'), ws.files.data('learn.tsv')
+
+    def changed():
+        return [i for i in page.ids() if page.modified(i)]
+
+    def pick(name, value):
+        box = window.editors[name]
+        box.setCurrentIndex(box.findData(value))
+        box.activated.emit(box.currentIndex())
+
+    t.check('every entry is listed, under its race; no new, no copy',
+            len(page.ids()) == 700 and window.list.count() == 724
+            and not window.new_button.isEnabled()
+            and not window.duplicate_button.isEnabled())
+    window.show_table('learn', '1 103')
+    t.check('a free place is shown as one',
+            page.label('1 103').endswith(page.tr_('learn_free'))
+            and window.current == '1 103')
+    pick('type', 1)
+    pick('ref', added)
+    source = window.tables['abilities'].source_of(added)
+    t.check('an added ability is chosen, with its name and AP',
+            not errors and added == 347
+            and page.get('1 103', 'ref') == '347'
+            and page.get('1 103', 'name_id')
+            == window.tables['abilities'].get(source, 'name_id')
+            and page.get('1 103', 'ap')
+            == window.tables['abilities'].get(source, 'ap')
+            and changed() == ['1 103'], errors)
+    window.commit('ap', '250')
+    with open(path, encoding='utf-8', newline='') as f:
+        line = [x for x in f.read().split('\n') if x.startswith('1\t103\t')]
+    t.check('the file has the entry',
+            len(line) == 1 and line[0].split('\t')[5:] == ['347', '1', '250'],
+            line)
+    for value in ('255', '2560', '-10', 'x'):
+        window.commit('ap', value)
+    window.show_table('learn', '1 52')
+    window.commit('text_id', '65536')
+    t.check('what the build would refuse is refused',
+            page.get('1 103', 'ap') == '250' and not page.modified('1 52'))
+    builder = ws.build()[0]
+    out, rom = builder.result(), ws.rom
+    wrong, ours = [], None
+    for race, (address, count) in enumerate(learn._lists(rom)):
+        for n in range(count):
+            at = address - 0x08000000 + 8 * n
+            if (race, n) == (1, 103):
+                ours = struct.unpack('<HHHBB', out[at:at + 8])
+            elif out[at:at + 8] != rom[at:at + 8]:
+                wrong.append((race, n))
+    t.check('the build puts the 8 bytes there and changes no other entry',
+            not wrong and learn._lists(out) == learn._lists(rom)
+            and ours == (int(page.get('1 103', 'name_id')),
+                         int(page.get('1 103', 'text_id')), 347, 1, 25),
+            (ours, wrong[:5]))
+    window.show_table('abilities', added)
+    window.editors['remove'].click()
+    t.check('an ability a list names is not removed',
+            errors and added in window.table.ids(), errors)
+    errors.clear()
+    window.undo.undo()          # the AP
+    window.undo.undo()          # what is learned, as one step
+    t.check('one undo takes back the ability and what came with it',
+            page.get('1 103', 'ref') == '0'
+            and page.get('1 103', 'name_id') == '491')
+    window.undo.undo()
+    with open(path, 'rb') as f:
+        t.check('undone, the file is the extracted one', f.read() == dumped
+                and not changed())
+    pick('type', 3)
+    pick('ref', 6)
+    window.show_table('learn', '1 103')
+    t.check('a support is picked by name',
+            page.get('1 103', 'type') == '3' and page.get('1 103', 'ref') == '6'
+            and window.editors['ref'].currentText() == 'Monkey Grip')
+    window.restore_row()
+    with open(path, 'rb') as f:
+        t.check('"back to the original" takes it back', f.read() == dumped)
+    with open(path, 'wb') as f:
+        f.write(dumped.replace(b'1\t9\tMonkey Grip\t237\t163\t6\t3\t300',
+                               b'1\t9\tMonkey Grip\t237\t163\t6\t3\t400'))
+    t.check('a file changed outside is read again',
+            page.reload_if_changed() and changed() == ['1 9']
+            and page.get('1 9', 'ap') == '400')
+    os.remove(path)
+    window.undo.clear()
+    window.load(ws.path)
+    window.show_table('abilities', added)
+    window.editors['remove'].click()
+    t.check('and nothing is left edited',
+            not errors and not any(ws.status().values()),
+            errors or ws.status())
+
+
 def job_pictures(qt, window, ws, errors):
     """The pictures above a job's fields, and the list by race."""
     window.load(ws.path)
@@ -1889,7 +1993,7 @@ def export_files(qt, window, ws, errors):
 PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
-                world_map),
+                world_map, learn_page),
     'quests': (quests, scene_page, battle_lists),
     'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
              new_sprites, job_pictures),
