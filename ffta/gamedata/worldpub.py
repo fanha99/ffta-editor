@@ -1,0 +1,683 @@
+"""The pub of a town (0805CF5C): its menu, the rumours and missions on offer,
+a mission's pages, accepting one.  Drawn over the room from exported files,
+with the windows of worldmenu; the room and the speech boxes are the scene
+player's (ffta/ui/worldpub.py).
+
+    worldpub.open(world, state, location)
+    worldpub.press(world, state, key, members) -> False once the pub is left
+    worldpub.layers(world, state)              # Layers
+    worldpub.compose(world, layers, backdrop)  # 160 rows of 240 BGR555
+
+state['menu'] is {'kind': 'pub', 'screen', 'place', 'row', ...}; the screens
+are 'menu', 'say' (the keeper speaks), 'rumors', 'rumor', 'missions',
+'detail', 'members', 'confirm' and 'running'.  `members` are the clan's units
+(ffta.scene.clan), of whom a dispatch takes one.
+
+Not drawn: the preview and Info of a member, the EQUIP window of mission
+items (none are brought), cancelling a running mission.
+docs/formats/graphics.md ("The pub").
+"""
+import random
+
+from ffta.gamedata import cards, missionflow, worldmission, worldview
+from ffta.gamedata.worldmenu import (Glyphs, ICON_COLOURS, Window,
+                                     box_frame, box_text, icon_colours,
+                                     pointer_tile)
+from ffta.gfx.screens_gba import tile
+from ffta.scene import boxtext
+from ffta.strings import dialogue, textcodec
+
+# message numbers of table 4, what the keeper says (speaker: rules 'keeper')
+GREETING, AGAIN = 62, 63
+HEARD = 64                              # before the list of rumours
+NO_RUMORS, NO_MISSIONS, WHAT_MISSION, NONE_TAKEN = 65, 66, 67, 69
+FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 71, 72, 74, 75, 76
+THANKS, WINDOW_SHOPPING = 78, 85
+RUMOR_TEXTS, RUMOR_READ = 8, 0x500      # message table; flag + id once read
+SPECIAL_ICON = 1                        # a mission of this type has one icon
+# the menu's rows (0805D534)
+RUMORS, MISSIONS, QUIT, LEAVE = range(4)
+# 0805FB9C: the window kinds of world/pub_windows.tsv
+MENU_WINDOW, RUMOR_WINDOW, MISSION_WINDOW, MEMBER_WINDOW = 1, 2, 3, 4
+QUIT_WINDOW = 7
+TEXT_WINDOW = 2, 1, 26, 19              # a mission's and a rumour's pages
+# missionflow.why_not's reasons and what the keeper says to each
+REFUSALS = {'not enough gil': FEE, 'the unit has another job': JOB,
+            'the clan skill is too low': SKILL,
+            'a mission item is missing': REQUIRED_ITEMS}
+
+
+class Layers:
+    """What lies over the room: the windows' `panel` (opaque), `fill`
+    (see-through) and `pointer`, {(x, y): colour number}; the message the
+    keeper speaks (`say`)."""
+
+    def __init__(self):
+        self.panel, self.fill, self.pointer, self.colours = {}, {}, {}, []
+        self.say = None
+
+    def add(self, window):
+        self.panel.update(window.panel)
+        self.fill.update(window.fill)
+        self.pointer.update(window.pointer)
+
+
+# ---------------------------------------------------------------- what is there
+def _numbers(world, name):
+    return world.screen[name]
+
+
+def message(world, key, values=()):
+    """A message of dialogue.txt as the game's bytes, `values` {code: text}
+    put in its variables."""
+    return textcodec.loads(_text(world, key, values))
+
+
+def _text(world, key, values=()):
+    if not hasattr(world, 'messages'):
+        world.messages = dialogue.load(world.at('dialogue.txt'))
+    text = world.messages[key]
+    for code, value in dict(values).items():
+        if code != 'items':
+            text = text.replace('@%%(%02X)' % code, value)
+    return text
+
+
+def rumors(world, state):
+    return worldmission.rumors(world, state['menu']['place'],
+                               state.get('flags', ()),
+                               state.get('variables', {}))
+
+
+def _dice(state):
+    """state['dice'], made if there is none."""
+    return state.setdefault('dice', random.Random())
+
+
+def _listed(world, state):
+    """[(mission id, status)] of the game's list; a state without one gets
+    what a day would have put there."""
+    if not state.get('missions'):
+        ids = worldmission.board(
+            world, state.get('flags', set()), state.get('variables', {}),
+            state.get('month', 1), state['places'],
+            rng=_dice(state),
+            rolled=state.setdefault('rolled', {}))
+        state['missions'] = ids
+    return state['missions']
+
+
+def offered(world, state):
+    """The ids the pub lists (080D0590); the statuses follow."""
+    markers = sum(1 for m in state.get('markers', ()) if m)
+    shown, state['missions'] = worldmission.pub_board(
+        world, _listed(world, state), state['menu']['place'], state['places'],
+        markers, flags=state.get('flags', ()))
+    return shown
+
+
+def running(world, state):
+    return [i for i, status in state.get('missions', ())
+            if status == 0 and i not in worldmission.DUMMIES]
+
+
+# ---------------------------------------------------------------- opening, keys
+def open(world, state, place):
+    state['menu'] = {'kind': 'pub', 'screen': 'menu', 'place': place,
+                     'row': 0, 'tick': 0, 'greeting': GREETING}
+    state['menu']['shown'] = offered(world, state)
+
+
+def _go(state, screen, **more):
+    menu = state['menu']
+    state['menu'] = dict(menu, screen=screen, **more)
+
+
+def _say(state, number, then, values=(), **more):
+    """The keeper speaks; a key goes on to screen `then`."""
+    _go(state, 'say', message=number, then=then, values=dict(values), **more)
+
+
+def _menu(state, row):
+    _go(state, 'menu', row=row, first=0, greeting=AGAIN)
+
+
+def _rows(world, state):
+    """The ids the open list shows."""
+    screen = state['menu']['screen']
+    if screen == 'rumors':
+        return [r['title'] for r in rumors(world, state)]
+    if screen == 'missions':
+        return state['menu']['shown']
+    if screen == 'running':
+        return running(world, state)
+    return []
+
+
+def pages(world, state):
+    """How many pages the open text has."""
+    menu = state['menu']
+    if menu['screen'] == 'rumor':
+        return len(_rumor_pages(world, menu['rumor']))
+    return 4 if menu.get('unit') is not None or menu.get('asked') else 3
+
+
+def _rumor_pages(world, rumor):
+    return boxtext.layout(Glyphs(world), message(
+        world, ('table', RUMOR_TEXTS, rumor - 1)))
+
+
+def _scroll(menu, row, count, rows):
+    row %= count
+    first = min(max(menu.get('first', 0), row - rows + 1), row)
+    return dict(menu, row=row, first=first)
+
+
+def _window(world, kind):
+    return {k: int(v) for k, v in next(
+        r for r in world.table('pub_windows')
+        if int(r['window']) == kind).items()}
+
+
+def press(world, state, key, members=()):
+    menu = state['menu']
+    screen = menu['screen']
+    if screen == 'menu':
+        if key in ('up', 'down'):
+            _go(state, screen, row=(menu['row'] + (1 if key == 'down' else -1))
+                % 4)
+        elif key == 'b' or key == 'a' and menu['row'] == LEAVE:
+            del state['menu']
+            return False
+        elif key == 'a' and menu['row'] == RUMORS:
+            if rumors(world, state):
+                _say(state, HEARD, 'rumors', row=0, first=0)
+            else:
+                _say(state, NO_RUMORS, 'menu')
+        elif key == 'a' and menu['row'] == MISSIONS:
+            shown = offered(world, state)
+            if shown:
+                _say(state, WHAT_MISSION, 'missions', row=0, first=0,
+                     shown=shown)
+            else:
+                _say(state, NO_MISSIONS, 'menu')
+        elif key == 'a':
+            if running(world, state):
+                _go(state, 'running', row=0, first=0, back=QUIT)
+            else:
+                _say(state, NONE_TAKEN, 'menu')
+    elif screen == 'say':
+        if key in ('a', 'b'):
+            _go(state, menu['then'],
+                **({'greeting': AGAIN} if menu['then'] == 'menu' else {}))
+    elif screen in ('rumors', 'missions', 'running'):
+        ids = _rows(world, state)
+        rows = _window(world, {'rumors': RUMOR_WINDOW,
+                               'missions': MISSION_WINDOW,
+                               'running': QUIT_WINDOW}[screen])['rows']
+        if key in ('up', 'down') and ids:
+            state['menu'] = _scroll(menu, menu['row']
+                                    + (1 if key == 'down' else -1),
+                                    len(ids), rows)
+        elif key == 'b':
+            _menu(state, {'rumors': RUMORS, 'missions': MISSIONS,
+                          'running': QUIT}[screen])
+        elif key == 'a' and screen == 'rumors':
+            rumor = ids[menu['row']]
+            state.setdefault('flags', set()).add(RUMOR_READ + rumor)
+            _go(state, 'rumor', rumor=rumor, page=0)
+        elif key == 'a' and screen == 'missions':
+            _go(state, 'detail', mission=ids[menu['row']], page=0, unit=None,
+                asked=False)
+    elif screen == 'rumor':
+        if key in ('a', 'b'):
+            if key == 'a' and menu['page'] + 1 < pages(world, state):
+                _go(state, screen, page=menu['page'] + 1)
+            else:
+                _go(state, 'rumors')
+    elif screen == 'detail':
+        if key in ('left', 'right', 'l', 'r'):
+            step = -1 if key in ('left', 'l') else 1
+            _go(state, screen,
+                page=(menu['page'] + step) % pages(world, state))
+        elif key == 'b':
+            _go(state, 'missions')
+        elif key == 'a':
+            _take(world, state, members)
+    elif screen == 'members':
+        window = _window(world, MEMBER_WINDOW)
+        if key in ('up', 'down') and members:
+            state['menu'] = _scroll(
+                dict(menu, first=menu.get('member_first', 0)),
+                menu.get('member', 0) + (1 if key == 'down' else -1),
+                len(members), window['rows'])
+            _go(state, screen, member=state['menu']['row'],
+                member_first=state['menu']['first'], row=menu['row'],
+                first=menu['first'])
+        elif key == 'b':
+            _go(state, 'detail')
+        elif key == 'a' and members:
+            unit = members[menu.get('member', 0)]
+            _check(world, state, unit)
+    elif screen == 'confirm':
+        if key in ('left', 'right', 'up', 'down'):
+            _go(state, screen, answer=1 - menu['answer'])
+        elif key == 'b' or key == 'a' and menu['answer']:
+            _say(state, WINDOW_SHOPPING, 'missions', unit=None, asked=False)
+        elif key == 'a':
+            _accept(world, state, members)
+    return True
+
+
+def _take(world, state, members):
+    """A on a mission's page: a dispatch asks whom to send."""
+    mission = missionflow.mission(world, state['menu']['mission'])
+    if mission['type'] == 0:
+        _say(state, DISPATCH, 'members', member=0, member_first=0)
+    else:
+        _check(world, state, None)
+
+
+def _check(world, state, unit):
+    """Ask to accept, or have the keeper say why not (0805DF94)."""
+    ident = state['menu']['mission']
+    # a state without the clan's skills has every one at the first level
+    state.setdefault('clan_levels', [[1, 0] for _ in range(9)])
+    reason = missionflow.why_not(world, state, ident, unit)
+    if reason is None:
+        _go(state, 'confirm', asked=True, answer=0, page=3,
+            unit=None if unit is None else unit.slot)
+        return
+    if reason not in REFUSALS:          # the unit is away: pick another
+        return
+    values = _values(world, state, ident, unit)
+    values[0x15] = values[0x24] if values[0x24] != '-' else values[0x25]
+    _say(state, REFUSALS[reason],
+         'missions' if REFUSALS[reason] == FEE else 'detail', values)
+
+
+def _accept(world, state, members):
+    menu = state['menu']
+    ident = menu['mission']
+    unit = next((m for m in members if m.slot == menu['unit']), None)
+    values = _values(world, state, ident, unit)
+    missionflow.accept(world, state, ident, unit, _dice(state))
+    state['menu']['shown'] = offered(world, state)
+    _say(state, THANKS, 'missions' if state['menu']['shown'] else 'menu',
+         values, row=0, first=0, shown=state['menu']['shown'])
+
+
+# ---------------------------------------------------------------- a mission
+def _item(world, item):
+    """The name of a reward: item or mission item `item`."""
+    return world.texts('units')[_numbers(world, 'pub_item_names')[0] + item] \
+        if item else '-'
+
+
+def _digits(value):
+    """A number as the game prints it into a text: the glyphs 0x118 on,
+    all of one width."""
+    return ''.join('{01:%02X}' % (0x18 + int(d)) for d in str(value))
+
+
+def _values(world, state, ident, unit=None):
+    """The variables of a mission's pages and speeches (table 9)."""
+    mission = missionflow.mission(world, ident)
+    ui = world.texts('ui')
+    flags = mission['flags']
+    done = mission['done_mode']
+    if done and not flags & 0x1C:
+        done += 4
+    cancel = 10 if mission['type'] == 3 else 8 if flags & 4 else 9
+    rolled = state.get('rolled', {}).get(ident, {})
+    items = rolled.get('items') or [
+        v if v < cards.POOLED else 0
+        for v in (mission['reward_item1'], mission['reward_item2'])]
+    drawn = rolled.get('cards') or [mission['reward_card1'],
+                                    mission['reward_card2']]
+    units = world.texts('units')
+    names = _numbers(world, 'pub_card_names')[0]
+    skills = _numbers(world, 'pub_skill_names')[0]
+    days = mission['days_limit']
+    job = '-'
+    if mission['need_job']:
+        job = next((units[int(r['name'])] if str(r['name']).isdigit()
+                    else r['name'] for r in world.files.rows('stats/jobs.tsv')
+                    if missionflow.job_key(world, int(r['id']))
+                    == mission['need_job']), '-')
+    values = {
+        0x00: textcodec_name(unit) if unit else '-',
+        0x13: _text(world, ('fixed', 2, cancel)).split('@c')[0],
+        0x14: textcodec_name(unit) if unit else '-',
+        0x1B: _digits(missionflow.fee(world, state, ident)),
+        0x1C: mission['name'],
+        0x1D: _digits(days) if days else '-',
+        0x1E: _digits(mission['done_amount']),
+        0x22: '-', 0x23: '-',           # mission items brought: not ported
+        0x24: _item(world, mission['need_item1']
+                    and mission['need_item1'] + missionflow.FIRST_MISSION_ITEM
+                    - 1),
+        0x25: _item(world, mission['need_item2']
+                    and mission['need_item2'] + missionflow.FIRST_MISSION_ITEM
+                    - 1),
+        0x18: ui[skills + mission['need_skill'] - 1]
+        if mission['need_skill'] else '-',
+        0x19: job,
+        0x1A: _digits(mission['need_skill_level']),
+        0x81: _digits(mission['gil']),
+    }
+    values[0x87] = _text(world, ('fixed', 2, done), {0x1E: values[0x1E]})\
+        .split('@c')[0]
+    for n, item in enumerate(items):
+        values[0x82 + n] = _item(world, item)
+    for n, card in enumerate(drawn):
+        values[0x84 + n] = units[names + (card - 1) % cards.LAWS + 1] \
+            if 0 < card < 255 else '-'
+    values['items'] = items
+    return values
+
+
+def textcodec_name(unit):
+    """A member's name as a message's text."""
+    return unit.name.replace('@0', '') if unit else '-'
+
+
+def description(world, ident):
+    """The text of a mission's first page (08013C20, code 0x80)."""
+    first, second = _numbers(world, 'pub_descriptions')
+    bank, index = (first, ident - 1) if ident <= 200 else (second, ident - 201)
+    return _text(world, ('fixed', bank, index))
+
+
+# ---------------------------------------------------------------- drawing
+def _frame(world, left, top, width, height):
+    colour, = world.screen['text_palette']
+    return Window(world, left, top, width, height, colour)
+
+
+def _number(window, value, right, row, palette):
+    """Digits ending at pixel `right` of the window."""
+    data = b''.join(bytes((0x81, 0x18 + int(d))) for d in str(value)) + b'\0'
+    glyphs = Glyphs(window.world)
+    wide = sum(glyphs.width(0x118 + int(d)) for d in str(value))
+    window.write(data, right - wide, row, right, palette)
+
+
+def _menu_window(world, layers, state):
+    menu = state['menu']
+    size = _window(world, MENU_WINDOW)
+    # the left edge is off the screen: the window starts a column before it
+    left, top = size['x'] - 1, size['y']
+    last = size['width'] + 2
+    window = _frame(world, left, top, last + 1, 3 + 2 * size['rows'])
+    titles = _numbers(world, 'pub_titles')
+    window.title(titles[0], 2)
+    dot, = world.screen['dot_palette']
+    picked, plain = world.rules['picked_palette'], window.text_colour
+    ui = world.texts('ui')
+    for n, word in enumerate(_numbers(world, 'pub_menu')):
+        row = 2 + 2 * n
+        for k in range(2):
+            window.put(window.panel, window.frame, 11 + k, last, row + k, dot)
+        window.text(ui[word], 16, row, 8 * last,
+                    picked if n == menu['row'] else plain)
+    window.hand((pointer_tile(world.screen['hand_swing'], menu.get('tick', 0)),
+                 ), (left + last) * 8 - 1,
+                (top + 2 + 2 * menu['row']) * 8 + 5)
+    layers.add(window)
+
+
+def _list_window(world, layers, state):
+    menu = state['menu']
+    screen = menu['screen']
+    if screen == 'members':
+        kind, first, row = MEMBER_WINDOW, menu.get('member_first', 0), \
+            menu.get('member', 0)
+    else:
+        kind = {'rumors': RUMOR_WINDOW, 'missions': MISSION_WINDOW,
+                'running': QUIT_WINDOW}[screen]
+        first, row = menu.get('first', 0), menu.get('row', 0)
+    size = _window(world, kind)
+    ids = layers.members if screen == 'members' else _rows(world, state)
+    shown = min(len(ids), size['rows'])
+    left, width = size['x'], size['width'] + 2
+    top = size['y']
+    if screen in ('rumors', 'missions', 'running'):
+        lines = {int(r['lines']): int(r['y'])
+                 for r in world.table('pub_heights')}
+        # 0805FB9C: a longer list keeps the window's own row
+        if screen == 'rumors' and len(ids) <= 8:
+            top = lines[len(ids) - 1]
+        elif screen != 'rumors' and len(ids) <= 6:
+            top = lines[len(ids)]
+    window = _frame(world, left, top, width, 3 + 2 * shown)
+    titles = _numbers(world, 'pub_titles')
+    window.title(titles[4] if screen == 'members' else titles[1])
+    plain, picked = window.text_colour, world.rules['picked_palette']
+    if screen == 'missions':
+        window.title(titles[2], _numbers(world, 'pub_price_column')[0])
+    mission_icon, special, new = _numbers(world, 'pub_icons')
+    for n, ident in enumerate(ids[first:first + shown]):
+        line = 2 + 2 * n
+        colour = picked if first + n == row else plain
+        if screen == 'members':
+            window.text(textcodec_name(ident), 8, line, 8 * (width - 1),
+                        colour)
+        elif screen == 'rumors':
+            window.text(world.texts('misc')[ident], 8, line, 8 * (width - 1),
+                        colour)
+            if RUMOR_READ + ident not in state.get('flags', ()):
+                window.icon(new, 15, line)
+        else:
+            mission = missionflow.mission(world, ident)
+            window.icon(special if mission['type'] == SPECIAL_ICON
+                        else mission_icon + mission['icon'], 1, line)
+            window.text(mission['name'], 24, line, 8 * (width - 1), colour)
+            if screen == 'missions':
+                _number(window, missionflow.fee(world, state, ident),
+                        8 * (width - 1), line, colour)
+    if shown:
+        x = left * 8 - 8
+        window.hand((0, 1), x, (top + 2 + 2 * (row - first)) * 8 + 4)
+    arrow, = _numbers(world, 'pub_arrow')
+    for more, y, flip in ((first > 0, (top + 1) * 8 + 3, False),
+                          (first + shown < len(ids),
+                           (top + 2 + 2 * shown) * 8 - 3, True)):
+        if more:
+            _sprite(world, window.pointer, 'obj_small', (arrow,), 1,
+                    (left + width - 1) * 8, y, vflip=flip)
+    layers.add(window)
+
+
+def _sprite(world, out, sheet, tiles, wide, x, y, palette=0, hflip=False,
+            vflip=False):
+    """An object of 8 x 8 tiles, `wide` a row."""
+    data = world.sheet_tiles('worldmap/' + sheet)
+    high = len(tiles) // wide
+    for n, number in enumerate(tiles):
+        column, row = n % wide, n // wide
+        pixels = tile(data, number, 4)
+        for j in range(8):
+            for i in range(8):
+                v = pixels[7 - j if vflip else j][7 - i if hflip else i]
+                if v:
+                    out[x + 8 * (wide - 1 - column if hflip else column) + i,
+                        y + 8 * (high - 1 - row if vflip else row) + j] = \
+                        16 * palette + v
+
+
+def _items_icon(window, number, x, row):
+    """16 x 16 of item `number`'s icon from pixel x of the window."""
+    base, first = _numbers(window.world, 'pub_mission_icon')
+    if number >= first and number != _numbers(window.world, 'pub_gil_icon')[0]:
+        kind = next((int(r['kind'])
+                     for r in window.world.table('item_icons')
+                     if int(r['item']) == number), 0)
+        number = base + kind if kind else 0
+    picture = window.world.png('icons', 'items.png')
+    gx, gy = number % 16 * 16, number // 16 * 16
+    for j in range(16):
+        for i in range(16):
+            v = picture[gy + j][gx + i]
+            if v & 15:
+                window.panel[window.left * 8 + x + i,
+                             (window.top + row) * 8 + j] = ICON_COLOURS + v
+
+
+def _line(world, window, text, row, values):
+    """A line of a template: text, `@g(n)` icons and `@>(n)` shifts."""
+    x, glyphs = 8, Glyphs(world)
+    coin, = _numbers(world, 'pub_gil_icon')
+    items = values['items']
+    for n, part in enumerate(text.split('@g(')):
+        if n:
+            code, part = int(part[:2], 16), part[3:]
+            if code == 0x81:
+                _items_icon(window, coin, x, row)
+            elif 0x82 <= code <= 0x83 and items[code - 0x82]:
+                _items_icon(window, items[code - 0x82], x, row)
+            x += 16
+        for code, value in values.items():
+            if code != 'items':
+                part = part.replace('@%%(%02X)' % code, value)
+        page = boxtext.layout(glyphs, textcodec.loads(part + '@0'))[0]
+        window.glyphs(page.lines[0], x, row, 8 * window.width,
+                      window.text_colour)
+        x += page.widths[0]
+
+
+def _detail_window(world, layers, state):
+    menu = state['menu']
+    ident, page = menu['mission'], menu.get('page', 0)
+    mission = missionflow.mission(world, ident)
+    window = _frame(world, *TEXT_WINDOW)
+    titles = _numbers(world, 'pub_titles')
+    window.title(titles[5])
+    mission_icon, special, _ = _numbers(world, 'pub_icons')
+    window.icon(special if mission['type'] == SPECIAL_ICON
+                else mission_icon + mission['icon'], 1, 2)
+    colour = window.text_colour
+    window.text(mission['name'], 24, 2, 8 * window.width, colour)
+    dot, = world.screen['dot_palette']
+    banner = world.sheet_tiles('worldmap/banner_tiles_alt')
+    word = _numbers(world, 'pub_banner_tiles')
+    rank_tile, page_tile, slash, digit = word[0], word[1], word[2], word[3]
+    for k in range(4):
+        window.put(window.panel, banner, rank_tile + k, 20 + k, 3, dot)
+    window.put(window.panel, window.frame, digit + mission['rank'], 24, 3, dot)
+    window.bar(4, 0x51, 0x50, window.text_colour)
+    for k in range(3):
+        window.put(window.panel, banner, page_tile + k, 19 + k, 17, dot)
+    window.put(window.panel, window.frame, digit + page + 1, 22, 17, dot)
+    window.put(window.panel, banner, slash, 23, 17, dot)
+    window.put(window.panel, window.frame, digit + pages(world, state), 24, 17,
+               dot)
+    members = {m.slot: m for m in layers.members}
+    values = _values(world, state, ident, members.get(menu.get('unit')))
+    if page == 0:
+        text = description(world, ident)
+        lines = boxtext.layout(Glyphs(world), textcodec.loads(text))[0].lines
+        for n, line in enumerate(lines[:6]):
+            window.glyphs(line, 8, 5 + 2 * n, 8 * window.width, colour)
+    else:
+        template = _text(world, ('table', 9, page))
+        if not values[0x18] != '-':
+            template = template.replace('/Lvl.@%(1A)', '')
+        if values[0x1D] == '-':
+            template = template.replace('@%(1D)days', '-')
+        lines = template.split('@n')[1:]
+        for n, line in enumerate(lines[:6]):
+            row = 5 + 2 * n
+            if '@%(13)' in line:
+                row += _numbers(world, 'pub_cancel_shift')[0]
+            _line(world, window, line.split('@w')[0], row, values)
+    left, right, y = _numbers(world, 'pub_page_arrows')
+    if menu['screen'] == 'detail':
+        for x, flip in ((left, True), (right, False)):
+            _sprite(world, window.pointer, 'menu_arrows', (0, 1, 2, 3), 2, x,
+                    y, 1, hflip=flip)
+    layers.add(window)
+
+
+def _notice(world, layers, state):
+    """The box that asks to accept, the orb on the answer."""
+    table, index = _numbers(world, 'pub_notice')
+    page = boxtext.layout(Glyphs(world),
+                          message(world, ('table', table, index)))[0]
+    left, top, width, height, title = _numbers(world, 'pub_notice_box')
+    window = Window(world, 0, 0, 0, 0, frame=False)
+    box_frame(world, window, left, top, width, height, title)
+    box_text(world, window, page.lines, left, top)
+    at, line = page.dots[state['menu']['answer']]
+    orb, = _numbers(world, 'pub_orb')
+    _sprite(world, window.pointer, 'obj_small', (orb,), 1,
+            (left + 1) * 8 + at + 1, (top + 1) * 8 + 16 * line + 4)
+    layers.add(window)
+
+
+def _rumor_window(world, layers, state):
+    menu = state['menu']
+    window = _frame(world, *TEXT_WINDOW)
+    window.title(_numbers(world, 'pub_titles')[3])
+    all_pages = _rumor_pages(world, menu['rumor'])
+    page = min(menu.get('page', 0), len(all_pages) - 1)
+    for n, line in enumerate(all_pages[page].lines[:8]):
+        window.glyphs(line, 8, 2 + 2 * n, 8 * window.width,
+                      window.text_colour)
+    if page + 1 < len(all_pages):
+        arrow, x, y = _numbers(world, 'pub_text_arrow')
+        _sprite(world, window.pointer, 'obj_small', (arrow, arrow + 1), 1, x,
+                y, 2)
+    layers.add(window)
+
+
+def layers(world, state, members=()):
+    menu = state['menu']
+    screen = menu['screen']
+    out = Layers()
+    out.members = list(members)
+    funds = False
+    if screen == 'menu':
+        out.say = message(world, ('table', 4, menu['greeting']))
+        _menu_window(world, out, state)
+        funds = True
+    elif screen == 'say':
+        out.say = message(world, ('table', 4, menu['message']),
+                          menu['values'])
+        funds = menu['message'] != WINDOW_SHOPPING
+    elif screen in ('rumors', 'missions', 'running', 'members'):
+        _list_window(world, out, state)
+        funds = screen != 'rumors'
+    elif screen == 'rumor':
+        _rumor_window(world, out, state)
+    else:
+        _detail_window(world, out, state)
+        if screen == 'confirm':
+            _notice(world, out, state)
+    if funds:
+        left, top = _numbers(world, 'pub_funds_at')
+        out.panel.update({k: v for k, v in
+                          world.panels(state, (left, top)).items()
+                          if k not in out.panel})
+    out.colours = icon_colours(world)
+    return out
+
+
+def compose(world, over, backdrop):
+    """The windows of `over` on `backdrop`, 160 rows of BGR555."""
+    bg = world.palette['bg'] + over.colours
+    obj = world.palette['obj']
+    eva, evb = world.screen['pub_blend']
+    out = []
+    for y, row in enumerate(backdrop):
+        row = list(row)
+        for x in range(worldview.W):
+            if (x, y) in over.panel:
+                row[x] = bg[over.panel[x, y]]
+            elif (x, y) in over.fill:
+                row[x] = worldview._blend(bg[over.fill[x, y]], row[x], eva,
+                                          evb)
+            if (x, y) in over.pointer:
+                row[x] = obj[over.pointer[x, y]]
+        out.append(row)
+    return out

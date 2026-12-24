@@ -917,6 +917,16 @@ taken, the one with fewest days under `clan_leaving_days` leaves
 (`080CF690`).  One day in mGBA: days, status and counts of 9 entries as
 `worldmission.expire` and `dispatches` give them.
 
+**Rumours** (`080D1B80`, `world/rumors.tsv`, written back): 128 records of 8
+bytes at `0x085573F4`, 1..127: +0 title (0 unused; name `names/misc.tsv`
+`0x08557E98`, 92 pointers; text message table 8, entry title - 1), +1 pub (0
+any), +2 flag or variable (from `0x600`), +4 value, +5 and +7 the condition that
+ends it.  At most 64 listed; NEW while flag `0x500` + title is clear.
+
+Mission descriptions (`%(80)`, `08013C20`): text banks `0x084A002C` (ids
+1..200) and `0x084AADFC` (201 on), `dialogue.txt` `fixed 4` and `fixed 5`.
+Detail pages: message table 9, entries 1..3.
+
 **The pub's list** (`080D0590`, `worldmission.pub_board`): from the held list
 in order, entries with status 1 or 2, a `pub` of 0 or the location, and the
 mission's place on the map.  Running ones take room of the 16; first types 3

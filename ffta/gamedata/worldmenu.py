@@ -222,12 +222,9 @@ def help_pages(world, message):
                           textcodec.loads(world.messages[key]))
 
 
-def help_box(world, window, message, page, row):
-    """0801174C: the HELP box at tile `row`, over `window`'s pixels."""
-    pages = help_pages(world, message)
-    left, width = world.screen['help_box']
-    box, arrows = world.screen['help_palettes']
-    height = max(4, 2 * max((len(p.lines) for p in pages), default=2)) + 2
+def box_frame(world, window, left, row, width, height, title):
+    """The beige box of a HELP or a NOTICE, `title` its label."""
+    box = world.screen['help_palettes'][0]
     tiles = mapdata._read_tiles(
         world.at('engine', 'tiles', 'window.png'),
         json.load(open(world.at('engine', 'tiles', 'count.json')))['window'])
@@ -239,21 +236,21 @@ def help_box(world, window, message, page, row):
             number = ((0x0D, 0x13, 0x0E), (0x11, 0x03, 0x12),
                       (0x0F, 0x14, 0x10))[down][across]
             window.put(window.panel, tiles, number, c, r, box)
-    number, = world.screen['help_title']
-    title = next(r for r in world.table('titles')
-                 if int(r['title']) == number)
+    title = next(r for r in world.table('titles') if int(r['title']) == title)
     picture = world.png('world', 'titles', '%02d.png' % int(title['picture']))
     for j in range(8):
         for i in range(8 * int(title['tiles'])):
             v = picture[j][8 * int(title['first']) + i]
             if v:
                 window.panel[(left + 1) * 8 + i, row * 8 + j] = 16 * box + v
-    if not pages:
-        return window.panel, window.fill, window.pointer, []
-    page = min(page, len(pages) - 1)
+
+
+def box_text(world, window, lines, left, row):
+    """The lines of a page in the box at tile (left, row)."""
+    box = world.screen['help_palettes'][0]
     font = world.png('font', 'glyphs.png')
     across = len(font[0]) // 16
-    for line, glyphs in enumerate(pages[page].lines):
+    for line, glyphs in enumerate(lines):
         for at, glyph in glyphs:
             gx, gy = glyph % across * 16, glyph // across * 16
             for j in range(16):
@@ -263,6 +260,20 @@ def help_box(world, window, message, page, row):
                         window.panel[(left + 1) * 8 + at + i,
                                      (row + 1) * 8 + 16 * line + j] = \
                             16 * box + 3 + v
+
+
+def help_box(world, window, message, page, row):
+    """0801174C: the HELP box at tile `row`, over `window`'s pixels."""
+    pages = help_pages(world, message)
+    left, width = world.screen['help_box']
+    box, arrows = world.screen['help_palettes']
+    height = max(4, 2 * max((len(p.lines) for p in pages), default=2)) + 2
+    number, = world.screen['help_title']
+    box_frame(world, window, left, row, width, height, number)
+    if not pages:
+        return window.panel, window.fill, window.pointer, []
+    page = min(page, len(pages) - 1)
+    box_text(world, window, pages[page].lines, left, row)
     if page + 1 < len(pages):
         x, lift = world.screen['help_arrow']
         arrow = mapdata._read_tiles(
@@ -402,9 +413,14 @@ class Window:
 
     def write(self, data_bytes, x, row, room, palette):
         """The same of the game's bytes."""
-        font, data = self.world.png('font', 'glyphs.png'), Glyphs(self.world)
+        line = boxtext.layout(Glyphs(self.world), data_bytes)[0].lines[0]
+        self.glyphs(line, x, row, room, palette)
+
+    def glyphs(self, line, x, row, room, palette):
+        """A line of a boxtext page, [(x, glyph)], from pixel x."""
+        font = self.world.png('font', 'glyphs.png')
         across = len(font[0]) // 16
-        for at, glyph in boxtext.layout(data, data_bytes)[0].lines[0]:
+        for at, glyph in line:
             gx, gy = glyph % across * 16, glyph // across * 16
             for j in range(16):
                 for i in range(16):

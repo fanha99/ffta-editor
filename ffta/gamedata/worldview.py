@@ -331,8 +331,9 @@ class World:
                     over[8 * y + j][8 * x:8 * x + len(row)] = row
         return under, over
 
-    def panels(self, state):
-        """{(x, y) on screen: palette index} of BG3, the two panels."""
+    def panels(self, state, funds_at=None):
+        """{(x, y) on screen: palette index} of BG3, the two panels; with
+        `funds_at` (tile x, y) the funds panel alone, there."""
         if not state.get('panels', True):       # the Law window takes BG3
             return {}
         vram = bytearray(1024 * 32)
@@ -340,11 +341,13 @@ class World:
             data = self.sheet_tiles(name)
             vram[32 * first:32 * first + len(data)] = data
         cells = {}
-        funds_at = self.screen['funds_x'][0], self.rules['funds_y']
+        date = None if funds_at else (self.rules['date_x'],
+                                      self.rules['date_y'])
+        funds_at = funds_at or (self.screen['funds_x'][0],
+                                self.rules['funds_y'])
         for panel, (left, top), width in (
                 ('funds_plus_132', funds_at, 10),
-                ('date_plus_149',
-                 (self.rules['date_x'], self.rules['date_y']), 11)):
+                ('date_plus_149', date, 11))[:2 if date else 1]:
             add = int(panel.rsplit('_', 1)[1])
             for n, entry in enumerate(self.hud[panel]):
                 cells[left + n % width, top + n // width] = entry + add
@@ -352,7 +355,7 @@ class World:
         for k in range(8):
             d = k - (8 - len(funds))
             tile_number = 0xA9 + int(funds[d]) if d >= 0 else 0xB3
-            cells[1 + k, funds_at[1] + 1] = 0xD000 + tile_number
+            cells[funds_at[0] + 1 + k, funds_at[1] + 1] = 0xD000 + tile_number
         out = {}
         for (cx, cy), entry in cells.items():
             rows = tile(vram, entry & 1023, 4)

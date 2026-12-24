@@ -19,13 +19,13 @@ from ffta.strings import textcodec as tc
 from ffta.strings.text import decode, pointer_table
 
 TABLES = {'ui': 0x085567F0, 'units': 0x08526680, 'characters': 0x085516D0,
-          'people': 0x085680DC}
+          'people': 0x085680DC, 'misc': 0x08557E98}   # misc: rumour titles
 GROWS = ('ui', 'units')
 # pointers into the middle of a table: (literal, index it points at)
 INSIDE = {'units': [(0x08035524, 406)]}
 # tables with a fixed number of rows: once a name is changed the strings are
 # out of address order, so the end cannot be found from the pointers
-COUNTS = {'characters': 107, 'people': 725}
+COUNTS = {'characters': 107, 'people': 725, 'misc': 92}
 # the game picks a recruit's name from one of these runs of people.tsv, by race
 # (func_080C9E00): (first id, key); race 4 is the second, above 5 the third
 PEOPLE_GROUPS = ((0, 'men'), (310, 'viera'), (500, 'monsters'))

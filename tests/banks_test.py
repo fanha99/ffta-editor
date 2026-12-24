@@ -46,9 +46,9 @@ def texts(found):
 def static(rom):
     every = textbanks.entries(rom)
     shipped = banked(rom)
-    t.check('2888 entries in 27 banks, 2634 of them editable',
+    t.check('3399 entries in 29 banks, 3010 of them editable',
             (len(every), len(textbanks.banks(rom)), len(shipped))
-            == (2888, 27, 2634),
+            == (3399, 29, 3010),
             str((len(every), len(textbanks.banks(rom)), len(shipped))))
     t.check('every format-0 entry is read',
             sum(not e['fmt'] for e in every) == len(shipped))
