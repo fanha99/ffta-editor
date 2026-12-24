@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 24/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,6%**: 10.000.030 byte trong 16.777.216.
+- **Đã biết: 59,6%**: 10.003.740 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,4%**: khoảng 0,73 MB, rải thành nhiều đoạn.
 
@@ -171,7 +171,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Job nhân vật gia nhập theo cốt truyện, tên generic đặt sẵn | 0 | `0x080D2512` | `0x080D289C` | hằng số trong mã (5 job, 6 tên) | `story_recruits.tsv`, `named_recruits.tsv` | game-data.md |
 | Quy tắc | Số của clan: seed và bộ sinh số của New Game, tên generic, combo, cặp song sinh, unit mà `select_unit` bỏ qua, cờ truyện | 0 | `0x08002808` | `0x0812269E` | hằng số trong mã (11 đoạn rời, `clanrules.py`) | `clan/rules.tsv` | save.md |
 | Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | 0 | `0x080F2E78` | `0x0811A756` | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
-| Quy tắc | Vị trí, pose và script palette mà player phép đọc thêm | 0 | `0x08149E38` | `0x08949238` | nhiều đoạn rời | `spells/numbers.tsv` | battle-engine.md |
+| Quy tắc | Vị trí, pose và script palette mà player phép đọc thêm | 0 | `0x08149D10` | `0x08949238` | nhiều đoạn rời | `spells/numbers.tsv` | battle-engine.md |
 | World map | Số của màn world map: khung hình, cờ menu, chỗ đặt nút/ngày tháng/biểu tượng, độ pha màu, camera, mảng đất, chữ menu thị trấn, ảnh biểu tượng nhiệm vụ, tiêu đề DAYS, ngày bang thứ năm rời đi | 0 | `0x08030F5A` | `0x080CF770` | hằng số trong mã (lệnh/literal rời) | `world/rules.tsv` | game-data.md |
 | Quy tắc | Luật AI theo hiệu ứng (bảng nhảy trong mã) | 0 | `0x080C3624` | `0x080C3794` | 92 × 4 | routine của hiệu ứng, `ai/ai_rules.tsv` | battle-engine.md |
 | Cảnh | Số của scene player: âm thanh, số khung hình và khoảng cách của các hiệu ứng `clip` | 0 | `0x080DF4E0` | `0x0812BB84` | hằng số trong mã (32 lệnh rời) | `scene/numbers.tsv` | scripts.md |
