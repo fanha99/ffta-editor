@@ -3,9 +3,9 @@
 
     python tests/builds_test.py [--boot]
 
---boot adds the newbattle_test battle to every image and takes one frame of its
-deployment screen, with and without each edit.  PNGs are under
-build/test/builds/run/.
+--boot adds the newbattle_test battle to every image and takes one frame of it,
+with and without each edit: the deployment screen, or for an AI rule the screen
+after the Goblin's turn.  PNGs are under build/test/builds/run/.
 """
 import copy
 import os
@@ -20,10 +20,13 @@ from ffta.field import mapdata, tmx
 from ffta.gfx import sheets, sprites as sp
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 import newbattle_test as nb
+from ffta import savefile
 import worldmap_data_boot as wm
 
 GOBLIN_SET = 88
 FRAME = 15100               # nobody placed yet, the Goblin on the screen
+AFTER = 20100               # Waiting: the Goblin has had a turn
+ATTACKS, OTHER, NEVER = 21, 2, 14       # AI rules
 SPEC = {'battles': nb.SPEC['battles'][:1]}
 TEMPLATE = SPEC['battles'][0]['encounter']['template']
 
@@ -39,7 +42,8 @@ def build(**project):
 
 
 base = build()
-images = {'base': base}
+images = {'base': base}         # seen on the deployment screen
+waiting = {}                    # seen after the Goblin's first turn
 
 
 def sheet():
@@ -117,20 +121,53 @@ def deploy():
             images['deploy-edit'] != images['deploy-same'])
 
 
+def ai():
+    """The rule of Goblin Punch and most attacks judged like the rule that
+    never wants the move; as a control, another rule."""
+    plain = os.path.join(W, 'ai')
+    code, out = t.tool('ffta.battle.ai', 'dump', t.ROM, plain)
+    if not t.check('the AI sheets are written', code == 0, out[-400:]):
+        return
+    t.check('unedited AI sheets change nothing', build(ai=plain) == base)
+    for name, rule in (('ai-never', ATTACKS), ('ai-other', OTHER)):
+        folder = os.path.join(W, name)
+        shutil.copytree(plain, folder)
+        path = os.path.join(folder, 'ai_rules.tsv')
+        with open(path, encoding='utf-8') as f:
+            rows = [r.split('\t') for r in f.read().split('\n')]
+        next(r for r in rows if r[0] == str(rule))[1] = str(NEVER)
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write('\n'.join(map('\t'.join, rows)))
+        waiting[name] = build(ai=folder)
+        t.check('rule %d judged like %d is written' % (rule, NEVER),
+                waiting[name] != base)
+
+
 def boot():
     game = wm.Game(t.RECOMP, os.path.join(W, 'run'))
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
 
-    def shot(name):
+    tough = sav                 # nobody falls while Waiting
+    for i in range(6):
+        for off in (0x18, 0x1A, 0x22, 0x26):    # HP, its maximum, defences
+            tough = wm.poke(tough, savefile.UNIT + i * savefile.UNIT_STRIDE
+                            + off, (999).to_bytes(2, 'little'))
+    waiting['ai-base'] = base
+    jobs = [(n, d, sav, nb.keys(), FRAME) for n, d in images.items()]
+    jobs += [(n, d, tough, nb.survive_keys(), AFTER)
+             for n, d in waiting.items()]
+
+    def shot(job):
+        name, image, save, keys, frame = job
         path = game.path(name + '.gba')
         with open(path, 'wb') as f:
-            f.write(images[name])
-        data = game.frames(name, path, sav, nb.keys(), [FRAME])[FRAME]
+            f.write(image)
+        data = game.frames(name, path, save, keys, [frame])[frame]
         return name, data[-240 * 160 * 3:]
 
     with ThreadPoolExecutor(3) as pool:
-        seen = dict(pool.map(shot, images))
+        seen = dict(pool.map(shot, jobs))
 
     def changed(name, against='base'):
         """(x, y) of every pixel that differs."""
@@ -152,11 +189,19 @@ def boot():
     found = changed('deploy-edit', 'deploy-same')
     t.check('moved start tiles show on the deployment screen',
             len(found) > 500, len(found))
+    found = changed('ai-never', 'ai-base')
+    t.check('a rule never wanted: the Goblin walks off and the HP stays whole',
+            len(found) > 500
+            and any(48 <= x < 120 and 120 <= y < 130 for x, y in found),
+            len(found))
+    t.check('control: another rule leaves the turn as it was',
+            not changed('ai-other', 'ai-base'))
 
 
 sheet()
 tiled()
 deploy()
+ai()
 if '--boot' in sys.argv:
     boot()
 t.finish()
