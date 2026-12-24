@@ -123,6 +123,7 @@ _READ = {
     ('assets.read_animations', '<IHH'): 'animations',
     ('spell.object_entry', '<IHHhhHHBBHBBH'): 'objects',
     ('spell.object_entry', '<HH'): 'resources',
+    ('spell.object_steps', '<HH'): 'resources',
     ('spell.object_cell', '<H'): 'cell_words',
     ('spell.object_cell', '<3H'): 'pieces',
     ('spell.map_cell', '<4B'): 'map_cells',

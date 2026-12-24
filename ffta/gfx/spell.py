@@ -118,6 +118,10 @@ class Frame:
         self.units = []             # pictures {(x, y): colour} of the units,
                                     # back to front (spells/units.py)
         self.tint = (0, 0, 0)       # offset a script gives the units' colours
+        self.bg3 = None             # (32x32 map, scroll, {screen pixel} or
+                                    # None for all, solid) of a BG3 under
+                                    # bg_map's BG2; solid: not blended itself
+        self.clip = None            # {screen pixel} a window leaves bg_map
 
 
 class Spell:
@@ -175,8 +179,9 @@ class Spell:
                 pixels = unpack_pixels(_stored(self.rom, block, t)[0],
                                        t['bits'], t['pixels'])
                 add = value & 0xFF  # 1-bit blocks name the colour they draw;
-                if add and t['bits'] == 1:      # deeper ones are copied as are
-                    pixels = [p and p + add - 1 for p in pixels]
+                if t['bits'] == 1:      # deeper ones are copied as are;
+                    pixels = [p and add and p + add - 1     # colour 0: none
+                              for p in pixels]
                 if t['eight']:  # a byte each, in a row of the palette
                     row = value >> 4 & 0xF0
                     data = bytes(p and p | row for p in pixels)
@@ -349,6 +354,15 @@ class Spell:
                 values += _at(self.rom, '<%dB' % n, at)
                 at += n + (n & 1)
         return values[:count]
+
+    def model_steps(self, model):
+        """[(cell, frames)] of a BG model, as a map sprite runs through."""
+        return self.steps(model + _at(self.rom, '<H', model + 2)[0])
+
+    def object_steps(self, resource, index):
+        """[(cell, frames)] of sequence `index` of a sprite object."""
+        flags, rel = _at(self.rom, '<HH', resource)
+        return self.steps(resource + rel, index)
 
     def steps(self, table, index=None):
         """[(cell, frames)] at `table`, or of its sequence `index`."""
@@ -581,13 +595,19 @@ class Spell:
             layers.append((frame.frost, (0, 0), mask, 1))
         layers += [(w[0], w[2] if len(w) > 2 else (0, 0), w[1], 1)
                    for w in frame.windows]
+        if frame.bg3:
+            entries, scroll, inside, _ = frame.bg3
+            layers.append((entries, scroll, inside or range(240 * 160), 1))
         if frame.bg_map:
-            layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
+            layers.append((frame.bg_map, frame.scroll, frame.clip,
+                           frame.stretch))
         if frame.affine:
             layers.append((None, (0, 0), None, 1))
         eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
         mixed = {}
         for entries, (hofs, vofs), inside, tall in layers:
+            solid = bool(frame.bg3 and frame.bg3[3]) \
+                and entries is frame.bg3[0]
             wave = frame.wave if entries is frame.bg_map else None
             if entries is None:
                 pixels = self._affine_pixels(*frame.affine)
@@ -606,6 +626,9 @@ class Spell:
                     at = row * 240 + column
                     if inside is not None and at not in inside:
                         continue
+                    if solid:
+                        screen[at] = under_bg2[at] = frame.bg_palette[colour]
+                        continue
                     below = under_bg2.get(at, screen[at]) if under_bg2 \
                         else screen[at]
                     key = colour << 16 | below
@@ -616,7 +639,7 @@ class Spell:
                             [(a * eva + b * evb) >> 4 for a, b in
                              zip(top, _channels(below))])
                     screen[at] = out
-                    if inside is not None:
+                    if inside is not None and entries is not frame.bg_map:
                         under_bg2[at] = frame.bg_palette[colour]
         if frame.bright:
             white = {c: _colour([v + ((31 - v) * frame.bright >> 4)

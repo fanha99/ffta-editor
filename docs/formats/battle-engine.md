@@ -206,6 +206,7 @@ what)`, read by the players, ignored by a build.
 | `skills.py` | 143 Piercethrough | `0x080FC504`, `0x080FC444` |
 | `stop.py` | 38 Stop, 313 Stillness | `0x080E9920`, `0x080E97F4` |
 | `silence.py` | 41 Silence | `0x080EA2D8`, `0x080EA1F8` |
+| `meteor.py` | 62 Meteor | `0x080EFD50`, `0x080EFCC0` |
 | `flare.py` | 63 Flare | `0x080F01E0` |
 | `holy.py` | 12 Holy | `0x080E54C8` |
 | `water.py` | 16 Water | `0x080E6590`, `0x080E61E4` |
@@ -354,9 +355,19 @@ routine are not played.
   Ops 0 and 1 work their steps out from the buffer as they start.
 - A loader tile block (kind 3) whose header lacks flag 1 is copied as it is,
   except a 1-bit one, whose value names the colour (`0x080D6F64`,
-  `0x080D6FBC` take no value).
-- Meteor (`0x080EFD50`) is not played: it rotates a background, which
-  `Frame.affine` can now draw.
+  `0x080D6FBC` take no value). Value 0 leaves it blank (Meteor: its particle
+  object draws nothing).
+- Meteor (nothing rotates): the camera moves to the target (`0x080E03F8`,
+  which also runs the 8 loader entries at `0x08399BA4`; no decomp C), then the
+  rock (sprite object `0x084FA398`, tile `0x3BF`, row 6) and the trail on BG3
+  (map `0x088F5404`) fly from (232, -12) to the target in 90 frames; the rock
+  starts at y -16. WIN0 keeps BG3 off lines 144..159 while they fly. Then BG2
+  (one tile, map `0x088F5480`) shows inside a circle growing to radius 154 in 60
+  frames, BG3 outside it; BG3 goes off. The rock ends (156 frames, one step) and
+  the map sprite `0x088ED5D0` (BG3, tile `0x288`, row 8) breaks it under BG2.
+  Scripts `0x0894B128` (map colours), `0x08949464` (rock), `0x08949438` (BG2,
+  whose end turns BG2 off); blend `0x0894D784`; two songs `0x08399C30`; one
+  particle object `0x08399C04`; reaction `0x08399C1C`, no wait.
 - Ultima's dome: WIN0 is an ellipse of radius r by r/2 (BG3, one tile, the
   ground), WIN1 a circle's upper half over that ellipse's lower (BG2: a 6x6
   tile block over the screen, scrolled 1/2 line a frame, its colours turning);

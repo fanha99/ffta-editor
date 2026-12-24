@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (200 animations), with routines and facts:
+What plays (201 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -33,7 +33,7 @@ What plays (200 animations), with routines and facts:
 
 About 140 animations with a named ability do not play. By what they need:
 
-- Candidates: Meteor (62), Giga Flare and Explode (21, 312; `0x080E76A4`):
+- Candidates: Giga Flare and Explode (21, 312; `0x080E76A4`):
   a rotated background, which `Frame.affine` draws; 105/131 Air Render, Mog Lance
   (`0x080F7720`, attacker's pose); 300/306
   (`0x0810E8FC`).

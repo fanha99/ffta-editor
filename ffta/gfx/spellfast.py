@@ -30,6 +30,11 @@ class Painter:
         self.tiles = np.stack([data & 15, data >> 4], 1).reshape(1024, 8, 8)
         self._maps, self._objects = {}, {}
 
+    def _window(self, pixels):
+        window = np.zeros(160 * 240, bool)
+        window[list(pixels)] = True
+        return window
+
     def _map(self, entries):
         """256x256 palette numbers of a 32x32 map, 0 where clear."""
         key = tuple(entries)
@@ -90,6 +95,8 @@ class Painter:
             screen = _join(_CHANNELS[self.under] + np.array(frame.flash))
         screen = screen.astype(np.int32)
         flat = screen.reshape(-1)
+        eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
+        palette = np.array(frame.bg_palette, np.int32)
         mask = np.zeros(160 * 240, bool)
         obj = np.array(frame.obj_palette, np.int32)
         order = list(reversed(frame.objects))
@@ -117,16 +124,17 @@ class Painter:
         if frame.frost and mask.any():
             layers.append((frame.frost, (0, 0), mask, 1))
         for entries, inside, *scroll in frame.windows:
-            window = np.zeros(160 * 240, bool)
-            window[list(inside)] = True
-            layers.append((entries, scroll[0] if scroll else (0, 0), window,
-                           1))
+            layers.append((entries, scroll[0] if scroll else (0, 0),
+                           self._window(inside), 1))
+        if frame.bg3:
+            entries, scroll, inside, _ = frame.bg3
+            layers.append((entries, scroll, self._window(
+                range(240 * 160) if inside is None else inside), 1))
         if frame.bg_map:
-            layers.append((frame.bg_map, frame.scroll, None, frame.stretch))
+            clip = None if frame.clip is None else self._window(frame.clip)
+            layers.append((frame.bg_map, frame.scroll, clip, frame.stretch))
         if frame.affine:
             layers.append((None, (0, 0), None, 1))
-        eva, evb = frame.blend[1] & 31, frame.blend[1] >> 8 & 31
-        palette = np.array(frame.bg_palette, np.int32)
         under, has = np.zeros_like(screen), np.zeros(screen.shape, bool)
         for entries, (hofs, vofs), inside, tall in layers:
             if entries is None:
@@ -143,10 +151,14 @@ class Painter:
             if inside is not None:
                 sel &= inside.reshape(160, 240)
             top = palette[numbers[sel]]
+            if frame.bg3 and frame.bg3[3] and entries is frame.bg3[0]:
+                screen[sel] = under[sel] = top
+                has[sel] = True
+                continue
             below = np.where(has, under, screen)[sel]
             screen[sel] = _join((_CHANNELS[top] * eva
                                  + _CHANNELS[below] * evb) >> 4)
-            if inside is not None:
+            if inside is not None and entries is not frame.bg_map:
                 under[sel], has[sel] = top, True
         if frame.bright:
             channels = _CHANNELS[screen]

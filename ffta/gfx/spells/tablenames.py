@@ -14,6 +14,7 @@ _REACHED = {
     ('spell.map_cell', 'H'): ('where a cell of a BG model is, from its head',
                               (0,), ()),
     ('spell._burst_steps', 'H'): ('where a model\'s steps are', (0,), ()),
+    ('spell.model_steps', 'H'): ('where a model\'s steps are', (0,), ()),
     **{(reader, 'H'): ('where a model\'s steps are', (0,), ())
        for reader in ('aero._burst_steps', 'barrier._steps', 'barrier.frames',
                       'holy._beam_steps', 'life._light', 'skills.sprite',
