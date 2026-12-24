@@ -6,12 +6,15 @@ What plays (200 animations), with routines and facts:
 
 ## Not drawn
 
-- The target's pose and reaction (`0x080DCFE4`), the hit effect, unit movement
-  and flashes; 109's `0x080DF9E4`; Toad's sprite change; for some units a palette
-  script at `0x0894BDF8`.
+- The units (`units.py`; `battle-engine.md`, "The units"): reaction only for
+  24..32, `skills.py`, Subdue's and 231..233; no damage number; palette scripts
+  do not colour them; Toad's sprite change; unit movement; 109's `0x080DF9E4`;
+  for some units a palette script at `0x0894BDF8`.
+- Unexplained: a standing target walks again before the hit (107, 128, 231);
+  95's second pose is a frame early.
 - One target, first cast. Morphs, breaths and poses are for facing 1.
 - `skills.py` draws 106, 117, 128 and 329 with sprite set 11 (31 has no events
-  for their poses); its reaction-ended child of 106, 327 is assumed.
+  for their poses).
 - A routine that waits for the attacker's pose uses `Spell.pose`, the captured
   battle's caster (sprite set 31); another unit or weapon has other timing.
 
