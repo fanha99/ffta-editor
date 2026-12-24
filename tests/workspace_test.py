@@ -5,6 +5,7 @@
 
 --boot replaces the palette of the opening battle's map, which must show.
 """
+import json
 import os
 import shutil
 import stat
@@ -60,6 +61,208 @@ def built():
     with open(at('build/mod.gba'), 'rb') as f:
         return f.read()
 
+
+
+# ---- the list of files (.ffta/files.jsonl): an unchanged file is not read ----
+LISTED = at('.ffta/files.jsonl')
+
+# status() in a new process, and the files of the workspace it opened
+COUNT = """
+import json, os, sys
+sys.path.insert(0, sys.argv[1])
+from ffta import workspace
+root, opened = os.path.abspath(sys.argv[2]), []
+own = {os.path.join(root, *n.split('/')) for n in
+       ('mod.json', '.ffta/files.jsonl', '.ffta/original.done')}
+def hook(event, args):
+    if event in ('open', 'os.scandir') and isinstance(args[0], str):
+        path = os.path.abspath(args[0])
+        if path in own or path.endswith('.tmp') or not path.startswith(root):
+            return
+        if event == 'open':
+            opened.append(path)
+        elif path.startswith(os.path.join(root, '.ffta', 'original')):
+            opened.append('walked ' + path)
+ws = workspace.Workspace(root)
+sys.addaudithook(hook)
+status = ws.status()
+print(json.dumps([status, len(opened),
+                  sum(n.startswith('walked') for n in opened)]))
+"""
+
+
+def fresh():
+    """(status, files opened, originals walked) of a new process."""
+    done = subprocess.run([sys.executable, '-c', COUNT, t.ROOT, W],
+                          capture_output=True, text=True, check=True)
+    return json.loads(done.stdout)
+
+
+def by_bytes():
+    """status() the slow way: every byte of every file."""
+    ws = workspace.Workspace(W)
+    was, now = workspace._files(ws.original), workspace._files(W)
+    now.pop('mod.json', None)
+    out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
+                           'readonly')}
+    for name in sorted(was.keys() | now.keys()):
+        if name not in now:
+            out['missing'].append(name)
+        elif name not in was:
+            out['added' if ws._may_add(name) else 'unknown'].append(name)
+        elif get(name) != get('.ffta/original/' + name):
+            out['readonly' if workspace.read_only(name)
+                else 'modified'].append(name)
+    return out
+
+
+def get(name):
+    with open(at(name), 'rb') as f:
+        return f.read()
+
+
+def put(name, data):
+    with open(at(name), 'wb') as f:
+        f.write(data)
+
+
+def flip(data):
+    """Other bytes of the same size."""
+    return data[:-2] + bytes([data[-2] ^ 1]) + data[-1:]
+
+
+def found():
+    return workspace.Workspace(W).status()
+
+
+def clean(status):
+    return not any(status.values())
+
+
+status, opened, walked = fresh()
+t.check('after create a new process finds nothing edited and reads next to '
+        'nothing', clean(status) and opened < 20 and not walked,
+        str((status, opened, walked)))
+
+one, two = 'stats/items.tsv', 'stats/jobs.tsv'
+first, second = get(one), get(two)
+put(one, flip(first))
+t.check('an edit of the same size made right after create is found',
+        fresh()[0]['modified'] == [one])
+put(two, flip(second))
+t.check('and one made right after a status()',
+        found()['modified'] == [one, two])
+put(one, flip(flip(first)))
+put(two, second)
+t.check('an edit undone is no longer listed', clean(found()))
+put(two, flip(second))
+found()
+with open(LISTED, encoding='ascii') as f:
+    line = next(x for x in f if x.startswith('["%s"' % two))
+t.check('a file just written is not recorded as settled',
+        os.stat(at(two)).st_mtime_ns != json.loads(line)[4], line)
+put(two, second)
+
+# times moved, the bytes did not (as after a git checkout)
+for name in (one, two):
+    os.utime(at(name), ns=(os.stat(at(name)).st_mtime_ns - 7200 * 10 ** 9,) * 2)
+status, opened, walked = fresh()
+again = fresh()
+t.check('new times without new bytes are read once, then recorded',
+        clean(status) and 0 < opened < 20 and not walked
+        and again[1] == 0 and clean(again[0]), str((status, opened, again)))
+
+gone = 'stats/abilities.tsv'
+kept = get(gone)
+os.remove(at(gone))
+put('portraits/stray.png', b'x')
+put('new_battles.json', b'[]')
+status = found()
+t.check('missing, added and unknown files are told',
+        status == by_bytes() and status['missing'] == [gone]
+        and status['added'] == ['new_battles.json']
+        and status['unknown'] == ['portraits/stray.png'], status)
+code, out = run('restore', gone)
+os.remove(at('portraits/stray.png'))
+os.remove(at('new_battles.json'))
+status, opened, walked = fresh()
+t.check('a restored file is there, unedited and recorded',
+        code == 0 and get(gone) == kept and clean(status) and not opened,
+        str((out, status, opened)))
+os.remove(at(gone))
+t.check('and deleted again is missing', found()['missing'] == [gone])
+put(gone, kept)
+
+# edits of many kinds: the list, no list and the bytes say the same
+edits = {name: get(name) for name in (
+    one, two, 'dialogue.txt', 'maps/005/terrain.tsv',
+    'sprites/000/sheet.png', 'music/00.mid', 'scripts.txt')}
+locked = next(n for n in sorted(workspace._files(W))
+              if workspace.read_only(n))
+edits[locked] = get(locked)
+for i, (name, data) in enumerate(sorted(edits.items())):
+    put(name, flip(data) if i % 2 else data + b'\n')
+os.remove(at('portraits/portrait001.png'))
+shutil.copy(at('portraits/portrait000.png'), at('portraits/stray.png'))
+with_list = found()
+os.remove(LISTED)
+without = found()
+t.check('status is the same with the list, without it and by the bytes',
+        with_list == without == by_bytes() and with_list['readonly'] == [locked]
+        and len(with_list['modified']) == len(edits) - 1,
+        str((with_list, without)))
+
+with open(LISTED, 'rb') as f:
+    whole = f.read()
+
+
+def with_damaged(data):
+    with open(LISTED, 'wb') as f:
+        f.write(data)
+    status = found()
+    with open(LISTED, 'rb') as f:
+        return status == with_list and f.read() != data
+
+
+rows = whole.split(b'\n')
+t.check('a damaged, cut or empty list is made again', all(
+    with_damaged(data) for data in (
+        b'', b'not a list\n', whole[:len(whole) // 2],
+        b'\n'.join(rows[:5] + rows[6:]),
+        whole.replace(b'true]', b'false]', 1))))
+head = json.loads(rows[0])
+for key, value in (('export', '1'), ('format', 0), ('done', [0, 0])):
+    other = dict(head, **{key: value})
+    t.check('a list of another %s is made again' % key, with_damaged(
+        b'\n'.join([json.dumps(other).encode()] + rows[1:])))
+
+os.remove(LISTED)
+workspace.Workspace(W, keep_list=False).status()
+t.check('keep_list=False writes no list', not os.path.exists(LISTED))
+found()
+put(one, first)                     # something to record
+os.utime(at(one), ns=(os.stat(at(one)).st_mtime_ns - 3600 * 10 ** 9,) * 2)
+with open(LISTED, 'rb') as f:
+    whole = f.read()
+for path in (LISTED, at('.ffta')):
+    os.chmod(path, stat.S_IREAD | (stat.S_IEXEC if os.path.isdir(path) else 0))
+try:
+    status = found()
+    with open(LISTED, 'rb') as f:
+        same = f.read() == whole
+    t.check('a list that cannot be written: status still answers',
+            status == by_bytes() and same
+            and not any(n.endswith('.tmp') for n in os.listdir(at('.ffta'))),
+            status)
+finally:
+    os.chmod(at('.ffta'), stat.S_IRWXU)
+    os.chmod(LISTED, stat.S_IREAD | stat.S_IWRITE)
+
+for name, data in edits.items():
+    put(name, data)
+os.remove(at('portraits/stray.png'))
+run('restore', 'portraits/portrait001.png')
+t.check('all put back', clean(found()) and clean(by_bytes()))
 
 code, out = run('status')
 t.check('a new workspace has no changes', 'no changes' in out, out[:400])

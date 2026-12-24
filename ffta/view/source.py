@@ -158,7 +158,8 @@ class Source:
 
     def _build(self):
         """(base ROM, image) of the workspace."""
-        ws = Workspace(self.path, self.rom_path)        # reads mod.json only
+        # reads mod.json only; the folder's list of files is not written
+        ws = Workspace(self.path, self.rom_path, keep_list=False)
         base = ws.rom                                   # refuses another ROM
         if _current(ws.path):
             return base, ws.build()[0].result()

@@ -64,6 +64,11 @@ play the built image in mGBA, and to make or upgrade a workspace.
 ## What counts as a change
 
 Each file is compared with `.ffta/original/` (extracted again if deleted).
+`.ffta/files.jsonl` keeps the size and SHA-1 of every original and what the last
+look found, so only a file whose size or time changed is read again; it is made
+again when missing or damaged. A program that writes other bytes of the same
+size and keeps the old time is not noticed, nor is a hand edit of
+`.ffta/original/`.
 
 | State | Meaning | Build |
 |---|---|---|

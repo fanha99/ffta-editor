@@ -16,7 +16,8 @@ A workspace may also be made from a modded image (`create --rom`): it is then
 compared with that image and built on it.
 
 Edit the files with any program: what changed is found by comparing each file
-with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file that
+with the copy extracted from the ROM, kept in DIR/.ffta/original.  A file whose
+size and time are those in DIR/.ffta/files.jsonl is not read again.  A file that
 is missing means "no change".  `--rom PATH` names a ROM other than
 rom/Final Fantasy Tactics Advance (USA).gba (FFTA_ROM does the same).  Folder layout: docs/workspace.md.
 """
@@ -32,6 +33,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import zipfile
 
@@ -119,30 +121,77 @@ def _files(root):
     return out
 
 
-# file -> (stamps of it and of its original, whether they were equal)
-_compared = {}
+# What an earlier look found, so that an unchanged file is not read again:
+# first a line about the list, then a line for each file of .ffta/original:
+# [name, its size, its SHA-1] and, once the workspace's own file has been read,
+# [.., that file's size, its mtime_ns, whether the two were equal]
+LIST = '.ffta/files.jsonl'
+LIST_FORMAT = 1
 _SETTLED = 2 * 10 ** 9          # ns; a younger file can change within its stamp
+_BACKDATE = 3600 * 10 ** 9      # ns
+# the same for files looked at by this process, which may save no list:
+# file -> (its stamp, its original's SHA-1, whether they were equal)
+_compared = {}
 
 
-def _unchanged(path, original, stamps):
-    """Whether two files of _files hold the same bytes, reading them only if a
-    size or time does not tell and no earlier call has read them as they are."""
-    now, was = stamps
-    if now and was:
-        if now[0] != was[0]:
-            return False
-        seen = _compared.get(path)
-        if seen and seen[0] == stamps:
-            return seen[1]
-    young = time.time_ns() - _SETTLED
-    same = _same(path, original)
-    if now and was and now[1] < young and was[1] < young:
-        _compared[path] = stamps, same
-    return same
+def _hash(path):
+    with open(path, 'rb') as f:
+        return hashlib.sha1(f.read()).hexdigest()
+
+
+def _backdate(paths):
+    """Give files just written a time an hour old, each its own: the stamp can
+    be recorded at once, and any later write changes it."""
+    then = time.time_ns() - _BACKDATE
+    for i, path in enumerate(paths):
+        os.utime(path, ns=(then - 1000 * i,) * 2)
+
+
+def _mark(folder):
+    """The stamp of original.done: a list made before another extraction has
+    another."""
+    s = os.stat(os.path.join(folder, '.ffta', 'original.done'))
+    return [s.st_mtime_ns, s.st_size]
+
+
+def _head(mark, body):
+    return {'format': LIST_FORMAT, 'export': EXPORT, 'done': mark,
+            'sha1': hashlib.sha1(body).hexdigest()}
+
+
+def _read_list(folder, mark):
+    """{name: the rest of its line}, None if there is no list to trust."""
+    try:
+        with open(os.path.join(folder, *LIST.split('/')), 'rb') as f:
+            head, _, body = f.read().partition(b'\n')
+        if json.loads(head) != _head(mark, body):
+            return None
+        return {row[0]: row[1:]
+                for row in map(json.loads, body.splitlines())}
+    except (OSError, ValueError):
+        return None
+
+
+def _write_list(folder, listed, mark):
+    """Replace the list at once; a folder that cannot be written keeps none."""
+    body = ''.join(json.dumps([rel] + listed[rel]) + '\n'
+                   for rel in sorted(listed)).encode('ascii')
+    path = os.path.join(folder, *LIST.split('/'))
+    temp = '%s.%d-%d.tmp' % (path, os.getpid(), threading.get_ident())
+    try:
+        with open(temp, 'wb') as f:
+            f.write(json.dumps(_head(mark, body)).encode('ascii') + b'\n'
+                    + body)
+        os.replace(temp, path)
+    except OSError:
+        with contextlib.suppress(OSError):
+            os.remove(temp)
 
 
 class Workspace:
-    def __init__(self, path, rom_path=None):
+    def __init__(self, path, rom_path=None, keep_list=True):
+        """`keep_list` False: the list of files is used but never written."""
+        self.keep_list = keep_list
         self.path = os.path.abspath(path)
         self.original = os.path.join(self.path, '.ffta', 'original')
         try:
@@ -189,17 +238,27 @@ class Workspace:
             with open(done) as f:
                 found = f.read().strip()
         except FileNotFoundError:
+            self._forget()
             _extract(self.rom, self.original)
         else:
             if found == EXPORT:
                 return
+            self._forget()
             self._upgrade()
         with open(done, 'w') as f:
             f.write(EXPORT)
+        if self.keep_list:
+            self._compare()
+
+    def _forget(self):
+        """Drop the list before .ffta/original changes."""
+        with contextlib.suppress(OSError):
+            os.remove(self.at(LIST))
 
     def _upgrade(self):
         """Export again; a file the user has not edited becomes the new one,
         an edited one stays as it is and keeps its old original."""
+        written = []
         with tempfile.TemporaryDirectory() as temp:
             _extract(self.rom, temp)
             for rel in _files(temp):
@@ -216,6 +275,9 @@ class Workspace:
                 for target in targets:
                     os.makedirs(os.path.dirname(target), exist_ok=True)
                     shutil.copyfile(new, target)
+                if mine in targets:
+                    written.append(mine)
+        _backdate(written)
 
     def find(self, rel):
         """The file to read for `rel`: the workspace's own, else (deleted
@@ -227,20 +289,48 @@ class Workspace:
     def status(self):
         """{'modified' | 'added' | 'missing' | 'unknown' | 'readonly': [rel]}"""
         self.need_original()
-        was, now = _files(self.original), _files(self.path)
+        return self._compare()
+
+    def _compare(self):
+        """status(), of .ffta/original as it is.  The originals are read only
+        when there is no list of them."""
+        mark = _mark(self.path)
+        listed = _read_list(self.path, mark)
+        learned = listed is None
+        if learned:
+            listed = {rel: [stamp[0], _hash(os.path.join(self.original, rel))]
+                      for rel, stamp in _files(self.original).items()}
+        now = _files(self.path)
         now.pop('mod.json', None)
+        young = time.time_ns() - _SETTLED
         out = {k: [] for k in ('modified', 'added', 'missing', 'unknown',
                                'readonly')}
-        for rel in sorted(was.keys() | now.keys()):
+        for rel in sorted(listed.keys() | now.keys()):
             if rel not in now:
                 out['missing'].append(rel)
-            elif rel not in was:
+                continue
+            if rel not in listed:
                 out['added' if self._may_add(rel) else 'unknown'].append(rel)
-            elif not _unchanged(self.at(rel),
-                                os.path.join(self.original, rel),
-                                (now[rel], was[rel])):
-                out['readonly' if read_only(rel)
-                    else 'modified'].append(rel)
+                continue
+            size, digest, *seen = listed[rel]
+            stamp = now[rel]
+            if stamp and stamp[0] != size:
+                equal = False
+            elif stamp and seen[:2] == list(stamp):
+                equal = seen[2]
+            else:
+                path = self.at(rel)
+                known = _compared.get(path)
+                equal = known[2] if known and known[:2] == (stamp, digest) \
+                    else _hash(path) == digest
+                if stamp and stamp[1] < young:
+                    _compared[path] = stamp, digest, equal
+                    listed[rel] = [size, digest, *stamp, equal]
+                    learned = True
+            if not equal:
+                out['readonly' if read_only(rel) else 'modified'].append(rel)
+        if learned and self.keep_list:
+            _write_list(self.path, listed, mark)
         return out
 
     def _may_add(self, rel):
@@ -375,6 +465,21 @@ def _same(a, b):
         return x.read() == y.read()
 
 
+def _copy_hashed(source, out):
+    """Copy the files of `source` into `out`, reading each once: {name: [its
+    size, its SHA-1]}."""
+    listed = {}
+    for rel in sorted(_files(source)):
+        with open(os.path.join(source, rel), 'rb') as f:
+            data = f.read()
+        path = os.path.join(out, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'wb') as f:
+            f.write(data)
+        listed[rel] = [len(data), hashlib.sha1(data).hexdigest()]
+    return listed
+
+
 def create(rom_path, out):
     """Extract a workspace from the shipped ROM, or from a modded image of it,
     which then is what the workspace is compared with and built on."""
@@ -396,7 +501,9 @@ def create(rom_path, out):
         raise SystemExit('%s is not empty' % out)
     original = os.path.join(out, '.ffta', 'original')
     _extract(rom, original)
-    shutil.copytree(original, out, dirs_exist_ok=True)
+    listed = _copy_hashed(original, out)
+    _backdate([os.path.join(out, rel) for rel in listed])
+    made = _files(out)      # before anything else can edit them
     with open(os.path.join(out, '.ffta', 'rom.txt'), 'w',
               encoding='utf-8') as f:
         f.write(os.path.abspath(rom_path))
@@ -416,6 +523,9 @@ def create(rom_path, out):
             f.write(text)
     # seconds once now, so that playing a scene does not take them
     playdata.image(os.path.join(out, 'engine'))
+    for rel, row in listed.items():
+        row += [*made[rel], True]
+    _write_list(out, listed, _mark(out))
     print('%d files -> %s' % (len(_files(out)), out))
 
 
@@ -460,9 +570,14 @@ def restore(ws, rel):
         raise SystemExit('%s was not extracted from the ROM' % rel)
     if os.path.isdir(source):
         shutil.copytree(source, ws.at(rel), dirs_exist_ok=True)
+        written = [ws.at(rel + '/' + n) for n in sorted(_files(source))]
     else:
         os.makedirs(os.path.dirname(ws.at(rel)), exist_ok=True)
         shutil.copyfile(source, ws.at(rel))
+        written = [ws.at(rel)]
+    _backdate(written)
+    if ws.keep_list:
+        ws._compare()
     print('restored %s' % rel)
 
 
