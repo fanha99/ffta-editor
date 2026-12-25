@@ -34,6 +34,8 @@ ANCHORS = {
     'clan_levels': (0x080495C0, 0),
     'clan_gifts': (0x080469B0, 0),
     'grants': (0x08049154, 0),
+    'combos': (0x0812E19C, 0),
+    'thrown_items': (0x080D2FB4, 0),
 }
 
 
@@ -102,8 +104,13 @@ def check(rom, original, tables):
     ROM and `tables` {name: (address there, stride, count)}."""
     out = []
     for name, (base, stride, count) in tables.items():
+        # a table may start inside another's span (the special units are
+        # counted from two records before their first, inside the combos)
+        end = min([base + stride * count]
+                  + [other for other, _, _ in tables.values()
+                     if base < other < base + stride * count])
         sites = [(a, v - base) for a, v, _ in
-                 pointers_to(original, base, base + stride * count)[0]
+                 pointers_to(original, base, end)[0]
                  if v != newitems.BY_ID]
         moved = address(rom, name) - base
         for literal, offset in sites:

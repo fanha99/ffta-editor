@@ -6,7 +6,7 @@ to a spreadsheet and back.
     python -m ffta.gamedata.stats <rom> apply DIR OUT.gba
 
 `dump` writes DIR/jobs.tsv, abilities.tsv, items.tsv, missions.tsv,
-specials.tsv, recruits.tsv, story_recruits.tsv, named_recruits.tsv, clan_levels.tsv, clan_gifts.tsv and grants.tsv
+specials.tsv, recruits.tsv, story_recruits.tsv, named_recruits.tsv, clan_levels.tsv, clan_gifts.tsv, combos.tsv, thrown_items.tsv and grants.tsv
 (which jobs learn which learn-list entry from an item's `grant`), one row per
 record.  Edit any
 cell and `apply`.  Only the bits of fields that differ from the ROM are
@@ -146,6 +146,26 @@ CLAN_GIFT_FIELDS = ([u16('item', 1, newitems.FIRST + len(newitems.IDS) - 1), u8(
                        for i, n in enumerate(SKILLS)])
 
 
+# combos, indexed by the `ref` of a learn-list entry of type 5 (row 0: none)
+COMBO, COMBO_STRIDE, COMBOS = 0x0852736C, 4, 34
+# `power` 0..4 is 5, 8, 10, 12 or 15 percent: immediates of 081304E0, which
+# gives 0 for any other value
+COMBO_PERCENT = (5, 8, 10, 12, 15)
+# `range` is read by 0812E3B0, `accuracy` (a chance in percent) by 0812E130;
+# nothing reads `byte2_high`
+COMBO_FIELDS = [bits('power', 1, 0, 5, len(COMBO_PERCENT) - 1),
+                bits('range', 1, 5, 5), bits('byte2_high', 2, 2, 6),
+                u8('accuracy', 3, 0, 100)]
+
+# what Throw and Hurl throw: 080D2F78 takes row min(level / 5, 9) of the
+# thrower and one of the columns at random
+THROWN, THROWN_ROWS = newitems.THROWN, newitems.THROWN_ROWS
+THROWN_ITEMS = newitems.THROWN_ITEMS
+THROWN_FIELDS = [u16('item%d' % (k + 1), 2 * k,
+                     newitems.FIRST + len(newitems.IDS) - 1)
+                 for k in range(THROWN_ITEMS)]
+
+
 SPECIAL_FIELDS = [
     u8('name_id', 0x00, 0, 106), u8('job', 0x01, 0, JOB_COUNT - 1),
     u8('start_job', 0x02, 0, JOB_COUNT - 1),
@@ -180,6 +200,9 @@ TABLES = {
                     CLAN_LEVEL_FIELDS, None),
     'clan_gifts': (CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS, CLAN_GIFT_FIELDS,
                    None),
+    'combos': (COMBO, COMBO_STRIDE, COMBOS, COMBO_FIELDS, None),
+    'thrown_items': (THROWN, 2 * THROWN_ITEMS, THROWN_ROWS, THROWN_FIELDS,
+                     None),
     'grants': (GRANT, GRANT_STRIDE, GRANTS, GRANT_FIELDS, None),
 }
 
@@ -286,7 +309,8 @@ def _file_item(ident, added):
 
 # table -> fields that hold a reward code or item id
 REWARD_FIELDS = {'missions': ('reward_item1', 'reward_item2'),
-                 'clan_gifts': ('item',)}
+                 'clan_gifts': ('item',),
+                 'thrown_items': tuple(f[0] for f in THROWN_FIELDS)}
 
 
 def rows(rom, table):
@@ -366,6 +390,10 @@ def edit(builder, table, index, **values):
         # range-checked against what we believe the field may be
         if read_field(rec, known[name]) != value:
             write_field(rec, 0, known[name], value)
+            if table == 'thrown_items' and not (
+                    0 < value < ITEM_COUNT or newitems.FIRST <= value
+                    < newitems.FIRST + builder.new_items):
+                raise ValueError('%s: there is no item %d' % (name, value))
             if name in ('sprite', 'water_sprite') and value >= 248 \
                     and value >= len(sprite_sets(builder.buf,
                                                  bases(builder.buf))):

@@ -865,6 +865,13 @@ WORDS = {
         'sửa. Khi chọn thứ được học, tên, mô tả và AP được điền theo; sau đó '
         'bạn vẫn sửa được. Kỹ năng mới không có mô tả riêng mà dùng mô tả của '
         'kỹ năng gốc đã chép.'),
+    # combos and thrown items
+    'combos': ('Combos', 'Đòn phối hợp'),
+    'thrown_items': ('Thrown items', 'Vật phẩm ném'),
+    'combo_power': ('Power', 'Sức mạnh'),
+    'accuracy': ('Accuracy (%)', 'Độ chính xác (%)'),
+    'thrown_levels': ('Thrower level %d-%d', 'Người ném cấp %d-%d'),
+    **{'item%d' % n: ('Item %d' % n, 'Vật phẩm %d' % n) for n in range(1, 21)},
 }
 
 

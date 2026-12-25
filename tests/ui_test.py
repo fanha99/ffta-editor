@@ -7,6 +7,7 @@ PART is one of PARTS below (all of them if none is named); each makes its own
 workspace, so parts can run at the same time.  --keep opens the workspace of the
 last run instead of making one, so the check of "new workspace" is left out.
 """
+import csv
 import json
 import os
 import re
@@ -2516,9 +2517,33 @@ def export_files(qt, window, ws, errors):
         workspace.restore(ws, rel)
 
 
+def combo_pages(qt, window, ws, errors):
+    """Combos and thrown items: opened, named, edited, saved."""
+    window.load(ws.path)
+    for name, row, field, value in (('combos', 2, 'accuracy', '55'),
+                                    ('thrown_items', 1, 'item3', '5')):
+        window.show_table(name, row)
+        heading = window.name_of(name, row)
+        box = window.editors[field]
+        if field.startswith('item'):
+            box.setCurrentIndex(box.findData(int(value)))
+            box.activated.emit(box.currentIndex())
+        else:
+            window.commit(field, value)
+        with open(ws.at(data.FILES[name]), encoding='utf-8') as f:
+            saved = list(csv.DictReader(f, delimiter='\t'))[row][field]
+        ws.build()
+        t.check('%s: the page edits, saves and builds' % name,
+                not errors and saved == value and heading not in ('', '?')
+                and ws.status()['modified'] == [data.FILES[name]],
+                [errors, saved, heading, ws.status()])
+        window.undo.undo()
+    errors.clear()
+
+
 PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
-    'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
+    'records': (new_units, more_records, combo_pages, people_page, law_page, ai_page, world_page,
                 world_map, learn_page),
     'quests': (quests, scene_page, battle_lists, mouse_wheel),
     'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
