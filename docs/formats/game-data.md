@@ -808,7 +808,7 @@ set to law 1 turns the world-map Law list into that law on every row.
 
 `cards.price`, `trade`, `new_market`, `next_market`. **Compared with mGBA**
 (`tests/missions_test.py`): market bytes and generator, price, the hand and
-stock after a yes. The screen is `08052870`; it is not drawn.
+stock after a yes. The screen is `08052870` (graphics.md, "The card keeper").
 
 **Market**: four bytes at save 0x2E5E, categories 1..9 {up, down, next up,
 next down}. 3 and 5 are not rolled (`rand % 9 + 1` again). A new game

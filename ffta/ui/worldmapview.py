@@ -21,6 +21,9 @@ FPS = 59.73
 SCROLL_MAX = 192
 
 
+SIGN_FRAMES = 4
+
+
 class Screen(QLabel):
     """The 240 x 160 picture; tells the view where it was clicked."""
 
@@ -101,6 +104,9 @@ class WorldMapView(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(10)
         self.timer.timeout.connect(lambda: self.step())
+        self.sign = QTimer(self)
+        self.sign.setInterval(SIGN_FRAMES * 1000 // FPS)
+        self.sign.timeout.connect(self.turn_sign)
         self.reload()
 
     def fail(self, error):
@@ -162,7 +168,19 @@ class WorldMapView(QWidget):
                         self.state['party'])
         self.status.setText(text + ('   ' + more if more else ''))
 
+    def turn_sign(self):
+        """The TRADE sign of the card keeper moves on."""
+        menu = self.state.get('menu') or {}
+        if menu.get('screen') != 'trade':
+            self.sign.stop()
+            return
+        menu['tick'] += SIGN_FRAMES
+        self.show_state(self.state)
+
     def show_state(self, state):
+        if (state.get('menu') or {}).get('screen') == 'trade' \
+                and not self.sign.isActive():
+            self.sign.start()
         try:
             if (state.get('menu') or {}).get('kind') in ROOMS:
                 self.show_image(self.room.draw(state, self.members))

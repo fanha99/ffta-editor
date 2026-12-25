@@ -403,7 +403,7 @@ keeper row (flag `card_keeper_flag`) opens it.
 | messages of table 4 | 108 greeting, 109 again, 110 list, 111 no stock, 115 bye, 141 first visit (flag `0x5AD`; then straight to the list) |
 | menu words | ui 30..32 |
 | windows (x y w h) | menu 0 9 9, list 2 2 15 7 rows, info box 19 4 9 4 (`080537A8`) |
-| info labels | 2 pointers at `0x083937F8` (`world/cardlabels.tsv`): Rate = price `080CC218`, Rank `080CCA20` |
+| info labels | 4 pointers at `0x083937F8` (`world/cardlabels.tsv`): Rate = price `080CC218`, Rank `080CCA20`, then Cards and Rank of the trade's totals; a box's numbers end 8 x (width - 1) pixels in |
 | row icons | 393 law, 394 antilaw (card above 85) |
 
 The top menu wraps round; the list stops at its ends.
@@ -411,7 +411,25 @@ The top menu wraps round; the list stops at its ends.
 mGBA (`research/worldmap_cards_compare.py`): differing pixels are what moves in
 the room (the keeper and the cards, the hand, the orb).
 
-Not done: the trade (A on a card does nothing here) and the discard; Gossip's
+The trade (`08052870`):
+
+| What | Where |
+|---|---|
+| hand list (x y w h) | 2 6 15 14, 4 cards of 3 rows (icon and name, RANK below); title word 10 at column 11 in the frame row above (row 6); stops at its ends |
+| boxes | wanted card 2 1 15 5, price 18 3 11 2, totals 18 6 11 4 |
+| marked card | font colour numbers + 3 in the same palette |
+| RANK | tiles 47..50 of `banner_tiles_alt`, digit tiles 30..39 of the frame |
+| TRADE sign | tiles LZSS `0x083AF710` (768 bytes, loader `08053648`, OBJ `0x06015800`, palette 0); OAM frames `0x08422764` (11 offsets, 4 pieces each, the last two empty) from (70, 48); script `0x0841CE18`: 9 steps of 4 frames |
+| messages of table 4 | 112 no cards, 113 offer (2 pages), 114 done, 116 no |
+| offer | left and right change Yes/No; B goes back to the trade without a message |
+
+After B on the list or the yes, the stock list; after a no, the trade with its
+marks cleared.  `research/worldmap_cards_compare.py`: what differs is what
+moves (keeper, cards, hand, orb, list arrows, choice cursor; the sign at its
+best frame).  The next-page arrow of a two-page message, the intro's too, is
+drawn a few pixels from the game's place (open).
+
+Not done: the discard; Gossip's
 market news (states 180..183); SELECT help; L with up/down (a page of 7);
 a message closing by its `@t(60)` (a key is waited for); letters appearing one
 by one.
