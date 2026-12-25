@@ -1,11 +1,13 @@
 # Spell animations: what is left
 
-What plays (224 animations), with routines and facts:
+What plays (225 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
 ## Not drawn
 
+- A flash of a unit also colours the shadow piece in its frame record; the game
+  draws that piece with OBJ palette 0 (45 pixels at the feet in 337).
 - `Spell.scripts` stops at palette script operation 8 (every channel n
   sixteenths towards white); `ffta/scene/effectparts.py` (`_whitened`) has it.
 
@@ -46,7 +48,7 @@ What plays (224 animations), with routines and facts:
 
 ## Next
 
-About 130 animations with a named ability do not play. By what they need:
+About 129 animations with a named ability do not play. By what they need:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.

@@ -1,4 +1,4 @@
-"""Yellow Card (339, 0x0811A97C): a map
+"""Yellow Clip (337, 0x0811A7C0) and Yellow Card (339, 0x0811A97C): a map
 sprite that moves up or down to the target while a blend sequence runs."""
 from ffta.gfx.spells.numbers import Num
 from ffta.gfx.spells.skills import Skill
@@ -35,6 +35,27 @@ class Card(Skill):
     def close(self, picture, fade):
         yield from self.until(fade, picture)
         picture.close(self.t - 1)
+
+
+class YellowClip(Card):
+    ANIMATION = 337
+    LOADER = 0x083A6774, 2
+    MODEL, BLEND = 0x088F3334, 0x0894DE94
+    TILE = Num(0x0811A8D4, what='tile of the sprite', code='H', most=1023)
+    UNDER = Num(0x0811A860, what='pixels under the unit at the start')
+    FRAMES = Num(0x0811A86A, what='frames moving')
+    FLASH = Num(0x0811A8AE, what='flash effect')
+    SOUND = 0x083A678C
+
+    def span(self):
+        return self.UNDER, 0
+
+    def routine(self):
+        picture, fade = yield from self.rise()
+        self.flashed(self.t, self.FLASH)
+        self.song(self.SOUND, 2)
+        yield
+        yield from self.close(picture, fade)
 
 
 class YellowCard(Card):
