@@ -565,20 +565,40 @@ addressed from `0x085273D8`, inside it (its ids start at 2).
 | bits | column | read by |
 |---|---|---|
 | byte 0 | not exported, 0 in every row | |
-| byte 1 bits 0-4 | `power` 0..4: 5, 8, 10, 12, 15 (immediates in the code; other values give 0) | `081304E0`, summed over the participants by `080B330C` |
-| byte 1 bits 5-7, byte 2 bits 0-1 | `range` 0..31, Manhattan distance (shipped 1..6) | `0812E3B0` |
+| byte 1 bits 0-4 | `power` 0..4: 5, 8, 10, 12, 15 (immediates in the code; other values give 0) | `081304E0`, summed over the joined partners by `080B330C` (the leader's is not added) |
+| byte 1 bits 5-7, byte 2 bits 0-1 | `range` 0..31, Manhattan distance from a partner to the target (shipped 1..6); the leader's reach does not use it | `0812E3B0` |
 | byte 2 bits 2-7 | `byte2_high`: 0, 7, 8, 15; **no reader found** | |
-| byte 3 | `accuracy` 0..100: percent chance, 0 never | `0812E130` |
+| byte 3 | `accuracy` 0..100: a partner joins with accuracy+10 percent; the leader's hit does not use it | `0812E130` |
 
 The address is held at `0x0812E19C`, `0x0812E3E4` and `0x08130514`.
+
+- Damage (`08130454`): `value x (leader JP x 4 + 10) x (100 + partner powers) / 1000`,
+  within 999; with no partner it is `value`. Measured: value 12, leader JP 3, one
+  partner of power 0 / 2 / 4: 27 / 29 / 30.
+- Gather (`080A95EC`): `0812E1A8` with flags 8 first needs `0812E130` (options 4: adds
+  `rand % 15`) nonzero and the partner in range; then, when byte +0x0D of the second
+  argument is 1, `0812F1DC(accuracy + 10)` rolls (100 or more always).
+- Booted (`tests/combos_test.py --boot`): the above; alone, accuracy 0 and range 0 hit
+  like the shipped row. At accuracy 0 the partner did not join (one roll, not a proof
+  of never).
+- Unknown: the partner's JP stayed at 10 after the combo in these runs; what byte +0x0D
+  is.
 
 ## Thrown items (Throw, Hurl)
 
 `0x085295D4`, ten rows of 20 u16 item ids, `stats/thrown_items.tsv`. `080D2F78(level)`
 takes row `min(level/5, 9)` (levels 1-4, 5-9, ..., 45-50) and a random column. Caller
 `080C26EC` (abilities 148 and 211), with the thrower's level (unit +0x09). Its one literal
-is `0x080D2FB4`. Unverified: which side is the one that skips an item the party does not
-hold spare. Edited lists and ranges are not booted.
+is `0x080D2FB4`.
+
+- Only the computer's move search uses it (`080C286C` <- `080C47FC` <- `080C045C`). The
+  player's Throw lists the party's stock and throws the picked item. Booted: every row
+  set to 49 leaves the damage and the item used unchanged.
+- In that search a unit on the player's side (flags +0x28 bit 0x8000 clear) skips an item
+  the bag holds with quantity - equipped <= 0; an item with no bag record is not skipped;
+  the enemy side has no check.
+- Unverified in play: an enemy throwing the listed item (routine run only: `080D2F78`
+  returns the edited row).
 
 ## Special units (named characters)
 
