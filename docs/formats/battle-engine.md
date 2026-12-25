@@ -680,6 +680,7 @@ every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 
 
 | Animation | Frames | Cause |
 |---|---|---|
+| 35 | 57..71 (of 82) | probably the target's reaction, not drawn |
 | 95 | 38, 40 | the second pose one frame early |
 | 117 | 138 | the stand after the shake comes a few frames early; the script task's end is not read |
 | 181 | 0, 1 | the pose before the effect is not the player's |
