@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (212 animations), with routines and facts:
+What plays (214 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -13,14 +13,13 @@ What plays (212 animations), with routines and facts:
   24..32, `skills.py`, Subdue's and 231..233; no damage number; palette scripts
   do not colour them; Toad's sprite change; unit movement; 109's `0x080DF9E4`;
   for some units a palette script at `0x0894BDF8`.
-- Unexplained: a standing target walks again before the hit (107, 128, 231);
-  95's second pose is a frame early.
+- Unexplained: 117 stands early after its shake; sprite set 36's bow pose shows a frame
+  sooner than ours; 95's second pose is a frame early.
 - 113..115: the pose starts a frame after the sprite (`late.swords`),
   unexplained. Pose 0x54 itself not compared.
-- 220..222: once the attacker's pose has run out the game's unit starts its
-  idle animation at a phase of its own; the player holds the last record
-  (units differ on frames 284..289, 222 also on 290..299 and 308..321).
-  Sounds were not compared.
+- Stands of a unit that is not the target's own (attacker apart from the
+  target) are not compared with mGBA.
+- 220..222: sounds were not compared.
 - One target, first cast. Morphs, breaths and poses are for facing 1.
 - `skills.py` draws 106, 117, 128 and 329 with sprite set 11 (31 has no events
   for their poses).
@@ -59,11 +58,13 @@ About 140 animations with a named ability do not play. By what they need:
 - Both units' places: Steal 168, 263 (task `0x080FEBDC`), 154..158, 208..214
   (`0x080FDB98`, `0x081023E8`), Drain. 88 and 123 are mostly the target's sprite.
 - Jump, Life Render (121, 317): child `0x080F9B14` moves the attacker's sprite.
-- Aim legs, arm, armor and others: engine sprite objects (`0x0800B2A4`).
+- Aim armor and others: engine sprite objects (`0x0800B2A4`).
+- Skipped, a large unported child: 229 (`0x081051A0`) only starts the summons
+  `0x080F082C`.
 - 290 (`0x0810B978`): clear from its C, but the capture hangs after the casting
   effect with the pose patched to 0x34 or 0x54.
 - No C: the Saint Cross group, sword skills.
-- Not read: 84, 155, 170/171, 229, 262, 264, 267, 324, 335, and groups with
+- Not read: 84, 155, 262, 264, 267, 324, 335, and groups with
   their own child tasks.
 
 Numbers are `numbers.Num` (in the ROM) or `numbers.Own` (the player's only), no

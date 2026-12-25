@@ -243,6 +243,7 @@ what)`, read by the players, ignored by a build.
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `aim.py` | 220..222 Aim: Armor, Weapon, Wallet | `0x08103E14` |
+| `aimlimb.py` | 170, 171 Aim: Legs, Arm | `0x080FF5C8`, `0x080FF2C4` |
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
 | `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
@@ -513,6 +514,8 @@ all 13 equal to mGBA in every frame):
   delay}), acts on its event, then starts a task on each target every 30 or 40
   frames (particle objects, reaction `0x080DCFE4`, a song). Nurse's three
   flowers start 16, 28 and 40 frames in (u8 at `0x08149D10`).
+- 170, 171 on oneself: the target stands from the child's start and the pose's
+  release from event 0 lets it walk (equal on all 287 frames).
 - `0x080DE1F0` (the pose is over) also answers yes for an animation held at an
   event. Inferred from mGBA (95 and 110): an animation that runs out is over as
   its last step begins.
@@ -605,8 +608,8 @@ flags.
 
 `fire_capture.py ID --attacker SET ITEM` captures with sprite set `SET` holding
 `ITEM`. Effect 231 as sets 31 (bow), 2 (sword) and 36 (bow) matched on every
-effect frame (89, 79, 88 frames). Units differ for set 36 once its pose has run
-out: the game's unit stands again, ours holds the pose.
+effect frame (89, 79, 88 frames). For set 36 the units differ on 7
+frames before 44 (table below).
 
 Read in code:
 
@@ -629,20 +632,33 @@ Read in code:
 
 Measured in mGBA (`numbers.Own` or in the code's comment):
 
-- The reaction shows 2 frames after `delay`; a child's start stands its target
-  (the end of a pose on oneself).
+- The reaction shows 2 frames after `delay`; a stand shows 2 frames after the
+  child that makes it starts, and a pose sees it 1 frame before it shows.
+- Standing a unit (`0x080DE278`, own facing `0x080DE268`, `0x080DE328`): action
+  1 (walk, records of 16, 8, 16, 8 frames) paused (`0x0809A570`) and stepped one
+  record (`0x0809A530`), so the second record is held. Who does it: every child
+  at its start, on its target (`0x080DD748` = `0x080DD760` with action -2, 178
+  callers); the reaction task `0x080DC55C` when its action is over
+  (`0x080DC6AE`).
+- The pose entry task `0x080DDA94` waits with `0x08097478(obj, event)`, true at
+  the event or when every sprite is already paused, counts the entry's delay and
+  releases the pause whatever the unit shows. A unit stood before its pose
+  reached the event is held for the delay from the stand, then walks on.
 - The shadow is its own object, tile `0x0869AAB4` mirrored, at (-8, -4), and
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 106, 110, 141, 143, 327, 329. Differ:
+every frame: 24, 85, 99, 100, 106, 110, 113..115, 141, 143, 170, 171, 220, 222,
+231, 327, 329. Differ:
 
 | Animation | Frames | Cause |
 |---|---|---|
 | 95 | 38, 40 | the second pose one frame early |
-| 107, 128, 231 | some before the hit | the standing target walks again; not read |
-| 117 | 138 | the same |
+| 107 | 16 from 126 | our hit reaction starts 1 frame early |
+| 128 | 31 from 118 | our hit reaction starts 9 frames early |
+| 117 | 138 | the stand after the shake comes a few frames early; the script task's end is not read |
 | 181 | 0, 1 | the pose before the effect is not the player's |
+| 231, set 36 | 7 before 44 (of 103) | the bow pose shows 1 frame sooner than ours; not explained |
 
 Not drawn: the caster's sparkle and sounds, the darkening, the damage number.
 The reaction is wired for 24..32, 85..181 of `skills.py` and `subdue.py`, and

@@ -165,6 +165,17 @@ def standing(rom):
             not any(f.units for f in alone)
             and effects(alone) == effects(mine[:len(alone)]))
     played = players.effect(rom, 231)
+    on = units.add(played, played.frames())
+    drawn = units.Units(played)
+    number = units.ATTACKER[0]()
+    still = drawn.picture(drawn.standing(number, 0),
+                          drawn.body_palette(number), played.x, played.y)
+    stood = min(h[2] for h in played.hits.values()) + units.Units.BEGIN()
+    t.check('the unit a child stands leaves its pose on that frame',
+            still not in on[stood - 1].units and still in on[stood].units,
+            stood)
+
+    played = players.effect(rom, 231)
     record = played.anim_steps(31, 0x6D)[0][3] - B
     moved = bytearray(rom)
     moved[record + 0x0C] ^= 4
@@ -400,6 +411,7 @@ def playing(rom):
     lengths.update(dict.fromkeys((14, 334, 338), 159))
     lengths[15] = 145
     lengths[69] = 298
+    lengths.update({170: 259, 171: 259})
     lengths.update({37: 29, 97: 29})
     lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 124,
                     327: 124, 107: 125, 110: 104, 117: 125, 128: 110,

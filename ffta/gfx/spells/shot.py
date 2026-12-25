@@ -42,6 +42,7 @@ class Shot:
             f.flash = (0, 0, 0)
             f.sounds = [SWING()] if t == ready + 1 else []
             before.append(f)
+        self.hits = {}
         rest = super().frames()
         self.hits = {lead + at: (script, delay, lead + began)
                      for at, (script, delay, began) in self.hits.items()}
