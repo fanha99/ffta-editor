@@ -24,9 +24,9 @@ SCRIPT = '<hBBhh'
 STYLES, COLOURS = 0x08395574, 0x0839554C
 SHADOW = 0x0869AAB4
 STAND, STRUCK = 0, 8
+WALK = 4
 ATTACK = 4
 HIT = -2
-LAST = 1 << 20
 BESIDE = {0: (16, -8), 1: (16, 8)}
 
 
@@ -38,6 +38,7 @@ class Units:
                   most=15)
     LAG = Own('lag.pose', 0, 'frames a pose shows after its count')
     BEGIN = Own('lag.reaction', 2, 'frames from a child to its reaction')
+    PAUSE = Own('lag.pause', 1, 'frames a stand shows after its pose saw it')
     GLOW = Own('lag.flash', 2, 'frames to the attacker\'s flash')
     FADE = Num(0x080DD02C, what='frames a flash takes, and takes back')
     HOLD = Num(0x080DD032, what='frames a flash stays')
@@ -81,10 +82,16 @@ class Units:
                                     _at(self.rom, '<B', at + 0x0D)[0])
 
     def has(self, number, animation):
-        """Whether the set has a body record for the animation."""
+        """Whether the set has a body record for the animation; sets that share
+        a table all have it."""
         sets = sprites.sprite_sets(self.rom, self.bases)
         record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
-        if not 0 < number < len(sets) or record >= len(sets[number]['actions']):
+        if not 0 < number < len(sets):
+            return False
+        actions = sets[number]['actions'] or next(
+            (s['actions'] for s in sets
+             if s['addr'] == sets[number]['addr'] and s['actions']), [])
+        if record >= len(actions):
             return False
         index = self.bases['index'] - 0x08000000
         actions, = struct.unpack_from('<I', self.rom, index + 4 * number)
@@ -118,6 +125,26 @@ class Units:
             if shown:
                 out.append(shown)
         return out
+
+    def standing(self, number, run):
+        """The records of a unit the game has stood (0x080DE278): its walk,
+        paused on the second record, `run` frames after a pose released it."""
+        animation = WALK + self.facing
+        first = next(d for d, command, _, _
+                     in self.spell.anim_steps(number, animation)
+                     if command != sprites.EVENT)
+        return self.records(number, animation, {}, first + run, True)
+
+    def held(self, number, animation, holds, start):
+        """(frame, delay) of each hold at an event of a pose begun on
+        `start`."""
+        t = start
+        for duration, command, value, _ in self.spell.anim_steps(number,
+                                                                 animation):
+            if command == sprites.EVENT and holds.get(value):
+                yield t, holds[value]
+                t += holds[value]
+            t += duration
 
     def picture(self, records, palette, x, y):
         """{(x, y): colour} of the screen."""
@@ -217,14 +244,38 @@ def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
         hits.append((None if flash == -1 else first + flash, effect,
                      None if start == -1 else first + start, action))
     hits.sort(key=lambda h: h[2] or h[0] or 0)
-    stands = min((h[2] for h in spell.hits.values()), default=None) \
-        if at == target else None
-    stands = stands if stands is None else stands + units.begin
-    stand = units.records(caster, STRUCK + units.facing, {}, LAST) \
-        if units.has(caster, STRUCK + units.facing) else None
+    stands = [h[2] + units.begin for h in spell.hits.values()]
     hurts = units.has(other, STRUCK + units.facing)
     hurt = sum(s[0] for s in spell.anim_steps(
         other, STRUCK + units.facing)) if hurts else 0
+    acted = {HIT: hurt if hurts else None,
+             **{a: units.shakes[a][2] - 1 for a in units.shakes}}
+    ends = [start + acted[action] for _, _, start, action in hits
+            if start is not None and acted.get(action)]
+    poses, windows = {}, []
+    for since, (start, unit, animation, holds, armed) in spell.acts.items():
+        pose = animation & ~3
+        if attacker is not None:
+            unit = caster
+            if kind is not None and pose == ATTACKER[1]() & ~3:
+                pose = ATTACK_POSE.get(kind, UNARMED)
+        if attacker is None or units.has(unit, pose + units.facing):
+            start += units.lag
+            poses[since] = start, unit, pose + units.facing, holds, armed
+            for event, delay in units.held(unit, pose + units.facing, holds,
+                                           start):
+                paused = min([event] + [s - units.PAUSE() for s in stands if s > start])
+                windows.append((paused, paused + delay))
+
+    def stood(number, t, releases):
+        """A unit's records if it has been stood by frame `t`, else None."""
+        last = max([s for s in stands + ends if s <= t], default=None)
+        if last is None:
+            return None
+        freed = min([r for h, r in releases if h <= last <= r <= t],
+                    default=t)
+        return units.standing(number, t - freed)
+
     end = max([len(frames)] + [
         max((flash or 0) + 2 * units.fade + units.hold,
             (start or 0) + hurt) for flash, _, start, _ in hits])
@@ -238,24 +289,23 @@ def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
         rest = idle if other == caster \
             else units.records(other, STAND + units.facing, {}, t, True)
         number, records, over = caster, idle, []
-        acts = [since for since in spell.acts if since <= t]
-        if acts:
-            start, unit, animation, holds, armed = spell.acts[max(acts)]
-            k = t - start - units.lag
-            pose = animation & ~3
-            if attacker is not None:
-                unit = caster
-                if kind is not None and pose == ATTACKER[1]() & ~3:
-                    pose = ATTACK_POSE.get(kind, UNARMED)
-            if k >= 0 and (attacker is None
-                           or units.has(unit, pose + units.facing)):
+        since = max([s for s in spell.acts if s <= t], default=None)
+        if since in poses:
+            start, unit, animation, holds, armed = poses[since]
+            if t >= start:
                 number = unit
-                records = units.records(unit, pose + units.facing, holds, k)
+                records = units.records(unit, animation, holds, t - start)
                 if armed and weapon:
                     over = units.records(weapon[0], ATTACK + units.facing,
-                                         holds, k)
-        if stands is not None and stand and t >= stands:
-            number, records, over = caster, stand, []
+                                         holds, t - start)
+        if at == target:
+            last = max([s for s in stands + ends if s <= t], default=None)
+            if last is not None and (since is None or since <= last):
+                still = stood(caster, t, windows)
+                if still:
+                    number, records, over = caster, still, []
+        else:
+            rest = stood(other, t, []) or rest
         own = plain = units.body_palette(number)
         for flash, effect in spell.flashes.items():
             own = units.flash(own, effect, t - flash - units.glow)
@@ -270,7 +320,8 @@ def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
         body, shown, palette, struck = rest, other, None, False
         for flash, effect, start, action in hits:
             if start is not None and t >= start:
-                if action == HIT and hurts:
+                if action == HIT and hurts and t < start + hurt \
+                        and not any(start < s <= t for s in stands):
                     body = units.records(other, STRUCK + units.facing, {},
                                          t - start)
                     shown, struck = other, True

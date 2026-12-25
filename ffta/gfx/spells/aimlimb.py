@@ -7,7 +7,6 @@ skills.py's are; the camera is not drawn.  The units are units.py's.
 """
 from ffta.gfx.spell import ATTACKER, _at, _ramp
 from ffta.gfx.spells.numbers import Num, Own
-from ffta.gfx.spells import units
 from ffta.gfx.spells.skills import Map, NEVER, Skill
 
 SEQUENCE = 0x0839E2BC
@@ -50,9 +49,6 @@ class AimLimb(Skill):
         self.struck(start, start, (ATTACKER[0](), ATTACKER[1]()), holds, True)
         events, length = self.pose(holds)
         event = _at(self.rom, '<4B', POSE)[1]
-        stand = (ATTACKER[0](), units.STAND)
-        self.stands(start + events[min(events)], stand,
-                    start + length)
         yield
         while self.t < start + events[event]:
             yield
@@ -65,11 +61,6 @@ class AimLimb(Skill):
         yield from self.until(child)
         while self.t < start + length - 1:
             yield
-
-    def stands(self, back, unit, end):
-        cycle = self.pose({}, (unit[0], unit[1] + units.Units.FACING()))[1]
-        for start in range(back - back % cycle, end + cycle, cycle):
-            self.struck(max(start, back), start - units.Units.LAG(), unit, {})
 
     def holds_one(self, entry):
         kind, event, _, delay = _at(self.rom, '<4B', entry)

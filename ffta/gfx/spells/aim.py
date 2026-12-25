@@ -8,6 +8,7 @@ from ffta.core.arcfmt import A7Archive
 from ffta.gfx import icons
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own
+from ffta.gfx.spells import units
 
 FIRST = 220
 SEQUENCE = 0x0839F31C, 7
@@ -126,7 +127,6 @@ class Aim(Spell):
         caster = ATTACKER[0]()
         self.struck(hidden + self.SETUP, hidden + self.SETUP,
                     (caster, ATTACKER[1]()), self.holds(POSES), True)
-        self.struck(shown + 1, shown + 1 - self.pose({})[1],
-                    (caster, ATTACKER[1]()), {})
-        self.reacted(end, REACTIONS + 20 * self.kind, 0)
+        self.reacted(end, REACTIONS + 20 * self.kind, 0,
+                     shown + 1 - units.Units.BEGIN())
         return out
