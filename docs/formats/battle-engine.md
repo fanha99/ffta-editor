@@ -551,6 +551,13 @@ Open: motion (code), new animations, more tiles per block, the other routines.
 without it they are the effect alone. It adds frames where a reaction lasts
 past the effect.
 
+The editor's preview gives it the set and a weapon of the first job that can use
+the ability, the attacker one tile (16, 8) down-right of the target unless the
+ability's range (+0x06) is 0. Facing 0..3 looks down-left, up-left, up-right,
+down-right; only 0 and 1 are drawn (no mirroring). The effect's timing stays
+that of the captured attacker, and all of the effect is drawn at the target,
+also what a routine draws round the caster (not checked against mGBA).
+
 Read in code:
 
 - Reaction `0x080DCFE4(unit, script, kind, delay, flags, parent, amount)`: a

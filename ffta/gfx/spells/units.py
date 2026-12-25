@@ -4,11 +4,16 @@ target's reaction (0x080DCFE4).
 A player notes the poses it starts and its reactions (Spell.struck,
 Spell.reacted); add() puts the units' pictures into its frames, in
 `Frame.units`.  Without that call the frames are the effect alone.
+By default both units are the captured battle's attacker with Own('unit.weapon');
+add() can be given the attacker's sprite set and weapon.
 
 A unit is an engine sprite: the frame records of its set, the shake of a hit
 being their offsets; a weapon is a second sprite drawn over it, and the
 shadow one of its own that stays put.  Not drawn: the damage number.
 """
+import struct
+
+from ffta.battle.poses import ATTACK_POSE, ITEM_TYPE, UNARMED
 from ffta.gfx import sheets, sprites
 from ffta.gfx.spell import (ATTACKER, Frame, _at, _channels, _colour,
                             _grey, _ramp)
@@ -22,6 +27,7 @@ STAND, STRUCK = 0, 8
 ATTACK = 4
 HIT = -2
 LAST = 1 << 20
+BESIDE = {0: (16, -8), 1: (16, 8)}
 
 
 class Units:
@@ -73,6 +79,17 @@ class Units:
             return None
         return number, self.palette(self.bases['palettes'],
                                     _at(self.rom, '<B', at + 0x0D)[0])
+
+    def has(self, number, animation):
+        """Whether the set has a body record for the animation."""
+        sets = sprites.sprite_sets(self.rom, self.bases)
+        record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
+        if not 0 < number < len(sets) or record >= len(sets[number]['actions']):
+            return False
+        index = self.bases['index'] - 0x08000000
+        actions, = struct.unpack_from('<I', self.rom, index + 4 * number)
+        anim, = _at(self.rom, '<I', actions + 12 * record)
+        return 0x08000000 <= anim < 0x08000000 + len(self.rom)
 
     def records(self, number, animation, holds, k, loop=False):
         """The frame records on screen k frames into an animation: the
@@ -164,14 +181,32 @@ class Units:
         return off, min(off, 0)
 
 
-def add(spell, frames, at=None):
-    """Put the units into a player's frames: the target at (spell.x, spell.y),
-    the attacker at `at`, by default the same unit, as in a skill on oneself.
-    Returns the frames."""
+def beside(x, y):
+    """Where the attacker of a target at (x, y) stands: one tile from it, so
+    that the facing of the units drawn looks at it."""
+    dx, dy = BESIDE[Units.FACING()]
+    return x + dx, y + dy
+
+
+def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
+    """Put the units into a player's frames: the target at `to`, by default
+    (spell.x, spell.y), the attacker at `at`, by default the same unit, as in
+    a skill on oneself.  `attacker` is its sprite set and `weapon` its weapon
+    item, 0 for none; its weapon pose is then that of the weapon's type, and
+    it stands where its set lacks a pose.  Returns the frames."""
     units = Units(spell)
-    target = spell.x, spell.y
+    target = to or (spell.x, spell.y)
     at = at or target
-    caster = ATTACKER[0]()
+    default = ATTACKER[0]()
+    caster = default
+    if attacker is not None and units.has(attacker, STAND + units.facing):
+        caster = attacker
+    other = default if at != target else caster
+    kind = None
+    if weapon is not None:
+        units.weapon = weapon
+        kind = _at(spell.rom, '<B', sprites.ITEMS + weapon * sprites.ITEM_REC
+                   + ITEM_TYPE)[0] if weapon else 0
     weapon = units.item()
     hits = []
     for child, (script, delay, _) in spell.hits.items():
@@ -183,8 +218,11 @@ def add(spell, frames, at=None):
     stands = min((h[2] for h in spell.hits.values()), default=None) \
         if at == target else None
     stands = stands if stands is None else stands + units.begin
-    stand = units.records(caster, STRUCK + units.facing, {}, LAST)
-    hurt = sum(s[0] for s in spell.anim_steps(caster, STRUCK + units.facing))
+    stand = units.records(caster, STRUCK + units.facing, {}, LAST) \
+        if units.has(caster, STRUCK + units.facing) else None
+    hurts = units.has(other, STRUCK + units.facing)
+    hurt = sum(s[0] for s in spell.anim_steps(
+        other, STRUCK + units.facing)) if hurts else 0
     end = max([len(frames)] + [
         max((flash or 0) + 2 * units.fade + units.hold,
             (start or 0) + hurt) for flash, _, start, _ in hits])
@@ -195,19 +233,26 @@ def add(spell, frames, at=None):
         frames.append(more)
     for t, frame in enumerate(frames):
         idle = units.records(caster, STAND + units.facing, {}, t, True)
+        rest = idle if other == caster \
+            else units.records(other, STAND + units.facing, {}, t, True)
         number, records, over = caster, idle, []
         acts = [since for since in spell.acts if since <= t]
         if acts:
             start, unit, animation, holds, armed = spell.acts[max(acts)]
             k = t - start - units.lag
-            if k >= 0:
+            pose = animation & ~3
+            if attacker is not None:
+                unit = caster
+                if kind is not None and pose == ATTACKER[1]() & ~3:
+                    pose = ATTACK_POSE.get(kind, UNARMED)
+            if k >= 0 and (attacker is None
+                           or units.has(unit, pose + units.facing)):
                 number = unit
-                records = units.records(
-                    unit, (animation & ~3) + units.facing, holds, k)
+                records = units.records(unit, pose + units.facing, holds, k)
                 if armed and weapon:
                     over = units.records(weapon[0], ATTACK + units.facing,
                                          holds, k)
-        if stands is not None and t >= stands:
+        if stands is not None and stand and t >= stands:
             number, records, over = caster, stand, []
         own = plain = units.body_palette(number)
         for flash, effect in spell.flashes.items():
@@ -217,16 +262,16 @@ def add(spell, frames, at=None):
             side = _at(spell.rom, '<b', over[-1] + 0x0B)[0]
             (behind if side < 0 else front).append(
                 units.picture(over, weapon[1], *at))
-        attacker = [units.shadow(plain, *at)] + behind \
+        striker = [units.shadow(plain, *at)] + behind \
             + [units.picture(records, own, *at)] + front
         x, y = target
-        body, shown, palette, struck = idle, caster, None, False
+        body, shown, palette, struck = rest, other, None, False
         for flash, effect, start, action in hits:
             if start is not None and t >= start:
-                if action == HIT:
-                    body = units.records(caster, STRUCK + units.facing, {},
+                if action == HIT and hurts:
+                    body = units.records(other, STRUCK + units.facing, {},
                                          t - start)
-                    shown, struck = caster, True
+                    shown, struck = other, True
                 dx, dy = units.shake(action, t - start)
                 x, y = x + dx, y + dy
         if at == target and not struck:
@@ -242,7 +287,7 @@ def add(spell, frames, at=None):
         if at == target:
             frame.units = reacting
         else:
-            pair = [(at[1], attacker), (target[1], reacting)]
+            pair = [(at[1], striker), (target[1], reacting)]
             frame.units = [p for _, found in sorted(pair, key=lambda one:
                                                     one[0]) for p in found]
         if any(frame.tint):

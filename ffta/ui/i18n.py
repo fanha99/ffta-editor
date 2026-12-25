@@ -230,6 +230,7 @@ WORDS = {
                   'dùng chung nó.'),
     'spell_play': ('Play the effect', 'Xem hiệu ứng'),
     'spell_sound': ('Sound', 'Âm thanh'),
+    'spell_units': ('Show the units', 'Hiện nhân vật'),
 
     'portraits': ('Portraits', 'Chân dung'),
     'text': ('Text', 'Lời thoại'),
