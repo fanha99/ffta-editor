@@ -11,10 +11,12 @@ Formats: docs/formats/graphics.md ("Item icons").
 import os
 import sys
 
+import numpy as np
 
 from ffta.core.arcfmt import A7Archive
 from ffta.battle.laws import strings
-from ffta.gfx.screens_gba import palette, tile, write_indexed
+from ffta.gfx.screens_gba import palette, write_indexed
+from ffta.pic import draw, gba
 
 B = 0x08000000
 ICONS, NIBBLES = 0x083C83FC, 0x083C7FE8
@@ -34,19 +36,11 @@ def nibble(rom, table, i):
 
 def icon_rows(data, bank):
     """16 rows of 16 palette indices, offset into the given bank."""
-    t = [tile(data, n, 4) for n in range(4)]
-    rows = [t[0][y] + t[1][y] for y in range(8)]
-    rows += [t[2][y] + t[3][y] for y in range(8)]
-    return [[16 * bank + p if p else 0 for p in row] for row in rows]
+    return draw.sheet(gba.tiles(data, 4), 2, bank).tolist()
 
 
 def sheet(icons, cols=16):
-    out = []
-    for start in range(0, len(icons), cols):
-        line = icons[start:start + cols]
-        line += [[[0] * 16] * 16] * (cols - len(line))
-        out += [sum((icon[y] for icon in line), []) for y in range(16)]
-    return out
+    return draw.sheet(np.array(icons, np.uint8), cols).tolist()
 
 
 def load(rom, archive, nibbles, first=0):

@@ -5,6 +5,7 @@ import csv
 import os
 import struct
 
+import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPainter, QPixmap
 from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
@@ -13,7 +14,10 @@ from PySide6.QtWidgets import (QApplication, QGridLayout, QHBoxLayout, QLabel,
 from ffta.core.arcfmt import A7Archive
 from ffta.gfx import portraits, sheets, sprites, spritewrite
 from ffta.gfx.screens_gba import read_indexed
+from ffta.pic import draw, gba
 from ffta.pic.bgr import rgb, same
+from ffta.pic.model import Frame
+from ffta.ui import qpic
 from ffta.ui.art import zoomed
 from ffta.ui.data import engine, reference
 from ffta.ui.spritesheet import Sheets
@@ -21,6 +25,22 @@ from ffta.ui.spritesheet import Sheets
 MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
 SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
 FACES = 103                 # portraits the workspace has
+
+
+def _frame(rom, bases, record):
+    """(tiles, pieces) of the sprite frame whose record is at `record`, placed
+    from the unit's position as facing 0 and 1 show it, in colour numbers of
+    one palette."""
+    at = record - sprites.BASE
+    tiles, oam = struct.unpack_from('<2I', rom, at)
+    dx, dy = struct.unpack_from('<2h', rom, at + 0x0C)
+    pieces = draw.placed(Frame(
+        gba.piece_list(rom, bases['oam'] + oam - sprites.BASE), 0, dx, dy,
+        rom[at + 0x11] != 0, rom[at + 0x12] != 0))
+    end = max((p.tile + p.w * p.h // 64 for p in pieces), default=0)
+    start = bases['tiles'] + tiles - sprites.BASE
+    return (gba.tiles(rom[start:start + 32 * end], 4),
+            [p._replace(row=0, bpp=4) for p in pieces])
 
 
 def _int(row, name):
@@ -33,14 +53,8 @@ def _int(row, name):
 
 def image(rows, colours):
     """A QImage of colour numbers; 0, or one past the colours, is clear."""
-    out = QImage(len(rows[0]), len(rows), QImage.Format_ARGB32)
-    out.fill(0)
-    for y, row in enumerate(rows):
-        for x, v in enumerate(row):
-            if 0 < v < len(colours):
-                r, g, b = colours[v][:3]
-                out.setPixel(x, y, 0xFF000000 | r << 16 | g << 8 | b)
-    return out
+    return qpic.image(np.array(rows, np.uint8), qpic.opaque(colours)) \
+        .convertToFormat(QImage.Format_ARGB32)
 
 
 class Standing(QImage):
@@ -174,18 +188,20 @@ class Looks:
         rows = sheets.actions(rom, bases, number)
         drawn = {}
 
-        def pixels(record):
+        def parts(record):
+            """(tiles, pieces) of a frame; None if nothing of it shows."""
             if record not in drawn:
-                drawn[record] = sheets.picture(rom, bases, record) \
-                    if record else {}
+                found = record and _frame(rom, bases, record)
+                drawn[record] = found \
+                    if found and draw.compose(*found).numbers.any() else None
             return drawn[record]
 
         pose = next((frames for a, frames in rows if a == action), [])
-        if not any(pixels(record) for _, record in pose):
+        if not any(parts(record) for _, record in pose):
             # a set without that action stands still as its first picture
             pose = next(([f] for _, frames in rows for f in frames
-                         if pixels(f[1])), [])
-        boxes = [pixels(record) and self._box(rom, bases, record)
+                         if parts(f[1])), [])
+        boxes = [parts(record) and self._box(rom, bases, record)
                  for _, record in pose]
         box = next((b for b in boxes if b), None)
         out = []
@@ -193,9 +209,9 @@ class Looks:
             box = own_box or box    # a blank frame takes a neighbour's size
             if box:
                 left, top, right, bottom = box
-                rows = [bytearray(right - left) for _ in range(bottom - top)]
-                for (x, y), v in pixels(record).items():
-                    rows[y - top][x - left] = v
+                size = left, top, right - left, bottom - top
+                tiles, pieces = parts(record) or (gba.tiles(b'', 4), [])
+                rows = draw.compose(tiles, pieces, size).numbers
                 out.append((rows, left, top, duration))
         return out
 

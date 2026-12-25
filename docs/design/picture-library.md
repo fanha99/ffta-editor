@@ -59,11 +59,11 @@ reaching into the next cell takes nothing drawn there.
 
 | kind | tiles | pieces | own part that stays |
 |---|---|---|---|
-| portrait | LZSS, 8bpp | OAM list | palette starts at 0x60; 3 COLOR MODEs |
+| portrait | LZSS, 8bpp | OAM list | palette starts at 0x60; 3 COLOR MODEs; `portraits.py` draws with `compose`, writes back by the dots of `clipped` |
 | unit sprite | raw, 4bpp | OAM list a frame, up to 3 layers | action table, palette row of the user |
 | screen banks | several blocks in one VRAM | OAM list, bare list or tilemap | `banks_*.json` |
 | tile sheets (`panel_b`) | one block | the sheet's own layout | replaced by banks as they are found |
-| item, UI icons | A7, 4bpp | one 16x16 piece | palette row table |
+| item, UI icons | A7, 4bpp | one 16x16 piece | palette row table; `icons.py` draws with `sheet` |
 | field map | LZSS, 4bpp, animated tiles | tilemap, two layers; entry 0 is blank | clipping, animation copies (`field/render_maps.py`); drawn by `text_map`, moving cells by `text_cells` |
 | world map | several | OAM lists, tilemaps | screen composition, blend |
 | font, dialogue box | raw, A7 | made by code | layout |

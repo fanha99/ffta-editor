@@ -22,12 +22,16 @@ import json
 import os
 import sys
 
+import numpy as np
+
 from ffta.core.arcfmt import BASE, A7Archive, OffsetArchive
 from ffta.core.ffta_lzss import decompress
 from ffta.core.png import write_png
 from ffta.gfx import ownpal
 from ffta.gfx.screens_gba import read_indexed, write_indexed
+from ffta.pic import draw, gba
 from ffta.pic.bgr import same
+from ffta.pic.model import Piece
 
 PORTRAITS = 0x083E105C
 FRAMES = 0x08417F88
@@ -88,43 +92,6 @@ def portrait_tiles(rom, arc, i):
     """One entry: (tile bytes, tile count, packed length). 8bpp, 64 B a tile."""
     data, packed = decompress(rom, arc.entry_offset(i))
     return data, len(data) // 64, packed
-
-
-def render(tiles, sprites, palette, bg=(248, 248, 248)):
-    """(w, h, rows) - the sprites drawn where the frame puts them.
-
-    The canvas is cropped to the sprites' own bounding box, so the origin is
-    the top left of the drawing rather than the anchor the game places it by.
-    """
-    x0 = min(s['x'] for s in sprites)
-    y0 = min(s['y'] for s in sprites)
-    w = max(s['x'] + s['w'] for s in sprites) - x0
-    h = max(s['y'] + s['h'] for s in sprites) - y0
-    canvas = [[0] * (w * 3) for _ in range(h)]
-    for row in canvas:
-        for x in range(w):
-            row[x * 3:x * 3 + 3] = bg
-    for s in sprites:
-        tw = s['w'] // 8
-        stride = 64 if s['bpp8'] else 32
-        for k in range(tw * (s['h'] // 8)):
-            base = s['tile'] * 32 + k * stride
-            tx, ty = s['x'] - x0 + (k % tw) * 8, s['y'] - y0 + (k // tw) * 8
-            for py in range(8):
-                row = canvas[ty + py]
-                for px in range(8):
-                    o = base + py * 8 + px
-                    v = tiles[o] if o < len(tiles) else 0
-                    if not v:
-                        continue                  # index 0 is transparent
-                    if palette:
-                        c = palette[v - PAL_BASE] \
-                            if 0 <= v - PAL_BASE < len(palette) else STRAY
-                    else:
-                        g = max(0, min(255, (v - PAL_BASE) * 5))
-                        c = (g, g, g)
-                    row[(tx + px) * 3:(tx + px) * 3 + 3] = c
-    return w, h, canvas
 
 
 def character_records(rom):
@@ -199,36 +166,51 @@ def upgrade(rom, folder):
                 write_indexed(path, rows, right, transparent=[0])
 
 
+def _pieces(rom, i):
+    """The sprites of portrait i as pieces.  All are read as 8bpp."""
+    return [Piece(s['x'], s['y'], s['w'], s['h'], s['tile'], 0, bpp=8)
+            for s in frame(rom, OffsetArchive(rom, FRAMES).entry_offset(i))]
+
+
+def _dots(rom, i):
+    """(x, y, tile byte offset) arrays of every pixel, sprite by sprite, and
+    the canvas (w, h)."""
+    pieces = _pieces(rom, i)
+    left, top, width, height = draw.bounds(pieces)
+    x, y, at = [], [], []
+    for p in pieces:
+        (ys, xs), dots = draw.clipped(p, left, top, width, height)
+        row, column = np.mgrid[ys, xs]
+        # tile by tile, as the tile bytes lie
+        order = np.argsort(dots, axis=None)
+        x.append(column.ravel()[order])
+        y.append(row.ravel()[order])
+        at.append(dots.ravel()[order])
+    return (np.concatenate(x), np.concatenate(y), np.concatenate(at),
+            (width, height))
+
+
 def pixels(rom, i):
     """[(x, y, tile byte offset)] for every pixel, plus the canvas (w, h).
 
     The sprites of a shipped portrait do not overlap and use every tile, so
     this maps the picture to the tiles and back without loss.
     """
-    sprites = frame(rom, OffsetArchive(rom, FRAMES).entry_offset(i))
-    x0 = min(s['x'] for s in sprites)
-    y0 = min(s['y'] for s in sprites)
-    out = []
-    for s in sprites:
-        tw = s['w'] // 8
-        for k in range(tw * (s['h'] // 8)):
-            for p in range(64):
-                out.append((s['x'] - x0 + k % tw * 8 + p % 8,
-                            s['y'] - y0 + k // tw * 8 + p // 8,
-                            s['tile'] * 32 + k * 64 + p))
-    size = (max(x for x, _, _ in out) + 1, max(y for _, y, _ in out) + 1)
-    return out, size
+    x, y, at, size = _dots(rom, i)
+    return list(zip(x.tolist(), y.tolist(), at.tolist())), size
 
 
 def numbers(rom, i, at=None):
     """The rows of colour numbers of portrait i of the archive at `at`."""
-    tiles = portrait_tiles(rom, OffsetArchive(rom, at or PORTRAITS), i)[0]
-    where, (w, h) = pixels(rom, i)
-    rows = [[0] * w for _ in range(h)]
-    for x, y, o in where:
-        if tiles[o]:
-            rows[y][x] = tiles[o] - PAL_BASE
-    return rows
+    data = portrait_tiles(rom, OffsetArchive(rom, at or PORTRAITS), i)[0]
+    out = draw.compose(gba.tiles(data, 8), _pieces(rom, i)).numbers.astype(int)
+    return np.where(out, out - PAL_BASE, 0).tolist()
+
+
+def _write(tiles, rows, x, y, at):
+    """Put the colour numbers of `rows` into the tile bytes `tiles`."""
+    values = np.array(rows, int)[y, x]
+    np.frombuffer(tiles, np.uint8)[at] = np.where(values, values + PAL_BASE, 0)
 
 
 def picture(rom, i):
@@ -240,25 +222,28 @@ def picture(rom, i):
 def tiles_from_picture(rom, i, rows, pal):
     """Tile bytes for an edited picture; refuses what cannot be written."""
     tiles = bytearray(portrait_tiles(rom, OffsetArchive(rom, PORTRAITS), i)[0])
-    where, (w, h) = pixels(rom, i)
+    x, y, at, (w, h) = _dots(rom, i)
     if len(rows) != h or any(len(r) != w for r in rows):
         raise ValueError('portrait %d is %dx%d' % (i, w, h))
     colours = png_palette(palettes(rom)[i])
-    covered = set()
-    for x, y, o in where:
-        v = rows[y][x]
+    grid = np.array(rows, int)
+    values = grid[y, x]
+    # colour numbers the palette has no place for, or not this colour
+    refused = [v for v in np.unique(values).tolist()
+               if v >= len(colours)
+               or v and (v >= len(pal) or not same(pal[v], colours[v]))]
+    if refused:
+        v = int(values[np.isin(values, refused).argmax()])    # the first met
         if v >= len(colours):
             raise ValueError('portrait %d: colour number %d, the palette ends '
                              'at %d' % (i, v, len(colours) - 1))
-        if v and (v >= len(pal) or not same(pal[v], colours[v])):
-            raise ValueError('portrait %d: the palette was changed or reordered '
-                             '(colour %d); only pixels can be written' % (i, v))
-        tiles[o] = v + PAL_BASE if v else 0
-        covered.add((x, y))
-    if any(rows[y][x] for y in range(h) for x in range(w)
-           if (x, y) not in covered):
+        raise ValueError('portrait %d: the palette was changed or reordered '
+                         '(colour %d); only pixels can be written' % (i, v))
+    grid[y, x] = 0
+    if grid.any():
         raise ValueError('portrait %d: paint outside its sprites would be lost'
                          % i)
+    _write(tiles, rows, x, y, at)
     return bytes(tiles)
 
 
@@ -286,12 +271,11 @@ def apply(rom, indir, builder=None):
         else:                               # an export from before?
             rows, pal = ownpal.exported(path, old[i]), right
         if rows is None:                    # colours of its own
-            where, canvas = pixels(rom, i)
-            covered = {(x, y) for x, y, _ in where}
+            x, y, at, canvas = _dots(rom, i)
+            covered = set(zip(x.tolist(), y.tolist()))
             rows = ownpal.portrait(b, i, path, canvas, covered)
             tiles = bytearray(portrait_tiles(rom, arc, i)[0])
-            for x, y, o in where:
-                tiles[o] = rows[y][x] + PAL_BASE if rows[y][x] else 0
+            _write(tiles, rows, x, y, at)
             edits[i] = bytes(tiles)
         else:
             tiles = tiles_from_picture(rom, i, rows, pal)

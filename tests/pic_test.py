@@ -160,8 +160,36 @@ def sprite_frames(rom):
             '%d differ: %s' % (len(bad), bad[:5]))
 
 
+def portrait_reference(data, sprites, colours):
+    """(w, h, rows of r, g, b) of a portrait, decoded pixel by pixel:
+    colours[v - PAL_BASE], or STRAY past them; clear pixels black."""
+    x0 = min(s['x'] for s in sprites)
+    y0 = min(s['y'] for s in sprites)
+    w = max(s['x'] + s['w'] for s in sprites) - x0
+    h = max(s['y'] + s['h'] for s in sprites) - y0
+    canvas = [[0] * (w * 3) for _ in range(h)]
+    for s in sprites:
+        tw = s['w'] // 8
+        stride = 64 if s['bpp8'] else 32
+        for k in range(tw * (s['h'] // 8)):
+            base = s['tile'] * 32 + k * stride
+            tx, ty = s['x'] - x0 + (k % tw) * 8, s['y'] - y0 + (k // tw) * 8
+            for py in range(8):
+                row = canvas[ty + py]
+                for px in range(8):
+                    o = base + py * 8 + px
+                    v = data[o] if o < len(data) else 0
+                    if v:
+                        row[(tx + px) * 3:(tx + px) * 3 + 3] = \
+                            colours[v - portraits.PAL_BASE] \
+                            if 0 <= v - portraits.PAL_BASE < len(colours) \
+                            else portraits.STRAY
+    return w, h, canvas
+
+
 def portrait_pictures(rom):
-    """portraits.render with a palette that shows each number as its red."""
+    """The library and portraits.numbers against portrait_reference, with a
+    palette that shows each number as its red."""
     arc = portraits.OffsetArchive(rom, portraits.PORTRAITS)
     places = portraits.OffsetArchive(rom, portraits.FRAMES)
     every = sorted(portraits.palettes(rom))
@@ -173,16 +201,18 @@ def portrait_pictures(rom):
         data = portraits.portrait_tiles(rom, arc, i)[0]
         pixels = gba.tiles(data, 8)
         got = noted(draw.compose(pixels, gba.piece_list(rom, at)), pixels)
-        w, h, rows = portraits.render(data, portraits.frame(rom, at), colours,
-                                      bg=(0, 0, 0))
+        w, h, rows = portrait_reference(data, portraits.frame(rom, at),
+                                        colours)
         n = got.numbers
         want = np.zeros(n.shape + (3,), np.int64)
         want[..., 0] = n
         want[(n != 0) & (n < portraits.PAL_BASE)] = stray
         if n.shape != (h, w) or not (np.array(rows).reshape(h, w, 3)
-                                     == want).all():
+                                     == want).all() \
+                or portraits.numbers(rom, i) != np.where(
+                    n != 0, n.astype(int) - portraits.PAL_BASE, 0).tolist():
             bad.append(i)
-    t.check('%d portraits as portraits.render' % len(every),
+    t.check('%d portraits as portrait_reference' % len(every),
             not bad and len(every) > 100,
             '%d differ: %s' % (len(bad), bad[:5]))
 

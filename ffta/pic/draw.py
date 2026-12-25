@@ -104,16 +104,16 @@ def cells_of(numbers):
 
 
 def sheet(tiles, across, rows=0):
-    """uint8 numbers of all uint8 (n, 8, 8) 4bpp `tiles`, `across` a row and
-    at least one row of them: tile t in palette row rows[t], or all in
-    `rows`."""
-    count = len(tiles)
-    out = np.zeros((max(1, -(-count // across)) * across, 8, 8), np.uint8)
+    """uint8 numbers of all uint8 (n, h, w) `tiles`, `across` a row and at
+    least one row of them: tile t in palette row rows[t], or all in `rows`."""
+    count, tall, wide = tiles.shape
+    out = np.zeros((max(1, -(-count // across)) * across, tall, wide),
+                   np.uint8)
     rows = np.broadcast_to(np.asarray(rows, np.uint8), count).reshape(-1, 1, 1)
     out[:count] = np.where(tiles, tiles + rows * 16, 0)
     high = len(out) // across
-    return out.reshape(high, across, 8, 8).swapaxes(1, 2).reshape(
-        high * 8, across * 8)
+    return out.reshape(high, across, tall, wide).swapaxes(1, 2).reshape(
+        high * tall, across * wide)
 
 
 def placed(frame):
