@@ -2393,7 +2393,7 @@ def edit_game_scene(qt, window, ws):
     t.check('the speaker is chosen in the form of a line',
             lines()[n] == 'message %s %d %s' % (words[1], other, words[3])
             and not said.changed(scenes.message('2:1', first[n])[0]),
-            lines()[n])
+            [lines()[n], form.error.text(), window.statusBar().currentMessage()])
 
     form = add_form()
     t.check('a new step offers a list of commands',
@@ -2542,6 +2542,73 @@ def combo_pages(qt, window, ws, errors):
     errors.clear()
 
 
+def flag_pages(qt, window, ws, errors):
+    """Flags as checkboxes, item properties by name."""
+    from ffta.ui.i18n import words
+    window.load(ws.path)
+
+    def saved(name, row, column):
+        with open(ws.at(data.FILES[name]), encoding='utf-8') as f:
+            return int(next(r for r in csv.DictReader(f, delimiter='\t')
+                            if int(r['id']) == row)[column], 0)
+
+    def tick(column, bit):
+        window.editors[column].checks[bit].click()
+        qt.processEvents()
+
+    for name, row, bit in (('abilities', 23, 12), ('items', 2, 3)):
+        window.show_table(name, row)
+        old = int(window.table.get(row, 'flags'), 0)
+        unnamed = 1 << 25 if name == 'abilities' else 0
+        if unnamed:
+            window.commit('flags', str(old | unnamed))
+        start = old | unnamed
+        tick('flags', bit)
+        flipped = saved(name, row, 'flags')
+        marked = 'ffe9c7' in window.editors['flags'].styleSheet()
+        tick('flags', bit)
+        back = saved(name, row, 'flags')
+        window.undo.undo()
+        undone = saved(name, row, 'flags')
+        t.check('%s: a checkbox changes its bit only' % name,
+                not errors and flipped == start ^ 1 << bit and marked
+                and back == start and undone == flipped,
+                [errors, old, flipped, back, undone, marked])
+        while window.undo.canUndo():
+            window.undo.undo()
+
+    window.show_table('items', 2)
+    old = window.table.get(2, 'property_1')
+    box = window.editors['property_1']
+    code = 41 if old != '41' else 42
+    box.setCurrentIndex(box.findData(code))
+    box.activated.emit(box.currentIndex())
+    changed = saved('items', 2, 'property_1')
+    ws.build()
+    window.undo.undo()
+    t.check('items: a property is picked by name and undone',
+            not errors and changed == code
+            and saved('items', 2, 'property_1') == int(old)
+            and window.editors['property_1'].currentData() == int(old),
+            [errors, old, changed])
+
+    before = window.tr_
+    for language, frog, cover in (
+            ('en', '41 · nullifies frog', 'a covering unit takes the hit'),
+            ('vi', '41 · vô hiệu biến thành ếch', 'quân đỡ thay nhận đòn')):
+        window.tr_ = words(language)
+        window.show_table('items', 2)
+        labels = [label for _, label, _ in window.choices('property_1')]
+        window.show_table('abilities', 23)
+        shown = window.editors['flags'].checks[12].text()
+        t.check('%s: properties and flags have names' % language,
+                len(labels) == 66 and labels[41] == frog and shown == cover
+                and not any(re.search('(prop|efr|abf|resist)_', x)
+                            for x in labels), [labels[41:42], shown])
+    window.tr_ = before
+    errors.clear()
+
+
 def readable_names(qt, window, ws, errors):
     """Names where a number stood: monster races, effects, battle groups."""
     import re
@@ -2628,7 +2695,7 @@ def battle_numbers_page(qt, window, ws, errors):
 
 PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
-    'records': (new_units, more_records, combo_pages, people_page, law_page, ai_page, world_page,
+    'records': (new_units, more_records, combo_pages, flag_pages, people_page, law_page, ai_page, world_page,
                 world_map, learn_page, readable_names,
                 battle_numbers_page),
     'quests': (quests, scene_page, battle_lists, mouse_wheel),

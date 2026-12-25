@@ -45,6 +45,7 @@ from ffta.ui.pages import Dialogue, People, Portraits
 from ffta.ui.questpage import QuestPage
 from ffta.ui.scenepage import ScenePage
 from ffta.ui.battleunits import BattleUnits
+from ffta.ui import bitlist
 from ffta.ui.shippedpage import ShippedPage
 from ffta.ui.tilesetpage import TilesetsPage
 from ffta.ui.gamescenes import GameScenes
@@ -90,11 +91,14 @@ TABS = {
              ('looks', ['sprite', 'portrait'])),
     'abilities': (('combat', ['element', 'power', 'mp', 'ap', 'range',
                               'range_vertical', 'area', 'area_vertical',
-                              'effect1', 'effect2', 'effect3', 'animation']),),
+                              'effect1', 'effect2', 'effect3', 'animation']),
+                  ('flags_tab', ['flags'])),
     'items': (('general', ['type', 'slot', 'buy_price', 'sell_price',
                            'element', 'range']),
               ('stats', ['attack', 'defence', 'magic', 'resistance', 'speed',
-                         'evade', 'move', 'jump'])),
+                         'evade', 'move', 'jump']),
+              ('properties_tab', ['property_1', 'property_2', 'property_3',
+                                  'flags'])),
     'specials': (('general', ['name_id', 'job', 'start_job', 'second_job']),
                  ('looks', ['sprite', 'water_sprite', 'portrait'])),
     'missions': (('general', ['type', 'rank', 'pub', 'month', 'days_listed',
@@ -1481,6 +1485,9 @@ class Window(QMainWindow):
             return [(0, tr('none'), None)] + [
                 (i, self.animations.label(i), None)
                 for i in sorted(self.animations.abilities)]
+        if table == 'items' and field.startswith('property_'):
+            return [(k, bitlist.property_label(k, tr), None)
+                    for k in bitlist.PROPERTY_CODES]
         if field == 'slot':
             return [(k, v, None) for k, v in items_module.SLOTS.items()]
         if field == 'type' and table == 'missions':
@@ -1506,7 +1513,13 @@ class Window(QMainWindow):
         line = QHBoxLayout(holder)
         line.setContentsMargins(0, 0, 0, 0)
         choices = None if plain else self.choices(field)
-        if choices:
+        bits = None if plain or field != 'flags' \
+            else bitlist.BITS.get(table.name)
+        if bits:
+            box = bitlist.BitList(number or 0, bits, self.tr_)
+            box.picked.connect(
+                lambda value: self.commit(field, str(value)))
+        elif choices:
             box = ComboBox()
             box.setMinimumWidth(220)
             box.setMaxVisibleItems(16)
@@ -1538,7 +1551,7 @@ class Window(QMainWindow):
             box.editingFinished.connect(
                 lambda b=box: self.commit(field, b.text()))
         rule = table.fields.get(field)
-        tips = ['%d..%d' % (rule[4], rule[5])] if rule else []
+        tips = ['%d..%d' % (rule[4], rule[5])] if rule and not bits else []
         if not table.added(i):
             tips.append(self.tr_('restore_tip',
                                  table.original[i].get(field, '')))

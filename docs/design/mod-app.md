@@ -36,6 +36,10 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 | Bản đồ, bộ tile | `maps/newNN/`, `tilesets/` | `mapsdata.py`, `mapspage.py`, `tilesetpage.py` | map trống từ bộ tile của game, màu trời; địa hình tô trong cửa sổ, map từ ảnh thêm vào chưa |
 | Màn hình, sprite, hình phép, bài nhạc | thay file | `mediadata.py`, `mediapage.py`, `spellview.py` | qua công cụ dòng lệnh |
 
+Trang kỹ năng và vật phẩm: `flags` là ô đánh dấu từng bit có tên (bit không tên
+giữ nguyên), `property_1..3` là danh sách tên của mã 0..65 (`bitlist.py`). Bit 20
+của kỹ năng mới chỉ suy ra từ mã; bit 0 và 2 của vật phẩm chưa thấy nơi đọc.
+
 Cảnh của bạn: các bước hay dùng có ô riêng; **Lệnh khác…** và **Mọi ô…** mở
 form của trang Cảnh gốc (`commands.py`), đủ mọi lệnh trừ `message` (là bước
 **Lời thoại**). Bước **Không chờ** mở một nhánh; **Cùng nhánh với bước ngay
