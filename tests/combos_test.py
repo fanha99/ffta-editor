@@ -72,7 +72,6 @@ HUMAN = 1
 ROWS = 34
 COMBO_ENTRY, THROW_ENTRY = 11, 47
 MASTERED = 0x8A
-POWERS = (5, 8, 10, 12, 15)
 LEADER_JP, PARTNER_JP = 3, 10
 LEADER = 5
 ROSTER = (0x02000080, 24)
@@ -135,7 +134,7 @@ def routines():
         t.check('routine: level %d throws from its row' % level,
                 was[key] in listed and now[key] == item, [was[key], now[key]])
     for key, shipped, set_to in (
-            ('power', POWERS[combo['power']], POWERS[4]),
+            ('power', stats.COMBO_PERCENT[combo['power']], stats.COMBO_PERCENT[4]),
             ('range', combo['range'], 9)):
         t.check('routine: combo %s' % key,
                 [was[key], now[key]] == [shipped, set_to],
@@ -254,7 +253,7 @@ def booted():
             (22000, a), (22300, a), (22600, a)]
 
     def joined(power):
-        return alone * (LEADER_JP * 4 + 10) * (100 + POWERS[power]) // 1000
+        return alone * (LEADER_JP * 4 + 10) * (100 + stats.COMBO_PERCENT[power]) // 1000
 
     shots = []
     for name, edits, damage in (
