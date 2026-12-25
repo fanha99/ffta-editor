@@ -17,6 +17,8 @@
 | race learn lists (pointers) | `0x0851BA84` | 24 | 4, entries 8 |
 | equipment grants | `0x08520080` | 225 | 0x14 |
 | items (for reference) | `0x0851D180` | 376 | 0x20 |
+| combos ([below](#combos)) | `0x0852736C` | 34 (0 none) | 4 |
+| thrown items ([below](#thrown-items-throw-hurl)) | `0x085295D4` | 10 rows x 20 | u16 |
 
 Ability record (getter `func_080CCD50(id, selector)`):
 
@@ -54,7 +56,7 @@ Damage (`0x0812FE38`): base from attack and defence, times power/100 (or a weapo
 target's resistance to the element: 0 weak x1.5, 1 normal, 2 immune, 3 absorb, 4 half; then variance.
 
 Race learn list entry: `u16 name, u16 description, u16 ref, u8 type, u8 AP/10`. Type 1 and 4: `ref` is
-an ability id. Type 2 reaction, 3 support, 5 combo: `ref` is that family's own id (what those do is
+an ability id. Type 2 reaction, 3 support, 5 combo: `ref` is that family's own id ([combos](#combos); what the others do is
 code, not decoded here). The description is a message id: 105..477 text bank `table 17`, 478 on
 `table 19` (from the data, no reader traced). List 0 is the item commands, 1..5 the playable races (Human 142, Bangaa 77,
 Nu Mou 95, Viera 85, Moogle 88 entries), 6..23 monsters. Lengths are a switch in `func_080C9ED8`.
@@ -505,6 +507,30 @@ No other literal reference to the skill levels exists in the code.
 (`recruits.tsv`, `clan_levels.tsv`, `clan_gifts.tsv`). Booted: the discount of
 clan levels changes the shop screen. Recruit pools, skill gains and gifts have
 not been seen in the game.
+
+## Combos
+
+`0x0852736C`, 34 x 4 bytes, `stats/combos.tsv`; row 0 is no combo, the index is `ref` of
+a learn-list entry of type 5. The table ends at `0x085273F4`; the special units table is
+addressed from `0x085273D8`, inside it (its ids start at 2).
+
+| bits | column | read by |
+|---|---|---|
+| byte 0 | not exported, 0 in every row | |
+| byte 1 bits 0-4 | `power` 0..4: 5, 8, 10, 12, 15 (immediates in the code; other values give 0) | `081304E0`, summed over the participants by `080B330C` |
+| byte 1 bits 5-7, byte 2 bits 0-1 | `range` 0..31, Manhattan distance (shipped 1..6) | `0812E3B0` |
+| byte 2 bits 2-7 | `byte2_high`: 0, 7, 8, 15; **no reader found** | |
+| byte 3 | `accuracy` 0..100: percent chance, 0 never | `0812E130` |
+
+The address is held at `0x0812E19C`, `0x0812E3E4` and `0x08130514`.
+
+## Thrown items (Throw, Hurl)
+
+`0x085295D4`, ten rows of 20 u16 item ids, `stats/thrown_items.tsv`. `080D2F78(level)`
+takes row `min(level/5, 9)` (levels 1-4, 5-9, ..., 45-50) and a random column. Caller
+`080C26EC` (abilities 148 and 211), with the thrower's level (unit +0x09). Its one literal
+is `0x080D2FB4`. Unverified: which side is the one that skips an item the party does not
+hold spare. Edited lists and ranges are not booted.
 
 ## Special units (named characters)
 

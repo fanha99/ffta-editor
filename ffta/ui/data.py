@@ -15,7 +15,8 @@ from ffta.gamedata.specials import END as NEW_FIRST, MAX_INDEX as NEW_LAST
 
 # table -> the workspace file
 FILES = {t: 'stats/%s.tsv' % t
-         for t in ('jobs', 'abilities', 'items', 'specials', 'missions')}
+         for t in ('jobs', 'abilities', 'items', 'specials', 'missions',
+                   'combos', 'thrown_items')}
 
 
 def reference(workspace, name):
@@ -268,7 +269,9 @@ def users(workspace, table, i):
         'items': {'units/units.tsv': tuple('equip%d' % n for n in range(5))
                   + ('hidden_item',),
                   'stats/missions.tsv': ('reward_item1', 'reward_item2'),
-                  'stats/clan_gifts.tsv': ('item',)},
+                  'stats/clan_gifts.tsv': ('item',),
+                  'stats/thrown_items.tsv': tuple(
+                      'item%d' % n for n in range(1, stats.THROWN_ITEMS + 1))},
         'abilities': {'learn.tsv': ('ref',)},
     }[table]
     for rel, columns in sheets.items():

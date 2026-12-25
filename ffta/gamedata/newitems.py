@@ -42,6 +42,7 @@ TABLE_LITERALS = 67     # code words that point into the item table
 BY_ID, BY_ID_STRIDE = 0x0851FAA4, 16
 BY_ID_LITERALS = [0x08015FAC, 0x08039F84, 0x0804B9FC]
 CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS = 0x08528256, 12, 64
+THROWN, THROWN_ROWS, THROWN_ITEMS = 0x085295D4, 10, 20     # stats.thrown_items
 REWARDS = (0x22, 0x24)  # mission record: reward_item1, reward_item2
 OFFER, OFFER_STRIDE, OFFERS = 0x08564670, 27, 128      # world-map quests
 OFFER_ITEMS = (7, 10)   # cost_item, reward
@@ -135,6 +136,7 @@ def finish(builder):
     cells = [MISSION + i * MISSION_STRIDE + o
              for i in range(MISSIONS) for o in REWARDS]
     cells += [CLAN_GIFT + i * CLAN_GIFT_STRIDE + 1 for i in range(CLAN_GIFTS)]
+    cells += [THROWN + 2 * k for k in range(THROWN_ROWS * THROWN_ITEMS)]
     cells += [OFFER + i * OFFER_STRIDE + o
               for i in range(OFFERS) for o in OFFER_ITEMS]
     cells += [base + 4 * k + 2

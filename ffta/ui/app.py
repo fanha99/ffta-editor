@@ -22,7 +22,7 @@ from ffta import __version__, modfile, workspace
 from ffta.battle import actors
 from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
-from ffta.gamedata import names
+from ffta.gamedata import names, stats
 from ffta.gamedata.jobs import ITEM_TYPES, RACES
 from ffta.scene import newscene, preview
 from ffta.ui import player
@@ -56,7 +56,8 @@ MENU = (
     ('mission_group', ('missions', 'shipped')),   # battle_units: hidden for now
     ('story', ('game_scenes', 'dialogue')),
     ('characters', ('jobs', 'specials', 'people', 'portraits', 'sprites')),
-    ('gear', ('abilities', 'learn', 'items', 'spells')),
+    ('gear', ('abilities', 'learn', 'items', 'spells', 'combos',
+              'thrown_items')),
     ('world', ('maps', 'tilesets', 'worldmap', 'worldart')),
     ('rules', tuple(LAWS) + ('ai',)),
     ('media', ('screens', 'songs')),
@@ -68,6 +69,8 @@ PAIRS = {'missions': ('missions', 'quests'),
 ENTRY = {'missions': 'missions', 'quests': 'missions', 'shipped': 'shipped',
          'game_scenes': 'game_scenes', 'scenes': 'game_scenes'}
 LABELS = {'game_scenes': 'scenes_menu'}
+# a field whose name means something else on another page
+FIELD_LABELS = {('combos', 'power'): 'combo_power'}
 # the pages whose list of the user's records can grow
 ADDABLE = tuple(GROWS) + ('maps', 'tilesets', 'dialogue',
                           'sprites') + tuple(PAIRS)
@@ -95,6 +98,9 @@ TABS = {
     'missions': (('general', ['type', 'rank', 'pub', 'month', 'days_listed',
                               'days_limit']),
                  ('rewards', ['reward_item1', 'reward_item2'])),
+    'combos': (('general', ['power', 'range', 'accuracy']),),
+    'thrown_items': (('general', ['item%d' % n for n in
+                                  range(1, stats.THROWN_ITEMS + 1)]),),
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
                         'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped',
@@ -791,6 +797,7 @@ class Window(QMainWindow):
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
                      'quests': 0, 'scenes': 0, 'people': 0,
                      'worldmap': 0, 'game_scenes': 0, 'learn': '1 1',
+                     'thrown_items': 0,
                      **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(self.shown.index(row))
@@ -1242,6 +1249,14 @@ class Window(QMainWindow):
 
     def name_of(self, name, i):
         """What to call record `i` of a table in lists and drop-downs."""
+        if name == 'combos':        # as the learn list that names it does
+            learn = self.tables['learn']
+            row = learn.family(5).get(i)
+            return learn.names.get(int(row['name_id']), '?') if row \
+                else self.tr_('none')
+        if name == 'thrown_items':  # row min(level / 5, 9) of the thrower
+            return self.tr_('thrown_levels', max(1, 5 * i),
+                            5 * i + 4 if i < stats.THROWN_ROWS - 1 else 50)
         text = self.tables[name].get(i, 'name')
         if name == 'jobs':
             race = self.number(self.tables[name].get(i, 'race'))
@@ -1376,7 +1391,8 @@ class Window(QMainWindow):
             for part in filter(None, (fields[:half], fields[half:])):
                 form = QFormLayout()
                 for field in part:
-                    label = field if key == 'advanced' else tr(field)
+                    label = (field if key == 'advanced'
+                             else tr(FIELD_LABELS.get((table, field), field)))
                     form.addRow(label, self.editor(table, i, field,
                                                    key == 'advanced'))
                 columns.addLayout(form, 1)
@@ -1452,6 +1468,12 @@ class Window(QMainWindow):
         if field in ('job', 'start_job', 'second_job') and table == 'specials':
             return [(i, self.name_of('jobs', i), None)
                     for i in self.tables['jobs'].ids()]
+        if field == 'power' and table == 'combos':
+            return [(k, '%d%%' % v, None)
+                    for k, v in enumerate(stats.COMBO_PERCENT)]
+        if table == 'thrown_items':
+            return [(i, self.name_of('items', i), self.item_icon(i))
+                    for i in self.tables['items'].ids() if i]
         if field.startswith('reward_item'):
             return [(i, self.name_of('items', i), self.item_icon(i))
                     for i in self.tables['items'].ids()]
