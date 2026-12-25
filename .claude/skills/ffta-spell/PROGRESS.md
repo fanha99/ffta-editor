@@ -39,6 +39,9 @@ What plays (209 animations), with routines and facts:
 - Copied from mGBA, not explained: the breaks' arcs swap OAM order on their last
   frame (objects are sorted on insert by x + z, then priority: `0x080105C4`,
   `0x08011058`). Judge's offsets between its parts are read off captures.
+- 61, 279 captured with the kill patched in (`PATCHES`); the miss path
+  captured unpatched. Units differ on the 12 frames of the KO fall. The path
+  of a soul returning (no bit 7) was not ported or captured.
 
 ## Next
 
@@ -55,7 +58,7 @@ About 140 animations with a named ability do not play. By what they need:
 - 290 (`0x0810B978`): clear from its C, but the capture hangs after the casting
   effect with the pose patched to 0x34 or 0x54.
 - No C: the Saint Cross group, sword skills.
-- Not read: 84, 155, 170/171, 229, 262, 264, 267, 279, 324, 335, and groups with
+- Not read: 84, 155, 170/171, 229, 262, 264, 267, 324, 335, and groups with
   their own child tasks.
 
 Numbers are `numbers.Num` (in the ROM) or `numbers.Own` (the player's only), no

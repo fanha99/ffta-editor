@@ -15,6 +15,7 @@ _REACHED = {
     ('spell.model_steps', 'H'): ('where a model\'s steps are', (0,), ()),
     **{(reader, 'H'): ('where a model\'s steps are', (0,), ())
        for reader in ('aero._burst_steps', 'barrier._steps', 'barrier.frames',
+                      'death.reaper',
                       'holy._beam_steps', 'life._light', 'skills.sprite',
                       'timed._steps')},
     ('holy._turn', 'h'): ('sine table, by angle', (), ()),
@@ -64,6 +65,10 @@ _REACHED = {
     ('skills.routine', 'B'): ('frames before each flower falls', (), ()),
     ('skills.routine', 'b'): ('how far the arrow flies, by facing', (), ()),
     ('skills.rocks', 'b'): ('sequence or order of a rock, by facing', (), ()),
+    ('death.routine', 'H'): ('frames before the reaction of Death: killed, '
+                             'else', (), ()),
+    ('death.soul', '2I'): ('a unit frame record: tiles, cells', (0, 1), ()),
+    ('death.soul', '2h'): ('a unit frame record: offset', (), ()),
 }
 
 _TABLES = {
