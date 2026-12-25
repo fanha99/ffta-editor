@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (211 animations), with routines and facts:
+What plays (212 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -51,6 +51,11 @@ About 140 animations with a named ability do not play. By what they need:
   300/306 (`0x0810E8FC`).
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.
+  `summon.py` has the shared part and Shiva; a creature is a `Summon` subclass
+  with `ANIMATION`, `appear()` and `attack()`. Left: Kirin, Madeen, Ifrit (its
+  attack `0x080F21E8` has no C), Phoenix, Ramuh (windows), Carbuncle (affine
+  BG), Unicorn (affine, window). Open: sounds against mGBA, the camera move
+  (`0x080E03F8`), the target's reaction `0x080F0EF4`; 229 starts the routine.
 - Both units' places: Steal 168, 263 (task `0x080FEBDC`), 154..158, 208..214
   (`0x080FDB98`, `0x081023E8`), Drain. 88 and 123 are mostly the target's sprite.
 - Jump, Life Render (121, 317): child `0x080F9B14` moves the attacker's sprite.

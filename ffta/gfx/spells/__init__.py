@@ -30,6 +30,7 @@ matra     Matra Magic
 judge     Judge, Judge Sword
 death     Death, LV5 Death
 swords    Fire, Bolt and Ice Sword
+summon    the summons: the shared part and Shiva
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
 aim       Aim: Armor, Weapon and Wallet
@@ -128,7 +129,8 @@ _FILES.update({85: ('skills', 'Nurse'),
                143: ('skills', 'Piercethrough'),
                113: ('swords', 'Sword'),
                114: ('swords', 'Sword'),
-               115: ('swords', 'Sword')})
+               115: ('swords', 'Sword'),
+               69: ('summon', 'Shiva')})
 PLAYABLE = tuple(sorted(_FILES))
 
 

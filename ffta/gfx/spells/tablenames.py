@@ -69,6 +69,12 @@ _REACHED = {
                              'else', (), ()),
     ('death.soul', '2I'): ('a unit frame record: tiles, cells', (0, 1), ()),
     ('death.soul', '2h'): ('a unit frame record: offset', (), ()),
+    ('summon.load', 'I'): ('the loader sequence or the card sprite of a '
+                           'summon (pointer)', (), ()),
+    ('summon.load', 'B'): ('entries of the summon\'s loader sequence', (), ()),
+    ('summon.orbit', 'h'): ('sine table, by angle', (), ()),
+    ('summon.leave', 'B'): ('when the four last cards start and stop', (), ()),
+    ('summon.leave', 'h'): ('height of each of the four last cards', (), ()),
 }
 
 _TABLES = {

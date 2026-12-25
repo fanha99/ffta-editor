@@ -399,6 +399,7 @@ def playing(rom):
     lengths.update({273: 119, 278: 139})
     lengths.update(dict.fromkeys((14, 334, 338), 159))
     lengths[15] = 145
+    lengths[69] = 298
     lengths.update({37: 29, 97: 29})
     lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 124,
                     327: 124, 107: 125, 110: 104, 117: 125, 128: 110,
