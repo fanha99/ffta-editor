@@ -693,7 +693,10 @@ Differ:
 | 35 | 57..71 (of 82) | probably the target's reaction, not drawn |
 | 95 | 38, 40 | the second pose one frame early |
 | 117 | 138 | the stand after the shake comes a few frames early; the script task's end is not read |
+| 98 | 2, 148..177 | the fall `0x080DF8E8` is not drawn; frame 2 not explained |
 | 181 | 0, 1 | the pose before the effect is not the player's |
+| 266 | 173..202 (of 203) | the fall, as 98 |
+| 337 | 4..18 | 45 pixels: the shadow in the frame record takes the flash, the game's does not; to frame 15 also the idle animation's phase |
 | 231, set 36 | 7 before 44 (of 103) | the bow pose shows 1 frame sooner than ours; not explained |
 
 Not drawn: the caster's sparkle and sounds, the darkening, the damage number.
