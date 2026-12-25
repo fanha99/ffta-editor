@@ -275,6 +275,7 @@ what)`, read by the players, ignored by a build.
 | `matra.py` | 283 Matra Magic | `0x0810AC28` |
 | `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
 | `blowup.py` | 98 Meltdown, 266 Blowup | `0x080F6520`, child `0x080F6490` |
+| `bind.py` | 335 Bind | `0x0811A488` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -678,7 +679,7 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
 every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
-171, 184, 220, 222, 231, 300, 306, 327, 329 (300 with `0x080DD5EC` patched to 0 and
+171, 184, 220, 222, 231, 300, 306, 327, 329, 335 (300 with `0x080DD5EC` patched to 0 and
 `0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
 Differ:
 
@@ -714,6 +715,12 @@ Meltdown and Blowup (`0x080F6520`; loader `0x0839B800`, 6 entries):
   played.
 - Matched with pose `0x34` for `0x54` on set 31. Units differ from the fall on
   (from frame 148 of 178, 173 of 203).
+
+Bind (`0x0811A488`; loader `0x083A6650`, 3 entries):
+
+- Two engine sprites of `0x084F6130` on the target; after a wait a third of
+  `0x084FE8B0`, in front of them in OAM. The reaction (`0x083A6674`) starts with
+  it, no delay.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 
