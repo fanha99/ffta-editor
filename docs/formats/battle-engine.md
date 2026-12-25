@@ -268,6 +268,7 @@ what)`, read by the players, ignored by a build.
 | `judge.py` | 14 Judge, 334, 338 Judge Sword | `0x080E5978` |
 | `twister.py` | 273 Twister, 278 Sandstorm | `0x0810973C`, `0x08109664` |
 | `matra.py` | 283 Matra Magic | `0x0810AC28` |
+| `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
 in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
@@ -295,6 +296,14 @@ routine are not played.
   eye). Its circling objects start 49 frames after the glow.
 - Particle object entry: u16 +18 bit `0x20` mirrors the object left to right
   (180, 230), bit `0x8000` makes it a window mask.
+- Sword skills (`0x080F8E3C`, 113..115, index = id - 113): loader sequences
+  `0x0839C354` (2 entries: palette, object tiles), sprite `0x0839C388`, its
+  tile `0x0839C394`, sequence and flip by facing `0x08149D64`, `0x08149D68`,
+  palette script `0x0839C360`, song `0x0839C3A0` (to `0x0839C3B8`), pose 0x54
+  with holds `0x0839C39C`, reaction script `0x0839C36C` copied with its effect
+  from `0x0839C380` (1, 4, 3). The pose starts a frame after the sprite
+  (measured, not explained). Matched with pose 0x34 on the captured set 31;
+  the units' reaction colour is equal only once `units.add` takes that effect.
 - The casting effect goes before an animation unless its word is `0x7FFF`, has
   any of bits 12..15, or names colour row 0xB or 0xD (`0x080A6A30`,
   `0x080E2398`). The ability page plays it first, at the target's place, for

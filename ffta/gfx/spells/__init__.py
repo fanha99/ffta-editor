@@ -28,6 +28,7 @@ sleep     Sleep
 speed     Slow, Haste
 matra     Matra Magic
 judge     Judge, Judge Sword
+swords    Fire, Bolt and Ice Sword
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
 aim       Aim: Armor, Weapon and Wallet
@@ -121,7 +122,10 @@ _FILES.update({85: ('skills', 'Nurse'),
                117: ('skills', 'Warcry'),
                128: ('skills', 'BangaaCry'),
                141: ('skills', 'Swallowtail'),
-               143: ('skills', 'Piercethrough')})
+               143: ('skills', 'Piercethrough'),
+               113: ('swords', 'Sword'),
+               114: ('swords', 'Sword'),
+               115: ('swords', 'Sword')})
 PLAYABLE = tuple(sorted(_FILES))
 
 

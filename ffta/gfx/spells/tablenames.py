@@ -47,6 +47,14 @@ _REACHED = {
                              'it stays', (), ()),
     ('plain.sounds', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
     ('timed.songs', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
+    ('swords.__init__', 'H'): ('effect id of the reaction of 113, 114, 115',
+                               (), ()),
+    ('swords.load', 'I'): ('the loader sequence of a sword skill (pointer)',
+                           (), ()),
+    ('swords.blade', 'I'): ('the sprite of a sword skill (pointer)', (), ()),
+    ('swords.blade', 'B'): ('sequence of the sword sprite, by facing', (), ()),
+    ('swords.blade', 'H'): ('first object tile of the sword sprite', (), ()),
+    ('swords.routine', 'I'): ('a palette script (pointer)', (), ()),
     ('skills.song', 'H2B2H'): ('a sound: frame, -, -, song, -', (), ()),
     **{(reader, '4B'): ('the caster\'s pose: type, event, repeat, frames it '
                         'stays', (), ())
