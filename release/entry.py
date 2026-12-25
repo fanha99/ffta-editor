@@ -68,11 +68,25 @@ def self_check(rom):
         window.close()
 
 
+def open_outside():
+    """Files and folders are opened with the system's programs, which must
+    not load the libraries in this one."""
+    from PySide6.QtGui import QDesktopServices
+    from ffta import workspace
+    real = QDesktopServices.openUrl
+
+    def opened(url):
+        with workspace.outside_environment():
+            return real(url)
+    QDesktopServices.openUrl = opened
+
+
 def main(argv):
     if argv[:1] == ['--play-scene']:
         from ffta.ui.player import main as player
         return player(argv[1:])
     if argv[:1] != ['--self-check']:
+        open_outside()
         from ffta.ui.app import main as window
         return window(argv)
     rom, report = argv[1:]

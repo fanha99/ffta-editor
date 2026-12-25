@@ -688,6 +688,29 @@ def open_mod(mod_path, out, rom_path):
     print('%d file(s) from %s' % (count, mod_path))
 
 
+@contextlib.contextmanager
+def outside_environment():
+    """Start other programs inside this.  A program built for Linux points
+    LD_LIBRARY_PATH and Qt's plugin paths into itself, and an emulator or a
+    file manager of the system must not load those."""
+    if not (getattr(sys, 'frozen', False) and sys.platform.startswith('linux')):
+        yield
+        return
+    before = dict(os.environ)
+    original = os.environ.pop('LD_LIBRARY_PATH_ORIG', None)
+    os.environ.pop('LD_LIBRARY_PATH', None)
+    if original is not None:
+        os.environ['LD_LIBRARY_PATH'] = original
+    for name in ('QT_PLUGIN_PATH', 'QML2_IMPORT_PATH'):
+        if os.environ.get(name, '').startswith(sys._MEIPASS):
+            del os.environ[name]
+    try:
+        yield
+    finally:
+        os.environ.clear()
+        os.environ.update(before)
+
+
 def emulator(rom):
     """The command that plays `rom` in a window: $RECOMP, else mGBA from
     thirdparty/ or PATH (on Linux also named mgba-qt or mgba), else

@@ -11,12 +11,18 @@ UNUSED = ('opengl32sw', 'd3dcompiler', 'Qt6Quick', 'Qt6Qml', 'Qt6Pdf',
           'ffmpegmediaplugin', 'avcodec', 'avformat', 'avutil', 'swresample',
           'swscale', 'Qt6MultimediaWidgets', 'QtMultimediaWidgets',
           'qjpeg', 'qgif', 'qico')
+NEEDED_ON_LINUX = ('Qt6OpenGL', 'Qt6Svg')
+if os.name != 'nt':
+    UNUSED = tuple(n for n in UNUSED if n not in NEEDED_ON_LINUX)
 
 
 def used(entry):
     path = entry[0].replace('\\', '/')
-    return not (path.startswith('PySide6/translations/')
-                or path.rsplit('/', 1)[-1].startswith(UNUSED))
+    name = path.rsplit('/', 1)[-1]
+    plain = name[3:] if os.name != 'nt' and name.startswith('lib') else name
+    return not (path.startswith(('PySide6/translations/',
+                                 'PySide6/Qt/translations/'))
+                or name.startswith(UNUSED) or plain.startswith(UNUSED))
 
 
 LEFT_OUT = ['_hashlib', '_ssl', 'ssl', 'tkinter',

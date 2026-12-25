@@ -17,6 +17,24 @@ the editor, see the [README](../README.md); what is done and what is not,
 - `capstone` only for `research/disasm.py`; the mGBA core for boot tests and the
   scene preview ([third-party programs](../thirdparty/README.md)).
 
+### On Linux
+
+Tried on Ubuntu 26.04 in WSL only, with Python 3.14.
+
+```sh
+sudo apt install python3-venv libegl1 libgl1 libdbus-1-3 libfontconfig1 \
+    libxkbcommon0 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 \
+    libxcb-keysyms1 libxcb-shape0 libpulse0
+python3 -m venv ~/ffta-venv && source ~/ffta-venv/bin/activate
+pip install -r requirements-ui.txt
+```
+
+These are what Qt's libraries link to. Also, as wanted: `mgba-qt` (play test),
+`python3-tk` and `pulseaudio-utils` (window and sound of
+`python -m ffta.gfx.spells play`). The boot tests and the scene preview need
+the [libretro core](https://buildbot.libretro.com/nightly/linux/x86_64/latest/mgba_libretro.so.zip)
+unpacked to `thirdparty/mGBA/libretro/mgba_libretro.so`.
+
 ## Open FFTA Editor (the window)
 
 In a terminal in the repository folder:
@@ -47,19 +65,27 @@ Portraits, unit sprites, screen pictures, tile sheets and icons put together as
 on screen, with the tile, ROM address and other users of every dot. Nothing is
 written ([design and limits](design/picture-viewer.md)). Not in the `.exe`.
 
-## Build the editor as an .exe
+## Build the editor as one program
 
 ```sh
 pip install -r requirements-ui.txt pyinstaller
 python release/make_exe.py             # build/exe/FFTA Editor.exe and FFTA-Editor.zip
 ```
 
-One Windows program that needs no Python; the zip adds
+PyInstaller builds for the system it runs on. On Windows: one program that
+needs no Python; the zip adds
 [a note for its user](../release/README.txt). It holds no game data: the user picks
 their own ROM, and puts mGBA in `thirdparty/mGBA/` beside the exe for play test.
 With a ROM in `rom/`, the build runs the new exe once: workspace, every page, a
 scene and a spell with sound, export. What is left out to keep it small is in
 `release/editor.spec`: a new import of one of those needs its line removed.
+
+On Linux the same command writes `build/exe/FFTA Editor` and
+`FFTA-Editor-linux-x86_64.tar.gz`; PyInstaller also needs `objdump`
+(`binutils`). The program takes system libraries from the build machine, so it
+asks for that machine's glibc or newer: 2.43 when built on Ubuntu 26.04. For
+older systems, build on the oldest one to support (same steps; on 22.04 the
+floor would be 2.35, not tried). PySide6 itself asks for 2.34.
 
 ## Layout
 

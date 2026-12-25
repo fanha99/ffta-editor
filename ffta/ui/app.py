@@ -628,7 +628,8 @@ class Window(QMainWindow):
             return workspace.emulator(workspace.write_build(self.ws))
 
         def then(command):
-            subprocess.Popen(command, cwd=os.path.dirname(command[-1]))
+            with workspace.outside_environment():
+                subprocess.Popen(command, cwd=os.path.dirname(command[-1]))
         self.run(build, then)
 
     def watch(self, scene):
