@@ -274,13 +274,14 @@ def end_others(world, state):
         quit_mission(world, state, found)
 
 
-def why_not(world, state, ident, unit=None):
-    """Why `ident` cannot be taken (0805DF94), or None."""
+def why_not(world, state, ident, unit=None, terms=False):
+    """Why `ident` cannot be taken (0805DF94), or None.  `terms`: what the
+    pub asks before a unit is chosen for a dispatch."""
     m = mission(world, ident)
     status = dict(state['missions']).get(ident)
     if status not in (wm.SEEN, wm.OFFERED):
         return 'not offered'
-    if m['type'] == 0 and unit is None:
+    if m['type'] == 0 and unit is None and not terms:
         return 'a dispatch needs a unit'
     if unit is not None:
         if any(a.get('unit') == unit.slot

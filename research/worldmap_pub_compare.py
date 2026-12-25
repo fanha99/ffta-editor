@@ -73,6 +73,20 @@ QUIT_STEPS = STEPS[:9] + (
     ('quitted', ((A, 'a', 250),)),
     ('after', ((A, 'a', 250),)),
 )
+MEMBER_STEPS = STEPS[:4] + (
+    ('page', ((A, 'a', 90),)),
+    ('dispatch', ((A, 'a', 150),)),
+    ('speech2', ((A, 'a', 150),)),
+    ('members', ((A, 'a', 120),)),
+    ('m_down', ((DOWN, 'down', 60),)),
+    ('m_down2', ((DOWN, 'down', 60),)),
+    ('m_down3', ((DOWN, 'down', 60),)),
+    ('m_down4', ((DOWN, 'down', 60),)),
+    ('m_down5', ((DOWN, 'down', 60),)),
+    ('m_wrap', ((DOWN, 'down', 60),)),
+    ('m_up', ((0x40, 'up', 60),)),
+    ('m_back', ((B, 'b', 120),)),
+)
 LISTED = ('Delia Dunes', 'White Flowers', 'Watching You', 'Fowl Thief',
           'Golden Gil', 'Snow Fairy', 'Girl In Love')
 
@@ -161,7 +175,8 @@ def main(argv):
                for r in files.rows('stats/missions.tsv')}
     listed = [by_name[n] for n in LISTED]
     drawn = {'White Flowers': (495, 63)}
-    for sheet, steps in (('pub', STEPS), ('quit', QUIT_STEPS)):
+    for sheet, steps in (('pub', STEPS), ('quit', QUIT_STEPS),
+                         ('members', MEMBER_STEPS)):
         state = new_state(data, listed)
         state['rolled'] = {by_name[n]: {'items': list(v), 'cards': [0, 0]}
                            for n, v in drawn.items()}

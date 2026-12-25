@@ -15,8 +15,8 @@ are 'menu', 'say' (the keeper speaks), 'rumors', 'rumor', 'missions',
 and 'quit_confirm'.  `members` are the clan's units
 (ffta.scene.clan), of whom a dispatch takes one.
 
-Not drawn: the preview and Info of a member, the EQUIP window of mission
-items (none are brought).
+Not drawn: the status screen R Info opens, the EQUIP window of mission items
+(none are brought).
 docs/formats/graphics.md ("The pub").
 """
 import random
@@ -33,7 +33,11 @@ EVENT, KEEPER = 'pub_event', 'pub_keeper'
 GREETING, AGAIN = 62, 63
 HEARD = 64
 NO_RUMORS, NO_MISSIONS, WHAT_MISSION, ACCEPTED_ONES, NONE_TAKEN = 65, 66, 67, 68, 69
-FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 71, 72, 74, 75, 76
+NOBODY, FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 70, 71, 72, 74, 75, 76
+AWAY_OR_UNFIT = 0x1C
+PREVIEW_ANIMATIONS = {0: 3, 1: 6, 2: 6, 3: 0, 4: 0, 5: 3}
+NEVER_SENT = (2, 8)
+LEVEL_ROW = 13
 THANKS, WINDOW_SHOPPING = 78, 85
 QUITTED, ASK_QUIT = 81, 3
 PAID, PROMPT_Y, PROMPT_AT = 68, 7, ((40, 0), (72, 4))
@@ -57,6 +61,7 @@ class Layers:
     def __init__(self):
         self.panel, self.fill, self.pointer, self.colours = {}, {}, {}, []
         self.say, self.say_page = None, 0
+        self.preview = None
 
     def add(self, window):
         self.panel.update(window.panel)
@@ -136,7 +141,7 @@ def _go(state, screen, **more):
 def _say(state, number, then, values=(), **more):
     """The keeper speaks; a key goes on to screen `then`."""
     _go(state, 'say', message=number, then=then, values=dict(values),
-        **dict({'bare': False}, **more))
+        say_page=0, **dict({'bare': False}, **more))
 
 
 def _menu(state, row):
@@ -168,6 +173,9 @@ def _rows(world, state):
 def pages(world, state):
     """How many pages the open text has."""
     menu = state['menu']
+    if menu['screen'] == 'say':
+        return len(boxtext.layout(Glyphs(world), message(
+            world, ('table', 4, menu['message']), menu['values'])))
     if menu['screen'] == 'rumor':
         return len(_rumor_pages(world, menu['rumor']))
     return 4 if menu.get('unit') is not None or menu.get('asked') else 3
@@ -216,7 +224,9 @@ def press(world, state, key, members=()):
             _accepted(world, state)
     elif screen == 'say':
         if key == 'a' or key == 'b' and not menu.get('a_only'):
-            if menu['then'] == 'accepted':
+            if menu['say_page'] + 1 < pages(world, state):
+                _go(state, screen, say_page=menu['say_page'] + 1)
+            elif menu['then'] == 'accepted':
                 _accepted(world, state, bare=True)
             else:
                 _go(state, menu['then'], a_only=False,
@@ -281,6 +291,7 @@ def press(world, state, key, members=()):
             _take(world, state, members)
     elif screen == 'members':
         window = _window(world, MEMBER_WINDOW)
+        members = sendable(world, state, members, menu['mission'])
         if key in ('up', 'down') and members:
             state['menu'] = _scroll(
                 dict(menu, first=menu.get('member_first', 0)),
@@ -306,11 +317,33 @@ def press(world, state, key, members=()):
 
 def _take(world, state, members):
     """A on a mission's page: a dispatch asks whom to send."""
-    mission = missionflow.mission(world, state['menu']['mission'])
-    if mission['type'] == 0:
-        _say(state, DISPATCH, 'members', member=0, member_first=0)
-    else:
+    ident = state['menu']['mission']
+    mission = missionflow.mission(world, ident)
+    if mission['type']:
         _check(world, state, None)
+    elif not sendable(world, state, members):
+        _say(state, NOBODY, 'detail')
+    else:
+        state.setdefault('clan_levels', [[1, 0] for _ in range(9)])
+        reason = missionflow.why_not(world, state, ident, terms=True)
+        if reason:
+            _refuse(world, state, ident, None, reason)
+        elif not sendable(world, state, members, ident):
+            _refuse(world, state, ident, None, 'the unit has another job')
+        else:
+            _say(state, DISPATCH, 'members', member=0, member_first=0,
+                 bare=True)
+
+
+def sendable(world, state, members, ident=None):
+    """The members a dispatch can choose from, in the game's order
+    (080611F0); with `ident`, those of the job it asks for."""
+    away = {a.get('unit') for a in state.get('accepted', {}).values()}
+    job = ident and missionflow.mission(world, ident)['need_job']
+    return [m for m in sorted(members, key=lambda m: -m.slot)
+            if m.special not in NEVER_SENT and not m.flags & AWAY_OR_UNFIT
+            and m.slot not in away
+            and (not job or missionflow.job_key(world, m.job) == job)]
 
 
 def _check(world, state, unit):
@@ -322,8 +355,11 @@ def _check(world, state, unit):
         _go(state, 'confirm', asked=True, answer=0, page=3,
             unit=None if unit is None else unit.slot)
         return
-    if reason not in REFUSALS:
-        return
+    if reason in REFUSALS:
+        _refuse(world, state, ident, unit, reason)
+
+
+def _refuse(world, state, ident, unit, reason):
     values = _values(world, state, ident, unit)
     values[0x15] = values[0x24] if values[0x24] != '-' else values[0x25]
     _say(state, REFUSALS[reason],
@@ -492,7 +528,8 @@ def _list_window(world, layers, state):
                 'running': QUIT_WINDOW}[screen]
         first, row = menu.get('first', 0), menu.get('row', 0)
     size = _window(world, kind)
-    ids = layers.members if screen == 'members' else _rows(world, state)
+    ids = (sendable(world, state, layers.members, menu['mission'])
+           if screen == 'members' else _rows(world, state))
     shown = min(len(ids), size['rows'])
     left, width = size['x'], size['width'] + 2
     top = size['y']
@@ -540,6 +577,39 @@ def _list_window(world, layers, state):
             _sprite(world, window.pointer, 'obj_small', (arrow,), 1,
                     (left + width - 1) * 8, y, vflip=flip)
     layers.add(window)
+
+
+def _preview(world, state, layers):
+    """The window of the member the hand is on: its level and the R button
+    (0802995C, 08029D48).  `layers.preview` is that member and the scene
+    animation of its sprite (08060E30, 080614C4)."""
+    menu = state['menu']
+    ident = menu['mission']
+    members = sendable(world, state, layers.members, ident)
+    if not members:
+        return
+    member = members[menu.get('member', 0)]
+    grade = missionflow.score(world, state, ident, member)
+    layers.preview = member, PREVIEW_ANIMATIONS[grade]
+    banner = world.sheet_tiles('worldmap/banner_tiles_alt')
+    window = Window(world, 20, 8, 6, 7, frame=False)
+    for row, left, middle, right in ((0, 13, 19, 14), (6, 15, 20, 16),
+                                     *((n, 17, 3, 18) for n in range(1, 6))):
+        for column in range(6):
+            number = left if not column else right if column == 5 else middle
+            window.put(window.panel, window.frame, number, column, row, 11)
+    row = LEVEL_ROW - 8
+    for column, number in ((1, 33), (2, 34)):
+        window.put(window.panel, banner, number, column, row, 13)
+    level = str(member.record.get('level', 1))
+    for column, digit in enumerate(level, 5 - len(level)):
+        window.put(window.panel, window.frame, 30 + int(digit), column, row,
+                   13)
+    layers.add(window)
+    info = Window(world, 24, 2, 3, 2, frame=False)
+    for n in range(6):
+        info.put(info.panel, banner, 17 + n, n % 3, n // 3, 13)
+    layers.add(info)
 
 
 def _sprite(world, out, sheet, tiles, wide, x, y, palette=0, hflip=False,
@@ -705,11 +775,14 @@ def layers(world, state, members=()):
     elif screen == 'say':
         out.say = message(world, ('table', 4, menu['message']),
                           menu['values'])
+        out.say_page = menu['say_page']
         funds = (menu['message'] != WINDOW_SHOPPING
                  and not menu.get('bare'))
     elif screen in ('rumors', 'missions', 'running', 'members'):
         _list_window(world, out, state)
-        funds = screen not in ('rumors', 'running')
+        funds = screen == 'missions'
+        if screen == 'members':
+            _preview(world, state, out)
     elif screen == 'rumor':
         _rumor_window(world, out, state)
     else:

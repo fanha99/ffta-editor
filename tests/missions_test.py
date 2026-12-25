@@ -13,11 +13,13 @@ import shutil
 import testlib as t
 from ffta import export_assets, savefile
 from ffta.gamedata import missionflow as mf
-from ffta.gamedata import cards, worldmission, worldview
+from ffta.gamedata import cards, worldmission, worldpub, worldview
+from ffta.scene import clan
 from cards_test import LIST_MISSIONS, MONTH, PLACES, SEED, SET_FLAG
 from cards_test import open_missions
 
-STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules')
+STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules',
+         'font', 'dialogue')
 EWRAM_BASE = 0x02000000
 HOLDINGS = ((savefile.ITEMS, 4 * (savefile.ITEM_SLOTS + savefile.EXTRA_SLOTS)),
             (savefile.CARDS, 2 * savefile.CARD_COUNT),
@@ -598,6 +600,44 @@ def quitting(world, game):
             'in the game', *t.differs(pairs))
 
 
+def dispatching(world):
+    """A dispatch's two pages, its member list (080611F0) and refusals."""
+    missions, _ = worldmission.table(world)
+    ident = next(i for i in missions if 0 < i < 512 and not any(
+        mf.mission(world, i)[k]
+        for k in ('type', 'need_job', 'need_item1', 'need_skill')))
+    units = [clan.Member(slot, special, 2, flags=flags)
+             for slot, (special, flags) in enumerate(
+                 ((2, 0), (8, 0), (1, 0), (1, 0x4), (1, 0)))]
+
+    def offer():
+        return {'save': bytearray(blank()), 'funds': 99999, 'days': {},
+                'missions': [(ident, worldmission.OFFERED)], 'accepted': {},
+                'places': {}, 'clan_levels': [[99, 0] for _ in range(9)],
+                'menu': {'screen': 'detail', 'mission': ident, 'page': 0,
+                         'unit': None, 'asked': False, 'shown': [ident]}}
+
+    state = offer()
+    worldpub.press(world, state, 'a', units)
+    seen = [state['menu']['screen'], state['menu']['message']]
+    for _ in range(2):
+        worldpub.press(world, state, 'a', units)
+        seen.append(state['menu']['screen'])
+    worldpub.press(world, state, 'a', units)
+    seen.append(state['menu']['unit'])
+    t.check('a dispatch speaks two pages, then lists the members who can go',
+            seen == ['say', 76, 'say', 'members', 4], str(seen))
+    state = offer()
+    worldpub.press(world, state, 'a', units[:2])
+    seen = [state['menu']['message']]
+    state = offer()
+    state['funds'] = 0
+    worldpub.press(world, state, 'a', units)
+    seen.append(state['menu']['message'])
+    t.check('the keeper refuses before the list is shown',
+            seen == [70, 71], str(seen))
+
+
 def pub(world, game):
     """The pub leaves mission 0x17F out while a special unit is in."""
     missions, _ = worldmission.table(world)
@@ -646,6 +686,7 @@ def main():
     trades(world, game)
     pub(world, game)
     quitting(world, game)
+    dispatching(world)
     t.finish()
 
 

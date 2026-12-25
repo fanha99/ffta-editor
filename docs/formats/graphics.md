@@ -396,8 +396,22 @@ mission is quit (`game-data.md`), message 81.  A then rebuilds the list:
 message 68 and the list, or message 69 and the menu; the cursor is back on the
 Quit row.  No funds box is up after quitting.
 
-Not drawn: the member's preview and R Info, the EQUIP window and the mission
-item messages (88, 89).  Members are a new game's clan.
+Member list (`080611F0`, window 4, title MEMBERS, no funds box): the clan's
+records last to first, without specials 2 and 8, flags `u16` +0x28 bits
+`0x1C`, those away, and for a mission with `need_job` other jobs.  Beside it,
+for the member the hand is on: a 6x7 window at cell (20, 8) (frame tiles
+13..20, fill 3, palette 11), "Lv:" (`banner_tiles_alt` 33, 34) and the level
+(frame tiles 30..39) on row 13; "R Info" (`banner_tiles_alt` 17..22) at cell
+(24, 2), palette 13; the unit's sprite anchored at (184, 100) (`0802995C`,
+`08029D48`).  It plays animation 0 for 32 frames, then by the grade
+`080CF310` would give the member: 1, 2 animation 6; 3, 4 stays 0; 0, 5
+animation 3 (`080614C4`, `08021004`, `08060E30`).  Another member starts over.
+R opens the unit's whole status screen (`g_state_0200F390` mode `0x1B`), not
+ported: R does nothing here.  Compared with mGBA (`members`, `m_*` steps): the
+differences are the keeper, a torch, the hand and the page arrows.
+
+Not drawn: the EQUIP window and the mission item messages (88, 89).  Members
+are a new game's clan.
 
 ### The card keeper
 

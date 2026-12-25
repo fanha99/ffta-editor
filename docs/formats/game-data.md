@@ -1029,7 +1029,11 @@ then icons 1 and 0 in turn.  A type 1 needs a free clan record.  Shown ones
 get status 1; if the list is not full, other 1s go back to 2.  mGBA: order
 and statuses of two lists equal.  The screen itself is not drawn.
 
-**Taking and ending a mission** (`ffta/gamedata/missionflow.py`).  Accepting
+**Taking and ending a mission** (`ffta/gamedata/missionflow.py`).  A on an
+offered mission's page (`0805DF94`) refuses, in this order: a dispatch with
+nobody to send (message 70 of table 4), the fee (71), the required items (87,
+73 or 72), the skill (74), no member of `need_job` (75).  Else a dispatch
+speaks message 76 (two pages) and shows the member list.  Accepting
 (`080D0B48`) takes the fee (with the town's discount or surcharge), sets
 status 0, `days_limit`, `done_amount`, moves the entry to the end and, for a
 dispatch, rolls the grade.  The unit's score (`080CF310`): level, max HP, max

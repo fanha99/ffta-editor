@@ -8,10 +8,11 @@ from PySide6.QtGui import QImage, QPainter
 
 from ffta.gamedata import worldpub, worldview
 from ffta.pic import bgr
-from ffta.scene import boxtext, stage as scene
+from ffta.scene import boxtext, clan, stage as scene
 from ffta.ui import stagebox, stageview
 
 STEPS = 600
+PREVIEW_ANCHOR = 184, 100
 BOX_CORNER = 0x82
 
 
@@ -50,10 +51,28 @@ class Room:
         image = QImage(bytes(data), worldview.W, worldview.H,
                        3 * worldview.W, QImage.Format_RGB888) \
             .convertToFormat(QImage.Format_ARGB32)
+        if over.preview is not None:
+            self._preview(image, *over.preview)
         if over.say is not None:
             self._speech(image, over.say, over.say_page,
                          getattr(over, 'answer', None))
         return image
+
+    def _preview(self, image, member, animation):
+        found = clan.sprite(self.data, member)
+        if found is None:
+            return
+        number, bank, own = found
+        palette = (True, own - 1) if own else (False, bank)
+        layers = stageview.View(self.data).frame_layers(number, palette,
+                                                        animation, 0)
+        x, y = PREVIEW_ANCHOR
+        painter = QPainter(image)
+        for frames in layers:
+            if frames:
+                for piece, left, top in frames[1 % len(frames)][1]:
+                    painter.drawImage(x + left, y + top, piece)
+        painter.end()
 
     def _speech(self, image, text, page, answer=None):
         """The keeper's box: stagebox's pieces, at the pub's size."""
