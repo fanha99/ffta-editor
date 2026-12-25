@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
 from ffta.battle import poses
-from ffta.gamedata import abilities, index, jobs
+from ffta.gamedata import index
 from ffta.gfx import spell, sprites
 from ffta.gfx.spellfast import Painter
 from ffta.gfx.spells import PLAYABLE, before, effect, numbers, units
@@ -33,26 +33,6 @@ def edited(ws):
         return ws.image(built.SPELLS)[0]
 
 
-def users(rom, animation):
-    """(sprite set, job record, ability) of every job and special unit that
-    can use an ability playing the animation."""
-    base = index.address(rom, 'abilities') - poses.B
-    count = index.counts(rom)[0]['abilities']
-    refs = {i for i in range(1, count)
-            if struct.unpack_from('<H', rom, base + i * poses.ABILITY_REC
-                                  + poses.ABILITY_ANIMATION)[0] == animation}
-    if not refs:
-        return
-    ui = [jobs.decode(rom, p) for p in jobs.pointer_table(rom, jobs.UI_NAMES)]
-    lists = abilities.read_race_lists(rom, ui)
-    for _, _, _, number, r in poses.units(rom):
-        race, first, last = r[4], r[0x2E], r[0x2F]
-        if 0 < race < len(lists) and first:
-            for entry in lists[race]['entries'][first:last + 1]:
-                if entry['type'] in poses.ACTION_TYPES and entry['ref'] in refs:
-                    yield number, r, entry['ref']
-
-
 def actor(rom, animation):
     """(attacker's sprite set, weapon item, whether on oneself) for a preview:
     the first job that can use the animation's ability with every pose it asks
@@ -60,22 +40,17 @@ def actor(rom, animation):
     check = poses.Check(rom)
     base = index.address(rom, 'abilities') - poses.B
     asked = poses.table().get(animation, ())
-    first = None
-    for number, r, ref in users(rom, animation):
-        if not 0 < number < len(check.sets):
+    weapons, first = {}, None
+    for i in range(1, sprites.ITEM_COUNT):
+        at = sprites.ITEMS - poses.B + i * sprites.ITEM_REC
+        if struct.unpack_from('<H', rom, at + poses.ITEM_SPRITE)[0]:
+            weapons.setdefault(rom[at + poses.ITEM_TYPE], i)
+    for _, _, _, number, _, kinds, entry, played in poses.users(rom):
+        if played != animation or not 0 < number < len(check.sets):
             continue
-        mask, = struct.unpack_from(
-            '<I', rom, jobs.EQUIP_MASK - poses.B + 4 * r[0x2D])
-        own = rom[base + ref * poses.ABILITY_REC + RANGE] == 0
-        weapons = {}
-        for i in range(1, sprites.ITEM_COUNT):
-            at = sprites.ITEMS - poses.B + i * sprites.ITEM_REC
-            kind = rom[at + poses.ITEM_TYPE]
-            drawn, = struct.unpack_from('<H', rom, at + poses.ITEM_SPRITE)
-            if drawn and 0 < kind < poses.WEAPON_TYPES and mask >> (kind - 1) & 1:
-                weapons.setdefault(kind, i)
-        for kind, item in sorted(weapons.items()) or [(0, 0)]:
-            found = number, item, own
+        own = rom[base + entry['ref'] * poses.ABILITY_REC + RANGE] == 0
+        for kind in [k for k in kinds if k in weapons] or [0]:
+            found = number, weapons[kind] if kind else 0, own
             first = first or found
             if not any(check.fault(number, c, e, (kind,) if kind else ())
                        for c, e in asked):

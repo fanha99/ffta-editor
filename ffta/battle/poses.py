@@ -161,37 +161,42 @@ def units(rom):
                 yield 'special', i, unit['name_id'], unit['sprite'], r
 
 
-def faults(rom):
-    """(check, [(kind, id, name id, set, ability, ability name, animation,
-    (level, weapon types))]) of an image."""
-    check, out = Check(rom), []
+def users(rom):
+    """(kind, id, name id, set, record, weapon types, lists' entry, animation)
+    of every ability each job and special unit can use in battle."""
     ui = [jobs.decode(rom, p) for p in jobs.pointer_table(rom, jobs.UI_NAMES)]
     lists = abilities.read_race_lists(rom, ui)
     base = index.address(rom, 'abilities') - B
     count = index.counts(rom)[0]['abilities']
     for kind, ident, name, number, r in units(rom):
         race, first, last = r[4], r[0x2E], r[0x2F]
-        if not 0 < race < len(lists) or not first or \
-                not 0 < number < len(check.sets):
+        if not 0 < race < len(lists) or not first:
             continue
         mask = struct.unpack_from('<I', rom,
                                   jobs.EQUIP_MASK - B + 4 * r[0x2D])[0]
-        kinds = tuple(t for t in sorted(check.weapons)
-                      if t and mask >> (t - 1) & 1)
+        kinds = tuple(t for t in range(1, WEAPON_TYPES) if mask >> (t - 1) & 1)
         for entry in lists[race]['entries'][first:last + 1]:
             ref = entry['ref']
-            if not 0 < ref < count or entry['type'] not in ACTION_TYPES:
-                continue
-            anim = struct.unpack_from(
-                '<H', rom, base + ref * ABILITY_REC + ABILITY_ANIMATION)[0]
-            if anim not in table():
-                continue
-            level = check.level(number, anim, kinds)
-            if level and kind == 'special' and level[0] == 'all':
-                level = 'some', ()
-            if level:
-                out.append((kind, ident, name, number, ref, entry['name'],
-                            anim, level))
+            if 0 < ref < count and entry['type'] in ACTION_TYPES:
+                yield kind, ident, name, number, r, kinds, entry, \
+                    struct.unpack_from('<H', rom, base + ref * ABILITY_REC
+                                       + ABILITY_ANIMATION)[0]
+
+
+def faults(rom):
+    """(check, [(kind, id, name id, set, ability, ability name, animation,
+    (level, weapon types))]) of an image."""
+    check, out = Check(rom), []
+    for kind, ident, name, number, _, kinds, entry, anim in users(rom):
+        if not 0 < number < len(check.sets) or anim not in table():
+            continue
+        level = check.level(number, anim, tuple(t for t in kinds
+                                                if t in check.weapons))
+        if level and kind == 'special' and level[0] == 'all':
+            level = 'some', ()
+        if level:
+            out.append((kind, ident, name, number, entry['ref'],
+                        entry['name'], anim, level))
     return check, out
 
 
