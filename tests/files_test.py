@@ -11,7 +11,7 @@ import testlib as t
 from ffta import savefile, workspace
 from ffta.core import files
 from ffta.gamedata import worldmenu, worldview
-from ffta.scene import assetdata, clan
+from ffta.scene import built, clan
 
 def put(root, rel, header, *rows):
     path = os.path.join(root, *rel.split('/'))
@@ -52,12 +52,16 @@ def main():
             and savefile.mission(read, 3)['encounter_entry'] > 0)
 
     first = read.rows('stats/story_recruits.tsv')[0]
-    put(ws, 'stats/story_recruits.tsv', ('id', 'job'), (first['id'], 2))
-    scene = assetdata.AssetData(ws)
+    jobs = {r['id']: r for r in read.rows('stats/jobs.tsv')}
+    other = next(i for i, r in jobs.items() if i != first['job']
+                 and r['race'] == jobs[first['job']]['race'])
+    put(ws, 'stats/story_recruits.tsv', ('id', 'job'), (first['id'], other))
+    os.remove(os.path.join(ws, 'stats', 'missions.tsv'))    # no build takes
+    scene = built.of(workspace.Workspace(ws))               # its empty cells
     unit = int(first['unit'])
     t.check('the scene\'s data lays a partial sheet over the original',
-            clan.story_job(scene, unit) == 2 and len(
-                scene._rows('id', 'stats', 'jobs.tsv')) > 100)
+            clan.story_job(scene, unit) == int(other)
+            and len(clan.tables(read).jobs) > 100)
     name = savefile.names_of(read)
     t.check('names of jobs and items come from names/',
             name('jobs', 2) == 'Soldier' and name('items', 1) == 'Shortsword',

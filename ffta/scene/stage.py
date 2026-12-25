@@ -382,7 +382,7 @@ class Stage:
     event = None        # whose text the box shows; set by of_event
 
     def __init__(self, source, code, world=None, tap=None, clan=None):
-        """`source` is a ROM image or an assetdata.AssetData; `code` is one
+        """`source` is a ROM image or a romdata.RomData; `code` is one
         script's bytes.  With `tap` a message is answered by itself after that
         many frames."""
         self.data, self.code = romdata.of(source), bytes(code)

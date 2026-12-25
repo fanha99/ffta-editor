@@ -12,7 +12,6 @@ tiles and colours are loader blocks of spells/, the icon is icons/items/.
 """
 from ffta.core.build import B
 from ffta.gfx import icons
-from ffta.gfx.screens_gba import read_indexed
 from ffta.gfx.spell import Frame, Spell
 from ffta.gfx.spells import assets, potion
 from ffta.scene import effectfiles
@@ -94,8 +93,6 @@ class Particles(Spell):
 
 def _icon(data):
     """(16 rows of colour numbers, [(r, g, b)]) of the item's icon."""
-    if hasattr(data, 'files'):
-        return read_indexed(data.files.find('icons/items/%03d.png' % ITEM))
     bank, rows = icons.load(data.rom, icons.ICONS, icons.NIBBLES)[ITEM]
     return rows, icons.banks(data.rom)
 

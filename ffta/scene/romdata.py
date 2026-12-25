@@ -1,8 +1,8 @@
 """What the scene player asks of the game, read from a ROM image.
 
 The player (stage.py and ffta/ui/stage*.py) takes all its data through the
-methods of `RomData`; `assetdata.AssetData` has the same ones over an exported
-folder.  `of(x)` takes either a ROM image or such an object.
+methods of `RomData`, over a ROM or over a workspace built into an image
+(built.py).  `of(x)` takes either a ROM image or such an object.
 
 Colours are BGR555 words unless a method says otherwise; `tiles` are GBA 4bpp
 bytes.

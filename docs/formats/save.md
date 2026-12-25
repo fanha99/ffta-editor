@@ -69,7 +69,7 @@ only.
 
 `savefile.py set` writes a later point of the story: `--place LOC=SLOT`,
 `--here SLOT`, `--date M/D`, `--flag`, `--var`, and `--done MISSION` (done flag;
-with `--data DIR`, a workspace or assets folder, the mission's two winning effects). Booted: places and flags load
+with `--data DIR`, a workspace, the mission's two winning effects). Booted: places and flags load
 and survive a save (`tests/progress_test.py --boot`).
 
 `--story MISSION --data DIR` moves to the point where that mission is offered:

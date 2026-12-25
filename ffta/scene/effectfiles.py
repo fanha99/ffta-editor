@@ -15,8 +15,8 @@ and is listed in MODULES below.  It then reads them with
 
     found = effectfiles.load(data, NAME)        {part: value}, or None
 
-from a RomData (the ROM itself) or an AssetData (the files), with the same values from each.  None:
-the export was made before the effect.  Values:
+from a RomData (the ROM itself, or a workspace built into an image).  The
+files are what the build reads.  Values:
 
     Table    [(column, ...) a row]
     Colours  [BGR555]
@@ -226,16 +226,9 @@ def _parse(part, path):
 
 
 def load(data, name, parts=None):
-    """{part: value} of the effect `name` from a scene's data, None when the
-    export lacks it."""
+    """{part: value} of the effect `name` from a scene's data."""
     def make():
-        declared = parts or effects()[name]
-        if not hasattr(data, 'files'):
-            return {p.name: p.read(data.rom) for p in declared}
-        paths = [data.files.find(_file(name, p)) for p in declared]
-        if not all(map(os.path.exists, paths)):
-            return None
-        return {p.name: _parse(p, path) for p, path in zip(declared, paths)}
+        return {p.name: p.read(data.rom) for p in parts or effects()[name]}
     return data._once(('effect files', name), make)
 
 
@@ -282,23 +275,12 @@ def apply_scene(builder, scene):
 # ---- what spells/ holds ------------------------------------------------------
 
 def spell_tiles(data, block):
-    """[pixel value] of a loader tile block: spells/tiles/<block>.png of an
-    export (its greys are the values), or the ROM."""
-    if not hasattr(data, 'files'):
-        tile = assets.read_tiles(data.rom)[block]
-        return assets.unpack_pixels(assets._stored(data.rom, block, tile)[0],
-                                    tile['bits'], tile['pixels'])
-    rows = read_indexed(data.files.find('spells/tiles/%08X.png' % block))[0]
-    return assets._unstrip(rows, len(rows) * len(rows[0]))
+    """[pixel value] of a loader tile block."""
+    tile = assets.read_tiles(data.rom)[block]
+    return assets.unpack_pixels(assets._stored(data.rom, block, tile)[0],
+                                tile['bits'], tile['pixels'])
 
 
 def spell_colours(data, block):
-    """[[BGR555] a row] of a loader palette block: spells/palettes.tsv, or
-    the ROM."""
-    if not hasattr(data, 'files'):
-        return assets.read_block(data.rom, block)
-    rows = {int(r['row']): r for r in data.files.rows('spells/palettes.tsv',
-                                                      ('palette', 'row'))
-            if int(r['palette'], 0) == block}
-    return [[assets.parse_colour(rows[n]['c%d' % i]) for i in range(16)
-             if rows[n].get('c%d' % i)] for n in sorted(rows)]
+    """[[BGR555] a row] of a loader palette block."""
+    return assets.read_block(data.rom, block)

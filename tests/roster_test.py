@@ -13,13 +13,13 @@ import sys
 import tempfile
 
 import testlib as t
-from ffta import export_assets, savefile
+from ffta import export_assets, savefile, workspace
 from ffta.core import files as datafiles
 from ffta.battle import unitsheet
 from ffta.core import mgba
 from ffta.core.build import B, RomBuilder, allow_base
 from ffta.gamedata import clanrules, names, stats
-from ffta.scene import assetdata, clan, preview, romdata, scriptasm
+from ffta.scene import built, clan, preview, romdata, scriptasm
 
 STEPS = ('data tables', 'names', 'learn lists', 'battle tables', 'units',
          'engine data',
@@ -38,7 +38,23 @@ PICKS = (((8,), 255, 1), ((8, 2), 255, 0), ((8,), 254, 1), ((9,), 255, None),
 def export(rom, folder):
     for step in STEPS:
         export_assets.export(rom, folder, only=step)
-    return assetdata.AssetData(folder)
+
+
+def of_workspace(folder, sheets=()):
+    """(what the player reads of a new workspace holding `sheets`, {path in
+    it: text})."""
+    workspace.create(t.ROM, folder)
+    for rel, text in dict(sheets).items():
+        path = os.path.join(folder, *rel.split('/'))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(text)
+    return built.of(workspace.Workspace(folder))
+
+
+def text(path):
+    with open(path, encoding='utf-8', newline='') as f:
+        return f.read()
 
 
 def told(found):
@@ -120,26 +136,13 @@ def image_file(name, image):
     return path
 
 
-class Partial:
-    """An export with a workspace's few rows over it."""
-
-    def __init__(self, data, folder):
-        self.data = data
-        self.files = datafiles.Files(folder, data.files.folder)
-
-    def __getattr__(self, name):
-        return getattr(self.__dict__['data'], name)
-
-
-def partial(data, folder):
-    for rel, rows in (('units/units.tsv', ['encounter\tunit\tjob\tlevel',
-                                           '28\t5\t0x21\t', '28\t6\t20\t']),
-                      ('stats/items.tsv', ['id\tattack', '162\t40'])):
-        path = os.path.join(folder, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w', encoding='utf-8', newline='\n') as f:
-            f.write('\n'.join(rows) + '\n')
-    return Partial(data, folder)
+def partial(folder):
+    """A workspace with a few rows and cells of two sheets."""
+    return of_workspace(folder, {
+        rel: '\n'.join(rows) + '\n' for rel, rows in (
+            ('units/units.tsv', ['encounter\tunit\tjob\tlevel',
+                                 '28\t5\t0x21\t', '28\t6\t20\t']),
+            ('stats/items.tsv', ['id\tattack', '162\t40']))})
 
 
 # clan/rules.tsv edits: every kind of instruction is written
@@ -165,12 +168,11 @@ def edit_rules(path, out, edits):
 
 def rules_checks(rom, data, temp, run_game):
     """clan/rules.tsv: read, written back, and what the clan makes of it."""
-    sheet = os.path.join(data.folder if hasattr(data, 'folder')
-                         else os.path.join(temp, 'assets'), 'clan', 'rules.tsv')
+    sheet = os.path.join(temp, 'assets', 'clan', 'rules.tsv')
     b = RomBuilder(rom)
     t.check('an unedited clan/rules.tsv changes nothing',
             clanrules.apply(b, sheet) == 0 and b.result() == rom)
-    edited = os.path.join(temp, 'rules_ws', 'clan', 'rules.tsv')
+    edited = os.path.join(temp, 'edited_rules', 'rules.tsv')
     edit_rules(sheet, edited, EDITS)
     b = RomBuilder(rom)
     clanrules.apply(b, edited)
@@ -179,7 +181,8 @@ def rules_checks(rom, data, temp, run_game):
     t.check('the edited rules read back from the image',
             found == dict(clanrules.read(rom), **EDITS),
             {k: v for k, v in found.items() if EDITS.get(k, v) != v})
-    ws = Partial(data, os.path.join(temp, 'rules_ws'))
+    ws = of_workspace(os.path.join(temp, 'rules_ws'),
+                      {'clan/rules.tsv': text(edited)})
     mine, built = clan.new_game(ws), clan.new_game(romdata.RomData(image))
 
     def whole(c):
@@ -222,7 +225,8 @@ def main():
     boot = '--boot' in sys.argv
     with tempfile.TemporaryDirectory() as temp:
         folder = os.path.join(temp, 'assets')
-        data = export(rom, folder)
+        export(rom, folder)         # the sheets the build's steps read here
+        data = of_workspace(os.path.join(temp, 'plain'))
         new = clan.new_game(data)
         t.check('the starting clan: Marche, Montblanc and four others',
                 told(new) == [(0, 2, 2, 0), (1, 8, 42, 0), (2, 1, 2, 0),
@@ -230,13 +234,13 @@ def main():
                 and [m.name for m in new.members[:2]]
                 == ['Marche', 'Montblanc'], told(new))
         looks = [clan.sprite(data, m) for m in new.members]
-        t.check('the files and the ROM give the same clan and sprites',
+        t.check('a workspace and the ROM give the same clan and sprites',
                 told(clan.new_game(romdata.RomData(rom))) == told(new)
                 and [clan.sprite(romdata.RomData(rom), m)
                      for m in new.members] == looks)
         rules = clan.tables(data)
         from_rom = clan.new_game(romdata.RomData(rom))
-        t.check('the files and the ROM give the same record of each unit',
+        t.check('a workspace and the ROM give the same record of each unit',
                 [m.record for m in from_rom.members]
                 == [m.record for m in new.members])
         marche = new.members[0].record
@@ -257,9 +261,9 @@ def main():
                 clan.panel(archer.record, rules, archer.job))
         t.check('a job is mastered ability by ability, not levelled',
                 clan.mastered_by_job(marche, rules)[2] == (0, 8))
-        few = partial(data, os.path.join(temp, 'ws'))
+        few = partial(os.path.join(temp, 'ws'))
         found = clan.new_game(few)
-        t.check('a workspace\'s few rows and cells go over the export\'s',
+        t.check('a workspace\'s few rows and cells go over the ROM\'s',
                 [m.job for m in found.members] == [2, 42, 2, 17, 20, 33, 20]
                 and clan.panel(found.members[5].record, clan.tables(few),
                                33)['attack']
@@ -304,27 +308,34 @@ def main():
         t.check('an unedited units.tsv changes nothing', b.result() == rom)
         edited = os.path.join(temp, 'units.tsv')
         edit_sheet(sheet, edited)
-        built = {}
+        images = {}
         for name in ('in place', 'table moved'):
             b = RomBuilder(rom)
             if name == 'table moved':       # as a new battle does
                 b.relocate_table('encounters', wipe=True)
             unitsheet.apply(b, edited)
-            built[name] = b.result()
-            found = started(built[name])
+            images[name] = b.result()
+            found = started(images[name])
             t.check('%s: New Game reads the edited list' % name,
                     len(found) == 7 and found[2] == (1, 33)
                     and found[6] == found[5], found)
-        allow_base(built['in place'])
-        again = export(built['in place'], os.path.join(temp, 'again'))
-        changed = clan.new_game(again)
-        for name, image in built.items():       # as the ROM preview reads it
+        allow_base(images['in place'])
+        again = os.path.join(temp, 'again')
+        export(images['in place'], again)
+        changed = clan.new_game(of_workspace(
+            os.path.join(temp, 'edited_ws'),
+            {'units/units.tsv': text(edited)}))
+        for name, image in images.items():       # as the ROM preview reads it
             found = clan.new_game(romdata.RomData(image))
             t.check('%s: the built image gives the same clan' % name,
                     [(m.job, m.record) for m in found.members]
                     == [(m.job, m.record) for m in changed.members])
-        t.check('the edit reads back from the files',
-                [m.job for m in changed.members] == [2, 42, 33, 17, 20, 33, 33])
+        read = [int(r['job'], 0) for r in datafiles.Files(again).rows(
+            'units/units.tsv', ('encounter', 'unit'))
+            if int(r['encounter']) == clan.NEW_GAME]
+        t.check('the edit reads back from the files and a workspace',
+                read == [m.job for m in changed.members]
+                == [2, 42, 33, 17, 20, 33, 33], read)
 
         rules_checks(rom, data, temp, run if boot else None)
 
@@ -347,7 +358,7 @@ def main():
                                         clan.name_pool(clan.numbers(data),
                                                        races[j])]
                                   for n, j in drawn), drawn)
-            ram = run(image_file('edited', built['table moved']))
+            ram = run(image_file('edited', images['table moved']))
             seen = clan.from_ram(data, ram).members
             t.check('the game starts with the edited clan',
                     [(m.special, m.job, m.record) for m in seen]
