@@ -243,6 +243,7 @@ what)`, read by the players, ignored by a build.
 | `poison.py` | 64 Poison | `0x080F0594`, `0x080F03D0` |
 | `sleep.py` | 33 Sleep | `0x080E8B24`, `0x080E8A30` |
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
+| `lvspells.py` | 300 LV? S-Flare, 306 LV?D Holy | `0x0810E8FC`, `0x0810E738` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `aim.py` | 220..222 Aim: Armor, Weapon, Wallet | `0x08103E14` |
 | `aimlimb.py` | 170, 171 Aim: Legs, Arm | `0x080FF5C8`, `0x080FF2C4` |
@@ -676,7 +677,9 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
 every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
-171, 184, 220, 222, 231, 327, 329. Differ:
+171, 184, 220, 222, 231, 300, 306, 327, 329 (300 with `0x080DD5EC` patched to 0 and
+`0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
+Differ:
 
 | Animation | Frames | Cause |
 |---|---|---|
@@ -691,6 +694,26 @@ The reaction is wired for 24..32, 85..181 of `skills.py` and `subdue.py`, and
 231..233; other routines show the attacker only, or nothing. Palette scripts do
 not colour the units. The idle animation starts at its first frame (the game's
 phase is its own). The sound is our own PCM mixer, not compared with the game.
+
+LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
+
+- A child (`0x0810E738`) a target, one every 76 frames, four at a time; no pose
+  of the attacker.
+- The child stands its target, clears palette row 6 and, a frame later, starts
+  together: map `0x088F46F0` 4 pixels up, BG2 (BG3 for odd targets); palette
+  script `0x08949F68` (306) or `0x0894CE14` (300) moved to row 6; blend
+  `0x0894D69C` with first targets 12 (BG2, BG3); 2 particles at `0x083A2C90`;
+  sound `0x083A2CFC`; the reaction, delay 60. The background goes off when the
+  blend and the script are over.
+- Reaction scripts `0x083A2CC0` + 20 x kind (kind 1: 300). For 300 a target
+  with `0x080DD5EC` true (+0x0C bit 7 and the value of bit 0 or 1, +0x1E or
+  +0x20, negative) takes the third: flash effect 6, action -5.
+- Captured, 300's target is that case: action -5 and a negative -2
+  (`0x080DC4E0`) run task `0x080DE918` (sound 0x113, two pose records at
+  `0x083955F8`), which is not drawn. Which condition of the ability gives the
+  negative value is not read.
+- 300's palette row 6 differs from the game on frames 24 and 44 in bit 15
+  only, which is not displayed.
 
 ## Editable spell data
 
