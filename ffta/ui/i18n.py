@@ -1194,6 +1194,23 @@ WORDS.update({
     'prop_auto_reflect': ('auto-reflect', 'tự phản phép'),
 })
 
+WORDS.update({
+    'pose_job': ('job', 'job'),
+    'pose_special': ('special unit', 'unit đặc biệt'),
+    'pose_all': ('%s %d %s (sprite %d) using ability #%d %s: the battle will '
+                 'hang, the sprite lacks a pose this animation needs. Change '
+                 "the ability's animation or the unit's sprite.",
+                 '%s %d %s (sprite %d) dùng kỹ năng #%d %s: trận đấu sẽ treo '
+                 'vì sprite thiếu động tác mà hình phép này cần. Đổi animation '
+                 'của kỹ năng hoặc sprite của unit.'),
+    'pose_some': ('%s %d %s (sprite %d) using ability #%d %s: the battle may '
+                  'hang (it depends on the ability and the unit), the sprite '
+                  'lacks a pose this animation can ask for.',
+                  '%s %d %s (sprite %d) dùng kỹ năng #%d %s: trận đấu có thể '
+                  'treo (tùy kỹ năng và unit) vì sprite thiếu một động tác mà '
+                  'hình phép này có thể cần.'),
+})
+
 
 def words(language):
     at = 1 if language == 'vi' else 0

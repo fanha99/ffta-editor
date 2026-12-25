@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from ffta import __version__, modfile, workspace
 from ffta.battle import actors
+from ffta.battle import poses
 from ffta.core.rompath import default_rom
 from ffta.gamedata import abilities as abilities_module
 from ffta.gamedata import items as items_module
@@ -525,8 +526,11 @@ class Window(QMainWindow):
         b, _, status = self.ws.build()
         found = ['%s: %s' % (name, kind) for kind in ('unknown', 'readonly')
                  for name in status[kind]]
-        return found + [actors.describe(p)
-                        for p in actors.check(self.ws.rom, b.result())]
+        built = b.result()
+        found += [actors.describe(p)
+                  for p in actors.check(self.ws.rom, built)]
+        return found + [poses.describe(p, self.tr_)
+                        for p in poses.check(self.ws.rom, built)]
 
     def check(self):
         def then(found):
@@ -553,6 +557,11 @@ class Window(QMainWindow):
                 self.search.clear()
                 self.show_table('dialogue', key)
                 return
+        ability = re.search(r'(?:ability|kỹ năng) #(\d+)', item.text())
+        if ability and 'abilities' in self.tables:
+            self.search.clear()
+            self.show_table('abilities', int(ability.group(1)))
+            return
         found = re.search(r'(\w+)\.tsv line (\d+)', item.text())
         if found and found.group(1).startswith('law_'):
             for name in LAWS:

@@ -73,6 +73,15 @@ Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Pytho
 - Nhập từ Tiled giữ map trước đó trong `build/removed/`
   ([cách sửa](../tiled.md)).
 
+## Cảnh báo thiếu động tác
+
+Kiểm tra và build cảnh báo (không chặn) unit dùng kỹ năng mà sprite thiếu động
+tác hình phép cần: trận sẽ treo
+([vì sao](../formats/battle-engine.md)). "Sẽ treo" khi mọi nhánh của hình phép
+đều hỏng, "có thể treo" khi chỉ một phần. Cặp (nội dung set, animation, mức) đã
+có trong ROM gốc thì im. Code ở `ffta/battle/poses.py`, dữ liệu
+`ffta/gfx/spells/poses.json` (.exe không phân tích code).
+
 ## Chưa có
 
 - Vẽ tile trong cửa sổ; cảnh không đi kèm trận.

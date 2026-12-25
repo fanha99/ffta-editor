@@ -42,6 +42,7 @@ from ffta import campaign, modfile
 from ffta.export_assets import read_only
 from ffta.core.rompath import MISSING, ROOT, default_rom
 from ffta.battle import actors
+from ffta.battle import poses
 from ffta import shipped
 from ffta.core.build import ROM_SHA1, allow_base
 from ffta.core.files import Files
@@ -656,8 +657,10 @@ def warn(ws, b, status):
     for kind in ('unknown', 'readonly'):
         for name in status[kind]:
             print('warning: %s is ignored (%s)' % (name, kind))
-    for problem in actors.check(ws.rom, b.result()):
-        print('warning: ' + actors.describe(problem))
+    built = b.result()
+    for found in (actors, poses):
+        for problem in found.check(ws.rom, built):
+            print('warning: ' + found.describe(problem))
 
 
 def save(ws, out=None):
