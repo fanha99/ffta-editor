@@ -55,6 +55,9 @@ FLAGS = {
     19: 'usable_when_morphed',
     20: 'usable_in_link_battle',
 }
+REACTION_CASTS = {34: (1, 0x080A5094), 42: (2, 0x080A5098),
+                  234: (3, 0x080A50A0), 7: (12, 0x080A50A8),
+                  72: (14, 0x080A50B0)}
 
 
 def u8(rom, a):

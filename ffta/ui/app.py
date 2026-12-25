@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from ffta import __version__, modfile, workspace
 from ffta.battle import actors
 from ffta.core.rompath import default_rom
+from ffta.gamedata import abilities as abilities_module
 from ffta.gamedata import items as items_module
 from ffta.gamedata import names, stats
 from ffta.gamedata.abilities import effect_label, read_effects
@@ -1358,6 +1359,8 @@ class Window(QMainWindow):
             column.addWidget(self.looks.widget(self, table, i))
         if table.name == 'missions':
             self.battle_link(column, table, i)
+        if table.name == 'abilities':
+            self.reaction_note(column, i)
         tabs = QTabWidget()
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
@@ -1406,6 +1409,18 @@ class Window(QMainWindow):
         row.addWidget(button)
         column.addLayout(row)
         self.form.setWidget(page)
+
+    def reaction_note(self, column, i):
+        """A line naming the reaction that casts the record of ability `i`."""
+        if i not in abilities_module.REACTION_CASTS:
+            return
+        learn = self.tables['learn']
+        row = learn.family(2)[abilities_module.REACTION_CASTS[i][0]]
+        note = QLabel(self.tr_('reaction_casts',
+                               learn.names.get(int(row['name_id']), '?')))
+        note.setObjectName('reaction_note')
+        note.setWordWrap(True)
+        column.addWidget(note)
 
     def battle_link(self, column, table, i):
         """A button to the battle mission `i` leads to, if it has one."""

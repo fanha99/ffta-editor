@@ -39,6 +39,7 @@ cũng mod được mà không cần gõ lệnh. Định dạng file, build và `
 Trang kỹ năng và vật phẩm: `flags` là ô đánh dấu từng bit có tên (bit không tên
 giữ nguyên), `property_1..3` là danh sách tên của mã 0..65 (`bitlist.py`). Bit 20
 của kỹ năng mới chỉ suy ra từ mã; bit 0 và 2 của vật phẩm chưa thấy nơi đọc.
+Năm kỹ năng mà một phản ứng dùng chung bản ghi có dòng ghi rõ điều đó.
 
 Cảnh của bạn: các bước hay dùng có ô riêng; **Lệnh khác…** và **Mọi ô…** mở
 form của trang Cảnh gốc (`commands.py`), đủ mọi lệnh trừ `message` (là bước

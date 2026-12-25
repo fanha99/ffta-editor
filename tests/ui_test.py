@@ -25,13 +25,13 @@ try:
     from PySide6.QtCore import QEvent, Qt
     from PySide6.QtGui import QImage
     from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
-                                   QPushButton, QWidget)
+                                   QLabel, QPushButton, QWidget)
 except ModuleNotFoundError:
     print('[ok] skipped: PySide6 is not installed')
     sys.exit(0)
 
 from ffta import modfile, workspace
-from ffta.gamedata import learn
+from ffta.gamedata import abilities, learn
 from ffta.gfx.spells import PLAYABLE
 from ffta.scene import preview, scriptasm, stage
 from ffta.ui import app, commands, data, i18n, pages, scenedata
@@ -2560,6 +2560,22 @@ def flag_pages(qt, window, ws, errors):
                 [errors, old, flipped, back, undone, marked])
         while window.undo.canUndo():
             window.undo.undo()
+
+    def note(row):
+        window.show_table('abilities', row)
+        found = window.form.widget().findChild(QLabel, 'reaction_note')
+        return found.text() if found else ''
+
+    names = {34: 'Last Quicken', 42: 'Last Haste', 234: 'Last Berserk',
+             7: 'Dragonheart', 72: 'Auto-Regen'}
+    game = t.rom()
+    t.check('abilities: the five a reaction casts say so, others do not',
+            not errors and names.keys() == abilities.REACTION_CASTS.keys()
+            and all(name in note(row) for row, name in names.items())
+            and not note(23)
+            and all(game[at - 0x08000000:][:2] == bytes((row, 0x20))
+                    for row, (_, at) in abilities.REACTION_CASTS.items()),
+            [errors, note(34)])
 
     window.show_table('items', 2)
     old = window.table.get(2, 'property_1')

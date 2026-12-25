@@ -1142,6 +1142,11 @@ WORDS.update({
     'property_2': ('Property 2', 'Thuộc tính 2'),
     'property_3': ('Property 3', 'Thuộc tính 3'),
     'bit_tip': ('bit %d', 'bit %d'),
+    'reaction_casts': (
+        'The reaction %s casts this ability too: its effects, area and flags '
+        'change both. The reaction costs no MP and always hits.',
+        'Phản ứng %s cũng dùng kỹ năng này: sửa hiệu ứng, vùng tác dụng hay cờ '
+        'ở đây là đổi cả hai. Phản ứng không tốn MP và luôn trúng.'),
     'abf_0': ('may target the user', 'được nhắm vào chính mình'),
     'abf_5': ('offensive (lists the other side first)',
               'đòn tấn công (xếp phe địch lên trước)'),
