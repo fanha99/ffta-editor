@@ -864,8 +864,20 @@ WORDS = {
         'kỹ năng gốc đã chép.'),
     'combos': ('Combos', 'Đòn phối hợp'),
     'thrown_items': ('Thrown items', 'Vật phẩm ném'),
-    'combo_power': ('Power', 'Sức mạnh'),
-    'accuracy': ('Accuracy (%)', 'Độ chính xác (%)'),
+    'combo_power': ('Damage added by a partner', 'Sát thương người phối hợp cộng thêm'),
+    'combo_range': ('Partner to target, tiles', 'Người phối hợp cách mục tiêu, ô'),
+    'combo_accuracy': ('Chance a partner joins (%, the game adds 10)',
+                       'Tỉ lệ người phối hợp tham gia (%, game cộng thêm 10)'),
+    'combo_note': ('These numbers are those of a partner who joins the combo. '
+                   'The unit that starts it hits without them; its JP sets '
+                   'the damage.',
+                   'Các số này là của người vào phối hợp cùng. Người ra đòn '
+                   'đầu tiên không dùng chúng; JP của người đó quyết định sát '
+                   'thương.'),
+    'thrown_note': ('Only units the computer moves pick from these lists. The '
+                    'player throws what the party has.',
+                    'Chỉ unit do máy điều khiển chọn trong các danh sách này. '
+                    'Người chơi ném đồ đội đang có.'),
     'thrown_levels': ('Thrower level %d-%d', 'Người ném cấp %d-%d'),
     **{'item%d' % n: ('Item %d' % n, 'Vật phẩm %d' % n) for n in range(1, 21)},
     'battle_numbers': ('Battle numbers', 'Con số trong trận'),

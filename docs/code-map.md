@@ -256,6 +256,8 @@ Decoded with `ffta/battle/laws.py`.
 | `081352CC` | walks an action's targets looking for a recommended-law match | | partly |
 | `08135624` | HP-law test for one unit | type 5 | read |
 | `08135550`, `081357E8` | yellow or red from record +0x0C | +0x0C | partly |
+| `080B3150`..`080B336C`, `080A95EC`, `0812E1A8`, `08130454` | combo: gathers the partners, tests one, its eligibility, the damage | `0852736C` | partly |
+| `080C045C`, `080C47FC`, `080C286C`, `080C26EC`, `080D2F78` | the computer's move search down to the thrown item by level | `085295D4` | partly |
 | `08134BD0` area | combo-attack law test, then severity | | partly |
 | `08134A10` | hand out a card: counters, flags, prison term, judge points reset, log | unit +0x28, +0x102, +0x103 | read |
 | `08134AFC`, `08134B38` | wrappers for the above (B38: plain yellow) | | read |

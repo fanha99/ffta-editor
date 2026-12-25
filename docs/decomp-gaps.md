@@ -14,6 +14,8 @@ C must not be copied anywhere.
 | `0x080D791C` | loader task: one 12-byte entry of tiles, palettes, map | played by our own loader; its frames are measured | assembly, its start |
 | `0x080A23B8`, `0x080A39F8` | run a queued action (mode 11: a reaction's, no MP, always hits) | not ported | assembly, in part |
 | `0x0812E6E0` | the condition of each reaction | not ported | assembly, in part |
+| `0x08130454` | combo damage; an unmatched draft in `Parked/` | not ported | assembly |
+| `0x080B3150` | gathers a combo's partners | not ported | assembly, in part |
 | `0x080DB00C` | copies a unit's picture to a background | ported (`clip` 48, 49) | assembly, in part |
 | `0x080E03F8` | starts the loader task (`0x080DFF04`, no C either) for n entries of a sequence; for Meteor and Giga Flare it also moves the camera | not ported | its callers' C |
 | `0x080D4A28` | sets up the BG layer of a picture (`clip` 10, 11, 22) | not ported as code | its result, from the game's registers and maps in mGBA |
@@ -33,7 +35,7 @@ C must not be copied anywhere.
 | `0x080F6E74`, `0x080F6C48` | Earth Render, Firestream (100, 329) and their child | ported (`skills.py`); unmatched drafts in `Parked/` | assembly, in part |
 | `0x080F9B14` | child of Jump and Life Render: moves the attacker's sprite | not ported | not read |
 | `0x080DF31C` | a unit dissolving into sparks (`clip` 19..21) | ported | not recorded |
-| `0x080F8E3C` | sword skills | not ported | not read |
+| `0x080F8E3C` | Fire, Bolt, Ice Sword (113..115) | ported (`ffta/gfx/spells/swords.py`) | assembly |
 | `0x080F21E8` | summon Ifrit | not ported | not read |
 | `0x081023E8` | task of abilities 210, 212, 214 | not ported | not read |
 | `0x0803B5C4` | writes a mission's result kind (unit +0xA9) | read | assembly |

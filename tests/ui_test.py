@@ -2518,6 +2518,8 @@ def combo_pages(qt, window, ws, errors):
                                     ('thrown_items', 1, 'item3', '5')):
         window.show_table(name, row)
         heading = window.name_of(name, row)
+        t.check('%s: the page says whose numbers these are' % name,
+                window.form.findChild(QLabel, 'table_note') is not None)
         box = window.editors[field]
         if field.startswith('item'):
             box.setCurrentIndex(box.findData(int(value)))

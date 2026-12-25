@@ -22,7 +22,7 @@ to 6 minutes: run it when the write path or the offsets changed.
 | change in | suites |
 |---|---|
 | ROM building, dialogue, scripts, encounters | `core`, `text`, `scripts`, `labels` (b), `banks` (b: text outside the archives), `generic` (b: battle lines), `slots` (b) |
-| game data sheets | `index`, `newjobs`, `newitems`, `newabilities` (b), `specials` (b), `clan` (b: recruits, clan levels, gifts), `combos` (combos, thrown items), `story` (b), `battles` (b), `laws` (b), `ai`, `flags` (50, b), `smalls` |
+| game data sheets | `index`, `newjobs`, `newitems`, `newabilities` (b), `specials` (b), `clan` (b: recruits, clan levels, gifts), `combos` (b: 8 minutes; combos, thrown items), `story` (b), `battles` (b), `laws` (b), `ai`, `flags` (50, b), `smalls` |
 | missions, saves | `newbattle` (b), `campaign` (b), `quest` (b), `progress` (b), `roster` (b: the clan) |
 | battle numbers (stats/battle_numbers.tsv) | `battlenumbers` (the routine call needs the mGBA core), `ui-records` (its page) |
 | ability animations, job sprites, learn lists | `poses` (the warning of a missing pose) |

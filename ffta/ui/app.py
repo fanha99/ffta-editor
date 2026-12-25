@@ -72,7 +72,10 @@ PAIRS = {'missions': ('missions', 'quests'),
 ENTRY = {'missions': 'missions', 'quests': 'missions', 'shipped': 'shipped',
          'game_scenes': 'game_scenes', 'scenes': 'game_scenes'}
 LABELS = {'game_scenes': 'scenes_menu'}
-FIELD_LABELS = {('combos', 'power'): 'combo_power'}
+FIELD_LABELS = {('combos', 'power'): 'combo_power',
+                ('combos', 'range'): 'combo_range',
+                ('combos', 'accuracy'): 'combo_accuracy'}
+TABLE_NOTES = {'combos': 'combo_note', 'thrown_items': 'thrown_note'}
 ADDABLE = tuple(GROWS) + ('maps', 'tilesets', 'dialogue',
                           'sprites') + tuple(PAIRS)
 ORIGIN, YOURS, CHANGED = range(3)
@@ -1370,6 +1373,11 @@ class Window(QMainWindow):
             self.battle_link(column, table, i)
         if table.name == 'abilities':
             self.reaction_note(column, i)
+        if table.name in TABLE_NOTES:
+            note = QLabel(tr(TABLE_NOTES[table.name]))
+            note.setObjectName('table_note')
+            note.setWordWrap(True)
+            column.addWidget(note)
         tabs = QTabWidget()
         listed = {f for _, fields in TABS[table.name] for f in fields}
         rest = [c for c in table.columns
