@@ -19,7 +19,6 @@ from ffta.core import mgba
 from ffta.core.arcfmt import A7Archive
 from worldmap_data_boot import A, DOWN, TRAVEL_KEYS, world_save
 
-# offsets in mGBA's GBASerializedState
 VRAM, IWRAM, EWRAM = 0x1000, 0x19000, 0x21000
 BANNERS = 0x083AB42C
 
@@ -34,7 +33,6 @@ def main(rom_path, sav_path, out):
     address, size = core.save_memory()
     C.memmove(address, sav, min(size, len(sav)))
     keys = {}
-    # three more walks: leave the town (B), cursor up or down, go there
     second = []
     for start, way in ((9500, 0x40), (13100, 0x80), (16700, 0x40)):
         second += ([(f, 2) for f in range(start, start + 900, 150)]
@@ -78,7 +76,6 @@ def main(rom_path, sav_path, out):
         window = ew(0x02002C10, 16)
         now['cursor'] = struct.unpack_from('<HH', window, 6)
         now['scroll'] = struct.unpack_from('<H', window, 12)[0]
-        # report a line when the day, a record or a figure's slot changes
         now['at'] = [f[:2] for f in figures]
         changed = [k for k in now if now[k] != last.get(k)]
         if {'day', 'slot', 'records', 'at'} & set(changed):

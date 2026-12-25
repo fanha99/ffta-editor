@@ -10,8 +10,8 @@ import struct
 
 from ffta.field import mapdata, picmap
 
-ACROSS = 32                 # tiles a row, as tmx.py lays them out
-WIDE, HIGH = 256, 248       # pixels of an added picture, at most
+ACROSS = 32
+WIDE, HIGH = 256, 248
 
 
 @functools.lru_cache(maxsize=2)

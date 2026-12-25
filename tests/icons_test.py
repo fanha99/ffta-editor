@@ -24,7 +24,6 @@ t.check('names line up with item ids',
         {k: names[k] for k in want})
 
 if '--boot' in sys.argv:
-    # New game: Start, Party, then Start again opens the item list.
     keys = [(7600, t.KEY_START), (7800, t.KEY_A), (8200, t.KEY_START)]
     ppm = t.screens({'icons_list': t.ROM}, keys, 8400,
                     t.new_game_save())['icons_list'][1]
@@ -32,7 +31,6 @@ if '--boot' in sys.argv:
 
     def on_screen(i):
         rows, pal = read_indexed(os.path.join(OUT, 'items', '%03d.png' % i))
-        # compared as the GBA's 5-bit channels: cores widen them differently
         dots = [(x, y, [v >> 3 for v in pal[rows[y][x]][:3]]) for y in range(16)
                 for x in range(16) if rows[y][x]]
         for oy in range(160 - 15):

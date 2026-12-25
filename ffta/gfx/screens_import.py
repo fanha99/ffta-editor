@@ -60,7 +60,7 @@ def cells(store, item):
                 yield x * 8, y * 8, r_, off, bank, False, False
         return
     _, entries = E.map_entries(store, item.map)
-    slots = {}                      # tile number -> (resource, byte offset)
+    slots = {}
     for t in item.tiles:
         r, a, b = store.tiles(t)
         for n in range((b - a) // size):
@@ -88,7 +88,7 @@ def remap(store, group, images, drawn):
     names = ', '.join(item.name for item in group)
     bpp = group[0].bpp
     size = 8 * bpp
-    slots = {}                      # tile number -> (resource, byte offset)
+    slots = {}
     for t in group[0].tiles:
         r, a, b = store.tiles(t)
         for n in range((b - a) // size):
@@ -104,7 +104,7 @@ def remap(store, group, images, drawn):
         new = images[item.name]
         r, entries = E.map_entries(store, item.map)
         width = item.map.width
-        blank = None                # an entry that draws nothing
+        blank = None
         for i, e in enumerate(entries[:len(entries) // width * width]):
             x, y = i % width * 8, i // width * 8
             got = block(new, x, y)
@@ -119,7 +119,7 @@ def remap(store, group, images, drawn):
                 wanted.append((item, r, i, x, y, got))
         images[item.name, 'blank'] = blank
 
-    patterns = {}                   # pixels -> (tile number, flip bits)
+    patterns = {}
 
     def offer(number):
         rows = pixels(number)
@@ -145,7 +145,6 @@ def remap(store, group, images, drawn):
             continue
         pending.append((r, i, flipped(got, 0), bank))
 
-    # keep what the block already holds where the new picture uses it again
     held = {}
     for number in sorted(set(slots) - claimed):
         rows = pixels(number)
@@ -156,7 +155,6 @@ def remap(store, group, images, drawn):
             claimed.add(held[rows])
             offer(held[rows])
 
-    # tiles this edit stops using first; then ones no map ever named
     def taken(number):
         r, off = slots[number]
         return r.codec == 'raw' and any(
@@ -184,9 +182,9 @@ def remap(store, group, images, drawn):
 def apply(rom, indir, force=False, builder=None, redraw=False):
     """Returns (writer, names of the PNGs that had changes)."""
     store = E.Store(rom)
-    edits = {}                      # (resource, offset) -> (rows, where)
+    edits = {}
     changed = []
-    redrawn = {}                    # tiles -> {name: new picture}
+    redrawn = {}
     for item in E.pictures(rom) + A.SHEETS:
         render = E.render_sheet if isinstance(item, A.Sheet) \
             else E.render_picture

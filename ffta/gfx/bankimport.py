@@ -94,9 +94,9 @@ class Picture:
     def _cell(self, box, pieces):
         """cut.places of one cell, the tiles of its pieces put side by side."""
         bpp, size = self.bpp, 8 * self.bpp
-        blocks = {}                 # (resource, offset) -> tile number here
+        blocks = {}
         laid = []
-        for r, off, x, y, hf, vf, bank in reversed(pieces):     # front first
+        for r, off, x, y, hf, vf, bank in reversed(pieces):
             n = blocks.setdefault((r, off), len(blocks))
             laid.append(Piece(x, y, 8, 8, n * (bpp // 4), bank, hf, vf, bpp))
         data = b''.join(bytes(r.data[off:off + size]) for r, off in blocks)
@@ -122,7 +122,7 @@ def picture(rom, store, entry):
     made = banks.layout(rom, banks.vram(store, entry), entry)
     if made is None:
         return None
-    backing = {}                    # VRAM byte -> (resource, offset)
+    backing = {}
     for t in entry['tiles']:
         r = store.get(int(t['source'], 16), t['codec'],
                       t['length'] if t['codec'] == 'raw' else None)
@@ -167,12 +167,10 @@ def pictures(rom, store):
     return [p for e in banks.known() for p in [picture(rom, store, e)] if p]
 
 
-# ------------------------------------------------------------- coverage
-
 def coverage(rom, store, shown):
     """{tile sheet: (covered, non-blank)}: a tile is covered when every pixel
     it draws is on top somewhere in a bank's sheet."""
-    seen = {}                   # (resource, bpp) -> which pixels are on top
+    seen = {}
     for p in shown:
         _on_top(p, seen)
     out = {}
@@ -231,8 +229,6 @@ def export_coverage(rom, out):
     return found
 
 
-# ------------------------------------------------------------- import
-
 def _read(path, p):
     """The indices of an edited sheet, 0 where clear."""
     rows, pal = read_indexed(path)
@@ -261,7 +257,7 @@ def plan(rom, store, indir, loose):
     that were edited, and their names.  `loose` is what the tile sheets and
     tilemapped pictures change already, {(resource, offset, bpp): (rows,
     where)}.  Raises ValueError for what cannot be stored; writes nothing."""
-    edited, changed = [], []        # (name, Places, was, now), names
+    edited, changed = [], []
     if not os.path.isdir(os.path.join(indir, 'banks')):
         return {}, []
     for p in pictures(rom, store):
@@ -277,7 +273,7 @@ def plan(rom, store, indir, loose):
     if not edited:
         return {}, changed
 
-    already = {}                    # tile pixel -> (colour, where)
+    already = {}
     for (r, off, bpp), (rows, where) in loose.items():
         for j in range(8):
             for i in range(8):

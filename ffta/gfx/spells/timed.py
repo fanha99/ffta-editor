@@ -69,7 +69,6 @@ def sound(table, count=1, at=0):
     return _part('sound', at, table=table, count=count)
 
 
-# animation: (loader sequence, entries, parts)
 TABLE = {
     90: (0x0839B2AC, 4, [
         box(0x088F46F0, Num(0x080F532A)), script(0x08949F68), script(0x0894A9C8, Num(0x080F534C)),
@@ -285,11 +284,9 @@ class Timed(Spell):
                 lines.setdefault(p['at'] + t, []).extend(more)
             if not p['held']:
                 continue
-            # a script runs to the end of its last wait
             script_end = max(script_end, p['at'] + max(found),
                              p['at'] + self.script_length(p['address'],
                                                     p['delay']))
-        # what the routine waits for before it takes the picture off
         shown = {}
         for p in pictures:
             if p['kind'] == 'sprite':
@@ -333,7 +330,7 @@ class Timed(Spell):
             for p in later:
                 if p['at'] == 'after':
                     begin = after()
-                else:           # a pose first: its event and `more`
+                else:
                     begin = done + (p['at'][1] if p['at'][0] == 'then'
                                     else self._when(*p['at']) + 1)
                 (place if p['kind'] == 'particles' else songs)(p, begin)

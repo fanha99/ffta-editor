@@ -193,10 +193,6 @@ def main(rom_path):
               f"  -> assets/text/dialogue_{name}.json")
         results[f'dialogue_{name}'] = (len(real), good)
 
-    # A glyph index is 15 bits wide, so reading only 0x80 as a glyph lead
-    # byte dropped every kana and kanji. These two counts are what that cost
-    # and what fixing it bought; bank 61 is the known-bad one, and all eight
-    # messages that still carry a stray byte are in it.
     import re as _re
     esc = _re.compile(r'\{[0-9A-F]{2}\}')
     stray = _re.compile(r'<[0-9A-F]{2}>')
@@ -227,14 +223,9 @@ def main(rom_path):
     check("unit placements", units, 2850)
     bad = sum(1 for e in withu for u in e['units'] if u['job_id'] >= 116)
     check("unit jobs outside the job table", bad, 0)
-    # +0x01 was once read as a string id, which also lands in range for every
-    # unit. Known facts are what tell the two apart.
     check("name of job 2", next(u['job'] for e in withu for u in e['units']
                                 if u['job_id'] == 2), 'Soldier')
-    # The record boundary is pinned by this and nothing else: an earlier
-    # framing of the table was 0x38 off and passed every weaker check.
     check("unit-pointer gaps != count*0x30", len(check_layout(rom)), 0)
-    # The map link, validated against terrain rather than assumed.
     on = tot = 0
     for e in withu:
         g = grid_of(rom, e['map'] - 1)
@@ -254,8 +245,6 @@ def main(rom_path):
     check("opcodes in the small VM table 0x0836D5A4", len(opcode_table(rom, SMALL)), 17)
     check("opcodes in the cutscene engine table 0x083A7EE4",
           len(opcode_table(rom, ENGINE)), 114)
-    # Opcode 0x0C is the map selector; its handler holds the only two writes
-    # to state slot 7 in the ROM.  ffta/core/find_callers.py reproduces that.
     check("length of map-select opcode 0x0C", opcode_table(rom, ENGINE)[0x0C][0], 2)
     check("handler of map-select opcode 0x0C",
           '0x%08X' % opcode_table(rom, ENGINE)[0x0C][1], '0x08122D20')
@@ -267,12 +256,6 @@ def main(rom_path):
     good = [s for s in arc['scripts'] if s['ok']]
     check("script groups", arc['groups'], 62)
     check("archive slots", len(arc['scripts']), 233)
-    # NOT checked: "199 of 233 slots terminate on opcode 0x02". Walking a
-    # script is unbounded, so a walk that overran its own script continued
-    # into the next one and found a 0x02 there; the number described where
-    # 0x02 bytes sit in the file, not where scripts end. Rebuilding from the
-    # walked instructions dropped 41% of the archive and froze the game.
-    # The extents below are the real structural check.
     raw = raw_scripts(rom)
     check("slot extents recovered", len(raw), 233)
     check("bytes the slot extents account for",
@@ -280,7 +263,6 @@ def main(rom_path):
           111328)
     check("slots sharing an address with another slot",
           len(raw) - len({r['addr'] for r in raw}), 20)
-    # The event directory must reproduce the two-level walk pair for pair.
     pairs = [(s['group'], s['script']) for s in arc['scripts']]
     check("event-directory entries disagreeing with the archive walk",
           sum(1 for e, p in zip(arc['events'], pairs)
@@ -291,8 +273,6 @@ def main(rom_path):
     check("map-select operands outside 0..162", sum(1 for v in sel if v > 162), 0)
     print(f"    opcode 0x0C used {len(sel)} times, all operands in"
           f" 0..162, {sel.count(0)} of them 0 (use the encounter's own map)")
-    # Dialogue: every message id must exist in the bank the code picks for it.
-    # The 0xF0 rule matters - without it this check fails on 24.6% of ids.
     dlg = [i['message'] for s in good
            for i in s['instructions'] if i['op'] == 0x0F]
     bad = sum(1 for m in dlg
@@ -305,16 +285,9 @@ def main(rom_path):
           f" (permuted baseline 11.4%)")
     results['cutscenes'] = (arc['groups'], len(good))
 
-    # ---- 11. text codec -------------------------------------------------
-    # Reading the dialogue was never the hard part; writing it back is.  This
-    # stage checks the codec is an exact inverse on the real archive, because
-    # an encoder that is close enough corrupts a message the first time it is
-    # used and nothing notices until the game is on screen.
     stage(11, "text codec: dialogue out and back again")
     from ffta.strings.dialogue import editable, encode
     from ffta.strings import textcodec as tc
-    # the figures below are for the two archives; dump() adds the battle
-    # lines and the other banks (textbanks.py)
     recs = [e for e in editable(rom) if e['archive'] in ('config', 'story')]
     check("messages the codec will rewrite", len(recs), 2874)
     check("messages that do not re-encode to their own bytes",
@@ -336,11 +309,6 @@ def main(rom_path):
           f" ({named} fully named, the rest carry {{bank:code}} escapes)")
     results['text'] = (len(recs), named)
 
-    # ---- 12. script assembler ------------------------------------------
-    # The same argument as stage 11, for cutscene code instead of prose: an
-    # assembler that is only nearly exact corrupts a script the first time it
-    # is rebuilt.  Extents come from the pointers, so this also re-proves that
-    # nothing is lost past a script's first 0x02.
     stage(12, "script assembler: cutscene bytes out and back again")
     from ffta.scene import scriptasm as sa
     lens = sa.lengths(rom)
@@ -395,7 +363,6 @@ def main(rom_path):
     check("an unedited rebuild differs from the original by",
           sum(1 for a, c in zip(block, dlgarc.verbatim(rom, dbase)) if a != c), 0)
     check("bytes an unedited rebuild produces", len(block), 361708)
-    # a longer entry must move every later offset and nothing earlier
     sl, ent = dlgarc.entries(dict(bl)[top[1]])
     grown, _ = dlgarc.rebuild(rom, dbase,
                               edits={(1, 5): ent[sl[5]] + b'\x80\xb0' * 8})
@@ -443,10 +410,7 @@ def main(rom_path):
           sum(1 for i in range(frames.count)
               for s in pt.frame(rom, frames.entry_offset(i))
               if s['bpp8'] and not s['palbank']), 576)
-    # Portrait 58 is the control: it shipped as 32 px wide with blank bands
-    # through the face, and the frame says what it really is.
     check("portrait 58 is", '%dx%d' % dims[58], '64x64')
-    # And 97 is the one no measured width ever resolved.
     check("portrait 97 is", '%dx%d' % dims[97], '64x88')
     check("distinct portrait sizes", len(set(dims.values())), 19)
     short = 0
@@ -471,9 +435,6 @@ def main(rom_path):
     check("portraits the two tables name between them", len(jp | cp), 103)
     a7 = arcfmt.find_a7(rom)
     check("'A7' archives that pass their own check", len(a7), 37)
-    # The palette codec copies from a static dictionary, so a bare read of an
-    # entry looks almost right on the all-literal ones. Count them, because a
-    # regression here would show up as colour that is wrong only in places.
     dec = naive = 0
     for a in a7:
         _, _, plen, _ = a.codebook()
@@ -481,8 +442,6 @@ def main(rom_path):
             body = a.decode(i)
             dec += len(body) == plen
             naive += a.entry(i)[1:1 + plen] == body
-    # Every entry has to stop exactly on the length its codebook declares.
-    # 1,859 independent streams doing that is the evidence the codec is right.
     check("'A7' entries that decode to their codebook's length", dec, 1859)
     check("of those, the ones a bare read would also get right", naive, 96)
     pdec = pnaive = 0
@@ -499,10 +458,6 @@ def main(rom_path):
           f" (run ffta/gfx/portraits.py for the PNGs)")
     results['portraits'] = (arc.count, len(chars))
 
-    # ---- 15. the pointers that pin the two fixed-stride tables -----------
-    # The archives hang off one literal each, which is why relocating them is
-    # a one-word patch.  These two do not, and the count is the whole reason
-    # they were the last thing left: every pointer has to move together.
     stage(15, "pointers into the encounter table and the map archive")
     from ffta.core import literals
     from ffta.core.build import TABLES as _T
@@ -512,9 +467,6 @@ def main(rom_path):
             rom, sp['base'], sp['stride'], sp['records'])
         check(f"{name}: literals holding the base", len(at_base), want_base)
         check(f"{name}: literals pointing inside it", len(inside), want_in)
-        # A word that merely holds the value is not a pointer.  Reporting the
-        # rejects keeps the word scan and the load scan from drifting apart
-        # silently; today they agree exactly.
         check(f"{name}: words in range no PC-relative load reaches",
               len(rejected), 0)
     sp = _T['encounters']
@@ -522,8 +474,6 @@ def main(rom_path):
                      for _, v, _ in literals.table_pointers(
                          rom, sp['base'], sp['stride'], sp['records'])[1]})
     check("the interior encounter pointers name records", enc_in, [1, 29])
-    # Slot 0 of the encounter table is not a dummy record: it is coordinate
-    # data that the last three encounters point into.
     from ffta.battle import encounters as _en
     slot0 = sum(1 for i in range(1, 443)
                 for f in (0x04, 0x10, 0x1C)
@@ -536,15 +486,10 @@ def main(rom_path):
               if sp['base'] + sp['stride']
               <= _en._ptr(rom, sp['base'] + i * sp['stride'] + f)
               < sp['base'] + 443 * sp['stride']), 0)
-    # 442 and 162 as bound checks: there are none.  This is what says a
-    # longer table is possible at all.
     code = rom[:0x08200000 - 0x08000000]
     check("the constant 442 anywhere in the code region as a word",
           sum(1 for o in range(0, len(code) - 3, 4)
               if struct.unpack_from('<I', code, o)[0] == 442), 0)
-    # 442 cannot be an 8-bit Thumb immediate, so a bound check would have to
-    # build it. 442 = 0xDD << 1, so `movs rN,#0xDD; lsls rN,rN,#1` is the one
-    # cheap way; count those pairs anywhere in the code.
     built = 0
     for o in range(0, len(code) - 3, 2):
         h0, h1 = struct.unpack_from('<HH', code, o)
@@ -583,9 +528,6 @@ def main(rom_path):
 
     check("actions that have an animation", nact, 5917)
     check("frames in total", nframe, 34714)
-    # Every frame that shows a picture has a tile offset that is a whole number
-    # of 4bpp tiles. The 401 that break it are exactly the 401 with no readable
-    # OAM list: frame command 6 (blank) and 8 (event), not junk.
     check("frames whose tile offset is a whole 4bpp tile", aligned, 34313)
     check("frames whose OAM list the hardware would refuse", bad, 401)
     check("and those two are the same frames", aligned + bad, 34714)
@@ -622,8 +564,6 @@ def main(rom_path):
                 if sm:
                     samples.setdefault(v['a'], sm)
     check("distinct PCM samples", len(samples), 285)
-    # Samples are laid end to end, aligned to 4. That makes the reading
-    # self-checking: every boundary must land within the padding.
     addrs = sorted(samples)
     gaps = [b - (a + 16 + samples[a]['length'])
             for a, b in zip(addrs, addrs[1:])]
@@ -643,11 +583,6 @@ def main(rom_path):
 
     stage(18, "script audio ids -> song slots (opcodes 0x4B and 0x4C)")
     from ffta.sound import songmap as SM
-    # The proof is two words of the ROM. Both sound-driver entry points load
-    # the song table address from their own literal pool and shift the id left
-    # by 3 - one 8-byte slot - so the id IS the slot index. If either literal
-    # ever reads something else the whole mapping below is void, which is why
-    # these are checked first and by value.
     lit = SM.table_literals(rom)
     check("func_08141570's literal pool holds the song table",
           '0x%08X' % lit['sound'], '0x0814BB48')
@@ -661,8 +596,6 @@ def main(rom_path):
     check("their max-track counts", [m['max_tracks'] for m in mp], [16, 6, 3])
     d = SM.summarise(rom)
     live, bgm, sound = d['live'], d['bgm'], d['sound']
-    # The song table's `player` field cuts the 454 live slots into three clean
-    # bands, and that is what makes the operand test below have any power.
     check("live slots on player 0 (music)", d['players'][0], 45)
     check("live slots on player 1 (sound A)", d['players'][1], 327)
     check("live slots on player 2 (sound B)", d['players'][2], 82)
@@ -673,9 +606,6 @@ def main(rom_path):
     check("opcode 0x4B uses of 0xFF (take the encounter's default)", ndef, 16)
     check("distinct BGM ids", len(bgm), 29)
     check("lowest and highest BGM id", [min(bgm), max(bgm)], [11, 48])
-    # Taking id as the slot index, every BGM id must land on a live slot that
-    # the music player owns. Only 45 of 640 slots are that, so 29 for 29 is
-    # 0.0703**29 by chance - about 4e-34.
     check("BGM ids that land on a live slot",
           sum(1 for i in bgm if i in live), 29)
     check("BGM ids that land on a player-0 slot",
@@ -688,16 +618,11 @@ def main(rom_path):
           sum(1 for i in sound if i in live), 44)
     check("sound ids that land on a slot the music player does not own",
           sum(1 for i in sound if i in live and live[i]['player'] != 0), 44)
-    # id 600 sits on the bottom edge of the 600..639 sound band and slot 599 is
-    # dead, so a -1 bias is excluded by the data as well as by the code.
     check("slot 599, one below the lowest sound id, is dead", 599 in live, False)
-    # A third, independent source of ids into the same table: the encounter
-    # record's default-BGM field, which 0x4B reads when its operand is 0xFF.
     enc = SM.encounter_bgm(rom)
     check("distinct encounter default-BGM values", len(enc), 10)
     check("of those, values on a live player-0 slot",
           sum(1 for v in enc if v in live and live[v]['player'] == 0), 10)
-    # And a fourth: ids compiled straight into calls to the BGM entry point.
     cb = SM.code_bgm(rom)
     check("distinct ids compiled into calls to func_081416DC", len(cb), 7)
     check("call sites those account for", sum(len(v) for v in cb.values()), 21)
@@ -710,17 +635,12 @@ def main(rom_path):
     stage(19, "map record fields: offset, address, scalar or zero")
     from ffta.field import mapfields as MF
     mf_counts, mf_verdicts, mf_tally = MF.summary(rom)
-    # Every word of the 0x58-byte record put in exactly one class. The classes
-    # are what build.relocate_table('maps') needs: a base-relative word has to
-    # be adjusted when the table moves, an absolute one must not be touched.
     check("words of the record classified", sum(mf_tally.values()), MF.WORDS)
     check("base-relative words", mf_tally['base-relative'], 13)
     check("absolute-address words", mf_tally['absolute'], 4)
     check("small-scalar words", mf_tally['scalar'], 1)
     check("always-zero words", mf_tally['zero'], 4)
     check("still-ambiguous words", mf_tally['ambiguous'], 0)
-    # The evidence behind those verdicts, counted per record: how many of the
-    # 162 records decode through this repo's own readers at base+word.
     base_ev = sum(mf_counts[f][MF.BASE] for f, _, _ in MF.FIELDS)
     vram_ev = sum(mf_counts[f]['absolute:VRAM'] for f, _, _ in MF.FIELDS)
     check("record-fields that decode as their resource at base+offset", base_ev, 1004)
@@ -733,16 +653,10 @@ def main(rom_path):
           + mf_counts[0x4C]['absolute:VRAM'], 0)
     check("records whose layer_data_offset (0x50) is non-zero",
           COUNT - mf_counts[0x50][MF.ZERO], 0)
-    # The control. One shifted pointer at a time is not enough - a tile
-    # resource shifted by 4 still decodes 80 times - so the whole table is slid
-    # half a record out of phase, which makes every word read a real offset of
-    # the wrong kind. If these readers were only recognising "a plausible
-    # number", this count would not move.
     mf_decoy = MF.classify(MF.decoy(rom))
     decoy_ev = sum(mf_decoy[f][MF.BASE] for f, _, k in MF.FIELDS
                    if k in MF.DECODERS)
     check("the same decode on a table slid 0x2C out of phase", decoy_ev, 0)
-    # Bytes 0x54..0x57: four u8 fields, no address among them.
     ib = MF.index_bytes(rom)
     check("maps where alternate (0x55) == normal (0x54) + 16",
           sum(1 for b in ib if b[1] == b[0] + 16), 157)
@@ -758,8 +672,6 @@ def main(rom_path):
     print("    relative=" + repr(tuple('0x%02X' % f for f in rewrite)))
     results['mapfields'] = (mf_tally['base-relative'], mf_tally['ambiguous'])
 
-    # Both tools carry their own checks and shifted controls, and write their
-    # dumps under assets/; only the verdict is repeated here.
     for n, tool, what in ((20, 'ffta.gamedata.jobs', 'job table'),
                           (21, 'ffta.gamedata.abilities', 'abilities, effects, learn lists'),
                           (22, 'ffta.gamedata.items', 'items and weapons'),

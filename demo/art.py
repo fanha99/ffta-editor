@@ -3,8 +3,6 @@ robots, Bip and Na, and a garden.  demo/make.py writes it out as PNGs that can
 be edited or replaced.
 """
 
-# unit palette 0: k outline, w white, n rust, o orange, y yellow, b blue,
-# g dark green, G green, l lime
 UNIT = {'.': 0, 'k': 1, 'w': 3, 'n': 5, 'o': 6, 'y': 7, 'b': 8, 'g': 13,
         'G': 14, 'l': 15}
 
@@ -55,8 +53,6 @@ def sprites(design):
     return [sprite(design[v], lift) for lift in (0, 1)
             for v in ('front', 'back')]
 
-
-# ---- portraits: shapes on a canvas of the game portrait's own size
 
 FACE = {'k': (24, 24, 24), 'w': (248, 248, 240), 'o': (240, 144, 32),
         'n': (184, 88, 24), 'y': (248, 224, 48), 'b': (56, 112, 208),
@@ -118,17 +114,15 @@ def na_face(w, h):
     return c
 
 
-# ---- the map picture: 512x512, on the grid of ffta/field/picmap.py
-
-GARDEN = [None,                                                  # 0 empty
-          (88, 160, 72), (104, 176, 80), (64, 128, 56),          # 1-3 grass
-          (200, 176, 128), (176, 152, 104),                      # 4-5 path
-          (128, 88, 48), (88, 56, 32),                           # 6-7 wood
-          (232, 216, 184), (192, 168, 136),                      # 8-9 wall
-          (232, 128, 40), (176, 80, 32),                         # 10-11 roof
-          (40, 96, 48), (64, 144, 64),                           # 12-13 leaves
-          (248, 232, 88), (232, 96, 120), (248, 248, 248),       # 14-16
-          (32, 32, 32), (88, 144, 208)]                          # 17-18
+GARDEN = [None,
+          (88, 160, 72), (104, 176, 80), (64, 128, 56),
+          (200, 176, 128), (176, 152, 104),
+          (128, 88, 48), (88, 56, 32),
+          (232, 216, 184), (192, 168, 136),
+          (232, 128, 40), (176, 80, 32),
+          (40, 96, 48), (64, 144, 64),
+          (248, 232, 88), (232, 96, 120), (248, 248, 248),
+          (32, 32, 32), (88, 144, 208)]
 AREA = (3, 3, 12, 12)
 
 
@@ -162,7 +156,7 @@ def garden():
             path = tx in (7, 8) or (ty == 9 and 3 <= tx <= 12)
             diamond(tx, ty, (4, 5) if path else
                     ((1, 3) if (tx + ty) % 2 else (2, 3)), 5 if path else 3)
-    for k in range(1, 15):              # front edges
+    for k in range(1, 15):
         x, y = 256 + 16 * (k - 14) - 16, 244 + 8 * (k + 14)
         side(x, y, 16, 20, 6, 7)
         x, y = 256 + 16 * (14 - k), 244 + 8 * (14 + k) + 8
@@ -175,16 +169,14 @@ def garden():
             for x in range(x0, x1):
                 put(x, y, colour)
 
-    # a fence along the two back edges
     for k in range(1, 15):
         for tx, ty in ((k, 1), (1, k)):
             x, y = 256 + 16 * (tx - ty), 244 + 8 * (tx + ty) - 8
             box(x - 2, y - 14, x + 2, y + 2, 6)
             box(x - 2, y - 16, x + 2, y - 14, 17)
-    # the workshop, behind the fence on the left
     box(150, 250, 214, 296, 8)
     box(194, 250, 214, 296, 9)
-    for row in range(30):               # roof
+    for row in range(30):
         box(142 + row, 250 - row, 222 - row, 251 - row,
             10 if row % 6 else 11)
     box(170, 266, 188, 296, 6)
@@ -192,7 +184,6 @@ def garden():
     box(182, 282, 184, 284, 14)
     box(196, 262, 208, 274, 18)
     box(201, 262, 203, 274, 16)
-    # a tree on the right
     box(344, 262, 354, 298, 6)
     box(350, 262, 354, 298, 7)
     for cx, cy, rad in ((348, 238, 26), (330, 256, 18), (368, 254, 20),
@@ -202,7 +193,6 @@ def garden():
                 if (x - cx) ** 2 + (y - cy) ** 2 < rad * rad:
                     put(x, y, 13 if (x - cx) + 2 * (y - cy) < 0
                         and (x * 3 + y * 5) % 7 else 12)
-    # flowers on the grass
     for tx, ty, colour in ((4, 3, 14), (11, 4, 15), (3, 11, 16), (12, 12, 14),
                            (5, 12, 15), (10, 11, 14), (3, 5, 15), (12, 6, 16)):
         x, y = 256 + 16 * (tx - ty), 244 + 8 * (tx + ty)

@@ -13,7 +13,6 @@ from ffta.gamedata import battlenumbers as bn
 from ffta.gamedata import stats
 
 FACING = range(0x083A8444, 0x083A8448), range(0x083A8448, 0x083A844C)
-# name -> (new value, the addresses it may write)
 EDITS = {
     'accuracy_concentrate': ('41', [0x0812C61E]),
     'accuracy_turbo_mp': ('21', [0x0812C62C]),
@@ -32,8 +31,8 @@ EDITS = {
     'mp_per_turn': ('8', [0x08093096, 0x08093098, 0x08093099]),
     'half_hp_shift': ('2', [0x08131A6A, 0x08131A6B]),
 }
-FIRST, SECOND = 0x0203E000, 0x0203E200      # two units for a called routine
-BLIND = 0xE9                                # the status byte of Blind
+FIRST, SECOND = 0x0203E000, 0x0203E200
+BLIND = 0xE9
 
 
 def build(rom, folder, _on=None, **values):

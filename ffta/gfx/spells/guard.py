@@ -6,10 +6,10 @@ a song.  Its variant for scenes (effect 396, `clip 34`) is silent.
 from ffta.gfx.spell import Burst
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCE = 0x083947B4               # the effect system's common tiles
-MODEL = 0x088ED5BC                  # a map sprite: one cell
-ROW = 9                             # BG row the colour script is moved to
-COLOURS = 0x088EA1F4                # object row 9
+SEQUENCE = 0x083947B4
+MODEL = 0x088ED5BC
+ROW = 9
+COLOURS = 0x088EA1F4
 PARTICLES = 0x083985A8
 SOUND = 0x083985C0
 TURNING, MAP_COLOURS = 0x08949374, 0x08949F18
@@ -28,7 +28,7 @@ class Guard(Burst):
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation in self.IDS:
-            animation = None        # the routine draws both the same
+            animation = None
         super().__init__(rom, animation, x, y, palette)
 
     def load(self):
@@ -41,7 +41,7 @@ class Guard(Burst):
 
     def _commands(self, script):
         start, count, delay, commands = super()._commands(script)
-        if script == TURNING:       # the routine gives it another row
+        if script == TURNING:
             start = ROW * 16 + (start & 15)
         return start, count, delay, commands
 

@@ -109,8 +109,6 @@ def main(argv):
     shots = os.path.join(moddir, 'shots')
     os.makedirs(shots, exist_ok=True)
 
-    # ORDER comes from make_mod so this list cannot fall behind the builder;
-    # it silently skipped `textnull` and `text` when it was written out here.
     images = [('original', rom)]
     for name in ORDER:
         p = os.path.join(moddir, name + '.gba')

@@ -6,14 +6,14 @@ The target's colours are not drawn.
 """
 from ffta.gfx.spell import Burst, Spell, _at
 
-SEQUENCES = 0x0839DA88      # u32 by variant: palette and tiles
-LOADED = (4, 3, 3, 3, 4)    # entries of each
-PARTICLES = 0x0839DB7C      # u32 by variant: particle objects
-COUNTS = 0x0839DB90         # u8 by variant
-PICTURES = 0x0839DC18       # u32 by variant: a BG model
-BASES = 0x0839D8C8          # u16 by variant
-BLENDS = 0x0839DC2C         # u32 by variant
-SONGS = 0x0839DC40          # u16 by variant
+SEQUENCES = 0x0839DA88
+LOADED = (4, 3, 3, 3, 4)
+PARTICLES = 0x0839DB7C
+COUNTS = 0x0839DB90
+PICTURES = 0x0839DC18
+BASES = 0x0839D8C8
+BLENDS = 0x0839DC2C
+SONGS = 0x0839DC40
 
 
 class Veil(Burst):

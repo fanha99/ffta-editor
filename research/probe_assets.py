@@ -47,6 +47,5 @@ if hits:
     print("  first 8:")
     for off, consumed, size in hits[:8]:
         print(f"    0x{off+BASE:08X}  {consumed:6d} -> {size:7d} B  = {size/32:7.1f} tiles@4bpp")
-    # where do they cluster, per 1 MiB
     buckets = Counter((off >> 20) for off, _, _ in hits)
     print("  per-MiB distribution:", sorted(buckets.items()))

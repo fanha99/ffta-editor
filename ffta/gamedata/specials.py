@@ -21,12 +21,10 @@ from ffta.strings.text import decode
 
 B = 0x08000000
 OUT = 'assets/specials'
-# func_080CB714's literal; following it finds the table after a relocation
 BASE_LITERAL = 0x080CB74C
 TABLE, REC = 0x085273D8, 0x0E
-FIRST, END = 2, 0x5F            # records are FIRST..END-1
-MAX_INDEX = 0x7F                # script actor ids 0x80+ mean something else
-# every code literal that holds the table's address
+FIRST, END = 2, 0x5F
+MAX_INDEX = 0x7F
 LITERALS = [0x08071768, 0x08087D20, 0x080C9724, 0x080C9AF4, 0x080CB6B8,
             0x080CB74C, 0x080CB788, 0x080CB7BC, 0x080CB7E8, 0x080CB82C,
             0x080CB890, 0x080CB94C, 0x080CEB08, 0x08125CF4]
@@ -36,7 +34,6 @@ SPRITE_SETS = 248
 CUSTOM_PALETTES = (0x0841B060 - 0x0841A560) // 32
 RECRUITS, RECRUIT_REC, RECRUIT_COUNT = 0x08529764, 12, 160
 
-# (name, offset, struct format).  Covers all 14 bytes, like items.FIELDS.
 FIELDS = [
     ('name_id', 0x00, '<B'), ('job', 0x01, '<B'), ('start_job', 0x02, '<B'),
     ('second_job', 0x03, '<B'), ('sprite', 0x04, '<H'),
@@ -44,11 +41,9 @@ FIELDS = [
     ('enemy_custom_palette', 0x0A, '<B'), ('portrait', 0x0B, '<B'),
     ('portrait_palette', 0x0C, '<B'), ('portrait_palette_enemy', 0x0D, '<B'),
 ]
-# (name, offset, first bit, width): the three things packed in palette_word
 BITFIELDS = [('palette_bank', 0x08, 0, 4), ('custom_palette', 0x08, 4, 8),
              ('enemy_palette_bank', 0x08, 12, 4)]
 
-# indices the code tests by number; a record added after 0x5E gets none of it
 HARDCODED = {
     2: 'Marche: name is the one typed in; per-unit category 11',
     4: 'recruit flag 0x25A', 8: 'tested at 0x08009D80 (mission failure flag)',
@@ -64,9 +59,6 @@ HARDCODED = {
     0x5E: 'recruit flag 0x25C; no job list',
 }
 
-# the recruit branches written as code: (pool, address of 'movs r0,#index',
-# address of 'movs r0,#job', flag set while in the clan, second flag, the one
-# mission that ignores the second flag)
 STORY_RECRUITS = [
     (150, 0x080D2512, 0x080D2532, 0x258, 0x26A, 0x180),
     (152, 0x080D2596, 0x080D25B8, 0x259, 0x26B, 0x181),
@@ -74,12 +66,9 @@ STORY_RECRUITS = [
     (156, 0x080D26B4, 0x080D26D6, 0x25B, 0x26D, None),
     (158, 0x080D2748, 0x080D276A, 0x25C, 0x26E, 0x183),
 ]
-# generic units with a fixed name: recruit type code -> address of the
-# 'movs r0,#name'
 NAMED_GENERICS = {0x8A: 0x080D2874, 0x8C: 0x080D287C, 0x8E: 0x080D2884,
                   0x90: 0x080D288C, 0x92: 0x080D2894, 0x94: 0x080D289C}
 
-# Game facts typed in by hand, so a wrong offset has something to disagree with
 KNOWN_NAMES = {2: 'Marche', 3: 'Mewt', 4: 'Ritz', 5: 'Remedi', 6: 'Cid',
                8: 'Montblanc', 9: 'Babus', 10: 'Ezel', 11: 'Nono',
                12: 'Shara', 13: 'Llednar'}
@@ -133,9 +122,6 @@ def movs(rom, addr):
     return h & 0xFF if h >> 8 == 0x20 else None
 
 
-# --------------------------------------------------------------------------
-# Checks.  Each is (label, how many passed, out of, the failures).
-
 def check(label, pairs):
     pairs = list(pairs)
     bad = [k for k, ok in pairs if not ok]
@@ -171,7 +157,6 @@ def table_checks(rom, base, jobs, names, enc):
     out.append(check('sprite sets exist', (
         (i, r['sprite'] < SPRITE_SETS and r['water_sprite'] < SPRITE_SETS)
         for i, r in recs.items())))
-    # 188 is the generic human one; 231..238 are unique ones no job names
     out.append(check('water sprite is 188, 231..238 or the sprite itself', (
         (i, r['water_sprite'] in (188, r['sprite'])
          or 231 <= r['water_sprite'] <= 238) for i, r in recs.items())))
@@ -194,7 +179,6 @@ def table_checks(rom, base, jobs, names, enc):
     placed = [u for e in enc for u in e.get('units', []) if u['kind'] != 1]
     out.append(check('encounter units name an existing record', (
         (u['kind'], FIRST <= u['kind'] < END) for u in placed)))
-    # the encounter names its own job; it mostly agrees on race, not always
     same = sum(
         1 for u in placed if u['kind'] in recs
         and job(recs[u['kind']]['start_job']) and job(u['job_id'])

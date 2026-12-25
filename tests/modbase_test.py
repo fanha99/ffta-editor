@@ -15,7 +15,7 @@ W = t.work('modbase', 'ws', 'x')[:-2]
 ROOT = os.path.dirname(W)
 for name in ('ws', 'again', 'third', 'bad'):
     path = os.path.join(ROOT, name)
-    if os.path.exists(path):        # this suite's own output
+    if os.path.exists(path):
         shutil.rmtree(path, onexc=lambda call, p, e: (os.chmod(p, stat.S_IWRITE),
                                                       call(p)))
 
@@ -36,8 +36,6 @@ def read(path):
         return f.read()
 
 
-# another tool's mod: a changed byte in a table, and data of its own where the
-# free space of the shipped ROM starts
 ITEM1 = 0x0851D180 + 0x20 - B
 mod = bytearray(rom)
 mod[ITEM1 + 8] ^= 1
@@ -81,7 +79,6 @@ t.check('and builds the same image',
         code == 0 and read(os.path.join(again, 'build', 'mod.gba')) == made,
         out[-600:])
 
-# the built image holds the edits, over the mod it was built on
 third = os.path.join(ROOT, 'third')
 code, out = t.tool('ffta.workspace', 'open', at('build/mod.gba'), third,
                    '--rom', MOD)
@@ -91,7 +88,6 @@ t.check('and builds itself again',
         code == 0 and read(os.path.join(third, 'build', 'mod.gba')) == made,
         out[-600:])
 
-# a mod that moved a table the tools find by address
 moved = bytearray(mod)
 moved[min(FOUND_BY) - B] ^= 4
 try:

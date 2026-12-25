@@ -4,7 +4,7 @@ with three groups of objects, and one more group later.
 from ffta.gfx.spells.esuna import Esuna
 from ffta.gfx.spells.numbers import Num
 
-SECOND = 0x08399CFC                     # the later group
+SECOND = 0x08399CFC
 
 
 class Flare(Esuna):

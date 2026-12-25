@@ -31,9 +31,8 @@ class QuestPage(Quests):
         super().__init__(workspace)
         self.original, self.rows = {}, set()
         self.unit, self.tiles_mode = 0, False
-        self.area, self.shown = None, None      # the map's scroll box
+        self.area, self.shown = None, None
 
-    # ---- what data.Table answers --------------------------------------------
     def ids(self):
         return self.keys()
 
@@ -61,7 +60,6 @@ class QuestPage(Quests):
     def icon(self, key):
         return QIcon()
 
-    # ---- changes ------------------------------------------------------------
     def put(self, window, key, record):
         if record != self.record(key):
             window.store_quests(self.with_record(key, record), key, key)
@@ -84,7 +82,7 @@ class QuestPage(Quests):
 
     def duplicate(self, window, key):
         record = copy.deepcopy(self.record(key))
-        record.pop('id', None)          # its own slot, not the copied one
+        record.pop('id', None)
         record.pop('entry', None)
         text, new = self.added(self.where(key)[0], record)
         window.store_quests(text, key, new)
@@ -92,7 +90,6 @@ class QuestPage(Quests):
     def delete(self, window, key):
         window.store_quests(self.removed(key), key, None)
 
-    # ---- the form -----------------------------------------------------------
     def form(self, window, key):
         tr = window.tr_
         page = QWidget()
@@ -209,7 +206,7 @@ class QuestPage(Quests):
         def retemplate(value):
             def change(r):
                 r['template'] = value
-                if battle:          # the script and the field go together
+                if battle:
                     r['location'] = game.templates[value][1]
                     r['encounter'] = game.encounter(value)
                     for k in ENDINGS:
@@ -225,7 +222,7 @@ class QuestPage(Quests):
                     r.pop('event', None)
                     if value:
                         r['event'] = value
-                        for k in ENDINGS:   # both set the battle's event
+                        for k in ENDINGS:
                             r.pop(k, None)
                 self.edit(window, key, change)
 
@@ -269,7 +266,6 @@ class QuestPage(Quests):
             form.addRow(tr(field), widget)
         return body
 
-    # ---- the map and the units ----------------------------------------------
     def field_tab(self, window, key):
         tr = window.tr_
         record = self.record(key)
@@ -278,7 +274,7 @@ class QuestPage(Quests):
         body = QWidget()
         column = QVBoxLayout(body)
         if 'units' not in enc or 'deploy' not in enc or 'map' not in enc:
-            column.addWidget(_note(tr('by_hand')))      # a hand-written spec
+            column.addWidget(_note(tr('by_hand')))
             column.addStretch()
             return body
         units = enc['units']
@@ -312,7 +308,6 @@ class QuestPage(Quests):
         mode(self.tiles_mode)
         column.addWidget(hint)
 
-        # the selected unit
         specials = window.tables['specials']
         jobs = [(i, window.name_of('jobs', i))
                 for i in window.tables['jobs'].ids()]
@@ -468,7 +463,6 @@ class QuestPage(Quests):
 
         view.clicked.connect(click)
         window.editors['map_view'] = view
-        # stay where the player scrolled to, unless the map is another one
         kept = None
         if self.shown == (key, enc['map']) and isValid(self.area):
             kept = (self.area.horizontalScrollBar().value(),
@@ -501,7 +495,6 @@ class QuestPage(Quests):
         column.addLayout(limit)
         return body
 
-    # ---- how it ends --------------------------------------------------------
     def ending(self, window, key):
         tr = window.tr_
         record = self.record(key)
@@ -528,7 +521,7 @@ class QuestPage(Quests):
             def change(r):
                 for k in ENDINGS:
                     r.pop(k, None)
-                if value:       # an ending has its own event
+                if value:
                     r.pop('event', None)
                 if value == 'survive':
                     r[value] = {'turns': 10}

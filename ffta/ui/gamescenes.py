@@ -22,7 +22,6 @@ from ffta.ui.mapview import MapView, map_motion, map_picture
 from ffta.ui.pages import _heading, _note, split
 
 MARCHE = 2
-# the window's editors that belong to the selected line
 EDITORS = ('edit_line', 'map_view')
 
 
@@ -115,7 +114,6 @@ class GameScenes:
         self.stamp = None
         self.parsed = False
 
-    # ---- reading ------------------------------------------------------------
     def _stamp(self):
         try:
             s = os.stat(self.path)
@@ -128,8 +126,8 @@ class GameScenes:
         if self.parsed:
             return
         self.parsed = True
-        self.events = {}            # 'group:script' -> event numbers
-        self.banks = {}             # group -> its dialogue bank
+        self.events = {}
+        self.banks = {}
         for e in reference(self.workspace, 'events'):
             event, bank = int(e['event']), int(e['bank'])
             self.events.setdefault(e['block'], []).append(event)
@@ -143,10 +141,9 @@ class GameScenes:
         self.original = {k: {'script': '\n'.join(script_lines(b))}
                          for k, (_, b) in self.shipped_blocks.items()}
         self._read()
-        # event -> the map of the battle it opens
         entries = battles.read_tsv(
             self.workspace.find('battles/entries.tsv'))
-        self.battle = {}            # event -> encounter
+        self.battle = {}
         for entry in entries:
             if int(entry['encounter']):
                 self.battle.setdefault(int(entry['event']),
@@ -154,7 +151,7 @@ class GameScenes:
 
     def _read(self):
         self.stamp = self._stamp()
-        self.before, self.blocks = read_document(       # none: "no change"
+        self.before, self.blocks = read_document(
             self.path if self.stamp else self.workspace.was('scripts.txt'))
         self.lines_of = {k: script_lines(b)
                          for k, (_, b) in self.blocks.items()}
@@ -166,7 +163,6 @@ class GameScenes:
         self._read()
         return True
 
-    # ---- writing ------------------------------------------------------------
     def check(self, column, text):
         try:
             data = scriptasm.loads(text, self.lens)
@@ -183,7 +179,7 @@ class GameScenes:
         if i not in self.blocks:
             raise ValueError('%s is not in scripts.txt' % i)
         if text == self.original.get(i, {}).get('script'):
-            self.blocks[i] = self.shipped_blocks[i]     # its bytes as they were
+            self.blocks[i] = self.shipped_blocks[i]
         else:
             self.check(column, text)
             self.blocks[i] = (self.blocks[i][0], text.split('\n') + [''])
@@ -200,7 +196,6 @@ class GameScenes:
             self.rows.add(i)
         self.stamp = self._stamp()
 
-    # ---- what one script is about ------------------------------------------
     def events_of(self, key):
         return self.events.get(key, [])
 
@@ -266,7 +261,6 @@ class GameScenes:
     def place_name(self, map_id):
         return self.quests.game.map_places.get(map_id, '')
 
-    # ---- what data.Table answers --------------------------------------------
     def ids(self):
         self._load()
         return list(self.lines_of)
@@ -299,7 +293,6 @@ class GameScenes:
     def icon(self, i):
         return QIcon()
 
-    # ---- words --------------------------------------------------------------
     def actor_name(self, window, i):
         specials = window.tables['specials']
         if i > 1 and i in specials.ids():
@@ -363,7 +356,7 @@ class GameScenes:
                     there[actor] = _number(words[2]), _number(words[3])
                 if op == 'walk_to':
                     facing[actor] = _number(words[4])
-            elif op == 'walk_by':       # turns the actor; where to is not followed
+            elif op == 'walk_by':
                 facing[_number(words[1])] = _number(words[4])
             elif op in ('facing', 'set_facing'):
                 facing[_number(words[1])] = _number(words[2])
@@ -373,12 +366,11 @@ class GameScenes:
                     there.pop(actor, None)
                 else:
                     there.clear()
-        if map_id is None:          # before the script's own setmap
+        if map_id is None:
             maps = self.maps(key)
             map_id = maps[0] if maps else None
         return map_id, there, facing
 
-    # ---- changes ------------------------------------------------------------
     def store(self, window, key, lines, widget=None, field='line', line=None,
               text=None):
         """Put `lines` in place of the script's, with line of dialogue `line`
@@ -452,7 +444,6 @@ class GameScenes:
         self.steps_shown[key] = max(0, at - 1)
         self.store(window, key, lines)
 
-    # ---- the form -----------------------------------------------------------
     def form(self, window, key):
         tr = window.tr_
         page = QWidget()
@@ -528,7 +519,7 @@ class GameScenes:
         column.addLayout(row, 3)
 
         buttons = {}
-        side = QVBoxLayout()            # beside the list, for its height
+        side = QVBoxLayout()
         row.addLayout(side)
         for label, call in (
                 ('add_step',
@@ -553,7 +544,7 @@ class GameScenes:
             buttons['step_up'].setEnabled(n > 0)
             buttons['step_down'].setEnabled(0 <= n < len(lines) - 1)
             buttons['step_drop'].setEnabled(n >= 0)
-            for name in EDITORS:        # of the line shown before
+            for name in EDITORS:
                 window.editors.pop(name, None)
             while under.count():
                 old = under.takeAt(0).widget()
@@ -564,7 +555,7 @@ class GameScenes:
 
         shown.currentCellChanged.connect(lambda n, *_: pick(n))
         start = self.steps_shown.get(key)
-        if start is None:           # the first thing said
+        if start is None:
             start = next((n for n, x in enumerate(lines)
                           if x.startswith('message ')), 0)
         if lines:
@@ -642,7 +633,7 @@ class Context:
         self.n, self.new = n, new
         self.lines = list(scenes.lines_of[key])
         self.character = scenes.character(key, n)
-        self.made = None            # (number, Dialogue key) of a new message
+        self.made = None
 
     def actors(self, current):
         """Those of this scene first, then every special unit."""

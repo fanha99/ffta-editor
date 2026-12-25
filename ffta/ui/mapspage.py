@@ -22,9 +22,7 @@ from ffta.ui.mapview import (MapView, animate, map_motion, map_picture,
 from ffta.ui.pages import _heading, _note
 from ffta.ui.quests import Game
 
-# what the map's view can show; the first is the one painted on
 VIEWS = ('terrain', 'ground', 'props', 'tiles')
-# the colour of a tile for each flag; the first that is set wins
 COLOURS = ((8, QColor(0, 0, 0, 170)), (1, QColor(200, 40, 40, 130)),
            (2, QColor(0, 120, 255, 130)), (4, QColor(200, 80, 220, 130)))
 
@@ -37,7 +35,7 @@ class TerrainView(MapView):
         self.picking = False
 
     def playable(self, x, y):
-        return True                 # a cell without a tile can be given one
+        return True
 
     def spot(self, x, y):
         height = self.grid[y][x][0] or 2
@@ -70,7 +68,7 @@ class TerrainView(MapView):
         font = p.font()
         font.setPixelSize(6 * ZOOM)
         p.setFont(font)
-        for total in range(31):         # back to front
+        for total in range(31):
             for x in range(max(0, total - 15), min(15, total) + 1):
                 y = total - x
                 height, flags = self.grid[y][x]
@@ -81,7 +79,7 @@ class TerrainView(MapView):
                 if height:
                     c = self.spot(x, y).toPoint()
                     box = QRect(c - QPoint(16, 10), c + QPoint(16, 10))
-                    p.setPen(Qt.black)      # read on snow as on lava
+                    p.setPen(Qt.black)
                     p.drawText(box.translated(1, 1), Qt.AlignCenter,
                                str(height))
                     p.setPen(Qt.white)
@@ -89,18 +87,18 @@ class TerrainView(MapView):
 
 
 class MapsPage(mapsdata.Maps):
-    tr_ = staticmethod(words('en'))     # the window sets its own
-    restorable = False                  # the form has its own button
+    tr_ = staticmethod(words('en'))
+    restorable = False
 
     def __init__(self, workspace):
         super().__init__(workspace)
         self.brush_height, self.brush_flags = 2, 0
-        self.area = [2, 2, 13, 13]      # the standing tiles of a picture map
+        self.area = [2, 2, 13, 13]
         self.scroll, self.scrolled = None, (None, 0, 0)
         self.view, self.bank = 'terrain', 0
         self.tileset = 1
-        self.skies = None              # engine/skies.tsv, when asked
-        self.new_widgets = {}           # those of the "New…" form
+        self.skies = None
+        self.new_widgets = {}
 
     def places(self):
         if not hasattr(self, '_places'):
@@ -169,7 +167,7 @@ class MapsPage(mapsdata.Maps):
         except (ValueError, OSError, KeyError, ET.ParseError) as e:
             window.fail(str(e))
             return
-        window.undo.clear()             # its steps predate the file
+        window.undo.clear()
         window.show_table('maps', i)
         window.statusBar().showMessage(window.tr_(
             'map_imported', added, recoloured, kept))
@@ -183,7 +181,7 @@ class MapsPage(mapsdata.Maps):
         except (ValueError, OSError) as e:
             window.fail(str(e))
             return
-        window.undo.clear()             # its steps may name the map
+        window.undo.clear()
         window.show_table('maps', i - 1 if self.is_new(i - 1) else None)
         window.statusBar().showMessage(window.tr_('map_removed', out))
 
@@ -253,7 +251,7 @@ class MapsPage(mapsdata.Maps):
             window.editors['brush_flag_%d' % bit] = box
         row.addStretch()
         column.addLayout(row)
-        if self.view != 'terrain':      # the brush paints nothing there
+        if self.view != 'terrain':
             for k in range(row.count()):
                 if row.itemAt(k).widget():
                     row.itemAt(k).widget().setEnabled(False)
@@ -266,13 +264,12 @@ class MapsPage(mapsdata.Maps):
             column.addStretch()
             return page
         window.editors['map_view'] = view
-        # stay where the user scrolled to, unless the map is another one
         if self.scroll is not None:
             try:
                 self.scrolled = (self.scrolled[0],
                                  self.scroll.horizontalScrollBar().value(),
                                  self.scroll.verticalScrollBar().value())
-            except RuntimeError:        # Qt has deleted it
+            except RuntimeError:
                 pass
         area = self.scroll = QScrollArea()
         area.setWidget(view)
@@ -307,7 +304,6 @@ class MapsPage(mapsdata.Maps):
 
         return page
 
-    # ---- a new map ----------------------------------------------------------
     def new_choices(self, window):
         """The ways to make a map, for the "New…" form."""
         tr = window.tr_
@@ -448,7 +444,7 @@ class MapsPage(mapsdata.Maps):
     def scenes_row(self, window, i, column):
         """The scenes played on the map, the game's own and the new ones."""
         tr = window.tr_
-        here = []               # (page, scene, label)
+        here = []
         for name in ('scenes', 'game_scenes'):
             table = window.tables[name]
             table.tr_, table.window = tr, window

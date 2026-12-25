@@ -9,12 +9,12 @@ from ffta.gfx.spells.numbers import Num, Own
 
 SEQUENCE, LOADED = 0x08397718, 6
 PARTICLES, COUNT = 0x08397760, 2
-LIGHT = 0x088ED538, 0x3E3, 6        # model, base, row
-GLOW, SCREEN = 0x088F54A0, 0x5000   # its anchor, the map the loader makes
-OBJECTS = 0x084F6130, 0x34D, 7      # resource, tile, palette of the circling
-SCRIPTS = 0x08949574                # the light's colours
-GLOWS = 0x0894959C, 0x089495FC      # the glow's
-FLASH = 0x08948684                  # the map's, from the glow on
+LIGHT = 0x088ED538, 0x3E3, 6
+GLOW, SCREEN = 0x088F54A0, 0x5000
+OBJECTS = 0x084F6130, 0x34D, 7
+SCRIPTS = 0x08949574
+GLOWS = 0x0894959C, 0x089495FC
+FLASH = 0x08948684
 BLEND = 0x0894D69C
 SOUND, LAST_SOUND = 0x083977CC, 0x083977DC
 
@@ -22,7 +22,6 @@ SOUND, LAST_SOUND = 0x083977CC, 0x083977DC
 class Raise(Spell):
     CALL = Own('child.raise', 1, '24: frames to start the child')
     FLASH_AT = Num(0x080E722C, what='flash delay, frames')
-    # screen y from, to, over frames
     FALL = (Num(0x080E7370, what='light from, screen y'),
             Num(0x080E7372, what='light to, screen y'),
             Num(0x080E7374, what='light over, frames'))
@@ -93,7 +92,7 @@ class Raise(Spell):
                     add = change or add
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
             f.flash = add
-            f.blend = 0x3B4C, alpha[-1]     # the routine's own targets
+            f.blend = 0x3B4C, alpha[-1]
             if 0 < t < burst:
                 f.bg_map, ax, ay = self._cell(loop[(t - 1) % len(loop)])
                 y = self.y - 96 + height[min(t - 1, len(height) - 1)]

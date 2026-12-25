@@ -22,11 +22,9 @@ import struct
 import sys
 import zlib
 
-IPS_MAX = 0xFFFFFF          # three-byte offsets
-IPS_EOF = 0x454F46          # the offset that would spell "EOF"
+IPS_MAX = 0xFFFFFF
+IPS_EOF = 0x454F46
 
-
-# ------------------------------------------------------------------ varints
 
 def _enc_num(n):
     out = bytearray()
@@ -56,8 +54,6 @@ def _dec_signed(buf, p):
     return (-(v >> 1) if v & 1 else (v >> 1)), p
 
 
-# ---------------------------------------------------------------------- runs
-
 def _runs(src, dst):
     """(offset, length, same) spans covering dst, comparing against src."""
     n = len(dst)
@@ -76,8 +72,6 @@ def _runs(src, dst):
     return spans
 
 
-# ----------------------------------------------------------------------- BPS
-
 def make_bps(src, dst, metadata=b''):
     if not isinstance(src, (bytes, bytearray)) or not isinstance(dst, (bytes, bytearray)):
         raise TypeError("src and dst must be bytes")
@@ -91,9 +85,9 @@ def make_bps(src, dst, metadata=b''):
         while length:
             n = min(length, 1 << 20)
             if same:
-                body += _enc_num(((n - 1) << 2) | 0)          # SourceRead
+                body += _enc_num(((n - 1) << 2) | 0)
             else:
-                body += _enc_num(((n - 1) << 2) | 1)          # TargetRead
+                body += _enc_num(((n - 1) << 2) | 1)
                 body += dst[off:off + n]
             off += n
             length -= n
@@ -145,8 +139,6 @@ def apply_bps(src, patch):
     return bytes(out)
 
 
-# ----------------------------------------------------------------------- IPS
-
 def make_ips(src, dst):
     if len(dst) > IPS_MAX + 1:
         raise ValueError("IPS cannot address past 16 MiB; use BPS")
@@ -160,7 +152,6 @@ def make_ips(src, dst):
         while length:
             start = off
             n = min(length, 0xFFFF)
-            # an offset that spells "EOF" would end the patch early
             if start == IPS_EOF:
                 start -= 1
                 n = min(n + 1, 0xFFFF)
@@ -185,7 +176,7 @@ def apply_ips(src, patch):
             break
         off = int.from_bytes(patch[p:p + 3], 'big'); p += 3
         size = int.from_bytes(patch[p:p + 2], 'big'); p += 2
-        if size == 0:                       # RLE record
+        if size == 0:
             count = int.from_bytes(patch[p:p + 2], 'big'); p += 2
             byte = patch[p]; p += 1
             chunk = bytes([byte]) * count
@@ -196,8 +187,6 @@ def apply_ips(src, patch):
         out[off:off + len(chunk)] = chunk
     return bytes(out)
 
-
-# -------------------------------------------------------------------- verify
 
 def verify(src, dst, fmt='bps', metadata=b''):
     """Build a patch, apply it, and confirm it reproduces dst exactly."""

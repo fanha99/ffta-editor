@@ -32,34 +32,31 @@ from ffta.gamedata import cards
 from ffta.gamedata import worldmission as wm
 from ffta.scene import clan
 
-SPECIAL_AREA_MISSION = 0x6E     # 080D1E70: variable 0x81 picks flag 0x582/3
-SPECIAL_FLAG_MISSION = 0x2E     # and this one clears flag 0x36D
-# 080C841C: the job keys whose score takes the 'listed_job' weight
+SPECIAL_AREA_MISSION = 0x6E
+SPECIAL_FLAG_MISSION = 0x2E
 LISTED_JOBS = (1, 4, 6, 7, 10, 12, 16, 21, 24, 30)
-BOOSTED_ITEM = 0x33             # 080CA7A4: +variable 1 unless variable 13
+BOOSTED_ITEM = 0x33
 BOOST_VARIABLES = 1, 13
-CONSUMES = 0x10, 0x20           # flags bits: a win keeps need_item1, 2
-SCORE_ITEMS = 4                 # of the 5 a unit carries
-FIRST_MISSION_ITEM = 376        # reward ids from here are mission items
-ITEM, MISSION_ITEM, CARD = 0, 1, 2  # kinds of the report's queue
-CARD_FLAG = 0x207               # no reward cards until it (08045DF4)
-GOT_MISSION_ITEM = 0x5AA        # set when one is handed over (0803890C)
-# 0803890C: a second one of these raises a variable instead
+CONSUMES = 0x10, 0x20
+SCORE_ITEMS = 4
+FIRST_MISSION_ITEM = 376
+ITEM, MISSION_ITEM, CARD = 0, 1, 2
+CARD_FLAG = 0x207
+GOT_MISSION_ITEM = 0x5AA
 RAISES = {0x33: 1, 0x94: 2, 0x12E: 3, 0x11E: 4}
-PLACED = 8                      # entries of the queue it looks at
-# effects that clear one of these free that area (080D1E70)
-WAITING_AREA = 0x580            # + location: waiting to be freed
+PLACED = 8
+WAITING_AREA = 0x580
 AREA_FLAGS = range(0x587, 0x59F)
-ALL_FREED = 0x59F               # set when all 30 places are freed
-TURF_VARIABLE = 20              # + location: days to its next attack
-ATTACKED = 8                    # place flags bit
-MARKER_DAYS = 120               # a mission's marker stays
-ENDS_OTHERS = 0x17F             # 0805EF7C
-ENDS_FLAG = 0x36                # it clears this one
-ENDED = range(0x184, 0x18D)     # and ends these (080D2D54)
-ENDED_BIT = 0x1000              # and those with this flags bit
-TOP_FUNDS = 99999999            # 080482B2
-FREED = 3                       # place flags: placed and freed
+ALL_FREED = 0x59F
+TURF_VARIABLE = 20
+ATTACKED = 8
+MARKER_DAYS = 120
+ENDS_OTHERS = 0x17F
+ENDS_FLAG = 0x36
+ENDED = range(0x184, 0x18D)
+ENDED_BIT = 0x1000
+TOP_FUNDS = 99999999
+FREED = 3
 
 
 def _rows(world, table, key):
@@ -133,7 +130,7 @@ def hand_over(state, entries):
             if not savefile.add_mission_item(d, ident):
                 waiting.append((ident, kind))
         elif savefile.add_card(d, ident):
-            savefile.sort_cards(d)              # after every card
+            savefile.sort_cards(d)
         else:
             waiting.append((ident, kind))
     state['flags'], state['variables'] = flags, variables
@@ -189,8 +186,6 @@ def place_marker(world, state, ident):
     if index is None:
         index = savefile.MARKER_COUNT - 1
     slot = state['places'].get(entries[entry], (0, 0))[0]
-    # the game works the goal out as a slot and then writes the record's own
-    # number over it
     record = {'figure': figure, 'set': 1,
               'looks': int(looks['talk_first']),
               'behaviour': int(looks['marker_type']),
@@ -198,7 +193,6 @@ def place_marker(world, state, ident):
               'announce': 1, 'entry': entry, 'mission': ident,
               'days': MARKER_DAYS}
     savefile.put_marker(d, index, record)
-    # hidden where someone stands: a figure on the screen, or a shown record
     stood = {state.get('party')} | {m['slot'] for m in state.get('markers', ())
                                     if not m.get('hidden')}
     others = (savefile.marker(d, i) for i in range(savefile.MARKER_COUNT)

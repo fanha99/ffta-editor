@@ -19,7 +19,6 @@ from ffta.ui.pages import Editor, _heading, _note, join, split
 from ffta.ui.questpage import QuestPage
 
 MARCHE = 2
-# what the "add" drop-down offers, in its order
 ADDABLE = ('say', 'place', 'walk', 'turn', 'look', 'gesture', 'pose', 'stand',
            'remove', 'camera', 'wait', 'join', 'music', 'other')
 
@@ -28,9 +27,7 @@ class ScenePage(scenedata.Scenes):
     name = 'scenes'
     columns = ['spec']
     restorable = False
-    # the widgets QuestPage builds the same way
     combo, spin = QuestPage.combo, QuestPage.spin
-    # the characters a line names, as the game's scenes read it
     actors_of = GameScenes.actors_of
 
     def __init__(self, workspace, quests):
@@ -39,7 +36,6 @@ class ScenePage(scenedata.Scenes):
         self.original, self.rows = {}, set()
         self.step, self.adding = 0, 'say'
 
-    # ---- what data.Table answers --------------------------------------------
     def ids(self):
         return list(self.files)
 
@@ -67,7 +63,6 @@ class ScenePage(scenedata.Scenes):
     def error(self):
         return '\n'.join(self.errors)
 
-    # ---- the missions that play a scene -------------------------------------
     def users(self, name):
         return [r for r in self.quests.spec.get('battles', [])
                 if r.get('event') == name]
@@ -102,7 +97,6 @@ class ScenePage(scenedata.Scenes):
                     r['event'] = now
         return json.dumps(spec, ensure_ascii=False, indent=1)
 
-    # ---- changes ------------------------------------------------------------
     def put_steps(self, window, key, steps, widget=None, field='step'):
         """Store the steps; the reason when they cannot be."""
         try:
@@ -184,7 +178,6 @@ class ScenePage(scenedata.Scenes):
             key, json.dumps(spec, ensure_ascii=False, indent=1) + '\n',
             self.quests_with(was, name), key, key)
 
-    # ---- words --------------------------------------------------------------
     def actor_name(self, window, i):
         specials = window.tables['specials']
         return specials.get(i, 'name') if i in specials.ids() else str(i)
@@ -245,7 +238,6 @@ class ScenePage(scenedata.Scenes):
                                   .rsplit('  (', 1)[0], line)
         return tr('line_' + op)
 
-    # ---- the form -----------------------------------------------------------
     def form(self, window, key):
         tr = window.tr_
         page = QWidget()
@@ -277,7 +269,6 @@ class ScenePage(scenedata.Scenes):
         def pick(n):
             if n >= 0 and n != self.step:
                 self.step = n
-                # after the list has finished with its own signal
                 QTimer.singleShot(0, window, window.show_form)
 
         shown.currentRowChanged.connect(pick)
@@ -295,7 +286,6 @@ class ScenePage(scenedata.Scenes):
             self.step = max(0, self.step - 1)
             self.put_steps(window, key, new)
 
-        # the character the new step is about: the one selected, or the last
         actor = next((s['actor'] for s in reversed(steps[:self.step + 1])
                       if s.get('actor')), MARCHE)
 
@@ -304,7 +294,6 @@ class ScenePage(scenedata.Scenes):
                 self.open_command(window, key, True)
                 return
             step = scenedata.new_step(self.adding, actor, tr('new_line'))
-            # below the whole branch, never inside it
             at = scenedata.block(steps, self.step).stop if steps else 0
             self.step = at
             self.put_steps(window, key, steps[:at] + [step] + steps[at:])
@@ -390,7 +379,6 @@ class ScenePage(scenedata.Scenes):
                 lambda v: put(field, v)))
 
         def choice(field, choices, label):
-            # `combo` adds a value written by hand that is not on the list
             beside(label, self.combo(window, field, choices, step[field],
                                      lambda v: put(field, v)))
 
@@ -517,7 +505,6 @@ class ScenePage(scenedata.Scenes):
             if on:
                 new = [dict(s) for s in steps]
                 new[at]['side'] = True
-                # somewhere it is waited for, in the list to be moved
                 if scenedata.unjoined(new):
                     new.append(scenedata.new_step('join', MARCHE))
             else:

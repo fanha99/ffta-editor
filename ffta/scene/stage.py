@@ -43,14 +43,13 @@ from ffta.scene import changefx
 from ffta.scene import clan as clans
 from ffta.scene import scriptasm
 
-SUB = 32                # position units in a tile
-SPECIAL_END = 0x80      # actor ids 2 up to here are special units
+SUB = 32
+SPECIAL_END = 0x80
 NO_SPRITE = 0xFFFF
-SELECTORS = 128         # actors from here up are units of the encounter
+SELECTORS = 128
 CHILDREN = 16
-ANY, UNNAMED = 0xFF, 0x80       # kinds several scripts may share
+ANY, UNNAMED = 0xFF, 0x80
 
-# what a script is waiting for
 RUN, TIMER, JOB, KIND, KEY = 'run', 'timer', 'job', 'kind', 'key'
 
 
@@ -62,25 +61,23 @@ class Script:
 
 class Actor:
     def __init__(self, ident, x=0, y=0, facing=0, height=0):
-        self.id, self.x, self.y = ident, x, y       # x, y in subunits
+        self.id, self.x, self.y = ident, x, y
         self.facing, self.height = facing, height
-        self.z = None                   # as the game's, 16 a level; None:
-                                        # that of the tile under the actor
-        self.job = None                 # of a unit the encounter brought
-        self.side = 0                   # its flags, unit record +0x2A
-        self.since = 0                  # the frame it was put on the map
-        self.ghost = False              # named by a script, never placed
-        self.bare = False               # no shadow apart (`actor_flags`)
+        self.z = None
+        self.job = None
+        self.side = 0
+        self.since = 0
+        self.ghost = False
+        self.bare = False
         self.hidden, self.blend = False, False
-        self.glow = None                # (eva, evb) while drawn blended
-        self.pose = None                # Pose; None: standing still
-        self.motion = None              # Motion, while on the way
-        self.form = None                # sprite set `clip` 40, 41 gave it
-        self.made = 0                   # its place among the map's objects
-        self.kind = None                # the unit id its sprite goes by,
-                                        # when a script names it otherwise
-        self.member = None              # of the clan, when it has no id
-        self.unturned = None            # (`set_facing`'s way, the one before)
+        self.glow = None
+        self.pose = None
+        self.motion = None
+        self.form = None
+        self.made = 0
+        self.kind = None
+        self.member = None
+        self.unturned = None
 
     @property
     def tile(self):
@@ -94,9 +91,9 @@ class Pose:
     since the frame `begin`, run 'once', in a 'loop', or held 'still' at
     picture `start`."""
 
-    prop = False            # it holds the thing of PROP_SET
-    held = None             # (ticks, frames): it stands there that long
-    weapon = None           # (sprite set, palette, animation) swung along
+    prop = False
+    held = None
+    weapon = None
 
     def __init__(self, n, begin, start=0, kind='once'):
         self.n, self.begin, self.start, self.kind = n, begin, start, kind
@@ -114,10 +111,10 @@ class Motion:
 
     def __init__(self, begin, track, walk=False, paced=False, hold=0):
         self.begin, self.track = begin, track
-        self.walk = walk        # it goes through the walking action
-        self.paced = paced      # its legs move though it does not walk
-        self.hold = hold        # frames of every picture; 0: the action's own
-        self.picture = None     # of the walking action, when the way says it
+        self.walk = walk
+        self.paced = paced
+        self.hold = hold
+        self.picture = None
 
     def place(self, actor, frame):
         """Put the actor where it is on `frame`; whether it has arrived."""
@@ -126,12 +123,8 @@ class Motion:
         return k == len(self.track) - 1
 
 
-# `judge_entrance` (func_0812BA08): the judge, encounter JUDGES' unit number
-# `judge` of the battle's encounter, comes down DROP height units onto the
-# encounter's `judge_spot`, or onto `entrance_tile` with story flag SPOT_FLAG
 JUDGES, JUDGE_SIDE, SPOT_FLAG = 29, 0x1000, 595
-AUTO_FLAG = 594          # story flag: boxes turn their own pages
-# the sprite animations its actions 3, 4 and 8 start (func_0809836C)
+AUTO_FLAG = 594
 FALLING, LANDING, SALUTE = 18, 17, 14
 
 
@@ -171,7 +164,7 @@ class Entrance:
         self.end = len(self.fall) + 4 * self.turn
 
     def place(self, actor, frame):
-        k = frame - self.begin          # 0: the frame it appears
+        k = frame - self.begin
         if k < 0:
             return False
         if not k:
@@ -193,11 +186,6 @@ class Entrance:
             return False
         actor.z = None
         return True
-
-
-# `vanish` (func_0812B7F0): the actor's hidden bit flips VANISH_FLIPS times, a
-# frame each, and stays set.  VANISH_LOAD (its effect loading) and VANISH_DRAIN
-# (the sparks dying, which we do not draw) are measured
 
 
 class Vanishing:
@@ -248,34 +236,13 @@ def _s8(v):
     return v - 256 if v > 127 else v
 
 
-# Frames a waiting action takes.  The formulas and tables were measured on
-# mGBA over the 233 shipped events (research/scene_trace.py); what has neither
-# takes ESTIMATE and is counted as estimated.
-# `leave_scene` (action 12 of func_08121A48) plays its sound and ends the sky's
-# gradient; the sky changes SKY_OFF frames on (seen on event 80)
-CHOSEN, MARCHE = 255, 2     # actor 255 is the flagged unit (func_081255C8)
-# frames of `clip n`, by n
-# `animate` waits until the last picture of the action is loaded: the durations
-# of the others and ANIMATE_LAG frames (ANIMATE_LAG too when its mode makes it
-# loop, or the set has no such action)
-# `auto_advance n` with this story flag set: the next box turns its own pages.
-# A page shows 2 frames a letter (func_08012950, the slowest speed) and stays n
-# frames (func_080120F0, `@a` and `@p`).  Opening and closing were measured:
-# within 2 frames on the 52 such boxes of events 101..105.
-CAMERA_SPEEDS = (2, 4, 6, 8)    # pixels a frame, `camera` mode 0
-NOBODY_AT = (-376, 676)     # where `camera_on` takes a unit that is not there
-# animations whose pictures hold the shadow, and the actors without one
+CHOSEN, MARCHE = 255, 2
+CAMERA_SPEEDS = (2, 4, 6, 8)
+NOBODY_AT = (-376, 676)
 OWN_SHADOW, NO_SHADOW = (0, 3, 4, 32), {0x1F, *range(0x40, 0x47)}
-# seen with the wider shadow: monsters by job, Totema by sprite set
-# `animate 9` of these actors is another pose with a thing in the hands
-# (func_08126D34, func_0809836C action 13)
 PROP_ACTORS, PROP_ANIMATION, PROP_SET, PROP_PALETTE = range(20, 24), 12, 185, 1
-# actors and jobs that go through their standing pictures (func_08124710)
 LIVELY_ACTORS = {0x1E, *range(0x39, 0x40)}
 LIVELY_JOBS = {0x31, 0x32, 0x45, 0x46, 0x47}
-# unit flags of `units_pose` groups 1 and 2 (func_080C8240, func_080C8260);
-# group 0 is who has neither these nor OTHER_SIDE (func_080C8298), and a group
-# past 2 is everyone
 SIDES, OTHER_SIDE = (0, 0x8000, 0x2000), 0x1000
 
 
@@ -286,7 +253,7 @@ def arc(z0, z1, p):
     mid, end = max(z0, z1), z1 + 8
     half = SUB // 2
     d1, d2 = (mid - z0) / half, (end - mid) / half
-    m = 6 * (d2 - d1) / (4 * half)          # the curve at the middle knot
+    m = 6 * (d2 - d1) / (4 * half)
     if p <= half:
         a, t, slope = z0, p, d1 - m * half / 6
     else:
@@ -379,7 +346,7 @@ def eased(sines, start, end, divisor):
 
 
 class Stage:
-    event = None        # whose text the box shows; set by of_event
+    event = None
 
     def __init__(self, source, code, world=None, tap=None, clan=None):
         """`source` is a ROM image or a romdata.RomData; `code` is one
@@ -396,65 +363,59 @@ class Stage:
         self.over = False
         self.error = None
         self.flags = {}
-        self.battle = None              # battle entry
-        self.encounter = None           # whose units are loaded
-        self.ground = None              # whose map is the scene's
+        self.battle = None
+        self.encounter = None
+        self.ground = None
         self.map = None
-        self.map_since = 0              # the frame it was loaded
-        self.layers = True              # `show_bg01`: the map is drawn
-        self.actors = {}                # id -> Actor
-        self.extras = []                # units with no id of their own
-        # the player's: New Game's unless a save's is given (clan.from_save)
+        self.map_since = 0
+        self.layers = True
+        self.actors = {}
+        self.extras = []
         self.clan = clan or clans.new_game(self.data)
-        self.picked, self.bound = {}, {}    # `select_unit`, `bind_selected`
-        self.generic = None             # actor of a member with no id
-        self.units = []                 # the encounter's, as listed
+        self.picked, self.bound = {}, {}
+        self.generic = None
+        self.units = []
         self.objects_made = 0
         self.camera = (0, 0)
-        self.pan = None                 # (frame begun, [camera a frame])
-        self.fade = (0, 1, 16, 16, False)   # begun, frames, from, to, white
-        self.follow = None              # actor id the camera is on
-        self.message = None             # (message, speaker, corner)
-        self.page = 0                   # of the message
-        self.auto = 0                   # `auto_advance`: frames a page stays
-        self.turns = None               # of the box: frames of each page
+        self.pan = None
+        self.fade = (0, 1, 16, 16, False)
+        self.follow = None
+        self.message = None
+        self.page = 0
+        self.auto = 0
+        self.turns = None
         self.brightness = 0
         self.music = None
-        self.bgm_on = False             # the music's channel plays something
+        self.bgm_on = False
         self.clip = None
-        self.card = None                # `picture`: (frame, page, times)
-        self.blank = False              # `reset_view`: black behind units
-        self.clip_target = None         # `clip_actor`
-        self.effect = None              # (actor, frame begun, it appears)
-        self.entrance = (0, 0)          # `entrance_tile`
-        self.flat_sky = None            # frame from which it has one colour
-        self.recoloured = False         # the map, by `clip 6`
-        self.cleared = ()               # cells of its props, by `clip 1..4`
-        self.painted = {}               # colours of the map `clip 5` set
-        self.filled = ()                # its ground painted over, by `clip 5`
-        self.filled_at = None           # the camera then, until it moves
-        self.portal = None              # (`clip` 12 or 13, frame it shows)
-        self.swipe = None               # (`clip` 35..44, first step, camera x)
-        self.black = 0                  # what it left on map and sky
-        self.slid = None                # `map_since` of a map it took away
-        self.change = None              # `clip` 40, 41: (n, tick 0, actors)
-        self.flight = None              # `clip` 14, 15, 18: (actor, frame
-                                        # begun, from, to), on the screen
-        self.gleam = None               # `clip` 22: (actor, frame of it)
-        self.seal = None                # `clip` 24..28: (frame of it,
-                                        # caster, units, ready, Timeline)
-        self.clip_length = None         # of `clip n` computed, not CLIP's
-        self.spell = None               # `clip` 29, 33, 34: (frame its
-                                        # pictures begin, unit, n, frames)
-        self.beam = None                # `clip` 19: (frame of it, unit)
-        self.show = None                # ffta.scene.shows: (frame, Show, units)
-        self.cast = None                # `clip` 47: (frame of it, caster,
-                                        # targets, pose's first event)
-        self.use = None                 # `clip` 50: (frame of it, unit,
-                                        # usefx.Timeline)
-        self.sounds = []                # effects no instruction names
-        self.paths = {}                 # slot -> [tile]
-        self.seen = []                  # (frame, position, name, operands)
+        self.card = None
+        self.blank = False
+        self.clip_target = None
+        self.effect = None
+        self.entrance = (0, 0)
+        self.flat_sky = None
+        self.recoloured = False
+        self.cleared = ()
+        self.painted = {}
+        self.filled = ()
+        self.filled_at = None
+        self.portal = None
+        self.swipe = None
+        self.black = 0
+        self.slid = None
+        self.change = None
+        self.flight = None
+        self.gleam = None
+        self.seal = None
+        self.clip_length = None
+        self.spell = None
+        self.beam = None
+        self.show = None
+        self.cast = None
+        self.use = None
+        self.sounds = []
+        self.paths = {}
+        self.seen = []
         self.skipped = collections.Counter()
         self.estimated = collections.Counter()
 
@@ -470,7 +431,6 @@ class Stage:
         stage.event = event
         return stage
 
-    # ---- running ------------------------------------------------------------
     def step(self):
         """One frame."""
         if self.over:
@@ -509,8 +469,6 @@ class Stage:
         if self.show:
             self._showing()
         if self.filled_at and tuple(self.camera) != self.filled_at:
-            # the screen's maps are made from the map's layers anew only as
-            # the camera moves (0x08019E84)
             self.filled_at = None
         if self.flight:
             actor, begin = self.flight[:2]
@@ -520,12 +478,12 @@ class Stage:
             n, begin = self.portal
             if self.frame >= begin + len(portalfx.radii(self.n, n)):
                 self.portal = None
-                if n == 13:                 # the screen stays black
+                if n == 13:
                     self.fade = (self.frame, 1, 16, 16, False)
         if self.swipe:
             n, begin, _ = self.swipe
             waits = swipefx.of(self.data).waits[n in swipefx.IN]
-            if self.frame == begin - 1 + waits:     # its BLDCNT takes over
+            if self.frame == begin - 1 + waits:
                 self.fade = (self.frame, 1, 0, 0, False)
         if self.swipe and self.frame >= self.swipe[1] + self.n.swipe_length:
             if self.swipe[0] in swipefx.OUT:
@@ -543,7 +501,7 @@ class Stage:
             move = actor.motion
             if move and move.place(actor, self.frame):
                 actor.motion = None
-                if move.walk:           # it stays at the walk's last picture
+                if move.walk:
                     actor.pose = Pose(1, self.frame, move.picture, 'still')
 
     def curtain(self):
@@ -562,7 +520,7 @@ class Stage:
         if self.portal and self.portal[0] == 13:
             made = portalfx.of(self.data)
             k = self.frame - self.portal[1]
-            if made and k >= 0:     # `clip 13` darkens by its own steps
+            if made and k >= 0:
                 return False, made.fade[min(k + 1, len(made.fade) - 1)]
         begin, frames, start, end, white = self.fade
         k = self.frame - begin
@@ -583,7 +541,7 @@ class Stage:
         """A button: the box turns its page, or whatever waits goes on."""
         for script in self.scripts:
             if script.state != KEY or script is self.talking and self.turns:
-                continue                # a box that turns itself takes none
+                continue
             if script is self.talking and self._more_pages():
                 self.page += 1
                 script.left = 0
@@ -610,7 +568,7 @@ class Stage:
             if self.tap is None or script.left < self.tap:
                 return
             self.press()
-            if script.state == KEY:     # its box turned a page
+            if script.state == KEY:
                 return
         if script.state == JOB:
             script.left -= 1
@@ -646,7 +604,6 @@ class Stage:
     def _execute(self, script):
         for _ in range(10000):
             pos = script.pos
-            # 0xFF pads a script to the next one
             if pos == len(self.code) or self.code[pos:pos + 1] == b'\xff':
                 return self.scripts.remove(script)
             if not 0 <= pos < len(self.code):
@@ -685,7 +642,6 @@ class Stage:
             frames = self.n.estimate
         return JOB, max(1, frames)
 
-    # ---- flow ---------------------------------------------------------------
     def _spawn(self, script, kind, distance):
         at = script.pos + self.lens[self.code[script.pos]] + distance
         running = [s for s in self.scripts if s.counted]
@@ -778,13 +734,11 @@ class Stage:
     def _op_set_flag(self, script, a):
         self.flags[_u16(a, 0)] = a[2]
 
-    # ---- the map and who is on it -------------------------------------------
     def _encounter(self, number=None):
         number = self.encounter if number is None else number
         return None if number is None else self.data.encounter(number)
 
     def _op_set_battle(self, script, a):
-        # the operand is an event: the last battle entry that runs it
         for entry, event, encounter in self.data.battle_entries():
             if event == _u16(a, 0):
                 self.battle, self.encounter = entry, encounter
@@ -797,7 +751,7 @@ class Stage:
         elif found is not None:
             self.map = found['map']
         self.actors, self.extras, self.units = {}, [], []
-        self.map_since = self.frame + 20    # when it has loaded
+        self.map_since = self.frame + 20
         self.effect = self.portal = self.swipe = None
         self.card = None
         self.blank = False
@@ -805,7 +759,6 @@ class Stage:
         self.recoloured = False
         self.cleared = ()
         self.painted, self.filled, self.filled_at = {}, (), None
-        # the screen is black until the scene fades in
         self.fade, self.pan = (self.frame, 1, 16, 16, False), None
         return self._job(script, 'setmap')
 
@@ -855,7 +808,6 @@ class Stage:
         if ident in self.bound:
             return self.bound[ident]
         if ident == CHOSEN:
-            # a scene run alone has not run the `select_unit` before it
             member = self.clan.flagged() or self.clan.by_special(MARCHE)
             if member is None:
                 return None
@@ -885,12 +837,10 @@ class Stage:
         before = self.find(actor.id)
         if before in self.extras:
             self.extras.remove(before)
-        # the same unit under another name: 128 and up, loaded under its own
         for name, other in list(self.actors.items()):
             if other is before and name != actor.id:
                 del self.actors[name]
         slot = self._unit(actor.id)
-        # the instruction's job is for a unit it makes (func_081242A0)
         if job > 1 and (before is None or before.ghost) \
                 and actor.id not in self.bound:
             actor.job = job
@@ -898,10 +848,10 @@ class Stage:
             actor.job = self.unit_job(actor.id)
         if actor.job is None and before is not None:
             actor.job = before.job
-        if before is not None:          # the same unit, on another tile
+        if before is not None:
             actor.side = before.side
             actor.made = before.made
-            if before.id != actor.id:       # it still looks as it did
+            if before.id != actor.id:
                 actor.kind = before.kind or before.id
         else:
             actor.made = self._made()
@@ -915,7 +865,7 @@ class Stage:
         clan unit the game would have)."""
         found = self.find(ident)
         if found is None:
-            if ident == CHOSEN:     # Marche, or whoever was flagged
+            if ident == CHOSEN:
                 member = self.clan.flagged() or self.clan.by_special(MARCHE)
                 ident = member.actor if member else ident
             found = self.actors[ident] = Actor(ident)
@@ -964,7 +914,6 @@ class Stage:
             found = self._encounter()
             tiles = found['deploy'] if found else []
             if ident >= SELECTORS or not 0 <= spot < len(tiles):
-                # 128 and up name a unit the player chose: there is none here
                 self.skipped['actor_to_spot nobody'] += 1
                 return
             x, y = tiles[spot]
@@ -1006,8 +955,6 @@ class Stage:
         return self._turn(script, self._actor(a[0]), a[1])
 
     def _op_set_facing(self, script, a):
-        # it turns the picture only (unit +0x1F): `facing` still turns from
-        # the way before (func_08126BFC reads the scene record)
         actor = self._actor(a[0])
         way = actor.facing
         if actor.unturned and actor.unturned[0] == way:
@@ -1017,7 +964,6 @@ class Stage:
     def _op_lookat(self, script, a):
         who, at = self._actor(a[0]), self._actor(a[1])
         dx, dy = at.x - who.x, at.y - who.y
-        # 0 is +y, 1 is -x, 2 is -y, 3 is +x
         return self._turn(script, who,
                           (3 if dx > 0 else 1) if abs(dx) > abs(dy)
                           else (0 if dy > 0 else 2))
@@ -1036,8 +982,8 @@ class Stage:
             job = None if actor.job is None else self.data.job(actor.job)
             if job is None:
                 return None
-            number, bank, own = job['sprite'], job['bank'], 0   # the enemy's
-        if actor.form is not None:          # `clip` 40, 41
+            number, bank, own = job['sprite'], job['bank'], 0
+        if actor.form is not None:
             number, own = actor.form, 0
         return None if number == NO_SPRITE else (number, bank, own)
 
@@ -1054,10 +1000,9 @@ class Stage:
     def _op_animate(self, script, a):
         actor = self._actor(a[0])
         n, mode = _u16(a, 1), a[3]
-        # a mode other than 0 lets it loop and the script goes straight on
         prop = n == 9 and actor.id in PROP_ACTORS
         if prop:
-            n = PROP_ANIMATION          # what they do in its place
+            n = PROP_ANIMATION
         actor.pose = Pose(n, self.frame, 0, 'loop' if mode else 'once')
         actor.pose.prop = prop
         look = self.sprite_set(actor)
@@ -1100,14 +1045,12 @@ class Stage:
                     and not self._lively(actor):
                 actor.pose = None
 
-    # What the drawing reads from `seen` (ffta/ui/stagefx.py); none waits.
     def _op_actor_palette(self, script, a):
         return None
 
     _op_actor_palette_set = _op_reset_palette = _op_weather = _op_actor_palette
     _op_shake = _op_shake_off = _op_actor_palette
 
-    # ---- moving -------------------------------------------------------------
     def _op_teleport(self, script, a):
         actor = self._actor(a[0])
         actor.motion, actor.z = None, None
@@ -1140,7 +1083,7 @@ class Stage:
     def _walk_track(self, actor, x, y, facing, value, timed):
         """The frames of a walk to x, y (func_08127458, func_08127594): both
         axes at once, the height that of the tile ahead, reached by a hop."""
-        half = SUB // 2                 # the game's x is the tile's middle
+        half = SUB // 2
         x0, y0 = actor.x + half, actor.y + half
         x1, y1 = x + half, y + half
         far = math.isqrt((x1 - x0) ** 2 + (y1 - y0) ** 2)
@@ -1231,7 +1174,6 @@ class Stage:
         self._go(actor, track)
         return self._job(script, 'change_height', frames + 2)
 
-    # A path is a list of tiles, one step apart, kept in a numbered slot.
     def _op_path_line(self, script, a):
         self.paths[a[2]] = _line((a[0] & 15, a[0] >> 4),
                                  (a[1] & 15, a[1] >> 4))
@@ -1265,8 +1207,6 @@ class Stage:
                          self._ground(ax, ay), self._ground(bx, by)))
             x, y = to
         far = sum(leg[1] for leg in legs)
-        # a tile takes 31 frames at speed 1: the frame that ends a step
-        # begins the next one
         frames = max(1, math.ceil((far - len(legs)) / speed))
         track, facing = [], actor.facing
 
@@ -1308,7 +1248,6 @@ class Stage:
                             a[1] >> 4 & 7)
 
     def _op_path_walk_range(self, script, a):
-        # slots lo..hi one after the other; the steps between them join up
         tiles = []
         for slot in range(a[1] & 15, (a[1] >> 4) + 1):
             more = self.paths.get(slot, [])
@@ -1323,7 +1262,6 @@ class Stage:
         return self._follow(script, 'path_move', self._actor(a[0]), tiles,
                             a[3] & 15)
 
-    # ---- the picture --------------------------------------------------------
     def level(self, actor):
         """The height of the tile an actor stands on."""
         if self.map is None:
@@ -1395,7 +1333,6 @@ class Stage:
                     for k in range(1, steps + 1)] if far else []
             wait = TIMER, (steps if far else 0) + (extra if far else 0)
         if path:
-            # where it is on this frame and the following ones
             self.camera, self.pan = start, (self.frame, path)
         return wait
 
@@ -1408,28 +1345,24 @@ class Stage:
         actor = self.find(a[0])
         if actor is None or actor.ghost and not (actor.x or actor.y):
             self.skipped['camera_on nobody'] += 1
-            if a[0] not in PROP_ACTORS:     # the stage may lack someone
+            if a[0] not in PROP_ACTORS:
                 return None
-            # the game reads a unit that is not there and leaves the map
             return self._move_camera(NOBODY_AT, a[1], a[2], 1)
-        # its tile counts, not where on the way it is nor how high it stands;
-        # that ends 120 right of and 100 under the screen's corner
         tx, ty = actor.tile
         end = (256 + 16 * (tx - ty) - 120,
                264 + 8 * (tx + ty) - self._ground(tx, ty) // 2 - 100)
         return self._move_camera(end, a[1], a[2], 1)
 
     def _op_brightness(self, script, a):
-        self.black = 0                  # its own BLDY takes over
-        self.brightness = a[2]          # 100: as the picture is, 0: faded
+        self.black = 0
+        self.brightness = a[2]
         to = 16 * (100 - min(a[2], 100)) // 100
-        # modes 35 and 50 fade from and to white, 19 and 49 black
         self.fade = (self.frame, a[1], 0 if to else 16, to, a[0] in (35, 50))
         return self._job(script, 'brightness', a[1] + 4)
 
     def _op_fade_default(self, script, a):
         self.black = 0
-        self.fade = (self.frame - 1, 16, 16, 0, False)     # in, 1 a frame
+        self.fade = (self.frame - 1, 16, 16, 0, False)
         return self._job(script, 'fade_default')
 
     def _op_fade_alpha(self, script, a):
@@ -1448,8 +1381,6 @@ class Stage:
         return TIMER, 1
 
     def _op_volume(self, script, a):
-        # func_08127D0C ramps the channels that play; with the music alone
-        # named and none playing it ends at once, and a ramp to 0 stops it
         level, frames, channels = a[0], _u16(a, 1), a[3]
         if channels == 1 and not self.bgm_on:
             frames = 1
@@ -1462,15 +1393,12 @@ class Stage:
         the units stay."""
         self.layers = bool(a[0])
 
-    # They change the clan, the save or what comes after, nothing on screen.
     def _op_restore(self, script, a):
         return None
 
     _op_queue_scene = _op_set_byte_2190 = _op_var13_done = _op_restore
     _op_set_unit_bit = _op_clear_law_marks = _op_restore
 
-    # `call_51` sends the battle's panel away and `restore_screen` reloads the
-    # battle's graphics: a scene draws neither.  No wait in either.
     _op_call_51 = _op_restore_screen = _op_restore
     def _op_select_unit(self, script, a):
         """Flags one of the clan among the units on the map (254, 255), or
@@ -1478,7 +1406,6 @@ class Stage:
         if a[0] >= 254:
             self.clan.select(a[0], [
                 (u.id, u.side)
-                # in the order the map's objects were made (func_080C7A74)
                 for u in sorted([*self.actors.values(), *self.extras],
                                 key=lambda u: u.made)
                 if not u.ghost])
@@ -1490,13 +1417,11 @@ class Stage:
             self.bound[a[1]] = self.picked[a[0]]
 
     def _op_maptype(self, script, a):
-        # type 1 takes the flags of `select_unit` off the clan (func_08123E00)
         if a[0] == 1:
             self.clan.unselect()
-        if a[0]:                # it waits while the map loads
+        if a[0]:
             return JOB, 4
 
-    # ---- the box ------------------------------------------------------------
     def _say(self, script, message, speaker, corner):
         self.message, self.page = (message, speaker, corner), 0
         self.talking, self.turns = script, None
@@ -1525,19 +1450,15 @@ class Stage:
         self.auto = _u16(a, 0)
 
     def _op_mission_banner(self, script, a):
-        # func_0812803C slides it in, counts down, slides it out.  A, newly
-        # pressed, ends the count once it is low enough (timed on mGBA)
         n = self.n
-        count = n.banner_open + n.banner_timer      # the frame it runs out
+        count = n.banner_open + n.banner_timer
         self.banner_out = count
-        if self.tap:                # as a press every `tap` frames
+        if self.tap:
             first = count - n.banner_skip + 1
             self.banner_out = min(count, -(-first // self.tap) * self.tap)
         return JOB, self.banner_out + n.banner_after
 
     def _op_reset_view(self, script, a):
-        # func_08125938 fills the screen block of a background of the map
-        # with a black tile
         self.blank = True
 
     def _op_picture(self, script, a):
@@ -1553,7 +1474,7 @@ class Stage:
         return self._job(script, 'clip_close')
 
     def _op_clip_actor(self, script, a):
-        self.clip_target = a[0]     # whom the next battle animation is about
+        self.clip_target = a[0]
 
     def _op_clip(self, script, a):
         self.clip, self.clip_length = a[0], None
@@ -1592,8 +1513,6 @@ class Stage:
         begin = self.frame + self.n.clipfx_lead[a[0] - 48]
         self.effect = actor, begin, appear
         actor.hidden = appear
-        # its task first has the unit stand in animation 1, whose pictures
-        # hold no shadow (func_080DE278), and copies that one
         actor.pose = Pose(1, self.frame, 1, 'still')
         made = clipfx.of(self.data)
         if made:
@@ -1630,7 +1549,7 @@ class Stage:
                 actor.form = number
                 if n == 41:
                     actor.pose = Pose(changefx.ANIMATION, self.frame, 0)
-                else:           # loaded anew, in pictures without a shadow
+                else:
                     actor.pose = Pose(1, self.frame, 1, 'still')
         if k > made.begins[-1] + made.length and k > max(made.flash):
             self.change = None
@@ -1649,8 +1568,6 @@ class Stage:
     def _gleaming(self):
         actor, begin = self.gleam
         if self.frame == begin + self.n.gleam_lead + 1:
-            # the game's first picture lasts its own duration from this
-            # frame on; a pose counts from the frame after its begin
             actor.pose = Pose(gleamfx.ANIMATION, self.frame - 1, 0)
         if self.frame >= begin + gleamfx.of(self.data).length:
             self.gleam = None
@@ -1757,7 +1674,7 @@ class Stage:
         if units is None or show.actors and not units[0]:
             return
         units = [u for u in units if u]
-        if hasattr(show, 'start'):      # its times hang on the scene
+        if hasattr(show, 'start'):
             show = show.start(self, units)
         self.show = self.frame, show, units
         self.sounds += [(self.frame + t, song) for t, song in show.sounds]
@@ -1767,7 +1684,6 @@ class Stage:
         """The map's 256 colours as the scene's effects left them."""
         data = self.data.map_data(self.map)['palette']
         colours = struct.unpack('<%dH' % (len(data) // 2), data)
-        # bit 15 is not shown, and a picture's colour is matched without it
         colours = [c & 0x7FFF for c in colours + (0,) * 256][:256]
         for i, colour in self.painted.items():
             colours[i] = colour
@@ -1788,7 +1704,7 @@ class Stage:
         begin, unit, n, length, since, ready = self.spell
         if ready is not None and self.frame == since + self._lead(n):
             unit.pose = Pose(unitfx.POSE[n], self.frame, 0)
-            unit.pose.held = ready - 1, math.inf    # until `refresh`
+            unit.pose.held = ready - 1, math.inf
             unit.pose.weapon = (self.n.strike_set, self.n.strike_palette,
                                 unitfx.SWING)
         if self.frame >= begin + length:
@@ -1902,7 +1818,6 @@ class Stage:
         judge.ghost = False
         judge.facing, judge.pose = 0, None
         judge.hidden, judge.glow = False, (0, 16)
-        # its task finds the judge, then makes it, then starts the way down
         lead = self.n.judge_lead
         judge.motion = Entrance(self.frame + lead, self._ground(*judge.tile),
                                 self.n)
@@ -1913,7 +1828,6 @@ class Stage:
         actor = self._actor(a[0])
         load, flips = self.n.vanish_load, self.n.vanish_flips
         actor.motion = Vanishing(self.frame + load, flips)
-        # the sound comes a frame before the first flip
         self.sounds.append((self.frame + load - 1, self.n.vanish_sfx))
         return JOB, load + flips + self.n.vanish_drain
 
@@ -1926,8 +1840,6 @@ class Stage:
         return self._job(script, 'recruit')
 
     def _op_event(self, script, a):
-        # the script goes no further: into the battle (3), 6 (unnamed; seen
-        # to stay there 19 times of 19), save the game (14, the staff roll)
         if a[0] in (3, 6, 14):
             self.over = True
             return 'end'
@@ -1950,7 +1862,7 @@ def survey(rom):
         if not data.script(event):
             continue
         stage = Stage.of_event(data, event, tap=40)
-        stage.run(40000 if event < 227 else 2000)   # 227 up loop for ever
+        stage.run(40000 if event < 227 else 2000)
         for title, total in counts.items():
             found = getattr(stage, title)
             total.update(found)

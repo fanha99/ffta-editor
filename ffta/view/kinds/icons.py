@@ -4,7 +4,6 @@ from ffta.pic import gba
 from ffta.pic.model import Piece
 from ffta.view.kinds import B, Block, Loaded, Palette, Shot
 
-# set -> (archive, palette row table, BG palette its bank 0 is, word)
 SETS = {'items': (I.ICONS, I.NIBBLES, 0, 'item'),
         'set2': (I.SET2, I.SET2_NIBBLES, 13, 'icon')}
 

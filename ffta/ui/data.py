@@ -13,7 +13,6 @@ from ffta.core import files
 from ffta.gamedata import newitems, stats
 from ffta.gamedata.specials import END as NEW_FIRST, MAX_INDEX as NEW_LAST
 
-# table -> the workspace file
 FILES = {t: 'stats/%s.tsv' % t
          for t in ('jobs', 'abilities', 'items', 'specials', 'missions',
                    'combos', 'thrown_items')}
@@ -50,21 +49,20 @@ def _read(path, key='id', number=int):
         return list(r.fieldnames or []), {number(row[key]): row for row in r}
 
 
-# table -> (first and last id of a record the build can add, ids a copy may name)
 GROWS = {
     'jobs': (stats.JOB_COUNT, stats.MAX_JOB, range(stats.JOB_COUNT)),
     'abilities': (stats.ABILITY_COUNT, stats.MAX_ABILITY,
                   range(1, stats.ABILITY_COUNT)),
     'items': (newitems.FIRST, newitems.FIRST + len(newitems.IDS) - 1,
               range(1, stats.ITEM_COUNT)),
-    'specials': (NEW_FIRST, NEW_LAST, None),     # whole rows, nothing copied
+    'specials': (NEW_FIRST, NEW_LAST, None),
 }
 
 
 class Table:
-    key = 'id'          # the column that numbers the rows
-    text_of = {}        # column -> {value: the 'name' of an added row with it}
-    upto = None         # gives the last job id a job column may hold
+    key = 'id'
+    text_of = {}
+    upto = None
 
     def __init__(self, workspace, name):
         self.name = name
@@ -86,8 +84,6 @@ class Table:
 
     def load(self):
         self.stamp = self._stamp()
-        # no file means "no change": the first edit writes the whole sheet, so
-        # that undoing it gives the game's file again
         self.columns, self.rows = _read(
             self.path if self.stamp else self.original_path, self.key)
 
@@ -159,7 +155,7 @@ class Table:
         else:
             self.rows[i] = dict(row)
             self.columns += [c for c in row if c not in self.columns]
-        for column in ('copy', 'name_id'):     # ours, gone with the last row
+        for column in ('copy', 'name_id'):
             if column not in self.original_columns and not any(
                     r.get(column) for r in self.rows.values()):
                 self.columns = [c for c in self.columns if c != column]
@@ -193,7 +189,6 @@ class Table:
         self.reload_if_changed()
         if _same(self.get(i, column), text):
             return
-        # a value the ROM holds is taken back even outside the known range
         original = self.original.get(i, {}).get(column)
         value = original if _same(original, text) else self.check(column, text)
         if column not in self.columns:
@@ -258,10 +253,9 @@ def users(workspace, table, i):
                 try:
                     spec = json.load(f)
                 except ValueError:
-                    continue        # the build reports it
+                    continue
             if named(spec):
                 found.append(rel)
-    # file -> the columns that hold an id of this table
     sheets = {
         'specials': {'units/units.tsv': ('kind',)},
         'jobs': {'units/units.tsv': ('job', 'job2'),

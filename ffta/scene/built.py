@@ -18,10 +18,9 @@ from ffta.gfx.spells import numbers as spell_numbers
 from ffta.scene import numbers, romdata
 
 LEFT_OUT = ('laws', 'worldmap', 'ai')
-# of campaign.build, each with a value in a workspace's project
 SCENE = tuple(k for k in (*(s[0] for s in campaign.STEPS), 'music_voices')
               if k not in LEFT_OUT)
-SPELLS = ('audio', 'spells')            # what an ability's effect is played of
+SPELLS = ('audio', 'spells')
 
 
 class BuiltData(romdata.RomData):
@@ -37,13 +36,12 @@ class BuiltData(romdata.RomData):
             'weather': found.follow(romdata.WEATHER_TILES),
             'jobs': index.address(self.rom, 'jobs')}
         self.job_count = index.counts(self.rom)[0]['jobs']
-        self.map_count = 255            # what an encounter can name
+        self.map_count = 255
 
 
 def of(ws):
     image, scenes = ws.image(SCENE)
     data = BuiltData(image, ws.rom, scenes)
-    # the player's own numbers are in no image
     data._cache['numbers'] = numbers.load(ws.files)
     spell_numbers.use(ws.at('spells/player.tsv'))
     return data

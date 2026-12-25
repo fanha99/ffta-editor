@@ -11,7 +11,6 @@ from ffta.view.kinds import B, Block, Loaded, Palette, Shot
 def _bases(reader):
     if 'bases' not in reader.cache:
         b = sp.bases(reader.rom)
-        # the key asked about goes in last: another thread may be reading
         reader.cache['palettes'] = sheets.palettes(reader.records(), b)
         reader.cache['bases'] = b, sp.sprite_sets(reader.rom, b)
     return reader.cache['bases']

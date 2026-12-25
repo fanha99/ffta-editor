@@ -41,14 +41,12 @@ CHAR_FIRST, CHAR_LAST = 2, 0x5E
 JOBS = 0x08521A14
 JOB_REC = 0x34
 JOB_COUNT = 0x74
-# by the COLOR MODE option (func_080CB8D4); 0 is the default
 PAL_ARCHIVES = {0: 0x083D5A1C, 1: 0x083D965C, 2: 0x083DD360}
-PAL_BASE = 0x60          # where the game loads entry 0 of the 48, never drawn
-STRAY = (255, 0, 255)    # pixel 0x90, past the 48 entries
-PAPER = (248, 248, 248)  # behind the pictures main() writes
+PAL_BASE = 0x60
+STRAY = (255, 0, 255)
+PAPER = (248, 248, 248)
 OUT = 'assets/portraits'
 
-# GBA object dimensions, [shape][size], in pixels. Shape 3 does not exist.
 OBJ_SIZE = {
     0: [(8, 8), (16, 16), (32, 32), (64, 64)],
     1: [(16, 8), (32, 8), (32, 16), (64, 32)],
@@ -77,8 +75,6 @@ def frame(rom, off):
                              % (k, off + BASE))
         w, h = OBJ_SIZE[shape][size]
         y, x = a0 & 0xFF, a1 & 0x1FF
-        # Both wrap, and a portrait's sprites sit around an anchor, so the
-        # coordinates come out negative as often as not.
         if y >= 128:
             y -= 256
         if x >= 256:
@@ -182,7 +178,6 @@ def _dots(rom, i):
     for p in pieces:
         (ys, xs), dots = draw.clipped(p, left, top, width, height)
         row, column = np.mgrid[ys, xs]
-        # tile by tile, as the tile bytes lie
         order = np.argsort(dots, axis=None)
         x.append(column.ravel()[order])
         y.append(row.ravel()[order])
@@ -229,12 +224,11 @@ def tiles_from_picture(rom, i, rows, pal):
     colours = png_palette(palettes(rom)[i])
     grid = np.array(rows, int)
     values = grid[y, x]
-    # colour numbers the palette has no place for, or not this colour
     refused = [v for v in np.unique(values).tolist()
                if v >= len(colours)
                or v and (v >= len(pal) or not same(pal[v], colours[v]))]
     if refused:
-        v = int(values[np.isin(values, refused).argmax()])    # the first met
+        v = int(values[np.isin(values, refused).argmax()])
         if v >= len(colours):
             raise ValueError('portrait %d: colour number %d, the palette ends '
                              'at %d' % (i, v, len(colours) - 1))
@@ -269,9 +263,9 @@ def apply(rom, indir, builder=None):
         rows = ownpal.exported(path, right)
         if rows is not None:
             pal = read_indexed(path)[1]
-        else:                               # an export from before?
+        else:
             rows, pal = ownpal.exported(path, old[i]), right
-        if rows is None:                    # colours of its own
+        if rows is None:
             x, y, at, canvas = _dots(rom, i)
             covered = set(zip(x.tolist(), y.tolist()))
             rows = ownpal.portrait(b, i, path, canvas, covered)
@@ -364,8 +358,6 @@ def main():
     for i in range(arc.count):
         tiles, ntiles, packed = portrait_tiles(rom, arc, i)
         sprites = frame(rom, frames.entry_offset(i))
-        # Every sprite must be 8bpp out of palette bank 0; these entries are
-        # not shared with the 4bpp object graphics.
         for s in sprites:
             if not s['bpp8'] or s['palbank']:
                 raise ValueError('portrait %d has a 4bpp or banked sprite' % i)

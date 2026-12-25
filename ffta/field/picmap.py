@@ -29,8 +29,8 @@ import zlib
 from ffta.field import mapdata
 
 SIZE = 512
-HEIGHT = 2              # the flat height the projection above is for
-TEMPLATE = 1            # supplies the sky gradient
+HEIGHT = 2
+TEMPLATE = 1
 
 
 def read_png(path):
@@ -107,7 +107,7 @@ def _pack(tiles):
 def quantise(pictures):
     """(64 colours of each 8x8 cell of each picture, the colour sets of the
     palettes that hold them)."""
-    for shift in range(3, 8):               # BGR555, then coarser
+    for shift in range(3, 8):
         def colour(p):
             if p is None:
                 return None
@@ -145,7 +145,7 @@ def convert(*pictures):
         used = {c for c in cell if c is not None}
         bank = next(i for i, b in enumerate(banks) if used <= b)
         px = [0 if c is None else lists[bank].index(c) + 1 for c in cell]
-        for flip in range(4):               # bit 0 across, bit 1 down
+        for flip in range(4):
             turned = [px[(7 - y if flip & 2 else y) * 8
                          + (7 - x if flip & 1 else x)]
                       for y in range(8) for x in range(8)]
@@ -181,7 +181,6 @@ def standing(heights):
             or any(not 0 <= h <= 31 for r in heights for h in r):
         raise ValueError('heights are 16 rows of 16 numbers 0..31')
     clip, grid = [0] * 2048, bytearray(512)
-    # back to front, so the nearer tile keeps a cell two tiles share
     for ty, tx in sorted(((y, x) for y in range(16) for x in range(16)),
                          key=sum):
         h = heights[ty][tx]

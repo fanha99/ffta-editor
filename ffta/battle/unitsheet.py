@@ -12,7 +12,6 @@ import struct
 
 from ffta.battle.encounters import B, UNIT
 
-# column: (offset in the record, struct format).  New columns go at the end.
 AT = {'kind': (0x00, 'B'), 'job': (0x01, 'B'), 'level': (0x03, 'B'),
       'x': (0x05, 'B'), 'y': (0x06, 'B'), 'facing': (0x07, 'B'),
       **{'equip%d' % i: (0x08 + 2 * i, 'H') for i in range(5)},
@@ -20,14 +19,14 @@ AT = {'kind': (0x00, 'B'), 'job': (0x01, 'B'), 'level': (0x03, 'B'),
       'hidden_item': (0x12, 'H'), 'reaction': (0x28, 'B'),
       'support': (0x29, 'B'), 'flags': (0x2A, 'H'), 'name_id': (0x2C, 'B'),
       'title_id': (0x2D, 'B')}
-MASK = slice(0x14, 0x28)            # mastered abilities
+MASK = slice(0x14, 0x28)
 OLD = (['kind', 'job', 'level', 'x', 'y', 'facing']
        + ['equip%d' % i for i in range(5)] + ['abilities'])
 EXTRA = [c for c in AT if c not in OLD]
 COLUMNS = ['encounter', 'unit'] + OLD + EXTRA
 LIMITS = {'facing': 3}
-GONE = '-'                          # the kind of a deleted unit
-JUDGES = 29                         # encounter whose units are used by number
+GONE = '-'
+JUDGES = 29
 
 
 def fields(record):
@@ -70,7 +69,7 @@ def apply(builder, path):
     """Write what differs from the ROM.  Returns the units changed, added or
     deleted."""
     lists, grown, seen, total = {}, set(), set(), 0
-    gone = {}                       # encounter -> numbers of deleted units
+    gone = {}
     with open(path, encoding='utf-8-sig', newline='') as f:
         for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
             try:
@@ -115,7 +114,6 @@ def apply(builder, path):
                 raise ValueError('%s line %d: %s' % (path, line, err))
     for e, units in sorted(lists.items()):
         if e in gone:
-            # newbattle names a unit to copy by its number before this
             builder.units_before[e] = list(units)
             units = [u for k, u in enumerate(units) if k not in gone[e]]
             if not units:

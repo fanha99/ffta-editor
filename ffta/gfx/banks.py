@@ -27,9 +27,8 @@ from ffta.gfx import screens_export as X
 from ffta.gfx.screens_gba import tile, write_indexed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OBJ_VRAM = 0x06010000          # or the entry's "vram_base"
-ACROSS = 8                      # or the entry's "across"
-# (cells wide, cells high) by OAM shape and size
+OBJ_VRAM = 0x06010000
+ACROSS = 8
 OBJ_CELLS = (((1, 1), (2, 2), (4, 4), (8, 8)), ((2, 1), (4, 1), (4, 2), (8, 4)),
              ((1, 2), (1, 4), (2, 4), (4, 8)))
 
@@ -115,7 +114,7 @@ def draw(data, objects, add):
     """{(x, y): palette index} of one picture, the first piece on top."""
     out = {}
     for number, x, y, wide, high, hf, vf, bank, bpp in reversed(objects):
-        step = bpp // 4             # an 8bpp tile takes two numbers
+        step = bpp // 4
         first = (number + add) // step
         for n in range(wide * high):
             column, row = n % wide, n // wide

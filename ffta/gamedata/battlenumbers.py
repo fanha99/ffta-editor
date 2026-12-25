@@ -11,9 +11,7 @@ from ffta.core.build import B
 
 FILE = 'battle_numbers.tsv'
 COLUMNS = ['name', 'value', 'what']
-# the high byte of a Thumb instruction with an 8-bit immediate, by register
 MOV, CMP, ADD, SUB = 0x20, 0x28, 0x30, 0x38
-# the facings of a table of four, in the order func_0812C700 numbers them
 FACINGS = ('front', 'side_a', 'side_b', 'back')
 
 
@@ -51,7 +49,6 @@ class Shifted:
     def read(self, rom):
         first = struct.unpack_from('<H', rom, self.mov - B)[0]
         second = struct.unpack_from('<H', rom, self.lsls - B)[0]
-        # lsls rd, rd, #n: 00000 nnnnn ddd ddd
         if first >> 8 != MOV + self.register or second >> 11 \
                 or second & 0x3F != self.register * 9:
             return None
@@ -66,7 +63,7 @@ class Shifted:
 class ShiftCount:
     """The count of `lsrs r0, r0, #n`."""
     count = 1
-    SAME = 0x0800           # lsrs r0, r0, #0, whose count means 32
+    SAME = 0x0800
 
     def __init__(self, at, least, most, what):
         self.at, self.least, self.most, self.what = at, least, most, what
@@ -122,7 +119,6 @@ NUMBERS = {
     'facing_status_resist': Facing(
         0x083A8448, 0x0812D2EC, -128, 127,
         'added to status resistance: front, side, other side, back'),
-    # func_080C9B8C (level up), func_0812E5B4 (EXP gained) and the result
     'level_cap': Immediate(
         [(CMP, 0x080C9BAA), (MOV, 0x080C9BAE), (CMP, 0x0812E672, 1),
          (CMP, 0x08133120, 1)], 1, 99, 'highest level'),

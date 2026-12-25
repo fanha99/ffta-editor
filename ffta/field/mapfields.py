@@ -25,13 +25,11 @@ from ffta.field import terrain
 B = 0x08000000
 TABLE, REC, COUNT = 0x08569104, 0x58, 162
 TOFF = TABLE - B
-WORDS = REC // 4                        # 22
-TABLE_BYTES = REC * COUNT               # 0x37B0: the data begins right after
+WORDS = REC // 4
+TABLE_BYTES = REC * COUNT
 
-# GBA memory map regions an absolute address can name.
 REGIONS = ((0x02, 'EWRAM'), (0x03, 'IWRAM'), (0x06, 'VRAM'), (0x08, 'ROM'))
 
-# class -> how it must be treated by a relocation
 BASE, SCALAR, ZERO, AMBIG = 'base-relative', 'scalar', 'zero', 'ambiguous'
 
 FIELDS = [
@@ -59,7 +57,6 @@ FIELDS = [
     (0x54, 'index_bytes',        'bytes'),
 ]
 
-# the data field each anim_gfx word is paired with
 GFX_PARTNER = {0x18: 0x14, 0x30: 0x20, 0x34: 0x24, 0x38: 0x28, 0x3C: 0x2C}
 
 
@@ -85,20 +82,12 @@ def in_data_region(rom, value):
     return TABLE_BYTES <= value and TOFF + value < len(rom)
 
 
-# ------------------------------------------------------------ the decoders
-#
-# Each returns True only if the repo's own reader for that field accepts the
-# bytes at base+value.  None of them is reimplemented here: tiles go through
-# ffta_lzss, palettes through lz77, the three map streams through bglayer and
-# terrain, which read the record out of `rom` themselves - which is why the
-# controls below patch a copy of the ROM rather than calling with a fake value.
-
 def ok_tiles(rom, index, field):
     rel = u32(rom, index, field)
     if not in_data_region(rom, rel):
         return False
     typ = struct.unpack_from('<I', rom, TOFF + rel)[0] & 0xFF
-    if typ not in (0x20, 0x22):         # 162/162 shipped records use these
+    if typ not in (0x20, 0x22):
         return False
     try:
         data, _ = decompress(rom, TOFF + rel + (8 if typ == 0x22 else 4))
@@ -114,7 +103,7 @@ def ok_palette(rom, index, field):
     try:
         if rom[TOFF + rel] == 0x10:
             pal, _ = lz77(rom, TOFF + rel)
-        elif rom[TOFF + rel] == 0x00:   # stored: 24-bit length then raw
+        elif rom[TOFF + rel] == 0x00:
             size = struct.unpack_from('<I', rom, TOFF + rel)[0] >> 8
             pal = rom[TOFF + rel + 4:TOFF + rel + 4 + size]
             if len(pal) != size:
@@ -216,8 +205,6 @@ DECODERS = {'tiles': ok_tiles, 'palette': ok_palette, 'stream': ok_stream,
             'anim_data': ok_anim_data, 'anim_gfx': ok_anim_gfx}
 
 
-# ------------------------------------------------------------ classification
-
 def absolute_region(value):
     """The GBA region `value` names, or None if it names none."""
     top = value >> 24
@@ -238,9 +225,6 @@ def classify_word(rom, index, field, kind):
         region = absolute_region(value)
         return 'absolute:' + region if region else AMBIG
     if kind == 'layer_data':
-        # base-relative by code (five readers guard it, two follow it), but
-        # docs/formats/maps.md: never non-zero on a shipped record, so this arm
-        # is unreachable on the retail ROM and says so rather than guessing.
         return BASE if in_data_region(rom, value) else AMBIG
     if DECODERS[kind](rom, index, field):
         return BASE

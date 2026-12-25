@@ -36,16 +36,15 @@ B = 0x08000000
 ROM_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
 ENTRY, ENTRY_SIZE, ENTRY_COUNT = 0x08563A70, 12, 257
 OFFER, OFFER_SIZE, OFFER_COUNT = 0x08564670, 27, 128
-ENC, ENC_SIZE, ENC_COUNT = 0x0854CD54, 0x28, 442       # records 1..442
+ENC, ENC_SIZE, ENC_COUNT = 0x0854CD54, 0x28, 442
 UNIT = 0x30
 LISTS_LO, LISTS_HI = 0x0854BB30, 0x0854CD7C
-OFFER_NAMES = 0x08565F14            # pointer per name_index
-CHOICE_BANK = 0x084B64A4            # u16 message archive
-LINE_BANKS = 0x0836D678             # [12], [13], [14]: the three line banks
+OFFER_NAMES = 0x08565F14
+CHOICE_BANK = 0x084B64A4
+LINE_BANKS = 0x0836D678
 UNIT_STRINGS = 0x08526680
 EVENTS, EVENT_COUNT = 0x08A19970, 234
 
-# (column, bit offset, width, signed).  Together they cover every bit.
 ENTRY_FIELDS = [
     ('location', 0, 8, False), ('event', 8, 8, False),
     ('encounter', 16, 16, False), ('roster', 32, 16, False),
@@ -174,8 +173,6 @@ def item_label(code, units):
     return 'item %d' % code
 
 
-# ----------------------------------------------------------------- dump
-
 def entry_rows(rom):
     units = unit_strings(rom)
     for i in range(ENTRY_COUNT):
@@ -259,8 +256,6 @@ def read_tsv(path):
                                escapechar='\\'))
 
 
-# ----------------------------------------------------------------- apply
-
 def apply(rom, src, builder=None):
     """A new image with the TSVs in `src` written over a copy of `rom`.
 
@@ -332,8 +327,6 @@ def apply(rom, src, builder=None):
                 put(base + i * size, pack(now, vals, fields))
     return bytes(out)
 
-
-# ----------------------------------------------------------------- checks
 
 def checks(rom):
     """Each claim runs on the real layout and, where possible, a wrong one."""
@@ -504,8 +497,6 @@ def checks(rom):
           control)
     return all(results)
 
-
-# ----------------------------------------------------------------- roundtrip
 
 def roundtrip(rom):
     ok = True

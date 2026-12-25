@@ -26,45 +26,13 @@ ROM_SHA1 = '4ac05441f4de70a4ec3dd932116346c61b8783d9'
 
 ENCOUNTERS, ENC_REC, ENC_COUNT, UNIT = 0x0854CD54, 0x28, 442, 0x30
 MAPS, MAP_REC, MAP_COUNT = 0x08569104, 0x58, 162
-# what a script's op_53 searches; see RomBuilder.select_encounter
 DEFS, DEF_REC = 0x08563A70, 12
-EVENT_COUNT = 234       # entries of the event directory; index 0 is a dummy
+EVENT_COUNT = 234
 
-# The two fixed-stride tables, as blocks that can be moved.
-#
-# For encounters `records` is one more than the documented count: they run
-# 1..442 and slot 0 is real data, so the block is 443 long.  Maps are not like
-# that.  Encounter map ids run 1..162, but the table holds 162 records, 0..161;
-# see the note on 'maps' below.  Getting a count too small truncates the pointer scan, and a relocation that misses one pointer
-# boots and then reads a wiped table in whatever scene uses it.
-#
-# `wipe_from` is the first record index the wipe control may touch, and for
-# encounters it is **1, not 0**.  Slot 0 is not a dummy record: it is 0x28
-# bytes of coordinate-list data that encounters 440, 441 and 442 point into
-# with five absolute pointers.  The first relocation copied it and wiped it,
-# the game's own reader still found the records, and three encounters quietly
-# lost their coordinate lists - caught by diffing the read-back, which is the
-# only reason this is in the table and not in the game.  The bytes are copied
-# to the new base so index 0 reads what it always did, and the originals are
-# left where they are because those five pointers are absolute.
-#
-# `relative` names the record fields that hold an offset **from the table
-# base** rather than an absolute address.  Those have to be adjusted by the
-# move; absolute ones must not be touched.  The encounter record's three
-# pointer fields (+0x04 unit list, +0x10 and +0x1C coordinate lists) are
-# absolute - every non-zero value in all three is a valid ROM address - so the
-# tuple is empty and nothing inside the records changes.  Every field of a map
-# record is base-relative, including several nobody has decoded, which is why
-# it is `None`: see relocate_table().
 TABLES = {
     'encounters': {'base': ENCOUNTERS, 'stride': ENC_REC, 'records': 443,
                    'at_base': 27, 'inside': 4, 'relative': (),
                    'wipe_from': 1},
-    # 162, not 163. The first tile data starts at base + 162 * 0x58, so a
-    # 163rd "record" is 88 bytes of graphics. Counting it made the wipe
-    # control destroy that graphics, and skipping record 0 left the one record
-    # the opening loads intact: the control failed for a reason unrelated to
-    # the records, and a relocation that worked was reported as ignored.
     'maps':       {'base': MAPS, 'stride': MAP_REC, 'records': MAP_COUNT,
                    'at_base': 29, 'inside': 0, 'relative': None,
                    'wipe_from': 0},
@@ -72,29 +40,19 @@ TABLES = {
 ARENA, ARENA_END = 0x08A3991C, 0x08FDFFC0
 CODE_END = 0x08200000
 
-# code words that find the tables and archives the tools read and write: a
-# modded image can be worked on only where all still hold the shipped address
 FOUND_BY = {
-    # names: abilities and menus, jobs and items, characters, recruits
     0x08009028: 0x085567F0, 0x08018DA4: 0x08526680, 0x08009A08: 0x085516D0,
     0x080C9ED0: 0x085680DC,
-    # encounters, maps
     0x08009F28: ENCOUNTERS, 0x0801A058: MAPS,
-    # stats: jobs, abilities, items, missions, specials, recruits, clan levels,
-    # clan gifts, grants
     0x080C8598: 0x08521A14, 0x08023320: 0x0855187C, 0x0802B2A0: 0x0851D180,
     0x080197AC: 0x0855AE4C, 0x08071768: 0x085273D8, 0x080D249C: 0x08529764,
     0x080495C0: 0x08527E62, 0x080469B0: 0x08528256, 0x08049154: 0x08520080,
 }
-# gfx/screens_codec.py allocates from here
 SCREENS_ARENA = 0x08E00000
 
-# portrait pixels: an offset archive that ends where the frame archive starts,
-# and the four literals that find it (docs/formats/graphics.md)
 PORTRAITS, PORTRAITS_END = 0x083E105C, 0x08417F88
 PORTRAIT_LITERALS = (0x080CB828, 0x080CB864, 0x080CB88C, 0x080CB8D0)
 
-# archive base -> the single literal that points at it
 RELOCATABLE = {
     'cutscenes': (0x089A5D54, 0x081223C0),
     'dialogue':  (0x089C1484, 0x08009A88),
@@ -102,7 +60,6 @@ RELOCATABLE = {
 }
 
 
-# SHA-1 of an accepted modded image -> where its free space begins
 _BASES = {}
 
 
@@ -128,7 +85,6 @@ def allow_base(rom):
     used = len(rom[ARENA - B:ARENA_END - B].rstrip(b'\xFF'))
     start = ARENA
     if used:
-        # a page to spare: the mod's last bytes may themselves be 0xFF
         start = (ARENA + used + 0x1FFF) & ~0xFFF
     if start > SCREENS_ARENA:
         raise ValueError('this mod fills the free space up to %08X' % start)
@@ -139,7 +95,6 @@ def allow_base(rom):
 
 class RomBuilder:
     def __init__(self, rom, check_sha1=True):
-        # palettes ffta/gfx/ownpal.py still has to write
         self.own_sets, self.own_portraits = {}, {}
         self.start = ARENA
         if check_sha1:
@@ -154,18 +109,16 @@ class RomBuilder:
         self._next = self.start
         self.log = []
         self._staged_units = {}
-        self.units_before = {}  # lists as they were before deletions
+        self.units_before = {}
         self.enc_base = ENCOUNTERS
         self.enc_count = ENC_COUNT
         self.map_count = MAP_COUNT
         self.arena_clear()
 
-    # ------------------------------------------------------------ primitives
-
-    special_end = 0x5F      # one past the last special unit record
-    job_end = 116           # one past the last job
-    ability_end = 347       # one past the last ability
-    new_items = 0           # item ids past 375 (newitems.py)
+    special_end = 0x5F
+    job_end = 116
+    ability_end = 347
+    new_items = 0
 
     def arena_clear(self):
         """Every byte of the arena must be 0xFF in the source ROM; on a modded
@@ -248,12 +201,7 @@ class RomBuilder:
         self.set_u32(literal_addr, new_value)
         self.log.append(('repoint', literal_addr, new_value))
 
-    # ------------------------------------------------------------ encounters
-
     def _enc(self, i):
-        # base and count are instance state, not constants: relocate_table()
-        # moves the table and may make it longer, and every accessor below has
-        # to follow it there.
         if not 1 <= i <= self.enc_count:
             raise IndexError("encounter %d out of range 1..%d"
                              % (i, self.enc_count))
@@ -308,7 +256,7 @@ class RomBuilder:
         for u in units:
             if len(u) != UNIT:
                 raise ValueError("a unit record must be exactly %d bytes" % UNIT)
-        self._enc(encounter)                      # range check
+        self._enc(encounter)
         self._staged_units[encounter] = [bytes(u) for u in units]
         self.log.append(('units', encounter, len(units)))
 
@@ -341,8 +289,6 @@ class RomBuilder:
         u[0x01], u[0x03] = job & 0xFF, level & 0xFF
         u[0x05], u[0x06], u[0x07] = x & 0xFF, y & 0xFF, facing & 3
         return bytes(u)
-
-    # -------------------------------------------------------------- archives
 
     def rebuild_two_level(self, which, groups, width=4, expect=None):
         """Rebuild a self-relative two-level archive and repoint its literal.
@@ -433,8 +379,6 @@ class RomBuilder:
                 % (spec['at_base'], which, spec['inside'],
                    len(at_base), len(inside)))
 
-        # from the image being built, not the source: an edit made to a record
-        # before the move has to travel with it
         block = bytearray(self.buf[base - B:base - B + stride * n])
         block += b''.join(bytes(r) for r in extra)
         addr = self.next_free(4)
@@ -444,9 +388,6 @@ class RomBuilder:
                 o = i * stride + f
                 v = struct.unpack_from('<I', block, o)[0]
                 if v:
-                    # the add wraps in 32 bits on the hardware too, so an
-                    # offset that has to go "backwards" is a large unsigned
-                    # number and still lands on the right byte
                     struct.pack_into('<I', block, o, (v - delta) & 0xFFFFFFFF)
         got = self.alloc(bytes(block), align=4)
         if got != addr:
@@ -455,7 +396,6 @@ class RomBuilder:
         for lit, v, _ in at_base + inside:
             self.repoint(lit, v + delta, expect=v)
         if wipe:
-            # not from `base`: see wipe_from in TABLES
             lo = base + stride * spec['wipe_from']
             size = stride * (n - spec['wipe_from'])
             self.buf[lo - B:lo - B + size] = b'\xFF' * size
@@ -464,7 +404,6 @@ class RomBuilder:
             self.enc_base = addr
             self.enc_count = n - 1 + len(extra)
         else:
-            # ids are one-based and travel in a u8
             self.map_count = min(n + len(extra), 0xFF)
         rep = {'base': addr, 'records': len(block) // stride,
                'added': len(extra), 'pointers': len(at_base) + len(inside),
@@ -513,8 +452,6 @@ class RomBuilder:
         self.log.append(('dialogue', addr, len(block), rep['grew']))
         return addr, rep
 
-    # ------------------------------------------------------------- portraits
-
     def rebuild_portraits(self, edits=None, wipe=False):
         """Relocate the portrait archive; an edited portrait may be any size.
 
@@ -558,8 +495,6 @@ class RomBuilder:
             self.log.append(('wipe', PORTRAITS, size))
         return addr
 
-    # ------------------------------------------------------------- resources
-
     def set_tiles(self, map_index, raw):
         """Re-compress a map's tile graphics in place, or fail if it got bigger."""
         rel = self.u32(MAPS + map_index * MAP_REC)
@@ -576,8 +511,6 @@ class RomBuilder:
                 % (map_index, len(enc), old_len))
         self.write(start, enc + b'\xFF' * (old_len - len(enc)))
         self.log.append(('tiles', map_index, len(enc), old_len))
-
-    # ---------------------------------------------------------------- output
 
     def result(self):
         if self._staged_units:

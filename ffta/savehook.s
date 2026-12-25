@@ -1,9 +1,3 @@
-@ The hook `savefile.py newgame` patches into a temporary copy of the ROM, at
-@ 0x08FFF800, called from 0x08000460.  savefile.py embeds the assembled bytes;
-@ this is their source.  devkitARM:
-@   arm-none-eabi-as savehook.s -o h.o
-@   arm-none-eabi-ld -Ttext=0x08FFF800 h.o -o h.elf
-@   arm-none-eabi-objcopy -O binary h.elf h.bin
     .syntax unified
     .cpu arm7tdmi
     .thumb
@@ -15,24 +9,23 @@ entry:
     mov r7, sp
     ldr r3, =0x08001195
     bl call_r3
-    ldr r0, =0x04000130      @ KEYINPUT
+    ldr r0, =0x04000130
     ldrh r0, [r0]
     ldr r1, =0x3ff
     eors r0, r1
     ands r0, r1
-    ldr r1, =0x304           @ L+R+Select
+    ldr r1, =0x304
     cmp r0, r1
     bne done
-    movs r0, #0              @ slot 0
+    movs r0, #0
     ldr r1, =0x02000000
-    ldr r3, =0x0813b0d5      @ save(slot, buffer)
+    ldr r3, =0x0813b0d5
     bl call_r3
-    ldr r1, =0x04000208      @ IME = 0
+    ldr r1, =0x04000208
     movs r0, #0
     strh r0, [r1]
-    @ identity BG2, no blend/mosaic/window
     ldr r1, =0x04000000
-    ldr r0, =0x0403          @ mode 3, BG2
+    ldr r0, =0x0403
     strh r0, [r1]
     movs r0, #0
     strh r0, [r1, #2]
@@ -53,13 +46,12 @@ entry:
     strh r0, [r1, #4]
     str r0, [r1, #8]
     str r0, [r1, #12]
-    @ pack flash 0x0E000000..0x0E00FFFF into 15-bit pixels
     ldr r4, =0x0E000000
     ldr r5, =0x0E010000
     ldr r6, =0x06000000
     ldr r7, =0x06012c00
-    movs r2, #0              @ bit buffer
-    movs r3, #0              @ bits held
+    movs r2, #0
+    movs r3, #0
 fill:
     cmp r3, #15
     bge emit

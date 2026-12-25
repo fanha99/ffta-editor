@@ -12,20 +12,20 @@ from ffta.gfx.spell import ATTACKER, Frame, Spell, _at, _ramp
 from ffta.gfx.spells.water import _ellipse
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCE = 0x083A3D6C               # palettes, plasma and disc tiles, objects
+SEQUENCE = 0x083A3D6C
 LOADED = 4
-DISC = 7 << 12 | 986                # the disc's one map entry
-PLASMA = 0x088F02F0                 # a sprite object's data: a 32x32 map
-PLASMA_AT = 6 << 12 | 987           # added to it
-POSE = 0x083A3DEC                   # the caster's pose entries
-GATHER, FALL = 0x083A3DC0, 0x083A3DA8       # one particle object each
+DISC = 7 << 12 | 986
+PLASMA = 0x088F02F0
+PLASMA_AT = 6 << 12 | 987
+POSE = 0x083A3DEC
+GATHER, FALL = 0x083A3DC0, 0x083A3DA8
 GATHER_SOUND, DOME_SOUND = 0x083A3E04, 0x083A3DF4
-MAP_COLOURS = 0x0894AC90            # a script over the map's palette
-TURNING, FADING = 0x0894A3A4, 0x0894A3C8    # the plasma's
-BLENDS = 0x0894D93C, 0x0894D94C     # alpha, then the white out
+MAP_COLOURS = 0x0894AC90
+TURNING, FADING = 0x0894A3A4, 0x0894A3C8
+BLENDS = 0x0894D93C, 0x0894D94C
 OMEGA = 315
-OMEGA_ROWS = 0x088EABB8             # its second row for the plasma
-RADIUS, GROW = 0x08149F60, 0x08149F66       # s16 by kind; kind 0 is this one
+OMEGA_ROWS = 0x088EABB8
+RADIUS, GROW = 0x08149F60, 0x08149F66
 
 
 def _circle(x, y, radius):
@@ -75,8 +75,7 @@ class Ultima(Spell):
         dome's) from the start of the pose."""
         events, _ = self.pose(self.holds(POSE), (ATTACKER[0](), ATTACKER[1]()))
         gather = events[_at(self.rom, '<4B', POSE)[1]]
-        target = events[3]          # the pose's end of its action
-        # 16 frames of the target's fade and the two tasks' starts
+        target = events[3]
         return gather, target, target + 18
 
     def _particle(self, address):
@@ -103,7 +102,7 @@ class Ultima(Spell):
         target, dome = target - gather, dome - gather
         alpha_control, alpha = self.blend_values(BLENDS[0])
         white_control, white = self.blend_values(BLENDS[1])
-        whiten = dome + len(alpha)          # the second blend starts
+        whiten = dome + len(alpha)
         done = whiten + self.WHITE
         last_white = whiten + len(white)
         particles = self.objects([self._particle(GATHER)])
@@ -121,8 +120,6 @@ class Ultima(Spell):
                                                                None)])
         for at in range(dome - 1, done, period):
             add(at, turning)
-        # The fade starts from the colours as they have turned by then, and
-        # the turning goes on: what it writes is turned by as many steps
         _, _, _, commands = self._commands(FADING)
         start = dome + commands[0][2]
         turned, now = {}, list(self.bg_base[97:104])

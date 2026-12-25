@@ -10,7 +10,6 @@ import worldmap_data_boot as boot
 
 A, DOWN = boot.A, boot.DOWN
 CYRIL_MENU = boot.LOAD + [(6900, A)]
-# walk the cursor down to Sprohm and go there
 TRAVEL = boot.LOAD + [(f, DOWN) for f in range(6900, 7060, 20)] + [(7300, A)]
 ARRIVED = 8600
 

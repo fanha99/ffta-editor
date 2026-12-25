@@ -6,7 +6,6 @@ positions, paths, treasure and the law card stock are left to the files."""
 from ffta.gamedata import worldmap
 from ffta.ui import data
 
-# sheet -> (key column, the columns a place shows)
 PLACE = {
     'locations': ('location', ['type', 'clan_weight', 'attack_interval',
                                'days_to_respond', 'help_mission',
@@ -17,7 +16,7 @@ PLACE = {
                            'fee_discount_percent_by_freed']),
     'clans': ('location', ['behaviour', 'goal']),
 }
-CLANS = 'clans 0'       # the record with the rules of the wandering clans
+CLANS = 'clans 0'
 FILES = tuple(PLACE) + ('clan_chance', 'clan_rules')
 
 
@@ -38,7 +37,7 @@ class Sheet(data.Table):
             self.number)
 
     def check(self, column, text):
-        return text                     # World.check has done it
+        return text
 
     def id_at_line(self, line):
         ids = list(self.rows)
@@ -47,7 +46,7 @@ class Sheet(data.Table):
 
 class _Dry:
     """A builder that only lets a field refuse a value."""
-    buf = bytes(64)         # every field of `_fields` is at address 0
+    buf = bytes(64)
 
     def write(self, address, value):
         pass
@@ -100,7 +99,7 @@ class World:
         self.dry = _Dry()
         self.fields = _fields([int(r['description_id']) for r in
                                self.sheets['locations'].original.values()])
-        self.cells = {}         # record -> {column: (sheet, row, column)}
+        self.cells = {}
         for n in self.sheets['locations'].original:
             self.cells['place %d' % n] = {
                 c: (self.sheets[s], n, c)
@@ -144,7 +143,7 @@ class World:
         """`text` as it is to be stored; ValueError if the build would refuse."""
         if column.startswith('chance '):
             field = self.fields['percent_minus_1']
-        else:       # a clan rule is a row of one column, checked by its own
+        else:
             field = self.fields.get(column) or self.rules()[column]
         text = ' '.join(text.split())
         field.write(self.dry, field.parse(text))

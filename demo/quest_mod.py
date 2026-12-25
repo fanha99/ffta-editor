@@ -26,7 +26,7 @@ from ffta.gamedata import names
 from ffta.gfx import portraits
 from ffta.gfx.screens_gba import write_indexed
 
-NAME_IDS = 106, 105     # character names no record of the game uses
+NAME_IDS = 106, 105
 SPELL_NAME = 'Sao Bang BN'
 
 
@@ -80,29 +80,23 @@ def edit(rom, ws):
     def at(*parts):
         return path_in(ws, *parts)
 
-    # quest.py draws its pictures in the game's own colours while it builds
     work = os.path.dirname(at('build', 'art-source', 'x'))
     quest.build(rom, work)
     art = os.path.join(work, 'art')
 
-    # the map and the title picture
     garden = picmap.read_png(os.path.join(art, 'map.png'))
     mapdata.write_dir(picmap.map_data(garden, quest.art.AREA),
                       os.path.dirname(at('maps', 'new1', 'x')))
     shutil.copyfile(os.path.join(work, 'screens', 'title', 'picture.png'),
                     at('screens', 'title', 'picture.png'))
 
-    # the two characters: sprites, portraits, names, unit records
     for n, (who, sprite_set, face, _, draw) in enumerate(quest.CAST):
         for k in range(4):
             shutil.copyfile(
                 os.path.join(art, '%s%d.png' % (who.lower(), k)),
                 at('sprites', who.lower(), '%d.png' % k))
-        # the picture keeps the shipped palette: only its pixels are stored.
-        # The unit is shown with `palette`, one of the game's others.
         palette, pixels = quest.face_picture(rom, art, who, face, draw)
         _, colours = portraits.picture(rom, face)
-        # only what the portrait's own sprites cover can be written
         inside = [[0] * len(line) for line in pixels]
         for x, y, _ in portraits.pixels(rom, face)[0]:
             inside[y][x] = pixels[y][x]
@@ -117,7 +111,6 @@ def edit(rom, ws):
                 enemy_custom_palette=0, portrait=face,
                 portrait_palette=palette, portrait_palette_enemy=palette)
 
-    # the spell, the knife that teaches it, the item handed in
     spell_name = len(names.read(rom, 'ui'))
     add_row(at('names', 'ui.tsv'), id=spell_name, text=SPELL_NAME)
     set_cells(at('stats', 'abilities.tsv'), [quest.ABILITY], copy=quest.FIRE,
@@ -137,7 +130,6 @@ def edit(rom, ws):
               text='Kep Toc Na')
     set_cells(at('stats', 'jobs.tsv'), [quest.JUGGLER], requirement=0)
 
-    # one edit through each remaining kind of file
     set_nth(at('stats', 'recruits.tsv'), 1, weight=55)
     set_nth(at('stats', 'clan_levels.tsv'), 1, discount=5)
     set_nth(at('stats', 'clan_gifts.tsv'), 0, count=2)
@@ -155,12 +147,10 @@ def edit(rom, ws):
     with open(at('dialogue.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(text)
 
-    # the tune, the scene and the two missions
     quest.tune(at('music', '%02d.mid' % quest.SONG))
     says = ['message {%d} %d 0' % (n, who)
             for n, (who, _) in enumerate(quest.TALK)]
     script = []
-    # the scene file says "battle": true instead of the battle's instructions
     for line in quest.SCENE[:quest.SCENE.index(quest.newscene.BATTLE[0])]:
         script += says if line == '{TALK}' else [
             line.replace('{MAP}', '163').replace('{BGM}', str(quest.SONG))]

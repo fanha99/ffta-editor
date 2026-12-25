@@ -14,5 +14,5 @@ class Sleep(Burst):
     PARTICLES = 0x08398288
     LATE = Num(0x080E8C32, what='frames before the burst particles')
     COUNT = Num(0x080E8A8A, what='particles count')
-    HOLD_TO = Own('hold.sleep', 101,      # until its child ends
+    HOLD_TO = Own('hold.sleep', 101,
                   '33: the last cell stays to this frame')

@@ -28,12 +28,9 @@ from ffta.sound import audio, tracks
 
 BLANK = 0x3FF
 FPS = 59.7275
-_RGB = []           # 15-bit colour -> three bytes, filled when first drawn
+_RGB = []
 
 
-# the unit whose pose a routine waits on: sprite set 31 (a Viera archer),
-# action 7 with a bow (animation 0x6C), facing 1 (0x0809836C)
-# the captured caster: its sprite set and pose
 ATTACKER = (numbers.Own('attacker.set', 31, 'sprite set of the caster drawn'),
             numbers.Own('attacker.pose', 0x6C + 1, 'the pose it strikes'))
 SWING = numbers.Own('attacker.swing', 127, 'song of that pose (0x080DDE1C)',
@@ -95,33 +92,26 @@ class Frame:
     """One frame of what the routine shows."""
 
     def __init__(self):
-        self.bg_map = None          # 32x32 map of the burst, None when off
-        self.layer = 2              # the background that shows it
-        self.scroll = (0, 0)        # its hofs, vofs
-        self.blend = (0, 0)         # BLDCNT, BLDALPHA
-        self.objects = []           # (attr0, attr1, attr2) in OAM order
-        self.matrix = (256, 0, 0, 256)  # pa, pb, pc, pd of the scaled ones
-        self.stretch = 1            # screen lines of each line of the burst
-        self.bg_palette = []        # 256 colours
+        self.bg_map = None
+        self.layer = 2
+        self.scroll = (0, 0)
+        self.blend = (0, 0)
+        self.objects = []
+        self.matrix = (256, 0, 0, 256)
+        self.stretch = 1
+        self.bg_palette = []
         self.obj_palette = []
-        self.flash = (0, 0, 0)      # offset the background palette has
-        self.sounds = []            # song ids started on this frame
-        self.frost = None           # 32x32 map of BG3, shown where a window
-                                    # object is (attr0 mode 2)
-        self.windows = []           # (32x32 map, {screen pixel}) of a
-                                    # background cut out by a window's lines,
-                                    # its (hofs, vofs) third if it scrolls
-        self.bright = 0             # BLDY: sixteenths towards white, all
-        self.wave = None            # 160 pixels added to bg_map's hofs, a line
-        self.affine = None          # (32x32 map of 256-colour tiles, (pa, pb,
-                                    # pc, pd, x, y)) of a rotated or scaled BG2
-        self.units = []             # pictures {(x, y): colour} of the units,
-                                    # back to front (spells/units.py)
-        self.tint = (0, 0, 0)       # offset a script gives the units' colours
-        self.bg3 = None             # (32x32 map, scroll, {screen pixel} or
-                                    # None for all, solid) of a BG3 under
-                                    # bg_map's BG2; solid: not blended itself
-        self.clip = None            # {screen pixel} a window leaves bg_map
+        self.flash = (0, 0, 0)
+        self.sounds = []
+        self.frost = None
+        self.windows = []
+        self.bright = 0
+        self.wave = None
+        self.affine = None
+        self.units = []
+        self.tint = (0, 0, 0)
+        self.bg3 = None
+        self.clip = None
 
 
 class Spell:
@@ -131,21 +121,21 @@ class Spell:
     `sounds()`."""
 
     def __init__(self, rom, x=120, y=96, palette=None):
-        for name in dir(type(self)):            # the routine's numbers
+        for name in dir(type(self)):
             value = getattr(type(self), name)
             if numbers.has(value):
                 setattr(self, name, numbers.read(rom, value))
         self.rom, self.x, self.y = rom, x, y
         self.vram = bytearray(0x18000)
-        self.loaded = []            # (VRAM offset, bytes) of the tiles
-        self.screens = {}           # VRAM offset: source of a kind 4 map
+        self.loaded = []
+        self.screens = {}
         self.bg_base = list(palette or [0] * 256)
         self.obj_base = [0] * 256
-        self._under = (None, None)      # the background last drawn on
-        self._pixels = (None, {})       # tiles: {map: its pixels}
-        self.acts = {}              # frame from which: the attacker's pose
-        self.hits = {}              # a child's frame: its target's reaction
-        self.flashes = {}           # frame: effect id of the attacker's flash
+        self._under = (None, None)
+        self._pixels = (None, {})
+        self.acts = {}
+        self.hits = {}
+        self.flashes = {}
         self.load()
 
     def colour_rows(self, block):
@@ -178,11 +168,11 @@ class Spell:
                 t = tiles[block]
                 pixels = unpack_pixels(_stored(self.rom, block, t)[0],
                                        t['bits'], t['pixels'])
-                add = value & 0xFF  # 1-bit blocks name the colour they draw;
-                if t['bits'] == 1:      # deeper ones are copied as are;
-                    pixels = [p and add and p + add - 1     # colour 0: none
+                add = value & 0xFF
+                if t['bits'] == 1:
+                    pixels = [p and add and p + add - 1
                               for p in pixels]
-                if t['eight']:  # a byte each, in a row of the palette
+                if t['eight']:
                     row = value >> 4 & 0xF0
                     data = bytes(p and p | row for p in pixels)
                 else:
@@ -190,19 +180,14 @@ class Spell:
                                  zip(pixels[::2], pixels[1::2]))
                 self.vram[dest - 0x06000000:dest - 0x06000000 + size] = data
                 self.loaded.append((dest - 0x06000000, size))
-            elif kind in (4, 5):    # a map, made when it is asked for
-                                    # (5: of a rotated background)
+            elif kind in (4, 5):
                 self.screens[dest - 0x06000000] = source
-
-    # ------------------------------------------------------------ the parts
 
     def anim_steps(self, number, animation, layer=0):
         """[(frames, command, value, record)] of an animation of a sprite set,
         or of a layer over it; [] for a layer it has not."""
         index = _at(self.rom, '<I', SPRITE_INDEX_PTR)[0]
         actions = _at(self.rom, '<I', index + 4 * number)[0]
-        # two records a set of four facings: the front's and the back's
-        # (0x08021004)
         record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
         anim = _at(self.rom, '<I', actions + 12 * record + 4 * layer)[0]
         if layer and not B <= anim < B + len(self.rom):
@@ -223,11 +208,11 @@ class Spell:
         number, animation = unit or (ATTACKER[0](), ATTACKER[1]())
         t, events = 0, {}
         for duration, command, value, _ in self.anim_steps(number, animation):
-            if command == 8:        # an event frame
+            if command == 8:
                 events[value] = t
                 t += holds.get(value, 0)
             t += duration
-        self.last_step = duration       # how long its last step stays
+        self.last_step = duration
         return events, t
 
     def struck(self, since, start, unit, holds, weapon=False):
@@ -308,7 +293,7 @@ class Spell:
                 c, r = i % wide, i // wide
                 c = x + (wide - 1 - c if hflip else c)
                 r = y + (high - 1 - r if vflip else r)
-                if c < 32 and r < 32:       # a blank keeps the flip bits
+                if c < 32 and r < 32:
                     entry = BLANK if value == BLANK else \
                         (value + base + (row << 12)) & 0xFFFF
                     entries[r * 32 + c] = entry ^ (
@@ -391,7 +376,7 @@ class Spell:
             raise NotImplementedError('object resource flags %X' % flags)
         return dict(resource=resource, x=x, y=y, base=base, palette=palette,
                     priority=priority, start=start,
-                    window=bool(mode & 0x8000),     # a mask, not drawn
+                    window=bool(mode & 0x8000),
                     mirror=bool(mode & 0x20),
                     steps=self.steps(resource + rel, index))
 
@@ -400,19 +385,18 @@ class Spell:
         point of the screen (the target) from frame `begin` on."""
         ox, oy = at or (self.x, self.y)
         out = {}
-        for e in sorted(entries, key=lambda e: e['start']):  # OAM order
+        for e in sorted(entries, key=lambda e: e['start']):
             t, steps = begin + e['start'], e['steps']
-            last, n = steps[-1]             # it is taken down a frame later
+            last, n = steps[-1]
             for cell, frames in steps[:-1] + [(last, n + 1)]:
                 mode = 0x800 if e['window'] else 0
                 cells = self.object_cell(e['resource'], cell)
-                if e.get('mirror'):     # left to right, about the object
+                if e.get('mirror'):
                     cells = [(a0, a1 ^ 0x1000, n,
                               -px - SIZES[a0 >> 14, a1 >> 14][0], py)
                              for a0, a1, n, px, py in cells]
                 pieces = [((a0 & 0xFF00) | mode | (oy + e['y'] + py) & 0xFF,
                            (a1 & 0xFE00) | (ox + e['x'] + px) & 0x1FF,
-                           # added: a cell may carry palette bits of its own
                            (e['base'] + n + (e['priority'] << 10)
                             + (e['palette'] << 12)) & 0xFFFF)
                           for a0, a1, n, px, py in cells]
@@ -448,25 +432,25 @@ class Spell:
             if given is not None:
                 delay = given
             t, saved = 1 + delay, None
-            colours = pal[first:first + count]     # as the script leaves them
+            colours = pal[first:first + count]
             for op, timed, length, offset in commands:
                 if timed or op not in (10, 11, 12, 13):
-                    saved = None            # 0x080D4444
+                    saved = None
                 if op == 13 and not timed:
                     t += length
                 elif op == 12 and not timed:
                     t += length
-                    saved = saved or colours    # adds do not pile up
+                    saved = saved or colours
                     add = _at(self.rom, '<3h', script + offset)
                     colours = [_colour(map(sum, zip(_channels(c), add)))
                                for c in saved]
                     out.setdefault(t, []).append((first, colours, add))
-                elif op in (0, 1, 7) and timed:  # each colour to its own,
-                    if op == 0:                 # to its grey, or to a mix
+                elif op in (0, 1, 7) and timed:
+                    if op == 0:
                         ends = _at(self.rom, '<%dH' % count, script + offset)
                     elif op == 1:
                         ends = [_grey(c) for c in colours]
-                    else:                       # 0x08147830, in sixteenths
+                    else:
                         other, much, own = _at(self.rom, '<H2B',
                                                script + offset)
                         ends = [_colour([a * own // 16 + b * much // 16
@@ -482,12 +466,12 @@ class Spell:
                             for three in ramps], None))
                     colours = list(ends)
                     t += length
-                elif op == 0:                   # each colour, after a wait
+                elif op == 0:
                     colours = list(_at(self.rom, '<%dH' % count,
                                        script + offset))
                     t += length
                     out.setdefault(t, []).append((first, colours, None))
-                elif op == 4 and not timed:     # one colour, at once
+                elif op == 4 and not timed:
                     colour = _at(self.rom, '<H', script + offset)[0]
                     colours = [colour] * len(colours)
                     out.setdefault(t, []).append((first, colours, None))
@@ -502,8 +486,8 @@ class Spell:
                             _colour([r[k] for r in three])
                             for three in ramps], None))
                     colours = [colour] * len(colours)
-                    t += length     # a next ramp is set up as this ends
-                elif op == 10:                  # rotate, a step each `length`
+                    t += length
+                elif op == 10:
                     turns, up = _at(self.rom, '<2B', script + offset)
                     end = until or t + turns * length
                     while t + length <= end:
@@ -511,7 +495,7 @@ class Spell:
                         colours = (colours[-1:] + colours[:-1] if up
                                    else colours[1:] + colours[:1])
                         out.setdefault(t, []).append((first, colours, None))
-                elif op == 11:                  # as 10, new colours coming in
+                elif op == 11:
                     n, up = _at(self.rom, '<2B', script + offset)
                     for new in _at(self.rom, '<%dH' % n, script + offset + 2):
                         t += length
@@ -534,7 +518,7 @@ class Spell:
         values = [eva | evb << 8]
         for i in range(count):
             duration, a, b = _at(self.rom, '<H2B', address + 6 + 4 * i)
-            if duration == 0xFFFF:  # sets the weights at once
+            if duration == 0xFFFF:
                 eva, evb = a, b
                 values[-1] = a | b << 8
                 continue
@@ -543,8 +527,6 @@ class Spell:
             values += [x | y << 8 for x, y in zip(*ramps)]
             eva, evb = a, b
         return control, values
-
-    # ------------------------------------------------------------ drawing
 
     def _background(self, background):
         if self._under[0] is not background or self._under[1] is None:
@@ -570,7 +552,7 @@ class Spell:
         mask = set()
         order = list(reversed(frame.objects))
         split = 0
-        if frame.units:             # their priority is 2: over those of 3
+        if frame.units:
             order.sort(key=lambda o: o[2] >> 10 & 3 != 3)
             split = sum(o[2] >> 10 & 3 == 3 for o in order)
         for i, (a0, a1, a2) in enumerate(order + [(None, 0, 0)]):
@@ -591,8 +573,6 @@ class Spell:
                     else:
                         screen[y * 240 + x] = \
                             frame.obj_palette[(a2 >> 12) * 16 + p]
-        # BG3 inside the window, then BG2.  Only the top two layers blend: a
-        # BG2 pixel over BG3 takes BG3's own colour, not its blended one.
         layers, under_bg2 = [], {}
         if frame.frost and mask:
             layers.append((frame.frost, (0, 0), mask, 1))
@@ -616,7 +596,6 @@ class Spell:
                 pixels = self._affine_pixels(*frame.affine)
             else:
                 pixels = self._cached_pixels(entries)
-            # plain loops: this is run for every pixel of every layer
             lines = range(tall)
             for x, y, colour in pixels:
                 for line in lines:
@@ -658,7 +637,7 @@ class Spell:
         w, h = SIZES[a0 >> 14, a1 >> 14]
         o = dict(w=w, h=h, tile=number, bpp=4,
                  hf=bool(a1 & 0x1000), vf=bool(a1 & 0x2000))
-        if a0 & 0x100:              # affine: a1's flip bits pick the matrix
+        if a0 & 0x100:
             o['hf'] = o['vf'] = False
         image = obj_image(self.vram[0x10000:], o, True)
         if a0 & 0x100:
@@ -720,19 +699,16 @@ class Spell:
                     yield (i % 32 * 8 + j % 8, i // 32 * 8 + j // 8,
                            (entry >> 12) * 16 + p)
 
-    # ------------------------------------------------------------ the cells
-
-
 
 class Sparks(Spell):
     """A routine that only loads tiles and colours and starts particle objects,
     palette scripts and a song: no map of its own."""
 
-    IDS = ()                        # the animations that play it
-    SEQUENCE, LOADED = 0, 2         # one loader sequence
+    IDS = ()
+    SEQUENCE, LOADED = 0, 2
     PARTICLES, COUNT = 0, 1
     SOUND = 0
-    REACTION = None                 # (script, frames before it)
+    REACTION = None
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None,) + tuple(self.IDS):
@@ -778,13 +754,13 @@ class Strike(Spell):
     scripts and a song.  One entry per variant (animation id - FIRST) in each table."""
 
     FIRST = 0
-    SEQUENCES, LOADED = 0, 0        # loader sequences, entries of each
-    MODELS = BASES = 0              # burst model; u16 added to its map values
+    SEQUENCES, LOADED = 0, 0
+    MODELS = BASES = 0
     BLENDS = SOUNDS = 0
-    SCRIPTS1 = 0                    # a palette script from the start, if any
-    SCRIPTS2 = DELAYS2 = 0          # one after a u8 of frames
-    ROW = 6                         # the BG palette row of the burst
-    REACTION = None                 # (script, u8s of the frames before it)
+    SCRIPTS1 = 0
+    SCRIPTS2 = DELAYS2 = 0
+    ROW = 6
+    REACTION = None
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = self.FIRST if animation is None else animation
@@ -881,15 +857,15 @@ class Burst(Strike):
     particles."""
 
     ANIMATION = 0
-    SEQUENCE, LOADED = 0, 3         # one loader sequence
+    SEQUENCE, LOADED = 0, 3
     BURST = BASE = 0
-    COLOURS = 0                     # rows for the burst, if the child loads any
+    COLOURS = 0
     SCRIPTS, BLEND, SOUND = (), 0, 0
     PARTICLES, COUNT = 0, 1
     START = 0
-    LATE = 0                        # frames the particles start after the burst
+    LATE = 0
     HOLD = False
-    HOLD_TO = 0                     # or its last cell stays to this frame
+    HOLD_TO = 0
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None, self.ANIMATION):
@@ -900,7 +876,7 @@ class Burst(Strike):
 
     def frames(self):
         out = super().frames()
-        if self.COLOURS:            # loaded by the child as the burst starts
+        if self.COLOURS:
             row = slice(self.ROW * 16, self.ROW * 16 + 16)
             for f in out[:self.START + 1]:
                 f.bg_palette[row] = self.before[row]
@@ -924,7 +900,7 @@ class Burst(Strike):
 
     def _burst_frames(self):
         out = self._played()
-        if self.HOLD:               # its last cell stays while the scripts run
+        if self.HOLD:
             last = max(out)
             out.update({t: out[last]
                         for t in range(last + 1, max(self._scripts()) + 1)})
@@ -942,7 +918,7 @@ class Burst(Strike):
 
     def _scripts(self):
         out = self.scripts([(s, self.START) for s in self.SCRIPTS])
-        if not self.HOLD:           # stopped when the burst ends
+        if not self.HOLD:
             end = max(self._played())
             out = {t: line for t, line in out.items() if t <= end + 1}
         return out
@@ -960,8 +936,8 @@ class Box(Burst):
     """A routine whose burst is the one box of tiles its loader makes a map of,
     shown from START until `_last()`."""
 
-    MODEL = 0                       # u8 wide, high, anchor x, anchor y
-    SCREEN = 0x5800                 # the VRAM offset of that map
+    MODEL = 0
+    SCREEN = 0x5800
 
     def _model(self):
         return self.MODEL
@@ -986,8 +962,6 @@ class Box(Burst):
         return self.scripts(self.SCRIPTS)
 
 
-# ------------------------------------------------------------------ sound
-
 def song_pcm(rom, song, rate=22050):
     """Mono samples of a song of PCM notes: a plain mixer, not the game's."""
     header = audio.song_header(rom, _at(rom, '<I', audio.SONG_TABLE
@@ -995,9 +969,8 @@ def song_pcm(rom, song, rate=22050):
     group = audio.voice_group(rom, header['voicegroup'])['voices']
     notes, tempo = [], 75
     for at in header['track']:
-        # a track that names no voice plays the group's first
         clock, voice, volume, shift, tune = 0, group[0], 127, 0, 64
-        tied = []               # notes held until a note_off or the end
+        tied = []
         key, velocity = 60, 127
         for _, name, args in tracks.events(rom, at):
             if name == 'wait':
@@ -1032,7 +1005,6 @@ def song_pcm(rom, song, rate=22050):
                               volume * velocity / 127 / 127])
         for n in tied:
             notes[n][1] = clock - notes[n][0]
-    # ticks of the song a video frame: tempo byte * 2 / 150
     seconds = 150 / (tempo * 2) / FPS
     out = array.array('f')
     for clock, gate, voice, key, level in notes:
@@ -1085,8 +1057,6 @@ def write_sound(path, rom, sounds, rate=22050):
         f.writeframes(array.array(
             'h', (int(v * scale) for v in mix)).tobytes())
 
-
-# ------------------------------------------------------------------ output
 
 def play(pictures, sound):
     import tkinter

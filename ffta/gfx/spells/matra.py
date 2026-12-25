@@ -7,12 +7,12 @@ The target's reaction is not drawn.
 from ffta.gfx.spell import Frame, Spell, _at
 
 ANIMATION = 283
-SEQUENCE = 0x083A1CCC               # tiles of both and the map
+SEQUENCE = 0x083A1CCC
 ENTRIES = 3
-MAP = 0x5000                        # BG3's screen block
-ANCHOR = 0x088F66A8                 # u8 wide, high, anchor x, anchor y
-PARTICLES = 0x083A1CF0              # two window objects
-SCRIPT = 0x0894CBA8                 # the map's colours, row 6
+MAP = 0x5000
+ANCHOR = 0x088F66A8
+PARTICLES = 0x083A1CF0
+SCRIPT = 0x0894CBA8
 BLEND = 0x0894DDF0
 SOUND = 0x083A1D34
 
@@ -37,11 +37,11 @@ class Matra(Spell):
         control, alpha = self.blend_values(BLEND)
         sounds, frost = self.sounds(), self.screen_map(MAP)
         _, _, ax, ay = _at(self.rom, '<4B', ANCHOR)
-        end = max(len(alpha), max(scripts))     # then BG3 goes off
+        end = max(len(alpha), max(scripts))
         loops = self._particles()
-        for e in loops:         # they start again until taken down (flag 8
-            e['steps'] = e['steps'] * (1 + end // sum(     # of their task,
-                n for _, n in e['steps']))                  # 0x080D61E4)
+        for e in loops:
+            e['steps'] = e['steps'] * (1 + end // sum(
+                n for _, n in e['steps']))
         particles = self.objects(loops)
         bg, out = list(self.bg_base), []
         for t in range(end + 2):
@@ -52,7 +52,7 @@ class Matra(Spell):
             f.blend = control, alpha[min(max(t - 1, 0), len(alpha) - 1)]
             if 1 <= t <= end:
                 f.frost = frost
-                f.scroll = ax, ay       # the picture's anchor at (0, 0)
+                f.scroll = ax, ay
             f.objects = particles.get(t, []) if t <= end else []
             f.sounds = [s for when, s in sounds if when == t]
             out.append(f)

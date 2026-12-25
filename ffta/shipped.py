@@ -30,8 +30,6 @@ from ffta.gfx.spells import assets as spells
 from ffta.scene import assetdata
 from ffta.sound import playfiles
 
-# where the files of a step of export_assets are: a folder ('/' at its end) or
-# one file.  The longest that fits a name has it.
 PLACES = {
     'stats/': 'data tables', 'names/': 'names', 'learn.tsv': 'learn lists',
     'laws/': 'laws', 'world/': 'world map', 'battles/': 'battle tables',
@@ -44,7 +42,6 @@ PLACES = {
     'audio/': 'audio', 'font/': 'font', 'engine/': 'engine data',
     'engine/editor/': 'editor data', 'clan/': 'clan rules',
 }
-# the steps of engine/, each a part: label -> (the function, its files)
 STEPS = {
     'engine opcodes': (None, ('opcodes.tsv',)),
     'engine events': (assetdata._events, ('events.tsv',)),
@@ -59,8 +56,8 @@ STEPS = {
 }
 PLACES.update(('engine/' + name, label)
               for label, (_, names) in STEPS.items() for name in names)
-NUMBERED = ('maps', 'sprites')      # a part for each folder NNN
-PICTURES = ('screens', 'portraits', 'spells')   # a part for each picture
+NUMBERED = ('maps', 'sprites')
+PICTURES = ('screens', 'portraits', 'spells')
 
 
 def _taken(folder):
@@ -75,9 +72,8 @@ def _taken(folder):
     return out
 
 
-# parts that take long, kept on disk for the next process
 SLOW = ('play data',)
-_KEPT = 4                           # files of them, of other ROMs and versions
+_KEPT = 4
 
 
 def _kept_path(rom, part):
@@ -136,15 +132,14 @@ def of(rom):
 class Shipped:
     def __init__(self, rom):
         self.rom = bytes(rom)
-        self._parts = {}        # part -> {name: bytes}
-        self._asked = {}        # sprite set -> whether it has pictures
-        self._maps = {}         # number -> read_map()
+        self._parts = {}
+        self._asked = {}
+        self._maps = {}
         self._sets = self._colours = self._store = None
-        self._apart = {}        # folder of PICTURES -> _places() of it
-        self._folder = None     # of path(), made when first needed
-        self._lock = threading.RLock()      # the editor builds in a thread
+        self._apart = {}
+        self._folder = None
+        self._lock = threading.RLock()
 
-    # ---- which part has a file -----------------------------------------------
     def _numbers(self, top):
         """The numbers of the folders of maps/ or sprites/."""
         if top == 'maps':
@@ -201,7 +196,6 @@ class Shipped:
         self._items = {x.name: x for x in screens_export.pictures(self.rom)
                        + screens_assets.SHEETS}
         self._store = screens_export.Store(self.rom)
-        # an item holds lists: a part has its name
         found = {'screens/%s.png' % name: ('screen', name)
                  for name in self._items}
         self._banks = {'screens/banks/%s/' % e['name']: e
@@ -223,10 +217,9 @@ class Shipped:
                 or p.endswith('/') and (rel + '/').startswith(p)]
         return places[max(fits, key=len)] if fits else None
 
-    # ---- making a part -------------------------------------------------------
     def _write(self, part, out):
         rom = self.rom
-        if part == 'audio':         # 'play data' has it too, but slowly
+        if part == 'audio':
             playfiles.export(rom, os.path.join(out, 'audio'))
         elif part == 'bank coverage':
             bankimport.export_coverage(rom, os.path.join(out, 'screens'))
@@ -286,7 +279,6 @@ class Shipped:
                             else ' '.join(map(str, part))
                         raise ValueError('cannot read %s from this ROM: %s' % (
                             label, str(e) or type(e).__name__)) from e
-                    # a step may write files that are another part's
                     self._parts[part] = {
                         rel: data for rel, data in _taken(temp).items()
                         if self._part(rel) == part}
@@ -294,7 +286,6 @@ class Shipped:
                     _keep(kept, self._parts[part])
             return self._parts[part]
 
-    # ---- what is asked -------------------------------------------------------
     def map(self, number):
         """mapdata.read_map() of a map, not to be changed."""
         with self._lock:
@@ -310,13 +301,11 @@ class Shipped:
         inside = rel + '/' if rel else ''
         if rel in NUMBERED:
             return ['%03d' % n for n in self._numbers(rel)]
-        # parts further down are named without being made
         out = {p[len(inside):].split('/')[0] for p in self._places(rel)
                if p.startswith(inside) and p != inside}
         if not rel:
             return sorted(out.union(NUMBERED))
         part = self._part(rel)
-        # pictures that are parts are named above, no need to draw them
         if part is not None and not (
                 rel in ('portraits', 'spells/tiles')
                 or rel.startswith('screens/') and isinstance(part, str)):
@@ -361,7 +350,7 @@ class Shipped:
                     if label in pictures:
                         self._places(pictures[label])
                     self._files(label)
-            except Exception as e:      # whatever a changed table leads to
+            except Exception as e:
                 out.append((label, str(e) or type(e).__name__))
         return out
 

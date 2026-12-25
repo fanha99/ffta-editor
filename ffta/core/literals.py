@@ -42,7 +42,7 @@ import sys
 
 
 B = 0x08000000
-CODE_END = 0x08200000       # real ARM/Thumb code; data begins after this
+CODE_END = 0x08200000
 THUMB_REACH = 1024 + 4
 ARM_REACH = 4096 + 8
 

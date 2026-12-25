@@ -12,10 +12,10 @@ from ffta.scene import grimoirewindow as shape
 
 NAME = 'grimoire_shapes'
 
-_SEAL = 0x088F66E0          # the affine map: wide, high, its middle, the rows
-_PAPER = 0x088F68CC         # the paper's map
-_GLOW = 0x085088B4          # the object in the middle
-_WHITE = 0x00BF             # BLDCNT: every layer towards white
+_SEAL = 0x088F66E0
+_PAPER = 0x088F68CC
+_GLOW = 0x085088B4
+_WHITE = 0x00BF
 
 PARTS = (
     parts.entries(0x083A73F8 + 12, 3),
@@ -65,7 +65,7 @@ class Part:
         self.control, self.weights = clip.weights(found['seal_blend'])
         wide, _, x, y, _, _ = found['seal_head'][0]
         (base, _), = found['seal_layout']
-        entries = [0xFF] * 1024             # the blank tile
+        entries = [0xFF] * 1024
         for r, line in found['seal']:
             for c, v in enumerate(line):
                 if v != 0xFF:
@@ -124,7 +124,6 @@ class Part:
                 shape.square(table, x, y, a, angle[j], sines)
         else:
             cosine = sines[(angle[j] & 0xFF) + 64]
-            # the product is cut to 16 bits before the shift
             flat = [abs(((a * cosine + 0x8000 & 0xFFFF) - 0x8000) >> 8)
                     for a in sizes]
             if mode >= 2 and flat[1] >= flat[0]:
@@ -132,11 +131,9 @@ class Part:
             draw = shape.diamond if mode >= 2 else shape.ellipse
             for table, a, b in zip(tables, sizes, flat):
                 draw(table, x, y, b if mode & 1 else a, a if mode & 1 else b)
-        # the second shape is window 0, plain; the first window 1, lit
         screen.window(ppu.lines(tables[1]), 0x1F, 0x1F)
         screen.window(ppu.lines(tables[0]), 0x3F, 0x1F)
         screen.control = _WHITE
-        # it goes white to nothing from `lit` frames on
         screen.light = self.lights[min(max(k - start - lit, 0),
                                        len(self.lights) - 1)]
 

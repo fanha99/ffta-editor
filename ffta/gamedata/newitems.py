@@ -19,37 +19,31 @@ from ffta.gamedata.missions import COUNT as MISSIONS, MISSION
 from ffta.gamedata.missions import STRIDE as MISSION_STRIDE
 
 B = 0x08000000
-FIRST = 1000            # a new item, as the files name it
-BLOCK = 16              # how far the mission items move
-# the game's ids of new items, in order
+FIRST = 1000
+BLOCK = 16
 IDS = (376, 377, 378, 379, 381, 382, 383, 385, 388, 389, 390, 391)
-LAST = ITEM_COUNT - 1   # 375, the last item of the game
+LAST = ITEM_COUNT - 1
 NEW_LAST = LAST + BLOCK
 
-# literal words holding 375, read where `id > 375` means a mission item, plus
-# the one added to a mission item number and the two counts of the shop's
-# random pick.  The other 375s bound the consumables (362..375) and stay.
 BOUNDARY = [0x08015F90, 0x0801954C, 0x08039F5C, 0x0803A610, 0x0803EB8C,
             0x0803F074, 0x08045A2C, 0x08046068, 0x080460E8, 0x080CB4B4,
             0x080D215C, 0x080D21A4]
-MINUS32 = [0x0803A654, 0x08045A30, 0x0804606C, 0x080460EC]     # -375
-MINUS16 = [0x0803EB90, 0x0803F078]                             # -375 & 0xFFFF
-COUNT_CMP = 0x08018DB4  # `movs r0, #376 >> 1` before `lsls r0, #1`
+MINUS32 = [0x0803A654, 0x08045A30, 0x0804606C, 0x080460EC]
+MINUS16 = [0x0803EB90, 0x0803F078]
+COUNT_CMP = 0x08018DB4
 CODE_END = 0x08200000
-TABLE_LITERALS = 67     # code words that point into the item table
-# The mission item table (16-byte records) is read with the item id, through
-# a pointer to where its record of id 0 would be.
+TABLE_LITERALS = 67
 BY_ID, BY_ID_STRIDE = 0x0851FAA4, 16
 BY_ID_LITERALS = [0x08015FAC, 0x08039F84, 0x0804B9FC]
 CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS = 0x08528256, 12, 64
-THROWN, THROWN_ROWS, THROWN_ITEMS = 0x085295D4, 10, 20     # stats.thrown_items
-REWARDS = (0x22, 0x24)  # mission record: reward_item1, reward_item2
-OFFER, OFFER_STRIDE, OFFERS = 0x08564670, 27, 128      # world-map quests
-OFFER_ITEMS = (7, 10)   # cost_item, reward
+THROWN, THROWN_ROWS, THROWN_ITEMS = 0x085295D4, 10, 20
+REWARDS = (0x22, 0x24)
+OFFER, OFFER_STRIDE, OFFERS = 0x08564670, 27, 128
+OFFER_ITEMS = (7, 10)
 ICONS, ICON_LITERAL = 0x083C83FC, 0x080CB998
-PALETTE_OF = 0x083C7FE4     # 2 bytes an icon, from +4
-CODEBOOK = 4 + 0x400 + 64   # the archive's shared dictionary, and some over
-UNIT = 0x30             # encounter unit record; five items from +8
+PALETTE_OF = 0x083C7FE4
+CODEBOOK = 4 + 0x400 + 64
+UNIT = 0x30
 
 
 def table_literals(rom):
@@ -70,7 +64,7 @@ def _icons(builder, sources):
     order = list(range(old.count))
     for i, source in zip(IDS, sources):
         order[i] = source
-        builder.write(PALETTE_OF + 4 + 2 * i,      # the accessor adds 4
+        builder.write(PALETTE_OF + 4 + 2 * i,
                       builder.src[PALETTE_OF - B + 4 + 2 * source:][:2])
     at, offsets, body = 8 + 4 * len(order), [], bytearray()
     for i in order:

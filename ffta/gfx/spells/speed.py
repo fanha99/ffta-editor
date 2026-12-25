@@ -10,23 +10,22 @@ from ffta.gfx.spell import Frame, Spell, _at, bg_affine
 from ffta.gfx.spells.numbers import Num
 
 SLOW = 35
-SEQUENCE = 0x083983D8               # palette, tiles, the map
+SEQUENCE = 0x083983D8
 ENTRIES = 5
 MAP = 0x5800
-PICTURE = 0x088F4ED0                # u8 wide, high, anchor x, anchor y
-SCALES = 0x08398444                 # s16 BgAffineSet scale of each frame
+PICTURE = 0x088F4ED0
+SCALES = 0x08398444
 BLEND = 0x0894D730
-SOUNDS = 0x083984BC                 # Slow's, Haste's
-PARTICLES = 0x08398414              # two particle objects
-# Slow's own colours: (block, row of it, palette bank, palette row)
+SOUNDS = 0x083984BC
+PARTICLES = 0x08398414
 OWN_COLOURS = ((0x088EA0D8, 1, False, 6), (0x088EA0D8, 1, True, 7),
         (0x088E9C14, 2, True, 8))
 
 
 class Speed(Spell):
     LIFT = Num(0x080E8FB4, 0x080E909E, 0x080E90F8, 0x080E9194, taken=True)
-    GROW = Num(0x080E9044)          # frames before the particles
-    HOLD = Num(0x080E9148)          # then before it goes
+    GROW = Num(0x080E9044)
+    HOLD = Num(0x080E9148)
     TURN = Num(0x080E8FEE, 0x080E90D4, shift=4, most=4080, least=16)
     SPIN = Num(0x080E917A, shift=5, most=8160, least=32)
 
@@ -59,7 +58,7 @@ class Speed(Spell):
         out = [self._matrix(self._scale(0), 0)]
         k, angle = 1, self.TURN * fast
         for t in range(self.GROW):
-            if k <= 31:             # the table's last
+            if k <= 31:
                 out.append(self._matrix(self._scale(k), angle))
                 k += 1
                 angle += self.TURN * fast

@@ -30,44 +30,43 @@ from ffta.strings.text import decode, pointer_table
 
 B = 0x08000000
 OUT = 'assets/worldmap'
-N = 30                                      # locations, and slots
+N = 30
 
-SLOT, SLOT_STRIDE = 0x08391E40, 20          # x, y, 4 x (path, slot-1, 0, 0)
-PATH, PATHS = 0x083931B0, 45                # {u32 points, u32 ptr to s8 dx,dy}
-CRC_TABLE = 0x08393318                      # what follows the path table
-TYPE = 0x08391CA4                           # u32 per location
-LABEL_WIDTH = 0x08391DE4                    # u8 per location, tiles - 5
-LABEL_TILE = 0x08391E02                     # u16 per location
-DESC_ID = 0x0839191C                        # u16[1 + 30] global message ids
-MSG_RANGES = 0x0836DA1C                     # 11 x {u8 kind,u8,u16 lo,u16 hi,2}
-MSG_BANKS = 0x0836D6A0                      # bank pointer = [(kind - 10) * 4]
+SLOT, SLOT_STRIDE = 0x08391E40, 20
+PATH, PATHS = 0x083931B0, 45
+CRC_TABLE = 0x08393318
+TYPE = 0x08391CA4
+LABEL_WIDTH = 0x08391DE4
+LABEL_TILE = 0x08391E02
+DESC_ID = 0x0839191C
+MSG_RANGES = 0x0836DA1C
+MSG_BANKS = 0x0836D6A0
 TREASURE = [(0x08391BBC, 5, 'four neighbours of one type', 8),
             (0x08391BD0, 6, 'three of one type', 9),
             (0x08391BE8, 8, 'two of one type', 10)]
-TREASURE_PAIRS, PAIRS = 0x08391C08, 28      # two of one type and two of another
-TREASURE_POOL, POOL = 0x08391C78, 22        # u16; random codes 0x81..0x95
-FACILITY = 0x08391D1C                       # 8 bytes per town, locations 2..6
+TREASURE_PAIRS, PAIRS = 0x08391C08, 28
+TREASURE_POOL, POOL = 0x08391C78, 22
+FACILITY = 0x08391D1C
 FACILITIES = ['pub', 'shop', 'prison', 'card keeper', 'monster bank']
-TOWN = 0x08528984                           # 96 bytes, row = location
-TURF, TURF_STRIDE = 0x085653F0, 38          # row = location
+TOWN = 0x08528984
+TURF, TURF_STRIDE = 0x085653F0, 38
 CLAN_CHANCE, CLAN_WEIGHT = 0x08563A4C, 0x08563A50
-REF, REF_STRIDE = 0x08563A70, 12            # +0 location
-LOC_REF = 225                               # record 225 + location
+REF, REF_STRIDE = 0x08563A70, 12
+LOC_REF = 225
 MISSION, MISSION_STRIDE, MISSIONS = 0x0855AE4C, 0x46, 512
 ENC, ENC_STRIDE = 0x0854CD54, 0x28
-WEIGHTS = 0x08527E2A            # 9 x {divisor, factor}, 080CF310
+WEIGHTS = 0x08527E2A
 WEIGHT_NAMES = ('level', 'hp', 'mp', 'attack', 'defence', 'power',
                 'resistance', 'listed_job', 'other_job')
-ODDS = 0x08527E4A               # 4 bytes per grade, the chance first
-BONUS = 0x08391B60              # 4 bytes per grade from 1: -, gil, AP
-JOB_KEYS = 0x085231F4           # {job, key} per unit job
-POOLS = 0x08529494              # 8 x 20 u16 item ids
+ODDS = 0x08527E4A
+BONUS = 0x08391B60
+JOB_KEYS = 0x085231F4
+POOLS = 0x08529494
 ITEM, ITEM_STRIDE, ITEMS = 0x0851D180, 0x20, 376
 UNIT_NAMES, MISSION_NAMES = 0x08526680, 0x0855A64C
-NAME_BASE = 717                             # units string of location n
+NAME_BASE = 717
 
-FACILITY_MAX = [5, 5, 1, 1, 1]             # entries in each facility's table
-# the animations of the world map's sprites: {name: (script, piece bank)}
+FACILITY_MAX = [5, 5, 1, 1, 1]
 ANIMS = [('location_icons', 0x08950F4C, 0x08950000),
          ('feathers', 0x089511A4, 0x08950258),
          ('buttons', 0x089511F8, 0x0895030C),
@@ -76,22 +75,14 @@ ANIMS = [('location_icons', 0x08950F4C, 0x08950000),
          ('walker_blue', 0x089513A0, 0x089506F0),
          ('engage', 0x08951460, 0x089508D8),
          ('place_burst', 0x08951550, 0x08950D98)]
-# the two panels at the foot of the screen: BG map entries (tile, flips,
-# palette); the code adds the number in the name to each
 HUD = [('funds_plus_132', 0x0895527C, 30), ('date_plus_149', 0x08955250, 22)]
-# y added, a frame, to the icon of a place just put down (func_0803701C)
 DROP, DROP_FRAMES = 0x08391878, 48
-CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
-# the list menus of the world map: UI string ids of their items
+CLAN, CLAN_STRIDE = 0x08564670, 27
 MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
-TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
-WORDS = 0x085668B0                             # u32 string per symbol word
-CARD_LABELS = 0x083937F8, 2        # the card keeper's RATE and RANK (080537A8)
-# the town menu's: pub, shop, prison, card keeper, monster bank, treasure hunt
+TITLES, TITLE_COUNT = 0x0836D6E4, 32
+WORDS = 0x085668B0
+CARD_LABELS = 0x083937F8, 2
 WORD_IDS = range(2, 8)
-# the Law window's tilemaps (08039424, 08038ECC): rows of u16 map entries, one
-# after the other, without the frame's first tile.  Fixed ones, then tables of a pointer
-# per row kind
 LAW_HEAD = [(0x08955EB8, 2), (0x08955F24, 1)]
 LAW_HEAD_WIDTH = 27
 LAW_MAPS = [('left', 0x08391D44, 2), ('last', 0x08391D6C, 2),
@@ -103,23 +94,18 @@ BEHAVIOURS = ['stay', 'chase the party', 'go to goal, then stay',
 CARD_STOCK, CARD_STRIDE, STAGES = 0x08528C86, 58, 5
 CARD_TIERS = [('common_65pct', 0, 20), ('uncommon_25pct', 20, 20),
               ('rare_5pct', 40, 5), ('special_5pct', 45, 1)]
-# clan constants held in `cmp`/`movs` immediates: name, address, opcode byte,
-# immediate per unit, lowest, highest
 CLAN_RULES = [('spawn_after_story_step', 0x080CF802, 0x28, 1, 0, 255),
               ('spawn_if_clans_at_most', 0x080CF826, 0x2F, 1, 0, 4),
               ('clan_lifetime_days', 0x080CFA38, 0x20, 2, 1, 120)]
 
-# numbers of the map's code that a build writes back (table 'rules')
-EFFECT_RULES = [        # movs r1, #n: frames an icon effect lasts, less one
+EFFECT_RULES = [
     ('drop_frames', 0x08032C5C, 'a place put on the map drops in'),
     ('shake_frames', 0x08032D2A, 'a place whose treasure hunt opens shakes'),
     ('pick_frames', 0x08034158, 'the place picked in the Area List shakes')]
-FLAG_RULES = [          # literals: the story flag an item of the menu needs
+FLAG_RULES = [
     ('clan_menu_flag', 0x08043E84, 'story flag the Clan row waits for'),
     ('link_menu_flag', 0x08043E88, 'story flag the Link row waits for')]
-CARD_RULE = 0x0803CE5C  # movs r0, #n; lsls r0, r0, #3: the card keeper's flag
-# one number held by one or more instructions: name, lowest, highest, what,
-# then (address, opcode byte, amount the instruction adds to the number)
+CARD_RULE = 0x0803CE5C
 CODE_RULES = [
     ('button_law_x', 0, 240, 'screen x of the L button',
      [(0x08031E56, 0x23, 0), (0x0804C294, 0x22, 0)]),
@@ -155,11 +141,8 @@ CODE_RULES = [
      [(0x0803636C, 0x2A, 0), (0x080363D8, 0x2B, 0), (0x0803650C, 0x2C, 0)]),
     ('locked_slot_bit1', 1, 30, 'slot closed until save bit 1 is set',
      [(0x08036380, 0x2A, 0), (0x080363EA, 0x2B, 0), (0x08036508, 0x2C, 0)])]
-# the menu windows: place, size and title are the arguments of 0808A268 and
-# what the same routine stores for the frame, the hand and the items
 _X, _Y, _W = 'x of the %s, in tiles', 'y of the %s', 'width of the %s'
 WINDOW_RULES = [
-    # foot menu (08043468)
     ('foot_x', 0, 26, _X % 'foot menu', [(0x080434F4, 0x23, 0)]),
     ('foot_y', 0, 5, _Y % 'foot menu',
      [(0x08043534, 0x21, 0), (0x0804354A, 0x20, 0), (0x08043572, 0x21, 0)]),
@@ -170,7 +153,6 @@ WINDOW_RULES = [
      [(0x08043624, 0x22, 0)]),
     ('foot_palette', 0, 15, 'BG row of the frame of the foot menu',
      [(0x080435EA, 0x25, 0)]),
-    # System menu (0804393C); its x is also its height
     ('system_y', 0, 9, _Y % 'System menu', [(0x080439C6, 0x25, 0)]),
     ('system_width', 7, 8, _W % 'System menu',
      [(0x080439CA, 0x20, 0), (0x08043A1E, 0x20, -2), (0x08043A3A, 0x21, 0),
@@ -179,7 +161,6 @@ WINDOW_RULES = [
      [(0x08043AB4, 0x22, 0)]),
     ('system_palette', 0, 15, 'BG row of the frame of the System menu',
      [(0x08043A7C, 0x24, 0)]),
-    # Area List (0803D3DC)
     ('list_x', 0, 16, _X % 'Area List', [(0x0803D426, 0x24, 0)]),
     ('list_y', 0, 15, _Y % 'Area List', [(0x0803D42A, 0x25, 0)]),
     ('list_title', 1, TITLE_COUNT, 'title of the Area List',
@@ -188,11 +169,10 @@ WINDOW_RULES = [
      [(0x0803D33A, 0x20, 3, 2), (0x0803D3EE, 0x29, -1),
       (0x0803D3FC, 0x20, 0), (0x0803D434, 0x20, 3, 2),
       (0x0803D474, 0x21, 0, 2), (0x0803D602, 0x2C, 0)]),
-    # Info of a place (0803BAE8)
     ('info_x', 0, 22, _X % 'Info window',
      [(0x0803BC46, 0x20, 0), (0x0803BC56, 0x21, 0), (0x0803BC72, 0x22, 0)]),
     ('info_y', 0, 6, _Y % 'Info window', [(0x0803BC4A, 0x24, 0)]),
-    ('info_width', 21, 22, _W % 'Info window',   # an item's strip is 20
+    ('info_width', 21, 22, _W % 'Info window',
      [(0x0803BC4E, 0x25, 0), (0x0803BD26, 0x21, 0), (0x0803D2E6, 0x23, -2)]),
     ('info_title', 1, TITLE_COUNT, 'title of the Info window',
      [(0x0803BD44, 0x22, 0), (0x0803BEF4, 0x22, 0)]),
@@ -200,7 +180,6 @@ WINDOW_RULES = [
      [(0x0803BD0A, 0x23, 0)]),
     ('info_inner_palette', 0, 15, 'BG row of the inside of the Info window',
      [(0x0803BD22, 0x21, 0)]),
-    # menu of a town (0803AE80)
     ('town_x', 0, 22, _X % 'town menu',
      [(0x0803AFFE, 0x20, 0), (0x0803B010, 0x26, 0)]),
     ('town_y', 0, 6, _Y % 'town menu', [(0x0803B002, 0x24, 0)]),
@@ -210,14 +189,11 @@ WINDOW_RULES = [
      [(0x0803B13A, 0x22, 0)]),
     ('town_palette', 0, 15, 'BG row of the town menu',
      [(0x0803B102, 0x24, 0)]),
-    # the two panels (08038324) and their slide (08034C94)
     ('funds_y', 0, 17, 'tile y of the funds panel',
      [(0x080383BA, 0x24, 0), (0x08034CB8, 0x28, 0), (0x08034E3E, 0x20, 0)]),
     ('date_x', 0, 19, 'tile x of the date panel', [(0x080383F4, 0x24, 0)]),
     ('date_y', 0, 18, 'tile y of the date panel; month and day sit on it',
      [(0x080383F8, 0x21, 0), (0x08034D68, 0x28, 0), (0x08034E46, 0x20, 0)]),
-    # a mission held at the place, listed by the Info window and town menu
-    # by the `icon` field of the mission (stats/missions.tsv)
     ('mission_icon_0', 0, 255, 'picture of mission icon 0',
      [(0x08041E56, 0x20, 0)]),
     ('mission_icon_1', 0, 255, 'picture of mission icon 1',
@@ -230,32 +206,25 @@ WINDOW_RULES = [
      [(0x0803BD72, 0x22, 0), (0x0803BF34, 0x22, 0), (0x0803B168, 0x22, 0)]),
     ('days_column', 0, 17, 'its column in those windows',
      [(0x0803BD64, 0x22, 0), (0x0803BF26, 0x22, 0), (0x0803B15A, 0x22, 0)]),
-    # 080CF690: with five clans out, one with fewer days left goes
     ('clan_leaving_days', 1, 120, 'five clans out: one under these days goes',
      [(0x080CF76E, 0x26, 0)]),
-    # 080CF310: how far under the score to beat a dispatch still gets a grade
     ('dispatch_margin_2', 0, 255, 'short by this at most: grade 2',
      [(0x080CF4FC, 0x28, 0)]),
     ('dispatch_margin_3', 0, 255, 'short by this at most: grade 3',
      [(0x080CF502, 0x28, 0)]),
     ('dispatch_margin_4', 0, 255, 'short by this at most: grade 4, more: 5',
      [(0x080CF508, 0x28, 0)]),
-    # the picked row: first drawn and after a move, in the loops of these menus
     ('picked_palette', 0, 15, 'BG row of the picked line of a menu',
      [(a, 0x22, 0) for a in (
-         0x08040492, 0x0803FBA8, 0x0803FC06,        # foot, System
-         0x08041052, 0x0804072C, 0x0804078A,        # Area List
-         0x080422B8, 0x080424EC, 0x08041328, 0x08041386)])]   # town, Info
-# the word of each line of a town's menu: `ldr rX, [rX, #4 * word]` from the
-# table of word pointers.  name, address, the instruction without the number
+         0x08040492, 0x0803FBA8, 0x0803FC06,
+         0x08041052, 0x0804072C, 0x0804078A,
+         0x080422B8, 0x080424EC, 0x08041328, 0x08041386)])]
 WORD_RULES = [('pub_word', 0x0803CDDC, 0x6800),
               ('shop_word', 0x0803CE0C, 0x6800),
               ('prison_word', 0x0803CE40, 0x6800),
               ('card_keeper_word', 0x0803CE7E, 0x6800),
               ('monster_bank_word', 0x0803CEB6, 0x6800),
               ('treasure_word', 0x0803CFF2, 0x6809)]
-# numbers only the drawer reads (screen.tsv): a build ignores them.  Each is
-# held by an instruction that means something else too, or has none found.
 SCREEN = [
     ('system_x', '11', 'x of the System menu: the instruction is its height'),
     ('list_width', '14',
@@ -285,7 +254,6 @@ SCREEN = [
     ('treasure_icon_row', '1', 'colour row of the chest; not found'),
     ('hand_swing', '5 20 6 9 7 6 6 5',
      'the menu hand: tile, frames, ... (timed in mGBA)'),
-    # the pub (0805CF5C); instructions not traced unless said
     ('pub_event', '162', 'scene that sets up the room: its map and units'),
     ('pub_keeper', '53', 'the unit whose portrait speaks (08061028)'),
     ('pub_blend', '14 9', 'weights of a window inside: itself, the room'),
@@ -320,7 +288,6 @@ SCREEN = [
     ('pub_page_arrows', '16 208 6', 'x of the L and of the R arrow, y'),
     ('pub_banner_tiles', '47 51 54 30',
      'banner_tiles of RANK, PAGE and its slash; frame_tiles of digit 0'),
-    # the card keeper (08050F1C); drawn with the pub's box, funds and blend
     ('cards_event', '166', 'scene that sets up the room: its map and units'),
     ('cards_keeper', '10', 'the unit whose portrait speaks (measured)'),
     ('cards_menu', '30 31 32', 'ui strings of the menu: Trade Gossip Leave'),
@@ -336,11 +303,8 @@ SCREEN = [
 ]
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
-# instructions that hold constants: (address, halfword)
-# the HELP boxes (SELECT): a law's text is message law_help + law, of the
-# recommended law law_recommend_help + law, a place's place_help.tsv
-LAW_HELP = 0x0803960A                   # movs r2, #n; lsls r2, r2, #3
-LAW_RECOMMEND_HELP = 0x0803974C         # literal
+LAW_HELP = 0x0803960A
+LAW_RECOMMEND_HELP = 0x0803974C
 HELP_RULES = [
     ('law_help_low_rows', 0, 6,
      'last row of the Law window with the HELP box below; else it is above',
@@ -349,25 +313,21 @@ HELP_RULES = [
      [(0x08039C16, 0x21, 0)]),
     ('law_help_top', 0, 14, 'tile row of that box above',
      [(0x08039C46, 0x21, 0)])]
-PLACE_HELP = 0x0839191C                 # u16 message by location
-MESSAGE_BANKS = 0x0836DA1C, 10          # {u8 bank, 0, u16 first, u16 last, 0}
-# items by id, 16 bytes; +2 of a mission item picks its icon (08015DAC)
+PLACE_HELP = 0x0839191C
+MESSAGE_BANKS = 0x0836DA1C, 10
 ITEM_ICONS = 0x0851FAA4 + 2, 376, 502
-RUMORS = 0x085573F4, 128                # 8 bytes a rumour (080D1B80), 1..127
-# the pub's list windows by kind 1..7 (0805FB9C), 16 bytes each, and the top
-# row of a rumour or mission list by how many lines it has
+RUMORS = 0x085573F4, 128
 PUB_WINDOWS = 0x08393890, 8
 PUB_HEIGHTS = 0x08393910, 8
-NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),     # movs r0, r1
+NEWGAME = [(0x08030126, 0x2000), (0x08030128, 0x2100),
            (0x08030130, 0x2000), (0x08030132, 0x2100)]
-NEWGAME_AWARD = 0x080306D4                                 # movs r1, #loc
+NEWGAME_AWARD = 0x080306D4
 
-# mission effect ids
-VAR_SYMBOL = 0x680                          # variable 0x80 = location awarded
-FLAG_AREA = 0x580                           # flag 0x580 + location
+VAR_SYMBOL = 0x680
+FLAG_AREA = 0x580
 
 TYPE_NAMES = {1: 'plains', 2: 'forest', 3: 'desert', 4: 'water/bog',
-              5: 'mountain', 6: 'cave', 7: 'town', 8: 'jagd'}   # our labels
+              5: 'mountain', 6: 'cave', 7: 'town', 8: 'jagd'}
 
 
 def at(rom, addr, n):
@@ -449,7 +409,6 @@ def read_turf(rom, loc):
     a = TURF + TURF_STRIDE * loc
     return {'interval': u8(rom, a + 1), 'days_to_respond': u16(rom, a + 2),
             'help_mission': u16(rom, a + 4), 'unknown_06': u8(rom, a + 6),
-            # index = number of freed areas; 100 - value is the attack %
             'safe_percent': list(at(rom, a + 7, 31))}
 
 
@@ -577,8 +536,6 @@ def decode_all(rom):
                      'first_award': first_award, 'constants_ok': newgame_ok},
     }, {'missions': missions, 'desc_range': desc_range, 'pool': pool}
 
-
-# ----------------------------------------------------------------- checks
 
 class Checks:
     def __init__(self):
@@ -761,8 +718,6 @@ def run_checks(rom, data, extra):
     return c.failed
 
 
-# ----------------------------------------------------------------- output
-
 def write(data, extra, out):
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, 'worldmap.json'), 'w', encoding='utf-8') as f:
@@ -804,8 +759,6 @@ def write(data, extra, out):
         + [['any', t['code'], 'random', '', t['reward'], t['name']]
            for t in data['treasure_pool']])
 
-
-# ----------------------------------------------------------------- editing
 
 class Field:
     """One TSV cell: how to read it, parse it and put it back."""
@@ -1172,7 +1125,6 @@ def tables(rom):
         'type1': num(TREASURE_PAIRS + 4 * k, 1, 1, 8),
         'type2': num(TREASURE_PAIRS + 4 * k + 1, 1, 1, 8),
         'reward': num(TREASURE_PAIRS + 4 * k + 2, 2)}) for k in range(PAIRS)]
-    # the random pool: 21 entries are reachable (rand % 21)
     rows += [(('random', 0x81 + k), None, {
         'reward': num(TREASURE_POOL + 2 * k, 2)}) for k in range(21)]
     out['treasure'] = (['record_byte', 'code'], rows)
@@ -1213,8 +1165,6 @@ def tables(rom):
         'first': num(TITLES + 4 * i + 1),
         'picture': num(TITLES + 4 * i + 2, 1, 0, worldpics.TITLE_COUNT - 1)})
         for i in range(1, TITLE_COUNT + 1)])
-    # dispatched missions: the score's weights (080CF310), a grade's chance
-    # and bonus (080D0B48, 08047870), jobs' keys, the random reward items
     out['dispatch_weights'] = (['stat'], [((stat,), None, {
         'divide_by': num(WEIGHTS + 2 * i, 1, 1), 'times': num(WEIGHTS + 2 * i + 1)})
         for i, stat in enumerate(WEIGHT_NAMES)])
@@ -1313,7 +1263,6 @@ def check_edit(rom, new):
             if len(v) != 2 or v[0] != v[1][::-1]:
                 raise SystemExit('slots.tsv: path %d must be named by two '
                                  'slots that name each other' % p)
-    # 080CBF34 redraws until it gets a non-zero card
     for row in read_cards(new):
         for tier, _, _ in CARD_TIERS[:3]:
             if not any(row[tier]):
@@ -1355,8 +1304,6 @@ def apply_tables(builder, indir):
                             continue
                         field = fields[col]
                         value = field.parse(text or '')
-                        # against the source: an unedited cell must not
-                        # undo an earlier step of the same build
                         if field.read(source_rom) != value:
                             field.write(builder, value)
                             changed.append((name, key, col, text))

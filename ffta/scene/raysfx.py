@@ -18,9 +18,8 @@ from ffta.scene import effectparts as parts
 
 NAME = 'rays'
 CLIPS = (20, 21)
-ANIMATION = 22              # the game's action 0x58, 4 each
-RAYS, LIGHT = 0x5800, 0x5000            # VRAM offsets of the two maps
-# object resources of `clip 21`: the window that cuts, the sparks, the things
+ANIMATION = 22
+RAYS, LIGHT = 0x5800, 0x5000
 _CUT, _SPARKS, _ORBIT = 0x085012BC, 0x08501564, 0x08507EE8
 ORBITS = 8
 
@@ -136,8 +135,6 @@ class Ruin(Light):
         self.use_cells(_CUT, self.found['cut_pictures'])
         self.use_cells(_SPARKS, self.found['spark_pictures'])
         self.use_cells(_ORBIT, self.found['orbit_pictures'])
-        # the game sets the tiles and palettes over the table's (0x080DF3C8):
-        # where the loader put the window's and the sparks' tiles
         self.places = [(entry[4] - 0x06010000) // 32
                        for entry in self.found['entries'][2:4]]
         self.rows = [record[1] for record in self.found['colouring']]
@@ -252,7 +249,7 @@ class Show:
 
     def start(self, stage, units):
         """The show of this scene: its times hang on the unit's pictures."""
-        from ffta.scene.stage import action_of  # it imports this module
+        from ffta.scene.stage import action_of
         out = Show(self.found, self.loaded, self.shared, self.n, self.clip,
                    self.sines)
         if self.clip == 21:
@@ -277,7 +274,6 @@ class Show:
         pictures = stage.pictures(number,
                                   action_of(ANIMATION, unit.facing))
         events = [i for i, picture in enumerate(pictures) if picture[0] == 8]
-        # the picture before the second event, as the drawing counts them
         out.stands = sum(picture[6] is not None
                          for picture in pictures[:events[1]]) - 1
         gone = sum(picture[1] for picture in stage.pictures(
@@ -291,7 +287,7 @@ class Show:
 
     def _ruin(self):
         n = self.n
-        rays = n.rays_lead - 1          # no pose to wait for
+        rays = n.rays_lead - 1
         made = Ruin(self.found, self.loaded, self.shared, (rays, 0), n,
                     self.sines, palette=[0] * 256)
         gone = made.scripts_of(('rays_c', 'rays_d', 'flash'), rays)[1] + 1

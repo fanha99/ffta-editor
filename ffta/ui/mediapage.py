@@ -10,15 +10,14 @@ from ffta.ui.art import zoomed
 from ffta.ui.i18n import words
 from ffta.ui.pages import _heading, _note
 
-ACROSS = 4                  # pictures of a sprite side by side
+ACROSS = 4
 
 
 class MediaPage(mediadata.Media):
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
 
     def label(self, i):
         parts = i.split('/')
-        # a piece bank's sheet is named by its folder
         name = parts[-2 if parts[:2] == ['screens', 'banks'] else -1]
         name = name.rsplit('.', 1)[0]
         return '%s  %s' % (self.tr_('media_' + self.kinds[i]), name)

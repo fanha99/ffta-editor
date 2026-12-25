@@ -10,8 +10,8 @@ from ffta.scene import effectparts as parts
 
 NAME = 'arrival'
 CLIPS = (32,)
-FALLING, BURST = 0x5000, 0x5800         # VRAM offsets of the two maps
-_RISE, _STAR = 0x0850341C, 0x0850804C  # object resources
+FALLING, BURST = 0x5000, 0x5800
+_RISE, _STAR = 0x0850341C, 0x0850804C
 
 PARTS = (
     parts.cue(32),
@@ -62,7 +62,6 @@ class Light(parts.Played):
     def frames(self):
         n, found = self.n, self.found
         lead = n.arrival_lead
-        # it comes down from `drop` above, the game's ramp from the next frame
         fall = [-n.arrival_drop] + _ramp(-n.arrival_drop, 0, n.arrival_fall)
         control, weights = self.weights(found['blend'])
         sparks = self.particle_frames(_RISE, found['sparks'], found['steps'],

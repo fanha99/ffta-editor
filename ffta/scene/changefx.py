@@ -17,17 +17,17 @@ from ffta.gfx.screens_gba import rgb
 from ffta.gfx.spell import Spell, _at
 from ffta.scene import numbers
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
-SEQUENCE = 0x083A734C       # loader entries: colours, tiles
-BURST, TILE, BANK = 0x084FAAA4, 0x3B1, 6    # object resource, where it loads
-BEGINS = 0x08149FC4         # 3 bytes: the tick of each burst
-SWAPS = 0x08149FC7          # 3 bytes: the tick each unit changes
-SETS = 0x08149FCA           # 3 u16: what it changes to
-FLASH = 0x0894C898          # palette script of 41, over OBJ colours 1..15
+CUES = 0x083A8194
+SEQUENCE = 0x083A734C
+BURST, TILE, BANK = 0x084FAAA4, 0x3B1, 6
+BEGINS = 0x08149FC4
+SWAPS = 0x08149FC7
+SETS = 0x08149FCA
+FLASH = 0x0894C898
 SOUNDS = {40: 0x083A7364, 41: 0x083A736C}
 
 CLIPS = (40, 41)
-ANIMATION = 4                           # the game's action 16, 4 each
+ANIMATION = 4
 
 
 class Change(Spell):

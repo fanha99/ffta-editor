@@ -10,8 +10,8 @@ from ffta.scene import effectparts as parts
 
 NAME = 'ripple'
 CLIPS = (9,)
-_MAP = 0x5800                       # VRAM offset of the layer's map
-_ROW = 6                            # its palette row
+_MAP = 0x5800
+_ROW = 6
 
 PARTS = (
     parts.entries(0x083A6B04, 2),
@@ -59,7 +59,7 @@ class Show:
 
     def __init__(self, found, tiles, n):
         self.found, self.tiles, self.n = found, tiles, n
-        self.place = n.ripple_x, 2 * n.ripple_half_y    # a point of the map
+        self.place = n.ripple_x, 2 * n.ripple_half_y
         self.length = n.clip[9]
         self.sounds = [(n.ripple_lead + tick, song)
                        for tick, song in found['sounds']]

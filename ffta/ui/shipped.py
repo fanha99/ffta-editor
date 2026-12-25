@@ -12,7 +12,7 @@ from ffta.ui.data import reference
 from ffta.ui.quests import Game, shipped_units
 
 UNITS, ENCOUNTERS = 'units/units.tsv', 'battles/encounters.tsv'
-FIELDS = unitsheet.COLUMNS[2:]      # a unit's cells, without its key
+FIELDS = unitsheet.COLUMNS[2:]
 ENC_FIELDS = ('map', 'deploy', 'deploy_limit')
 
 
@@ -31,7 +31,7 @@ class _Sheet:
         self.was = workspace.was(rel)
         self.key, self.quoting = key, quoting
         self.columns, self.original, _ = self._read(self.was)
-        self.extracted = list(self.columns)     # what the extraction wrote
+        self.extracted = list(self.columns)
         self.load()
 
     def _stamp(self):
@@ -56,7 +56,6 @@ class _Sheet:
 
     def load(self):
         self.stamp = self._stamp()
-        # no file means "no change": the first edit writes the whole sheet
         columns, self.rows, self.notes = self._read(
             self.path if self.stamp else self.was)
         self.columns = columns + [c for c in self.columns if c not in columns]
@@ -105,7 +104,7 @@ class _Sheet:
             if not new:
                 return False
             was = self.original.get(key, {})
-            for c, v in new.items():        # back as it was, to the letter
+            for c, v in new.items():
                 now[c] = was[c] if c in was and _same(was[c], v) else v
         self.rows[key] = now
         return True
@@ -126,8 +125,6 @@ class _Sheet:
         self.stamp = self._stamp()
 
 
-# Runs of encounters the missions lead to, first and last index, and the key of
-# their name in ffta/ui/i18n.py (docs/formats/battles.md, "Groups").
 GROUPS = ((30, 58, 'group_story'), (235, 326, 'group_mission'),
           (398, 420, 'group_help'))
 
@@ -203,16 +200,15 @@ class Shipped:
         return self._state(e, units, {e: self.encounters.row(e)})
 
     def _compare(self):
-        self.rows = set()           # the encounters that differ
+        self.rows = set()
         touched = {e for e, _ in self.units.rows} | set(self.encounters.rows)
         for e in touched & set(self.original):
             try:
                 if self._current(e) != self.original[e]['state']:
                     self.rows.add(e)
             except (ValueError, KeyError, TypeError):
-                self.rows.add(e)    # the build reports what is wrong
+                self.rows.add(e)
 
-    # ---- what data.Table answers --------------------------------------------
     def reload_if_changed(self):
         if not (self.units.stale() or self.encounters.stale()):
             return False
@@ -269,7 +265,7 @@ class Shipped:
             cells = {c: str(unit[c]) for c in FIELDS if str(unit[c])}
             cells.update(encounter=str(i), unit=str(k))
             units |= self.units.put((i, k), cells)
-        k = len(state['units'])             # added units taken away again
+        k = len(state['units'])
         while k < self.shipped_units[i] or (i, k) in self.units.rows:
             if k >= self.shipped_units[i]:
                 del self.units.rows[i, k]

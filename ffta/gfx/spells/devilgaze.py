@@ -5,7 +5,7 @@ The target's reaction is not drawn.
 from ffta.gfx.spell import Burst
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCE = 0x083A2700               # two loader entries
+SEQUENCE = 0x083A2700
 SPRITE = 0x088F2D60
 BLEND = 0x0894DE24
 SOUND = 0x083A272C
@@ -17,7 +17,7 @@ class DevilGaze(Burst):
     BURST, BASE = SPRITE, 0x3C5
     BLEND = BLEND
     SOUND = SOUND
-    HEIGHT = Num(0x0810D398, what='picture above the target')   # a `subs`
+    HEIGHT = Num(0x0810D398, what='picture above the target')
 
     def _lift(self):
         return self.HEIGHT

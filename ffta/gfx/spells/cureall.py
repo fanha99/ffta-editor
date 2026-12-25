@@ -5,7 +5,7 @@ not drawn.
 from ffta.gfx.spell import Sparks, _at
 from ffta.gfx.spells.numbers import Num
 
-OBJECTS = 0x084F6130, 0x36E, 6      # resource, tile, palette of the circling
+OBJECTS = 0x084F6130, 0x36E, 6
 
 
 class Cureall(Sparks):
@@ -24,7 +24,6 @@ class Cureall(Sparks):
 
     def frames(self):
         out = super().frames()
-        # sprite objects: in OAM after every particle
         for t, pieces in self.objects(self._circling()).items():
             out[t].objects = out[t].objects + pieces
         return out

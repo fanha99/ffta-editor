@@ -18,12 +18,6 @@ FIRST = 1
 COUNT = 442
 UNIT = 0x30
 
-# One of the 31 pointers to this table, picked because func_080C84F4 around it
-# is four instructions long and plainly a getter.  Following it means a ROM
-# whose table has been relocated reads correctly - the same rule the archives
-# use.  It is only *one* of 31, so it proves the table is found, not that
-# every accessor was repointed; `ffta/core/literals.py` is what checks that, and a
-# wipe control is what proves it on the hardware.
 BASE_LITERAL = 0x080C851C
 
 
@@ -56,7 +50,6 @@ def read_unit(buf):
     }
 
 
-# (pointer offset, key); list k has its length at +0x0C + k.
 LISTS = ((0x10, 'deploy'), (0x14, 'enemy_spots'),
          (0x18, 'deploy_p2'), (0x1C, 'judge_spot'))
 

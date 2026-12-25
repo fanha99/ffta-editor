@@ -20,10 +20,8 @@ from ffta.core.build import B, DEFS, DEF_REC, ENC_REC, ENCOUNTERS, RomBuilder
 
 MISSIONS, MISSION_REC = 0x0855AE4C, 0x46
 SPARE, LAST_SPARE = 171, 200
-# mission 14: kind 5 (scripted story), entry 14, at location 27
 MISSION, PLACE = 14, 27
-OTHER = 22                      # another story entry, to put in the spare
-# where the save keeps the location records, held missions and their list
+OTHER = 22
 PLACES, ITEMS, NODES, HEAD = 0x2CC0, 0x21C8, 0x25C8, 0x28C8
 
 
@@ -37,7 +35,7 @@ def slot_image(rom, lend, blank_opening, fill=True):
     b = RomBuilder(rom)
     new = bytearray(entry(rom, 1))
     if lend:
-        for field, size in ((0x00, 2), (0x04, 4)):      # unit_count, units
+        for field, size in ((0x00, 2), (0x04, 4)):
             src = ENCOUNTERS + 30 * ENC_REC + field - B
             b.write(ENCOUNTERS + 31 * ENC_REC + field, rom[src:src + size])
         new[2:4] = (31).to_bytes(2, 'little')
@@ -67,7 +65,6 @@ def holding(sav):
         sav = wm.poke(sav, record + 1, [placed])
         sav = wm.poke(sav, record + 3, [slot])
     word = lambda v: v.to_bytes(4, 'little')
-    # record: id, status 0, no time limit (0xFF); one list node; the head
     sav = wm.poke(sav, ITEMS, MISSION.to_bytes(2, 'little') + bytes([0, 0xFF]))
     sav = wm.poke(sav, NODES, word(0x02000000 + ITEMS) + bytes(8))
     return wm.poke(sav, HEAD, word(0x02000000 + NODES))

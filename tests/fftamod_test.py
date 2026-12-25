@@ -48,7 +48,7 @@ def same(rom, mine, theirs):
         a, b = stats.rows(mine, table), stats.rows(theirs, table)
         differ = [(x['id'], k) for x, y in zip(a, b) for k in x
                   if k != 'name' and x[k] != y.get(k)]
-        if table == 'specials':     # the two builds pick their own name ids
+        if table == 'specials':
             differ = [d for d in differ if d[1] != 'name_id']
         t.check('%s: every record as quest.py writes it' % table,
                 len(a) == len(b) and not differ, differ[:4])
@@ -122,7 +122,6 @@ def main():
     quest_test.check(rom, image)
     same(rom, image, quest.build(rom, at('direct')).result())
 
-    # the built image holds the same edits, and opens again
     reopened = at('reopened')
     code, out = ffta('open', os.path.join(again, 'build', 'mod.gba'), reopened,
                      '--rom', t.ROM)
@@ -131,7 +130,7 @@ def main():
         t.check('which builds the same image', code == 0 and image == read(
             os.path.join(reopened, 'build', 'mod.gba')), out[-800:])
     touched = bytearray(image)
-    touched[0x51D1A8] ^= 1          # a byte of the item table
+    touched[0x51D1A8] ^= 1
     with open(at('touched.gba'), 'wb') as f:
         f.write(touched)
     for name, path, said in (('touched', at('touched.gba'), 'changed after'),
@@ -144,7 +143,6 @@ def main():
     t.check('as a base it is refused with what to do instead',
             code != 0 and '`open` it' in out, out[-400:])
 
-    # one saved when a workspace had every file, and a bad name
     with zipfile.ZipFile(mod) as z, zipfile.ZipFile(at('old.fftamod'),
                                                     'w') as old:
         for name in z.namelist():

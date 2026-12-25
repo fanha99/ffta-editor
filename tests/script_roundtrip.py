@@ -121,7 +121,7 @@ def main(path):
 
     print('\n8. offsets are informative only')
     one = next(iter(uniq.values()))
-    stripped = '\n'.join(line.split(': ', 1)[-1]      # labels have no offset
+    stripped = '\n'.join(line.split(': ', 1)[-1]
                          for line in sa.dumps(one, lens).splitlines())
     check('text without offsets assembles the same bytes',
           sa.loads(stripped, lens) == sa.loads(sa.dumps(one, lens), lens), True)
@@ -197,14 +197,9 @@ def main(path):
     after = cs.raw_scripts(img, end=rep['base'] + rep['size'])
     check('the slot count is unchanged', (len(before), len(after)),
           (233, 233))
-    # Slots that shared an extent get their own copy when the archive is
-    # rebuilt: 233 slots over 213 addresses becomes 233 over 233.  Nothing
-    # reads an extent's identity, only its bytes, which is why `scriptgrow0`
-    # played frame-identically after the same change.
     check('distinct addresses: sharing is not preserved',
           (len({r['addr'] for r in before}), len({r['addr'] for r in after})),
           (213, 233))
-    # padding of a resized group is taken off and put back, so compare without
     bare = lambda b: len(sa.strip_padding(b, lens))
     check('slots whose unpadded length changed (+16 for the grown one)',
           sum(1 for x, y in zip(before, after)
@@ -215,7 +210,6 @@ def main(path):
           sum(1 for a, b in zip(before, after)
               if len(b['bytes']) == len(a['bytes']) + 16))
 
-    # the middle: with labels every jump follows; with numbers it is refused
     def middle(blk):
         lines = blk.splitlines()
         h = len(lines) // 2
@@ -246,7 +240,6 @@ def main(path):
     ends = cs.extent_ends(img, rep['base'])
     was = cs.extent_ends(rom)
     empty = {(g, k) for g, k, a in cs.slots(rom, cs.ARCHIVE) if was[a] == a}
-    # an empty slot gets a copy of table bytes in a rebuild, which is not code
     check('every script of the rebuilt archive still walks cleanly',
           [(g, k) for g, k, a in cs.slots(img, rep['base'])
            if (g, k) not in empty and ends[a] is not None
@@ -265,7 +258,6 @@ def main(path):
           ['0x%08X' % a for a, _ in rep['risky']], ['0x%08X' % OPENING])
     doc = doc_labels
 
-    # 0x65 jumps too; only 0x00/0x01 used to be recognised
     branch = sa.loads('op_65 01 00 @x\nwait 1\n@x:\nend', lens)
     check('growth_risk refuses a middle insertion across a 0x65',
           sa.growth_risk(branch, branch[:5] + b'\x15\x09' + branch[5:], lens)
@@ -309,7 +301,6 @@ def main(path):
     check('of which empty slots', sum(not i for i, _ in got.values()), 6)
     check('walks that fail', sum(not ok for _, ok in got.values()), 0)
     check('instructions', sum(len(i) for i, _ in got.values()), 34395)
-    # Control: the same walk must be able to fail.
     rnd, worst = random.Random(1), []
     for _ in range(20):
         table = lens[:]

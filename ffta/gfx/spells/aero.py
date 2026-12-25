@@ -7,12 +7,12 @@ colours turning.
 from ffta.gfx.spell import Strike, _at
 
 ANIMATIONS = (17, 303)
-PARTICLES, COUNTS = 0x083974C8, 0x083974D0  # their entries, u8 how many
-COLOURS = 0x088EA31C                        # rows for BG row 6
-ROWS = (0, 2)                               # the row of each variant
-BURST = 0x088EDB7C                          # one model for both
+PARTICLES, COUNTS = 0x083974C8, 0x083974D0
+COLOURS = 0x088EA31C
+ROWS = (0, 2)
+BURST = 0x088EDB7C
 BASE = 0x3C6
-ROTATIONS = (0x08949554, 0x08949564)        # palette scripts
+ROTATIONS = (0x08949554, 0x08949564)
 BLEND = 0x0894D7BC
 SOUNDS = 0x0839750C
 

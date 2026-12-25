@@ -9,20 +9,19 @@ and the reaction.  The camera's move to the target is not drawn.
 from ffta.gfx.spell import Frame, Spell, _at, bg_affine
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCE, LOADED = 0x0839782C, 7    # colours, tiles, the two maps
+SEQUENCE, LOADED = 0x0839782C, 7
 TURNED_MAP, PICTURE_MAP = 0x5800, 0x5000
-TURNED = 0x088F4F98                 # u8 wide, high, anchor x, anchor y
-PICTURE = 0x088F53DC                # the same
-SCALES = 0x083978E0                 # s16 a frame
-# each in two colours: (Giga Flare, Explode)
-GLOWS = 0x0894941C, 0x0894C088      # a script of one colour, started again
-LAST_GLOWS = 0x08949830, 0x0894C0A4     # for the later ones
-FADES = 0x0894AFA0, 0x0894C0BC      # over the map's palette
-SCRIPTS = 0x089493BC, 0x0894C028    # over the second picture's
-ROWS = 0x088EA1F8, 0x088EA6F8       # object rows 6 and 7 of Explode
+TURNED = 0x088F4F98
+PICTURE = 0x088F53DC
+SCALES = 0x083978E0
+GLOWS = 0x0894941C, 0x0894C088
+LAST_GLOWS = 0x08949830, 0x0894C0A4
+FADES = 0x0894AFA0, 0x0894C0BC
+SCRIPTS = 0x089493BC, 0x0894C028
+ROWS = 0x088EA1F8, 0x088EA6F8
 TURN_BLEND, BLEND = 0x0894D8DC, 0x0894D69C
-SOUNDS = 0x08397A20                 # two
-PARTICLES = 0x08397880              # three particle objects
+SOUNDS = 0x08397A20
+PARTICLES = 0x08397880
 CHILD_PARTICLE, CHILD_SOUND = 0x083978C8, 0x08397A30
 REACTION = 0x08397A0C
 EXPLODE = 312
@@ -75,7 +74,7 @@ class GigaFlare(Spell):
     def frames(self):
         v = self.explode
         control, alpha = self.blend_values(TURN_BLEND)
-        turned = len(alpha)             # the first picture goes
+        turned = len(alpha)
         angles = self._angles()
         scripts = {}
 
@@ -84,7 +83,6 @@ class GigaFlare(Spell):
                 if until is None or start + t < until:
                     scripts.setdefault(start + t, []).extend(lines)
 
-        # a glow each PERIOD frames, on the next colour
         for k, at in enumerate(range(0, turned, self.PERIOD)):
             step = k + 1
             if step > 7:
@@ -101,7 +99,7 @@ class GigaFlare(Spell):
             begin=turned)
         blend2, alpha2 = self.blend_values(BLEND)
         off = max(turned - 1 + max(second), max(fade), max(particles))
-        child = off + 1                 # one target
+        child = off + 1
         for t, pieces in self.objects([self.object_entry(CHILD_PARTICLE)],
                                       begin=child).items():
             particles.setdefault(t, []).extend(pieces)
@@ -128,7 +126,7 @@ class GigaFlare(Spell):
                 k = min(t, len(scales) - 1)
                 f.affine = first, self._matrix(scales[k], angles[k])
                 f.blend = control, alpha[t]
-            elif t < off:               # its targets: BG2 and BG3
+            elif t < off:
                 f.bg_map, f.layer = picture, 3
                 f.scroll = (ax - self.x) & 511, (ay - self.y) & 511
                 f.blend = blend2 | 0x0C, alpha2[min(t - turned,

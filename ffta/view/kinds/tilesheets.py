@@ -34,7 +34,7 @@ def load(reader, name):
         if have == w * h:
             pieces.append(Piece(x * 8, y * 8, w * 8, h * 8, n * (bpp // 4),
                                 0 if bpp == 8 else bank, bpp=bpp))
-        else:                   # a sprite the block ends in
+        else:
             pieces += [Piece(places[k][0] * 8, places[k][1] * 8, 8, 8,
                              k * (bpp // 4), 0 if bpp == 8 else bank,
                              bpp=bpp) for k in range(n, n + have)]

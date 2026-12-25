@@ -14,10 +14,9 @@ import struct
 B = 0x08000000
 COLUMNS = ('id', 'value', 'what')
 
-# kinds of site: the address is of the instruction
-MOV, CMP = 4, 5                 # Thumb movs/cmp rd,#imm8: the top five bits
-SHIFT = 'shift'                 # movs rd,#a then lsls rd,rd,#n
-LIT = 'lit'                     # ldr rd,[pc,#..]: the pool word
+MOV, CMP = 4, 5
+SHIFT = 'shift'
+LIT = 'lit'
 
 
 def _row(name, what, low, high, sites, plus=0):
@@ -76,7 +75,7 @@ RULES = dict([
     _row('flag_no_bag', "story flag with which equipping leaves the bag's "
          'counts alone', 1, 255, [(0x080CB086, MOV)]),
 ])
-PEOPLE = 725                    # names a generic unit can be given
+PEOPLE = 725
 
 
 def _half(buf, address):

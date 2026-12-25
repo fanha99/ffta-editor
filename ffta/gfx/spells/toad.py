@@ -5,7 +5,7 @@ target's sprite (0x080DF860) is not drawn.
 from ffta.gfx.spell import Sparks
 from ffta.gfx.spells.numbers import Num
 
-SCRIPT = 0x08949DD8                 # the map's colours
+SCRIPT = 0x08949DD8
 
 
 class Toad(Sparks):

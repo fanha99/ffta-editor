@@ -12,8 +12,8 @@ from ffta.scene import effectparts as parts
 
 NAME = 'grimoire_book'
 
-_MODEL = 0x088F3A38             # the book: u16 flags 000C, steps at, cells
-_SPARKS = 0x085087D8            # the sparks' object resource
+_MODEL = 0x088F3A38
+_SPARKS = 0x085087D8
 _LAYER = 3
 _BLEND = 0x0894DED0
 
@@ -95,9 +95,9 @@ class Part:
         dest = found['entries'][1][4]
         base = (dest - 0x06010000) // 32
         row = found['colouring'][0][1]
-        self.sparks = {}                # frame: [OAM entries]
+        self.sparks = {}
         for i, (when,) in enumerate(found['when']):
-            if when >= flight:          # the flight is over: none starts
+            if when >= flight:
                 continue
             self._spark(self.start + 1 + when,
                         self.xs[when + 1] + n.grimoire_spark_x + found['x'][i][0],
@@ -140,7 +140,7 @@ class Part:
         screen.objects += self.sparks.get(k, [])
         if not self.start <= k < clip.n.grimoire_shapes:
             return
-        screen.blend(self.control, self.weights)     # the sparks outlive it
+        screen.blend(self.control, self.weights)
         if k >= self.gone:
             return
         t = min(k - self.start, self.flight)

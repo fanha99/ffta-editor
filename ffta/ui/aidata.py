@@ -24,12 +24,12 @@ class Sheet(data.Table):
             lambda text: int(text, 0))
 
     def check(self, column, text):
-        return text                     # Ai.check has done it
+        return text
 
 
 class Ai:
     name = 'ai'
-    shared = True               # one edit can mark several records
+    shared = True
 
     def __init__(self, workspace):
         self.sheets = {'rule': Sheet(workspace, 'ai_rules', 'rule'),

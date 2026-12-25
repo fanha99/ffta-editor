@@ -10,10 +10,10 @@ from ffta.gfx.spells.numbers import Num
 
 FIRST = 234
 LOADER, LOADED = 0x0839F9C0, 2
-COLOURS = 0x0839FA64        # u32 by shot: rows 6, 7 and 8 of the background
-OBJECTS = 0x088E9C70        # object colours, row 6 from the block's row below
-SCRIPTS = 0x0839FA78        # three u32 by shot
-PARTICLES = 0x0839FA50      # u32 by shot: one object
+COLOURS = 0x0839FA64
+OBJECTS = 0x088E9C70
+SCRIPTS = 0x0839FA78
+PARTICLES = 0x0839FA50
 PICTURE, BASE = 0x088EDC04, 0x3CB
 BLEND = 0x0894D7E4
 SOUND, SECOND = 0x0839FB20, 0x0839FB28
@@ -48,7 +48,6 @@ class Confushot(Burst):
         return max(self._played()) + 1
 
     def _particles(self):
-        # the game starts it only when the status takes (0x080DD670)
         e = self.object_entry(_at(self.rom, '<I', PARTICLES + 4 * self.v)[0])
         e['start'] += self._after()
         return [e]

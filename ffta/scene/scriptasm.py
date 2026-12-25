@@ -63,9 +63,6 @@ class AsmError(Exception):
     """The text does not describe bytes this module can produce."""
 
 
-# opcode -> (mnemonic, field types).  Field widths must add up to length - 1;
-# check_spec() enforces that against the ROM.  What each one does, and how well
-# that is known, is the table in docs/formats/scripts.md, "The 114 opcodes".
 OPERANDS = {
     0x00: ('spawn_as', ('u8', 'i16')),
     0x01: ('spawn', ('i16',)),
@@ -283,9 +280,6 @@ def items(buf, lens):
     return out
 
 
-# The opcodes whose last two operand bytes are a signed distance from the end
-# of the instruction.  0x19 jumps, 0x00/0x01 start a child script, the rest are
-# conditional.  (0x6B is a one-byte no-op.)
 RELATIVE = frozenset((0x00, 0x01, 0x19, *range(0x64, 0x6B), *range(0x6C, 0x72)))
 
 
@@ -328,7 +322,6 @@ def dumps(buf, lens, labels=True):
         else:
             words = ['op_%02X' % op] + ['%02x' % x for x in ops]
         if targets.get(off) in marked:
-            # the distance is one field of a named layout, two hex bytes else
             del words[-1 if op in OPERANDS else -2:]
             words.append('@L%04X' % targets[off])
         text = ' '.join(words)
@@ -351,7 +344,7 @@ def loads(text, lens, numeric=None):
     The offset of every jump written as a number is added to `numeric`.
     """
     out = bytearray()
-    labels, refs = {}, []       # name -> offset; (end of instruction, name)
+    labels, refs = {}, []
     for raw in text.splitlines():
         line = OFFSET.sub('', raw).strip()
         if not line or line.startswith('#'):
@@ -604,8 +597,6 @@ def apply(rom, text, relocate='auto', wipe=False, force=False,
         groups[r['group'] - 1].append(body)
     rep['base'] = b.rebuild_two_level('cutscenes', groups, width=4)
     rep['relocated'] = True
-    # the size, because nothing in a relocated archive records where it ends
-    # and any reader that walks it needs to be told - see raw_scripts()
     rep['size'] = next(e[3] for e in reversed(b.log) if e[0] == 'archive')
     if wipe:
         b.write(base, b'\xFF' * (cs.ARCHIVE_END - base))

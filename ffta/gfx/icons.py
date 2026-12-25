@@ -53,7 +53,7 @@ def load(rom, archive, nibbles, first=0):
             raise SystemExit('entry %d of %08X is %d bytes' % (i, archive,
                                                                len(data)))
         bank = nibble(rom, nibbles, i)
-        bank -= first if bank >= first else 0    # entry 37 of set 2 is 0
+        bank -= first if bank >= first else 0
         if not 0 <= bank < BANKS:
             raise SystemExit('entry %d of %08X wants bank %d' % (i, archive,
                                                                  bank))
@@ -79,7 +79,6 @@ def export(rom, outdir):
         f.write('id\tbank\tname\n')
         for i, (bank, _) in enumerate(items):
             n = i + NAME_OFFSET
-            # past 501 the strings at id+123 belong to other things
             label = name[n] if 0 < i <= 501 and n < len(name) else ''
             f.write('%d\t%d\t%s\n' % (i, bank, label))
     return items, set2

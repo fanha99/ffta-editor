@@ -52,7 +52,6 @@ The part the routines share is ffta/gfx/spell.py.
 
 import importlib
 
-# animation id -> (module, class) of the routines that are written
 _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           5: ('esuna', 'Esuna'), 8: ('autolife', 'AutoLife'),
           96: ('autolife', 'AutoLife'),
@@ -139,8 +138,6 @@ def before(rom, animation, x=120, y=96, palette=None):
     none, or for a kind that is not written."""
     from ffta.gfx.spells import assets, casting
     word = assets.read_animations(rom)[animation - 1]['param']
-    # 0x7FFF and bit 15: none; colour rows 0xB and 0xD are other kinds
-    # (0x080E2398)
     if word == 0x7FFF or word >> 12 or word >> 8 in (0xB, 0xD) \
             or word & 0xFF not in casting.KINDS:
         return None

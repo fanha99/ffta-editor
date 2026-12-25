@@ -12,13 +12,7 @@ ROM = open(sys.argv[1], 'rb').read()
 BASE = 0x08000000
 TABLE = 0x08569104
 TOFF = TABLE - BASE
-REC = 0x58          # 8*u32 + 12*u32 + 8 bytes
-# Field names for 0x04, 0x08 and the three arrays at 0x20/0x30/0x40 come from
-# the community editor's source in other/; see docs/formats/maps.md. The animation
-# reading is checked here - map 4 carries three animations whose destinations
-# are 0x06000020, 0x060001A0 and 0x060002A0, which only parses as a (data,
-# graphics, VRAM destination) triple. "clipping" is their name and is not
-# verified: what is verified is that compositing 0x08 as a BG layer is wrong.
+REC = 0x58
 FIELDS = ('tiles_offset', 'arrangement_offset', 'clipping_offset',
           'palette_offset', 'terrain_offset', 'anim0_data', 'anim0_graphics',
           'anim0_dest')
@@ -34,13 +28,11 @@ def record(i):
     return r
 
 def plausible(r):
-    # offsets are table-relative and must land inside the ROM
     return (0 < r['tiles_offset'] < len(ROM) - TOFF
             and 0 <= r['palette_offset'] < len(ROM) - TOFF
             and r['arrangement_offset'] < len(ROM) - TOFF
             and r['clipping_offset'] < len(ROM) - TOFF)
 
-# how many records? walk until they stop looking like records
 count = 0
 while count < 1024 and plausible(record(count)):
     count += 1
@@ -52,17 +44,17 @@ def resource(rel):
     o = TOFF + rel
     raw = struct.unpack_from('<I', ROM, o)[0]
     typ, size = raw & 0xFF, raw >> 8
-    if typ == 0x12:                       # wrapped LZ77; low half of size = dest offset
+    if typ == 0x12:
         data, consumed = lz77(ROM, o + 4)
         return typ, size & 0xFFFF, data, consumed
-    if typ == 0x10:                       # bare LZ77
+    if typ == 0x10:
         data, consumed = lz77(ROM, o)
         return typ, 0, data, consumed
-    if typ == 0x02:                       # wrapped, stored
+    if typ == 0x02:
         inner = struct.unpack_from('<I', ROM, o + 4)[0]
         isz = inner >> 8
         return typ, size & 0xFFFF, ROM[o+8:o+8+isz], isz
-    if typ in (0x20, 0x22):               # the func_0800543C packing - not LZ77
+    if typ in (0x20, 0x22):
         return typ, size & 0xFFFF, None, 0
     return typ, 0, ROM[o+4:o+4+size], size
 

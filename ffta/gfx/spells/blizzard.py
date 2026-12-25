@@ -5,9 +5,9 @@ from ffta.gfx.spell import BLANK, Strike, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST = 30
-PARTICLES, COUNTS = 0x0839819C, 0x083981A8  # their entries, u8 how many
-FROST = 0x0839801C                          # (map source, u32 entry) of BG3
-CHILD_PALETTE = 0x088E9C40                  # copied into BG row 6
+PARTICLES, COUNTS = 0x0839819C, 0x083981A8
+FROST = 0x0839801C
+CHILD_PALETTE = 0x088E9C40
 
 
 class Blizzard(Strike):

@@ -75,7 +75,6 @@ def boot(out, folder='quest'):
     for i in range(6):
         unit = savefile.UNIT + i * savefile.UNIT_STRIDE
         sav = wm.poke(sav, unit + 0x20, nb.ATTACK.to_bytes(2, 'little'))
-        # speed: who moves first is otherwise a matter of the dice
         sav = wm.poke(sav, unit + savefile.UNIT_FIELDS['speed'][0],
                       (999).to_bytes(2, 'little'))
 
@@ -91,12 +90,10 @@ def boot(out, folder='quest'):
                    == item and d[savefile.ITEMS + 4 * i + 2]
                    for i in range(361))
 
-    # the new-battle run, with a longer scene and a unit picked
     base = nb.keys()
     keys = [k for k in base if k[0] < 14300]
     keys += [(f, A) for f in range(14300, 15801, 300)]
     keys += [(16450, wm.LEFT)] + [(f, A) for f in (16200, 16700, 17200, 17700)]
-    # without the press at 18000: the first turn's menu is open by then
     keys += [(f + 1400, k) for f, k in base
              if 16900 <= f < nb.FIGHT and f != 18000]
     keys += [(f + 2400, k) for f, k in base if f >= nb.FIGHT]
@@ -110,10 +107,10 @@ def boot(out, folder='quest'):
             money(first) == 5000 - nb.FEE)
 
     keys = list(wm.LOAD) + [(6900, wm.B_), (7400, wm.DOWN), (7600, A)]
-    keys += [(f, A) for f in range(8400, 14801, 800)]       # accept, send
+    keys += [(f, A) for f in range(8400, 14801, 800)]
     keys += [(15600, wm.DOWN), (15800, wm.DOWN), (16000, A), (16900, wm.B_)]
     keys += [(f, wm.DOWN) for f in range(17500, 17660, 20)] + [(17900, A)]
-    keys += [(f, A) for f in range(18800, 22000, 300)]      # a day passes
+    keys += [(f, A) for f in range(18800, 22000, 300)]
     second = game.peek('second', path, wm.poke(sav, 0, first), keys, 22400)
     if not t.check('the second half ends where the game can save', second):
         return

@@ -24,12 +24,11 @@ from ffta.core.build import B, RomBuilder
 from ffta.gamedata.stats import UI_NAMES
 
 EVALUATOR = (0x080C32C0, 0x080C47A8)
-TABLE, RULES = 0x080C3624, 92           # entry of routine r is at r - 1
-ACCEPT, NEXT = 0x080C37B4, 0x080C477A   # want the move; try the next effect
+TABLE, RULES = 0x080C3624, 92
+ACCEPT, NEXT = 0x080C37B4, 0x080C477A
 STOP = (NEXT, 0x080C478C, 0x080C478E)
-MODULO = 0x08142950                     # the game's signed remainder
-CMP_SELF = 0x45C2                       # cmp sl, r8: is the target the actor
-# the one-bit status readers, and what bit n of unit +0xE8 + i means
+MODULO = 0x08142950
+CMP_SELF = 0x45C2
 READERS = (0x080CD8B4, 0x080CDCA4)
 STATUS = (
     (None, 'Quicken', 'Auto-Life', 'Regen', 'Astra', 'Reflect', 'Petrify',
@@ -43,7 +42,6 @@ STATUS = (
     ('Addle', 'Expert Guard', 'Speed down', 'Attack up', 'Attack down',
      'Magic up', 'Magic down', 'Defense up'),
     ('Defense down', 'Resistance up', 'Resistance down', 'Controlled'))
-# the shared ends of a rule: which way the test just made has to come out
 WANTS = {0x080C43DA: 'with', 0x080C4754: 'without'}
 
 
@@ -101,7 +99,7 @@ def walk(rom, entry, calls=None):
             if h == CMP_SELF and _half(rom, at + 2) & 0xFE00 == 0xD000:
                 branch = _half(rom, at + 2)
                 taken = at + 6 + 2 * _signed(branch & 0xFF, 8)
-                if branch & 0x100:          # bne: taken when not the actor
+                if branch & 0x100:
                     todo.append((taken, 'other'))
                     at, who = at + 4, 'self'
                 else:
@@ -117,10 +115,9 @@ def walk(rom, entry, calls=None):
                 target = at + 4 + _signed((h & 0x7FF) << 12
                                           | (low & 0x7FF) << 1, 23)
                 if EVALUATOR[0] <= target < EVALUATOR[1]:
-                    at = target             # a far jump inside the function
+                    at = target
                     continue
                 if target == MODULO:
-                    # bl; lsls; asrs; cmp r0, #n; bgt or ble
                     cmp_at = at + 8
                     if _half(rom, cmp_at) & 0xFF00 != 0x2800 \
                             or _half(rom, at - 2) != 0x2165 \
@@ -161,7 +158,7 @@ def _wants(rom, at):
     while _half(rom, at) & 0xF800 == 0xE000:
         at += 4 + 2 * _signed(_half(rom, at) & 0x7FF, 11)
     if at not in WANTS and _half(rom, at) & 0xF800 == 0xF000:
-        at = _call_target(rom, at)          # a far jump
+        at = _call_target(rom, at)
     return WANTS.get(at, '')
 
 

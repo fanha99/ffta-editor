@@ -19,10 +19,10 @@ from ffta.strings.text import decode, pointer_table
 
 B = 0x08000000
 MISSION, STRIDE, COUNT = 0x0855AE4C, 0x46, 512
-NAMES = 0x0855A64C                  # one pointer per mission
+NAMES = 0x0855A64C
 UNIT_STRINGS = 0x08526680
-ENTRY, ENTRY_SIZE = 0x08563A70, 12  # +1 op_53 identifier, +2 encounter id
-JOB_KEYS = 0x085231F4               # 43 x {job, key}
+ENTRY, ENTRY_SIZE = 0x08563A70, 12
+JOB_KEYS = 0x085231F4
 ITEM_COUNT = 376
 CLAN_SKILLS = ['combat', 'magic', 'smithing', 'craft', 'appraise', 'gather',
                'negotiate', 'track']
@@ -196,8 +196,6 @@ def checks(rom):
 
     check('clan experience is a multiple of 5', exp(0), exp(4))
 
-    # Two fields read independently have to agree: the skill that helps a
-    # dispatch is the skill the mission trains most.
     def trains(rotate):
         hit = total = 0
         for r in recs:

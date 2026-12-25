@@ -9,7 +9,7 @@ from ffta.core.lz77 import lz77
 
 BASE, TABLE, REC, COUNT = 0x08000000, 0x08569104, 0x58, 162
 TOFF = TABLE - BASE
-GRID = 512          # 16 * 16 * 2
+GRID = 512
 
 
 def scatter(stream):
@@ -48,7 +48,6 @@ def grid_of(rom, index, depth=0, toff=None):
             return base
         scratch, _ = lz77(rom, o + 4)
         patch = scatter(scratch)
-        # the scatter writes over the inherited grid
         return bytes(b if p == 0 else p for b, p in zip(base, patch)) if ident != 0xFFFFFF else patch
     return rom[o+4:o+4+GRID]
 

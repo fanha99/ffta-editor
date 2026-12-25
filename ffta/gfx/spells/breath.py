@@ -8,14 +8,13 @@ from ffta.gfx.spell import Burst, _at
 from ffta.gfx.spells.numbers import Num, Own
 
 FIRST = 124
-LOADERS = 0x083A1038                # u32 by element * 2 + facing side
+LOADERS = 0x083A1038
 SPRITES = 0x083A1058
-BASES = 0x083A1070                  # u16
-COLOURS = 0x083A1094                # u32: the second script, 16 frames on
+BASES = 0x083A1070
+COLOURS = 0x083A1094
 ALWAYS = 0x0894A26C
 BLEND = 0x0894D69C
-SOUNDS = 0x083A10C4                 # by element
-# facing 1 or 2 (0x080DBC88)
+SOUNDS = 0x083A10C4
 SIDE = Own('caster.side', 1, '124..126: facing of the caster, 1 or 2',
            least=1, most=2)
 

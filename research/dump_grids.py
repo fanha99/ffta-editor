@@ -33,8 +33,8 @@ def resolve(rel, depth=0):
         if t == 0x11:
             data, _ = lz77(ROM, o + 4)
             return t, data, rel
-        return t, None, rel          # fill
-    return t, None, rel              # raw / unknown
+        return t, None, rel
+    return t, None, rel
 
 for field, off in FIELD.items():
     types = Counter()

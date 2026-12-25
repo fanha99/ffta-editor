@@ -10,18 +10,17 @@ target being hidden is not drawn.
 from ffta.gfx.spell import Burst, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCES = 0x083963C0      # u32 by monster: palette and tiles
-PICTURES = 0x0839641C       # u32 by monster: a BG model
-BASES = 0x08396452          # u16 by monster
+SEQUENCES = 0x083963C0
+PICTURES = 0x0839641C
+BASES = 0x08396452
 BLEND = 0x0894DE6C
 SCRIPT = 0x0894CF34
-SOUND = 0x0839646C          # u32: one event
+SOUND = 0x0839646C
 
 
 class Morph(Burst):
     IDS = range(199, 208)
     SCRIPTS, BLEND, HOLD = (SCRIPT,), BLEND, True
-    # pixels above the target at first, frames of the fall
     RISE = Num(0x080E387E, 0x080E3890, what='rise, pixels')
     FALL = Num(0x080E3882, 0x080E3892, what='fall, frames')
 
@@ -35,7 +34,6 @@ class Morph(Burst):
         self.BURST = _at(rom, '<I', PICTURES + 4 * self.v)[0]
         self.BASE = _at(rom, '<H', BASES + 2 * self.v)[0]
         Spell.__init__(self, rom, x, y, palette)
-        # the picture stays until the fall and the blend are over
         self.HOLD_TO = len(self.blend_values(BLEND)[1])
         self.before = list(palette or [0] * 256)
 

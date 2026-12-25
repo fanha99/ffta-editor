@@ -28,16 +28,11 @@ from ffta.core.ppm2png import convert
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'build', 'test', 'battles_boot')
 
-# name -> (table, record, column, new value)
 EDITS = {
     'original': None,
-    # control: a value written back unchanged
     'null': ('entries.tsv', 1, 'encounter', '30'),
-    # the opening's 12-byte entry names encounter 31 instead of 30
     'entry1enc': ('entries.tsv', 1, 'encounter', '31'),
-    # the opening battle's objective: 5 (as "defeat all") -> survive
     'obj30': ('encounters.tsv', 30, 'objective', '2'),
-    # where the judge stands in the opening battle
     'judge30': ('encounters.tsv', 30, 'judge_spot', '8,7'),
 }
 
@@ -49,7 +44,7 @@ def lend_units(rom):
     `entry1enc` with those units present.
     """
     b = RomBuilder(rom)
-    for field, size in ((0x00, 2), (0x04, 4)):          # unit_count, units
+    for field, size in ((0x00, 2), (0x04, 4)):
         src = ENCOUNTERS + 30 * ENC_REC + field - B
         b.write(ENCOUNTERS + 31 * ENC_REC + field, rom[src:src + size])
     b.set_u16(DEFS + 1 * DEF_REC + 2, 31)
@@ -85,9 +80,9 @@ def keys_file(frames):
     path = os.path.join(OUT, 'taps_%d.keys' % frames)
     with open(path, 'w', newline='\n') as f:
         f.write('gba-input v1\n')
-        taps = [(at, 8 if n % 5 == 4 else 1)        # Start or A
+        taps = [(at, 8 if n % 5 == 4 else 1)
                 for n, at in enumerate(range(100, 5700, 40))]
-        taps += [(6000, 8), (6100, 0x20), (6200, 1)]     # Start, Left, A
+        taps += [(6000, 8), (6100, 0x20), (6200, 1)]
         taps += [(at, 1) for at in range(6400, 16000, 60)]
         for at, key in taps:
             if at < frames:
@@ -111,7 +106,7 @@ def main():
     marks = sorted(frames)
     script = keys_file(marks[-1])
 
-    def shot(name):                             # one run, a shot per mark
+    def shot(name):
         base = os.path.join(OUT, name)
         out = base + '.ppm'
         shots = {n: '%s_%d.ppm' % (base, n) for n in marks}

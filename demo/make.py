@@ -36,15 +36,13 @@ from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 SPECIAL, SPECIAL_REC = 0x085273D8, 14
 NAME_TABLE, NAMES = 0x085516D0, 107
-JOB = 2                                     # an ordinary human job
-DONOR = 38                                  # whose animations are copied
+JOB = 2
+DONOR = 38
 MAP_ID = 163
 
-# name, special unit, sprite set, portrait, design, face
 CAST = (('Bip', 86, 112, 86, art.BIP, art.bip_face),
         ('Na', 87, 117, 102, art.NA, art.na_face))
 
-# speaker, text ("@n" breaks the line)
 TALK = (
     (86, 'Na oi! Cuoi cung@nminh cung den noi.'),
     (87, 'Khu vuon nay dep qua!@nAi trong hoa vay?'),
@@ -64,11 +62,10 @@ def character_palette(rom, portrait_index):
     best = None
     for n in range(arc.count):
         colours = arc.colors(n)
-        # art.FACE was chosen against the 5 bits alone, not the shown colour
         colours = colours and [tuple(v & 0xF8 for v in c) for c in colours]
         if colours is None:
             continue
-        colours = colours[1:]               # entry 0 is not drawn
+        colours = colours[1:]
         cost = sum(min(sum((a - b) ** 2 for a, b in zip(want, have))
                        for have in colours)
                    for want in art.FACE.values())
@@ -108,13 +105,11 @@ def build(rom, folder):
     os.makedirs(folder, exist_ok=True)
     b = RomBuilder(rom)
 
-    # ---- the map
     path = picture(folder, 'map', art.garden(),
                    [(0, 0, 0)] + art.GARDEN[1:])
     data = picmap.map_data(picmap.read_png(path), art.AREA)
     assert mapdata.add_maps(b, [data]) == [MAP_ID]
 
-    # ---- the characters
     unit_pal = sp.palette(rom, sp.bases(rom)['palettes'], 0)
     frames = OffsetArchive(rom, P.PORTRAITS)
     faces, speakers = {}, {}
@@ -138,7 +133,6 @@ def build(rom, folder):
                 tiles[off] = 0x60 + shown[y][x]
         faces[face] = bytes(tiles)
 
-        # the special unit: a name pointer nobody's record uses, then fields
         rec = SPECIAL + unit * SPECIAL_REC
         taken = {rom[SPECIAL - B + i * SPECIAL_REC] for i in range(2, 0x5F)}
         spare = [i for i in range(NAMES - 1, 2, -1) if i not in taken][n]
@@ -146,17 +140,16 @@ def build(rom, folder):
         b.write(rec, bytes([spare, JOB, JOB, 0]))
         b.set_u16(rec + 4, sprite_set)
         b.set_u16(rec + 6, sprite_set)
-        b.set_u16(rec + 8, 0)                       # unit palette 0
+        b.set_u16(rec + 8, 0)
         b.write(rec + 10, bytes([0, face, palette_index, palette_index]))
     b.rebuild_portraits(faces)
 
-    # ---- the talk: lines of the opening's own bank, then its script
     lengths = scriptasm.lengths(rom)
     doc = scriptasm.dump_archive(rom)
     head, rest = doc.split('[script 1:0 ', 1)
     header, rest = rest.split('\n', 1)
     body, tail = rest.split('[script 1:1 ', 1)
-    bank = rom[0x08A19970 - B + 4 + 2]             # event 1's dialogue bank
+    bank = rom[0x08A19970 - B + 4 + 2]
     lines = [e for e in dialogue.editable(rom)
              if e['archive'] == 'story' and e['bank'] == bank
              and e['index'] < 0xF0]

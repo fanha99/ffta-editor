@@ -20,11 +20,9 @@ from ffta.gfx.spells.casting import Casting
 from ffta.gfx.spells.stop import Stop
 from ffta.scene import numbers
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
+CUES = 0x083A8194
 CLIPS = (47,)
-ANIMATION = 15              # the game's action 0x3C, 4 each
-# effect 409 loads the second of Stop's sequences, that of animation 313: three
-# rings for the one
+ANIMATION = 15
 STOP_OF = 313
 
 
@@ -38,8 +36,6 @@ class Cast:
         n = n or numbers.from_rom(rom)
         cast = Casting(rom, x=caster[0], y=caster[1], palette=palette,
                        caster=(0, 0), ready=ready)
-        # the rings stay at the screen's middle (0x080E9920); the child is at
-        # its target
         stop = Stop(rom, STOP_OF, palette=palette)
         self.frames = {n.cast_lead + t: (cast, f)
                        for t, f in enumerate(cast.frames())}
@@ -58,8 +54,6 @@ class Cast:
                 frames.append(after)
             for t, found in objects.items():
                 frames[t].objects = frames[t].objects + found
-        # BG2 is not switched off before the last child has begun: the rings
-        # stay, faint, where the spell player ends with one target
         last = max(t for t, f in enumerate(frames) if f.bg_map)
         for t in range(last + 1, stop.CALL + n.cast_next * (len(targets) - 1) + 2):
             while len(frames) <= t:
@@ -84,7 +78,7 @@ def sounds(rom, ready, targets, n=None):
     n = n or numbers.from_rom(rom)
     cast = Casting(rom, caster=(0, 0), ready=ready)
     stop = Stop(rom, STOP_OF)
-    own = stop.sounds()         # Stop's, then its child's after CALL frames
+    own = stop.sounds()
     out = [(n.cast_lead + t, s) for t, s in cast.sounds()]
     out += [(n.cast_stop + t, s) for t, s in own if t < stop.CALL]
     out += [(n.cast_stop + n.cast_next * i + t, s)

@@ -65,18 +65,16 @@ def _read(rom, b, folder):
     width, height = meta['cell']
     columns = sheets.across(meta)
 
-    # the frames of the ROM, which the sheet has to be of
     number = meta['set']
     other = ValueError('%s: sprite.json does not fit set %s of this ROM; '
                        'export it again' % (folder, number))
     if not 0 <= number < len(sp.sprite_sets(rom, b)):
         raise other
     listed = {r['action'] for r in meta['rows']}
-    # a sheet exported before the layers lacks their rows
     every = sheets.actions(rom, b, number)
     found = [f for f in every if f[0] < sp.LAYER or f[0] in listed]
     if own is not None and len(found) != len(every):
-        raise other                     # every tile is to be renumbered
+        raise other
     if [a for a, _ in found] != [r['action'] for r in meta['rows']]:
         raise other
     records = {}
@@ -144,8 +142,8 @@ def plan(rom, folders, own=None):
                              'exported palette'
                              % (number, ownpal.SHARED_TILES[number]))
         palettes[number] = colours
-    drawn = {}                      # (record, box) -> places()
-    changed = []                    # (who, Places, was, now), for cut.changes
+    drawn = {}
+    changed = []
     for folder, meta, cells in read:
         (ax, ay), (width, height) = meta['anchor'], meta['cell']
         box = -ax, -ay, width, height

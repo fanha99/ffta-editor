@@ -69,8 +69,6 @@ def main():
     lens = sa.lengths(rom)
     raw = cs.raw_scripts(rom)
     body = next(r['bytes'] for r in raw if r['addr'] == OPENING)
-    # where the second child script starts: three child starts and the jump
-    # over them all pass this point
     jumps = sa.jump_targets(body, lens)
     at = sorted(jumps.items())[1][1]
     images = {'original': rom}

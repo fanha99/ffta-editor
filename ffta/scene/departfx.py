@@ -13,16 +13,13 @@ from ffta.scene import effectparts as parts
 
 NAME = 'depart'
 CLIPS = (31,)
-RAYS_BLEND = 0x0894D6A8             # a blend record spells/ holds
-_MODEL = 0x088F1B54                 # the rays' background model
-# object resources
+RAYS_BLEND = 0x0894D6A8
+_MODEL = 0x088F1B54
 _FIRST, _SECOND, _RING = 0x08507F3C, 0x08503B78, 0x084F33FC
 _SPARKS, _CUT = 0x0850341C, 0x085012BC
 _CUT_SPARKS = 0x08501564
-# the dissolve's window and sparks: the loader's entries of their tiles, and
-# the colouring record of their row
 _PLACES, _ROW = (5, 6), 2
-_LIGHT = 0x5800                     # VRAM offset of the light's map
+_LIGHT = 0x5800
 
 PARTS = (
     parts.cue(31),
@@ -80,7 +77,6 @@ class Light(parts.Played):
 
     def rays_map(self, cell):
         """The 32x32 map of a cell of the rays' model."""
-        # its tiles are the loader's first, its row the script's colours
         base = (self.found['entries'][0][4] - 0x06008000) // 32
         row = self.found['rays_script'][0][1] // 16
         lines = [v for c, _, v in self.found['rays'] if c == cell]
@@ -150,7 +146,7 @@ class Light(parts.Played):
             return None
         since = k - t['go']
         up = min(since * n.depart_up // n.depart_rise, n.depart_up)
-        steps = 15              # of the palette's way, as the game moves it
+        steps = 15
         step = min(since * steps // n.depart_whiten, steps)
         light = n.depart_white * step / (16 * steps)
         i = since * 5 // n.depart_rise
@@ -167,7 +163,6 @@ class Light(parts.Played):
         light_control, light = self.weights(found['light'])
         flash = self.shared['rays']['flash']
         changes = {}
-        # the scripts run a frame before the map they colour shows
         for script, start in ((found['rays_script'], t['rays'] - 1),
                               (flash, t['rays'] - 1),
                               (flash, t['second'] - 1)):
@@ -244,7 +239,7 @@ class Show:
         return (level, 6, *self.n.depart_tint) if level > 0 else None
 
     def act(self, stage, units, k):
-        if k == self.times['go']:       # the clip draws it from here
+        if k == self.times['go']:
             units[0].hidden = True
 
 

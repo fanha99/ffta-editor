@@ -75,7 +75,6 @@ def refused(table, ident, **values):
 def static():
     t.check('unedited dumps apply byte-identically', applied(folder()) == rom)
 
-    # row 3 starts the pool of 11: weights 4, 4, ... adding up to 50
     d = folder()
     change(d, 'recruits', 3, weight=24)
     change(d, 'clan_levels', 1, discount=30)
@@ -112,7 +111,7 @@ def record_edits():
     assets = t.exported(rom, 'clan', 'sheets')
     data = bytearray(savefile.SLOT_SIZE[0])
     at = savefile.UNIT
-    data[at + 4], data[at + 6], data[at + 7] = 1, 1, 2     # a human soldier
+    data[at + 4], data[at + 6], data[at + 7] = 1, 1, 2
     data[savefile.ITEMS:savefile.ITEMS + 4] = bytes([1, 0, 1, 0])
 
     def edit(unit=(), ability=()):
@@ -173,7 +172,6 @@ def code_tables():
             refused('named_recruits', 138, name_id=200))
 
 
-# A alone once New Game is past (mgba.demo_keys until then), to take the offer
 def recruit_ram(path, out):
     core = mgba.Core(mgba.CORE, path)
     for frame in range(1, 6001):
@@ -216,8 +214,6 @@ def boot_story_recruit():
             joined == [(6, 4, 33)], joined)
 
 
-# (name, the mission's nine exp_*, the save's nine (level, points), the clan
-# level rows edited, story flag 515 set)
 EXPERIENCE = [
     ('no level', [20, 0, 30, 99, 100, 50, 200, 5, 9],
      [(1, 10), (1, 0), (1, 50), (1, 0), (1, 99), (99, 40), (99, 0), (98, 10),
@@ -284,8 +280,6 @@ def boot_experience():
                     (won, got, want))
 
 
-# the Party menu: the sixth unit's equipment, its first item taken off (L),
-# then item 163 put there from the weapons; the frame the result is read at
 EQUIP_KEYS = ([(7000, wm.START), (7100, wm.A), (7400, wm.A), (7600, wm.A),
                (7800, wm.L), (8000, wm.A), (8200, wm.LEFT), (8400, wm.LEFT)]
               + [(f, wm.DOWN) for f in range(8600, 8900, 50)]
@@ -326,8 +320,7 @@ def boot_equip():
             ram is not None and unit_and_bag(ram) == unit_and_bag(want))
 
 
-DISPATCH = 123                      # a dispatch counted down in days
-# clan and skill points it is given, and the AP (/10): enough to master
+DISPATCH = 123
 DISPATCH_GAINS, DISPATCH_AP = (20, 100, 50, 0, 0, 0, 0, 40, 0), 99
 
 
@@ -341,7 +334,6 @@ def boot_dispatch():
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
     unit = savefile.UNIT + savefile.UNIT_STRIDE
-    # held: a day left, grade 1; its list node and the head; Montblanc away
     record = ((DISPATCH | 1 << 10).to_bytes(3, 'little')
               + bytes([0xFF, 0, 0, 1, 0]))
     before = [1, 90, 1, 0, 99, 40] + [1, 0] * 6
@@ -385,7 +377,6 @@ def boot():
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('clan', 'boot', 'x')))
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
-    # into Cyril, its second menu entry, then "buy"
     keys = list(wm.LOAD) + [(7300, wm.A), (7700, wm.DOWN), (7800, wm.A),
                             (8400, wm.A)]
     seen = {}

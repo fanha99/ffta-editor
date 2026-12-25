@@ -9,15 +9,13 @@ from ffta.gfx.spells.esuna import Esuna
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCES = 0x083986C0
-SECOND = 0x083986CC, 2                  # the child's objects
-# the script that greys the clock: its colours, a wait, the fade
+SECOND = 0x083986CC, 2
 GREY = 0x08949224
-TURNS = 0x08949268, 0x0894923C          # each half of them turns
+TURNS = 0x08949268, 0x0894923C
 
 
 class Stop(Esuna):
     MODEL = 0x088F4F6C
-    # the map's; the clock's are below
     SCRIPTS = ((0x0894AC90, Num(0x080E9A72, what='map script delay')),)
     CALL = Num(0x080E9A84, what='frames to the second objects')
     BLEND, SOUND = 0x0894D754, 0x08398710

@@ -14,8 +14,6 @@ for verb in ('check', 'roundtrip'):
     t.check('battles %s exits cleanly' % verb, code == 0, 'exit %d' % code)
 
 if '--boot' in sys.argv:
-    # Frame 7000 of a new game is in the opening scene.  Encounter 30 there is
-    # the only boot-visible field known; see docs/formats/battles.md, "Battle records".
     sav = t.work('battles', 'blank.sav')
     with open(sav, 'wb') as f:
         f.write(b'\xff' * 0x10000)

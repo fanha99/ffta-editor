@@ -7,8 +7,8 @@ from ffta.field import mapdata, picmap, terrain, tmx
 
 NEW = 'new'
 CELLS = ['cell %d %d' % (x, y) for y in range(16) for x in range(16)]
-FLAGS = (1, 2, 4, 8)        # no standing, water, mode 4 only, out of play
-SKY = 'sky'                 # the column "day night" of map.json
+FLAGS = (1, 2, 4, 8)
+SKY = 'sky'
 
 
 def new_maps(workspace):
@@ -88,7 +88,6 @@ class Maps:
         self.read = {}
         self.listed = self._listing()
 
-    # ---- which maps there are -----------------------------------------------
     def _listing(self):
         return tuple(new_maps(self.workspace))
 
@@ -102,10 +101,9 @@ class Maps:
     def folder(self, i):
         return folder_of(self.workspace, i)
 
-    # ---- the terrain --------------------------------------------------------
     def cells(self, i):
         path = os.path.join(self.folder(i), 'terrain.tsv')
-        if not self.is_new(i) and not os.path.isfile(path):     # deleted
+        if not self.is_new(i) and not os.path.isfile(path):
             return self.original[i]
         s = os.stat(path)
         key = s.st_mtime_ns, s.st_size
@@ -153,7 +151,6 @@ class Maps:
             rest.pop('sky', None)
             if text == self.original[i][SKY] \
                     and rest == {k: v for k, v in meta.items() if k != 'sky'}:
-                # back to the game's: the very file that was extracted
                 shutil.copyfile(was, os.path.join(folder, 'map.json'))
                 return
         mapdata.write_meta(folder, meta)
@@ -170,7 +167,6 @@ class Maps:
             f.write(''.join(r + '\n' for r in rows))
         self.read.pop(path, None)
 
-    # ---- what was edited ----------------------------------------------------
     def changed(self, i, column):
         was = self.original.get(i)
         return bool(was) and self.get(i, column) != was.get(column)
@@ -193,7 +189,6 @@ class Maps:
             del self.read[p]
         return bool(moved) or before != self.listed
 
-    # ---- new maps -----------------------------------------------------------
     def _new_folder(self):
         """One that sorts after every added map, so that ids stay."""
         numbers = [int(n[len(NEW):]) for n in self._listing()
@@ -251,7 +246,6 @@ class Maps:
         os.makedirs(os.path.dirname(out), exist_ok=True)
         return out
 
-    # ---- Tiled --------------------------------------------------------------
     def _complete(self, i):
         """The .tmx names the map's folder, so that one has to have it all."""
         if not self.is_new(i):
@@ -267,7 +261,7 @@ class Maps:
         self._complete(i)
         path = self.tiled_path(i)
         out, old = os.path.dirname(path), None
-        if os.path.exists(out):         # it may hold work done in Tiled
+        if os.path.exists(out):
             old = self._aside('tiled-' + os.path.basename(out))
             shutil.move(out, old)
         tmx.export(self.folder(i), out)
@@ -283,7 +277,7 @@ class Maps:
         try:
             added, recoloured = tmx.import_(path, folder)
         except Exception:
-            shutil.rmtree(kept)         # nothing was written
+            shutil.rmtree(kept)
             raise
         self.read.clear()
         return added, recoloured, kept

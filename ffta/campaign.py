@@ -88,7 +88,6 @@ def _dialogue(b, path):
     if not b.has_scenes:
         _, rep = dialogue.apply(b.src, path, builder=b)
     else:
-        # new scenes move the story archive, so its edits travel with them
         rep = dialogue.plan(b.src, path)
         b.story_edits = dialogue.plan(b.src, path, 'always')['arc']
         for e, payload in rep['inplace']:
@@ -213,13 +212,10 @@ def _stats(b, folder):
     battlenumbers.apply(b, folder)
 
 
-# In build order: edits in place first, then what moves a table, so that a
-# moved table carries the earlier edits with it.  (key, step, kind of value)
 STEPS = (
-    ('sprites', _sprites, 'rooted'),      # first: stats may name a new set
+    ('sprites', _sprites, 'rooted'),
     ('sprite_edits', _sprite_edits, 'files'),
     ('sheets', sheetimport.apply, 'paths'),
-    # before music, which may read a voice group
     ('audio', playfiles.apply, 'path'),
     ('music', _music, 'files'),
     ('learn', learn.apply, 'path'),
@@ -242,12 +238,8 @@ STEPS = (
     ('maps', _maps, 'paths'),
     ('encounter_maps', _encounter_maps, 'value'),
     ('new_battles', _new_battles, 'spec'),
-    # after stats and every step that hands over a picture
     ('own_colours', ownpal.write, 'always'),
-    # after every step that writes a reward or a unit's equipment
     ('item_ids', lambda b, _: newitems.finish(b), 'always'),
-    # last: a changed name leaves its table out of address order, which the
-    # steps that read tables from the image would take for its end
     ('names', names.apply, 'path'),
 )
 
@@ -263,7 +255,6 @@ def _changed(a, b, free):
     return out
 
 
-# pointers that newscene.py and endings.py move again after reading what they point at
 _SHARED = {RELOCATABLE[k][1] - B + i
            for k in ('cutscenes', 'events') for i in range(4)}
 

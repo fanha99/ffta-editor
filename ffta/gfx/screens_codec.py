@@ -8,8 +8,6 @@ from ffta.core.lz77 import lz77
 
 BASE = 0x08000000
 CODE_END = 0x150000
-# Relocated resources go here.  build.py fills the free space from its start
-# (0x08A3991C) and savefile.py hooks 0x08FFF800; this stays clear of both.
 ARENA, ARENA_END = 0x08E00000, 0x08F00000
 
 
@@ -129,7 +127,6 @@ class Resource:
             return False
         name = '%s 0x%08X' % (self.codec, self.addr)
         if self.codec == 'raw':
-            # only the changed bytes: a few raw blocks overlap their neighbours
             for i, (a, b) in enumerate(zip(self.original, data)):
                 if a != b:
                     w.put(self.addr + i, data[i:i + 1])

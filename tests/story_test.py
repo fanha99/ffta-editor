@@ -21,7 +21,6 @@ def u32(a):
     return struct.unpack_from('<I', rom, a - B)[0]
 
 
-# ---- the script opcode `recruit` picks one mission per character
 MISSIONS, MISSION = 0x0855AE4C, 0x46
 pools = {m: rom[MISSIONS - B + m * MISSION + 0x35]
          for m in (0x179, 0x17B, 0x17C, 0x17E, 0x190)}
@@ -36,7 +35,6 @@ who = sorted({int(line.split()[2]) for line in text.splitlines()
 t.check('scripts call recruit for the five characters only',
         who == [4, 9, 10, 12, 94], who)
 
-# ---- clan level: skill levels gained and shop discount, 10 bytes a level
 LEVELS = 0x08527E62 - B
 rows = [rom[LEVELS + n * 10:LEVELS + n * 10 + 10] for n in range(100)]
 discount = [r[8] for r in rows]
@@ -44,7 +42,6 @@ t.check('the shop discount only grows with clan level, 0..50 percent',
         discount == sorted(discount) and discount[0] == 0
         and discount[-1] == 50 and all(r[9] == 0 for r in rows))
 
-# ---- clan skill unlocks, 12 bytes: index, item, count, 8 required levels
 UNLOCKS = 0x08528256 - B
 rows = [rom[UNLOCKS + n * 12:UNLOCKS + n * 12 + 12] for n in range(64)]
 t.check('64 unlock rows, numbered 0..63',
@@ -52,7 +49,6 @@ t.check('64 unlock rows, numbered 0..63',
 t.check('every required skill level is at most 99',
         all(v <= 99 for r in rows for v in r[4:]))
 
-# ---- bank 61: 24 lines per battle entry
 STORY, ENTRIES = 0x089C1484, 0x08563A70 - B
 sub = STORY + u32(STORY + 4 * 61)
 have = set()
@@ -83,7 +79,7 @@ if '--boot' in sys.argv:
                               + '[script 1:1 ' + tail)
         return out[0] if isinstance(out, tuple) else out
 
-    keys = t.work('story', 'stop.keys')     # taps to get in, then nothing
+    keys = t.work('story', 'stop.keys')
     with open(keys, 'w', newline='\n') as f:
         f.write('gba-input v1\n')
         for n, at in enumerate(range(100, 1550, 40)):

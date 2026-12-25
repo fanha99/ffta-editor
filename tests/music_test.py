@@ -21,8 +21,8 @@ from ffta.sound import tracks as T
 import worldmap_data_boot as wm
 from ffta.core.build import ARENA, ARENA_END, B, RomBuilder
 
-SLOT = 24                               # the opening's music
-PLAYER = 0x0200F2A0                     # MusicPlayerInfo of player 0
+SLOT = 24
+PLAYER = 0x0200F2A0
 
 
 def varlen(n):
@@ -193,8 +193,7 @@ def exports(rom):
                     key = rest[0] if rest else key
                     want.append((clock, key + shift & 0x7F))
                 elif name == 'note_off' and args:
-                    key = args[0]       # it sets the running key too
-        # two equal notes started together are one in MIDI
+                    key = args[0]
         if sorted(set(heard)) != sorted(set(want)):
             bad.append(slot)
     t.check('every music song exports with its notes', not bad,
@@ -272,7 +271,6 @@ def boot(rom, mid, sampled):
             and stock[0] == song_of(rom, SLOT)['addr'],
             '%08X' % early[0])
     heard, pointer = sampled
-    # the mixer's state: its address is the word at 0x03007FF0
     iwram = peek_ram(game, 'iwram', heard, sav, keys, 2800, 0x03000000)
     info = struct.unpack_from('<I', iwram, 0x7FF0)[0]
     ram = iwram if info >> 24 == 3 else peek_ram(

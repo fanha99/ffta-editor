@@ -21,11 +21,9 @@ from ffta.pic.colour import between, blend, scaled
 from ffta.scene import boxtext, cards
 from ffta.ui import qpic, stageclip
 
-# ---- the banner's data --------------------------------------------------------
-FIRST = 0xE0                    # the tile number the banner's tiles start at
-ICON = {0: 6, 1: 15}            # with no mission taken, as in a preview
+FIRST = 0xE0
+ICON = {0: 6, 1: 15}
 
-# the window's tilemap, rows 6..13 from column 5: tile - 0xE0, 'h' and 'v' flips
 _TITLE = {0: (('25 26 27 28 29 2a 2b 2c 2d 2e 2f 30 31 32'.split(), 8),
               ('33 34 35 36 37 38 39 3a 3b 3c 3d 3e 3f 40'.split(), 8)),
           1: (('08 09 0a 0b 0c 0d 0e 0f 10 11 12 13 14 15 16'.split(), 7),
@@ -210,7 +208,7 @@ def banner(screen, stage):
         return screen
     n = stage.n
     k = stage.frame - frame - n.banner_late[kind]
-    if k > 100:             # held until its count ends, then on its way out
+    if k > 100:
         k = max(100, k - stage.banner_out + n.banner_leave)
     if not n.banner[0][0] < k < n.banner[-1][0]:
         return screen
@@ -223,7 +221,6 @@ def banner(screen, stage):
     return screen
 
 
-# ---- actor colours -------------------------------------------------------------
 def tint(stage, actor):
     """(from, to, step, steps) of the actor's colours now, or None.  `from`
     and `to` are percentages, or 'stone': palette 15."""
@@ -238,7 +235,7 @@ def tint(stage, actor):
     elif args[1] == 1:
         ends, steps = (100, 'stone'), args[2]
     elif found[1:] and found[1][1] == name and found[1][2][1] == 1:
-        ends, steps = ('stone', 100), args[2]       # back to its own
+        ends, steps = ('stone', 100), args[2]
     else:
         return None
     steps = max(steps, 1)
@@ -283,9 +280,8 @@ def _stone(data, image, k, steps):
     return qpic.repainted(image, out)
 
 
-# ---- weather, shake, see-through actors ---------------------------------------
 RAIN, SNOW = 1, 2
-DROPS = 16                      # the task's entries
+DROPS = 16
 
 
 def _fall(state, kind, spawn, n, rand):
@@ -322,7 +318,6 @@ def _fall(state, kind, spawn, n, rand):
     state['wait'] = n.rain_every if kind == RAIN else n.snow_every
     if len(drops) >= DROPS:
         return
-    # the places are the game's generator's; ours are another's
     if kind == RAIN:
         drops.append([rand.randrange(n.rain_across) << 8, 0,
                       -(rand.randrange(n.rain_dx_range) + n.rain_dx),

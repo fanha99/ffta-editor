@@ -24,15 +24,10 @@ from ffta.scene import scriptasm
 from ffta.strings import textcodec as tc
 from ffta.core.build import B, EVENT_COUNT, RELOCATABLE
 
-BANK = 40                       # an alias of another bank, used by no event
-# A battle run from a group of its own hangs at the first attack, so the script
-# joins the group of the generic battles.
+BANK = 40
 GROUP = 61
 END = '@a@c@0'
 
-# Start the battle and settle its result, as the generic battle script (61:0)
-# does, without its two lines.  With a shorter ending the battle hangs at the
-# first attack.
 BATTLE = [
     'mission_banner 0', 'wait 20', 'event 3', 'wait 30', 'set_flag 550 0',
     'if_battle_bit0 @won', 'set_flag 544 1', 'goto @out',
@@ -70,7 +65,6 @@ def add_all(builder, scenes, edits=None):
     lines, scripts = encode(scenes, scriptasm.lengths(rom))
     lines = [struct.pack('<H', dialogue.TEXT_FLAGS) + t for t in lines]
 
-    # the archive as it is now: an earlier step may have edited or moved it
     now = bytes(builder.buf)
     shipped, literal = RELOCATABLE['cutscenes']
     base = builder.u32(literal)

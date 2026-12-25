@@ -27,7 +27,6 @@ from ffta.gamedata import names
 rom = t.rom()
 W = t.work('workspace', 'mod', 'x')[:-2]
 if os.path.exists(W):
-    # this suite's own output; git leaves its objects read-only
     shutil.rmtree(W, onexc=lambda call, path, e: (os.chmod(path, stat.S_IWRITE),
                                                   call(path)))
 code, out = t.tool('ffta.workspace', 'create', t.ROM, W)
@@ -69,10 +68,8 @@ def built():
 
 
 
-# ---- the list of files (.ffta/files.jsonl): an unchanged file is not read ----
 LISTED = at('.ffta/files.jsonl')
 
-# status() in a new process, and the files of the workspace it opened
 COUNT = """
 import json, os, sys
 sys.path.insert(0, sys.argv[1])
@@ -164,7 +161,7 @@ t.check('restore takes the folder away again', code == 0
 lay('stats')
 
 status, opened = fresh()
-time.sleep(2.1)                 # until then a file is too young to be recorded
+time.sleep(2.1)
 fresh()
 t.check('exported files are not edits, and once looked at are not read again',
         clean(status) and opened > 100 and fresh() == [status, 0],
@@ -189,7 +186,6 @@ t.check('a file just written is not recorded as settled',
         os.stat(at(two)).st_mtime_ns != (json.loads(line) + [None] * 2)[4], line)
 put(two, second)
 
-# times moved, the bytes did not (as after a git checkout)
 for name in (one, two):
     os.utime(at(name), ns=(os.stat(at(name)).st_mtime_ns - 7200 * 10 ** 9,) * 2)
 status, opened = fresh()
@@ -214,7 +210,6 @@ code, out = run('export', gone)
 t.check('exported again it is as it was',
         code == 0 and get(gone) == kept and clean(found()), out)
 
-# edits of many kinds: the list, no list and the bytes say the same
 edits = {name: get(name) for name in (
     one, two, 'dialogue.txt', 'maps/005/terrain.tsv',
     'sprites/000/sheet.png', 'music/00.mid', 'scripts.txt')}
@@ -261,7 +256,7 @@ os.remove(LISTED)
 workspace.Workspace(W, keep_list=False).status()
 t.check('keep_list=False writes no list', not os.path.exists(LISTED))
 found()
-put(one, first)                     # something to record
+put(one, first)
 os.utime(at(one), ns=(os.stat(at(one)).st_mtime_ns - 3600 * 10 ** 9,) * 2)
 with open(LISTED, 'rb') as f:
     whole = f.read()
@@ -302,7 +297,6 @@ code, out = run('build')
 t.check('an unedited workspace builds the ROM itself',
         code == 0 and built() == rom, out[-600:])
 
-# one edit of each kind
 b0 = RomBuilder(rom)
 level = b0.get_units(30)[0][3]
 units = lines('units/units.tsv')
@@ -321,10 +315,10 @@ cell('stats/jobs.tsv', 3, column,
 
 menu = lines('names/ui.tsv')
 odd = next(i for i, s in enumerate(menu) if s.endswith('Aim{EE} Armor'))
-menu[odd] += 's'            # the {EE} of a shipped name has to go back
+menu[odd] += 's'
 save('names/ui.tsv', menu)
 people = lines('names/people.tsv')
-people[1 + 310] = '310\tHanako'        # the first of the Viera names
+people[1 + 310] = '310\tHanako'
 save('names/people.tsv', people)
 
 story = lines('dialogue.txt')
@@ -338,14 +332,13 @@ height, flags = first[0].split('/')
 first[0] = '%d/%s' % (int(height) ^ 1, flags)
 grid[0] = '\t'.join(first)
 save('maps/005/terrain.tsv', grid)
-os.remove(at('maps/005/clip0.tsv'))          # missing means unchanged
+os.remove(at('maps/005/clip0.tsv'))
 shutil.copytree(at('maps/005'), at('maps/new1'))
 shutil.copy(at('maps/006/clip0.tsv'), at('maps/new1/clip0.tsv'))
 
 t.check('a sprite set is exported as one sheet, no picture by itself',
         sorted(os.listdir(at('sprites/000')))
         == ['frames.tsv', 'sheet.png', 'sprite.json'])
-# a single picture put there is still written
 single = t.work('workspace', 'single', 'x')[:-2]
 spritewrite.export(rom, 0, single)
 picture = next(n for n in sorted(os.listdir(single)) if n.endswith('.png'))
@@ -391,7 +384,6 @@ if code == 0:
         k in out for k in ('units', 'stats', 'dialogue', 'edited_maps', 'maps',
                            'sprite_edits', 'music')), out)
 
-# a later status() reads a file again only if its size or time moved
 seen = workspace.Workspace(os.path.dirname(at('mod.json')))
 rel = 'stats/items.tsv'
 with open(at(rel), 'rb') as f:
@@ -400,7 +392,7 @@ hour_ago = (os.stat(at(rel)).st_mtime_ns - 3600 * 10 ** 9,) * 2
 os.utime(at(rel), ns=hour_ago)
 found = [rel in seen.status()['modified']]
 edited = [seen.edited(rel)]
-with open(at(rel), 'wb') as f:          # the same size
+with open(at(rel), 'wb') as f:
     f.write(data[:-2] + bytes([data[-2] ^ 1]) + data[-1:])
 edited.append(seen.edited(rel))
 found.append(rel in seen.status()['modified'])
@@ -421,7 +413,6 @@ code, out = run('restore', 'maps/006')
 t.check('restore of a folder takes it away', code == 0
         and not os.path.exists(at('maps/006')), out)
 
-# a workspace of an older version: every file of the game, and .ffta/original
 OLD = t.work('workspace', 'old')
 shutil.rmtree(OLD, ignore_errors=True)
 game = workspace.Workspace(W).files.shipped
@@ -441,7 +432,6 @@ def old(rel, data=None):
         f.write(data)
 
 
-# as its version exported it: not what the ROM gives now, nor an edit
 for top in ('', '.ffta/original/'):
     old(top + plain, b'id\ttext\n')
 old('.ffta/original.done', b'29')
@@ -479,7 +469,6 @@ t.check('converted, it holds the edits and what is not the game\'s',
         and not os.path.exists(os.path.join(OLD, '.ffta', 'original'))
         and not os.path.exists(os.path.join(OLD, 'laws')), (found, left))
 
-# invalid data: every bad file is named, and the last build is left alone
 before = built()
 cell('units/units.tsv', mine[0], 'facing', 9)
 cell('stats/jobs.tsv', 3, column, 'many')
@@ -491,8 +480,6 @@ t.check('two bad files are both reported',
 if '--boot' in sys.argv:
     from ffta.core.ppm2png import convert
 
-    # a workspace as the editor makes one now: only the files it edits are
-    # there.  Every edit shows in the title screen or the opening's first line
     W = t.work('workspace', 'boot', 'x')[:-2]
     shutil.rmtree(W, ignore_errors=True)
     workspace.create(t.ROM, W)

@@ -51,13 +51,13 @@ def changes(pictures, already=None, uncovered='no piece covers it',
     dot, for what cannot be stored; `uncovered` and `overlapping` are what
     it says in the caller's words."""
     values, edits = {}, []
-    wanted = dict(already or {})        # key -> (pixel, where)
+    wanted = dict(already or {})
     for name, found, old, new in pictures:
         values.update(found.values)
         was, now = (np.asarray(a, np.uint8) for a in (old, new))
         if was.shape != now.shape:
             raise ValueError('%s: the picture must keep its size' % name)
-        if found.bpp == 4:              # pixel 0 of any row is clear
+        if found.bpp == 4:
             was, now = (np.where(a & 15, a, 0) for a in (was, now))
         for y, x in zip(*(a.tolist() for a in np.nonzero(was != now))):
             if (x, y) not in found.under:
@@ -85,13 +85,13 @@ def changes(pictures, already=None, uncovered='no piece covers it',
         return ValueError('%s: colour %d is not of the palette bank of the '
                           'piece there' % (where, v))
 
-    later = []                          # drawn where nothing showed
+    later = []
     for where, bpp, under, old, v in edits:
         pixel = v & 15 if bpp == 4 else v
-        if not v:                       # clear all that lies there
+        if not v:
             for key, _ in under:
                 want(key, 0, where)
-        elif old:                       # the piece that shows
+        elif old:
             key = next((k for k, _ in reversed(under) if values[k]),
                        under[-1][0])
             if bpp == 4 and v >> 4 != next(r for k, r in reversed(under)
@@ -104,8 +104,6 @@ def changes(pictures, already=None, uncovered='no piece covers it',
         fit = [k for k, row in under if bpp == 8 or row == v >> 4]
         if not fit:
             raise wrong(where, v)
-        # several empty pieces may lie there: one that has the colour, else
-        # the top one
         best = next((k for k in reversed(fit)
                      if k in wanted and wanted[k][0] == pixel), fit[-1])
         want(best, pixel, where)

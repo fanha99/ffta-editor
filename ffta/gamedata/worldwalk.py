@@ -26,7 +26,7 @@ import random
 
 from ffta.gamedata import worldmission
 
-PAUSE = 7                           # 6 counted frames and the planning one
+PAUSE = 7
 
 
 def arctan2(x, y):
@@ -38,7 +38,7 @@ def arctan2(x, y):
             b = ((b * a) >> 14) + k
         return (i * b) >> 16
 
-    def ratio(n, d):                # toward zero, as the BIOS divides
+    def ratio(n, d):
         q = abs(n << 14) // abs(d)
         return q if (n < 0) == (d < 0) else -q
 
@@ -69,7 +69,7 @@ class Figure:
         self.slot = slot
         self.x, self.y = world.slots[slot]
         self.facing, self.tick = 0, 0
-        self.next, self.step, self.to = 0, None, None     # step None: still
+        self.next, self.step, self.to = 0, None, None
         self.route = []
 
 
@@ -92,18 +92,16 @@ class Walk:
                         for m in state.get('markers', [])]
         self.scroll = state['scroll']
         self.cursor = tuple(state['cursor'])
-        self.scrolling = 0, 0, 0            # frames left, step, target
+        self.scrolling = 0, 0, 0
         self.month, self.day = state['month'], state['day']
         self.stopped = None
-
-    # ----------------------------------------------------------------- routes
 
     def route(self, start, goal):
         """[start, ..., goal]: fewest paths, then fewest points; [] if none."""
         if start == goal:
             return []
         hops, cost, before = {start: 0}, {start: 0}, {}
-        current = last = start - 1          # the game scans slots 0..31
+        current = last = start - 1
         while True:
             slot = current + 1
             if slot in hops:
@@ -154,8 +152,6 @@ class Walk:
             sx, sy = sx + q[0] - p[0], sy + q[1] - p[1]
         return ((arctan2(sx, sy) >> 13) - 2) & 7
 
-    # ------------------------------------------------------------------ frame
-
     def walk_frame(self, f):
         """08045260; True once the figure stands at the end of its path."""
         if f.step is None:
@@ -171,7 +167,7 @@ class Walk:
         if f.step % 5 == 0:
             facing = self.heading(a, b, path, f.step)
             if facing != f.facing:
-                f.facing, f.tick = facing, 0        # the animation restarts
+                f.facing, f.tick = facing, 0
         x, y = self.world.slots[min(a, b)]
         f.x, f.y = x + off[0], y + off[1]
         f.step += 1
@@ -217,8 +213,6 @@ class Walk:
                     party=self.party.slot, cursor_shown=False,
                     buttons=(0, 0))
 
-    # ----------------------------------------------------------------- a path
-
     def pick(self, choices):
         """One of them, as `rand() % n` does in the game."""
         return choices[self.rng.randrange(len(choices))] if choices else None
@@ -260,14 +254,14 @@ class Walk:
             if step is not None and f.marker['behaviour']:
                 moves[f] = step
         mine = self.path_between(self.party.slot, party_next)
-        for f in list(moves):               # not along the party's path
+        for f in list(moves):
             if self.path_between(f.slot, moves[f]) == mine:
                 del moves[f]
-        for i, f in enumerate(self.markers):        # one to a target
+        for i, f in enumerate(self.markers):
             for g in self.markers[i + 1:]:
                 if f in moves and moves.get(g) == moves[f]:
                     del moves[g]
-        again = True                        # not onto a clan that stays
+        again = True
         while again:
             again = False
             for f in self.markers:
@@ -414,11 +408,11 @@ class Walk:
             self.world, listed, self.state.setdefault('dispatch', {}), flags)
         stood = {self.party.slot} | {f.slot for f in self.markers
                                      if not f.marker['hidden']}
-        for f in self.markers:              # one hidden clan is shown a day
+        for f in self.markers:
             if f.marker['hidden'] and f.slot not in stood:
                 f.marker['hidden'] = False
                 break
-        for f in list(self.markers):        # 080CF690
+        for f in list(self.markers):
             m = f.marker
             if m['hidden']:
                 continue
@@ -426,7 +420,7 @@ class Walk:
                 m['days'] -= 1
             if m['days'] == 0:
                 self.markers.remove(f)
-        if len(self.markers) == 5:          # all records taken: one leaves
+        if len(self.markers) == 5:
             old = [f for f in self.markers if not f.marker['hidden']
                    and f.marker['days'] < self.world.rules['clan_leaving_days']]
             if old:

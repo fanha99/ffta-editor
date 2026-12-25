@@ -29,7 +29,7 @@ from ffta.sound import audio                                     # noqa: E402
 from ffta.strings import messages                                # noqa: E402
 
 B = 0x08000000
-FOUND = {}              # kind -> [(start, end)] in ROM addresses
+FOUND = {}
 NOW = ['?']
 
 
@@ -58,7 +58,6 @@ def watch(rom):
                     return out
                 originals[noted] = f
                 setattr(module, name, noted)
-    # a name imported before its module was patched
     swap = {f: noted for noted, f in originals.items()}
     for module in list(sys.modules.values()):
         if getattr(module, '__name__', '').startswith('ffta'):
@@ -169,7 +168,7 @@ def faces(rom):
     arc = arcfmt.OffsetArchive(rom, portraits.PORTRAITS)
     add(arc.addr, arc.entry_addr(0), 'portraits')
     for i in range(arc.count):
-        portraits.portrait_tiles(rom, arc, i)       # noted by the watch
+        portraits.portrait_tiles(rom, arc, i)
     lists = arcfmt.OffsetArchive(rom, portraits.FRAMES)
     add(lists.addr, lists.entry_addr(0), 'portraits')
     for i in range(lists.count):
@@ -256,7 +255,7 @@ def skies_and_map_colours(rom):
         for n in range(count):
             at = table - B + struct.unpack_from('<H', rom,
                                                 table - B + 2 * n)[0]
-            try:                        # one entry of each is not a stream
+            try:
                 add(at, at + ffta_lzss.decompress(rom, at)[1])
             except ValueError:
                 pass
@@ -301,7 +300,6 @@ def tables(rom):
             ('world map tables', 0x083937F8, 0x08393800),
             ('world map tables', 0x08393890, 0x08393918),
             ('world map tables', 0x083BE6B4, 0x083BEAD4),
-            # ffta.scene.effectfiles' parts, the exact stretches it reads
             ('scene effects', 0x0839562C, 0x08395670),
             ('scene effects', 0x083957E0, 0x083957EC),
             ('scene effects', 0x083959D4, 0x083959EC),
@@ -378,7 +376,6 @@ def tables(rom):
             ('scene effects', 0x0894C744, 0x0894C758),
             ('scene effects', 0x0894C770, 0x0894C7A2),
             ('scene effects', 0x0894C9B0, 0x0894CB02),
-            # docs/code-map.md, code that runs from RAM
             ('code and data copied to IWRAM', 0x08A38A2C, 0x08A3991C)):
         add(start, end, kind)
 
@@ -393,59 +390,45 @@ def merge(spans):
     return out
 
 
-# (start, records, bytes a record) of the tables whose length the docs give
 DOCUMENTED = (
-    # scripts.md: opcode tables of {u16 length, u32 handler}
     (0x0836D5A4, 17, 6), (0x083A7EE4, 114, 6),
-    # code-map.md: pointer tables; text.md: banks and message ids
     (0x0836D4B8, 3, 4), (0x0836D678, 27, 4), (0x0836DA1C, 17, 8),
-    # graphics.md: VRAM tiles and small picture of a unit sprite set
     (0x08391224, 248, 2), (0x08393F0C, 248, 2),
-    # graphics.md: own palettes of special units, three sets
     (0x0841A560, 87, 32), (0x0841B060, 87, 32), (0x0841BB40, 87, 32),
-    # game-data.md: world map, by slot, path and location
     (0x083931B0, 45, 8), (0x08391BBC, 1, 0x08391D1C - 0x08391BBC),
     (0x08391D1C, 5, 8), (0x0839191C, 31, 2), (0x08391DE4, 30, 1),
     (0x08391E02, 30, 2), (0x08563A50, 30, 1), (0x085653F0, 31, 38),
     (0x085289E4, 6, 96),
-    # battle-engine.md: spell routines (the second table as far as it is filled)
     (0x083947D8, 341, 8), (0x08395280, 35, 8),
-    # code-map.md: CRC-32 table, penalties
     (0x08393318, 256, 4), (0x083A8260, 36, 1),
-    # game-data.md: laws (card stock, extra cards, statuses); icon palettes
     (0x08528C86, 7, 58), (0x0839475C, 7, 4), (0x083A8C3C, 21, 1),
     (0x083C7FE8, 522, 2), (0x083D3D18, 38, 2),
-    # game-data.md: ability effects, grants, jobs and dispatch
     (0x083A87B0, 93, 12), (0x083A8604, 29, 4), (0x083A8678, 32, 4),
     (0x083A86F8, 46, 4), (0x08520080, 225, 0x14), (0x085231A4, 20, 4),
     (0x085231F4, 43, 2), (0x0852324C, 1, 48), (0x08527E2A, 9, 2),
     (0x08527E4A, 6, 4), (0x08528256, 64, 12), (0x08529494, 8, 40),
-    # no count given: these run to the table that follows
-    (0x0851BA84, 1, 0x0851D180 - 0x0851BA84),       # learn lists, item masks
-    (0x08521214, 1, 0x08521A14 - 0x08521214),       # mission items
-    (0x08527244, 74, 4),                            # command sets
-    (0x0852736C, 34, 4),                            # combos
-    (0x083A843C, 4, 4),                             # facing: evasion, status
-    (0x085295D4, 10, 40),                           # what Throw and Hurl throw
+    (0x0851BA84, 1, 0x0851D180 - 0x0851BA84),
+    (0x08521214, 1, 0x08521A14 - 0x08521214),
+    (0x08527244, 74, 4),
+    (0x0852736C, 34, 4),
+    (0x083A843C, 4, 4),
+    (0x085295D4, 10, 40),
 )
 
 
 def documented(rom):
     for start, count, size in DOCUMENTED:
         add(start, start + count * size)
-    # world map: the points of each path
     for i in range(45):
         entry = 0x083931B0 + 8 * i - B
         at = struct.unpack_from('<I', rom, entry + 4)[0]
         add(at, at + 2 * rom[entry])
-    # scripts.md: event directory, then the ROM paths it runs up to
     add(0x08A19970, romdata.PATHS)
     first = struct.unpack_from('<I', rom, romdata.PATHS - B)[0]
     add(romdata.PATHS, romdata.PATHS + first)
     for o in struct.unpack_from('<%dI' % (first // 4), rom, romdata.PATHS - B):
         at = romdata.PATHS + o
         add(at, at + 2 + 2 * struct.unpack_from('<H', rom, at - B)[0])
-    # scripts.md: the trigger VM
     archive = flags.SMALL_ARCHIVE - B
     lengths = [struct.unpack_from('<H', rom, flags.SMALL_TABLE - B + 6 * k)[0]
                for k in range(17)]
@@ -462,7 +445,6 @@ def documented(rom):
             default=0))
 
 
-# text.md: the string-pointer tables and their counts
 STRING_TABLES = (
     (0x085567F0, 767), (0x08526680, 753), (0x085680DC, 725),
     (0x0855A64C, 512), (0x08565F14, 128), (0x085516D0, 107),

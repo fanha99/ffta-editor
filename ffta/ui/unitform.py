@@ -15,10 +15,8 @@ from ffta.ui.inputs import ComboBox, SpinBox
 from ffta.ui.pages import _note
 from ffta.ui.quests import _rows
 
-# learn-list entry types; 2 is a reaction, 3 a support
 TYPES = {1: 'A', 2: 'R', 3: 'S', 4: 'A', 5: 'C'}
 REACTION, SUPPORT = 2, 3
-# unit flags whose meaning is known, and the other two the game's units carry
 FLAGS = ((0x8000, 'flag_enemy'), (0x0800, 'flag_undead'),
          (0x1000, 'flag_judge'), (0x4000, None), (0x2000, None))
 
@@ -33,7 +31,7 @@ def numbers(cells):
 def _table(workspace, rel):
     try:
         return _rows(workspace, rel)
-    except OSError:                     # a mod the step could not read
+    except OSError:
         return []
 
 
@@ -48,7 +46,6 @@ class UnitForm(QDialog):
         self.lists = {}
         for row in _table(workspace, 'learn.tsv'):
             self.lists.setdefault(int(row['race']), []).append(row)
-        # mastered, reaction and support as chosen, per race
         self.chosen = {}
 
         jobs = [(j, window.name_of('jobs', j))
@@ -170,7 +167,6 @@ class UnitForm(QDialog):
             picture.width() * 2, picture.height() * 2,
             Qt.KeepAspectRatio, Qt.FastTransformation))
 
-    # ---- widgets ------------------------------------------------------------
     def label(self, key):
         tr = self.window_.tr_
         return tr(*key) if isinstance(key, tuple) else tr(key)
@@ -183,7 +179,7 @@ class UnitForm(QDialog):
                 box.addItem(choice[2], choice[1], choice[0])
             else:
                 box.addItem(choice[1], choice[0])
-        if box.findData(value) < 0:     # a value the lists do not know stays
+        if box.findData(value) < 0:
             box.addItem(str(value), value)
         box.setCurrentIndex(box.findData(value))
 
@@ -204,7 +200,6 @@ class UnitForm(QDialog):
         self.widgets[column] = box
         form.addRow(self.label(label), box)
 
-    # ---- what the job's race can learn --------------------------------------
     def mask(self):
         """The mastered bits as the list shows them, others kept."""
         bits = int.from_bytes(bytes.fromhex(self.chosen[self.race][0]),
@@ -263,7 +258,6 @@ class UnitForm(QDialog):
         for n in range(self.abilities.count()):
             self.abilities.item(n).setCheckState(state)
 
-    # ---- the answer ---------------------------------------------------------
     def values(self):
         for box in self.widgets.values():
             if isinstance(box, QSpinBox):

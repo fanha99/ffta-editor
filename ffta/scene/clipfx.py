@@ -16,12 +16,11 @@ from ffta.gfx.screens_gba import rgb
 from ffta.gfx.spell import Spell, _at
 from ffta.scene import numbers
 
-SEQUENCE, LOADED = 0x083960A8, 2    # loader entries: colours, tiles
-UP, DOWN = 0x083960F8, 0x08396102   # blend ramps
-PARTICLES = 0x083960F0              # [object list] of going, of coming
+SEQUENCE, LOADED = 0x083960A8, 2
+UP, DOWN = 0x083960F8, 0x08396102
+PARTICLES = 0x083960F0
 SONG = 0x0839610C
 
-# whether the effect brings the unit, by `clip n`
 CLIPS = {48: True, 49: False}
 
 
@@ -40,7 +39,7 @@ class Clip(Spell):
         self.down = [v & 31 for v in self.blend_values(DOWN)[1]]
         self.lists = [self.object_entry(
             _at(self.rom, '<I', PARTICLES + 4 * i)[0]) for i in (0, 1)]
-        self.song = self.song_events(SONG)[0]       # (tick, song)
+        self.song = self.song_events(SONG)[0]
 
     def eva(self, appear, k):
         """The sixteenths of the unit's picture added, `k` frames after the

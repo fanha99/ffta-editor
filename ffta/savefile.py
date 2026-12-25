@@ -49,11 +49,10 @@ SLOT_SIZE = {0: 0x2FC4, 1: 0x2FC4, 2: 0x3CA8}
 
 UNIT, UNIT_STRIDE, UNIT_COUNT = 0x80, 0x108, 24
 ITEMS, ITEM_SLOTS = 0x1940, 361
-EXTRA_ITEMS, EXTRA_SLOTS = 0x1EE4, 14       # items 362..375 (080CB210)
-ITEM_TOP = 99                               # of one item (080CA900)
-MISSION_ITEMS, MISSION_ITEM_SLOTS = 0x2B08, 64   # {u8 item, u8 held, u16}
-MARKERS, MARKER_COUNT, MARKER_REC = 0x2E34, 5, 6    # who stands on the map
-# name: (first bit, bits) of a marker record
+EXTRA_ITEMS, EXTRA_SLOTS = 0x1EE4, 14
+ITEM_TOP = 99
+MISSION_ITEMS, MISSION_ITEM_SLOTS = 0x2B08, 64
+MARKERS, MARKER_COUNT, MARKER_REC = 0x2E34, 5, 6
 MARKER_FIELDS = {
     'figure': (0, 3), 'set': (3, 1), 'looks': (4, 2), 'behaviour': (6, 4),
     'goal': (10, 5), 'hidden': (15, 1), 'slot': (16, 5), 'announce': (21, 1),
@@ -62,16 +61,14 @@ MARKER_FIELDS = {
 ITEM_FIELDS = ['item1', 'item2', 'item3', 'item4', 'item5']
 MONEY = 0x1F64
 CARDS, CARD_COUNT = 0x1F3C, 20
-# the card keeper: the market's categories {up, down, next up, next down},
-# a byte each, and the stock, a byte a card
 MARKET, CARD_STOCK, STOCK_COUNT = 0x2E5E, 0x2E64, 20
 MARCHE_NAME, CLAN_NAME = 0x1F1C, 0x21A0
 CLAN_LEVEL = 0x21B4
 SKILLS = ('combat', 'magic', 'smithing', 'craft', 'appraise', 'gather',
           'negotiate', 'track')
 FLAGS = 0x1F70
-CLOCK = 0x2FBC                                   # u16 hours, u8 min, u8 sec
-MISSION_DONE_FLAG = 0x2FF                        # story flag = this + id
+CLOCK = 0x2FBC
+MISSION_DONE_FLAG = 0x2FF
 FLAG_COUNT, VARIABLES = 0x600, 0x2030
 VARIABLE_COUNT = 0x100
 PLACES, PLACE_REC, PLACE_COUNT, SLOTS = 0x2CC0, 12, 30, 30
@@ -79,8 +76,6 @@ SLOT_NOW, SLOT_DRAWN = 0x1F69, 0x2E54
 MONTH, DAY = 0x2FBA, 0x2FBB
 MISSION_COUNT = 512
 
-# name: (offset in the 0x108-byte unit record, size).  `occupied` is the special
-# unit index (0 empty, 1 generic) and `portrait` the unit's own job.
 UNIT_FIELDS = {
     'name_ref': (0x00, 4), 'occupied': (0x04, 1), 'own_job': (0x05, 1),
     'race': (0x06, 1), 'job': (0x07, 1), 'job2': (0x08, 1),
@@ -94,7 +89,6 @@ UNIT_FIELDS = {
     'support': (0x3B, 1), 'combo': (0x3C, 1), 'jp': (0xD6, 2),
     'red_cards': (0x102, 1), 'yellow_cards': (0x103, 1),
 }
-# what a field can hold, where its size allows more (docs/formats/save.md)
 UNIT_LIMITS = dict(
     level=(1, 50), exp=(0, 99), job=(1, 115), job2=(0, 115), race=(1, 23),
     name_kind=(0, 2),
@@ -145,7 +139,6 @@ def newest(sav):
     """{slot: Copy} - the one the game would load."""
     best = {}
     for c in copies(sav):
-        # first one wins a tie (the game compares signed; same below 2**31)
         if c.slot not in best or c.counter > best[c.slot].counter:
             best[c.slot] = c
     return best
@@ -194,7 +187,7 @@ def names_of(data):
     def of(table, i):
         if (table, i) in ids:
             return text.get(ids[table, i], '?')
-        if table not in rows:           # an added one: its sheet's name
+        if table not in rows:
             rows[table] = {int(r['id']): r.get('name') or '?' for r in
                            data.rows('stats/%s.tsv' % table)}
         return rows[table].get(i, '?')
@@ -254,11 +247,6 @@ def check(sav):
         bad += bool(c.error)
     return 1 if bad else 0
 
-
-# ---------------------------------------------------------------- holdings
-# What the game puts into the clan's hands, as its own routines do it.  `d` is
-# a slot's data, or the game's memory from 0x02000000.  A mission item is
-# named by its code: item id - 375.
 
 def item_bank(ident):
     """(offset, records) of the bank item `ident` is kept in (080CB210)."""
@@ -550,9 +538,8 @@ def progress(d, args):
 def edit_unit(d, args):
     """--unit and --ability.  What the unit carries, has learnt and has set
     goes through the game's own rules (ffta/scene/clan.py), with --data."""
-    from ffta.scene import clan           # it imports this module
+    from ffta.scene import clan
     rules = None
-    # what the unit is and carries, then what it has learnt, then what it sets
     set_last = lambda spec: pair(spec)[0].partition('.')[2] in \
         clan.SELECTED_SLOTS
     edits = [(spec, False) for spec in args.unit if not set_last(spec)]
@@ -694,13 +681,6 @@ def edit(sav, args):
     return rebuild(sav, c, d)
 
 
-# ---------------------------------------------------------------- newgame
-
-# Assembled Thumb for 0x08FFF800 (our code). In order: run the displaced first
-# call of 0x08000460; unless KEYINPUT reads L+R+Select, return to 0x08000468;
-# else call the save routine 0x0813B0D4(0, 0x02000000), disable interrupts,
-# set mode 3 with an identity BG2, pack flash 0x0E000000..0x0E00FFFF into
-# 15-bit pixels at 0x06000000, zero the rest, and spin.
 HOOK = bytes.fromhex(
     '80b56f46254b00f048f825480088254948400840244988423dd100202349244b'
     '00f03bf82349002008802349234808800020488088814c228852502288525422'
@@ -711,7 +691,7 @@ HOOK = bytes.fromhex(
     '200000040000000e0000010e00000006002c0106ff7f000069040008')
 HOOK_AT = 0x08FFF800
 SITE, SITE_WAS = 0x08000460, bytes.fromhex('80b56f4600f096fe')
-TRIGGER = 0x0FB                                  # L+R+Select, active low
+TRIGGER = 0x0FB
 
 
 def dumper(rom):
@@ -724,7 +704,6 @@ def dumper(rom):
     if out[at:at + len(HOOK)] != b'\xff' * len(HOOK):
         raise SystemExit('the space at 0x%08X is already used' % HOOK_AT)
     out[at:at + len(HOOK)] = HOOK
-    # ldr r3, [pc, #0]; bx r3; .word hook|1
     out[site:site + 8] = bytes.fromhex('004b1847') + struct.pack('<I',
                                                                 HOOK_AT | 1)
     return bytes(out)

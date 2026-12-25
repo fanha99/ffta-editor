@@ -20,19 +20,18 @@ from ffta.scene import preview, scriptasm
 from ffta.strings import dlgarc, font, textbanks
 from ffta.strings.messages import entry_slots, expand_format1
 
-SPECIALS_AT = 0x080CB74C        # literal: the special units' records
-PATHS = 0x08A19D18              # offsets to the paths `path_move` names
-SINES_AT = 0x08149568           # s16 sines, 256 steps a turn and 64 more
-TEXT_TABLE = 0x0836D678         # slot 1 notices with a choice, 2 the others
-NAMES = 0x085516D0              # what @r inserts
+SPECIALS_AT = 0x080CB74C
+PATHS = 0x08A19D18
+SINES_AT = 0x08149568
+TEXT_TABLE = 0x0836D678
+NAMES = 0x085516D0
 CLANS, MISSIONS = 0x08565F14, 0x0855A64C
 ENTRIES, OFFERS, OFFER = 0x08563A70, 0x08564670, 27
-ICONS = 0x083D3D64              # archive of 16x16 icons
-BANNER_ICONS = (6, 15)          # the icons the mission banner shows
-# name -> address of the archive of tiles, or of the FFTA LZSS stream
+ICONS = 0x083D3D64
+BANNER_ICONS = (6, 15)
 TILE_ARCHIVES = {'window': 0x083A94CC, 'pointer': 0x083A93AC}
 BANNER_TILES = 0x083C11BC
-WEATHER_TILES = 0x083BBC7C      # the screens export's menu/obj_a
+WEATHER_TILES = 0x083BBC7C
 PALETTES = {
     'box': 0x0841A0C0, 'arrow': 0x08419DA0, 'cursor': 0x08419D60,
     'banner0': 0x0841A280, 'banner1': 0x0841A260, 'icon': 0x08419D60,
@@ -55,7 +54,6 @@ class RomData:
     def __init__(self, rom):
         self.rom = bytes(rom)
         self.lens = scriptasm.lengths(self.rom)
-        # what a build can move (built.py has other values)
         self.places = {'portraits': portraits.PORTRAITS,
                        'portrait colours': portraits.PAL_ARCHIVES[0],
                        'maps': mapdata.TABLE, 'jobs': portraits.JOBS,
@@ -98,7 +96,6 @@ class RomData:
     def _words(self, address, count):
         return list(struct.unpack_from('<%dH' % count, self.rom, address - B))
 
-    # ---- scripts and events --------------------------------------------------
     def entry(self, event):
         """(group, script, message bank) of an event."""
         return preview.entry_of(self.rom, event)
@@ -114,16 +111,12 @@ class RomData:
     def script(self, event):
         """The bytes of an event's script; none for an empty slot."""
         address = self.script_address(event)
-        # an empty slot has the address of the group table that follows it
         base = cs.archive_base(self.rom)
         if address in cs.groups(self.rom, base):
             return b''
-        # not preview.script_bytes: after the last script of the archive it
-        # takes what follows as more of it
         ends = self._once('ends', lambda: cs.extent_ends(self.rom, base))
         return self.rom[address - B:ends[address] - B]
 
-    # ---- battles -------------------------------------------------------------
     def battle_entries(self):
         """[(entry, event, encounter whose units are loaded)]"""
         return self._once('entries',
@@ -174,7 +167,6 @@ class RomData:
         at = self._u32(MISSIONS)
         return self.rom[at - B:at - B + 64]
 
-    # ---- who -----------------------------------------------------------------
     def special(self, ident):
         """(sprite set, palette bank, own palette) of a special unit."""
         at = self._u32(SPECIALS_AT) - B + ident * sprites.UNIT_REC
@@ -202,7 +194,6 @@ class RomData:
                 'portrait': record['portrait'],
                 'portrait_palette': record['palette_b']}
 
-    # ---- unit sprites --------------------------------------------------------
     def _bases(self):
         return self._once('bases', lambda: sprites.bases(self.rom))
 
@@ -277,7 +268,6 @@ class RomData:
         base = self._bases()['special_palettes' if own else 'palettes']
         return self._words(base + 32 * index, 16)
 
-    # ---- maps ----------------------------------------------------------------
     def map_data(self, number):
         """As mapdata.read_map gives it."""
         return mapdata.read_map(self.rom, number, self.places['maps'],
@@ -301,7 +291,6 @@ class RomData:
     def sines(self):
         return struct.unpack_from('<320h', self.rom, SINES_AT - B)
 
-    # ---- text ----------------------------------------------------------------
     def message(self, kind, bank, index):
         """The bytes of a message, format 1 expanded; KeyError when the bank
         has no such entry.  `kind` is 'story' or 'table'."""
@@ -324,7 +313,6 @@ class RomData:
     def width(self, number):
         return font.width(self.rom, number)
 
-    # ---- portraits -----------------------------------------------------------
     def portrait(self, number):
         """(rows of colour numbers, left, top from the portrait's place)"""
         def make():
@@ -342,7 +330,6 @@ class RomData:
         return self._once(('portrait colours', entry),
                           lambda: archive.colors(entry))
 
-    # ---- the box and the banner ----------------------------------------------
     def tiles(self, name):
         """'window', 'pointer', 'banner' or 'icon6' and 'icon15'."""
         def make():

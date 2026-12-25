@@ -11,7 +11,7 @@ from ffta.scene import effectparts as parts
 
 NAME = 'recolour'
 CLIPS = (6, 7)
-_EDGE = 0x08507C68                  # the edge's object resource
+_EDGE = 0x08507C68
 
 PARTS = (
     parts.songs(0x083A6A08, 1),
@@ -57,7 +57,6 @@ class Show:
             return
         self.steps = [(t, y) for (t,), (y,) in zip(found['timers'],
                                                     found['lines'])]
-        # the window is off two frames after its last step
         self.end = n.recolour_sweep + self.steps[-1][0] + 2
         spell = self.spell = Edge(found, tiles)
         self.edge = spell.particle_frames(_EDGE, found['edge'],
@@ -69,8 +68,6 @@ class Show:
         return None, []
 
     def act(self, stage, units, k):
-        # building the window sets the camera anew, so the screen's maps are
-        # made from the layers again (0x080D8384, 0x0801E0DC)
         stage.filled_at = None
         if k >= self.end:
             stage.recoloured = self.clip == 6

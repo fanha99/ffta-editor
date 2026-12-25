@@ -37,8 +37,6 @@ def png(*parts):
     return np.array(read_indexed(os.path.join(*parts))[0], np.uint8)
 
 
-# ----------------------------------------------------- against the exports
-
 def banks_equal(rom, reader, out):
     banks.export(rom, out)
     bad, count, names = [], 0, []
@@ -160,8 +158,6 @@ def units_equal(rom, reader, out):
             not bad and listed == written and count > 2000, str(bad[:5]))
 
 
-# ------------------------------------------------------------------- index
-
 def panel_b(rom, reader, found):
     from ffta.gfx import bankimport
     store = screens_export.Store(rom)
@@ -176,8 +172,6 @@ def panel_b(rom, reader, found):
             'counts (%d)' % (len(unshown), drawn - covered),
             len(unshown) == drawn - covered > 0)
 
-
-# --------------------------------------------------------------- workspace
 
 def small_workspace(rom):
     """A workspace with one sheet put there to be edited."""
@@ -211,7 +205,6 @@ def workspace(rom, reader, found):
             str((state.errors, sorted(state.changed, key=str)[:5])))
     t.check('reading it writes nothing', hashes(path) == before)
 
-    # one dot of a tile two banks and the sheet show
     shot = kinds.load(reader, 'tilesheets', 'menu/panel_a').shots[0]
     keys = kinds.tile_keys(*shot.locate(0), 4)
     want = {(kind, key) for kind, key, _ in index.pictures(found, keys)}
@@ -251,8 +244,6 @@ def workspace(rom, reader, found):
     write_indexed(png_path, rows, colours, transparent=[0])
     return path
 
-
-# ------------------------------------------------------------------ window
 
 def window(rom, path):
     from PySide6.QtWidgets import QApplication

@@ -4,11 +4,11 @@ from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08396FF4
-RISING, HELD = (0x088EE8B0, 0x3B4, 7), (0x088ED5BC, 0x39B, 6)  # model, base, row
+RISING, HELD = (0x088EE8B0, 0x3B4, 7), (0x088ED5BC, 0x39B, 6)
 BLENDS = 0x0894D7F0, 0x0894D69C
-PARTICLES = 0x08397030, 2, 0x08397060, 1        # table, count of each stage
-SCRIPTS = 0x08949374, 0x08949F18                # roll of the burst, map flash
-SOUNDS = 0x08397078                             # three of one event
+PARTICLES = 0x08397030, 2, 0x08397060, 1
+SCRIPTS = 0x08949374, 0x08949F18
+SOUNDS = 0x08397078
 
 
 class Barrier(Spell):
@@ -34,13 +34,13 @@ class Barrier(Spell):
 
     def frames(self):
         loop = [c for c, n in self._steps(RISING[0]) for _ in range(n)]
-        held = 2 + self.FRAMES                     # the second stage starts
+        held = 2 + self.FRAMES
         roll = self.scripts([(SCRIPTS[0], held - 1)])
         flash = self.scripts([(SCRIPTS[1], held - 1)])
-        gone = max(roll)                        # its burst is taken down
+        gone = max(roll)
         particles = self.objects(self._table(*PARTICLES[:2]))
         later = self.objects(self._table(*PARTICLES[2:]), begin=held)
-        for t, line in later.items():           # after the first's in OAM
+        for t, line in later.items():
             particles[t] = particles.get(t, []) + line
         sounds = self.sounds()
         control, alpha = self.blend_values(BLENDS[0])
@@ -63,7 +63,7 @@ class Barrier(Spell):
                     shown = RISING, loop[(t - 1) % len(loop)]
                     y = height[min(t - 1, self.FRAMES)]
             else:
-                f.blend = 0x3B48, weights[-1]   # the routine's own targets
+                f.blend = 0x3B48, weights[-1]
                 if t < gone:
                     shown, y, f.layer = (HELD, cell), self.y - 8, 3
             if shown:

@@ -32,7 +32,7 @@ from ffta.sound import tracks as T
 from ffta.core.build import B, RomBuilder
 
 MAX_TRACKS = {0: 16, 1: 6, 2: 3}
-TICKS = 24                              # MP2K clocks in a quarter note
+TICKS = 24
 DRUMS = 9
 KINDS = {0x00: 'sample', 0x08: 'sample', 1: 'square 1', 2: 'square 2',
          3: 'wave', 4: 'noise', audio.KEYSPLIT: 'keysplit',
@@ -163,7 +163,7 @@ def encode(events, length, voice, tempos, loop_from):
                 if gate > step:
                     body.append(gate - step)
                 timeline.append((clock, rank, bytes(body)))
-            else:                       # tie ... end of tie
+            else:
                 timeline.append((clock, rank, bytes([T.TIE, key, velocity])))
                 timeline.append((clock + gate, -2, bytes([T.EOT, key])))
         else:
@@ -199,7 +199,7 @@ def group_of(rom, song):
     return audio.voice_group(rom, header['voicegroup'])
 
 
-FLIP = bytes(b ^ 0x80 for b in range(256))    # WAV is unsigned, the GBA is not
+FLIP = bytes(b ^ 0x80 for b in range(256))
 
 
 def read_wav(path):
@@ -216,7 +216,7 @@ def read_wav(path):
         return rate, raw.translate(FLIP)
     if width == 1:
         values = [b - 128 for b in raw]
-    else:                               # keep the high byte
+    else:
         values = [b - 256 if b > 127 else b for b in raw[1::2]]
     frames = [sum(values[i:i + channels]) // channels
               for i in range(0, len(values), channels)]
@@ -232,12 +232,11 @@ def add_sample(builder, path, key=60, loop=None):
         raise ValueError('key: 0..127')
     if loop is not None and not 0 <= loop < len(data):
         raise ValueError('loop: %s has frames 0..%d' % (path, len(data) - 1))
-    # the field is the rate (x 1024) that sounds at key 60
     pitch = round(rate * 1024 * 2 ** ((60 - key) / 12))
     after = data[loop or 0:][:1] if loop is not None else b'\0'
     head = struct.pack('<4I', 0 if loop is None else 0x40000000, pitch,
                        loop or 0, len(data))
-    return builder.alloc(head + data + after)     # one frame for the mixer
+    return builder.alloc(head + data + after)
 
 
 def add_instruments(builder, group, samples):
@@ -248,7 +247,6 @@ def add_instruments(builder, group, samples):
     for n, (path, key, loop) in sorted(samples.items()):
         if not 0 <= n < audio.VOICES:
             raise ValueError('voices are 0..%d' % (audio.VOICES - 1))
-        # PCM, then attack, decay, sustain, release
         voices[n * 12:n * 12 + 12] = struct.pack(
             '<4BI4B', 0, 60, 0, 0, add_sample(builder, path, key, loop),
             255, 0, 255, 165)
@@ -310,11 +308,11 @@ def export_song(rom, song, path):
     tracks = [_play(rom, start) for start in header['track']]
     if not any(n == 'voice' and a and a[0] in drums
                for played in tracks for n, a in played):
-        free.append(DRUMS)              # a 16th melodic track may take it
+        free.append(DRUMS)
     for played in tracks:
         first = next((a[0] for n, a in played if n == 'voice' and a), None)
         if not any(n in ('note', 'tie') for n, _ in played):
-            ch = 0                      # silent: only its tempo matters
+            ch = 0
             played = [e for e in played if e[0] in ('wait', 'tempo')]
         elif first in drums:
             ch = DRUMS
@@ -401,7 +399,6 @@ def add_song(builder, path, slot, voices=None, mapping=None, loop=True,
                   if k == audio.PERCUSSION), None)
     encoded = []
     for index, (ch, events) in enumerate(channels.items()):
-        # all 16 channels in use and no drums to play: 10 is one more part
         if ch == DRUMS and not (drums is None and len(channels) == 16):
             if drums is None:
                 raise ValueError('that voice group has no percussion voice')
@@ -421,7 +418,6 @@ def add_song(builder, path, slot, voices=None, mapping=None, loop=True,
                               0 if loop else None))
     pointers = []
     for body, mark in encoded:
-        # the jump back needs the track's own address
         tail = 5 if mark is not None else 0
         address = builder.alloc(bytes(len(body) + tail + 1))
         data = bytes(body)

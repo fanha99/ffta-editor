@@ -11,7 +11,7 @@ from ffta.gfx.spells import assets as spells
 from ffta.ui import qpic
 from ffta.ui.spellview import SpellView
 
-ZOOM = 2        # every picture is shown at this multiple of its own size
+ZOOM = 2
 
 
 def zoomed(picture):

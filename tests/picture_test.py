@@ -35,7 +35,7 @@ import worldmap_data_boot as wm
 from ffta.core.build import B, RomBuilder
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
-SET = 38                                    # a moogle
+SET = 38
 GOBLIN_JOB, GOBLIN_SET = 44, 88
 ART = 'picture/art'
 
@@ -225,7 +225,6 @@ def builds(rom):
     out = b.result()
     size = struct.unpack_from('<I', out, spritewrite.SIZE_PTRS[0] - B)[0]
     high = min(y for f in composed(out, 248) if f for _, y in f[0])
-    # the added rows sit above the old picture's top, transparent rows and all
     with open(os.path.join(folder, spritewrite.SHEET)) as f:
         was = min(int(l.split('\t')[-1]) for l in f.read().splitlines()[1:]
                   if l.split('\t')[-3] != '-')
@@ -331,7 +330,6 @@ def relief(rom, folder, keys, sav):
         finally:
             picmap.map_data = plain
 
-    # no talk: its window would cover the raised unit
     make.scene = lambda says: [x for x in scene(says)
                                if not x.startswith(('message', 'walk_by'))]
     high = picmap.flat(art.AREA)
@@ -406,16 +404,16 @@ def blocks(heights):
 
 def battle(rom):
     heights = picmap.flat((3, 3, 12, 12))
-    heights[5][11], heights[4][11] = 3, 4       # stairs beside the deploy tile
-    heights[6][12] = 8                          # a wall
-    heights[8][10] = heights[8][11] = 0         # a hole
+    heights[5][11], heights[4][11] = 3, 4
+    heights[6][12] = 8
+    heights[8][10] = heights[8][11] = 0
     data = picmap.map_data(blocks(heights), None, heights=heights)
     closed = bytearray(data['terrain'])
-    closed[2 * (4 * 16 + 11) + 1] = 1           # no standing on the top stair
+    closed[2 * (4 * 16 + 11) + 1] = 1
 
     def image(map_data, art_=None, number=112, make_=spritewrite.clone):
         b = RomBuilder(rom)
-        if art_:                                # the Goblin in set `number`
+        if art_:
             make_(b, number, GOBLIN_SET, art_)
             for off in (7, 9):
                 a = sp.JOBS + GOBLIN_JOB * sp.JOB_REC + off
@@ -451,7 +449,6 @@ def battle(rom):
     for i in range(6):
         sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + 0x20,
                       nb.ATTACK.to_bytes(2, 'little'))
-    # at the first turn's menu: Move, two tiles up the stairs, confirm
     walk = [k for k in nb.keys() if k[0] < 18700] + [
         (18800, wm.A), (19200, wm.UP), (19300, wm.UP), (19800, wm.A)]
 

@@ -4,8 +4,8 @@ its per-target child 0x080E8158.
 from ffta.gfx.spell import Strike, _at
 
 FIRST = 27
-PARTICLES, COUNTS = 0x08397F2C, 0x08397F38  # their entries, u8 how many
-LIFTS = 0x08397F6C                          # s16 added to the burst's y
+PARTICLES, COUNTS = 0x08397F2C, 0x08397F38
+LIFTS = 0x08397F6C
 
 
 class Thunder(Strike):

@@ -9,9 +9,9 @@ from ffta.gfx.spell import Sparks, _at
 from ffta.gfx.spells.numbers import Num
 
 LOADER = 0x0839B0C4, 4
-COLOURS = 0x088EA7F0, 0x088E9C70    # Drop Weapon's object rows 6 and 7
-OBJECTS = 0x0839B0F4                # two
-THIRD = 0x0839B124                  # Hunting's
+COLOURS = 0x088EA7F0, 0x088E9C70
+OBJECTS = 0x0839B0F4
+THIRD = 0x0839B124
 SOUND, SECOND = 0x0839B180, 0x0839B188
 
 
@@ -21,7 +21,6 @@ class Subdue(Sparks):
     PARTICLES, SOUND = OBJECTS, SOUND
     COUNT = Num(0x080F4788, what='particles count')
 
-    # 0x080DCFE4's scripts, 20 bytes each, and the frames before it
     SCRIPTS = {181: 0x0839B13C, 87: 0x0839B150, 92: 0x0839B164}
     DELAY = Num(0x080F47CA, what='frames before the reaction', least=0)
 
@@ -38,7 +37,6 @@ class Subdue(Sparks):
 
     def _particles(self):
         out = super()._particles()
-        # the game shows it for a target with a flag (0x080A8858, 3); played
         if self.animation == 181:
             out.append(self.object_entry(THIRD))
         return out

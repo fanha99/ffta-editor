@@ -105,7 +105,6 @@ def wrong_bank(rows):
 refused('a changed size', 'worldmap/island', lambda rows: rows[:-8])
 refused('a colour from another bank', 'worldmap/island', wrong_bank)
 
-# --remap: a title picture that no in-place edit could draw
 def redraw(rows):
     """The picture mirrored: every tile lands somewhere else."""
     return [r[::-1] for r in rows]
@@ -152,8 +151,6 @@ if '--boot' in sys.argv:
         sav = w.world_save(f.read())
     with open(world, 'wb') as f:
         f.write(sav)
-    # (checkpoint, keys after the load sequence, frames): boot logos, opening,
-    # world map, party screen
     points = [('logo', [], 300), ('intro', [], 1800), ('title', [], 3600),
               ('world', [], 7600),
               ('party', [(7600, t.KEY_START), (7800, t.KEY_A)], 8400)]

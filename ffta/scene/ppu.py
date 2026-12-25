@@ -11,8 +11,8 @@ import numpy as np
 from ffta.gfx.screens_gba import SIZES
 
 WIDE, HIGH = 240, 160
-OBJ, BACKDROP = 0x10, 0x20          # BLDCNT target bits; BG n is 1 << n
-EVERY = 0x3F                        # window bits: every layer and effects
+OBJ, BACKDROP = 0x10, 0x20
+EVERY = 0x3F
 EFFECTS = 0x20
 _Y, _X = np.mgrid[0:HIGH, 0:WIDE]
 
@@ -149,7 +149,6 @@ def animate(out, born, steps, pieces, base, where):
     `k` frames after `born`."""
     k = 0
     for i, (cell, held) in enumerate(steps):
-        # it is taken down a frame after its last picture
         for _ in range(held + (i == len(steps) - 1)):
             x, y = where(k)
             out.setdefault(born + k, []).extend(
@@ -174,8 +173,6 @@ def compose(behind, backgrounds, objs=(), enable=None, control=0, eva=0,
     colours)], `objs` of objects(), `enable` the window bits of each pixel."""
     if enable is None:
         enable = np.full((HIGH, WIDE), EVERY, dtype=np.int32)
-    # back to front: a lower priority in front, objects before a background of
-    # theirs, BG0 before BG1
     stack = [((p, n + 1), 1 << n, c, None) for p, n, c in backgrounds]
     stack += [((p, 0), OBJ, c, s) for p, s, c in objs]
     stack.sort(key=lambda layer: layer[0], reverse=True)

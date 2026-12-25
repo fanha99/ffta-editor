@@ -76,7 +76,7 @@ def read_indexed(path):
     raw = zlib.decompress(idat)
     stride = (w * depth + 7) // 8
     prev = bytearray(stride)
-    if depth < 8:           # byte -> its pixels, left one in the high bits
+    if depth < 8:
         unpacked = [[v >> s & (1 << depth) - 1
                      for s in range(8 - depth, -1, -depth)]
                     for v in range(256)]

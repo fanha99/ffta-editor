@@ -19,8 +19,7 @@ from ffta.scene import newscene, scriptasm
 from ffta.strings import textcodec as tc
 
 FOLDER = 'scenes'
-SCENE_MAP = 'scene'             # setmap: the battle's own map
-# op -> (pattern of its line, how to write it back)
+SCENE_MAP = 'scene'
 _LINES = {
     'say': (r'message \{(\d+)\} (\d+) (\d+)', 'message {{{n}}} {actor} {flags}'),
     'place': (r'place (\d+) (\d+)/(\d+) (\d+) (\d+/\d+) (\d+)',
@@ -56,8 +55,6 @@ _KEYS = {
 }
 
 
-# commands that no branch holds: they start, end or wait for a part of the
-# script, or build the map under it.  Jumps and labels are out too.
 NOT_IN_BRANCH = ('end', 'finish', 'goto', 'spawn', 'spawn_as', 'wait_all',
                  'wait_kind', 'stop_children', 'setmap', 'maptype',
                  'load_units')
@@ -209,7 +206,6 @@ def lines_of(steps):
         run = [steps[n] for n in block(steps, at)] if side else [steps[at]]
         at += len(run)
         if side:
-            # labels of its own for a new branch, or one found cut in two
             if side is True or side in done:
                 side = fresh_side(steps, done)
             done.append(side)
@@ -226,8 +222,8 @@ def lines_of(steps):
 
 def problems(steps):
     """What would build and still go wrong: [(kind, step number, actor)]."""
-    there, others, found = set(), {}, []    # others: left by no `remove`
-    everyone = False                        # the battle's units are on the map
+    there, others, found = set(), {}, []
+    everyone = False
     for n, step in enumerate(steps):
         words = line_of(step).split() or ['']
         name = words[0]
@@ -353,7 +349,7 @@ class Scenes:
                         and isinstance(spec.get('name'), str)
                         and isinstance(spec.get('script'), list)):
                     raise ValueError('a scene has "name" and "script"')
-            except ValueError as e:     # a hand edit: say so, leave it alone
+            except ValueError as e:
                 self.errors.append('%s/%s: %s' % (FOLDER, name, e))
                 continue
             self.files[name] = spec

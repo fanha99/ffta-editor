@@ -21,15 +21,14 @@ def _number(unit, field):
 
 
 class ShippedPage(shipped.Shipped):
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
     combo, spin = QuestPage.combo, QuestPage.spin
 
     def __init__(self, workspace):
         super().__init__(workspace)
         self.unit, self.tiles_mode = 0, False
-        self.area, self.shown = None, None      # the map's scroll box
+        self.area, self.shown = None, None
 
-    # ---- the list -----------------------------------------------------------
     def label(self, i):
         map_id = int(self.encounters.row(i)['map'])
         name = (', '.join(self.called.get(i, ())) or self.where.get(i)
@@ -46,7 +45,6 @@ class ShippedPage(shipped.Shipped):
     def icon(self, i):
         return QIcon()
 
-    # ---- the form -----------------------------------------------------------
     def change(self, window, i, call):
         """Run `call` on the state of encounter `i` and store it, as one step."""
         state = self.state(i)
@@ -57,7 +55,6 @@ class ShippedPage(shipped.Shipped):
         tr = window.tr_
         state = self.state(i)
         units = state['units']
-        # deleted units keep their place in the list; the form hides them
         alive = [n for n, u in enumerate(units)
                  if u['kind'] != unitsheet.GONE]
         self.unit = max(0, min(self.unit, len(units) - 1))
@@ -270,7 +267,6 @@ class ShippedPage(shipped.Shipped):
 
         view.clicked.connect(click)
         window.editors['map_view'] = view
-        # stay where the player scrolled to, unless the map is another one
         kept = None
         if self.shown == (i, state['map']) and isValid(self.area):
             kept = (self.area.horizontalScrollBar().value(),

@@ -15,11 +15,11 @@ from ffta.ui.pages import _heading, _note
 
 CHANGED = 'background: #ffe9c7; color: black'
 COMMANDS, ELEMENT, WEAPON, STATUS, RACE = (1, 20), 2, 10, 15, 17
-NUMBER = (5, 12, 13, 14)        # p1 is a percentage or an amount
+NUMBER = (5, 12, 13, 14)
 
 
 class LawsPage(lawdata.Laws):
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
 
     def __init__(self, workspace, section):
         super().__init__(workspace, section)
@@ -32,7 +32,6 @@ class LawsPage(lawdata.Laws):
     def law_name(self, n):
         return self.sheets['law'].get(n, 'name')
 
-    # ---- the list -----------------------------------------------------------
     def title(self, i, tr):
         sheet, n = self.at(i)
         if sheet is self.sheets['set']:
@@ -50,7 +49,6 @@ class LawsPage(lawdata.Laws):
     def icon(self, i):
         return QIcon()
 
-    # ---- the choices --------------------------------------------------------
     def targets(self, type_, tr):
         """[(value, label)] for a parameter of a test type, or None."""
         none = [(0, tr('none'))]
@@ -60,7 +58,7 @@ class LawsPage(lawdata.Laws):
         if type_ == ELEMENT:
             return none + [(p + 1, tr('resist_' + e))
                            for p, e in enumerate(laws.ELEMENTS)]
-        if type_ == WEAPON:     # 0 is an empty slot, or bare hands on its own
+        if type_ == WEAPON:
             return [(0, tr('none') + ' / ' + laws.ITEM_TYPES[0])] + [
                 (p, name) for p, name in enumerate(laws.ITEM_TYPES) if p]
         if type_ == STATUS:
@@ -76,7 +74,6 @@ class LawsPage(lawdata.Laws):
             (n, '%2d  %s' % (n, self.law_name(n)))
             for n in range(1, laws.COUNT)]
 
-    # ---- the form -----------------------------------------------------------
     def mark(self, window, i, column, box):
         if self.changed(i, column):
             box.setStyleSheet(CHANGED)

@@ -14,7 +14,6 @@ from ffta.core.build import B
 from ffta.scene import cutscenes as cs
 from ffta.scene import preview
 
-# the opening (loads its map), a scene that is given one, one mid-battle
 EVENTS = (1, 4, 10)
 FRAMES = 780 + 600
 
@@ -53,7 +52,6 @@ def main():
                 f.write(image)
             out = subprocess.run([sys.executable, __file__, '--look', path],
                                  capture_output=True, text=True, cwd=t.ROOT)
-            # an empty sky is a gradient of under 30 colours
             colours = int(out.stdout.strip() or 0)
             t.check('event %d: a map is on screen' % event, colours > 40,
                     '%d colours %s' % (colours, out.stderr[-300:]))

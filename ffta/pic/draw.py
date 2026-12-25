@@ -4,7 +4,6 @@ import numpy as np
 from ffta.pic.model import Drawn
 
 _DOTS = np.arange(64).reshape(8, 8)
-# a tile's pixel numbers as drawn: plain, hflip, vflip, both
 _FLIPPED = np.stack([_DOTS, _DOTS[:, ::-1], _DOTS[::-1], _DOTS[::-1, ::-1]])
 
 
@@ -25,7 +24,7 @@ def clipped(p, left, top, width, height):
     slices of the picture it lies on and the tile pixel (tile * 64 + pixel)
     at each dot of them, outside the tiles too; None if it lies outside."""
     wide, high = p.w // 8, p.h // 8
-    first = p.tile // (p.bpp // 4)      # an 8bpp tile takes two numbers
+    first = p.tile // (p.bpp // 4)
     cells = first + np.arange(wide * high).reshape(high, 1, wide, 1)
     dots = (cells * 64 + _DOTS.reshape(1, 8, 1, 8)).reshape(p.h, p.w)
     if p.hflip:

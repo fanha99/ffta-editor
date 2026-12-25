@@ -101,13 +101,12 @@ def edited(rom, root):
     t.check('an exported folder\'s image has them',
             (image[steps - B + 1], image[scene - B]) == (99, 5))
 
-    # a tile block that packs longer than it was
     block, tile = next((k, v) for k, v in sorted(assets.read_tiles(rom).items())
                        if v['compressed'])
     path = os.path.join(d, 'spells', 'tiles', '%08X.png' % block)
     rows, palette = read_indexed(path)[:2]
     noise = random.Random(1)
-    for row in rows:                    # nothing to pack
+    for row in rows:
         row[:] = [noise.randrange(1 << tile['bits']) for _ in row]
     write_indexed(path, rows, palette, transparent=[0])
     for name, source in (('image', playdata.image(os.path.join(d, 'engine'))),

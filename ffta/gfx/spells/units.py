@@ -15,18 +15,13 @@ from ffta.gfx.spell import (ATTACKER, Frame, _at, _channels, _colour,
 from ffta.gfx.spells import numbers
 from ffta.gfx.spells.numbers import Num, Own
 
-# 0x080DCFE4's script: the frame of the flash and its effect id, the frame of
-# the action and the action
 SCRIPT = '<hBBhh'
-# effect id -> {u8 mode, colour}; colour -> {u16 to, u8 of it, u8 of its own},
-# in sixteenths (0x08147830); mode 1 is grey
 STYLES, COLOURS = 0x08395574, 0x0839554C
-# the shadow's tile: two 8x8 objects, the right one mirrored, in colour 1
 SHADOW = 0x0869AAB4
-STAND, STRUCK = 0, 8            # animations, facing 0 (0x0809836C)
-ATTACK = 4                      # the weapon's in an attack (action 7)
-HIT = -2                        # the script's action: the hit animation
-LAST = 1 << 20                  # a frame past any animation's end
+STAND, STRUCK = 0, 8
+ATTACK = 4
+HIT = -2
+LAST = 1 << 20
 
 
 class Units:
@@ -38,10 +33,8 @@ class Units:
     LAG = Own('lag.pose', 0, 'frames a pose shows after its count')
     BEGIN = Own('lag.reaction', 2, 'frames from a child to its reaction')
     GLOW = Own('lag.flash', 2, 'frames to the attacker\'s flash')
-    # 0x080DAE7C's flash
     FADE = Num(0x080DD02C, what='frames a flash takes, and takes back')
     HOLD = Num(0x080DD032, what='frames a flash stays')
-    # actions -3 and -4 (0x080DF7F8): pixels, frames a side, frames
     SHAKES = {
         -3: (Num(0x080DC6DA, what='shake pixels'),
              Num(0x080DC6DC, what='frames a side'),
@@ -97,7 +90,7 @@ class Units:
             left = k % total if loop else k
             shown = None
             for duration, command, value, record in steps:
-                if command == sprites.EVENT:        # the picture stays
+                if command == sprites.EVENT:
                     duration += holds.get(value, 0)
                 else:
                     shown = None if command == sprites.BLANK \
@@ -167,7 +160,6 @@ class Units:
         size, side, frames = self.shakes[action]
         if not 0 <= k < frames - 1:
             return 0, 0
-        # the side is swapped when its count runs out, before the frame
         off = (-size if (k + 1) // side % 2 else size) >> 1
         return off, min(off, 0)
 
@@ -188,12 +180,10 @@ def add(spell, frames, at=None):
         hits.append((None if flash == -1 else first + flash, effect,
                      None if start == -1 else first + start, action))
     hits.sort(key=lambda h: h[2] or h[0] or 0)
-    # a child's start stands its target: the pose of one on itself ends there
     stands = min((h[2] for h in spell.hits.values()), default=None) \
         if at == target else None
     stands = stands if stands is None else stands + units.begin
     stand = units.records(caster, STRUCK + units.facing, {}, LAST)
-    # a reaction the routine waits for may last past the effect
     hurt = sum(s[0] for s in spell.anim_steps(caster, STRUCK + units.facing))
     end = max([len(frames)] + [
         max((flash or 0) + 2 * units.fade + units.hold,
@@ -222,7 +212,6 @@ def add(spell, frames, at=None):
         own = plain = units.body_palette(number)
         for flash, effect in spell.flashes.items():
             own = units.flash(own, effect, t - flash - units.glow)
-        # +0x0B of a weapon's record: -1 behind the unit, else in front
         behind, front = [], []
         if over:
             side = _at(spell.rom, '<b', over[-1] + 0x0B)[0]
@@ -230,7 +219,6 @@ def add(spell, frames, at=None):
                 units.picture(over, weapon[1], *at))
         attacker = [units.shadow(plain, *at)] + behind \
             + [units.picture(records, own, *at)] + front
-        # the target: what it does itself, else (being the attacker) that
         x, y = target
         body, shown, palette, struck = idle, caster, None, False
         for flash, effect, start, action in hits:
@@ -253,7 +241,7 @@ def add(spell, frames, at=None):
             + behind + [units.picture(body, palette, x, y)] + front
         if at == target:
             frame.units = reacting
-        else:       # the lower one is in front
+        else:
             pair = [(at[1], attacker), (target[1], reacting)]
             frame.units = [p for _, found in sorted(pair, key=lambda one:
                                                     one[0]) for p in found]

@@ -16,7 +16,6 @@ from concurrent.futures import ThreadPoolExecutor
 
 import testlib as t
 
-# name -> (script, arguments before any --boot)
 SUITES = {
     'laws': ('laws_test.py', []),
     'worldmap': ('worldmap_test.py', []),
@@ -79,7 +78,6 @@ SUITES = {
     'view': ('view_test.py', []),
     'builds': ('builds_test.py', []),
 }
-# a name standing for several suites, which then run at the same time
 GROUPS = {'ui': [n for n in SUITES if n.startswith('ui-')]}
 
 
@@ -104,8 +102,6 @@ def main():
         print(__doc__)
         print('suites: %s' % ' '.join([*SUITES, *GROUPS]))
         return 2
-    # a failing check's detail can be in Vietnamese: the suites and this
-    # print it, whatever the console's code page
     os.environ['PYTHONUTF8'] = '1'
     sys.stdout.reconfigure(errors='replace')
     bad = 0

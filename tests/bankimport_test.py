@@ -142,7 +142,6 @@ with Edit((name, x, y, ((bank + 1) % 16) * 16 + 1)) as e:
     t.check('a colour of another bank is refused',
             e.error is not None, str(e.error))
 
-# a clear piece of one cell reaching into the next takes nothing drawn there
 def cell_of(p, x, y):
     return next((c for c, _ in p.cells
                  if 0 <= x - c[0] < c[2] and 0 <= y - c[1] < c[3]), None)
@@ -164,7 +163,6 @@ with Edit((name, x, y, bank * 16 + 1)) as e:
     t.check('a pixel only a piece of another cell reaches is refused',
             e.error and 'no piece' in e.error, str(e.error))
 
-# the same tile pixel from a composed picture and from its loose sheet
 sheet = 'menu/obj_b'
 item = next(s for s in screens_import.A.SHEETS if s.name == sheet)
 store = X.Store(rom)
@@ -203,7 +201,6 @@ with Edit((sheet, lx, ly, bank * 16 + c)) as e:
             e.error is None and any(name in line for line in e.log),
             str(e.log))
 
-# a background tilemap: its flipped and shared tiles
 name = 'banks/menu/name_plate/sheet'
 p = composed[name]
 x, y = next(at for at, s in sorted(p.places.items())
@@ -214,7 +211,6 @@ with Edit((name, x, y, v)) as e:
             e.error is None and rows_of(e.image, name, e.log)[y][x] == v,
             str(e.error))
 
-# a piece bank sheet
 name = 'banks/menu/unit_oval/sheet'
 p = composed[name]
 x, y = next(at for at, s in sorted(p.places.items())
@@ -225,7 +221,6 @@ with Edit((name, x, y, v)) as e:
             e.error is None and rows_of(e.image, name, e.log)[y][x] == v,
             str(e.error))
 
-# rectangles the code lays out
 name = 'banks/menu/ability_labels/sheet'
 p = composed[name]
 t.check('every tile of the rectangles is a piece of its own block',

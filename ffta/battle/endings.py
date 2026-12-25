@@ -28,22 +28,22 @@ import struct
 from ffta.scene import scriptasm
 from ffta.core.build import B, EVENT_COUNT, RELOCATABLE
 
-GROUPS = (15, 33, 34, 36, 46, 48, 49, 54)   # no battle entry, no triggers
-GENERIC = 61                                # the generic battles' group
-SCRIPTS = 5                                 # 61:0..61:4
-FIRST_EVENT = 173                           # event of 61:0; 61:n is this + n
-WON = 2                                     # 61:2, the victory scene
+GROUPS = (15, 33, 34, 36, 46, 48, 49, 54)
+GENERIC = 61
+SCRIPTS = 5
+FIRST_EVENT = 173
+WON = 2
 MARCHE = 2
-KEPT = 47                    # unit bit: cannot be taken off the deploy screen
-BANK_ENDS = (5, 6, 7)                       # trigger banks that name 61's events
-TURNS_BANK = 3                              # run as a turn starts
+KEPT = 47
+BANK_ENDS = (5, 6, 7)
+TURNS_BANK = 3
 
 ARCHIVE, ARCHIVE_LITERAL = 0x08A1A908, 0x0800A148
-LENGTHS = 0x0836D5A4                        # {u16 length, u32 handler} x 17
+LENGTHS = 0x0836D5A4
 BANKS, INDICES = 8, 63
 STOP, JUMP, EVENT, UNIT_TURN, TURN_SUM = 0x00, 0x01, 0x05, 0x07, 0x0B
-STANDING, HP_AT_LEAST = 0x06, 0x09         # branch while the unit is so
-LOST = 0xAA                            # event of a lost mission, as when Marche falls
+STANDING, HP_AT_LEAST = 0x06, 0x09
+LOST = 0xAA
 KEYS = ('survive', 'defeat', 'protect')
 
 
@@ -102,7 +102,6 @@ def turn_script(turns, unit, event):
         test = bytes([TURN_SUM, turns + 1])
     else:
         test = bytes([UNIT_TURN, unit, turns + 1])
-    # if the test passes, jump the stop
     return (test + struct.pack('<H', 1) + bytes([STOP, EVENT])
             + struct.pack('<H', event) + bytes([STOP]))
 
@@ -223,7 +222,6 @@ def add(builder, rules, battles):
     wanted = [plan(rule, *battle) for rule, battle in zip(rules, battles)]
     kinds = list(dict.fromkeys(wanted))
     count = getattr(builder, 'event_count', EVENT_COUNT)
-    # an entry holds its event in one byte
     most = min(len(GROUPS), len(range(count, 256, SCRIPTS)))
     if len(kinds) > most:
         raise ValueError('at most %d different endings' % most)
@@ -250,7 +248,6 @@ def add(builder, rules, battles):
             old = events[4 * (FIRST_EVENT + k):4 * (FIRST_EVENT + k) + 4]
             events += bytes([group, index + k, old[2], old[3]])
         won = new[FIRST_EVENT + WON]
-        # defeats first: losing and winning at once is a loss
         guards = b''.join(guard(bytes([STANDING, u]), LOST)
                           for u in protect)
         if defeat:

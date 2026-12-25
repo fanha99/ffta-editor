@@ -40,19 +40,17 @@ from ffta import savefile
 import worldmap_data_boot as wm
 
 GOBLIN_SET = 88
-FRAME = 15100               # nobody placed yet, the Goblin on the screen
-AFTER = 20100               # Waiting: the Goblin has had a turn
-ATTACKS, OTHER, NEVER = 21, 2, 14       # AI rules
-DISPATCH, PAY = 123, 1000               # a dispatch counted down in days
+FRAME = 15100
+AFTER = 20100
+ATTACKS, OTHER, NEVER = 21, 2, 14
+DISPATCH, PAY = 123, 1000
 SPEC = {'battles': nb.SPEC['battles'][:1]}
-# the added ability: Fire's copy at another cost, in the Viera archer's list
 FIRE, ADDED, COST = 23, 347, 9
-ARCHER_UNIT, ENTRY, METEOR = 5, '4 55', 466     # METEOR: a name id of ui.tsv
-BOW_GRANT, ARCHER_JOB = 118, 33                 # the grant record of her bow
-# the scene's waits have a length each, which says where the script stands
+ARCHER_UNIT, ENTRY, METEOR = 5, '4 55', 466
+BOW_GRANT, ARCHER_JOB = 118, 33
 BASE, TURNED, GESTURED, LOOPING, STOOD, POSED, AGAIN, SIDE, JOINED = (
     31, 32, 33, 61, 34, 35, 36, 37, 38)
-SAMPLES = (6, 12, 20, 28, 36, 44, 46, 48, 56, 100)  # frames into a command
+SAMPLES = (6, 12, 20, 28, 36, 44, 46, 48, 56, 100)
 VARIANTS = ('full', 'no-turn', 'no-gesture', 'no-pose', 'no-stand',
             'no-corner', 'waiting')
 TEMPLATE = SPEC['battles'][0]['encounter']['template']
@@ -60,7 +58,7 @@ TEMPLATE = SPEC['battles'][0]['encounter']['template']
 rom = t.rom()
 W = t.work('builds', 'x')[:-2]
 TRACING = sys.argv[1:2] == ['--trace']
-if not TRACING:                 # a traced run plays an image kept there
+if not TRACING:
     shutil.rmtree(W, ignore_errors=True)
     os.makedirs(W)
 
@@ -73,9 +71,9 @@ def build(**project):
 
 
 base = None if TRACING else build()
-images = {'base': base}         # seen on the deployment screen
-waiting = {}                    # seen after the Goblin's first turn
-returned = {}                   # read from RAM after a dispatch is back
+images = {'base': base}
+waiting = {}
+returned = {}
 
 
 def sheet():
@@ -117,7 +115,7 @@ def tiled():
     start = text.index('\n', start) + 1
     end = text.rindex('\n', start, text.index('</data>', start))
     rows = [r.rstrip(',').split(',') for r in text[start:end].split('\n')]
-    tile = rows[42][42]                 # around the deployment tile
+    tile = rows[42][42]
     for row in rows[40:48]:
         row[36:48] = [tile] * 12
     with open(path, 'w', encoding='utf-8', newline='\n') as f:
@@ -202,7 +200,7 @@ def held(sav):
     record = ((DISPATCH | 1 << 10).to_bytes(3, 'little')
               + bytes([0xFF, 0, 0, 1, 0]))
     for offset, value in (
-            (0x21C8, record + bytes(8)),            # the list's one node
+            (0x21C8, record + bytes(8)),
             (0x25C8, (0x020021C8).to_bytes(4, 'little') + bytes(8)),
             (0x28C8, (0x020025C8).to_bytes(4, 'little')),
             (unit + 0x16, DISPATCH.to_bytes(2, 'little')),
@@ -224,8 +222,8 @@ def scene_steps(scenes, key, without):
     corners = (0, 0) if without == 'no-corner' else (130, 146)
     walk = dict(new('walk', 8), x=11, y=8, facing=1)
     if without != 'waiting':
-        walk['side'] = True             # "At the same time"
-    return (scenes.steps(key)[:-1]      # the opening without its line
+        walk['side'] = True
+    return (scenes.steps(key)[:-1]
             + [dict(new('place', 2), x=8, y=7),
                dict(new('place', 8), x=12, y=4, facing=2),
                new('camera', 2), wait(BASE)]
@@ -290,7 +288,7 @@ def trace(path, folder):
     each change), eP.png (the last frame at position P), mP_F.png (F frames
     after it came to P) and end.png (600 frames after `event` 3).  A position
     is the offset of the next instruction: at P the one before P is running."""
-    from research.scene_trace import Ram        # one game per process
+    from research.scene_trace import Ram
     with open(path, 'rb') as f:
         image = f.read()
     battle = next(p for p, w in instructions(image) if w == ['event', '3']) + 2
@@ -298,7 +296,6 @@ def trace(path, folder):
     ram, out, began, since, last, shown = Ram(core), [], None, 0, None, None
 
     def save(name, picture):
-        # turned into colours only here: it is slow, a frame at a time
         core.picture = picture
         rgb = core.rgb()[2]
         Image.frombytes('RGB', (240, 160), rgb).save(
@@ -480,7 +477,7 @@ def ability_images():
     window.commit('mp', str(COST))
     window.show_table('learn', ENTRY)
     pick('ref', added)
-    pick('name_id', METEOR)         # the page filled in "Fire"
+    pick('name_id', METEOR)
     out = {'ability': window.ws.build()[0].result()}
     pick('ref', FIRE)
     pick('name_id', METEOR)
@@ -492,7 +489,6 @@ def ability_images():
             not errors and added == ADDED
             and page.get(ENTRY, 'ref') == str(ADDED), errors)
 
-    # the archer's bow teaches it too
     path = os.path.join(folder, 'stats', 'grants.tsv')
     with open(window.ws.was('stats/grants.tsv'), encoding='utf-8-sig') as f:
         rows = [r.split('\t') for r in f.read().split('\n')]
@@ -549,11 +545,10 @@ def ability_jobs(game, sav, images):
     with open(mastered, 'rb') as f:
         mastered = f.read()
     a, down, left = wm.A, wm.DOWN, wm.LEFT
-    # Action, Aim, the second entry, the unit beside, A, Do it
     presses = [k for k in nb.keys() if k[0] <= 18800]
     presses += [(19000, down), (19100, a), (19300, down), (19500, a),
                 (19900, left), (20100, a), (21000, a), (21400, a)]
-    menu, cast = [19400], [19400, 21500, 22200]    # 21500: its banner
+    menu, cast = [19400], [19400, 21500, 22200]
     return [('learnt', images['ability'], mastered, presses, cast),
             ('learnt-fire', images['ability-fire'], mastered, presses, cast),
             ('unlearnt', images['ability'], sav, presses, menu),
@@ -594,9 +589,9 @@ def boot():
     with open(t.new_game_save(), 'rb') as f:
         sav = wm.world_save(f.read())
 
-    tough = sav                 # nobody falls while Waiting
+    tough = sav
     for i in range(6):
-        for off in (0x18, 0x1A, 0x22, 0x26):    # HP, its maximum, defences
+        for off in (0x18, 0x1A, 0x22, 0x26):
             tough = wm.poke(tough, savefile.UNIT + i * savefile.UNIT_STRIDE
                             + off, (999).to_bytes(2, 'little'))
     waiting['ai-base'] = base

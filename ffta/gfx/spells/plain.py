@@ -13,13 +13,6 @@ from ffta.gfx.spells.numbers import Num, Own, read as number
 
 
 
-# animation: loader (sequence, entries), particle objects (table, count),
-# songs (table, events), pose (entries, animation facing 0, swing sound,
-# frames waited after it, then if not the first the entry whose event it waits
-# for and if not the captured caster's the sprite set posing) and palette
-# scripts.  261, 280, 285 are monsters' skills (Goblin, Antlion, Tonberry; the
-# captured caster has no such animation).  172 and 79 have other objects for a target that
-# is not shown (0x080DD580); that is left out
 TABLE = {
     79: ((0x0839AAFC, 3), (0x0839AB20, Num(0x080F34B2)), (0x0839AB6C, Num(0x080F34D0)),
          (0x0839AB64, 0x6C, True, 0), ()),

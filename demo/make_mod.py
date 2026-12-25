@@ -26,7 +26,7 @@ from ffta.field import picmap
 from ffta.gfx import portraits
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
-BANK = 1                                    # the opening's dialogue bank
+BANK = 1
 
 
 def read(path):
@@ -43,19 +43,16 @@ def edit(rom, ws, art):
     def at(*parts):
         return path_in(ws, *parts)
 
-    make.build(rom, art)                    # writes the pictures not there yet
+    make.build(rom, art)
 
     garden = picmap.read_png(os.path.join(art, 'map.png'))
     mapdata.write_dir(picmap.map_data(garden, make.art.AREA),
                       os.path.dirname(at('maps', 'new1', 'x')))
 
-    # the two characters: sprites, portraits, names, unit records
     for n, (who, unit, sprite_set, face, _, _) in enumerate(make.CAST):
         for k in range(4):
             shutil.copyfile(os.path.join(art, '%s%d.png' % (who.lower(), k)),
                             at('sprites', who.lower(), '%d.png' % k))
-        # only what the portrait's own sprites cover can be written
-        # in the picture's own colours: the build makes a palette of them
         shown, colours = read_indexed(
             os.path.join(art, who.lower() + '_face.png'))[:2]
         inside = [[0] * len(line) for line in shown]
@@ -70,7 +67,6 @@ def edit(rom, ws, art):
                   palette_bank=0, custom_palette=0, enemy_palette_bank=0,
                   enemy_custom_palette=0, portrait=face)
 
-    # the talk replaces the first lines of the opening's bank
     text = read(at('dialogue.txt'))
     says = []
     for i, (speaker, line) in enumerate(make.TALK):
@@ -81,7 +77,6 @@ def edit(rom, ws, art):
         says.append('message %d %d 0' % (i, speaker))
     write(at('dialogue.txt'), text)
 
-    # and the scene replaces the opening's script
     text = read(at('scripts.txt'))
     start = text.index('[script 1:0 ')
     start = text.index('\n', start) + 1

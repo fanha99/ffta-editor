@@ -11,8 +11,6 @@ import sys
 from ffta.core.ffta_lzss import decompress
 from ffta.strings.text import char
 
-#: The full glyph table lives in textcodec, which imports this module for
-#: CONTROL and expand_format1, so it cannot be bound here at import time.
 _CHARS = None
 
 
@@ -37,7 +35,6 @@ B = 0x08000000
 MAX_ENTRIES = 4096
 SENTINEL = 0xFFFF
 
-# func_0801439C: format-1 control byte -> the @-letter the renderer emits
 CONTROL = {
     0x80: 0x25, 0x81: 0x67, 0x82: 0x6C, 0x83: 0x66, 0x84: 0x66,
     0x86: 0x74, 0x87: 0x72, 0x88: 0x6E, 0x89: 0x73, 0x8A: 0x63,
@@ -45,14 +42,10 @@ CONTROL = {
     0x90: 0x77, 0x91: 0x6B, 0x93: 0x3C, 0x94: 0x3E, 0x95: 0x79,
     0x96: 0x21,
 }
-# controls that carry no parameter byte (func_08013F20's first switch arm)
 NO_PARAM = {0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8D, 0x8E, 0x8F, 0x90, 0x91, 0x95}
-# controls that carry one parameter byte
 ONE_PARAM = {0x80, 0x81, 0x82, 0x86, 0x87, 0x93, 0x94, 0x96}
-# 0x83 and 0x84 expand to @f with a fixed discriminator then a parameter
 TWO_PART = {0x83: 0x4C, 0x84: 0x52}
 
-# @-controls that take no parameter in the expanded stream (func_0801407C)
 CTRL_NONE = set(b'abcknpsuwxy')
 CTRL_TWO = set(b'f')
 
@@ -98,10 +91,6 @@ def render(buf):
         if b == 0x00:
             break
         if 0x80 <= b <= 0x8F:
-            # A glyph index is 15 bits: the low nibble of this byte is its
-            # high half. 0x80 0x12 is glyph 0x12 and 0x81 0x23 is 0x123,
-            # which is where the kanji start - reading only 0x80 dropped
-            # every one of them on the floor as a stray byte.
             if i + 1 >= n:
                 break
             out.append(glyph(((b & 0x0F) << 8) | buf[i + 1]))
@@ -110,10 +99,10 @@ def render(buf):
             if i + 1 >= n:
                 break
             c = buf[i + 1]
-            if c == 0x73:        # @s
+            if c == 0x73:
                 out.append(' ')
                 i += 2
-            elif c == 0x6E:      # @n
+            elif c == 0x6E:
                 out.append('\n')
                 i += 2
             elif c in (0x3C, 0x3E):
@@ -220,7 +209,6 @@ def read_bank(rom, base, limit=None):
             continue
         off = real[k]
         if off in seen:
-            # an unused table slot: it repeats an offset already decoded
             msgs.append({'index': k, 'duplicate_of': seen[off]})
             continue
         seen[off] = k

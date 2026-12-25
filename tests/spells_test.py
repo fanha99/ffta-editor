@@ -29,7 +29,7 @@ from ffta.core.memo import of_rom
 
 FIRE, POTION_ABILITY = 24, 251
 FIRE_PALETTES = [0x088E9C0C, 0x088E9C14]
-WORKERS = min(4, os.cpu_count() or 1)      # processes that draw
+WORKERS = min(4, os.cpu_count() or 1)
 
 
 _dumped = []
@@ -68,7 +68,7 @@ def turn_fire(rows):
 
 
 GROUND = [[(32, 40, 56)] * 240] * 160
-_sources = []       # in a drawing process: the ROM, the image of the files
+_sources = []
 
 
 def _open(d):
@@ -122,9 +122,9 @@ def _compare(job):
 def exported(rom):
     """Every animation from the exported files is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
-    shutil.rmtree(d)        # export keeps a spells/ that is already there
+    shutil.rmtree(d)
     playdata.export(rom, d)
-    playdata.image(d)       # made once, the drawing processes read it
+    playdata.image(d)
     with ProcessPoolExecutor(WORKERS, initializer=_open,
                              initargs=(d,)) as pool:
         casts = pool.map(_compare, [('casting', k) for k in casting.KINDS])
@@ -167,16 +167,15 @@ def standing(rom):
     played = players.effect(rom, 231)
     record = played.anim_steps(31, 0x6D)[0][3] - B
     moved = bytearray(rom)
-    moved[record + 0x0C] ^= 4           # the first pose record's x offset
+    moved[record + 0x0C] ^= 4
     other = cast(bytes(moved))
     changed = [n for n, (a, b) in enumerate(zip(pictures(mine),
                                                 pictures(other))) if a != b]
-    # 8 frames long, from frame 1
     t.check('a changed pose record moves the frames that show it, and only '
             'them', changed == list(range(1, 9))
             and effects(mine) == effects(other), changed)
     flashed = bytearray(rom)
-    flashed[0x08397CE4 - B + 2] = 3     # the script's flash: another effect
+    flashed[0x08397CE4 - B + 2] = 3
     other = cast(bytes(flashed))
     changed = [n for n, (a, b) in enumerate(zip(pictures(mine),
                                                 pictures(other))) if a != b]
@@ -245,7 +244,6 @@ def static(rom):
     with open(os.path.join(folder(rom, 'numbers', lambda rows: None),
                            'numbers.tsv'), encoding='utf-8') as f:
         table = f.read().split('\n')
-    # a row that may grow: a count may not
     line = next(i for i, row in enumerate(table[1:], 1)
                 if not row.endswith('count'))
     first = table[line].split('\t')
@@ -363,51 +361,51 @@ def playing(rom):
                313: 197, 41: 65, 63: 127, 2: 97, 3: 119, 4: 153, 6: 169, 7: 181, 102: 169, 12: 235, 13: 170, 16: 64, 17: 65, 19: 53, 33: 103, 59: 63, 64: 65,
                303: 53, 24: 46, 25: 58, 26: 90, 27: 49,
                28: 55, 29: 69, 30: 75, 31: 80, 32: 81}
-    lengths.update(dict.fromkeys(range(186, 199), 34))      # Beastmaster
-    lengths.update({a: 30 if a < 165 else 87 for a in range(160, 168)})   # Steal
-    lengths.update(dict.fromkeys((75, 76, 77, 78, 120, 138, 142, 289), 27))  # breaks
-    lengths.update({247: 66, 248: 88, 249: 122})            # potions
-    lengths.update({146: 93, 147: 38, 148: 77, 149: 67, 150: 38})  # veils
-    lengths.update(dict.fromkeys(range(199, 208), 123))     # morphs
-    lengths.update(dict.fromkeys(range(239, 247), 437))     # Gadgeteer
-    lengths.update({87: 37, 92: 37, 181: 63})               # Subdue's
-    lengths.update(dict.fromkeys(range(234, 239), 94))      # status shots
-    lengths.update({130: 138, 133: 138})                    # Mog Guard, Shield
-    lengths.update({11: 86, 104: 86})                       # Dispel, Holy Sign
-    lengths.update({81: 114, 134: 114, 112: 176, 174: 176})  # Sensor's
-    lengths.update({83: 115, 175: 115})                     # Greased, Faster
+    lengths.update(dict.fromkeys(range(186, 199), 34))
+    lengths.update({a: 30 if a < 165 else 87 for a in range(160, 168)})
+    lengths.update(dict.fromkeys((75, 76, 77, 78, 120, 138, 142, 289), 27))
+    lengths.update({247: 66, 248: 88, 249: 122})
+    lengths.update({146: 93, 147: 38, 148: 77, 149: 67, 150: 38})
+    lengths.update(dict.fromkeys(range(199, 208), 123))
+    lengths.update(dict.fromkeys(range(239, 247), 437))
+    lengths.update({87: 37, 92: 37, 181: 63})
+    lengths.update(dict.fromkeys(range(234, 239), 94))
+    lengths.update({130: 138, 133: 138})
+    lengths.update({11: 86, 104: 86})
+    lengths.update({81: 114, 134: 114, 112: 176, 174: 176})
+    lengths.update({83: 115, 175: 115})
     lengths.update({151: 110, 180: 138, 225: 83, 226: 103, 230: 120,
-                    253: 91, 257: 96})                      # plain
+                    253: 91, 257: 96})
     lengths.update({79: 148, 82: 80, 109: 104, 172: 154, 176: 147, 261: 124,
-                    280: 154, 285: 89})                     # plain
-    lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))  # Ultima
+                    280: 154, 285: 89})
+    lengths.update(dict.fromkeys((23, 116, 136, 159, 183, 315), 272))
     lengths.update({152: 77, 182: 77})
     lengths.update(dict.fromkeys((124, 125, 126), 56))
     lengths.update({90: 77, 135: 126, 216: 97, 224: 145, 250: 74, 258: 102, 259: 86, 270: 54, 286: 112, 293: 111, 298: 89, 302: 59, 336: 62})
     lengths.update({74: 106, 111: 124, 132: 172, 254: 104, 255: 90, 256: 110, 304: 99})
     lengths.update({86: 63, 118: 24, 140: 85, 169: 45, 177: 64, 215: 53, 217: 75, 228: 61, 252: 172, 271: 49, 274: 38, 288: 41})
     lengths.update({108: 49, 178: 49, 282: 49})
-    lengths.update({231: 89, 232: 92, 233: 118})            # the elemental shots
-    lengths[62] = 290                                       # Meteor
-    lengths.update({21: 294, 312: 294})                     # Giga Flare
-    lengths[297] = 73                                       # Devil Gaze
-    lengths.update({251: 82})                  # Elixir
-    lengths.update({260: 90})                  # Cureall
-    lengths.update({65: 75})                  # Toad
-    lengths.update({35: 82, 42: 82, 283: 83})               # Slow, Haste, Matra
-    lengths.update({273: 119, 278: 139})                    # Twister, Sandstorm
-    lengths.update(dict.fromkeys((14, 334, 338), 159))      # Judge, Judge Sword
-    lengths[15] = 145                                       # Break
-    lengths.update({37: 29, 97: 29})                        # Expert Guard
+    lengths.update({231: 89, 232: 92, 233: 118})
+    lengths[62] = 290
+    lengths.update({21: 294, 312: 294})
+    lengths[297] = 73
+    lengths.update({251: 82})
+    lengths.update({260: 90})
+    lengths.update({65: 75})
+    lengths.update({35: 82, 42: 82, 283: 83})
+    lengths.update({273: 119, 278: 139})
+    lengths.update(dict.fromkeys((14, 334, 338), 159))
+    lengths[15] = 145
+    lengths.update({37: 29, 97: 29})
     lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 124,
                     327: 124, 107: 125, 110: 104, 117: 125, 128: 110,
-                    141: 122, 143: 139})                    # one pose, a child
+                    141: 122, 143: 139})
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
-    mix = functools.cache(      # many animations share a song: mixed once
+    mix = functools.cache(
         lambda song: len(spell.song_pcm(rom, song)))
     t.check('every written animation plays, each as many frames as the game shows',
             {a: len(s.frames()) for a, s in played.items()} == lengths)
-    late = bytearray(rom)       # Nurse's last flower falls 10 frames later
+    late = bytearray(rom)
     late[0x08149D12 - B] += 10
     t.check('the child after Nurse\'s flowers waits for the last of them',
             [when for when, _ in players.effect(bytes(late), 85).sounds()]
@@ -443,7 +441,6 @@ def boot(rom):
     for o in t.diff_offsets(rom, colours[:len(rom)]):
         turned[o] = colours[o]
 
-    # one builder for battle and tiles: both may take free space
     b = newbattle.build(rom, spec)[0]
     struct.pack_into('<H', b.buf,
                      0x0855187C - B + 0x1C * POTION_ABILITY + 0x14, FIRE)

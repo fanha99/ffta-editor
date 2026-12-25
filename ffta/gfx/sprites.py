@@ -31,21 +31,17 @@ JOB_REC = 0x34
 JOB_COUNT = 0x74
 UNITS = 0x085273D8
 UNIT_REC = 0x0E
-UNIT_FIRST = 2            # 0 is no unit, 1 a generic one: not records
-UNIT_LAST = 0x5E          # Cid as Judgemaster
+UNIT_FIRST = 2
+UNIT_LAST = 0x5E
 FRAME_REC = 0x14
 ACTION_REC = 0x0C
-# An action record is three pointers: the unit's picture and two layers over
-# it (func_08097704; a judge's card, a weapon's second object).  Layer k of
-# action a goes by the key a + LAYER * k.
 LAYER = 1000
 ITEMS, ITEM_REC, ITEM_COUNT = 0x0851D180, 0x20, 376
-FROG_SETS = (0x2A, 0xE6)  # dry, in water: literals in func_0809801C
-BLANK = 6                 # frame command that shows no picture
-EVENT = 8                 # frame command that signals the caller
+FROG_SETS = (0x2A, 0xE6)
+BLANK = 6
+EVENT = 8
 OUT = 'assets/sprites'
 
-# GBA object dimensions, [shape][size], in pixels.
 OBJ_SIZE = {
     0: [(8, 8), (16, 16), (32, 32), (64, 64)],
     1: [(16, 8), (32, 8), (32, 16), (64, 32)],
@@ -60,7 +56,7 @@ def u16(rom, a):
 def u32(rom, a):
     return int.from_bytes(rom[a - BASE:a - BASE + 4], 'little')
 
-ARENA = (0x08A3991C, 0x08FDFFC0)    # build.py's free space
+ARENA = (0x08A3991C, 0x08FDFFC0)
 
 
 def bases(rom):
@@ -100,7 +96,7 @@ def frame_sprites(rom, addr):
             raise ValueError('sprite %d at 0x%08X has shape 3' % (k, addr))
         w, h = OBJ_SIZE[shape][size]
         x = a1 & 0x1FF
-        if x >= 256:                      # X is 9 bits and wraps
+        if x >= 256:
             x -= 512
         out.append((x, a0 & 0xFF, w, h, a2 & 0x3FF))
     return out
@@ -142,7 +138,7 @@ def _sprite_sets(rom, idx):
     for i, start in enumerate(tbl):
         if _shipped(start):
             end = next((v for v in tbl[i + 1:] if _shipped(v)), start)
-        else:           # one spritewrite.py made: a record of 0xFF ends it
+        else:
             end = start
             while u32(rom, end) != 0xFFFFFFFF:
                 end += ACTION_REC
@@ -238,7 +234,6 @@ def users(rom):
         p = rom[(o + 8) - BASE] & 0xF
         add(u16(rom, o + 4), 'units', i, p)
         add(u16(rom, o + 6), 'water', 'unit %d' % i, p)
-    # Weapon palettes (item +0x0D) are not traced; palette 0 is a stand-in.
     for i in range(1, ITEM_COUNT):
         s = u16(rom, ITEMS + i * ITEM_REC + 0x0E)
         if s:
@@ -268,7 +263,7 @@ def main():
         use = who.get(i, {'jobs': [], 'units': [], 'water': [],
                           'items': [], 'frog': False, 'palette': 0})
         pi = use['palette']
-        own = pi > 2                  # its palette is picked at run time
+        own = pi > 2
         pal = palette(rom, b['palettes'], 0 if own else pi)
         cells = []
         actions = []

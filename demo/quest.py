@@ -60,30 +60,26 @@ RACE_LISTS, MOOGLE = 0x0851BA84, 5
 GRANTS, GRANT_STRIDE = 0x08520080, 0x14
 ABILITIES, ABILITY_STRIDE = 0x0855187C, 0x1C
 
-# what is taken: all unused by the shipped game
-ABILITY = 37                    # a dummy action
-GRANT = 214                     # a grant record no item names
-ENTRY = 51                      # Juggler's empty learn-list entry
-MISSION_ITEM = 11               # "Friend Pin", which no mission gives
-# and what is changed
-KNIFE = 81                      # Zorlin Shape, sold nowhere, no mission's prize
+ABILITY = 37
+GRANT = 214
+ENTRY = 51
+MISSION_ITEM = 11
+KNIFE = 81
 JUGGLER = 40
 FIRE, FIRAGA_ENTRY = 23, 25
-SPELL_ANIMATION = 305           # Meteorite's
-SPELL_PALETTE = '0x088EBA98'    # which only it uses
-SONG, SONG_VOICES = 1, 24       # an empty slot; the scene's usual music
+SPELL_ANIMATION = 305
+SPELL_PALETTE = '0x088EBA98'
+SONG, SONG_VOICES = 1, 24
 
-A, B_DONE = 407, 408            # the two missions' records
+A, B_DONE = 407, 408
 ITEM_CODE = 375 + MISSION_ITEM
 DONE_FLAG = 0x2FF + A
 
-# name, sprite set, portrait, design, face
 CAST = (('Bip', 112, 86, art.BIP, art.bip_face),
         ('Na', 117, 102, art.NA, art.na_face))
-BIP, NA = 95, 96                # special unit ids add_specials() gives
-JOB = 2                         # an ordinary human job
+BIP, NA = 95, 96
+JOB = 2
 
-# speaker, text ("@n" breaks the line)
 TALK = (
     (BIP, 'Ban den roi! Minh la@nBip, con day la Na.'),
     (NA, 'Na lam mat cai kep@ntoc o quan ruou...'),
@@ -98,9 +94,7 @@ SCENE = ['setmap {MAP}', 'maptype 1', 'load_units',
          'brightness 19 60 100', 'wait 60',
          'walk_by %d 2 0 0 0 256' % BIP, 'wait 30',
          '{TALK}', 'wait 30',
-         # the two leave: an actor still there counts as a unit sent in
          'remove_actor %d' % BIP, 'remove_actor %d' % NA,
-         # the battle: there is no 'give' instruction, the item is its reward
          *newscene.BATTLE, 'end']
 
 
@@ -177,7 +171,7 @@ def weapon(b):
 
     moogle = b.u32(RACE_LISTS + 4 * MOOGLE)
     human = b.u32(RACE_LISTS + 4)
-    text_like = b.u16(human + 8 * FIRAGA_ENTRY + 2)     # description id
+    text_like = b.u16(human + 8 * FIRAGA_ENTRY + 2)
     b.write(moogle + 8 * ENTRY,
             struct.pack('<HHHBB', spell_name, text_like, ABILITY, 1, 10))
 
@@ -196,7 +190,7 @@ def cell(folder, sheet, row, column, value):
     path = os.path.join(folder, sheet + '.tsv')
     with open(path, encoding='utf-8-sig', newline='') as f:
         rows = list(csv.reader(f, delimiter='\t', quoting=csv.QUOTE_NONE))
-    if column not in rows[0]:               # spells' optional "hue"
+    if column not in rows[0]:
         rows[0].append(column)
     at = rows[0].index(column)
     changed = rows[1 + row]
@@ -241,7 +235,6 @@ def extras(b, rom, folder):
     rewrite, which go into the archive the scene moves."""
     sheets = os.path.join(folder, 'sheets')
 
-    # recruit pools, clan levels and gifts
     out = os.path.join(sheets, 'stats')
     stats.dump(rom, out)
     cell(out, 'recruits', 1, 'weight', 55)
@@ -249,25 +242,21 @@ def extras(b, rom, folder):
     cell(out, 'clan_gifts', 0, 'count', 2)
     stats.apply(b, out)
 
-    # laws: the first day of the second law calendar
     out = os.path.join(sheets, 'laws')
     laws.dump(rom, out)
     cell(out, 'law_sets', 1, 'day1', 20)
     laws.apply(b, out)
 
-    # world map: Sprohm gets a card keeper
     out = os.path.join(sheets, 'worldmap')
     worldmap.dump_tables(rom, out)
     cell(out, 'facilities', 1, 'card keeper', 1)
     worldmap.apply_tables(b, out)
 
-    # AI: one dice roll
     out = os.path.join(sheets, 'ai')
     ai.dump(rom, out)
     cell(out, 'ai_gates', 0, 'chance', 12)
     ai.apply(b, out)
 
-    # spell colours: the meteor turns blue
     out = os.path.join(sheets, 'spells')
     spells.dump(rom, out)
     with open(os.path.join(out, 'palettes.tsv'), encoding='utf-8-sig') as f:
@@ -275,15 +264,12 @@ def extras(b, rom, folder):
     cell(out, 'palettes', row, 'hue', 200)
     spells.apply(b, out)
 
-    # menu pictures
     title_mark(b, rom, os.path.join(folder, 'screens'))
 
-    # music
     midi = os.path.join(folder, 'tune.mid')
     tune(midi)
     add_song(b, midi, SONG, voices=SONG_VOICES)
 
-    # a line of the opening, "Then let's get this snowball fight started!"
     path = os.path.join(folder, 'dialogue.txt')
     with open(path, 'w', encoding='utf-8') as f:
         f.write('[story 1:14 flags=30 comp=0]\n'
@@ -333,7 +319,6 @@ def build(rom, folder):
     data = picmap.map_data(picmap.read_png(path), art.AREA)
     map_id, = mapdata.add_maps(b, [data])
 
-    # edits in place come before what moves a table
     lines_edited = extras(b, rom, folder)
     characters(b, rom, art_dir)
     weapon(b)

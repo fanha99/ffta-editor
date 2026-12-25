@@ -20,8 +20,6 @@ FILL = {'story': '#e8e1f5', 'script': '#dbe9f7', 'battle': '#d8f0e6',
         'data': '#fbe9cf', 'text': '#f8dde0', 'code': '#e6e6e6'}
 SANS, MONO = 'Segoe UI, Arial, sans-serif', 'Consolas, monospace'
 
-# name: (what it shows, {key: (column, row, kind, title, address line, note)},
-#        [(from, to, label)])
 DIAGRAMS = {
     'ky-nang-hoc': (
         'Job, danh sách học, vật phẩm dạy và kỹ năng, tới hàm của hiệu ứng.', {
@@ -214,7 +212,6 @@ def arrow(a, b, label, start, end):
             raise ValueError('%s -> %s: columns not side by side'
                              % (a[3], b[3]))
         ends = (ax + W, ay + H * start, bx, by + H * end)
-        # near the head, where the lines of one box lie apart
         at = (ends[0] + (ends[2] - ends[0]) * .56,
               ends[1] + (ends[3] - ends[1]) * .56 - 3)
         anchor = 'middle'

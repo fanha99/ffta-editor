@@ -34,22 +34,19 @@ INDEX_TABLE = 0x08390E44
 
 B = 0x08000000
 EMPTY_SETS = (112, 117, 186)
-SHIPPED, MAX_SETS = 248, 256            # one screen keeps a set in a byte
-# the other two per-set u16 tables: VRAM tiles, and the small picture
+SHIPPED, MAX_SETS = 248, 256
 SIZE_TABLE, SIZE_PTRS = 0x08391224, (0x08021060,)
 ICON_TABLE, ICON_PTRS = 0x08393F0C, (0x08087BD4, 0x08087C54, 0x08087D8C)
-MAX_TILES, MAX_OBJECTS = 24, 9  # the engine skips more; 9 is the most shipped
-SHOW = 1                        # the frame command that loads a picture
+MAX_TILES, MAX_OBJECTS = 24, 9
+SHOW = 1
 SHEET = 'frames.tsv'
 COLUMNS = ('action', 'frame', 'command', 'duration', 'value', 'setting',
            'dx', 'dy', 'flip_x', 'flip_y', 'picture', 'x', 'y')
-# (byte of the 20-byte frame record, struct code) for the columns after `frame`
 FIELDS = ((9, 'B'), (8, 'B'), (10, 'B'), (11, 'B'), (12, 'H'), (14, 'H'),
           (17, 'B'), (18, 'B'))
-# (cells wide, cells high) -> (OAM shape, size), largest first
 OBJECTS = (((2, 2), (0, 1)), ((2, 1), (1, 0)), ((1, 2), (2, 0)),
            ((1, 1), (0, 0)))
-PICTURE_W, PICTURE_H = 16, 32           # 8 tiles: no more than the game's own
+PICTURE_W, PICTURE_H = 16, 32
 FRONT, BACK, FRONT2, BACK2 = range(4)
 
 
@@ -200,7 +197,6 @@ def _extend(builder):
             (SIZE_TABLE, SIZE_PTRS,
              bytes(builder.buf[SIZE_TABLE - B:][:2 * SHIPPED])
              + struct.pack('<H', 16) * spare),
-            # read past its end by the game already: keep what it sees
             (ICON_TABLE, ICON_PTRS,
              bytes(builder.buf[ICON_TABLE - B:][:2 * MAX_SETS]))):
         address = builder.alloc(data)
@@ -242,11 +238,11 @@ def _place_set(builder, number, donor, blocks, tiles=None):
                       [:12 * len(donor_set['actions'])])
     for a, address in blocks.items():
         struct.pack_into('<I', table, 12 * a, address)
-    table += b'\xFF' * 12                          # where sprites.py stops
+    table += b'\xFF' * 12
     address = builder.alloc(bytes(table))
     _extend(builder)
     builder.set_u32(builder.u32(sp.SPRITE_INDEX_PTR) + 4 * number, address)
-    for literal in SIZE_PTRS[0], ICON_PTRS[0]:     # as big as the donor
+    for literal in SIZE_PTRS[0], ICON_PTRS[0]:
         t = builder.u32(literal)
         builder.set_u16(t + 2 * number, builder.u16(t + 2 * donor))
     if tiles:
@@ -330,7 +326,7 @@ def _sheet(folder):
         for key in COLUMNS:
             if key != 'picture':
                 row[key] = int(row[key])
-        if row['action'] < sp.LAYER:    # a new set has no layers
+        if row['action'] < sp.LAYER:
             out.setdefault(row['action'], []).append(row)
     for a, rows in out.items():
         rows.sort(key=lambda r: r['frame'])
@@ -394,7 +390,6 @@ def _build(builder, number, donor, folder):
         struct.pack_into('<H', block, 0, len(rows))
         shown = None
         for row in rows:
-            # the two bytes no column names come from the donor's frame
             old = anim - B + 4 + 0x14 * min(row['frame'], count - 1)
             rec = bytearray(rom[old:old + 0x14])
             for key, (at, code) in zip(COLUMNS[2:], FIELDS):
@@ -425,7 +420,6 @@ def new_set(builder, number, donor, four):
     """
     b = sp.bases(builder.src)
     tiles = [builder.alloc(tiles_of(rows)) - b['tiles'] for rows in four]
-    # one 16x32 object, its foot at the unit's position
     oam = builder.alloc(struct.pack(
         '<HHHH', 1, (-32 & 0xFF) | 2 << 14, (-8 & 0x1FF) | 2 << 14, 0)
     ) - b['oam']

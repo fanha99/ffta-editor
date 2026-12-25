@@ -10,9 +10,9 @@ from ffta.scene import effectparts as parts
 
 NAME = 'swallow'
 CLIPS = (23,)
-ANIMATION = 22              # the game's action 0x58, 4 each
-LAYER = 0x5800              # VRAM offset of the light's map
-_PICTURES = 0x084F29F8      # the sparks' object resource
+ANIMATION = 22
+LAYER = 0x5800
+_PICTURES = 0x084F29F8
 
 PARTS = (
     parts.cue(23),
@@ -59,7 +59,7 @@ class Light(parts.Played):
         colours_at = self.palette_frames(self.found['script'])
         control, weights = self.weights(self.found['blend'])
         made = self.screen_map(LAYER)
-        anchor = self.found['head'][0][2:4]     # its pixel that goes on us
+        anchor = self.found['head'][0][2:4]
         shown = max(colours_at, default=0) + 1
         end = max(opens + shown, max(sparks, default=0) + 1,
                   opens + n.swallow_gone + 1)
@@ -84,7 +84,7 @@ class Show:
         self.found, self.loaded, self.n = found, loaded, n
         (_, first, second, _), = found['cue']
         self.actors = (first, second)
-        self.length = len(self.player()[1]) + 1     # the task ends
+        self.length = len(self.player()[1]) + 1
         lead, lit = n.swallow_lead, n.swallow_lead + n.swallow_wait
         sounds = found['sounds']
         self.sounds = [(lead + tick, song) for tick, song in sounds[1:]] + \

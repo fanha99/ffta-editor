@@ -40,7 +40,6 @@ from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import assets
 from ffta.scene import numbers
 
-# the effect modules that have parts
 MODULES = ('ffta.scene.usefx', 'ffta.scene.swallowfx', 'ffta.scene.arrivalfx',
            'ffta.scene.raysfx',
            'ffta.scene.ritualfx',
@@ -266,13 +265,11 @@ def apply(builder, folder, found=None):
 
 def apply_scene(builder, scene):
     """The build's step for scene/: the numbers, data/ and the effects."""
-    from ffta.gfx.spells import playfiles       # it reads this module
+    from ffta.gfx.spells import playfiles
     numbers.apply(builder, scene)
     playfiles.apply(builder, os.path.join(scene, playfiles.DATA))
     return apply(builder, os.path.join(scene, 'effects'))
 
-
-# ---- what spells/ holds ------------------------------------------------------
 
 def spell_tiles(data, block):
     """[pixel value] of a loader tile block."""

@@ -11,25 +11,24 @@ from ffta.gfx.spells.holy import SINES
 from ffta.gfx.spells.numbers import Num
 
 FIRST = 239
-LOADER, LOADED = 0x0839FBD8, 4          # object colours and tiles
-PICTURE = 0x0839FC08                    # two entries a skill: tiles and map
-COLOURS = 0x0839FD64                    # u32 by skill: the picture's colours
-OBJECTS = 0x088E9C70                    # colours of the sparkles, a row a skill
-CHAKRA = 0x088EA81C                     # skill 6 takes them from here
-ROWS = 0x0839FD84                       # u8 by skill: that row
-SCRIPTS = 0x0839FD8C                    # u32 by skill: palette script
-MAPS = 0x0839FDAC                       # u32 by skill: the picture's map
+LOADER, LOADED = 0x0839FBD8, 4
+PICTURE = 0x0839FC08
+COLOURS = 0x0839FD64
+OBJECTS = 0x088E9C70
+CHAKRA = 0x088EA81C
+ROWS = 0x0839FD84
+SCRIPTS = 0x0839FD8C
+MAPS = 0x0839FDAC
 BLEND = 0x0894D8EC
-CASTER, SPARKLES = 0x0839FCC8, 0x0839FD10   # 3 and 2 particle objects
-COIN = 0x084FE428                       # sprite resource of the coin
-# The coin's sequence is 3..6 by the gadget's luck, the ticks of its sound by it
+CASTER, SPARKLES = 0x0839FCC8, 0x0839FD10
+COIN = 0x084FE428
 FIRST_SOUNDS, PICTURE_SOUND = 0x0839FDD0, 0x0839FDE0
 
 
 class Gadgeteer(Spell):
     WAIT = Num(0x08105C66, what='frames from the picture to the sparkles')
     IDS = range(FIRST, FIRST + 8)
-    KIND = 4                                # of the coin: the one drawn
+    KIND = 4
     TICK = Num(0x08149E56, what='frames to the sound of the coin', code='H',
                most=0xFFFF)
     SONG = Num(0x08105BC4, what='song of the coin', shift=1, most=510)
@@ -73,7 +72,7 @@ class Gadgeteer(Spell):
         each follows the end of what is before it."""
         last = max(e['start'] + sum(n for _, n in e['steps'])
                    for e in self._entries(CASTER, 3))
-        coin = last + 3             # its end is seen, then the coin is made
+        coin = last + 3
         picture = coin + sum(n for _, n in self._coin()['steps']) + 5
         return coin, picture, picture + self.WAIT + 2
 
@@ -88,7 +87,7 @@ class Gadgeteer(Spell):
         coin, picture, sparkles = self._times()
         shown = self.objects(self._entries(CASTER, 3))
         shown.update(self.objects([self._coin()], begin=coin))
-        for dx, dy in self.targets:     # one at a time
+        for dx, dy in self.targets:
             for t, pieces in self.objects(
                     self._entries(SPARKLES, 2), (self.x + dx, self.y + dy),
                     sparkles).items():
@@ -109,7 +108,7 @@ class Gadgeteer(Spell):
                 bg[first:first + len(colours)] = colours
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
             u = t - picture
-            if 0 <= u < len(alpha):     # it scrolls a pixel a frame
+            if 0 <= u < len(alpha):
                 f.bg_map, f.wave = entries, wave
                 f.scroll = -u & 511, (-u >> 1) & 511
                 f.blend = control, alpha[u]

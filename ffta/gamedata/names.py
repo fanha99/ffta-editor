@@ -19,15 +19,10 @@ from ffta.strings import textcodec as tc
 from ffta.strings.text import decode, pointer_table
 
 TABLES = {'ui': 0x085567F0, 'units': 0x08526680, 'characters': 0x085516D0,
-          'people': 0x085680DC, 'misc': 0x08557E98}   # misc: rumour titles
+          'people': 0x085680DC, 'misc': 0x08557E98}
 GROWS = ('ui', 'units')
-# pointers into the middle of a table: (literal, index it points at)
 INSIDE = {'units': [(0x08035524, 406)]}
-# tables with a fixed number of rows: once a name is changed the strings are
-# out of address order, so the end cannot be found from the pointers
 COUNTS = {'characters': 107, 'people': 725, 'misc': 92}
-# the game picks a recruit's name from one of these runs of people.tsv, by race
-# (func_080C9E00): (first id, key); race 4 is the second, above 5 the third
 PEOPLE_GROUPS = ((0, 'men'), (310, 'viera'), (500, 'monsters'))
 
 
@@ -54,8 +49,6 @@ def dump(rom, outdir, tables=TABLES):
 
 def encode(text):
     """The bytes of a name as dump() writes it."""
-    # dump() writes a glyph it has no character for as its bytes, {EE} or
-    # {81:03}; the codec spells the same glyphs {bank:code}
     text = re.sub(r'\{([0-9A-Fa-f]{2})\}', r'{00:\1}', text)
     text = re.sub(r'\{81:([0-9A-Fa-f]{2})\}', r'{01:\1}', text)
     return tc.loads(text + '@0')

@@ -41,20 +41,19 @@ class TilesetsPage:
     error = None
     fields, columns = {}, []
     restorable = False
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
 
     def __init__(self, workspace, maps):
         self.workspace, self.maps = workspace, maps
         self.palette = 0
         self.drawn = {}
-        self.sets = []              # [[maps of each palette]] of each set
+        self.sets = []
         for r in reference(workspace, 'tilesets'):
             if int(r['palette']) == 0:
                 self.sets.append([])
             self.sets[-1].append([int(m) for m in r['maps'].split()])
         self.listed = self._listing()
 
-    # ---- which sets there are -----------------------------------------------
     def shipped(self):
         return self.sets
 
@@ -91,7 +90,6 @@ class TilesetsPage:
         return [self.tr_('tiles_shipped', _numbers(maps))
                 for maps in self.shipped()[i - 1]]
 
-    # ---- the table the window wants -----------------------------------------
     def label(self, i):
         if self.is_new(i):
             return '%3d  %s' % (i, self.tr_('tiles_added'))
@@ -121,10 +119,9 @@ class TilesetsPage:
         before, self.listed = self.listed, self._listing()
         return before != self.listed
 
-    # ---- changes ------------------------------------------------------------
     def add_picture(self, path):
         """Keep the picture at `path` as a new set; returns its id."""
-        tilesets.from_picture(picmap.read_png(path))    # refuses what will not do
+        tilesets.from_picture(picmap.read_png(path))
         number = max(self._listing(), default=0) + 1
         if number > 99:
             raise ValueError('no room for another set of tiles')
@@ -148,12 +145,11 @@ class TilesetsPage:
         data = tilesets.empty_map(self._map(first), area)
         return self.maps.from_tiles(data)
 
-    # ---- the form -----------------------------------------------------------
     def picture(self, i, palette):
         if self.is_new(i):
             tiles, colours, banks = tilesets.from_picture(
                 picmap.read_png(self.path(i)))
-            row = 32 * tilesets.ACROSS          # the blank row ahead of them
+            row = 32 * tilesets.ACROSS
             return _picture(tiles[row:], colours, banks, tilesets.ACROSS)
         if (i, palette) not in self.drawn:
             maps = self.shipped()[i - 1][palette]

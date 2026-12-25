@@ -7,7 +7,6 @@ list and the judges are left to the files."""
 from ffta.battle import laws
 from ffta.ui import data
 
-# what `check` allows, as laws.apply does
 RANGES = {'rank': (1, 7), 'recommended': (0, laws.COUNT - 1),
           'law_card': (0, 1), 'antilaw_card': (0, 1), 'type': (0, 20),
           'escalation': (0, 3), 'penalty': (1, 9), 'market_category': (1, 9),
@@ -16,7 +15,6 @@ RANGES.update(('p%d' % k, (0, 255)) for k in range(1, 8))
 RANGES.update(('day%d' % k, (0, laws.COUNT - 1))
               for k in range(1, laws.SET_LEN + 1))
 CARDS = ('law_card', 'antilaw_card')
-# a page of the window -> the kind of record it lists
 SECTIONS = {'laws': 'law', 'lawsets': 'set', 'fines': 'fine'}
 
 

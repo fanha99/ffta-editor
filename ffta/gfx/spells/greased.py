@@ -7,7 +7,7 @@ target's colour script are not drawn.
 from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own
 
-LOADERS, LOADED = 0x0839AE74, 3         # one a variant
+LOADERS, LOADED = 0x0839AE74, 3
 OBJECTS = 0x0839AE7C
 POSE = 0x0839AED4
 SOUND = 0x0839AEDC

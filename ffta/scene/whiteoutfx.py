@@ -9,7 +9,7 @@ from ffta.scene import effectparts as parts
 
 NAME = 'whiteout'
 CLIPS = (8,)
-_MAP = 0x5800                       # VRAM offset of the light's map
+_MAP = 0x5800
 
 PARTS = (
     parts.entries(0x083A6AB4, 2),
@@ -88,7 +88,6 @@ class Show:
         self.lead = n.whiteout_lead
         self.length = n.clip[8]
         head, *commands = found['script']
-        # the light goes as its colours are done
         self.end = self.lead + head[4][0] + sum(c[3] for c in commands)
 
     def player(self, x=120, y=96, palette=None):
@@ -96,7 +95,7 @@ class Show:
         return light, light.frames(self.end)
 
     def act(self, stage, units, k):
-        if k >= self.end:           # the brightness stays all the way up
+        if k >= self.end:
             stage.black = 0
             stage.fade = stage.frame, 1, 16, 16, True
 

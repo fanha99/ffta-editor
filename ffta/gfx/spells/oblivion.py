@@ -7,11 +7,11 @@ and the target's reaction are not drawn.
 from ffta.gfx.spell import Burst
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCES = 0x0839DD80, 0x0839DDA4  # Oblivion's, Addle's
+SEQUENCES = 0x0839DD80, 0x0839DDA4
 SPRITE = 0x088EF09C
 SCRIPTS = 0x08949AA0, 0x08949AB4, 0x08949AC8
 BLEND = 0x0894D7E4
-SOUND = 0x0839DE0C                  # two events
+SOUND = 0x0839DE0C
 PARTICLES = 0x0839DDD4
 
 

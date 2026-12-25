@@ -115,7 +115,7 @@ def boot_battle(rom):
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('specials', 'battle', 'x')))
     sav = wm.world_save(open(t.new_game_save(), 'rb').read())
     for i in range(6):
-        for off in (0x18, 0x1A, 0x20, 0x22, 0x26):     # a party that one-shots
+        for off in (0x18, 0x1A, 0x20, 0x22, 0x26):
             sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + off,
                           nb.ATTACK.to_bytes(2, 'little'))
 

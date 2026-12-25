@@ -10,15 +10,14 @@ from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own
 
 LOADER, LOADED = 0x0839AC1C, 5
-PICTURE = 0x088F46F0                    # u8 wide, high, x, y
+PICTURE = 0x088F46F0
 MAP = 0x5800
 OBJECTS = 0x0839AC58
 SCRIPT, BLEND = 0x08949D48, 0x0894D69C
 SOUND = 0x0839AD00
 
-# 112 and 174
-COLOURS = 0x088EA990                    # its row 1 is object row 6
-LATE_SCRIPT = 0x08949FC0                # in place of SCRIPT
+COLOURS = 0x088EA990
+LATE_SCRIPT = 0x08949FC0
 POSE = 0x0839ACF8
 ARROW, ARROW_SOUND = 0x0839ACB8, 0x0839AD08
 

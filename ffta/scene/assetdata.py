@@ -33,8 +33,8 @@ from ffta.strings import dialogue, dlgarc
 from ffta.strings.messages import entry_slots
 
 ENGINE = 'engine'
-EVENTS = 234                    # entries of the event directory
-NOTICE_SLOTS = (1, 2)           # slots of the text table the notices use
+EVENTS = 234
+NOTICE_SLOTS = (1, 2)
 TILE_PALETTES = {'window': 'box', 'pointer': 'arrow', 'banner': 'banner0',
                  'icon6': 'icon', 'icon15': 'icon'}
 
@@ -57,7 +57,7 @@ def _words(values):
 
 def _events(data, out):
     base = cs.archive_base(data.rom)
-    header = {}             # address -> the script of scripts.txt that has it
+    header = {}
     for s in cs.raw_scripts(data.rom):
         header.setdefault(s['addr'], '%d:%d' % (s['group'], s['script']))
     rows = []
@@ -90,12 +90,12 @@ def _messages(data, out):
         for index, offset in entry_slots(rom, base):
             if (kind, bank, index) in dumped:
                 continue
-            if base + offset in lines:          # slots that share a message
+            if base + offset in lines:
                 rows.append((kind, bank, index, 'same', lines[base + offset]))
                 continue
             try:
                 found = data.message(kind, bank, index)
-            except Exception:                   # not a message
+            except Exception:
                 continue
             rows.append((kind, bank, index, 'bytes', found.hex()))
     _write(os.path.join(out, 'messages.tsv'),
@@ -143,12 +143,9 @@ def _sprites(data, out):
                         picture[0] + data._bases()['tiles'],
                         picture[1] + data._bases()['oam'])
                     if name not in pictures:
-                        # x, y, w, h and the first tile, which tells which
-                        # pictures share pixels
                         tiles = data.object_tiles(picture)
                         pictures[name] = [[*p[:4], t] for p, t in zip(
                             data.pieces(number, picture), tiles)]
-                    # frames.tsv names the picture of a SHOW frame only
                     if command != spritewrite.SHOW:
                         entry.append([name,
                                       min(p[0] for p in pictures[name]),

@@ -8,19 +8,18 @@ from ffta.gfx.spell import Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST = 2
-SEQUENCES, LOADED = 0x083965D0, 5       # loader sequences, entries of each
-GLOW, GLOW_MAP = 0x088F4674, 0x08396514  # u8 wide, high, x, y; (-, u32 entry)
-CASTS, CAST_COUNTS = 0x083967C0, 0x083967D8     # object entries, u8 how many
-HITS, HIT_COUNTS = 0x083967CC, 0x083967DB       # the same at the target
+SEQUENCES, LOADED = 0x083965D0, 5
+GLOW, GLOW_MAP = 0x088F4674, 0x08396514
+CASTS, CAST_COUNTS = 0x083967C0, 0x083967D8
+HITS, HIT_COUNTS = 0x083967CC, 0x083967DB
 BLENDS = 0x083967E4
-LASTS = 0x083967F0                      # u8 frames of glow, before the target
+LASTS = 0x083967F0
 SCRIPT, DELAYS = 0x0894ABA0, 0x083967F3
-SOUNDS, HIT_SOUNDS = 0x08396824, 0x0839683C     # 8 bytes each
+SOUNDS, HIT_SOUNDS = 0x08396824, 0x0839683C
 BG2_ROW = 6
 
 
 class Cure(Spell):
-    # where the first objects and the glow are placed
     CENTRE = (Num(0x080E3CFA, what='first objects, screen x'),
               Num(0x080E3CFC, what='first objects, screen y'))
     GLOW_AT = (Num(0x080E3CD6, what='glow, screen x'),

@@ -8,12 +8,12 @@ from ffta.gfx.spell import Box, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST = 9
-SEQUENCES, LOADED = 0x08396CB8, 4       # loader sequences, entries of each
-COLOURS = 0x08396CDC                    # rows for the shield
-MODELS = 0x08396CE4                     # u8 wide, high, anchor x, anchor y
-FLASHES = 0x08396CEC                    # palette scripts of the map
+SEQUENCES, LOADED = 0x08396CB8, 4
+COLOURS = 0x08396CDC
+MODELS = 0x08396CE4
+FLASHES = 0x08396CEC
 SOUNDS = 0x08396D04
-TURN = 0x08948D38                       # the script turning its colours
+TURN = 0x08948D38
 
 
 class Protect(Box):

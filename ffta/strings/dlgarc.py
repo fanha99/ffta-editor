@@ -21,10 +21,8 @@ from ffta.strings.messages import _implied_count               # noqa: E402
 B = 0x08000000
 BASE = 0x089C1484
 BASE_LITERAL = 0x08009A88
-END = 0x08A19970            # the event directory; the next structure up
+END = 0x08A19970
 SENTINEL = 0xFFFF
-# bank slot 61 is not a bank but a directory: 26 u32 offsets, from the start of
-# the archive, to u16 banks that lie behind it in the same block
 GENERIC = 61
 GENERIC_BANKS = 26
 
@@ -73,10 +71,6 @@ def banks(rom, base=None, end=END):
     base = archive_base(rom) if base is None else base
     offs = sorted(set(bank_offsets(rom, base)))
     if end - base <= offs[-1]:
-        # Same trap as cutscenes.raw_scripts(): END is where the archive stops
-        # in the shipped ROM, so on a relocated one it is below the last bank
-        # and the slice came out empty - a bank that silently read as zero
-        # bytes instead of an error.
         raise ValueError(
             'end 0x%08X is inside this archive, whose last bank starts at '
             '0x%08X - a relocated archive needs its end passed in'
@@ -170,7 +164,6 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
     top = bank_offsets(rom, base)
     blocks = dict(banks(rom, base, end))
 
-    # which distinct bank each edit lands in, keyed by the bank's old offset
     by_bank, by_who = {}, {}
     generic = {k[1:]: v for k, v in edits.items() if len(k) == 3}
     if any(k[0] != GENERIC for k in edits if len(k) == 3):
@@ -187,10 +180,6 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
         off = top[bslot]
         seen = by_bank.setdefault(off, {})
         if eslot in seen and seen[eslot] != bytes(data):
-            # Nine of the 63 bank slots are aliases for one block, so two
-            # edits can name "different banks" and mean the same bytes.  The
-            # game would see only one of them; silently picking one is how an
-            # edit to bank 40 stops being an edit to bank 41.
             raise ValueError(
                 'bank slots %s are all the one bank at +0x%X, and this edit '
                 'gives entry slot %d two different payloads (via slot %d and '
@@ -210,15 +199,14 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
             continue
         sl, ent = entries(blob)
         report['entry_slots'] += len(sl)
-        # slots past the last are new messages, appended to the bank
         added = sorted(e for e in want if e >= len(sl))
         if added != list(range(len(sl), len(sl) + len(added))):
             raise ValueError('new messages of the bank at +0x%X must be '
                              'numbered from %d without gaps, not %s'
                              % (off, len(sl), added))
         for n, eslot in enumerate(added):
-            sl.append(len(blob) + n)        # a key no entry has; _pack_bank
-            ent[sl[eslot]] = b''            # puts it after the others
+            sl.append(len(blob) + n)
+            ent[sl[eslot]] = b''
         for eslot in want:
             if not 0 <= eslot < len(sl):
                 raise ValueError('entry slot %d out of range 0..%d in the '
@@ -226,7 +214,6 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
             if sl[eslot] == SENTINEL or sl[eslot] not in ent:
                 raise ValueError('entry slot %d of the bank at +0x%X is 0x%04X,'
                                  ' not an entry' % (eslot, off, sl[eslot]))
-        # one new payload per *entry*, so slots that share an entry still do
         new = dict(ent)
         for eslot, data in want.items():
             new[sl[eslot]] = bytes(data)
@@ -234,13 +221,10 @@ def rebuild(rom, base=None, end=END, edits=None, new_banks=None):
         report['rebuilt'].append(off)
         report['grew'] += len(out[off]) - len(blob)
 
-    # pack: top table, then the banks in their original address order
     order = sorted(blocks)
     tbl = 4 * len(top)
     pos, body, moved = tbl, bytearray(), {}
     for off in order:
-        # bank 61 opens with u32 offsets, which the game cannot load from a
-        # halfword boundary
         while pos % (4 if off == directory else 2):
             body += b'\x00'
             pos += 1
@@ -286,8 +270,6 @@ def _pack_bank(sl, old, new):
                          'u16, so a bank cannot exceed 65,536' % pos)
     out = bytearray()
     for s in sl:
-        # 0xFFFF and the offsets that point into the table are raw numbers,
-        # not relocatable offsets: they are kept as they were.
         out += struct.pack('<H', moved.get(s, s))
     return bytes(out) + bytes(body)
 
@@ -346,7 +328,6 @@ def main(path):
     check('no bank was taken apart', rep['rebuilt'], [])
 
     print('\n[2] taking a bank apart and putting it back changes nothing')
-    # bank slot 1 holds the opening dialogue; re-pack it with its own bytes
     sl, ent = entries(dict(bl)[top[1]])
     same = {(1, k): ent[sl[k]] for k in range(len(sl))
             if sl[k] != SENTINEL and sl[k] in ent}
@@ -362,7 +343,6 @@ def main(path):
     newtop = [struct.unpack_from('<I', block3, i * 4)[0] for i in range(len(top))]
     check('the top table still has %d slots' % len(top),
           min(newtop) // 4, len(top))
-    # every bank at or above the grown one shifts by exactly 16
     shift = {n - o for n, o in zip(newtop, top) if o > top[1]}
     check('every later bank shifted by 16', shift, {16})
     check('earlier banks did not move',

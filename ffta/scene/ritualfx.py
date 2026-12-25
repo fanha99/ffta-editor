@@ -15,7 +15,7 @@ from ffta.scene import effectparts as parts
 
 NAME = 'ritual'
 CLIPS = (30,)
-_BURST = 0x08503B78             # the burst's object resource
+_BURST = 0x08503B78
 
 PARTS = (
     parts.cue(30),
@@ -46,8 +46,8 @@ class Ring(parts.Played):
         self.load_colours(colours)
         self.use_cells(_BURST, self.found['pictures'])
         (base, row), = self.found['layout']
-        self.bg_base[row * 16:row * 16 + 16] = [0x7FFF] * 16    # the task's
-        self.white = [base | row << 12] * 1024      # one solid tile
+        self.bg_base[row * 16:row * 16 + 16] = [0x7FFF] * 16
+        self.white = [base | row << 12] * 1024
 
     def made(self, begin):
         """({frame: Frame}, the frame the burst has ended)."""
@@ -105,7 +105,7 @@ class Pillar(holy.Holy):
         tall = _at(self.rom, '<B', holy.STRETCH)[0]
         length = max(len(beam), max(rings))
         colours, out = list(self.bg_base), []
-        for k in range(length + 2):     # the task's frames: 0 sets it up
+        for k in range(length + 2):
             for first, new, _ in script.get(k, ()):
                 colours[first:first + len(new)] = new
             if not k:
@@ -180,7 +180,7 @@ class Show:
 
     def act(self, stage, units, k):
         n = self.n
-        if k == n.ritual_lead:      # it stands at the pose's event
+        if k == n.ritual_lead:
             stage.animate_actor(units[0], n.ritual_pose // 4,
                                 (self.ready - 1, self.length))
         if k == self.pillar + n.ritual_swap and len(units) > 1:

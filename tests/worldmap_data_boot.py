@@ -30,9 +30,7 @@ A, B_, SELECT, START = 0x001, 0x002, 0x004, 0x008
 RIGHT, LEFT, UP, DOWN, R, L = 0x010, 0x020, 0x040, 0x080, 0x100, 0x200
 DUMP = L | R | SELECT
 
-# Start at the title, Load, slot 1, and on to the world map with its notices
 LOAD = [(4000, START)] + [(f, A) for f in range(4300, 6600, 300)]
-# from a world_save: cursor one path down, go there, then A to the end
 TRAVEL_KEYS = (LOAD + [(f, DOWN) for f in range(6900, 7060, 20)] + [(7300, A)]
                + [(f, A) for f in range(8700, 9200, 120)])
 
@@ -133,7 +131,7 @@ def world_save(sav):
     in slot 18 with the party on it, Sprohm in 19, Giza Plains in 20."""
     for loc, slot in ((2, 18), (3, 19), (8, 20)):
         record = 0x2CC0 + 12 * (loc - 1)
-        sav = poke(sav, record + 1, [1])            # placed
+        sav = poke(sav, record + 1, [1])
         sav = poke(sav, record + 3, [slot])
     for offset, value in ((SLOT_NOW, 18), (0x2E54, 18), (MONTH, 1), (DAY, 1)):
         sav = poke(sav, offset, [value])
@@ -180,7 +178,6 @@ def main(argv):
     game = Game(recomp, OUT)
     sav = world_save(game.new_save(rom))
     import worldmap_data_cases as cases_module
-    # the cases write differently named files, so they can boot side by side
     with ThreadPoolExecutor(max_workers=3) as pool:
         failed = sum(pool.map(
             lambda n: getattr(cases_module, 'case_' + n)(game, rom, sav),

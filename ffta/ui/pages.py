@@ -21,7 +21,6 @@ from ffta.strings import dialogue
 from ffta.strings import textcodec as tc
 from ffta.ui.data import reference
 
-# the codes that close a message; the window keeps them out of the editor
 TAIL = re.compile(r'(?:@a|@c|@0|@p)*$')
 
 
@@ -67,7 +66,7 @@ class Dialogue:
     def __init__(self, workspace):
         self.workspace = workspace
         self.path = workspace.at('dialogue.txt')
-        self.banks = None           # engine/editor/banks.tsv, when asked
+        self.banks = None
         original = workspace.was('dialogue.txt')
         self.original = {k: {'text': v}
                          for k, v in self._read(original)[1].items()}
@@ -102,14 +101,13 @@ class Dialogue:
 
     def load(self):
         self.stamp = self._stamp()
-        self.lines, self.texts, self.where = self._read(    # none: "no change"
+        self.lines, self.texts, self.where = self._read(
             self.path if self.stamp else self.workspace.was('dialogue.txt'))
         self.rows = {k for k, v in self.texts.items()
                      if v != self.original.get(k, {}).get('text')}
         self._group()
 
     def _group(self):
-        # {kind: {bank: [keys]}}, as the list groups the game's lines
         self.groups = {}
         for k in self.original:
             kind, bank = self.group_of(k)
@@ -138,7 +136,6 @@ class Dialogue:
         if bank not in self.banks or self.banks[bank]['messages'] == '-':
             return None
         count = int(self.banks[bank]['messages'])
-        # several bank numbers may be one bank: what was added to any counts
         tops = {n: r['top'] for n, r in self.banks.items()}
         for k in self.ids():
             kind, rest = k.split(' ')
@@ -167,7 +164,7 @@ class Dialogue:
         lines = list(self.lines)
         if text is None:
             n = self.where[i]
-            del lines[n - 1:n + 2]      # header, text, the blank after it
+            del lines[n - 1:n + 2]
         else:
             self.check('text', text)
             while lines and not lines[-1].rstrip('\r'):
@@ -220,7 +217,6 @@ class Dialogue:
             self.rows.add(i)
         self.stamp = self._stamp()
 
-    # ---- the list and the form ----------------------------------------------
     def label(self, i):
         line = split(self.get(i))[0].replace('\n', ' ')
         return '%s  %s' % (i, line[:60])
@@ -289,7 +285,7 @@ class People:
 
     def load(self):
         self.stamp = self._stamp()
-        self.lines, self.texts, self.where = self._read(    # none: "no change"
+        self.lines, self.texts, self.where = self._read(
             self.path if self.stamp else self.shipped)
         self.rows = {i for i, v in self.texts.items()
                      if v != self.original.get(i, {}).get('text')}
@@ -348,7 +344,6 @@ class People:
     def id_at_line(self, line):
         return next((i for i, n in self.where.items() if n == line - 1), None)
 
-    # ---- the list and the form ----------------------------------------------
     @staticmethod
     def group(i):
         return [key for first, key in names.PEOPLE_GROUPS if i >= first][-1]
@@ -422,9 +417,7 @@ class Portraits:
         self.workspace = workspace
         self.folder = workspace.at('portraits')
         self.original = _GamePortraits(self)
-        self.drawn = {}             # portrait -> (its file's stamp, QPixmap)
-        # a PNG whose last colour is not the export's may be from an old
-        # export, whose palettes only the ROM still tells
+        self.drawn = {}
         if any(_odd(os.path.join(self.folder, name))
                for name in workspace.edited_in('portraits')):
             portraits.upgrade(workspace.rom, self.folder)
@@ -489,7 +482,7 @@ class Portraits:
         with tempfile.TemporaryDirectory() as folder:
             try:
                 shutil.copyfile(path, os.path.join(folder, self.file(i)))
-                portraits.apply(self.workspace.rom, folder)    # as a build
+                portraits.apply(self.workspace.rom, folder)
             except (Exception, SystemExit) as e:
                 return str(e) or type(e).__name__
         return ''
@@ -506,7 +499,6 @@ class Portraits:
             self.rows.add(i)
         self.stamps = self._stamps()
 
-    # ---- the list and the form ----------------------------------------------
     def label(self, i):
         return '%3d' % i
 

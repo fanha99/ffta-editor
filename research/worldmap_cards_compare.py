@@ -28,8 +28,8 @@ from worldmap_data_boot import A, DOWN, LOAD, world_save
 from worldmap_pub_compare import B, compare, game
 
 UP = 0x40
-EWRAM = 0x21000                 # of 0x02000000 in mGBA's state
-TOWN, SLOT = 5, 1               # Cadoan, the one town with a card keeper
+EWRAM = 0x21000
+TOWN, SLOT = 5, 1
 STOCK = bytes((1, 90, 3, 171, 12, 100, 5, 6, 7, 8, 9, 10, 14, 15))
 
 
@@ -37,7 +37,6 @@ def step(key, ours, wait, times=1):
     return [(key, ours, wait)] * times
 
 
-# case: (stock, the keeper met, [(name, [(key, our key, frames)])])
 OPEN = (step(DOWN, None, 30, 2) + step(A, 'open', 400))
 CASES = (
     ('stock', STOCK, True, (

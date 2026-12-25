@@ -28,37 +28,31 @@ import os
 from ffta.strings.text import char as glyph_char                      # noqa: E402
 from ffta.strings.messages import CONTROL, TWO_PART, expand_format1    # noqa: E402
 
-# control byte -> width of the whole control, in bytes
 WIDTH = {}
 for _c in b'abcknpsuwxy':
     WIDTH[_c] = 2
 for _c in b'%gltr<>!':
     WIDTH[_c] = 3
 WIDTH[ord('f')] = 4
-# a choice box: @S(n), then two strings, each closed by its own NUL
 CHOICE = ord('S')
 WIDTH[CHOICE] = 3
 
 NO_PARAM = {c for c, w in WIDTH.items() if w == 2}
 ONE_PARAM = {c for c, w in WIDTH.items() if w == 3}
 
-# format-1 byte <- the control it expands to.  CONTROL maps the other way.
 FMT1_NO_PARAM = {v: k for k, v in CONTROL.items() if k not in TWO_PART
                  and v in NO_PARAM}
 FMT1_ONE_PARAM = {v: k for k, v in CONTROL.items() if k not in TWO_PART
                   and v in ONE_PARAM}
-# @f carries its discriminator in the opcode: 0x83 -> 'L', 0x84 -> 'R'
 FMT1_TWO_PART = {d: k for k, d in TWO_PART.items()}
 
-SPACE = 0x73          # @s
+SPACE = 0x73
 TERMINATOR = 0x00
 
 
 class TextError(ValueError):
     """The stream or the text does not fit the format."""
 
-
-# --------------------------------------------------------------- tokenise
 
 def tokens(buf):
     """Expanded bytes -> a list of tokens, losslessly.
@@ -69,7 +63,7 @@ def tokens(buf):
     """
     out = []
     i, n = 0, len(buf)
-    answers = 0             # NULs still owed to an @S
+    answers = 0
     while i < n:
         b = buf[i]
         if b == TERMINATOR and answers:
@@ -144,55 +138,44 @@ def untokens(toks):
     return bytes(out)
 
 
-# ------------------------------------------------------------ textual form
-
-#: glyph index -> character, read off the font itself (ffta/strings/font.py).
 HIRAGANA = 'ぁあぃいぅうぇえぉおかがきぎくぐけげこごさざしじすずせぜそぞただちぢっつづてでとどなにぬねのはばぱひびぴふぶぷへべぺほぼぽまみむめもゃやゅゆょよらりるれろゎわをん'
 KATAKANA = 'ァアィイゥウェエォオカガキギクグケゲコゴサザシジスズセゼソゾタダチヂッツヅテデトドナニヌネノハバパヒビピフブプヘベペホボポマミムメモャヤュユョヨラリルレロヮワヲン'
 
-#: read off the rendered sheets; the ordering was predicted first and then
-#: checked at 0x3D, 0x47, 0x50, 0x51, 0x5B, 0x98 and 0xA1, which all agree
 FONT = {}
 for _i, _c in enumerate(HIRAGANA):
     FONT[_i] = _c
 for _i, _c in enumerate(KATAKANA):
     FONT[0x51 + _i] = _c
 FONT.update({
-    0x0A2: '\u30f4',   # vu - a katakana, width 11 like the rest of them
-    0x0A3: '\u3001',   # ideographic comma, distinct from 0xEC
-    0x0A4: '\u3002',   # ideographic full stop, distinct from 0xE4
-    0x0A5: '\u30fc',   # long vowel mark
-    0x0E5: '\u300c',   # opening corner bracket
-    0x0E6: '\u300d',   # closing corner bracket
-    0x0E9: '\u2026',   # three dots on the baseline
-    0x0EE: ':',        # NOT an ellipsis: "let me explain:" / "I ask again:"
-    0x0F1: '/',        # "Turn attack name display ... ON/OFF."
-    0x0F6: '"',        # always paired: "little girls" who can kick
-    0x0F7: '(',        # "...never mind. (Ritz and ...)"
-    0x0F8: ')',        # "...this is over?)"
+    0x0A2: '\u30f4',
+    0x0A3: '\u3001',
+    0x0A4: '\u3002',
+    0x0A5: '\u30fc',
+    0x0E5: '\u300c',
+    0x0E6: '\u300d',
+    0x0E9: '\u2026',
+    0x0EE: ':',
+    0x0F1: '/',
+    0x0F6: '"',
+    0x0F7: '(',
+    0x0F8: ')',
     0x0FB: '[',
     0x0FC: ']',
-    0x109: '*',        # always paired: No problem! *hick* I feel great!
-    0x0ED: '\u30fb',   # centre dot: SENTO . IVARIISU  (Saint Ivalice)
-    0x0F2: '\uff5e',   # wave dash, width 11: hidoi kupo ~~~ !!
+    0x109: '*',
+    0x0ED: '\u30fb',
+    0x0F2: '\uff5e',
 })
-#: kanji, read off the rendered sheet.  Only the ones whose shape is
-#: unambiguous at 16x16; two more in the top twelve by use are left as escapes
-#: because 618 and 628 could each be one of a couple of characters and a wrong
-#: guess buys nothing.  They appear only in Japanese text that survived in the
-#: US cartridge - development cut labels and untranslated lines - so none of
-#: this is needed to write an English campaign; it just makes the dump legible.
 FONT.update({
-    0x9F2: '\u756a',   # ban   - KATTO BANGOU 001, "cut number 001"
-    0x512: '\u53f7',   # gou
-    0x1AA: '\u524d',   # mae
-    0x670: '\u52dd',   # shou  - with 0xBAD below: shouri, victory
-    0xBAD: '\u5229',   # ri
-    0x667: '\u52a9',   # jo
-    0x16F: '\u6570',   # suu
-    0x2D0: '\u89e3',   # kai   - with 0xABD below: kaihou, liberation
-    0xABD: '\u653e',   # hou
-    0x1D3: '\u4f8d',   # samurai, a job class
+    0x9F2: '\u756a',
+    0x512: '\u53f7',
+    0x1AA: '\u524d',
+    0x670: '\u52dd',
+    0xBAD: '\u5229',
+    0x667: '\u52a9',
+    0x16F: '\u6570',
+    0x2D0: '\u89e3',
+    0xABD: '\u653e',
+    0x1D3: '\u4f8d',
 })
 for _i in range(10):
     FONT[0x0A6 + _i] = chr(ord('0') + _i)
@@ -313,8 +296,6 @@ def parse(s):
             i += 1
     return toks
 
-
-# ---------------------------------------------------------- format 1 back
 
 def expand(payload):
     """Format-1 bytes -> expanded bytes, terminator included.

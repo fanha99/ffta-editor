@@ -51,7 +51,7 @@ def refused(call, word):
 with tempfile.TemporaryDirectory() as d:
     j = lambda *a: os.path.join(d, *a)
     differ = []
-    for i in (1, 5, 19, 62):            # plain, animations, tile base
+    for i in (1, 5, 19, 62):
         mapdata.write_dir(mapdata.read_map(rom, i), j('m%d' % i))
         tmx.export(j('m%d' % i), j('t%d' % i))
         before = files(j('m%d' % i))
@@ -75,7 +75,6 @@ with tempfile.TemporaryDirectory() as d:
     t.check('the folder copied keeps heights, hiding and animations',
             all(now[k] == was[k] for k in ('terrain', 'clip', 'anims')))
 
-    # paste a block of map 19 into map 1: its tileset comes along
     with open(one) as f:
         text = f.read()
     other = ('<tileset firstgid="8193" name="ffta_019" tilewidth="8" '
@@ -132,7 +131,6 @@ with tempfile.TemporaryDirectory() as d:
     def words(buf):
         return [w for w, in struct.iter_unpack('<H', buf)]
 
-    # one tile along x is 16 right and 8 down
     for label, dx, dy, named, want in (
             ('a rectangle moved by a tile names the tile it is on', 16, 8,
              name, (x + 1, y, h)),
@@ -163,7 +161,7 @@ with tempfile.TemporaryDirectory() as d:
     with open(two, 'w') as f:
         f.write(cell.sub(r'name="9/2"\2', original))
     shutil.copytree(j('m1'), j('t9'))
-    tsv = j('t9', 'terrain.tsv')                # cell 0,0 changed since export
+    tsv = j('t9', 'terrain.tsv')
     with open(tsv) as f:
         rows = f.read().split('\n')
     rows[0] = '\t'.join(['17/0'] + rows[0].split('\t')[1:])

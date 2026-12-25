@@ -17,9 +17,8 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel,
 from ffta.core import mgba
 from ffta.ui.i18n import words
 
-BOOT = 780              # frames from power on to the first one of the scene
+BOOT = 780
 SCALE = 3
-# KEYINPUT bits, as mGBA's own window maps the keyboard
 A, B, SELECT, START, RIGHT, LEFT, UP, DOWN, R, L = range(10)
 KEYS = {Qt.Key_X: A, Qt.Key_Space: A, Qt.Key_Z: B, Qt.Key_Backspace: SELECT,
         Qt.Key_Return: START, Qt.Key_Enter: START, Qt.Key_Right: RIGHT,
@@ -39,7 +38,7 @@ def pause_button(tr):
     """A button that stays down while paused, and then says what a press does."""
     button = QPushButton(tr('player_play'))
     wide = button.sizeHint().width()
-    button.setText(tr('player_pause'))      # as wide with either word
+    button.setText(tr('player_pause'))
     button.setMinimumWidth(max(wide, button.sizeHint().width()))
     button.setCheckable(True)
     button.toggled.connect(lambda paused: button.setText(
@@ -67,7 +66,7 @@ class Player(QWidget):
         self.auto = QCheckBox(self.tr_('player_auto'))
         self.speed = QCheckBox(self.tr_('player_fast'))
         for widget in (self.restart, self.pause, self.auto, self.speed):
-            widget.setFocusPolicy(Qt.NoFocus)   # keys go to the game
+            widget.setFocusPolicy(Qt.NoFocus)
             row.addWidget(widget)
         row.addStretch()
         column.addLayout(row)
@@ -75,7 +74,6 @@ class Player(QWidget):
         note.setWordWrap(True)
         note.setFixedWidth(240 * SCALE)
         column.addWidget(note)
-        # else a short desktop squeezes the buttons onto the picture
         column.setSizeConstraint(QLayout.SetFixedSize)
         self.clock = QTimer(self)
         self.clock.setTimerType(Qt.PreciseTimer)
@@ -95,7 +93,7 @@ class Player(QWidget):
         return 0x3FF & ~sum(1 << k for k in held)
 
     def tick(self):
-        if self.start is None:          # the title screen, not shown
+        if self.start is None:
             for _ in range(60):
                 self.run_frame(mgba.demo_keys(self.frame), False)
                 if self.frame == BOOT:
@@ -138,7 +136,6 @@ class Player(QWidget):
             self.held.discard(KEYS[event.key()])
 
     def event(self, event):
-        # Tab would move the focus instead of reaching keyPressEvent
         if event.type() == event.Type.KeyPress and event.key() == Qt.Key_Tab:
             self.keyPressEvent(event)
             return True
@@ -148,7 +145,7 @@ class Player(QWidget):
         return super().event(event)
 
     def mousePressEvent(self, event):
-        self.clicked = self.frame + 6   # a tap of A
+        self.clicked = self.frame + 6
         self.setFocus()
 
 

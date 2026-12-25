@@ -14,8 +14,8 @@ from ffta.core.png import write_png
 B = 0x08000000
 GLYPHS = 0x08433330
 WIDTHS = 0x084966B0
-SIZE = 128                      # bytes per glyph
-W = H = 16                      # pixels
+SIZE = 128
+W = H = 16
 COUNT = (WIDTHS - GLYPHS) // SIZE
 
 
@@ -27,10 +27,10 @@ def glyph(rom, index):
     rows = []
     for y in range(H):
         row = []
-        for half in (0, 64):                # left eight columns, then right
+        for half in (0, 64):
             for x in range(0, 8, 2):
                 byte = rom[o + half + y * 4 + x // 2]
-                row.append(byte & 0xF)      # low nibble is the left pixel
+                row.append(byte & 0xF)
                 row.append(byte >> 4)
         rows.append(row)
     return rows
@@ -68,7 +68,7 @@ def sheet(rom, path, first=0x000, count=0x100, scale=2, per_row=16, gap=0,
                 if v:
                     col = ink
                 elif x == adv and y % 2 == 0:
-                    col = grid            # where this glyph's advance ends
+                    col = grid
                 else:
                     continue
                 for sy in range(scale):
@@ -85,8 +85,6 @@ def sheet(rom, path, first=0x000, count=0x100, scale=2, per_row=16, gap=0,
     return img_w, img_h, rows_n
 
 
-#: the font uses only four of the sixteen 4bpp levels. Drawing every non-zero
-#: level as solid ink turns a kana into a blob; these shades keep the strokes.
 SHADE = {0: (255, 255, 255), 1: (0, 0, 0), 2: (110, 110, 110),
          3: (190, 190, 190)}
 

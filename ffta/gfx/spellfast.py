@@ -25,7 +25,6 @@ class Painter:
         self.spell = spell
         colour = _colour([c >> 3 for c in ground or (0, 0, 0)])
         self.under = np.full((160, 240), colour, np.int32)
-        # the 1024 tiles of the background's block, 4bpp, low nibble first
         data = np.frombuffer(bytes(spell.vram[0x8000:0x10000]), np.uint8)
         self.tiles = np.stack([data & 15, data >> 4], 1).reshape(1024, 8, 8)
         self._maps, self._objects = {}, {}
@@ -101,7 +100,7 @@ class Painter:
         obj = np.array(frame.obj_palette, np.int32)
         order = list(reversed(frame.objects))
         split = -1
-        if frame.units:             # as compose: over those of priority 3
+        if frame.units:
             order.sort(key=lambda o: o[2] >> 10 & 3 != 3)
             split = sum(o[2] >> 10 & 3 == 3 for o in order)
         for i, (a0, a1, a2) in enumerate(order + [(None, 0, 0)]):

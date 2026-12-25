@@ -12,7 +12,6 @@ from ffta.ui.lawspage import CHANGED
 from ffta.ui.pages import _heading, _note
 
 SHEET = 'stats/' + bn.FILE
-# the records whose page explains more than its title
 NOTED = ('facing_evade_divisor', 'facing_status_resist', 'level_cap',
          'exp_base', 'mission_fee_step', 'half_hp_shift')
 
@@ -25,8 +24,8 @@ def _rows(path):
 
 class BattleNumbersPage(data.Table):
     name = 'battle_numbers'
-    tr_ = staticmethod(words('en'))     # the window sets its own
-    editing = None                      # the record whose value is checked
+    tr_ = staticmethod(words('en'))
+    editing = None
 
     def __init__(self, workspace):
         self.fields = {}

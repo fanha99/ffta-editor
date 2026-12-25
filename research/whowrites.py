@@ -52,9 +52,8 @@ import sys
 
 B = 0x08000000
 CODE_END = 0x08200000
-#: store width by opcode family
 STORES = ((0x6000, 4, 'STR'), (0x8000, 2, 'STRH'), (0x7000, 1, 'STRB'))
-BACK = 14           # instructions to walk back; longer chains are rare
+BACK = 14
 
 
 def _halfwords(rom):
@@ -70,24 +69,24 @@ def base_of(rom, hw, i, rn):
     reg = rn
     for j in range(i - 1, max(-1, i - BACK), -1):
         p = hw[j]
-        if (p & 0xF800) == 0x3000 and ((p >> 8) & 7) == reg:        # ADD r,#imm
+        if (p & 0xF800) == 0x3000 and ((p >> 8) & 7) == reg:
             add += p & 0xFF
             continue
-        if (p & 0xF800) == 0x3800 and ((p >> 8) & 7) == reg:        # SUB r,#imm
+        if (p & 0xF800) == 0x3800 and ((p >> 8) & 7) == reg:
             add -= p & 0xFF
             continue
-        if (p & 0xFE00) == 0x1C00 and (p & 7) == reg:               # ADD rd,rs,#0
+        if (p & 0xFE00) == 0x1C00 and (p & 7) == reg:
             if (p >> 6) & 7:
-                return None                                        # not a copy
+                return None
             reg = (p >> 3) & 7
             continue
-        if (p & 0xF800) == 0x4800 and ((p >> 8) & 7) == reg:        # LDR r,[PC]
+        if (p & 0xF800) == 0x4800 and ((p >> 8) & 7) == reg:
             lit = (((B + j * 2 + 4) & ~3) + (p & 0xFF) * 4)
             if lit - B + 4 > len(rom):
                 return None
             return struct.unpack_from('<I', rom, lit - B)[0], add, lit
         if touches(p, reg):
-            return None        # the register is rebuilt some other way
+            return None
     return None
 
 
@@ -101,40 +100,39 @@ def touches(op, r):
     writes neither `r` nor the flow of control.
     """
     top = op & 0xF800
-    # branches, BL, BX: flow merges or r0-r3 and lr are clobbered
     if top in (0xD000, 0xD800, 0xE000, 0xE800, 0xF000, 0xF800):
         return True
     if (op & 0xFF00) == 0x4700:
         return True
-    if top in (0xB000, 0xB800):                      # PUSH/POP/ADD sp
-        if (op & 0xFE00) == 0xBC00:                  # POP: its mask writes
+    if top in (0xB000, 0xB800):
+        if (op & 0xFE00) == 0xBC00:
             return bool(op & (1 << r))
         return (op & 0xFF00) == 0xB000
-    if top in (0xC000,):                             # STMIA writes only base
+    if top in (0xC000,):
         return ((op >> 8) & 7) == r
-    if top in (0xC800,):                             # LDMIA writes its mask
+    if top in (0xC800,):
         return bool(op & (1 << r)) or ((op >> 8) & 7) == r
-    if (op & 0xFC00) == 0x4400:                      # ADD/CMP/MOV high regs
-        if (op & 0xFF00) == 0x4500:                  # CMP: no write
+    if (op & 0xFC00) == 0x4400:
+        if (op & 0xFF00) == 0x4500:
             return False
         return ((op & 7) | ((op >> 4) & 8)) == r
-    if (op & 0xFC00) == 0x4000:                      # ALU, rd = op & 7
-        if (op & 0xFFC0) in (0x4200, 0x4280, 0x42C0):   # TST, CMP, CMN
+    if (op & 0xFC00) == 0x4000:
+        if (op & 0xFFC0) in (0x4200, 0x4280, 0x42C0):
             return False
         return (op & 7) == r
-    if top in (0x2800,):                             # CMP #imm
+    if top in (0x2800,):
         return False
     if top in (0x2000, 0x3000, 0x3800, 0x4800, 0x9800, 0xA000, 0xA800):
-        return ((op >> 8) & 7) == r                  # rd in bits 8-10
-    if top in (0x9000,):                             # STR sp-relative
+        return ((op >> 8) & 7) == r
+    if top in (0x9000,):
         return False
-    if (op & 0xF000) in (0x6000, 0x7000, 0x8000):    # LDR/STR imm
-        return bool(op & 0x0800) and (op & 7) == r   # load bit set = writes
-    if (op & 0xF000) == 0x5000:                      # register-offset form
+    if (op & 0xF000) in (0x6000, 0x7000, 0x8000):
         return bool(op & 0x0800) and (op & 7) == r
-    if (op & 0xE000) == 0x0000:                      # shifts, ADD/SUB
+    if (op & 0xF000) == 0x5000:
+        return bool(op & 0x0800) and (op & 7) == r
+    if (op & 0xE000) == 0x0000:
         return (op & 7) == r
-    return True                                      # unknown: be cautious
+    return True
 
 
 def writers(rom, lo, hi):

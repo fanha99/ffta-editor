@@ -5,10 +5,10 @@ The attacker's pose and the lift of the target are not drawn.
 """
 from ffta.gfx.spell import Frame, Spell, _at
 
-LOADERS = 0x0839CC74        # u32 by variant: loader sequence
-COUNTS = 0x0839CC7C         # u8 by variant
-PICTURES = 0x0839CC80       # u32 by variant: u8 wide, high, x, y
-SOUNDS = 0x0839CC88         # two events, 8 bytes each
+LOADERS = 0x0839CC74
+COUNTS = 0x0839CC7C
+PICTURES = 0x0839CC80
+SOUNDS = 0x0839CC88
 SCRIPT, BLEND = 0x0894A6E8, 0x0894D9F4
 MAP = 0x5800
 
@@ -20,7 +20,6 @@ class MogGuard(Spell):
         animation = 130 if animation is None else animation
         if animation not in self.IDS:
             raise ValueError('animation %d is not of this routine' % animation)
-        # the ability's number: 0x85 takes the second set
         self.v = int(animation == 133)
         super().__init__(rom, x, y, palette)
 

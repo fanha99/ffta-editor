@@ -38,20 +38,17 @@ from xml.sax.saxutils import quoteattr
 from ffta.field import mapdata, picmap
 from ffta.gfx import screens_gba as gba
 
-SIDE = 64                   # cells each way, 8x8 pixels
-BANKS, RAW = 8, 1024        # palettes, tile numbers
+SIDE = 64
+BANKS, RAW = 8, 1024
 COLUMNS = 32
-LAYERS = (('ground', 1), ('props', 0))      # bottom first, as Tiled lists them
-# object layers: clipping plane, colour in Tiled
+LAYERS = (('ground', 1), ('props', 0))
 HIDING = {'hide_ground': (1, '#3070ff'), 'hide_props': (0, '#ff4040')}
-CW, CH, ACROSS = 16, 8, 32  # a clipping cell in pixels, cells across
-OUTSIDE = (31, 31, 31)      # shipped maps mark cells of no tile so
+CW, CH, ACROSS = 16, 8, 32
+OUTSIDE = (31, 31, 31)
 FLIP_X, FLIP_Y, OTHER = 0x80000000, 0x40000000, 0x30000000
 EMPTY = (None,) * 64
 SHEET = 'sheet.png'
 
-
-# ------------------------------------------------------------------ tile pixels
 
 def _values(tiles, at):
     """64 colour numbers of the tile at byte `at`."""
@@ -105,8 +102,6 @@ def render(data):
     return {n: [seen[e] for e in words[n * 4096:(n + 1) * 4096]]
             for n in (0, 1)}
 
-
-# ---------------------------------------------------------------------- hiding
 
 def _plane(data, n):
     return list(struct.unpack_from('<2048H', data['clip'], n * 0x1000))
@@ -172,7 +167,7 @@ def _word(item):
         dy = float(item.get('y')) - int(was[1])
         if (dx or dy) and was[2:] == name.split(',') \
                 and (x, y, height) != OUTSIDE:
-            across, down = dx / CW, dy / CH      # tile x - y, tile x + y
+            across, down = dx / CW, dy / CH
             if across % 1 or down % 1 or (across + down) % 2:
                 raise ValueError(
                     'the rectangle %s moved by %g,%g pixels, which is no whole '
@@ -210,8 +205,6 @@ def _hiding(group):
             words[k] = word
     return words
 
-
-# ----------------------------------------------------------------------- terrain
 
 def _cell_text(height, flags):
     return '%d/%d' % (height, flags) if flags else str(height)
@@ -267,8 +260,6 @@ def _terrain(group):
     return out
 
 
-# ------------------------------------------------------------------------ export
-
 def export(folder, out):
     data = mapdata.read_dir(folder)
     moving, colours = _animated(data), _colours(data)
@@ -304,7 +295,7 @@ def export(folder, out):
            % (COLUMNS * 8, len(rows)),
            ' </tileset>']
     sheet = os.path.join(folder, SHEET)
-    if os.path.exists(sheet):       # the picture an added tile set was made from
+    if os.path.exists(sheet):
         rows = picmap.read_png(sheet)
         wide, high = len(rows[0]), len(rows)
         shutil.copyfile(sheet, os.path.join(out, SHEET))
@@ -338,8 +329,6 @@ def export(folder, out):
         f.write('\n'.join(xml) + '\n')
 
 
-# ------------------------------------------------------------------------ import
-
 class _Tileset:
     def __init__(self, element, folder):
         home = os.path.abspath(folder)
@@ -360,7 +349,6 @@ class _Tileset:
         self.step = 8 + int(element.get('spacing', 0))
         self.columns = int(element.get('columns'))
         self.count = int(element.get('tilecount'))
-        # the one `export` put beside the map: its tile numbers are the map's
         self.ours = os.path.normcase(os.path.abspath(self.path)) \
             == os.path.normcase(os.path.join(home, 'tileset.png')) \
             and (self.columns, self.count, self.step, self.margin) \
@@ -484,8 +472,6 @@ class _Store:
 
     def __init__(self, data, moving):
         self.data = data
-        # numbers new tiles may not take: an animation is copied over its own,
-        # and some cells of a map name a tile it does not have, to show nothing
         self.kept = set(moving) | {e & 0x3FF for e, in struct.iter_unpack(
             '<H', data['layers'])}
         self.tiles = bytearray(data['tiles'])
@@ -494,7 +480,7 @@ class _Store:
             self.seen.setdefault(tuple(_values(self.tiles, 32 * k)),
                                  data['tile_base'] + k)
         self.added = 0
-        self.recoloured = set()     # pixels of the tiles whose colours changed
+        self.recoloured = set()
 
     def _bank(self, pixels):
         """(bank, colour number of each colour), the nearest the map has."""
@@ -558,7 +544,7 @@ def load(tmx, folder):
     for k, cell in floor.items():
         grid[k * 2:k * 2 + 2] = cell
     data['terrain'] = bytes(grid)
-    if planes:                          # a layer that is not there stays
+    if planes:
         data['clip'] = struct.pack('<4096H', *(
             planes.get(0, _plane(data, 0)) + planes.get(1, _plane(data, 1))))
     moving, colours = _animated(data), _colours(data)
@@ -584,7 +570,7 @@ def load(tmx, folder):
             words.append(c)
     data['layers'] = struct.pack('<8192H', *words)
     data['tiles'] = bytes(store.tiles)
-    mapdata.encode_tiles(data['tiles'], data['tile_base'])      # must fit
+    mapdata.encode_tiles(data['tiles'], data['tile_base'])
     return data, store.added, len(store.recoloured)
 
 
@@ -597,7 +583,7 @@ def import_(tmx, folder):
         if not source or not os.path.isfile(os.path.join(source, 'map.json')):
             raise ValueError('%s does not exist and the Tiled map names no map '
                              'folder to copy' % folder)
-    data, added, recoloured = load(tmx, source)     # refuse before writing
+    data, added, recoloured = load(tmx, source)
     if new:
         shutil.copytree(source, folder)
     mapdata.write_dir(data, folder)

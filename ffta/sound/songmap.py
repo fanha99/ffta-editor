@@ -34,16 +34,11 @@ OUT = 'assets/audio'
 
 BGM_OP = 0x4B
 SOUND_OP = 0x4C
-#: 0x4B's "no explicit track - use the scene default" operand.
 BGM_DEFAULT = 0xFF
 
-#: The two sound-driver entry points the script handlers reach.
-BGM_ENTRY = 0x081416DC          # -> func_081451C0, stock m4aSongNumStart
-SOUND_ENTRY = 0x08141570        # (player, id) -> MPlayStart
+BGM_ENTRY = 0x081416DC
+SOUND_ENTRY = 0x08141570
 
-#: Where each entry point's literal pool holds the song table address. These
-#: are the proof that the id is a direct index: both read 0x0814BB48, and the
-#: shift beside them is 3 (id * 8 = one slot).
 SOUND_TABLE_LITERAL = 0x081415BC
 BGM_TABLE_LITERAL = 0x081451E8
 BGM_MPLAY_LITERAL = 0x081451E4

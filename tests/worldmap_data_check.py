@@ -22,7 +22,6 @@ from ffta.gamedata import worldmap as w
 from ffta.core.build import RomBuilder
 from ffta.core.find_callers import thumb_bl_graph
 
-# (claim, [(address, halfword)])
 INSTRUCTIONS = [
     ('the calendar is 20 days by 5 months',
      [(0x08036102, 0x2813), (0x08036110, 0x2804)]),
@@ -42,7 +41,6 @@ INSTRUCTIONS = [
     ('facility entry: the u16 at +2 is what is stored for the screen',
      [(0x0803C5F2, 0x8840)]),
 ]
-# callers: the claims that something happens in one place only
 CALLERS = [
     ('the calendar advances only when a path has been walked',
      0x080360F8, [0x08044B22]),
@@ -112,10 +110,8 @@ def edits(rom):
          span(w.FACILITY + 3)),
         ('towns', {'location': '2'}, 'fee_surcharge_percent_unfreed', '7',
          span(w.TOWN + 2 * 96 + 64)),
-        # behaviour is bits 2..4 of byte 1 of the record
         ('clans', {'location': '8'}, 'behaviour', '3',
          span(w.clan_address(rom, 8) + 1)),
-        # goal 's5' = 0x85: bits 5..7 of byte 1 and 0..4 of byte 2
         ('clans', {'location': '9'}, 'goal', 's5',
          span(w.clan_address(rom, 9) + 1, 2)),
         ('clan_chance', {'active_clans': '0'}, 'percent_minus_1', '99',
@@ -129,7 +125,6 @@ def edits(rom):
     ]
 
 
-# (file, key, column, text, what is wrong with it)
 REFUSED = [
     ('slots', {'slot': '18'}, 'x', '9', 'not a multiple of 8'),
     ('slots', {'slot': '18'}, 'link1', '', 'breaks a path'),
@@ -181,7 +176,6 @@ def main(argv):
     for i, (table, key, column, text, want) in enumerate(edits(rom)):
         d = edited_dir(work, 'edit', table, key, column, text)
         got = diff(rom, apply(rom, d))
-        # a multi-byte value need not change in every byte
         r.row('%s %s %s' % (table, '/'.join(key.values()), column),
               bool(got) and got <= want,
               ' '.join('%08X' % a for a in sorted(got)))

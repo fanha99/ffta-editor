@@ -7,11 +7,11 @@ use gba_core::{Bus, Machine};
 use std::io::Write;
 
 const HOOKS: [(u32, &str); 5] = [
-    (0x0800543C, "lzss"),      // (dest, src)
-    (0x08000ADC, "qdma"),      // (node, src, dst, n)
-    (0x0814186C, "vcopy"),     // (src, dst, n)
-    (0x080051C4, "a7dec"),     // (entry, codebook)
-    (0x08005318, "a7ext"),     // (a7, dest, first, n)
+    (0x0800543C, "lzss"),
+    (0x08000ADC, "qdma"),
+    (0x0814186C, "vcopy"),
+    (0x080051C4, "a7dec"),
+    (0x08005318, "a7ext"),
 ];
 
 fn main() {

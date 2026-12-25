@@ -15,7 +15,6 @@ import testlib as t
 from ffta import export_assets, shipped, workspace
 from ffta.core import files
 
-# the slowest first, so that the last to run are short
 STEPS = sorted(export_assets.STEPS,
                key=lambda s: s not in ('sprite sheets', 'play data'))
 
@@ -51,7 +50,6 @@ def served(tops):
 
 
 def same_as_export(game):
-    # both have files of 'play data', which takes long: made once for the two
     slow = ['spells', 'scene']
     tops = [r for r in game.listdir() if r not in ('sprites', *slow)]
     sets = ['sprites/' + n for n in game.listdir('sprites')]

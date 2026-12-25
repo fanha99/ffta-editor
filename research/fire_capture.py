@@ -32,20 +32,12 @@ from ffta.core.png import write_png
 
 OUT = os.path.join(ROOT, 'build', 'fire')
 PLAYERS = (0x0200F2A0, 0x0200F2E0, 0x0200F320)
-# offsets in mGBA's serialised state
 IO, PRAM, OAM, VRAM, WRAM = 0x400, 0x800, 0xC00, 0x1000, 0x21000
 
 
-# halfwords changed in the captured ROM, to take a branch this battle's unit
-# does not: Hunting's third object needs a flag of the target (0x080A8858),
-# the status shots' particles that the status takes (0x080DD670)
-# 280's pose (movs r4, #0x5C) is one the captured caster has no pictures of:
-# the cast stops there, so it takes 0x34; so do the breaths (124..126)
 PATCHES = {181: {0x080F47DE: 0x46C0}, 280: {0x0810A5F0: 0x2434},
            **{a: {0x081087C4: 0x2634} for a in (124, 125, 126)},
            **{a: {0x081055D6: 0x46C0} for a in range(234, 239)},
-           # poses the captured caster has no events for: the cast stops
-           # there, so they take 0x34
            106: {0x080F7C34: 0x2434}, 327: {0x080F7C34: 0x2434},
            117: {0x080F9228: 0x2234},
            128: {0x080FAE7A: 0x2234}, 329: {0x080F6FE4: 0x2434}}

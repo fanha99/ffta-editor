@@ -16,10 +16,10 @@ The darkening steps and the sound are read from the play image
 """
 from ffta.gfx.spell import Spell, _at, _ramp
 
-STEPS = 0x083A7314          # 10 bytes a way (out, in): a sequence of BLDY
-WAITS = 0x083A7328          # frames before it starts, a byte a way
+STEPS = 0x083A7314
+WAITS = 0x083A7328
 SOUND = 0x083A732C
-HEIGHTS = 0x08149FB4        # frames before the sound, a byte a way
+HEIGHTS = 0x08149FB4
 
 OUT, IN = (35, 36, 37, 38, 39), (42, 43, 44)
 CLIPS = OUT + IN
@@ -51,7 +51,7 @@ def lines(way_in, x, k, n):
                 if at < 0:
                     hidden = 0, min(240, -at)
             else:
-                hidden = 0, 0           # it is back
+                hidden = 0, 0
         out.append((at, *hidden))
     return out
 
@@ -64,7 +64,7 @@ class Swipe(Spell):
                 [v & 31 for v in self.blend_values(STEPS + 10 * way)[1]])
             self.waits.append(_at(self.rom, '<B', WAITS + way)[0])
             self.sounds_after.append(_at(self.rom, '<B', HEIGHTS + way)[0])
-        self.song = self.song_events(SOUND)[0]      # (tick, song)
+        self.song = self.song_events(SOUND)[0]
 
     def level(self, way_in, k):
         """The sixteenths of black on the map and the sky `k` frames after the

@@ -78,9 +78,9 @@ from ffta.strings import textcodec as tc                              # noqa: E4
 from ffta.strings import textbanks                                    # noqa: E402
 
 B = 0x08000000
-LINES = 24                  # generic-battle lines per battle entry
+LINES = 24
 EMPTY_TEXT = '@a@c@0'
-TEXT_FLAGS = 0x30           # format 0, uncompressed, mode 3
+TEXT_FLAGS = 0x30
 CONFIG = 0x084E8FD4
 SENTINEL = 0xFFFF
 
@@ -96,7 +96,7 @@ def archives(rom):
     game reads it.
     """
     return (('config', CONFIG, False), ('story', archive_base(rom), True))
-BANKED = ('table', 'fixed')        # textbanks.py
+BANKED = ('table', 'fixed')
 HEAD = re.compile(r'^\[(\w+) (\d+):(\d+) flags=([0-9A-Fa-f]+) comp=([01])\]$')
 
 
@@ -107,7 +107,7 @@ def _plain(rom, at, fmt):
         try:
             return rom[at:at + tc.scan(rom[at:at + 0x4000])[1]]
         except tc.TextError:
-            pass                                # not a message
+            pass
     end = rom.find(b'\xff' if fmt else b'\x00', at, at + 0x4000)
     return rom[at:end + 1 if end >= 0 else at + 0x4000]
 
@@ -123,13 +123,8 @@ def entries(rom):
             banks = [(0, base)]
         for bi, bb in banks:
             if two and bi == dlgarc.GENERIC:
-                continue            # a directory; its lines are below
+                continue
             seen = set()
-            # entry_slots() drops the 0xFFFF sentinels and the offsets that
-            # point inside a bank's own slot table.  Decoding those put 11
-            # phantom messages in this dump - slot 9:9 read as
-            # 'decision.@a@c@0', the tail of a real message in the next bank -
-            # and `make_mod.py text` was writing to one of them.
             for k, off in entry_slots(rom, bb):
                 if off in seen:
                     continue
@@ -181,8 +176,6 @@ def editable(rom):
     out = []
     for e in entries(rom):
         if e['fmt']:
-            # format 1 is not re-encoded, but an empty battle line may be
-            # replaced by a format-0 one
             if (e['archive'] == 'battle'
                     and e['payload'] == b'\x8d\x8a\xff'):
                 out.append(dict(e, empty=True, flags=TEXT_FLAGS, fmt=0,
@@ -342,12 +335,12 @@ def plan(rom, path, relocate='auto'):
     rep = {'inplace': [], 'arc': {}, 'refused': [], 'skipped': 0,
            'edited': 0, 'payload_grew': 0, 'relocate': False,
            'compressed': 0, 'banks': {}}
-    banked = []                     # (entry, entry bytes, fits in place)
+    banked = []
     extent = story_extents(rom)
     generic = generic_extents(rom)
     base = archive_base(rom)
     alias = bank_offsets(rom, base)
-    story, delta = [], {}           # (entry, entry bytes, fits in place)
+    story, delta = [], {}
     for e in editable(rom):
         key = (e['archive'], e['bank'], e['index'])
         if key not in want:
@@ -365,7 +358,6 @@ def plan(rom, path, relocate='auto'):
             banked.append((e, new, fits))
             continue
         if not relocatable:
-            # single-level archive, no relocation path that has been run
             if not fits:
                 rep['refused'].append(
                     (key, 'the %s archive is not relocated, and this edit '
@@ -375,8 +367,6 @@ def plan(rom, path, relocate='auto'):
                 rep['inplace'].append((e, new[2:]))
             continue
         story.append((e, new, fits))
-        # keyed by the *distinct* bank, so two slots aliasing one block and
-        # carrying the same edit are one change, not two
         if e['archive'] == 'battle':
             delta[e['slot']] = len(new) - generic[e['slot']]
         else:
@@ -390,7 +380,6 @@ def plan(rom, path, relocate='auto'):
         rep['edited'] += 1
         story.append((e, new, False))
         delta[(alias[key[1]], key[2])] = len(new)
-    # a bank moves on its own: only the ones that must, unless told otherwise
     moving = {(e['archive'], e['bank']) for e, _, fits in banked
               if relocate == 'always' or (relocate == 'auto' and not fits)}
     for e, new, fits in banked:
@@ -510,11 +499,6 @@ def main(argv):
                   'rest copied verbatim'
                   % (rep['base'], a['size'], a['grew'], len(a['rebuilt']),
                      a['banks']))
-            # A bound, not an equality, and the difference is alignment:
-            # entries are packed to 2-byte boundaries, so each rebuilt entry
-            # can take or give back one padding byte and so can its bank.
-            # The point of checking at all is that an edit landing in the
-            # wrong slot is out by tens or hundreds of bytes, not by one.
             slack = a['grew'] - rep['payload_grew']
             if abs(slack) > len(rep['arc']) + 1:
                 raise SystemExit(

@@ -17,14 +17,14 @@ from ffta.field import mapdata
 from ffta.gfx import screens_gba
 from ffta.pic import draw, gba
 
-SIZE = 512                          # the map picture, pixels
+SIZE = 512
 CLEAR = [bank * 16 for bank in range(16)]
 
 
 def tile_memory(data):
     """uint8 (1024, 8, 8): the tile VRAM of a map, its animations not copied
     there yet."""
-    memory = np.zeros((1024, 8, 8), np.uint8)       # what an entry can name
+    memory = np.zeros((1024, 8, 8), np.uint8)
     base = data['tile_base']
     block = gba.tiles(data['tiles'], 4)[:max(0, len(memory) - base)]
     memory[base:base + len(block)] = block
@@ -55,7 +55,7 @@ def layer_rows(data, layer):
     memory = copied(tile_memory(data), anims, [0] * len(anims))
     entries = np.frombuffer(data['layers'], '<u2', 4096, layer * 8192)
     numbers = draw.text_map(memory, entries, 64).numbers
-    draw.cells_of(numbers)[entries.reshape(64, 64) == 0] = 0    # shows nothing
+    draw.cells_of(numbers)[entries.reshape(64, 64) == 0] = 0
     return [bytearray(row) for row in numbers]
 
 

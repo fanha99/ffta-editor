@@ -10,19 +10,17 @@ from ffta.ui.inputs import ComboBox
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.pages import _heading, _note
 
-# the rules whose routine says more than "has" or "lacks" one status
 DESCRIBED = (1, 2, 4, 5, 7, 8, 9, 11, 14, 15, 16, 29, 38, 49, 55, 63, 64, 65,
              75, 92)
-SHOWN = 3       # ability names in a list line
+SHOWN = 3
 
 
 class AiPage(aidata.Ai):
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
     combo, mark, number = LawsPage.combo, LawsPage.mark, LawsPage.number
 
     def abilities(self, n):
         text = self.sheets['rule'].original[n]['abilities']
-        # {EE} is the game's code for the colon in "Aim: Arm"
         return [a for a in text.replace('{EE}', ':').split(', ') if a]
 
     def label(self, n):

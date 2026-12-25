@@ -24,9 +24,6 @@ OUT = 'assets/audio'
 PCM = (0x00, 0x08)
 KEYSPLIT, PERCUSSION = 0x40, 0x80
 GB_CHANNEL = (0x01, 0x02, 0x03, 0x04)
-#: The types this ROM uses. A group ends at the first slot that is not one of
-#: them: the last group's 128th slot reads 0x57575757575757575757, which is
-#: the head of a lookup table, not a voice.
 TYPES = PCM + GB_CHANNEL + (KEYSPLIT, PERCUSSION)
 
 
@@ -81,15 +78,6 @@ def sample(rom, addr):
     flags, pitch, loop_start, length = struct.unpack_from('<4I', rom,
                                                           addr - BASE)
     rate = pitch // 1024
-    # No ceiling on the rate. There was one here, 48 kHz, on the reasoning
-    # that nothing plays faster - and it quietly dropped 11 samples whose
-    # field reads 50 kHz to 176.4 kHz, four of which named voices point
-    # straight at. The driver pitch-shifts from this value rather than
-    # playing at it, so a high number is not a contradiction; 176400 is
-    # 44100 x 4 exactly. A filter that encodes what seems reasonable instead
-    # of what the format requires hides data and invents gaps: with this one
-    # in place the sample region looked 89.5% accounted for, with four holes
-    # that were not holes.
     if not (1 <= length <= 1 << 20) or rate < 1:
         return None
     if addr - BASE + 16 + length > len(rom):

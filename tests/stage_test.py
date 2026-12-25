@@ -35,17 +35,13 @@ from ffta.scene import romdata
 from ffta.scene import scriptasm
 from ffta.scene import stage
 
-# event -> the least share of its waits that must take the game's frames
 EVENTS = {1: 0.9, 9: 0.85, 216: 0.9}
-# (event, frame) where nothing is on its way, faded or boxed -> the least share
-# of the screen's pixels that must be the game's
 STILLS = {(1, 100): 0.999, (1, 660): 0.97, (9, 200): 0.98, (73, 200): 0.99,
           (137, 200): 0.98,
-          (23, 120): 0.99,      # `units_pose`: the enemies march
-          (106, 200): 0.99,     # `actor_to_spot`, both sides marching
-          (101, 1000): 0.99,    # after boxes that `auto_advance` turned
-          (80, 204): 0.999}     # `clip 48`: a unit coming out of the light
-# loops by design (the last group), so never ends
+          (23, 120): 0.99,
+          (106, 200): 0.99,
+          (101, 1000): 0.99,
+          (80, 204): 0.999}
 LOOPING = range(227, 234)
 
 
@@ -87,7 +83,7 @@ def window_checks(rom):
     window.auto.setChecked(True)
 
     def shot():
-        picture = window.view.draw(window.stage)    # kept while read
+        picture = window.view.draw(window.stage)
         return window.stage.frame, bytes(picture.constBits())
 
     for _ in range(600):
@@ -134,10 +130,8 @@ def workspace_checks(rom):
             and 'added' in sources[1].scenes and sources[1].rom != rom)
     views = [stageview.View(s) for s in sources]
     wrong = []
-    # walks, a banner, shared scripts, bank 61 text, the props' order
     for event in (1, 2, 9, 54, 122, 216):
         a, b = (stage.Stage.of_event(s, event, tap=40) for s in sources)
-        # event 9's judge comes down after frame 3200
         while not a.over and a.frame < (3400 if event == 9 else 3000):
             a.step()
             b.step()
@@ -193,7 +187,6 @@ def number_checks(rom):
         t.check('the player reads the numbers of an exported folder',
                 (found.judge_drop, found.estimate, found.judge_sfx)
                 == (40, 7, 200))
-        # a number with no shipped value is dropped on the way in
         with open(path, 'w', encoding='utf-8') as f:
             f.write(text)
         found, ours = numbers.load(files.Files(temp)), numbers.from_rom(rom)
@@ -322,8 +315,6 @@ def main():
     t.check('select_unit does not wait',
             ran(s, 'set_flag')[0] == ran(s, 'select_unit')[0]
             and not s.skipped, str(s.skipped))
-    # the game's BLDALPHA on the staff roll of event 105: instruction at
-    # frame 3696, the first step 7 frames on, full 92, out from 348
     times = 0, 90, 250, 90
     got = [cards.eva(k, *times) for k in (6, 7, 13, 92, 347, 348, 433, 437)]
     t.check('a card fades in and out as the game does',
@@ -382,7 +373,7 @@ def main():
         t.check('clip %d opens a hole and waits %d frames' % (n, frames),
                 s.over and s.frame == began + frames and s.portal is None
                 and s.sounds == [(began + N.portal_lead, (637, 467)[n - 12])]
-                and (s.fade[0] > began) == (n == 13),   # 13 ends black
+                and (s.fade[0] > began) == (n == 13),
                 str((s.frame - began, s.sounds, s.fade)))
     with tempfile.TemporaryDirectory() as temp:
         playdata.export(rom, temp)
@@ -617,9 +608,6 @@ def main():
                 scene_shot.our_frame(rom, event, frame))
             t.check('event %d frame %d looks as the game' % (event, frame),
                     got >= share, '%.1f%% of the pixels' % (100 * got))
-        # `clip 12` of event 25, 58 frames after the instruction; the
-        # game's frames run 298 later than ours there
-        # the water (32 frames a turn) is half a turn off at that distance
         from ffta.ui import stageview
         shot = stage.Stage.of_event(rom, 25, tap=40)
         while shot.frame < 972:
@@ -629,8 +617,6 @@ def main():
                                     stageview.View(shot.data).draw(shot))
         t.check('clip 12 opens the hole as the game does', got >= 0.999,
                 '%.2f%% of the pixels' % (100 * got))
-        # effects played from their files (ffta.scene.shows): (event, the
-        # game's frame of the instruction, ours, frames after it)
         for event, theirs, ours, k in ((209, 1283, 1170, 46),
                                        (209, 1283, 1170, 150),
                                        (101, 11025, 11033, 40),
@@ -649,8 +635,6 @@ def main():
                                        (190, 848, 795, 24),
                                        (188, 373, 332, 50),
                                        (191, 197, 196, 84),
-                                       # `clip 10` and `11`: the window on
-                                       # its picture, then the unit fading in
                                        (197, 129, 128, 38),
                                        (197, 129, 128, 103),
                                        (197, 129, 128, 190),
@@ -667,24 +651,18 @@ def main():
                              190: 0.95,
                              188: 0.95, 191: 0.95}.get(event, 0.995),
                     '%.2f%% of the pixels' % (100 * got))
-        # `clip 18` of event 25 (game 1070 later): the copy half way, and
-        # turning solid
         for k in (60, 150):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 25, 3884 + k),
                 scene_shot.our_frame(rom, 25, 2814 + k))
             t.check('clip 18 flies the unit as the game does, %d' % k,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
-        # `clip 37` of event 222 takes the map away, `clip 42` brings the
-        # next one (there the game is a frame later than ours)
         for event_frame, ours in ((321, 321), (521, 520)):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 222, event_frame),
                 scene_shot.our_frame(rom, 222, ours))
             t.check('the lines of the map slide as the game\'s, %d' % ours,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
-        # `clip 40` of event 225 (the game 4 frames later), a burst over the
-        # second unit; `clip 41` of event 226, its unit white, then as it was
         for event, ours, after in ((225, 377, 40), (226, 892, 8),
                                    (226, 892, 44)):
             got, _ = scene_shot.compare(
@@ -693,31 +671,23 @@ def main():
             t.check('units take other sets as in the game, %d + %d'
                     % (ours, after), got >= 0.999,
                     '%.2f%% of the pixels' % (100 * got))
-        # `clip 22` of event 93 (the game 1164 frames later): the light large
-        # over the whitened map, then small and fading
         for k in (35, 53):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 93, 3681 + k),
                 scene_shot.our_frame(rom, 93, 2517 + k))
             t.check('clip 22 turns its light as the game does, %d' % k,
                     got >= 0.99, '%.2f%% of the pixels' % (100 * got))
-        # `clip 47` of event 227 (the game 44 frames later): the glow over
-        # the caster, the rings, the third target's flash.  The other side's
-        # sprites differ there before the instruction.
         for k in (64, 180, 392):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 227, 417 + k),
                 scene_shot.our_frame(rom, 227, 373 + k))
             t.check('clip 47 casts Stop as the game does, %d' % k,
                     got >= 0.96, '%.2f%% of the pixels' % (100 * got))
-        # `show_bg01 0` in place of a wait: the sky and the units stay
         hidden = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0E, 0)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(hidden, 23, 200),
                                     scene_shot.our_frame(hidden, 23, 200))
         t.check('show_bg01 0 hides the map as the game does', got >= 0.99,
                 '%.1f%% of the pixels' % (100 * got))
-        # `clip 51`, which event 2 reaches by a jump: the book, a title,
-        # a drawing with the small ones on it (the game 10 frames sooner)
         cinema = scene_shot.poked(rom, 2, [(0x1A, bytes.fromhex('19800c'))])
         clip_at = (300, 760, 1000, 1900, 2500)
         for k, theirs, ours in zip(
@@ -727,7 +697,6 @@ def main():
             got, _ = scene_shot.compare(theirs, ours)
             t.check('clip 51 shows the Grimoire as the game does, %d' % k,
                     got >= 0.999, '%.2f%% of the pixels' % (100 * got))
-        # `leave_scene` there instead: the sky loses its gradient
         flat = scene_shot.poked(rom, 23, [(0x3C, bytes((0x0D, 0x6B)))])
         got, _ = scene_shot.compare(scene_shot.game_frame(flat, 23, 200),
                                     scene_shot.our_frame(flat, 23, 200))

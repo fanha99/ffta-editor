@@ -244,7 +244,7 @@ def layer_reference(data, layer):
     """One layer of a map as 512 rows of palette indices, decoded pixel by
     pixel: what render_maps.layer_rows is held against."""
     tiles, base = data['tiles'], data['tile_base']
-    moving = {}                     # VRAM tile -> (tiles, offset) of frame 0
+    moving = {}
     for _, anim in sorted(data['anims'].items()):
         first = (anim['dest'] & 0xFFFF) // 32
         for k in range(anim['size'] // 32):
@@ -288,8 +288,6 @@ def field_maps(rom):
             entries = struct.unpack_from('<4096H', data['layers'],
                                          layer * 8192)
             old = layer_reference(data, layer)
-            # an entry of 0 shows nothing, even where the map's tiles begin
-            # at tile 0 with one that is not blank (63, 67; seen in mGBA)
             got = noted(draw.text_map(vram, entries, 64), vram)
             draw.cells_of(got.numbers)[
                 np.reshape(entries, (64, 64)) == 0] = 0
@@ -326,7 +324,6 @@ def bits(rom):
     for at in set(shipped_lists(rom)):
         for k in range(struct.unpack_from('<H', rom, at)[0]):
             was = struct.unpack_from('<3H', rom, at + 2 + 6 * k)
-            # what a Piece holds; not affine, mosaic, mode, or 8bpp's row
             held = (0xE0FF, 0xF1FF, 0x0FFF if was[0] & 0x2000 else 0xFFFF)
             if any(v & ~m for v, m in zip(was, held)):
                 other += 1
@@ -342,7 +339,7 @@ def bits(rom):
 def clipping():
     pixels = gba.tiles(bytes(range(256)) * 2, 4)
     pieces = [gba.Piece(-5, -3, 16, 16, 1, 2, True, False),
-              gba.Piece(0, 0, 16, 16, 14)]      # half past the tiles
+              gba.Piece(0, 0, 16, 16, 14)]
     whole = draw.compose(pixels, pieces)
     cut = draw.compose(pixels, pieces, box=(-2, -1, 10, 9))
     t.check('a box clips, tiles past the block draw nothing, none is 0x0',
@@ -352,15 +349,11 @@ def clipping():
             and draw.compose(pixels, []).numbers.shape == (0, 0))
 
 
-# ------------------------------------------------------------- cut.py
-
 def cuts():
     """places() and changes() on tiles made here, the edits worked out by
     hand.  Tiles 0 and 3 are clear, 1 is all 1s, 2 all 2s."""
     pixels = np.zeros((4, 8, 8), np.uint8)
     pixels[1], pixels[2] = 1, 2
-    # 1 over 2 at x 4..7; two clear ones on each other at 16; tile 1 again at
-    # 24, the clear tile 0 again at 32
     found = cut.places(Tiles(pixels, 4, 's'), [
         Piece(x, 0, 8, 8, tile, row) for x, tile, row in (
             (0, 1, 0), (4, 2, 3), (16, 0, 2), (16, 3, 5), (24, 1, 0),
@@ -425,7 +418,6 @@ def bank_edits(rom, store):
     t.check('places() of %d bank sheets shows what they draw' % len(shown),
             not bad and len(shown) > 50, str(bad[:5]))
 
-    # another colour in some tile pixels, the sheets drawn from that
     dice = random.Random(3)
     every = sorted({k for p in shown for u in p.places.values()
                     for k, _ in u if bankimport.value(k)},
@@ -487,7 +479,7 @@ def sprite_edits(rom):
         with open(os.path.join(folder, sheets.META)) as f:
             meta = json.load(f)
         (ax, ay), (width, height) = meta['anchor'], meta['cell']
-        cells = {}                  # (column, row) -> record
+        cells = {}
         for row, (_, found) in enumerate(sheets.actions(rom, b, number)):
             column = 0
             for _, record in found:

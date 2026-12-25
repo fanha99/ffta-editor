@@ -18,21 +18,20 @@ import os
 from ffta.gamedata import cards
 
 STORY_TYPES = (4, 5)
-DONE_FLAG = 0x2FF               # this + id: the mission is done
-REPEATS = 8                     # flags bit: offered again when done
-HIDDEN = 0x400                  # flags bit: not listed at its place
-NO_LIMIT = 0xFF                 # days left of an entry without a limit
-SEEN, OFFERED, WAITING = 1, 2, 3    # status; 0 is running
-PRIORITY = 2                    # the icon a pub always shows one of
-ENTRIES = 64                    # the list's records
-BATTLE_FLAG = 0x45              # story flag the battle counts wait for
-# 080D1218: ids it leaves out (080D2FB8), the types it lists, in this order
+DONE_FLAG = 0x2FF
+REPEATS = 8
+HIDDEN = 0x400
+NO_LIMIT = 0xFF
+SEEN, OFFERED, WAITING = 1, 2, 3
+PRIORITY = 2
+ENTRIES = 64
+BATTLE_FLAG = 0x45
 DUMMIES = range(0x150, 0x167)
 AT_PLACE = ((4, 5), (2, 3))
-FIRST_IN_LIST = 1               # flags bit
-VARIABLE = 0x600                # condition targets from here are variables
-SKIPPED = range(0x258, 0x25D)   # mission 0x17F waits while one is set,
-ONCE_ALONE = 0x17F              # and the pub leaves it out (080D0590)
+FIRST_IN_LIST = 1
+VARIABLE = 0x600
+SKIPPED = range(0x258, 0x25D)
+ONCE_ALONE = 0x17F
 
 
 SHEETS = (('stats', 'missions.tsv'), ('battles', 'entries.tsv'))
@@ -113,7 +112,7 @@ def board(world, flags, variables, month, places, listed=(), rng=None,
 
     def drop(i):
         ident = out.pop(i)[0]
-        have.discard(ident)         # its own turn, if to come, lists it anew
+        have.discard(ident)
         if rolled is not None:
             rolled.pop(ident, None)
         if evicted is not None:
@@ -270,7 +269,6 @@ def pub_board(world, listed, location, places, records=0, limit=16,
             if (ident not in DUMMIES and ident not in shown
                     and offered(ident, status) and reachable(ident)
                     and int(missions[ident]['icon']) == wanted
-                    # only this turn asks (080D0590)
                     and not (ident == ONCE_ALONE
                              and any(f in flags for f in SKIPPED))
                     and take(ident)):
@@ -280,7 +278,7 @@ def pub_board(world, listed, location, places, records=0, limit=16,
             if dry:
                 break
             wanted, dry = 1 - wanted, True
-    full = len(shown) == room       # the game returns before unmarking
+    full = len(shown) == room
     return shown, [(i, SEEN if i in shown else
                     OFFERED if s == SEEN and not full else s)
                    for i, s in listed]

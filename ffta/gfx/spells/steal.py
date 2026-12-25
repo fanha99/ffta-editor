@@ -6,12 +6,12 @@ Gil, JP and EXP add a fourth.  The thief's own movement is not drawn.
 from ffta.gfx.spell import Sparks, _at
 
 FIRST = 160
-SHARED = 0x0839DF1C, 3                  # tiles of the three: loader sequence
-KINDS, COUNTS = 0x0839DFC4, 0x0839DFE8  # sequence of each kind, its entries
+SHARED = 0x0839DF1C, 3
+KINDS, COUNTS = 0x0839DFC4, 0x0839DFE8
 THREE = 0x0839DFF4
 FOURTH = {5: 0x0839E0CC, 6: 0x0839E0E4, 7: 0x0839E0E4}
 SOUND = 0x0839E1BC
-SECOND = {5: 0x0839E1C4, 6: 0x0839E1CC, 7: 0x0839E1CC}      # sound of the 4th
+SECOND = {5: 0x0839E1C4, 6: 0x0839E1CC, 7: 0x0839E1CC}
 
 
 class Steal(Sparks):

@@ -11,8 +11,8 @@ from ffta.pic import bgr
 from ffta.scene import boxtext, stage as scene
 from ffta.ui import stagebox, stageview
 
-STEPS = 600                 # frames a room's event gets to finish
-BOX_CORNER = 0x82           # right of the top: the keeper's portrait there
+STEPS = 600
+BOX_CORNER = 0x82
 
 
 class Room:

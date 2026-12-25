@@ -58,7 +58,6 @@ code, out = apply(DUMP, null)
 t.check('unedited dump applies byte-identically',
         code == 0 and open(null, 'rb').read() == rom, out)
 
-# one edit per sheet: exactly the named byte changes
 LAW1 = laws.LAWS - laws.B + laws.STRIDE
 cases = [
     ('law_table', setcol(0, rank=3), LAW1),
@@ -98,8 +97,6 @@ code, out = t.tool('ffta.battle.laws', same, 'apply', DUMP, same)
 t.check('refuses to overwrite the source ROM', code != 0, out)
 
 if '--boot' in sys.argv:
-    # Every day of every set forbids law 1, then open the Law list (L) on the
-    # world map of a new game.  The unedited image must draw the same frame.
     def all_one(rows):
         for row in rows:
             row.update({k: '1' for k in row if k.startswith('day')})

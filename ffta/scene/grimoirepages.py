@@ -15,18 +15,18 @@ NAME = 'grimoire_pages'
 PAGES = 5
 
 _PICTURES = ((0x08509F18, 347), (0x0850CA78, 462), (0x08510438, 431),
-             (0x08513A18, 607), (0x085185F8, 205))     # address, tiles
+             (0x08513A18, 607), (0x085185F8, 205))
 _MAPS = ((0x08519F98, 15, 38), (0x0851A40C, 18, 32), (0x0851A88C, 37, 23),
-         (0x0851AF7C, 16, 50), (0x0851B5BC, 18, 20))   # address, wide, high
+         (0x0851AF7C, 16, 50), (0x0851B5BC, 18, 20))
 _COLOURS = (0x088EBF6C, 0x088EC150, 0x088EC334, 0x088EC518, 0x088EC6FC)
 _OWN_A = (0x0894D40C, 0x0894D438, 0x0894D464, 0x0894D490, 0x0894D4BC)
 _OWN_B = (0x0894D4E8, 0x0894D514, 0x0894D540, 0x0894D56C, 0x0894D598)
 _BLENDS = (0x0894DEF4, 0x0894DF04, 0x0894DF14, 0x0894DF24, 0x0894DF34)
-_MAP_PAGE = 0x088F6994          # the titles' text map
-_SPRITE = 0x088F3D90            # the pictures behind a title
-_ZOOM = 0x0850903C              # the object shrinking over it
+_MAP_PAGE = 0x088F6994
+_SPRITE = 0x088F3D90
+_ZOOM = 0x0850903C
 _DRAWING, _MASK = 0x08509094, 0x0850939C
-_CHUNK = 0x1000                 # bytes of a picture loaded a frame
+_CHUNK = 0x1000
 
 
 def _column(name, address, letter, rows, what, column):
@@ -177,8 +177,6 @@ class Page:
         if not self.i:
             return
         cell = found['sprite_steps'][self.i - 1][1]
-        # its tiles are the first of the loader's, its colours the row after
-        # the title's and the drawing's
         tile = (found['entries'][0][4] - 0x06008000) // 32
         bank = 8
         rows = [(r, line) for c, r, line in found['sprite'] if c == cell]
@@ -198,7 +196,6 @@ class Page:
         scroll = n.grimoire_scroll
         self.x = _values(x, [(to_x, scroll)])
         self.y = _values(y, [(to_y, scroll)])
-        # evb: it darkens, lifts a little, and goes
         dark = _values(n.grimoire_darken_from,
                        [(n.grimoire_darken, n.grimoire_darken_frames),
                         (n.grimoire_lift, n.grimoire_lift_frames)])
@@ -219,7 +216,6 @@ class Page:
             edges = [-r - s for r, s in zip(ragged, skew)]
         sweep = _values(0, [(ppu.WIDE + 64, n.grimoire_wipe)])
         before, = found['wipes'][i]
-        # (first frame, whether it hides, the lines of each frame)
         self.wipes = []
         for start, hides in ((self.shadow, False),
                              (self.shadow + scroll - before, True)):
@@ -229,7 +225,6 @@ class Page:
                 for edge in edges:
                     at = edge - s if side else edge + s
                     at = min(max(at, 0), ppu.WIDE)
-                    # the side of the line that moves
                     if side != hides:
                         lines.append((0, at))
                     else:
@@ -250,7 +245,6 @@ class Page:
         _, _, _, _, dest = found['entries'][6]
         second = (dest - 0x06010000) // 32
         bank = 6 << 12 | 1 << 10
-        # the next page takes them down; the last's stay to the end
         gone = self.next + 3 if i < PAGES - 1 else clip.n.clip[51]
         for j, delay in enumerate(found['delays'][i]):
             sequence, mask, x, y = found['drawings'][4 * i + j]
@@ -304,7 +298,6 @@ class Part:
             self._shadow_frame(clip, page, k, screen)
         for other in self.pages:
             screen.objects += other.objects.get(k, [])
-        # the picture behind a title stays in BG2 until the next one
         behind = next((p.sprite for p in reversed(self.pages)
                        if p.sprite and p.behind <= k), None)
         if behind:
@@ -333,5 +326,4 @@ class Part:
         for start, _, frames in page.wipes:
             if start <= k < start + clip.n.grimoire_wipe:
                 screen.window(ppu.lines(frames[k - start]), 0x3E, 0x3F)
-        # the masks of the small drawings hide the objects in them
         screen.window(None, 0x2F, 0x3F)

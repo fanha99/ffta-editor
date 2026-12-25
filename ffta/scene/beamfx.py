@@ -15,17 +15,17 @@ from ffta.scene import unitfx
 from ffta.scene import numbers
 
 CLIPS = (19,)
-SEQUENCE, LOADED = 0x083A6C7C, 8    # the loader's
-RAYS_MAP = 0x5800           # VRAM offset the loader makes the map at
-CENTRE = (120, 96)          # the map's pixel that goes on the unit
+SEQUENCE, LOADED = 0x083A6C7C, 8
+RAYS_MAP = 0x5800
+CENTRE = (120, 96)
 SCRIPTS = (0x0894C7E4, 0x0894C818, 0x0894AC90)
-BLEND = 0x0894D69C          # the rays': BLDCNT and weights
-WHITE = 0x0839565C          # the copy's weights, 0 to 16
-PIECES = 0x0839562C         # two particle objects: the window, the sparks
-TILES = (0x3ED, 0x3E6)      # their first tiles and palette, set over the
-PALETTE = 7                 # table's (0x080DF3C8)
-ABOVE = 0                   # 20 with flag 0x20, which clip 19 does not set
-SONGS = (0x083A6CDC, 0x08395668)    # the rays', the dissolve's
+BLEND = 0x0894D69C
+WHITE = 0x0839565C
+PIECES = 0x0839562C
+TILES = (0x3ED, 0x3E6)
+PALETTE = 7
+ABOVE = 0
+SONGS = (0x083A6CDC, 0x08395668)
 
 
 
@@ -115,6 +115,6 @@ def record(rom):
     """Read all this reads, for ffta.playdata."""
     record_of(rom)
     beam = Beam(rom, palette=[0] * 256)
-    beam.frames()               # compose and cut read the tiles loaded only
+    beam.frames()
     beam.weight(beam.n.beam_whiten)
     beam._window()

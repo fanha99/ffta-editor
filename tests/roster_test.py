@@ -24,12 +24,9 @@ from ffta.scene import built, clan, preview, romdata, scriptasm
 STEPS = ('data tables', 'names', 'learn lists', 'battle tables', 'units',
          'engine data',
          'editor data', 'clan rules')
-# New Game's literal: the address of the record of encounter 28 - 27 records
 NEW_GAME_LITERAL, RECORD_1 = 0x08009858, 0x0854CD7C
-EWRAM = 0x21000                 # in an mGBA state
+EWRAM = 0x21000
 FRAMES = 1600
-# actors placed in this order, `select_unit` argument -> the clan slot flagged.
-# Each was seen in the game (--boot)
 PICKS = (((8,), 255, 1), ((8, 2), 255, 0), ((8,), 254, 1), ((9,), 255, None),
          ((9, 8), 255, None), ((8, 9), 255, 1), ((9, 8), 254, 1),
          ((2,), 254, 0))
@@ -145,7 +142,6 @@ def partial(folder):
             ('stats/items.tsv', ['id\tattack', '162\t40']))})
 
 
-# clan/rules.tsv edits: every kind of instruction is written
 EDITS = {'new_game_seed': 7, 'rand_increment': 12347, 'name_tries': 6,
          'human_name_first': 5, 'human_name_count': 304,
          'viera_name_first': 312, 'marche_combo': 12, 'twin_entry_a': 27,
@@ -210,7 +206,6 @@ def rules_checks(rom, data, temp, run_game):
         t.check('game: New Game with edited rules gives the records the files '
                 'say', [m.record for m in seen.members]
                 == [m.record for m in mine.members], whole(seen))
-        # in memory a name is a pointer to its text
         at = dict(zip(names._pointers(image, 'people'),
                       names.read(image, 'people')))
         drawn = [(m.name, at.get(savefile.get(ram, savefile.UNIT + m.slot
@@ -225,7 +220,7 @@ def main():
     boot = '--boot' in sys.argv
     with tempfile.TemporaryDirectory() as temp:
         folder = os.path.join(temp, 'assets')
-        export(rom, folder)         # the sheets the build's steps read here
+        export(rom, folder)
         data = of_workspace(os.path.join(temp, 'plain'))
         new = clan.new_game(data)
         t.check('the starting clan: Marche, Montblanc and four others',
@@ -301,7 +296,6 @@ def main():
         t.check('a clan at level 99 keeps no points',
                 clan.reward([[99, 37]] * 9, [5] * 9, rows.get)[0] == [99, 0])
 
-        # ---- write back
         sheet = os.path.join(folder, 'units', 'units.tsv')
         b = RomBuilder(rom)
         unitsheet.apply(b, sheet)
@@ -311,7 +305,7 @@ def main():
         images = {}
         for name in ('in place', 'table moved'):
             b = RomBuilder(rom)
-            if name == 'table moved':       # as a new battle does
+            if name == 'table moved':
                 b.relocate_table('encounters', wipe=True)
             unitsheet.apply(b, edited)
             images[name] = b.result()
@@ -325,7 +319,7 @@ def main():
         changed = clan.new_game(of_workspace(
             os.path.join(temp, 'edited_ws'),
             {'units/units.tsv': text(edited)}))
-        for name, image in images.items():       # as the ROM preview reads it
+        for name, image in images.items():
             found = clan.new_game(romdata.RomData(image))
             t.check('%s: the built image gives the same clan' % name,
                     [(m.job, m.record) for m in found.members]

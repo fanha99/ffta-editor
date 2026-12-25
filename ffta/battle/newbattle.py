@@ -22,16 +22,14 @@ from ffta.core.build import B, DEF_REC, DEFS, ENC_COUNT, ENC_REC, RomBuilder
 from ffta.core.ffta_lzss import compress, decompress
 from ffta.gamedata.missions import COUNT, FIELDS, MISSION, NAMES, STRIDE, read_field
 
-FREE_MISSIONS = range(407, 487)         # all zero apart from their number
+FREE_MISSIONS = range(407, 487)
 SPARE_ENTRIES = range(171, 201)
-# mission n's description: entry n-201 of this table of u16 offsets
 DESC, DESC_END, DESC_LITERAL = 0x084AADFC, 0x084B83A0, 0x08013CC0
 DESC_FIRST = 201
-TEMPLATE = 41                           # "Fire! Fire!": rank 1, at Cyril
-BATTLE = 2                              # mission type: fought from the menu
-DISPATCH = 0                            # mission type: a unit is sent away
-DISPATCH_TEMPLATE = 123                 # "Human Wanted"
-# keys of a unit that are unitsheet.py's columns
+TEMPLATE = 41
+BATTLE = 2
+DISPATCH = 0
+DISPATCH_TEMPLATE = 123
 UNIT_KEYS = ('job', 'level', 'x', 'y', 'facing') + tuple(
     ['equip%d' % i for i in range(5)] + ['abilities'] + unitsheet.EXTRA)
 CONDITIONS = {'cond%d_%s' % (n, k): 0
@@ -90,7 +88,7 @@ def plan_units(b, spec, template_enc):
         else:
             rec = base[n % len(base)]
         rec = bytearray(rec)
-        if 'id' in u:                   # special unit it is; 1 generic
+        if 'id' in u:
             rec[0] = check_range(u['id'], 1, 127, 'id')
         for key in UNIT_KEYS:
             if key not in u:
@@ -149,7 +147,6 @@ def description_entry(rom, template, text):
 
 def write_descriptions(b, entries):
     """Move the description table and point the new missions' slots into it."""
-    # the built image, so that an in-place text edit travels with the table
     block = bytearray(b.buf[DESC - B:DESC_END - B])
     for ident, data in entries.items():
         block += bytes(-len(block) % 4)
@@ -225,7 +222,7 @@ def add(b, spec):
         enc = dict(s.get('encounter', {}))
         enc.setdefault('template', struct.unpack_from('<H', old, 2)[0])
         if 'survive' in s:
-            enc.setdefault('objective', 2)      # "Survive a few turns!"
+            enc.setdefault('objective', 2)
         encounters.append(plan_encounter(b, enc))
         planned.append((s, template, ident, slot, location, old))
 
@@ -242,7 +239,7 @@ def add(b, spec):
             rec, units = encounters[n]
             at = struct.unpack_from('<I', rec, 0x10)[0] - B
             tiles = [(b.buf[at + 2 * k], b.buf[at + 2 * k + 1])
-                     for k in range(rec[0x20])]     # no more than the limit
+                     for k in range(rec[0x20])]
             ended.append(n)
             rules.append(rule)
             battles.append((tiles, {u[0] for u in units}))
@@ -267,7 +264,7 @@ def add(b, spec):
             new[1] = check_range(s['event'], 1, 255, 'event')
         if n in events:
             new[1] = events[n]
-        struct.pack_into('<HH', new, 2, first + n, 0)    # no second roster
+        struct.pack_into('<HH', new, 2, first + n, 0)
         b.write(DEFS + slot * DEF_REC, bytes(new))
 
         name = tc.loads(s['name'] + '@0')

@@ -29,26 +29,26 @@ LAWS, STRIDE, COUNT = 0x08528F34, 0x10, 86
 NAME_BASE = 625
 SETS, SET_ROWS, SET_LEN = 0x08528E1C, 7, 20
 STOCK, STOCK_ROWS, STOCK_LEN = 0x08528C86, 7, 58
-EXTRA_CARDS = 0x0839475C            # 7 x 4 bytes: cards 171..177, byte 0 rank
-COMMAND = 0x08527244                # 4-byte records, u16 'ui' string first
+EXTRA_CARDS = 0x0839475C
+COMMAND = 0x08527244
 ITEM, ITEM_STRIDE = 0x0851D180, 0x20
 UI_NAMES, UNIT_NAMES, MISSIONS = 0x085567F0, 0x08526680, 0x0855A64C
 STATUS_LIST, STATUS_COUNT = 0x083A8C3C, 21
-STAT_DIVISORS = 0x083A8260          # by tier; also divides the gil fine
-CARD_FINE = 0x083A8264              # cards lost, by tier
+STAT_DIVISORS = 0x083A8260
+CARD_FINE = 0x083A8264
 ITEM_FINE = [(0x083A8268, 6), (0x083A8268, 6), (0x083A8274, 5),
-             (0x083A827E, 3)]       # item ids, by tier
+             (0x083A827E, 3)]
 GIL_FINE = 20000
 OUT = 'assets/laws'
 
-ENC, ENC_STRIDE, ENC_COUNT = 0x0854CD54, 0x28, 442     # records 1..442
+ENC, ENC_STRIDE, ENC_COUNT = 0x0854CD54, 0x28, 442
 ENC_JUDGE = 0x21
-JUDGE_TEMPLATES = 4                                    # units of encounter 29
+JUDGE_TEMPLATES = 4
 LOC_TYPE, LOCATIONS, JAGD = 0x08391CA4, 30, 8
-BATTLES, BATTLE_REF = 0x08563A70, 225                  # 12-byte records
+BATTLES, BATTLE_REF = 0x08563A70, 225
 JOB, JOB_STRIDE, JOB_COUNT = 0x08521A14, 0x34, 116
 ITEM_COUNT = 376
-EXTRA_COUNT, STOCK_USED = 7, 46                        # columns 046..057 unread
+EXTRA_COUNT, STOCK_USED = 7, 46
 STOCK_RANGES = ((0, 20), (20, 40), (40, 45))
 STATUS_BIT_COUNT = 48
 
@@ -90,10 +90,8 @@ ITEM_TYPES = [
     'greatbow', 'spear', 'instrument', 'knuckles', 'soul', 'gun']
 RACES = {0: 'monster', 1: 'human', 2: 'bangaa', 3: 'nu mou', 4: 'viera',
          5: 'moogle',
-         23: 'judge'}   # 23 is the race of the Judge jobs
+         23: 'judge'}
 
-# Bit n of the unit's status bytes, from the community EWRAM notes (bytes
-# 0x168..0x16D, low bit first).  Used to test the reading of type 15.
 STATUS_BITS = {
     6: 'Petrified', 7: 'Berserk', 8: 'Frogshape', 9: 'Poisoned', 10: 'Blind',
     11: 'Zombie', 20: 'Doom', 21: 'Haste', 22: 'Slow', 23: 'Stop',
@@ -145,7 +143,7 @@ def read_laws(rom, names, ui, base=LAWS):
         try:
             meaning = describe(rom, ui, type_, r[5:12]) if i else []
         except (IndexError, KeyError, struct.error):
-            meaning = None          # only a shifted control reads garbage
+            meaning = None
         out.append({
             'law': i, 'name': names[NAME_BASE + i] if i else '',
             'rank': r[0], 'recommended': r[1],
@@ -186,11 +184,6 @@ def read_penalties(rom, names, ui):
     }
 
 
-# --------------------------------------------------------------------------
-# Checks.  Expectations are names and game facts typed in by hand or taken
-# from a different table than the one under test.  Each has a control: the
-# same test on a shifted or permuted reading, which has to do worse.
-
 def check(label, got, want, control=None):
     ok = got == want and (control is None or control < got)
     extra = '' if control is None else '   (control %d)' % control
@@ -212,7 +205,6 @@ def names_match(laws, types, shift, key):
     return good, total
 
 
-# law name -> command sets it has to cover, where the two names differ
 COMMAND_ALIAS = {
     'Elementals': {'Spirit Magic'}, 'Summon': {'Summon Magic'},
     'Items': {'Item'},
@@ -261,7 +253,6 @@ def run_checks(rom, laws, names, ui):
         ctl = names_match(laws, types, 1, key)[0]
         r.append(check(label, good, total, ctl))
 
-    # Pairs that are opposites: taking one's partner twice returns it.
     pairs = [l for l in laws[1:] if l['recommended']]
 
     def mutual(rec):
@@ -344,14 +335,10 @@ def card_worth(rank, category, hot=0, cold=0, extra=False):
     return rank * (4 if category == hot else 1 if category == cold else 2)
 
 
-# --------------------------------------------------------------------------
-# Spreadsheets out, and changed cells back into the ROM.
-
 FILES = ('law_table', 'law_cards', 'law_sets', 'law_stock', 'law_fines',
          'law_status', 'law_judges')
 READ_ONLY = {'name', 'test', 'targets', 'map', 'worth', 'worth_hot',
              'worth_cold', 'item_names'}
-# column -> (byte, shift, width)
 LAW_FIELDS = dict(
     [('rank', (0, 0, 8)), ('recommended', (1, 0, 8)),
      ('law_card', (2, 7, 1)), ('antilaw_card', (2, 6, 1)),
@@ -441,7 +428,6 @@ def changed_cells(path, key, current):
     """[(line, row id, {column: text})] for the cells that differ."""
     by_id = {r[key]: r for r in current}
     seen, out = set(), []
-    # utf-8-sig: spreadsheets like to add a byte order mark
     with open(path, encoding='utf-8-sig', newline='') as f:
         for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
             try:
@@ -491,7 +477,6 @@ def apply_law(builder, ident, diff, command_sets):
         mask = ((1 << width) - 1) << shift
         rec[at] = rec[at] & ~mask | value << shift
     if any(c == 'type' or c[0] == 'p' and c[1:].isdigit() for c in diff):
-        # parameters mean different things by type: check the pair
         hi = {1: command_sets, 20: command_sets, 2: len(ELEMENTS),
               10: len(ITEM_TYPES) - 1, 15: STATUS_BIT_COUNT - 1,
               17: max(RACES)}.get(rec[4], 255)
@@ -503,7 +488,6 @@ def apply_law(builder, ident, diff, command_sets):
 
 def apply(builder, indir):
     """Apply every DIR/law_*.tsv present.  Returns how many cells changed."""
-    # against the source: an unedited cell must not undo an earlier build step
     rom = builder.src
     current = sheets(rom)
     command_sets = max(rom[JOB - B + JOB_STRIDE * j + 0x10]
@@ -574,7 +558,6 @@ def apply(builder, indir):
             total += len(diff)
     if not seen:
         raise SystemExit('no law_*.tsv in %s' % indir)
-    # after every table is in: a law in the card stock needs a card to sell
     for path, line, col, c, v in stock_edits:
         if c < 45 and v and not builder.buf[LAWS - B + STRIDE * v + 2] & 0xC0:
             raise SystemExit('%s line %d: %s: law %d has neither a law card '

@@ -9,19 +9,19 @@ from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 from ffta.gfx.spells.ultima import _circle, _pixels
 
-SEQUENCE, LOADED = 0x08399BA4, 8    # colours, tiles, the two maps
-ROCK = 0x084FA398                   # a sprite object's data, sequence 0
+SEQUENCE, LOADED = 0x08399BA4, 8
+ROCK = 0x084FA398
 ROCK_TILE = 6 << 12 | 1 << 10 | 0x3BF
-PARTICLES = 0x08399C04              # one particle object
-SHATTER = 0x088ED5D0                # the map sprite
+PARTICLES = 0x08399C04
+SHATTER = 0x088ED5D0
 SHATTER_TILE, SHATTER_ROW = 0x288, 8
-TRAIL = 0x088F5404                  # u8 wide, high, anchor x, anchor y
+TRAIL = 0x088F5404
 TRAIL_MAP, LIGHT_MAP = 0x5000, 0x5800
-FADE = 0x0894B128                   # a script over the map's palette
-ROCK_DARK, LIGHT = 0x08949464, 0x08949438   # the rock's and BG2's
+FADE = 0x0894B128
+ROCK_DARK, LIGHT = 0x08949464, 0x08949438
 BLEND = 0x0894D784
-SOUNDS = 0x08399C30                 # two: as it starts, as it lands
-REACTION = 0x08399C1C, 0          # its frames before: none
+SOUNDS = 0x08399C30
+REACTION = 0x08399C1C, 0
 ALL = frozenset(range(240 * 160))
 
 
@@ -51,7 +51,7 @@ class Meteor(Spell):
         """[objects of each frame it lasts]."""
         steps = self.object_steps(ROCK, 0)
         cells = [c for c, n in steps for _ in range(n)]
-        cells.append(cells[-1])         # it is taken down a frame later
+        cells.append(cells[-1])
         flight = self.FLIGHT
         xs = [self.FROM] + _ramp(self.FROM, 120, flight)
         ys = [-self.TOP] + _ramp(1 - self.DROP, 96, flight)
@@ -68,7 +68,7 @@ class Meteor(Spell):
     def frames(self):
         flight = self.FLIGHT
         rock = self._rock()
-        lands = len(rock)               # the map sprite takes over
+        lands = len(rock)
         particles = self.objects([self.object_entry(PARTICLES)], begin=0)
         shatter = [c for c, n in self.model_steps(SHATTER) for _ in range(n)]
         _, _, ax, ay = _at(self.rom, '<4B', TRAIL)
@@ -77,16 +77,16 @@ class Meteor(Spell):
         xs = [self.FROM] + _ramp(self.FROM, 120, flight)
         ys = [1 - self.DROP] + _ramp(1 - self.DROP, 96, flight)
         radii = _ramp(0, self.RADIUS, self.GROW)
-        full = flight + self.GROW       # the trail is turned off
+        full = flight + self.GROW
         control, alpha = self.blend_values(BLEND)
         scripts = {}
         for start, script in ((-1, FADE), (flight - 1, ROCK_DARK),
                               (flight - 1, LIGHT)):
             for t, lines in self.scripts([(script, None)]).items():
                 scripts.setdefault(start + t, []).extend(lines)
-        off = flight + max(self.scripts([(LIGHT, None)]))  # BG2 goes
+        off = flight + max(self.scripts([(LIGHT, None)]))
         sounds = self.sounds()
-        low = frozenset(range(240 * self.HIDDEN,   # WIN0 while it flies
+        low = frozenset(range(240 * self.HIDDEN,
                               240 * min(self.HIDDEN_TO, 160)))
         self.reacted(off + 2, *REACTION)
         colours = list(self.bg_base) + list(self.obj_base)
@@ -114,7 +114,7 @@ class Meteor(Spell):
                           (ay - ys[min(t, flight)] - self.y + 96) & 511)
                 hidden = disc if t >= flight else low
                 f.bg3 = trail, scroll, ALL - hidden if hidden else None, False
-            elif t >= lands:        # BG3 leaves the blend's first targets
+            elif t >= lands:
                 f.blend = control & ~8 | 0x800, f.blend[1]
                 k = t - lands
                 if k < len(shatter):

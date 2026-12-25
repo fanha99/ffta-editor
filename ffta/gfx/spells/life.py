@@ -3,15 +3,15 @@ down on the target on BG2, two objects circle it, and a glow on BG3 bursts."""
 from ffta.gfx.spell import BLANK, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCES = 0x08396A24          # u32 per variant; Revive takes Life's
-LOADED = 0x08396A2C             # u8 entries
+SEQUENCES = 0x08396A24
+LOADED = 0x08396A2C
 PARTICLES, COUNTS = 0x08396A90, 0x08396A98
-DELAYS = 0x08396A9A             # u8 before the last script, per kind
-SOUNDS = 0x08396AFC             # u32: two sound definitions
-LIGHT = 0x088ED538, 0x3E3, 6    # model, base, row
-GLOW = 0x3DA, 6, 24, 32         # first tile, row, anchor
-OBJECTS = 0x084F6130, 0x39F, 6  # resource, tile, palette
-EXTRA = 0x088EA7F0              # Revive's object colours
+DELAYS = 0x08396A9A
+SOUNDS = 0x08396AFC
+LIGHT = 0x088ED538, 0x3E3, 6
+GLOW = 0x3DA, 6, 24, 32
+OBJECTS = 0x084F6130, 0x39F, 6
+EXTRA = 0x088EA7F0
 BLEND = 0x0894D69C
 SCRIPTS = 0x08948D48, 0x08948D70, 0x0894A458, 0x0894ABA0
 
@@ -33,7 +33,6 @@ def _line(start, target, steps):
 
 
 class Life(Spell):
-    # steps of the way down, frames of it used; above the target: from, to
     FALL = Num(0x080E4324, what='steps of the way down')
     COUNTDOWN = Num(0x080E43F0, what='frames of the way down')
     RISE = (Num(0x080E4320, taken=True, what='light from, pixels above'),
@@ -51,7 +50,7 @@ class Life(Spell):
         entry = _at(self.rom, '<I', SEQUENCES + 4 * self.v)[0]
         count = _at(self.rom, '<B', LOADED + self.v)[0]
         self.load_sequence(entry, 7 if self.kind == 2 else count)
-        if self.kind == 2:                  # object rows 6 and 7
+        if self.kind == 2:
             line = self.colour_rows(EXTRA)[5]
             for row in (6, 7):
                 self.obj_base[row * 16 + 1:row * 16 + 1 + len(line)] = line
@@ -92,9 +91,9 @@ class Life(Spell):
         return [self.song_events(at + 8 * i)[0] for i in range(2)]
 
     def frames(self):
-        called = 1 + self.COUNTDOWN              # particles and objects start
+        called = 1 + self.COUNTDOWN
         first = self.scripts([(SCRIPTS[0], 0)])
-        burst = max(first) + 1              # the light goes, the glow comes
+        burst = max(first) + 1
         second = self.scripts([(SCRIPTS[2 if self.kind == 2 else 1],
                                 burst - 1)])
         delay = _at(self.rom, '<B', DELAYS + self.kind)[0]
@@ -118,7 +117,7 @@ class Life(Spell):
                     add = change or add
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
             f.flash = add
-            f.blend = 0x3B4C, alpha[-1]     # the routine's own targets
+            f.blend = 0x3B4C, alpha[-1]
             if 0 < t < burst:
                 f.bg_map, ax, ay = self._cell(loop[(t - 1) % len(loop)])
                 y = height[min(t - 1, self.COUNTDOWN)]

@@ -15,7 +15,7 @@ from ffta.gamedata import cards, worldmission, worldview
 
 STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules')
 
-SEED = 0x030034B0                   # the generator's state
+SEED = 0x030034B0
 STAGE, STOCK = 0x02001F6A, 0x02002E64
 MONTH, PLACES = 0x02002FBA, 0x02002CC0
 LIST_HEAD = 0x020028C8
@@ -66,7 +66,7 @@ def law_sets(world, game):
         game.fresh()
         for flag in flags:
             game.call(SET_FLAG, flag, 1)
-        game.write(STAGE, 7)                # none of them: a refill follows
+        game.write(STAGE, 7)
         game.write(SEED, 77, 4)
         game.call(CHOOSE_SET)
         stage = cards.law_set(set(flags))

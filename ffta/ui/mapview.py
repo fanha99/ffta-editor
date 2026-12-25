@@ -20,8 +20,8 @@ from ffta.ui.art import ZOOM
 SIZE = 512
 OUT_OF_PLAY, NO_STANDING = 8, 1
 _cache = {}
-BLANK = 0xFF202020              # where the map shows nothing
-CHECKER = 0xFF404040, 0xFF505050    # behind the tiles of a tile picture
+BLANK = 0xFF202020
+CHECKER = 0xFF404040, 0xFF505050
 
 
 def map_picture(workspace, map_id, layers=(1, 0)):
@@ -61,7 +61,6 @@ def tile_picture(workspace, map_id, bank, across=16):
     colours = _colours(data['palette'])
     numbers = draw.sheet(gba.tiles(data['tiles'], 4), across, bank)
     numbers[numbers >= len(colours)] = 0
-    # 0 and 16 are clear in every row: the two colours of the checker
     y, x = np.indices(numbers.shape)
     numbers[(numbers == 0) & ((x // 8 + y // 8) % 2 == 0)] = 16
     table = (colours + [0] * 256)[:256]
@@ -104,7 +103,7 @@ class _Cells:
     A picture of it is uint8 colour numbers, 0 for nothing."""
 
     def __init__(self, data, layers, blank=BLANK):
-        self.blank = blank              # ARGB of number 0
+        self.blank = blank
         self.colours = _colours(data['palette'])
         self.memory = render_maps.tile_memory(data)
         self.layers = layers
@@ -137,7 +136,7 @@ class _Cells:
         for layer in self.layers:
             entries = self.entries[layer * 4096 + cells]
             top = draw.text_cells(memory, entries)
-            top[entries == 0] = 0       # even where tile 0 is not blank
+            top[entries == 0] = 0
             top[top >= len(self.colours)] = 0
             out = np.where(top, top, out)
         draw.cells_of(numbers)[cells // 64, cells % 64] = out
@@ -180,7 +179,7 @@ def animate(widget, motion, show):
     clock, timer = QElapsedTimer(), QTimer(widget)
 
     def tick():
-        if motion.at(clock.elapsed() * 60 // 1000):     # 60 frames a second
+        if motion.at(clock.elapsed() * 60 // 1000):
             show(motion.image)
 
     clock.start()
@@ -211,11 +210,11 @@ class MapView(QWidget):
         super().__init__()
         self.picture, self.grid = picture, grid
         self.units, self.deploy, self.selected = units, deploy, selected
-        self.pick_units = True      # off: a click is on the tile, not a unit
+        self.pick_units = True
         points = [centre(x, y, grid[y][x][0]) for y in range(16)
                   for x in range(16) if self.playable(x, y)]
         self.area = QRect(0, 0, SIZE, SIZE)
-        if points:          # only the part with tiles, and room around it
+        if points:
             xs, ys = zip(*points)
             self.area = QRect(QPoint(min(xs) - 24, min(ys) - 48),
                               QPoint(max(xs) + 24, max(ys) + 24))
@@ -224,7 +223,7 @@ class MapView(QWidget):
         self.ticks = 0
         self.moving = [u['picture'] for u in units
                        if len(getattr(u.get('picture'), 'frames', ())) > 1]
-        self.boxes = {}             # id of a picture -> its opaque part
+        self.boxes = {}
         if self.moving:
             self._stir()
 
@@ -233,7 +232,7 @@ class MapView(QWidget):
         clock, timer = QElapsedTimer(), QTimer(self)
 
         def tick():
-            now = clock.elapsed() * 60 // 1000      # 60 frames a second
+            now = clock.elapsed() * 60 // 1000
             if any(p.index(now) != p.index(self.ticks) for p in self.moving):
                 self.ticks = now
                 self.update()
@@ -268,7 +267,6 @@ class MapView(QWidget):
 
     def tile_at(self, point):
         hit = None
-        # drawn back to front, so the last one holding the point is on top
         for x, y in sorted(((x, y) for y in range(16) for x in range(16)),
                            key=lambda t: t[0] + t[1]):
             if self.playable(x, y) and self.diamond(x, y).containsPoint(
@@ -340,7 +338,7 @@ class MapView(QWidget):
             c = self.spot(x, y)
             fill = QColor('#e8a000' if n == self.selected else '#c02020')
             picture = u.get('picture')
-            if picture:             # the unit, and its number at its feet
+            if picture:
                 size = picture.size() * ZOOM
                 frames = getattr(picture, 'frames', None)
                 p.drawImage(QRect(self.stands(picture, x, y), size),

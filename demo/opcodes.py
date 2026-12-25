@@ -24,8 +24,8 @@ from ffta.core import mgba
 from ffta.core.rompath import take_rom
 from ffta.scene import scriptasm
 
-FIRST, STEP = 860, 4                        # recording starts, frames a picture
-ME, BIP = 2, 86                             # Marche, and the demo's robot
+FIRST, STEP = 860, 4
+ME, BIP = 2, 86
 
 HEAD = ['set_flag 1408 1', 'set_flag 2 1', 'set_battle 1', 'setmap 163',
         'maptype 1', 'place 2 6/9 0 0/2 0', 'place 86 10/7 2 0/2 0', 'bgm 24',
@@ -58,7 +58,6 @@ def branch(test, name):
 
 NO_YES = ('Khong nhay.', 'Da nhay!')
 
-# ---------------------------------------------------------------- actors
 clip('place', 'Tạo nhân vật: place, place5 (cần load_units)', [
     'wait 30', 'place 87 4/9 3 0/2 0', 'wait 40', 'load_units',
     'place5 15 8/11 2 1', 'wait 90'], 260)
@@ -68,7 +67,6 @@ clip('show_hide', 'hide / show: ẩn và hiện', [
 clip('remove', 'remove_actor: xóa nhân vật', [
     'wait 40', 'remove_actor 86', 'wait 60', 'remove_actor 0', 'wait 60'], 220)
 
-# ---------------------------------------------------------------- movement
 clip('walk_to', 'walk_to: đi tới ô (tốc độ = subunit/khung)', [
     'walk_to 2 9 9 0 0 1', 'wait 20', 'walk_to 2 9 5 2 0 2', 'wait 20',
     'walk_to 2 6 9 1 0 4', 'wait 30'], 480)
@@ -96,7 +94,6 @@ clip('spawn_kind', 'spawn_as / wait_kind / stop_children', [
     '@b:', 'walk_to 86 3 7 2 0 1', 'walk_to 86 10 7 3 0 1', 'goto @b', 'end',
     '@over:'], 480, ('A da toi, B van di.', 'B bi dung lai.'))
 
-# ---------------------------------------------------------------- paths
 clip('path_walk', 'path_line + path_walk: đi theo đường', [
     'path_line 6/9 9/9 0', 'path_line 9/9 9/5 1', 'wait 20',
     'path_walk 2 16 0', 'refresh 2', 'path_walk 2 17 0', 'refresh 2',
@@ -109,7 +106,6 @@ clip('path_load', 'path_load: đường có sẵn trong ROM', [
     'path_load 1 1', 'wait 20', 'path_walk_range 2 16 1', 'refresh 2',
     'wait 30'], 440)
 
-# ---------------------------------------------------------------- facing, poses
 clip('facing', 'facing: quay mặt 0 1 2 3', [
     'wait 20', 'facing 2 1 1', 'wait 40', 'facing 2 2 1', 'wait 40',
     'facing 2 3 1', 'wait 40', 'facing 2 0 1', 'wait 40'], 300)
@@ -125,7 +121,6 @@ clip('set_animation', 'set_animation: đổi tư thế, không chờ', [
     'wait 70', 'set_animation 2 10 0', 'wait 70', 'set_animation 2 0 0',
     'wait 40'], 340)
 
-# ---------------------------------------------------------------- actor looks
 clip('palette', 'actor_palette / _set / reset_palette: nhuộm màu', [
     'wait 20', 'actor_palette 2 0 100 30', 'wait 60', 'reset_palette 2',
     'wait 30', 'actor_palette 2 100 0 30', 'wait 60', 'reset_palette 2',
@@ -138,7 +133,6 @@ clip('actor_flags', 'actor_flags: bit nội bộ (không thấy gì)', [
     'wait 30', 'actor_flags 2 0 1', 'walk_to 2 9 9 0 0 2',
     'actor_flags 2 0 0', 'wait 30'], 260)
 
-# ---------------------------------------------------------------- camera
 clip('camera', 'camera: tới điểm x, y', [
     'wait 20', 'camera 60 284 3 2', 'wait 60', 'camera 220 284 3 2',
     'wait 60', 'camera 136 200 3 2', 'wait 60', 'camera 136 284 1 60',
@@ -150,7 +144,6 @@ clip('camera_on', 'camera_on: theo nhân vật', [
 clip('shake', 'shake / shake_off: rung màn hình', [
     'wait 30', 'shake 3 4 8 1', 'wait 90', 'shake_off', 'wait 40'], 220)
 
-# ---------------------------------------------------------------- dialogue
 clip('message', 'message: góc 128, 130, 144, 146, 164', [
     say(0, 128), say(1, 130, BIP), say(2, 144), say(3, 146, BIP),
     say(4, 164)], 720,
@@ -173,7 +166,6 @@ clip('wait', 'wait / wait_long / wait_key: chờ', [
 clip('banner', 'mission_banner: bảng "Mission"', [
     'wait 20', 'mission_banner 0', 'wait 60'], 320)
 
-# ---------------------------------------------------------------- screen
 clip('brightness', 'brightness / fade_default: tối và sáng', [
     'wait 20', 'brightness 49 60 0', 'wait 30', 'brightness 19 60 100',
     'wait 30', 'brightness 35 40 50', 'wait 40', 'brightness 19 40 100',
@@ -194,7 +186,6 @@ clip('reset_view', 'reset_view / picture: thẻ toàn màn hình', [
 clip('gate', 'gate: cổng chuyển động', [
     'wait 20', 'gate 100', 'sfx 622 255', 'wait 120'], 420)
 
-# ---------------------------------------------------------------- effects, sound
 clip('effects', 'clip_open / clip_actor / clip / clip_wait / clip_close', [
     'clip_open', 'clip_actor 2', 'clip 49', 'clip_wait', 'clip 45',
     'clip_wait', 'clip 46', 'clip_wait', 'clip_close', 'wait 30'], 720)
@@ -208,7 +199,6 @@ clip('sound', 'bgm / sfx / volume: âm thanh (video không có tiếng)', [
     'bgm 27', 'sfx 609 255', 'wait 60', 'volume 0 60 1', 'bgm default',
     'volume 100 60 1', say(0)], 320, ('Nhac va am thanh.',))
 
-# ---------------------------------------------------------------- battle setup
 clip('units', 'load_units / units_pose / actor_to_spot: quân trong trận', [
     'load_units', 'place5 15 3/5 0 1', 'place5 16 3/6 2 1',
     'place5 17 6/5 3 1', *SHOW, 'wait 30', 'units_pose 1 1', 'wait 60',
@@ -227,7 +217,6 @@ clip('select', 'select_unit / bind_selected / mark_unit', [
 clip('recruit', 'recruit: mời nhân vật vào clan', [
     'wait 20', 'recruit 9', say(0)], 520, ('Xong phan moi.',), press=130)
 
-# ---------------------------------------------------------------- logic
 clip('if_flag', 'set_flag + if_flag', [
     'set_flag 700 1'] + branch('if_flag 700', 'f'), 260, NO_YES)
 clip('if_var', 'set_var + if_var13 + var13_done', [
@@ -247,7 +236,6 @@ clip('state', 'set_byte_2190 / clear_law_marks / queue_scene / nop', [
     'set_byte_2190 7', 'clear_law_marks', 'queue_scene 4', 'nop', say(0)],
     240, ('Khong thay doi gi.',))
 
-# ---------------------------------------------------------------- leaving
 clip('event', 'event 10: đặt tên nhân vật chính', [
     'wait 20', 'event 10', say(0)], 420, ('Sau event.',), press=130)
 clip('finish', 'finish: kết thúc cảnh', [
@@ -256,7 +244,6 @@ clip('to_title', 'to_title: về màn hình tiêu đề', [
     say(0), 'volume 0 8 15', 'to_title', 'finish 5'], 600, ('Tam biet.',),
     tail=False)
 
-# Opcodes that no clip runs, and why.
 SKIPPED = {
     'await_signal': 'waits for something nothing starts: the scene would hang',
     'nop8': 'does nothing, unused',
@@ -306,7 +293,7 @@ def run(job):
             core.keys = mgba.demo_keys(frame)
         elif (c['press'] and frame >= 940
               and (frame - 940) % c['press'] >= c['press'] - 6):
-            core.keys = 0x3FE                                        # A
+            core.keys = 0x3FE
         else:
             core.keys = 0x3FF
         core.want = frame > FIRST and frame % STEP == 0
@@ -344,7 +331,7 @@ def main(argv):
 
     wanted = [i for i, c in enumerate(CLIPS)
               if only is None or c['name'] in only]
-    make.build(rom, os.path.join(out, 'art'))       # the art, once
+    make.build(rom, os.path.join(out, 'art'))
     with multiprocessing.Pool() as pool:
         done = pool.map(run, [(i, out, rom) for i in wanted])
 

@@ -12,13 +12,12 @@ from ffta.ui.i18n import words
 from ffta.ui.lawspage import LawsPage
 from ffta.ui.pages import _heading, _note
 
-# columns shown as the numbers the file holds, under "advanced"
 ADVANCED = ('safe_percent', 'items_by_freed_areas',
             'fee_discount_percent_by_freed', 'description_id')
 
 
 class WorldPage(worlddata.World):
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
     combo, mark, number = LawsPage.combo, LawsPage.mark, LawsPage.number
 
     def place(self, n):
@@ -68,7 +67,6 @@ class WorldPage(worlddata.World):
         boxes = {}
 
         def clicked(*_):
-            # a bit past the named types stays as the file has it
             kept = {t for t in chosen if t not in boxes}
             on = {t for t, b in boxes.items() if b.isChecked()}
             window.commit(column, ' '.join(map(str, sorted(on | kept))))

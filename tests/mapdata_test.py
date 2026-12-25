@@ -38,7 +38,6 @@ def read_back(image, map_id):
         mapdata.TABLE, mapdata.COUNT, bglayer.TOFF, terrain.TOFF = saved
 
 
-# one of the 29 words that hold the table's address
 from ffta.core import literals
 table_literal = literals.table_pointers(rom, mapdata.TABLE, mapdata.REC,
                                         SHIPPED)[0][0][0]
@@ -56,7 +55,7 @@ t.check('all 162 maps read back unchanged from new slots', not wrong, wrong[:5])
 
 with tempfile.TemporaryDirectory() as d:
     differ = []
-    for i in (1, 5, 19, 62):            # plain, animations, tile base
+    for i in (1, 5, 19, 62):
         mapdata.write_dir(originals[i], d)
         got = mapdata.read_dir(d)
         differ += [(i, k) for k in got if got[k] != originals[i][k]]
@@ -106,7 +105,7 @@ if '--boot' in sys.argv:
         builder.set_map(30, mapdata.add_maps(builder, [data])[0])
         return builder.result()
 
-    opening = originals[1]              # encounter 30 loads map id 1
+    opening = originals[1]
     tiles = bytes((v ^ 0x11 if v & 15 and v >> 4 else v)
                   for v in opening['tiles'])
     colours = struct.iter_unpack('<H', opening['palette'])
@@ -119,7 +118,7 @@ if '--boot' in sys.argv:
                    for i, v in enumerate(opening['terrain']))
     images['terrain'] = image(dict(opening, terrain=raised))
     images['clipping'] = image(dict(opening, clip=bytes(0x2000)))
-    images['layers'] = image(dict(           # the props layer (0) removed
+    images['layers'] = image(dict(
         opening, layers=bytes(0x2000) + opening['layers'][0x2000:]))
     images['animation'] = image(dict(opening, anims={0: strip}))
     save = t.work('blank.sav')
@@ -135,7 +134,7 @@ if '--boot' in sys.argv:
     def shot(job):
         name, path, n = job
         stem = t.work('mapdata', '%s_%d' % (name, n))
-        sav = stem + '.sav'             # one each: the game may write to it
+        sav = stem + '.sav'
         shutil.copy(save, sav)
         r = run(t.RECOMP, path, n, stem + '.ppm', demo=True, sav=sav)
         convert(stem + '.ppm')

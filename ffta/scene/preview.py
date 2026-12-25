@@ -24,7 +24,7 @@ from ffta.scene import scriptasm
 OPENING = 1
 ENTRIES, ENTRY, ENTRY_COUNT = 0x08563A70, 12, 256
 ROM_BYTES = 0x1000000
-LONGEST = 0x8000                # a script's position is a signed 16-bit number
+LONGEST = 0x8000
 
 
 def entry_of(image, event):
@@ -70,10 +70,9 @@ def script_bytes(image, address):
     return image[address - B:min(end, address + LONGEST) - B]
 
 
-# the first of these a script runs says whether it loads its own map
 NEEDS_MAP = ('message', 'camera', 'camera_on', 'place', 'place5',
              'leave_scene', 'setmap')
-CLAN = (2, 8, 9, 10)       # actor ids of members of the player's clan
+CLAN = (2, 8, 9, 10)
 
 
 def clan_places(data, battle, code):
@@ -81,7 +80,7 @@ def clan_places(data, battle, code):
     encounter has no unit for, because the player deploys them: one each on
     the deployment tiles."""
     lengths = data.lens
-    first = {}          # clan member -> the first opcode that names it
+    first = {}
     at = 0
     while at < len(code) and code[at] < len(lengths) and lengths[code[at]]:
         op, args = code[at], code[at + 1:at + lengths[code[at]]]
@@ -130,7 +129,7 @@ def image_of(image, event):
     slot = table - B + script * 4
     address = table + struct.unpack_from('<I', image, slot)[0]
     code = script_bytes(image, address)
-    from ffta.scene import romdata          # it imports this module
+    from ffta.scene import romdata
     before = setup(romdata.RomData(image), event, code)
     body = scriptasm.loads('\n'.join(before), scriptasm.lengths(image)) + code
 
@@ -159,7 +158,7 @@ def workspace_scene_data(ws, scene):
     """(what our player reads, the event number) of a scene of a workspace as
     its files are now, nothing written: an event number, or the name of a new
     scene."""
-    from ffta.scene import built            # it imports romdata, which imports this
+    from ffta.scene import built
     data = built.of(ws)
     if isinstance(scene, str):
         if scene not in data.scenes:

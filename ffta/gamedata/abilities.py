@@ -29,7 +29,7 @@ TARGET_FN, TARGET_COUNT = 0x083A8604, 29
 HIT_FN, HIT_COUNT = 0x083A8678, 32
 POWER_FN, POWER_COUNT = 0x083A86F8, 46
 RACE_LISTS, RACES = 0x0851BA84, 24
-RACE_COUNT_FN = 0x080C9ED8          # switch giving each list's length
+RACE_COUNT_FN = 0x080C9ED8
 ITEM, ITEM_STRIDE, ITEM_COUNT = 0x0851D180, 0x20, 376
 GRANT, GRANT_STRIDE, GRANT_COUNT = 0x08520080, 0x14, 225
 JOB, JOB_STRIDE, JOB_COUNT = 0x08521A14, 0x34, 116
@@ -38,26 +38,22 @@ UI_NAMES, UNIT_NAMES = 0x085567F0, 0x08526680
 
 ELEMENTS = ['none', 'fire', 'wind', 'earth', 'water', 'ice', 'lightning',
             'holy', 'dark']
-# type 4 entries repeat an action that another job's range already lists
 ENTRY_TYPES = {0: 'empty', 1: 'action', 2: 'reaction', 3: 'support',
                4: 'action (type 4)', 5: 'combo'}
-# +0x05: what the ability needs in hand (func_08133E18, damage at 0x0812FEC4)
 WEAPON_USE = {0: 'none - uses its own power', 1: 'uses the weapon',
               2: 'item type 0x0F only', 3: 'item type 0x0D or 0x0E only'}
-# bits of the u32 at +0x10, named by the code that tests them
-# (docs/formats/game-data.md); 1..4 no ability has
 FLAGS = {
     0: 'can_target_self', 5: 'offensive', 6: 'ignores_reaction',
     7: 'reflectable', 8: 'usable_with_doublecast', 9: 'usable_when_silenced',
     10: 'usable_while_controlling',
-    11: 'blue_magic',           # exactly the Blue Mage list (checked below)
-    12: 'blocked_by_cover',     # the covering unit takes the hit
+    11: 'blue_magic',
+    12: 'blocked_by_cover',
     13: 'usable_when_confused', 14: 'stealable', 15: 'return_magic',
-    16: 'thrown_item',          # Throw and Hurl only
+    16: 'thrown_item',
     17: 'absorb_mp',
-    18: 'physical',             # selects the weapon attack/defence stats
+    18: 'physical',
     19: 'usable_when_morphed',
-    20: 'usable_in_link_battle',    # story variable 13 is 1: inferred
+    20: 'usable_in_link_battle',
 }
 
 
@@ -99,16 +95,13 @@ def read_abilities(rom, ui, base=ABILITY):
             'flag_names': [FLAGS.get(b, 'bit%d' % b)
                            for b in range(32) if flags >> b & 1],
             'animation': anim,
-            'word_16': msg,             # nonzero id read at 0x080B5CF2
+            'word_16': msg,
             'special_result': r[0x18],
             'ai_class': r[0x19], 'ai_percent': r[0x1A], 'byte_1B': r[0x1B],
         })
     return out
 
 
-# The four indices of an effect record that have a name, read from the code
-# of their table entries (docs/formats/game-data.md). The names are keys of
-# ffta/ui/i18n.py; an index not listed is shown as its number.
 EFFECT_ROUTINES = {
     0: 'none', 1: 'delay', 2: 'quicken', 3: 'all_up', 5: 'swap', 6: 'hp', 7:
     'jp', 8: 'mp', 9: 'restore_mp', 10: 'astra', 11: 'esuna', 12: 'frog', 13:
@@ -151,10 +144,9 @@ EFFECT_POWERS = {
 EFFECT_LOOT = {
     7: 'accessory', 8: 'ability', 9: 'gil', 15: 'armor', 16: 'helm', 17:
     'exp', 27: 'shield', 37: 'weapon'}
-# power formulas that say nothing: none, standard damage, standard healing
 PLAIN_POWERS = (0, 30, 35)
-ANY_TARGET = 8                          # any unit that is not KO'd
-SURE_HITS = (0, 1, 2, 17, 20, 22, 23, 27, 28)     # no roll to speak of
+ANY_TARGET = 8
+SURE_HITS = (0, 1, 2, 17, 20, 22, 23, 27, 28)
 STEAL_ROUTINE = 59
 
 
@@ -201,7 +193,6 @@ def read_routines(rom):
 def race_counts(rom):
     """The 23 list lengths, read out of the switch in func_080C9ED8."""
     a = RACE_COUNT_FN
-    # the first literal that points just past itself is the jump table
     table = None
     for k in range(0, 0x40, 4):
         v = u32(rom, (a & ~3) + k)
@@ -315,8 +306,6 @@ def read_unit_abilities(rom, unit_names, races):
     return out
 
 
-# ---------------------------------------------------------------- checks
-
 def check_abilities(abil, effects, rom):
     named = sum(1 for a in abil[1:] if a['name'] is not None
                 and a['name'] != 'Dummy' and a['element'] is not None)
@@ -355,7 +344,6 @@ def check_lists(abil, races):
             if e['type'] not in (1, 4):
                 continue
             total += 1
-            # list 0 is the item commands: listed at 0 AP, never learned
             ap_total += race['race'] > 0
             if e['ref'] < len(abil):
                 name += abil[e['ref']]['name_id'] == e['name_id']
@@ -411,7 +399,7 @@ def check_grants(rom, grants, races):
     total = inside = in_job = 0
     for g in grants:
         for t in g['teaches']:
-            if t['job'] == 0xFF:        # boots: sets the movement type (items.py)
+            if t['job'] == 0xFF:
                 continue
             total += 1
             race, idx = t['race'], t['index']
@@ -492,8 +480,6 @@ def main(argv):
             + check_lists(abil, races) + check_jobs(rom, abil, races)
             + check_units(units, races) + check_grants(rom, grants, races))
     show('checks on the real tables', real)
-    # one miss each is understood: race 22's list is shorter than its space,
-    # and Doublecast has range shape 0
     short = {'list length in code == gap between list pointers': 1,
              'small fields inside their enums': 1}
     failed = [what for what, got, of in real
@@ -510,8 +496,6 @@ def main(argv):
     show('  effect table +1 byte',
          check_abilities(abil, read_effects(rom, EFFECT + 1), rom)[2:])
     bad = read_race_lists(rom, ui, RACE_LISTS + 4)
-    # each list stays self-consistent under this shift, so only the checks
-    # that tie a list to a unit's race can notice it
     show('  race pointer table +1 entry',
          check_units(read_unit_abilities(rom, unit_names, bad), bad))
     moved = [dict(g, teaches=[

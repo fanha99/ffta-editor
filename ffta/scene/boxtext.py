@@ -7,8 +7,8 @@ from ffta.scene import cutscenes as cs
 from ffta.scene import clan as clans
 from ffta.strings import textcodec
 
-DOT = 0xC65                     # the glyph before an answer of a choice
-MARCHE = 2                      # his special unit: `@%0` puts his name in
+DOT = 0xC65
+MARCHE = 2
 
 
 def source(data, message, event):
@@ -25,11 +25,11 @@ def source(data, message, event):
 
 class Page:
     def __init__(self):
-        self.lines = [[]]       # [[(x, glyph)]]
+        self.lines = [[]]
         self.widths = [0]
-        self.dots = []          # (x, line) of the answers' dots
-        self.arrow = False      # @p: the page waits with the arrow shown
-        self.ticks = 0          # letters and commands the game steps through
+        self.dots = []
+        self.arrow = False
+        self.ticks = 0
 
     def put(self, data, glyph):
         self.ticks += 1
@@ -55,7 +55,7 @@ def layout(data, text):
 
     def run(text):
         answers = 0
-        if text[:1] == b'\x01':             # one byte a glyph, as names are
+        if text[:1] == b'\x01':
             for byte in text[1:text.index(0)]:
                 pages[-1].put(data, byte - 1)
             return
@@ -72,8 +72,6 @@ def layout(data, text):
                     page.widths[-1] -= 2
             elif token[0] == 'ctrl':
                 c = chr(token[1])
-                # a command takes the time of a letter (func_08012950); the
-                # ends of a page do not, a name only its letters
                 if c in 'snc<>S':
                     page.ticks += 1
                 elif c == '%' and token[2] == 0:

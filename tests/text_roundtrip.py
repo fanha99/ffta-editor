@@ -55,8 +55,6 @@ def read_entries(rom):
             banks = [(0, base)]
         for bi, bb in banks:
             seen = set()
-            # the sentinel and table-pointing slots are not entries; see
-            # messages.entry_slots()
             for k, off in entry_slots(rom, bb):
                 if off in seen:
                     continue
@@ -95,7 +93,6 @@ def main(path):
           sorted({e['flags'] for e in ent if valid(e['flags'])}),
           [16, 17, 18, 32, 34, 48, 50])
 
-    # Format 0 is the proven path; see compact() for why format 1 is not.
     f0 = [e for e in ent if not e['fmt']]
     good, bad = [], []
     for e in f0:

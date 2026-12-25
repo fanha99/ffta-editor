@@ -35,12 +35,12 @@ from ffta.battle.encounters import read_encounters, check_layout
 from ffta.core.patch import apply_bps, apply_ips
 from ffta.strings import textcodec as tc
 
-ENC = 20            # the encounter we retarget
-NEW_MAP = 51        # it ships as map 7, so 7 would assert nothing
+ENC = 20
+NEW_MAP = 51
 GROUP, SCRIPT = 4, 0
-SCRIPT_NEW_MAP = 7  # that script's opcode 0x0C ships as 0
+SCRIPT_NEW_MAP = 7
 NEW_MESSAGE = 5
-DLG_BANK, DLG_SLOT = 1, 5           # the opening line, uncompressed format 0
+DLG_BANK, DLG_SLOT = 1, 5
 DLG_NEW = ("What's your problem,@nnew kid? Lost in@nthe snow, are you?"
            "@a@c@0")
 
@@ -73,7 +73,7 @@ def main(path):
     tmpl = b.get_units(ENC)
     squad = [RomBuilder.unit(job=0x2A, level=30, x=3 + k, y=4,
                              facing=2, template=tmpl[0])
-             for k in range(len(tmpl) + 2)]      # two MORE units than before
+             for k in range(len(tmpl) + 2)]
     b.set_units(ENC, squad)
     blk = b.commit_units()
     print('    -> map %d with %d units (grew by 2); all 442 lists rewritten'
@@ -90,7 +90,6 @@ def main(path):
     kept = sum(len(x) for g in groups for x in g)
     check('rebuild carries the whole archive, not just the parsed prefix',
           kept > 110000, True)
-    # retarget one script's map and change one line of its dialogue
     raw = groups[GROUP - 1][SCRIPT]
     p = 0
     changed_map = changed_msg = False
@@ -161,15 +160,6 @@ def main(path):
     check('archive base followed from the literal', archive_base(new), addr)
     check('group count preserved', arc2['groups'], arc['groups'])
     check('slot count preserved', len(arc2['scripts']), len(arc['scripts']))
-    # NOT checked: how many slots "terminate on 0x02". Walking a script is
-    # unbounded, so in the original that count included walks that ran out of
-    # their own script and found a 0x02 in the next one. It measures the
-    # archive's byte layout, not script termination, and changes meaning the
-    # moment anything is repacked. The byte-for-byte check below is the real
-    # one.
-    # Read the rebuilt archive's scripts back by extent and compare bytes.
-    # This is the check that would have caught the truncated rebuild: the one
-    # that froze the opening cutscene passed every other check in this file.
     want = [bytes(x) for g in groups for x in g]
     size = 4 * len(groups) + sum(4 * len(g) for g in groups) + sum(map(len, want))
     back = [x['bytes'] for x in raw_scripts(new, base=addr, end=addr + size)]
@@ -200,19 +190,10 @@ def main(path):
                   if before_msgs[k] != after_msgs.get(k)}
     check('exactly one message changed', moved_text,
           {('story', DLG_BANK, DLG_SLOT)})
-    # The slot a script names must still point at the same line. Growth moves
-    # every later entry in the bank, so this is the check that would catch an
-    # off-by-one in the offset table - and it is slot *indices*, not
-    # addresses, that every 0x0F operand in the archive depends on.
     check('no message landed under a different slot index',
           sorted(after_msgs), sorted(before_msgs))
 
     print('\n[7] the authoring path lands on the images that were boot-tested')
-    # The two growth images in make_mod.py are the ones that were run in an
-    # emulator and watched frame by frame.  So the useful question about the
-    # dump-edit-apply cycle is not whether it is internally consistent - it is
-    # whether it produces *those bytes*.  If it does, it inherits their boot
-    # test instead of needing one of its own.
     import hashlib
     import tempfile
     from research import make_mod as mm
@@ -246,9 +227,6 @@ def main(path):
         check('authored scripts == the boot-tested scriptgrow0 image',
               sha1(authored), sha1(hand))
 
-        # A *compressed* entry made longer.  `apply` used to refuse these
-        # outright: an equal-length payload is not an equal-length entry once
-        # it is re-compressed, so there was nowhere to put it.
         dlg.dump(rom, txt)
         doc = open(txt, encoding='utf-8').read()
         src = {(e['archive'], e['bank'], e['index']): e
@@ -267,10 +245,6 @@ def main(path):
         after = {(e['archive'], e['bank'], e['index']): e['text']
                  for e in dlg.editable(img)}
         check('it reads back as written', after.get(ck), longer)
-        # Editing one bank slot edits every slot that aliases it - slots 0 and
-        # 60 are one block, as are 36, 40, 41, 43, 54, 56, 57, 58 and 59.  So
-        # the set that changed is not {the slot named}; it is {every slot that
-        # reaches the same bytes}, and anything outside that set is a bug.
         from ffta.strings import dlgarc as _da
         _top = _da.bank_offsets(rom)
         _aliases = {('story', bi, ck[2]) for bi, o in enumerate(_top)
@@ -284,9 +258,6 @@ def main(path):
         check('with relocation off the same edit is refused',
               len(rep['refused']), 1)
 
-    # Nine bank slots are aliases for one block, so two edits can name
-    # different "banks" and mean the same bytes.  Taking the last one quietly
-    # is how an edit to bank 40 stops being an edit to bank 41.
     from ffta.strings import dlgarc
     try:
         dlgarc.rebuild(rom, edits={(36, 2): b'\x20\x00\x00',
@@ -298,8 +269,6 @@ def main(path):
               'refused')
 
     print('\n[8] move the encounter table, and make it longer')
-    # The archives each hang off one literal.  This table does not: 31
-    # pointers reach it, and the scan that finds them is the whole mechanism.
     from ffta.core import literals
     from ffta.battle import encounters as en
     from ffta.core.build import TABLES, ENC_REC
@@ -329,8 +298,6 @@ def main(path):
           en.read_encounters(moved), before_enc)
     check('the unit-pointer invariant still holds',
           en.check_layout(moved), [])
-    # Slot 0 is coordinate data, not a record: five absolute pointers reach
-    # it, so the wipe must not touch it and the bytes must still be there.
     check('slot 0 is left where it was',
           moved[spec['base'] - B:spec['base'] - B + ENC_REC],
           rom[spec['base'] - B:spec['base'] - B + ENC_REC])
@@ -385,8 +352,6 @@ def main(path):
         check('a value that does not fit its field', 'refused', 'refused')
 
     print('\n[10] the unit record keeps its whole ability mask')
-    # 20 bytes, +0x14..+0x27 (func_080C9F88).  No shipped unit sets the last
-    # two, so only a made-up record can tell a short read from a full one.
     unit = bytearray(en.UNIT)
     unit[0x14], unit[0x27], unit[0x28] = 0x01, 0x80, 0xAA
     check('first and last mask bit read, reaction byte left out',

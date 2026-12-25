@@ -33,9 +33,6 @@ for lo, hi in re.findall(r'(0x[0-9A-F]{3})(?:\.\.(0x[0-9A-F]{3}))?',
 t.check('no flag listed as unused has a reference', not clash, clash[:8])
 
 if '--boot' in sys.argv:
-    # Flag n is bit n&7 of save byte 0x1F70 + n//8.  Flag 0x5A8 gates the card
-    # keeper, so set it that way and give Cyril one: the menu must change only
-    # when both are done.
     import worldmap_data_boot as w
     import worldmap_data_cases as cases
 

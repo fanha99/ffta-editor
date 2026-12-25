@@ -35,23 +35,21 @@ from ffta.gamedata import specials
 from ffta.gfx import sprites
 
 ENTRIES = 256
-GENERIC = (0, 1)        # unit byte +0x00: no unit, or one with no actor id
-SELECTORS = 128         # actor operands from here up name no unit
-JUDGES = range(0x14, 0x18)      # func_080C9644 flags them 0x1000
-FRONT_ONLY = 0x52               # battle setup turns this unit to facing 0
-BACK = (1, 2)                   # facings drawn with a set's second action
-ENEMY, JUDGE = 0x8000, 0x1000   # unit flags, from record +0x2A
+GENERIC = (0, 1)
+SELECTORS = 128
+JUDGES = range(0x14, 0x18)
+FRONT_ONLY = 0x52
+BACK = (1, 2)
+ENEMY, JUDGE = 0x8000, 0x1000
 PLACE, SET_UNIT_BIT, KEPT = 0x1F, 0x2D, 47
 SETMAP = 0x0C
-PUTS = (0x1F, 0x20, 0x21, 0x2F)     # place, place5, actor_to_spot, teleport
-# opcode -> operands holding an actor id.  0x0F (message) is left out: a
-# speaker with no live actor falls back to a default.
+PUTS = (0x1F, 0x20, 0x21, 0x2F)
 ACTOR_OPERANDS = {op: (0,) for op in (
     0x0A, 0x1F, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x27, 0x28, 0x29, 0x2A,
     0x2B, 0x2C, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x32, 0x38, 0x39, 0x3A, 0x3D,
     0x3E, 0x40, 0x41, 0x42, 0x44, 0x46, 0x59, 0x5F)}
-ACTOR_OPERANDS[0x26] = (0, 1)           # lookat
-ACTOR_OPERANDS[0x33] = (1,)             # spawn_actor: type, unit
+ACTOR_OPERANDS[0x26] = (0, 1)
+ACTOR_OPERANDS[0x33] = (1,)
 
 
 def script_actors(rom, what='named'):
@@ -177,7 +175,7 @@ def scene_overrides(rom):
 def check(original, built):
     """[(entry, event, encounter, sorted missing actor ids)], then
     unit_problems()."""
-    shipped = {}                        # event -> actors its encounters had
+    shipped = {}
     for _, event, encounter in battle_entries(original):
         shipped.setdefault(event, set()).update(
             unit_actors(original, encounter))

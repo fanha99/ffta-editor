@@ -5,11 +5,11 @@ songs.  The target's pose and its colours are not drawn.
 """
 from ffta.gfx.spell import Sparks, _at
 
-SEQUENCES = 0x0839FEBC      # u32 by variant: palette and two tile blocks
-FIRST = 0x0839FF14          # u32 by variant: one particle object
-SECOND = 0x0839FFF8         # u32 by variant: three particle objects
-WAITS = 0x083A0004          # u8 by variant: frames between the two
-SOUNDS = 0x083A0064         # u32 by variant: two events, 8 bytes each
+SEQUENCES = 0x0839FEBC
+FIRST = 0x0839FF14
+SECOND = 0x0839FFF8
+WAITS = 0x083A0004
+SOUNDS = 0x083A0064
 
 
 class Potion(Sparks):

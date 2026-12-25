@@ -21,19 +21,19 @@ from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.gfx.spells.assets import _stored, read_tiles, unpack_pixels
 from ffta.scene import numbers
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
-SEQUENCE = 0x083A6D04       # loader entries: colours, then 8bpp tiles
-MODEL = 0x088F104C          # u16 flags, u16 steps at, then the cells
-SCALES = 0x083A6D1C         # u16 a frame of TURN, 0x100 is the own size
-OFFSETS = 0x08149FA4        # s16 x by the unit's facing
+CUES = 0x083A8194
+SEQUENCE = 0x083A6D04
+MODEL = 0x088F104C
+SCALES = 0x083A6D1C
+OFFSETS = 0x08149FA4
 BLEND = 0x0894DB48
-FLASH = 0x08949F18          # palette script, over the map's colours
-SOUNDS = 0x083A6D5C, 0x083A6D54     # with the pose, with the picture
+FLASH = 0x08949F18
+SOUNDS = 0x083A6D5C, 0x083A6D54
 
 CLIPS = (22,)
-ANGLE = -0x80               # in 256ths of a circle, reached over TURN
-CENTRE = 32, 48             # the point of the picture it turns about
-ANIMATION = 6               # the game's action 24, 4 each
+ANGLE = -0x80
+CENTRE = 32, 48
+ANIMATION = 6
 
 
 class Gleam(Spell):
@@ -59,7 +59,7 @@ class Gleam(Spell):
             raise NotImplementedError('loader entry of kind %d' % kind)
         block, value = _at(self.rom, '<II', source)
         tile = read_tiles(self.rom)[block]
-        add = (value >> 8) * 16     # 8bpp: the palette row it draws with
+        add = (value >> 8) * 16
         self.tiles = [p and p + add for p in unpack_pixels(
             _stored(self.rom, block, tile)[0], tile['bits'], tile['pixels'])]
         rel = _at(self.rom, '<H', MODEL + 2)[0]

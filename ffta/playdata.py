@@ -28,7 +28,6 @@ from ffta.scene import unitfx
 from ffta.sound import playfiles
 
 SIZE = 0x1000000
-# a file every export with the players' data has
 INDEX = 'spells/%s/%s' % (spellfiles.DATA, spellfiles.LAYOUT)
 
 
@@ -38,8 +37,8 @@ class _Recorder(bytes):
     def __init__(self, rom):
         super().__init__()
         self.used = bytearray(len(rom))
-        self.plain = bytes(rom)         # for what only looks for records
-        self.log = []                   # (offset, format, function) read
+        self.plain = bytes(rom)
+        self.log = []
 
     def __getitem__(self, key):
         if isinstance(key, slice):
@@ -142,7 +141,7 @@ def _stamp(folders):
     and those of the code that makes it."""
     digest = hashlib.sha1()
     for path in (__file__, spellfiles.__file__, playfiles.__file__):
-        if os.path.exists(path):        # not so in the built .exe
+        if os.path.exists(path):
             made = os.stat(path)
             digest.update(b'%d %d\n' % (made.st_size, made.st_mtime_ns))
     todo = list(folders)
@@ -163,7 +162,7 @@ def _stamp(folders):
     return digest.digest()
 
 
-_images = {}                        # export folder: (stamp, image)
+_images = {}
 
 
 def image(folder):
@@ -192,7 +191,7 @@ def image(folder):
     playfiles.overlay(out, audio)
     made = bytes(out)
     _images[root] = stamp, made
-    try:                            # a folder that cannot be written is fine
+    try:
         os.makedirs(os.path.dirname(cache), exist_ok=True)
         with open(cache + '.tmp', 'wb') as f:
             f.write(stamp + zlib.compress(made, 1))

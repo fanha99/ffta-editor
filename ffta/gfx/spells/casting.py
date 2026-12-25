@@ -17,11 +17,11 @@ from ffta.gfx.spell import ATTACKER, Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num, Own, read
 
 KINDS = (0, 1, 2, 3, 8)
-OPENING, OPENED = 0x08395720, 2         # tiles and the glow's map
-LOADERS = 0x08395840                    # one entry an effect: its particles'
-BG_COLOURS = 0x088EA66C                 # row by `casting`, to BG row 6
-OBJ_COLOURS = 0x088EA6D0                # its row 0 to object row 6
-PICTURE = 0x088F5568                    # u8 wide, high, x, y
+OPENING, OPENED = 0x08395720, 2
+LOADERS = 0x08395840
+BG_COLOURS = 0x088EA66C
+OBJ_COLOURS = 0x088EA6D0
+PICTURE = 0x088F5568
 MAP = 0x5800
 BLEND = 0x0894D8C8
 TABLES, COUNTS = 0x08395A4C, 0x08395AA8
@@ -84,7 +84,7 @@ class Casting(Spell):
         begin = self.ready + self.LAG
         objects = self.objects(self._particles(), begin=begin)
         control, alpha = self.blend_values(BLEND)
-        alpha = alpha[:-1]      # the glow's tiles are cleared as it ends
+        alpha = alpha[:-1]
         sounds, out = self.sounds(), []
         unit = self.caster[0], self.POSE + self.caster[1]
         events, _ = self.pose({}, unit)

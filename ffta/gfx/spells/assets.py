@@ -33,15 +33,15 @@ from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.gfx.spells import numbers
 from ffta.gamedata.stats import UI_NAMES
 
-ANIMATIONS, COUNT = 0x083947D8, 341       # {u32 code, u16 work size, u16 ?}
-CODE = (0x080D0000, 0x08122000)           # where the animation routines are
-DATA = (0x08390000, 0x083B0000)           # and their sequences and tables
-ENTRY = 12                                # {u8 kind, u8, u16, ptr, u32 dest}
-PALETTE = 2                               # the entry kind that loads colours
-TILES = 3                                 # the entry kind that loads tiles
-SEQUENCES, PALETTES = 294, 205            # what the shipped ROM holds
+ANIMATIONS, COUNT = 0x083947D8, 341
+CODE = (0x080D0000, 0x08122000)
+DATA = (0x08390000, 0x083B0000)
+ENTRY = 12
+PALETTE = 2
+TILES = 3
+SEQUENCES, PALETTES = 294, 205
 TILE_BLOCKS = 373
-ACROSS = 8                                # tiles in a row of a tile PNG
+ACROSS = 8
 
 
 def read_animations(rom):
@@ -102,7 +102,7 @@ def read_sequences(rom):
         blocks = _palette_entry(plain, at)
         if blocks:
             out[at] = blocks
-    if plain is not rom:            # a recorder: what is found, not the scan
+    if plain is not rom:
         for at in out:
             _palette_entry(rom, at)
     return out
@@ -305,7 +305,7 @@ def write_picture(builder, block, tile, rows):
     packed = compress(data)
     if len(packed) <= _stored(rom, block, tile)[1]:
         builder.write(block + 4, packed)
-    else:                                   # longer: move the whole block
+    else:
         moved = builder.alloc(rom[block - B:block - B + 4] + packed)
         for holder in sorted(tile['holders']):
             builder.set_u32(holder, moved)
@@ -440,7 +440,7 @@ def apply(builder, indir):
     """Write the changed cells of DIR/palettes.tsv, the changed pictures of
     DIR/tiles, the changed values of DIR/numbers.tsv and the changed rows of
     DIR/data.  Returns how many colours plus pictures, numbers and rows."""
-    from ffta.gfx.spells import playfiles       # it reads this module
+    from ffta.gfx.spells import playfiles
     folder = os.path.join(indir, 'tiles')
     drawn = apply_tiles(builder, folder) if os.path.isdir(folder) else None
     path = os.path.join(indir, 'numbers.tsv')
@@ -458,7 +458,7 @@ def apply(builder, indir):
     path = os.path.join(indir, 'palettes.tsv')
     if not os.path.exists(path):
         if drawn is None and not os.path.exists(
-                os.path.join(indir, 'player.tsv')):   # the player's only
+                os.path.join(indir, 'player.tsv')):
             raise SystemExit('no palettes.tsv or tiles/ in %s' % indir)
         builder.log.append(('spells', indir, drawn or 0))
         return drawn or 0

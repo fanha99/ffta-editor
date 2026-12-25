@@ -64,10 +64,10 @@ class Canvas(QWidget):
         self.setMouseTracking(True)
         self.image = None
         self.zoom = 4
-        self.outlines = []          # QRects, in dots
-        self.shaded = []            # tiles no picture shows
-        self.marks = []             # [(QRect, colour)]
-        self.labels = []            # [(y in dots, text)]
+        self.outlines = []
+        self.shaded = []
+        self.marks = []
+        self.labels = []
         self.show_outlines = False
 
     def sizeHint(self):
@@ -141,16 +141,16 @@ class Window(QMainWindow):
         self.source = None
         self.state = None
         self.tiles_index = None
-        self.listed = {}            # kind -> [(key, name)]
-        self.items = {}             # (kind, key) -> QTreeWidgetItem
-        self.current = None         # (kind, key)
+        self.listed = {}
+        self.items = {}
+        self.current = None
         self.loaded = None
         self.frame = 0
-        self.dot = None             # sheet.Dot under the pointer
-        self.pin = None             # (x, y) of the dot kept
+        self.dot = None
+        self.pin = None
         self.busy = False
         self.language = language
-        self._turn = 0              # which source the thread works for
+        self._turn = 0
         self._results = queue.Queue()
         self._poll = QTimer(self, interval=50)
         self._poll.timeout.connect(self._collect)
@@ -162,8 +162,6 @@ class Window(QMainWindow):
     def tr_(self, key, *args):
         text = WORDS[key][self.language == 'vi']
         return text % args if args else text
-
-    # ------------------------------------------------------------- widgets
 
     def _build_widgets(self):
         tr = self.tr_
@@ -280,8 +278,6 @@ class Window(QMainWindow):
         if current:
             self.show_picture(*current, frame)
 
-    # ------------------------------------------------------------- reading
-
     def choose_rom(self):
         path = QFileDialog.getOpenFileName(self, self.tr_('choose_rom'), '',
                                            'GBA (*.gba);;* (*)')[0]
@@ -329,7 +325,6 @@ class Window(QMainWindow):
             listed = {name: kinds.kind(name).listed(state.image)
                       for name in kinds.KINDS}
             self._results.put((turn, 'state', (state, listed)))
-            # its own reader: the window reads the state's meanwhile
             image = kinds.Reader(state.image.rom, state.image.ref)
             self._results.put((turn, 'index', index.build(image)))
         except (Exception, SystemExit) as e:
@@ -378,8 +373,6 @@ class Window(QMainWindow):
         self.errors.setPlainText(
             '\n'.join([self.tr_('refused'), *errors]) if errors else '')
 
-    # ---------------------------------------------------------------- tree
-
     def _fill(self):
         self.tree.blockSignals(True)
         self.tree.clear()
@@ -412,7 +405,7 @@ class Window(QMainWindow):
         text = self.search.text().strip().lower()
         only = self.changed_only.isChecked() and self.source \
             and self.source.workspace
-        at = set()                  # pictures with a block at that address
+        at = set()
         if self.tiles_index and text.startswith('0x') and len(text) == 10:
             try:
                 address = int(text, 16)
@@ -439,8 +432,6 @@ class Window(QMainWindow):
         which = item and item.data(0, ROLE)
         if which and which != self.current:
             self.show_picture(*which)
-
-    # ------------------------------------------------------------- picture
 
     def show_picture(self, kind, key, frame=0):
         """Load a picture and draw its frame."""
@@ -476,7 +467,7 @@ class Window(QMainWindow):
         kind, key = self.current
         self.loaded = kinds.load(self.reader(), kind, key)
         self.frame = min(frame, len(self.loaded.shots) - 1)
-        if not frame:           # the first frame that shows something
+        if not frame:
             self.frame = next((n for n, s in enumerate(self.loaded.shots)
                                if s.draw().numbers.any()), 0)
         label = dict(self.listed[kind]).get(key, self.loaded.name)
@@ -620,8 +611,6 @@ class Window(QMainWindow):
             canvas.show_outlines = on
             canvas.update()
 
-    # ----------------------------------------------------------- animation
-
     def _animation(self, *_):
         frames = self._frames()
         if frames:
@@ -651,8 +640,6 @@ class Window(QMainWindow):
         self.strip.setCurrentRow(row)
         duration = self.loaded.shots[frames[row]].duration
         self._clock.start(max(duration, 1) * 1000 // 60)
-
-    # ------------------------------------------------------------- pointer
 
     def _pointed(self, x, y):
         if self.pin is None:

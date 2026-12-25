@@ -16,18 +16,13 @@ import sys
 from ffta import savefile
 from ffta.core import files as datafiles
 
-# The numbers that are the game's to change (New Game's seed, the generator,
-# the generic names, the story units and their flags) are clan/rules.tsv of the
-# export: numbers(data).  docs/formats/save.md, "The clan's numbers".
-NEW_GAME = 28                       # the encounter New Game makes the clan of
-GENERIC = 1                         # unit +4: no special record
+NEW_GAME = 28
+GENERIC = 1
 MARCHE = 2
-# unit +0x28.  ON_MAP: has a map object (func_0809716C); GUEST: fights beside
-# the clan, not of it (`place` side 2, the story characters of some encounters)
 ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
-UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
+UNFIT = ENEMY | GUEST | JUDGE
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
-UNITS = 24                          # records of the clan
+UNITS = 24
 
 
 def name_pool(numbers_, race):
@@ -71,11 +66,7 @@ class Member:
             self.slot, self.special, self.job, self.flags, self.name)
 
 
-# ---------------------------------------------------------------- the record
-# docs/formats/save.md, "The clan".  FFTA has no job levels: what a job asks
-# for is a count of mastered action abilities (func_080C8A24).
-
-RECORD = {                          # name: (offset, size) in the 0x108 bytes
+RECORD = {
     'own_job': (0x05, 1), 'race': (0x06, 1), 'level': (0x09, 1),
     'exp': (0x0A, 1), 'hp': (0x18, 2), 'hp_max': (0x1A, 2), 'mp': (0x1C, 2),
     'mp_max': (0x1E, 2), 'attack': (0x20, 2), 'defence': (0x22, 2),
@@ -85,16 +76,16 @@ RECORD = {                          # name: (offset, size) in the 0x108 bytes
     'jp': (0xD6, 2), 'red_cards': (0x102, 1), 'yellow_cards': (0x103, 1),
 }
 ITEMS_AT, ITEM_SLOTS = 0x2A, 5
-ABILITIES_AT = 0x40                 # one byte per entry of the race's list
-TAUGHT, AP = 0x80, 0x7F             # of that byte: usable now; AP / 10
-GIVEN = 100                         # AP of an ability a unit starts with
-SELECTED_SLOTS = {'reaction': 2, 'support': 3, 'combo': 5}   # entry type
+ABILITIES_AT = 0x40
+TAUGHT, AP = 0x80, 0x7F
+GIVEN = 100
+SELECTED_SLOTS = {'reaction': 2, 'support': 3, 'combo': 5}
 ACTION = 1
-BOOTS = 0x1B                        # item type
-ANY_JOB = 0xFF                      # grant: not an ability, +0x3D
+BOOTS = 0x1B
+ANY_JOB = 0xFF
 STATS = ('hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance')
 ROLLED = ('hp', 'mp', 'attack', 'defence', 'power', 'resistance', 'speed')
-NEW_GAME_LITERAL = 0x08009858       # encounter record 1, New Game's own pointer
+NEW_GAME_LITERAL = 0x08009858
 
 
 class Rand:
@@ -184,7 +175,7 @@ def _rom_records(rom, table):
     for i in range(count):
         rec = rom[base + i * stride:base + (i + 1) * stride]
         out[i] = {f[0]: stats.read_field(rec, f) for f in fields}
-    if table == 'items':                        # those past the shipped ones
+    if table == 'items':
         for i in index.new_items(rom):
             rec = rom[base + i * stride:base + (i + 1) * stride]
             out[stats._file_item(i, [i])] = {
@@ -250,7 +241,7 @@ def mastered_by_job(record, tables_):
     for job, row in sorted(tables_.jobs.items()):
         first, last = row.get('first_ability', 0), row.get('last_ability', 0)
         if (row.get('race') != record['race'] or not first
-                or job > 43):               # the jobs 080C8A24 walks
+                or job > 43):
             continue
         actions = [i for i in range(first, last + 1)
                    if tables_.entry(record['race'], i)[0] == ACTION]
@@ -430,8 +421,6 @@ class Clan:
         return chosen
 
 
-# ---------------------------------------------------------------- the files
-
 def _sheet(data, *parts, keys=('id',)):
     """The rows of a spreadsheet, a workspace's edits over the ROM's
     (ffta.core.files)."""
@@ -490,7 +479,7 @@ def sprite(data, member):
     return None if number == 0xFFFF else (number, bank, own)
 
 
-SKILL_TOP = 99                       # clan level and clan skill levels
+SKILL_TOP = 99
 
 
 def reward(clan_levels, gains, level_rows):
@@ -530,7 +519,7 @@ def reward(clan_levels, gains, level_rows):
 def _units(data, encounter):
     """[{column: text}] of the units of an encounter, units.tsv's columns."""
     from ffta.battle import unitsheet
-    rom = data.rom                  # as New Game reaches it, built or not
+    rom = data.rom
     first = savefile.get(rom, NEW_GAME_LITERAL - 0x08000000, 4)
     record = first - 0x08000000 + (encounter - 1) * 0x28
     count = savefile.get(rom, record, 2)
@@ -611,7 +600,7 @@ def _new_game(data):
     them: it seeds its generator with 1 first, so every new game is the same."""
     members, rules = [], tables(data)
     rand = Rand(rules.numbers)
-    taken = []                              # the people ids drawn so far
+    taken = []
     for slot, row in enumerate(_units(data, NEW_GAME)):
         kind, job = int(row['kind']), int(row['job'])
         flags, job2 = int(row['flags']), int(row['job2'])
@@ -622,7 +611,7 @@ def _new_game(data):
                 job, job2 = start_job, _second_job(data, kind)
             if name_id:
                 name = _name(data, 'characters', name_id)
-        if kind >= 0x14 and kind <= 0x17:       # as func_080C9644 does
+        if kind >= 0x14 and kind <= 0x17:
             flags |= JUDGE
         average = sum(m.record['level'] for m in members) // (len(members) + 1)
         record = new_record(data, rules, row, kind, job, job2, rand,
@@ -664,7 +653,7 @@ def from_ram(data, ram):
             continue
         index = savefile.get(unit, 0, 4)
         kind = unit[0x106]
-        if index >= 0x02000000:         # in memory: a pointer, not an index
+        if index >= 0x02000000:
             name = ''
         elif kind == 0:
             name = _name(data, 'people', index)

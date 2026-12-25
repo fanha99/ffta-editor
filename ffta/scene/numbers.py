@@ -19,11 +19,8 @@ from ffta.core import files
 
 FOLDER, FILE = 'scene', 'numbers.tsv'
 
-# high byte of a Thumb instruction with an 8 bit immediate, by register
 MOV, CMP, ADD, SUB = 0x20, 0x28, 0x30, 0x38
 
-# name: (sites [(high byte, address)], added to the immediate, least, most,
-#        what)
 ROM = {
     'rain.every': ([(0x20, 0x080BCB98)], 0, 1, 255,
         'weather 1: frames between drops, less 1'),
@@ -284,7 +281,7 @@ ROM = {
                       'clip 51: frames it takes'),
 }
 
-_SHAPE = (          # the banner: tick, then 18 thirds of rows, of 16
+_SHAPE = (
     (6, (0,) * 18),
     (14, (5, 7, 7, 9, 7, 5, 5, 10, 14, 14, 9, 7, 3, 3, 5, 4, 3, 0)),
     (20, (4, 6, 6, 9, 4, 6, 9, 13, 15, 15, 13, 11, 5, 3, 3, 3, 3, 1)),
@@ -312,7 +309,6 @@ _CLIPS = {1: 126, 2: 126, 3: 126, 4: 126, 5: 113, 6: 70, 7: 106, 8: 257, 9: 55,
           40: 90, 41: 49, 42: 158, 43: 158, 44: 158, 45: 24, 46: 24, 47: 424,
           48: 57, 49: 66, 51: 2688}
 
-# name: (value, what)
 PLAYER = {
     'estimate': (30, 'frames of a waiting action with no number of its own'),
     **{'wait.' + k: (v, 'frames of %s' % k) for k, v in _WAITS.items()},

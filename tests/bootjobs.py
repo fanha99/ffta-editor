@@ -25,7 +25,7 @@ def run(folder, images, jobs):
     def shot(tag):
         name, keys, frames, save = jobs[tag]
         stem = t.work(folder, tag)
-        shutil.copy(save, stem + '.sav')        # the game may write to it
+        shutil.copy(save, stem + '.sav')
         p = subprocess.run(
             [*command(t.RECOMP), 'frames', roms[name], '--frames', str(frames),
              '--input', keys, '--sav', stem + '.sav', '--out', stem + '.ppm'],

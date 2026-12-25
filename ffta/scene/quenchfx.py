@@ -13,7 +13,7 @@ from ffta.scene import effectparts as parts
 
 NAME = 'quench'
 CLIPS = (5,)
-_DARK = 0x9F            # the routine writes this colour of the map, 0
+_DARK = 0x9F
 
 PARTS = (
     parts.songs(0x083A69E8, 1),
@@ -50,7 +50,7 @@ class Show:
         colours = stage.map_palette()
         made = Script(self.found, palette=list(colours))
         out.changes = made.palette_frames(self.found['script'])
-        out.end = max(out.changes) + 1      # the routine sees the task gone
+        out.end = max(out.changes) + 1
         out.length = max(out.length, self.n.quench_lead + out.end + 1)
         return out
 

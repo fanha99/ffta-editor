@@ -25,15 +25,8 @@ from ffta.pic.bgr import rgb
 
 W, H = 240, 160
 OBJ_VRAM = 0x06010000
-# the fade that brings the screen up leaves OBJ colours one step short of
-# the palette: the last step (0804BDDC) is copied over for BG only (08035174)
 OBJ_LEVEL = 31
-# OBJ tiles the code loads words into: banner, month, day
 BANNER_TILE, MONTH_TILE, DAY_TILE = 76, 94, 110
-# icon effects (0803701C): the frames of each are in world/rules.tsv.  'drop' after
-# a place is put down, 'shake' a place whose treasure hunt opens ('pick': the
-# Area List's choice), 'blink' until a menu ends it; no writer of 'cycle' found
-# BG tile of the first tile of each sheet in char block 2 (08031348)
 HUD_SHEETS = (('worldmap/frame_tiles', 0), ('worldmap/banner_tiles', 82))
 
 
@@ -69,7 +62,6 @@ class World:
                         for layer in ('bg', 'obj')}
         self.sheet_of = {s.tiles.addr: s.name for s in A.SHEETS}
         self.sheets = {s.name: s for s in A.SHEETS}
-        # the numbers of the code (written back) and of the drawer alone
         self.rules = {r['rule']: int(r['value']) for r in
                       self.files.rows('world/rules.tsv', ('rule',))}
         self.screen = {r['name']: [int(v) for v in r['values'].split()]
@@ -165,7 +157,6 @@ class World:
                     if p:
                         canvas[j][x + i] = p
             x += widths[d]
-        # as the game holds it: 8x8 tiles down each column
         data = bytearray(128)
         for n in range(4):
             put_tile(data, n, 4, [list(canvas[8 * (n % 2) + j]
@@ -200,18 +191,18 @@ class World:
         name, target, tick, *jitter = state.get('effect') or (None, None, 0)
         if location != target:
             return 0, 0, animation, 2
-        if name == 'drop':            # in front of everything else
+        if name == 'drop':
             lines = self.drop()
             return ((0, lines[tick], animation, 0) if tick < len(lines)
                     else (0, 0, animation, 2))
-        if name in ('shake', 'pick'):     # rand() % 6 - 3 each way
+        if name in ('shake', 'pick'):
             if jitter:
                 dx, dy = jitter[0]
             else:
                 rng = random.Random(tick)
                 dx, dy = rng.randrange(6) - 3, rng.randrange(6) - 3
             return dx, dy, animation, 2
-        if name == 'blink':           # 21 frames shown, 8 not
+        if name == 'blink':
             return 0, 240 if tick % 29 > 20 else 0, animation, 2
         if name == 'cycle':
             walk = self.kinds[location] + 1
@@ -251,14 +242,14 @@ class World:
             return self.banks[bank]['tile_add']
 
         cx, cy = state['cursor']
-        shown = state.get('cursor_shown', True)     # not while walking
+        shown = state.get('cursor_shown', True)
         if shown:
             anim = state.get('cursor_anim', 0)
             add(front, 'feathers', self.step('feathers', anim,
                                              ticks.get('cursor', 0)),
                 cx, (cy - scroll) & 255, base('feathers'))
         if state.get('panels', True):
-            y = self.rules['date_y'] * 8 + 1                     # 0804C044
+            y = self.rules['date_y'] * 8 + 1
             add(front, 'month', 0, self.rules['month_x'], y)
             add(front, 'day', 0, self.rules['day_x'], y)
 
@@ -269,7 +260,7 @@ class World:
             width = len(self.png('world', 'banners',
                                  '%02d.png' % location)[0]) // 8 - 5
             sx, sy = self.slots[slot]
-            x = max(sx - (width * 4 + 12), 0)             # 0803687C
+            x = max(sx - (width * 4 + 12), 0)
             if x + width * 8 + 40 > W:
                 x = 200 - width * 8
             y = sy * 1 + 10 - scroll
@@ -277,19 +268,18 @@ class World:
                 banner = location, self.pieces['name_w%d' % (5 + width), 0]
                 back.append((banner[1], x, min(y, 144), 0, 3, 0))
 
-        # 24 when out; they slide up and off while the party walks
         law_x, info_x, out_y = (self.rules[k] for k in
                                 ('button_law_x', 'button_info_x', 'buttons_y'))
         law, info = state.get('buttons', (out_y, out_y))
         add(back, 'buttons', 0, law_x, law, base('button_law'))
         add(back, 'buttons', 0, info_x, info, base('button_info'))
 
-        for f in state['figures']:                        # 08036D44
+        for f in state['figures']:
             if f.get('hidden'):
                 continue
             y = f['y'] - scroll + 11
             y = 240 if not 0 <= y <= 190 else y
-            kind = f.get('kind', 0)                       # 0 the party
+            kind = f.get('kind', 0)
             name = ('walker_party', 'walker_red', 'walker_blue',
                     'walker_red')[kind]
             facing = f.get('facing', 0)
@@ -299,18 +289,18 @@ class World:
                 f.get('priority', 2), 11 if kind == 3 else 0)
 
         for location, (slot, flags) in sorted(state['places'].items()):
-            sx, sy = self.slots[slot]                     # 0803701C
+            sx, sy = self.slots[slot]
             raw = sy - scroll
             if not -16 <= raw <= 172:
                 continue
             dx, dy, animation, priority = self.effect(
                 state, location, self.icon(state, location, flags))
             picture = self.step('location_icons', animation, 0, False)
-            if dy != 240:                 # a blink's dark frames
+            if dy != 240:
                 add(back, 'location_icons', picture, sx + dx, raw + 17 + dy,
                     base('location_icons'), priority)
         menu = state.get('menu') or {}
-        if menu.get('kind') in worldmenu.PLACE_WINDOWS:     # 080372FC
+        if menu.get('kind') in worldmenu.PLACE_WINDOWS:
             location = menu['place']
             add(front, 'location_icons', self.step(
                 'location_icons', self.kinds[location] + 25, 0, False),
@@ -334,7 +324,7 @@ class World:
     def panels(self, state, funds_at=None):
         """{(x, y) on screen: palette index} of BG3, the two panels; with
         `funds_at` (tile x, y) the funds panel alone, there."""
-        if not state.get('panels', True):       # the Law window takes BG3
+        if not state.get('panels', True):
             return {}
         vram = bytearray(1024 * 32)
         for name, first in HUD_SHEETS:
@@ -351,7 +341,7 @@ class World:
             add = int(panel.rsplit('_', 1)[1])
             for n, entry in enumerate(self.hud[panel]):
                 cells[left + n % width, top + n // width] = entry + add
-        funds = str(state['funds'])[-8:]                  # 08035BD4
+        funds = str(state['funds'])[-8:]
         for k in range(8):
             d = k - (8 - len(funds))
             tile_number = 0xA9 + int(funds[d]) if d >= 0 else 0xB3
@@ -372,8 +362,6 @@ class World:
         blend = self.rules['blend_island'], self.rules['blend_parchment']
         menu = None
         if state.get('menu'):
-            # a window is up: no cursor, no banner, the buttons slid off
-            # the R button stays beside a place's Info window, L by Law
             kind = state['menu']['kind']
             state = worldmenu.point(self, dict(
                 state, cursor_shown=False, panels=kind != 'law',
@@ -383,7 +371,7 @@ class World:
             menu = worldmenu.layers(self, state)
         sprites, banner = self.sprites(state)
         vram = self.obj_vram(state, banner)
-        obj = {}                        # (x, y): (priority, palette index)
+        obj = {}
         for pieces, x, y, base, pri_add, pal_add in sprites:
             for px, py, w, h, number, pal, hf, vf, pri in pieces:
                 left = (x + px) & 511
@@ -423,7 +411,6 @@ class World:
                         row.append(bg[front[x, y]])
                         continue
                     if (x, y) in fill and not (o and o[0] <= 1):
-                        # see-through over what lies on top below it
                         under_it = (obj_colours[o[1]] if o and o[0] <= 2
                                     else bg[over[line][x]] if over[line][x]
                                     else bg[under[line][x]])

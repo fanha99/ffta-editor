@@ -16,12 +16,12 @@ import wave
 from ffta.core.rompath import take_rom
 from ffta.sound import audio, tracks
 
-RATE = 13379                # the game's mixing rate
+RATE = 13379
 FPS = 60
 PER_FRAME = RATE // FPS
 B = 0x08000000
-DUTY = (1, 2, 4, 6)         # eighths of a period the square wave is high
-FULL = 100                  # a player's volume as `volume` sets it
+DUTY = (1, 2, 4, 6)
+FULL = 100
 
 
 def _events(rom, start):
@@ -65,7 +65,7 @@ class Note:
     """A sounding note: its wave, where it is in it, and its envelope."""
 
     def __init__(self, rom, voice, key, level, gate):
-        self.key, self.level, self.gate = key, level, gate   # gate None: tied
+        self.key, self.level, self.gate = key, level, gate
         self.position, self.envelope, self.phase = 0.0, 0, 'attack'
         self.over = False
         kind = voice['type']
@@ -92,7 +92,7 @@ class Note:
             self.data = [((b >> s & 15) - 8) * 6
                          for b in rom[at:at + 16] for s in (4, 0)]
             self.step = hertz * 16 / RATE
-        else:                                   # noise
+        else:
             bits, seed = [], 0x7FFF
             for _ in range(4096):
                 bit = (seed ^ seed >> 1) & 1
@@ -107,7 +107,6 @@ class Note:
         attack, decay, sustain, release = self.adsr
         released = self.gate is not None and self.gate <= 0
         if self.gb:
-            # steps of 0..15, each this many frames; taken as a rate here
             if released:
                 self.envelope -= 17 // max(release, 1) if release else 255
             elif self.phase == 'attack':
@@ -224,7 +223,7 @@ class Song:
 
     def frame(self, out, gain):
         """Add one video frame of the song to `out`; False once silent."""
-        self.owed += self.tempo * 2 / 150       # ticks a frame
+        self.owed += self.tempo * 2 / 150
         while self.owed >= 1:
             self.owed -= 1
             for track in self.tracks:
@@ -244,8 +243,8 @@ class Song:
 class Mixer:
     def __init__(self, rom):
         self.rom = rom
-        self.players = {}       # player -> (song number, Song)
-        self.levels = {}        # player -> [volume now, step a frame, target]
+        self.players = {}
+        self.levels = {}
 
     def play(self, number):
         """Start song `number` on its player; False if the slot is empty."""
@@ -276,7 +275,6 @@ class Mixer:
                 state[0] += state[1]
                 if (state[0] - state[2]) * state[1] >= 0:
                     state[0], state[1] = state[2], 0
-            # a sample is 8 bits, an envelope 8: a full note is half of full
             if not song.frame(out, state[0] / FULL * 0.5):
                 del self.players[player]
         return array.array('h', (max(-32768, min(32767, int(v)))

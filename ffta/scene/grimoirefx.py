@@ -12,7 +12,6 @@ from ffta.scene import grimoirepages
 from ffta.scene import grimoireshapes
 
 CLIPS = (51,)
-# one module a part of the clip
 _PARTS = (grimoirebook, grimoireshapes, grimoirepages)
 
 
@@ -28,11 +27,11 @@ class Screen:
 
     def __init__(self, clip, k):
         self.clip, self.k = clip, k
-        self.layers = []            # (priority, bg, colour numbers)
-        self.objects = []           # OAM entries, the first in front
-        self.scales = {}            # of the affine ones: ppu.objects
-        self.windows = []           # (mask of pixels, bits), the first wins
-        self.outside = None         # window bits outside them
+        self.layers = []
+        self.objects = []
+        self.scales = {}
+        self.windows = []
+        self.outside = None
         self.control, self.weights, self.light = 0, 0, 0
 
     def text(self, bg, priority, entries, wide, block, hofs=0, vofs=0):
@@ -58,23 +57,21 @@ class Clip:
         self.start = list(palette or [0] * 256)[:256]
         self.start += [0] * (512 - len(self.start))
         self.loads, self.scripts, self._events = [], [], None
-        self.writes = []            # (frame, VRAM offset, bytes)
+        self.writes = []
         self._vram = None
         self.parts = [module.Part(self, found[module.NAME],
                                   loaded[module.NAME]) for module in _PARTS]
-
-    # ---- what the parts set up ---------------------------------------------
 
     def load(self, found, loaded, frame=0):
         """A loader's tiles and colours, up from `frame` on."""
         tiles, colours = loaded
         for pixels, (_, value), (_, _, size, _, dest) in zip(
                 tiles, found['loads'], found['entries']):
-            if size == len(pixels):     # 8bpp: the row of colours it draws by
+            if size == len(pixels):
                 add = (value >> 8) * 16
                 data = bytes(p and p + add for p in pixels)
             else:
-                add = value & 0xFF      # 1-bit tiles name their colour
+                add = value & 0xFF
                 if add and max(pixels) == 1:
                     pixels = [p and add for p in pixels]
                 data = bytes(a | b << 4 for a, b in
@@ -104,8 +101,6 @@ class Clip:
     def weights(self, blend):
         """(BLDCNT, [BLDALPHA]) of a blend part."""
         return _Tools({}).weights(blend)
-
-    # ---- video memory and colours -------------------------------------------
 
     def vram(self, k):
         """(version, the video memory on frame `k`)."""
@@ -168,8 +163,6 @@ class Clip:
         self._at = k, colours
         return colours
 
-    # ---- drawing ------------------------------------------------------------
-
     def screen(self, k):
         screen = Screen(self, k)
         for part in self.parts:
@@ -197,8 +190,8 @@ class Clip:
 
 class Show:
     actors = ()
-    own_light = True        # the scene's fade is not on the clip's picture
-    off = 12                # frames until the map's layers are off
+    own_light = True
+    off = 12
 
     def __init__(self, found, loaded, n, sines):
         self.found, self.loaded, self.n = found, loaded, n
@@ -215,7 +208,6 @@ class Show:
         if k == self.off:
             self.were = stage.layers, stage.blank
             stage.layers = False
-            # after `leave_scene` the sky left is a layer too: black behind it
             stage.blank = stage.blank or stage.flat_sky is not None
         if k >= self.length and self.were:
             stage.layers, stage.blank = self.were

@@ -17,7 +17,6 @@ if sys.byteorder == 'big':
 CLEAN = re.compile(r'^[A-Za-z0-9 \'\-,.!?&/:()]+$')
 MINRUN = 16
 
-# stage 1: runs of increasing in-ROM pointers
 cands = []
 i = 0
 n = len(words)
@@ -42,7 +41,6 @@ while i < n:
 
 print(f"stage 1: {len(cands)} candidate pointer runs of >= {MINRUN} entries")
 
-# stage 2: do the targets decode as text?
 hits = []
 for addr, count in cands:
     sample = [words[(addr - B) // 4 + k] for k in range(min(count, 24))]

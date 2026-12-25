@@ -33,13 +33,12 @@ from ffta.scene.flags_thumb import Const, Phi, Rom, Sym, B               # noqa:
 FLAGS_AT, VARS_AT = 0x02001F70, 0x02002030
 NFLAGS, NVARS = 0x600, 0x100
 
-# address -> (space, how, register of the number, register of the value)
 ACCESSORS = {
     0x080C9540: ('flag', 'read', 0, None),
     0x080C9574: ('flag', 'write', 0, 1),
     0x080C95A8: ('var', 'read', 0, None),
     0x080C95C0: ('var', 'write', 0, 1),
-    0x080C95D8: ('flag', 'read', 0, None),      # same, on a save buffer
+    0x080C95D8: ('flag', 'read', 0, None),
     0x080C960C: ('flag', 'write', 0, 1),
 }
 
@@ -61,8 +60,6 @@ def split(u16):
     """A condition table's number: (space, n)."""
     return ('var', u16 - 0x600) if u16 > 0x5FF else ('flag', u16)
 
-
-# ------------------------------------------------------------------- code
 
 class Code(object):
     def __init__(self, data):
@@ -149,7 +146,7 @@ class Code(object):
     def direct(self):
         """Loads and stores that reach the two arrays without an accessor."""
         out = []
-        end = 0x20D0            # where the battle structure begins
+        end = 0x20D0
         words = set(range(FLAGS_AT, 0x02000000 + end)) | set(range(0x1F70, end))
         rom = self.rom
         fns = set()
@@ -179,8 +176,6 @@ class Code(object):
                 out.append((pc, fn, kind, addr))
         return out
 
-
-# ------------------------------------------------------------------ scenes
 
 def scenes(rom):
     """Cutscene operands, per extent.  An extent is walked from its head; where
@@ -234,8 +229,6 @@ def scan_desync(rom, desync):
     return out
 
 
-# ---------------------------------------------------------------- triggers
-
 def triggers(rom):
     """The small VM.  Bank = moment, index = event group.  Every instruction
     reachable from a script's head is decoded; an unknown byte is reported."""
@@ -245,8 +238,6 @@ def triggers(rom):
     refs, scripts, bad = [], [], []
     for bank in range(SMALL_BANKS):
         base = a + struct.unpack_from('<H', rom, a + 2 * bank)[0]
-        # Offsets are not in order, so the table's size is its smallest
-        # offset, not its first.  Bank 2 is run with index 0 only.
         count = 1 if bank == 2 else SMALL_SCRIPTS
         offs = struct.unpack_from('<%dH' % count, rom, base)
         assert min(offs) == 2 * count, (bank, min(offs))
@@ -291,15 +282,12 @@ def triggers(rom):
     return refs, scripts, bad
 
 
-# ---------------------------------------------------------------- missions
-
 def mission_refs(rom):
     refs = []
     for m in missions.read(rom):
         i = m['id']
         if not i:
             continue
-        # func_080CFCD0 skips rank 0, so such a record is never listed
         listed = '' if m['rank'] else ' (rank 0: never listed)'
         where = 'mission %d %s' % (i, m['name'])
         for k in (1, 2, 3):
@@ -321,7 +309,7 @@ def mission_refs(rom):
                 continue
             space, n = split(num)
             if op in (1, 2) and space == 'flag':
-                continue        # the code ignores add/sub on a flag
+                continue
             verb = {1: '+= %d', 2: '-= %d', 3: '= %d'}[op] % amount
             refs.append(Ref(space, n, 'write', 'mission', where,
                             '%s %s%s' % (name, verb, listed)))
@@ -344,8 +332,6 @@ def table_refs(rom):
             refs.append(Ref(space, num, how, 'table', where, detail))
     return refs
 
-
-# ------------------------------------------------------------------ report
 
 def code_refs(acc):
     refs, unresolved = [], []

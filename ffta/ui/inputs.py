@@ -9,10 +9,10 @@ from PySide6.QtWidgets import QComboBox, QSpinBox
 class _NoWheel:
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.setFocusPolicy(Qt.StrongFocus)     # not WheelFocus
+        self.setFocusPolicy(Qt.StrongFocus)
 
     def wheelEvent(self, event):
-        event.ignore()                          # on to the scroll area
+        event.ignore()
 
 
 class ComboBox(_NoWheel, QComboBox):

@@ -13,12 +13,12 @@ seen; the pose's own stop is 30 frames at its second, func_080DDA94).
 from ffta.gfx.spell import _at
 from ffta.gfx.spells import scene
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
+CUES = 0x083A8194
 CLIPS = scene.CLIPS
-OR_ELSE = 3                 # record kind: the first actor there is
-POSE = {29: 21}             # the unit's animation before the effect
-SWING = 1                   # the weapon's animation in action 7
-EVENT = 2                   # of its pictures: the one the effect starts at
+OR_ELSE = 3
+POSE = {29: 21}
+SWING = 1
+EVENT = 2
 
 
 def units(rom, n):

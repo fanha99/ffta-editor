@@ -33,11 +33,11 @@ from ffta.scene import effectfiles
 from ffta.scene import numbers as scene_numbers
 
 DATA = 'data'
-LAYOUT = 'layout.tsv'       # address, bytes
-BLOCKS = 'blocks.tsv'       # tile block heads
-CODE = 'code.tsv'           # the other byte of a spell number's instruction
-FROM = 'from_effects.tsv'   # parts of scene/effects/ the players' image needs
-ROOM = 0x08F00000           # where a tile block that packs longer goes
+LAYOUT = 'layout.tsv'
+BLOCKS = 'blocks.tsv'
+CODE = 'code.tsv'
+FROM = 'from_effects.tsv'
+ROOM = 0x08F00000
 
 
 class Kind:
@@ -114,7 +114,6 @@ TABLES = Kind('tables', _f('type:s:f', 'values:s'),
               'other records: type is the struct letters of the values; '
               'reader: the function that reads them')
 
-# (reader, format) of a logged read -> kind
 _READ = {
     ('spell.load_sequence', '<BBHII'): 'loader',
     ('spell.load_sequence', '<B3xI'): 'palette_lists',
@@ -141,8 +140,6 @@ _READ = {
 }
 _ORDER = list(KINDS)
 
-
-# ---- the game's packer -------------------------------------------------------
 
 def pack(data):
     """The BIOS LZ77 stream the game's own packer makes: the nearest of the
@@ -183,8 +180,6 @@ def pack(data):
         bit += 1
     return bytes(out)
 
-
-# ---- files -------------------------------------------------------------------
 
 def _hex(value):
     return '0x%08X' % value
@@ -245,7 +240,6 @@ def _bytes(kind, row):
             values = [_number(w, letter, name) for w in words]
         return struct.pack('<%d%s' % (len(values), letter), *values)
     values = [_number(row[n], l, n) for n, l, _ in kind.fields]
-    # '<B3xI' and the like are written with their gaps as fields
     return struct.pack('<' + ''.join(l for _, l, _ in kind.fields), *values)
 
 
@@ -264,8 +258,6 @@ def _values(kind, data, at):
     return list(struct.unpack_from(
         '<' + ''.join(l for _, l, _ in kind.fields), data, at))
 
-
-# ---- export ------------------------------------------------------------------
 
 def _records(rom, recorded):
     """[(kind, offset, size, fmt, reader)] of what the recorder logged, and of
@@ -287,7 +279,6 @@ def _records(rom, recorded):
              if (reader, fmt) == ('spell.load_sequence', '<II')}
     found += [('tile_pointers', h - B, 4) for h in holders
               if h - B not in drawn]
-    # a run word says what follows it
     follows = False
     for o, fmt, reader in recorded.log:
         size = struct.calcsize(fmt)
@@ -297,7 +288,7 @@ def _records(rom, recorded):
                 kind, follows = 'tiles_of_runs', False
             elif fmt == '<H':
                 kind = 'runs'
-                follows = True      # a tile, or a list of them
+                follows = True
                 if not struct.unpack_from('<H', rom, o)[0] & 0xC000:
                     follows = 'list'
             else:
@@ -343,7 +334,7 @@ def export(rom, root, recorded, spell_bytes):
         o = block - B
         data, room = assets._stored(rom, block, tile)
         if tile['compressed'] and pack(data) != rom[o + 4:o + 4 + room]:
-            continue            # not the game's packer: kept as tables
+            continue
         claim(o, 4 + room)
         blocks.append([_hex(block), rom[o], rom[o + 1],
                        struct.unpack_from('<H', rom, o + 2)[0],
@@ -363,7 +354,6 @@ def export(rom, root, recorded, spell_bytes):
             if used[at - B]:
                 claim(at - B, 2)
 
-    # a scene effect's own file holds what it declares
     theirs = []
     for name, parts in effectfiles.effects().items():
         for part in parts:
@@ -383,7 +373,7 @@ def export(rom, root, recorded, spell_bytes):
     records = sorted(_records(rom, recorded),
                      key=lambda r: (_ORDER.index(r[0]) if r[0] in KINDS
                                     else len(_ORDER), r[1], -r[2]))
-    rows = {}                       # (folder, kind) -> [(offset, size, cells)]
+    rows = {}
 
     def add(kind, o, size, cells):
         folder = spells if spell_bytes[o] else scene
@@ -411,7 +401,6 @@ def export(rom, root, recorded, spell_bytes):
             values = _values(kind, rom, o)
         add(name, o, size, _cells(kind, values))
 
-    # what is left: bytes read one at a time or as a slice
     o = used.find(1)
     while o >= 0:
         if claimed[o]:
@@ -425,7 +414,6 @@ def export(rom, root, recorded, spell_bytes):
                                 ' '.join(map(str, rom[o:o + size])), '-'])
         o = used.find(1, o + size)
 
-    # what a table's record holds, and what of it a build holds back
     held, read = {}, {(o, fmt) for o, fmt, _ in recorded.log}
     for (folder, name), found in rows.items():
         if name != 'tables':
@@ -489,8 +477,6 @@ def _shown(part):
         at += size
     return out
 
-
-# ---- the players' image ------------------------------------------------------
 
 def _kinds(folder):
     """[(Kind, rows)] of the files of a data/ folder."""
@@ -568,7 +554,7 @@ def overlay(image, root):
             put(block, head + stored)
         else:
             moved.append((block, head + stored))
-    if moved:       # an edited folder: a build has the real free space
+    if moved:
         to = ROOM
         holders = {}
         for name in ('tile_refs', 'tile_pointers'):
@@ -581,15 +567,13 @@ def overlay(image, root):
                 put(holder, struct.pack('<I', to))
             to += len(stored) + 3 & ~3
 
-    # the other byte of the instructions, the numbers in the spells' and the
-    # scenes' own files
     shown = {int(r['address'], 0): int(r['value'])
              for r in files.read(os.path.join(spells, 'numbers.tsv'))}
     declared_numbers = {num.address: num for num, _, _ in numbers.declared()}
     for row in files.read(os.path.join(data, CODE)):
         num = declared_numbers[int(row['number'], 0)]
         value = shown[num.address]
-        if num.code:            # data, not an instruction
+        if num.code:
             put(int(row['address'], 0), struct.pack('<' + num.code, value))
         else:
             put(int(row['address'], 0),
@@ -608,7 +592,6 @@ def overlay(image, root):
                     if p.name == row['part'])
         path = os.path.join(root, 'scene', 'effects', row['effect'],
                             '%s.%s' % (part.name, part.ext))
-        # a part a build refuses to change is still put into this image
         effectfiles.Table.put(part, target, effectfiles._parse(part, path))
 
 
@@ -622,16 +605,12 @@ class _Image:
         self.buf[address - B:address - B + len(data)] = data
 
 
-# ---- build -----------------------------------------------------------------
-
 def wanted(names):
     """`names` of changed files and what `apply` needs beside them."""
     return sorted(set(names) | {
         '%s/%s/%s' % (n.split('/')[0], DATA, LAYOUT) for n in names
         if n.split('/')[1] == DATA})
 
-
-# ---- build, rows -------------------------------------------------------------------
 
 def apply(builder, folder):
     """Write the rows of a data/ folder that differ from the ROM; returns how
@@ -646,7 +625,6 @@ def apply(builder, folder):
         held[at] = [[int(v) for v in (r.get(k) or '').split()]
                     for k in ('fixed', 'counts')]
     rom = builder.src
-    # what a pointer may be moved to: whatever some pointer points at
     known = set(layout)
     total, edits = 0, []
     for kind, rows in found:

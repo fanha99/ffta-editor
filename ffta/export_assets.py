@@ -21,10 +21,9 @@ from ffta.sound import midisong, playfiles
 from ffta.strings import dialogue, dlgarc, font
 from ffta.strings.messages import entry_slots
 
-FONT_ROW = 32                       # glyphs across the font sheet
+FONT_ROW = 32
 FONT_COLOURS = [(255, 0, 255), (0, 0, 0), (110, 110, 110), (190, 190, 190)]
 
-# the steps of `export`; each can run by itself
 STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'battle tables', 'units', 'AI rules', 'spell colours', 'scene numbers',
          'scene effects',
@@ -34,7 +33,6 @@ STEPS = ('data tables', 'names', 'learn lists', 'laws', 'world map',
          'sound samples', 'font', 'engine data', 'editor data',
          'play data', 'clan rules')
 
-# what is exported to be looked at or read: no build takes a change of it
 _READ_ONLY = ('spells/animations.tsv', 'screens/index.json',
               'icons/', 'font/', 'engine/',
              'spells/data/layout.tsv', 'spells/data/blocks.tsv',
@@ -67,10 +65,10 @@ def font_sheet(rom, outdir):
             for i in range(font.COUNT)))
 
 
-SMALL = 0x083B5A5C          # 'A7' archive: the menu pictures, 4x5 tiles
+SMALL = 0x083B5A5C
 SMALL_SIZE = 4, 5
-SIGNS = 52                  # from here on they are signs, not people
-SOLDIER = 2                 # the one job whose menu picture is entry 0
+SIGNS = 52
+SOLDIER = 2
 
 
 def _tsv(path, header, rows):
@@ -89,7 +87,6 @@ def menu_pictures(rom, outdir):
     wide, high = SMALL_SIZE
     for number in range(len(sprites.sprite_sets(rom, bases))):
         entry = rom[table + 2 * number]
-        # entry 0 is the soldier's, and what a set without a picture names
         if entry >= min(SIGNS, small.count) or entry == 0 and number != soldier:
             continue
         data = small.decode(entry)
@@ -114,7 +111,6 @@ def editor_data(rom, outdir):
     def tsv(name, header, rows):
         _tsv(os.path.join(out, name + '.tsv'), header, rows)
 
-    # the name string of a record, which a copy of it starts with
     rows = []
     for table in ('jobs', 'abilities', 'items'):
         base, stride, count = stats.TABLES[table][:3]
@@ -134,7 +130,6 @@ def editor_data(rom, outdir):
          for e, (ids, maps) in actors.scene_overrides(rom).items()])
     tsv('statuses', ('status',), [(n,) for n in sorted(ai.readers(rom))])
 
-    # the command sets a law can name, and the string of each
     sets = max(rom[laws.JOB - laws.B + laws.JOB_STRIDE * j + 0x10]
                for j in range(laws.JOB_COUNT))
     tsv('law_commands', ('command', 'name_id'),
@@ -145,7 +140,6 @@ def editor_data(rom, outdir):
          for n, found in enumerate(tilesets.shipped(rom), 1)
          for k, maps in enumerate(found)])
 
-    # the events, with the block of scripts.txt each one runs
     header = {}
     for s in cutscenes.raw_scripts(rom):
         header.setdefault(s['addr'], '%d:%d' % (s['group'], s['script']))
@@ -159,8 +153,6 @@ def editor_data(rom, outdir):
           header.get(address[e['group'], e['script']], '-'))
          for e in cutscenes.events(rom, n_groups=len(groups), counts=counts)])
 
-    # story banks: several numbers may be one bank (`top`), and several
-    # numbers of a bank one message (`first`)
     base = dlgarc.archive_base(rom)
     tops = dlgarc.bank_offsets(rom, base)
     rows, same = [], []
@@ -213,7 +205,7 @@ def export(rom, out, failed=None, only=None):
             try:
                 midisong.export_song(rom, slot, sub('music', '%02d.mid' % slot))
             except ValueError:
-                pass                        # an unused slot
+                pass
 
     def piece_banks():
         done = banks.export(rom, folder('screens', 'banks'))
@@ -263,7 +255,7 @@ def export(rom, out, failed=None, only=None):
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 counted[label] = steps[label]()
-        except (Exception, SystemExit) as e:    # the tools exit on bad input
+        except (Exception, SystemExit) as e:
             if failed is None:
                 raise
             failed.append((label, str(e) or type(e).__name__))

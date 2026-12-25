@@ -11,7 +11,6 @@ from ffta.core import build
 from ffta.scene import effectfiles, stage
 from ffta.ui import stageview
 
-# one part of each kind over data no other test writes, beside the modules'
 SAMPLE = {'sample': (
     effectfiles.Table('table', 0x083A6BDC, (('a', 'b'), ('_', 'B'),
                                             ('b', 'H')), 3, 'sample'),
@@ -52,7 +51,6 @@ def records(rom, base, parts):
         at = 1 if name == 'script' else 0
         rows[at] = change(rows[at])
         want[name] = rows
-    # every tile one on, so the map stays one run
     want['map'] = [(r, tuple(v + 1 for v in line))
                    for r, line in own['map'].read(rom)]
     for name, rows in want.items():
@@ -103,7 +101,7 @@ def grimoire(rom, base, found):
     for name, part in wanted:
         own = {p.name: p for p in found[name]}[part]
         rows = own.read(rom)
-        if part == 'sprite':        # every tile of the first cell one on
+        if part == 'sprite':
             rows = [(c, r, tuple(v + (c == 0) for v in line))
                     for c, r, line in rows]
         elif part == 'seal':
@@ -148,8 +146,8 @@ def quench(rom):
     t.check('clip 5 takes the colours through the game\'s',
             seen == [(0x77FF, 0x2F3B), (0x7FFF, 0x43FF), (0, 0)], seen)
     scene, screen = play(rom, 192, 345)
-    dots = [screen.pixel(105, 67) & 0xFFFFFF,       # the light's hole
-            screen.pixel(67, 96) & 0xFFFFFF]        # a cell it filled
+    dots = [screen.pixel(105, 67) & 0xFFFFFF,
+            screen.pixel(67, 96) & 0xFFFFFF]
     t.check('the light is out, the filled cells not yet on the screen',
             len(scene.filled) == 2 and dots[0] == 0 and dots[1] != 0, dots)
 

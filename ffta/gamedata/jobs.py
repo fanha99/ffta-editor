@@ -27,7 +27,6 @@ OUT = 'assets/jobs'
 
 ELEMENTS = ['fire', 'wind', 'earth', 'water', 'ice', 'lightning', 'holy',
             'dark']
-# 0 and 1 follow from the flans and undead; 2 and 3 are not read off any code.
 RESIST = {0: 'weak', 1: 'normal', 2: 'half?', 3: 'null or absorb?'}
 ITEM_TYPES = [
     None, 'sword', 'blade', 'saber', 'knightsword', 'greatsword', 'broadsword',
@@ -36,8 +35,6 @@ ITEM_TYPES = [
     'hair ornament', 'hat', 'armour', 'clothing', 'robe', 'boots', 'gloves',
     'accessory']
 RACES = {1: 'human', 2: 'bangaa', 3: 'nu mou', 4: 'viera', 5: 'moogle'}
-# the other values of a job's race byte, named after the jobs that have it
-# (keys of ffta/ui/i18n.py, race_<name>)
 MONSTER_RACES = {
     6: 'goblin', 7: 'flan', 8: 'bomb', 9: 'dragon', 10: 'lamia', 11:
     'antlion', 12: 'biter', 13: 'tonberry', 14: 'panther', 15: 'malboro', 16:
@@ -115,11 +112,6 @@ def read_requirements(rom):
             for i in range(REQ_COUNT)]
 
 
-# --------------------------------------------------------------------------
-# Checks.  The expectations are game facts typed in by hand, not read from the
-# ROM, so a wrong offset has something to disagree with.
-
-# job id -> command set name, Human 2..12, Bangaa 13..19, Nu Mou 20..23
 KNOWN_COMMANDS = {
     2: 'Battle Tech', 3: 'Chivalry', 4: 'Fighter Tech', 5: 'Steal',
     7: 'White Magic', 8: 'Black Magic', 10: 'Blue Magic', 11: 'Aim',
@@ -129,20 +121,15 @@ KNOWN_COMMANDS = {
     30: 'Red Magic', 31: 'White Magic', 32: 'Summon Magic', 33: 'Aim',
     35: 'Sharpshoot', 38: 'Gunmanship', 39: 'Steal', 42: 'Black Magic',
     43: 'Time Magic'}
-# job id -> the weapon types it is known to use
 KNOWN_WEAPONS = {
     2: {'sword', 'greatsword'}, 3: {'knightsword', 'greatsword'},
     4: {'blade'}, 5: {'knife'}, 6: {'katana'}, 7: {'staff'}, 8: {'rod'},
     10: {'saber'}, 11: {'bow'}, 12: {'greatbow'}, 14: {'sword', 'spear'},
     16: {'blade'}, 17: {'knuckles'}, 18: {'staff'}, 28: {'rapier'},
     33: {'bow'}, 35: {'greatbow'}, 38: {'gun'}, 39: {'knife'}}
-# Animist (36) is left out: the ROM says instrument, the author of this list
-# recalled knuckles and had nothing to settle it with.
-# job -> {(required job, count)}
 KNOWN_REQUIRES = {
     3: {(2, 2)}, 4: {(2, 2)}, 12: {(11, 2)}, 14: {(13, 2)}, 15: {(13, 2)},
     29: {(28, 1), (31, 1)}, 30: {(28, 1)}, 35: {(33, 2)}}
-# item name -> element index (1-based), for the element order
 KNOWN_ITEM_ELEMENT = {
     'Flametongue': 1, 'Air Blade': 2, 'Terre Rod': 3, 'Aqua Saber': 4,
     'Icebrand': 5, 'Sleet Rod': 5, 'Thunder Rod': 6, 'Firewheel Rod': 1}
@@ -171,7 +158,6 @@ def equip_fit(rom, jobs, encounters, shift):
                 if not 1 <= t <= 29:
                     continue
                 total += 1
-                # func_080CB5A8: hair ornaments go by race, not by the mask
                 if (jobs[j]['race'] == 4 if t == 0x16
                         else ITEM_TYPES[t] in jobs[j]['equip_types']):
                     fit += 1

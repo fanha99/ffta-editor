@@ -32,16 +32,14 @@ from ffta.field import terrain
 
 B = 0x08000000
 TABLE, REC, COUNT = 0x08569104, 0x58, 162
-# record offsets of the five resources written here
 TILES, ARRANGEMENT, CLIPPING, PALETTE, TERRAIN = 0x00, 0x04, 0x08, 0x0C, 0x10
 ANIMATION = range(0x14, 0x50, 4)
-SKY = 0x54                                  # u8 day, u8 night
+SKY = 0x54
 SKIES, SKY_TABLE, SKY_LINES = 32, 0x08425104, 160
-# (data, graphics, VRAM destination) record offsets of animations 0..4
 SLOTS = [(0x14, 0x18, 0x1C)] + [(0x20 + 4 * k, 0x30 + 4 * k, 0x40 + 4 * k)
                                 for k in range(4)]
 VRAM = 0x06000000
-OWN = b'\xFF\xFF\xFF'                       # "no other map's stream under this"
+OWN = b'\xFF\xFF\xFF'
 TILE_BUFFER = 0x8000
 TILES_PER_ROW = 16
 
@@ -53,8 +51,6 @@ def _record(rom, map_id, table=None, count=None):
     o = table - B + (map_id - 1) * REC
     return bytes(rom[o:o + REC])
 
-
-# ------------------------------------------------------------------ reading
 
 def sky_of(rom, map_id):
     """[day, night] gradient numbers of a shipped map."""
@@ -74,12 +70,11 @@ def read_map(rom, map_id, table=None, count=None):
     and `count` are for an image whose table a build moved."""
     rec = _record(rom, map_id, table, count)
     toff = (table or TABLE) - B
-    # table + offset wraps at 32 bits: data below a moved table is 'negative'
     off = lambda f: (toff + struct.unpack_from('<I', rec, f)[0]) \
         & 0xFFFFFFFF
 
     o, base = off(TILES), 0
-    if rom[o] == 0x22:                      # loads that far into tile VRAM
+    if rom[o] == 0x22:
         base = (struct.unpack_from('<I', rom, o)[0] >> 8 & 0xFFFF) // 32
         o += 4
     tiles = ffta_lzss.decompress(rom, o + 4)[0]
@@ -113,8 +108,6 @@ def read_map(rom, map_id, table=None, count=None):
             'sky': list(rec[SKY:SKY + 2]),
             'animation': True}
 
-
-# ----------------------------------------------------------------- encoding
 
 def _runs(buf, unit):
     """(offset, bytes) for each stretch of `unit`-sized non-zero cells."""
@@ -160,7 +153,6 @@ def encode_arrangement(layers):
                 raise ValueError('this form cannot hold palette banks 8..15')
             if (a, b) not in seen:
                 seen[a, b] = len(table)
-                # bit 15 says "a pair follows"; without it b is a + 1
                 table += [a] if b == a + 1 else [a | 0x8000, b]
             indices.append(seen[a, b])
         for k in range(0, len(indices), 255):
@@ -171,7 +163,7 @@ def encode_arrangement(layers):
                               *indices)
     stream += b'\0\0'
     stream += b'\0' * (len(stream) % 2)
-    head = 0xC0000000 | (4 + len(stream))           # table offset; u16 indices
+    head = 0xC0000000 | (4 + len(stream))
     body = struct.pack('<I', head) + stream + struct.pack('<%dH' % len(table),
                                                           *table)
     body += b'\0' * (-len(body) % 4)
@@ -291,8 +283,6 @@ def replace_map(builder, map_id, data):
     return len(new) + (sky != was['sky'])
 
 
-# -------------------------------------------------------------------- files
-
 def _tsv(path, rows):
     with open(path, 'w', newline='\n') as f:
         f.write(''.join('\t'.join(r) + '\n' for r in rows))
@@ -354,7 +344,7 @@ def write_dir(data, path):
     join = lambda n: os.path.join(path, n)
     count = len(data['tiles']) // 32
     _write_tiles(join('tiles.png'), data['tiles'], data['palette'])
-    for k in range(len(SLOTS)):         # an earlier export must not linger
+    for k in range(len(SLOTS)):
         for name in ('anim%d.png' % k, 'anim%d.tsv' % k):
             if os.path.exists(join(name)):
                 os.remove(join(name))

@@ -9,9 +9,9 @@ import sys
 
 B = 0x08000000
 
-SMALL = 0x0836D5A4          # 17 opcodes, interpreter func_0800A154
-ENGINE = 0x083A7EE4         # 114 opcodes, the cutscene engine
-ARCHIVE = 0x08A1A908        # archive for SMALL only
+SMALL = 0x0836D5A4
+ENGINE = 0x083A7EE4
+ARCHIVE = 0x08A1A908
 
 NOTES = {
     SMALL: {

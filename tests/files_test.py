@@ -56,8 +56,8 @@ def main():
     other = next(i for i, r in jobs.items() if i != first['job']
                  and r['race'] == jobs[first['job']]['race'])
     put(ws, 'stats/story_recruits.tsv', ('id', 'job'), (first['id'], other))
-    os.remove(os.path.join(ws, 'stats', 'missions.tsv'))    # no build takes
-    scene = built.of(workspace.Workspace(ws))               # its empty cells
+    os.remove(os.path.join(ws, 'stats', 'missions.tsv'))
+    scene = built.of(workspace.Workspace(ws))
     unit = int(first['unit'])
     t.check('the scene\'s data lays a partial sheet over the original',
             clan.story_job(scene, unit) == int(other)

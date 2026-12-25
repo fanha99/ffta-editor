@@ -20,7 +20,6 @@ import os
 import shutil
 import tempfile
 
-# cells that are text of their own form, so not read as numbers
 TEXT = ('abilities',)
 
 
@@ -145,6 +144,6 @@ def of(source):
     if hasattr(source, 'files'):
         return source.files
     if os.path.isfile(os.path.join(source, 'mod.json')):
-        from ffta.workspace import Workspace    # it reads this module
+        from ffta.workspace import Workspace
         return Workspace(source).files
     return Files(source)

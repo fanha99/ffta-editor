@@ -24,7 +24,7 @@ def _signed(text):
 class Sheets:
     def __init__(self, workspace):
         self.ws = workspace
-        self.seen = {}          # key -> what a file held
+        self.seen = {}
         self.shared = None
 
     def _once(self, path, make, *key):
@@ -151,7 +151,7 @@ class Sheets:
         if flip_x:
             out = [line[::-1] for line in out]
         if (len(out), len(out[0])) != (len(part), len(part[0])):
-            return part                     # the build refuses it
+            return part
         before = self.region(number, was, cell, box)
         for y, line in enumerate(part):
             for x, v in enumerate(line):
@@ -159,7 +159,6 @@ class Sheets:
                     out[y][x] = v
         return out
 
-    # ---- single pictures -----------------------------------------------------
     def cut(self, number, original=False):
         """({name: rows} of every picture of the set, own colours or None).
         A picture shown by several cells is taken from an edited one."""

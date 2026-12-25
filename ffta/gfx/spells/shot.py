@@ -15,14 +15,14 @@ from ffta.gfx.spells.thunder import Thunder
 class Shot:
     """The spell, variant 0, after the attacker's pose."""
 
-    ANIMATION = POSES = 0           # the two {type, event, repeat, delay}
+    ANIMATION = POSES = 0
     SETUP = Own('setup.shot', 1, '231..233: frame the pose starts on')
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         if animation not in (None, self.ANIMATION):
             raise ValueError('animation %s is not of this routine' % animation)
         super().__init__(rom, None, x, y, palette)
-        self.under = list(palette or [0] * 256)     # before the child's colours
+        self.under = list(palette or [0] * 256)
 
     def _ready(self):
         """The frame the pose shows its event."""

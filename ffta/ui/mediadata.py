@@ -11,9 +11,7 @@ from ffta.gfx import sheets
 from ffta.ui.spritesheet import Sheets
 
 SCREENS = ('title', 'menu', 'opening', 'ending', 'worldmap')
-# the empty sprite sets, in the order the game's tables take them
 FREE_SETS = (112, 117, 186) + tuple(range(248, 256))
-# a page of the window -> the kinds it lists; each kind has its own format
 SECTIONS = {
     'screens': tuple('screens_' + f for f in SCREENS if f != 'worldmap'),
     'worldart': ('screens_worldmap',),
@@ -53,12 +51,11 @@ class Media:
     def __init__(self, workspace, section):
         self.name, self.workspace = section, workspace
         self.sheets = Sheets(workspace)
-        self.cuts = {}          # donor -> the folder of its unedited PNGs
-        self.seen = {}          # path -> ((mtime, size), digest)
-        self.contents = {}      # digest -> the bytes, for undo
+        self.cuts = {}
+        self.seen = {}
+        self.contents = {}
         self.original = _Original(self)
 
-    # ---- what there is, found when the page is first opened -----------------
     @functools.cached_property
     def _found(self):
         """(entry -> its files, entry -> its kind, added sprite set -> the
@@ -67,7 +64,6 @@ class Media:
         if self.name in ('screens', 'worldart'):
             self._screens()
         elif self.name == 'sprites':
-            # a set the game has is edited as its sheet, one added as its PNGs
             for n in self._names('sprites'):
                 self._add('sprites/' + n, 'sprite',
                           ['sprites/%s/%s' % (n, sheets.SHEET)])
@@ -95,7 +91,6 @@ class Media:
     def columns(self):
         return {f for files in self.files.values() for f in files}
 
-    # ---- added sprite sets: mod.json "campaign" "sprites" -------------------
     def _new_sets(self):
         return self.workspace.mod.get('campaign', {}).get('sprites', [])
 
@@ -181,7 +176,7 @@ class Media:
     def _names(self, rel):
         try:
             return self.workspace.files.shipped.listdir(rel)
-        except ValueError:          # a modded image that has them elsewhere
+        except ValueError:
             return []
 
     def _add(self, entry, kind, files):
@@ -219,7 +214,7 @@ class Media:
 
     def original_path(self, rel):
         entry, _, name = rel.rpartition('/')
-        if entry in self.donors:        # an added set starts as its donor
+        if entry in self.donors:
             return os.path.join(self._cut(self.donors[entry]), name)
         return self.workspace.was(rel)
 
@@ -277,13 +272,13 @@ class Media:
         path = self.workspace.at(rel)
         if digest:
             data = self.contents.get(digest)
-            if data is None:            # the original, not yet read
+            if data is None:
                 self._keep(self.original_path(rel))
                 data = self.contents[digest]
             os.makedirs(os.path.dirname(path), exist_ok=True)
             with open(path, 'wb') as f:
                 f.write(data)
-        elif os.path.isfile(path):      # undo of putting a lost file back
+        elif os.path.isfile(path):
             os.remove(path)
         self.seen.pop(path, None)
 

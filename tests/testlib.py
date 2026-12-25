@@ -35,11 +35,10 @@ RECOMP = os.environ.get('RECOMP') or (
 failed = []
 
 
-# the serialized state of mGBA: registers, CPSR, the two words fetched ahead
 REGS, PREFETCH = 0x20, 0x2F8
 IWRAM, EWRAM = 0x19000, 0x21000
 SYSTEM_THUMB_NO_IRQ = 0xFF
-LOOP = 0x0203F000                   # "b .", where a called routine returns to
+LOOP = 0x0203F000
 STACK = 0x03007E00
 
 
@@ -92,7 +91,7 @@ class Machine:
         struct.pack_into('<2I', state, PREFETCH, *struct.unpack_from(
             '<2H', self.rom, offset))
         self.core.load_state(bytes(state))
-        for _ in range(60):                 # a listing takes more than one
+        for _ in range(60):
             self.core.lib.retro_run()
             self.now = bytearray(self.core.state())
             result, pc = (struct.unpack_from('<I', self.now, REGS + 4 * n)[0]
@@ -173,9 +172,7 @@ def new_game_save():
     return path
 
 
-# GBA KEYINPUT masks (active low) for key scripts
 KEY_A, KEY_START, KEY_L, KEY_NONE = 0x3FE, 0x3F7, 0x1FF, 0x3FF
-# title screen -> Continue -> slot 1 -> world map
 LOAD_SLOT_1 = [(4000, KEY_START)] + [
     (f, KEY_A) for f in
     (4300, 4600, 4900, 5200, 5600, 5900, 6200, 6500)]
@@ -196,7 +193,7 @@ def screens(images, keys, frames, save):
             f.write('gba-input v1\n')
             for at, mask in LOAD_SLOT_1 + keys:
                 f.write('%d %03x\n%d %03x\n' % (at, mask, at + 6, KEY_NONE))
-        shutil.copy(save, stem + '.sav')     # the game may write to it
+        shutil.copy(save, stem + '.sav')
         p = subprocess.run(
             [*command(RECOMP), 'frames', image, '--frames', str(frames), '--input',
              stem + '.keys', '--sav', stem + '.sav', '--out', stem + '.ppm'],

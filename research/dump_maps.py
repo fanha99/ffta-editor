@@ -15,11 +15,10 @@ errs = Counter()
 rows = []
 for i in range(COUNT):
     o = TOFF + i * REC
-    rel = struct.unpack_from('<I', ROM, o)[0]            # tiles_offset
-    pal = struct.unpack_from('<I', ROM, o + 0x0C)[0]     # palette_offset
+    rel = struct.unpack_from('<I', ROM, o)[0]
+    pal = struct.unpack_from('<I', ROM, o + 0x0C)[0]
     raw = struct.unpack_from('<I', ROM, TOFF + rel)[0]
     typ, outer = raw & 0xFF, raw >> 8
-    # type 0x20 -> stream at header+4 ; 0x22 -> header+8, dest offset in low half
     start = TOFF + rel + (8 if typ == 0x22 else 4)
     dest = (outer & 0xFFFF) if typ == 0x22 else 0
     try:
@@ -43,7 +42,6 @@ for i, typ, dest, consumed, n, rel, pal in rows[:10]:
           f"{consumed:6d} -> {n:6d} B (x{n/consumed:4.1f})  "
           f"tiles@0x{TABLE+rel:08X} pal@0x{TABLE+pal:08X}")
 
-# prove the tilemap is really a 64x64 grid: non-fill bounding box per map
 print("\n=== geometry check (bounding box of non-fill tiles, layer 0) ===")
 for i, typ, dest, consumed, n, rel, pal in rows[:8]:
     data, _ = decompress(ROM, TOFF + rel + (8 if typ == 0x22 else 4))

@@ -18,11 +18,10 @@ from PySide6.QtGui import QColor, QImage, QPainter
 from ffta.gfx import portraits
 from ffta.scene import boxtext
 
-LINE = 15                       # pixels from a line to the next in a box
+LINE = 15
 BLACK, WHITE = 0xFF000000, 0xFFFFFFFF
 
 
-# ---- where it goes -----------------------------------------------------------
 def corner_of(stage):
     """(x, y): 0 left or top, 1 the middle, 2 right or bottom."""
     _, speaker, corner = stage.message
@@ -46,11 +45,9 @@ def face_of(stage):
     if job is None:
         return None
     record = stage.data.job(job)
-    # the enemy's colours, as stageview draws a job's sprite
     return record['portrait'], record['portrait_palette']
 
 
-# ---- painting ----------------------------------------------------------------
 def _colour(value):
     r, g, b = (value & 31, value >> 5 & 31, value >> 10 & 31)
     return 0xFF000000 | (r << 3 | r >> 2) << 16 | (g << 3 | g >> 2) << 8 \
@@ -119,7 +116,7 @@ def _notice(screen, data, column, row, cells, rows):
             number = ((0x0D, 0x13, 0x0E), (0x11, 0x03, 0x12),
                       (0x0F, 0x14, 0x10))[down][across]
             if r == 0 and 1 <= c <= 4:
-                number = 0x49 + c               # the NOTICE label
+                number = 0x49 + c
             _tile(screen, tiles, number, palette,
                   (column + c) * 8, (row + r) * 8)
 
@@ -147,7 +144,7 @@ def _portrait(screen, data, face, window_y, right):
                      QColor(*colours[v]).rgba())
 
 
-_kept = [None, None, None]      # data, what the box depends on, its picture
+_kept = [None, None, None]
 
 
 def paint(screen, stage):
@@ -194,8 +191,6 @@ def _drawn(screen, stage):
     face = face_of(stage)
     height = max(6, 2 * lines)
     rows = height + 2
-    # the portrait's side widens the box: 2 tiles for being on the right
-    # (func_080132B8, called with no portrait too), 6 more with a portrait
     width = tiles + (2 if across == 2 else 0)
     if face:
         width = min(tiles + 8, 27)

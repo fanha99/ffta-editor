@@ -14,14 +14,14 @@ B = kinds.B
 
 class Dot(NamedTuple):
     """What lies under one dot of a drawn frame."""
-    number: int             # colour number, 0 clear
+    number: int
     piece: int
-    tile: int               # as the frame numbers it
-    x: int                  # in the tile
+    tile: int
+    x: int
     y: int
-    block: object           # kinds.Block, or None
-    offset: int             # of the tile's byte that holds the dot
-    keys: list              # names of the tile (kinds.tile_keys)
+    block: object
+    offset: int
+    keys: list
 
     @property
     def address(self):
@@ -58,16 +58,16 @@ def dot(shot, drawn, x, y):
 
 class Area(NamedTuple):
     """One block in the tile view."""
-    block: kinds.Block      # of its first tile
-    top: int                # pixels down the view
-    count: int              # tiles
+    block: kinds.Block
+    top: int
+    count: int
 
 
 def tile_view(reader, loaded):
     """(Shot of every block's tiles, [Area]): 16 tiles a row, a row left
     between blocks."""
-    spans = {}                      # (address, codec, bpp) -> [start, end]
-    rows = {}                       # tile key -> palette row of a piece
+    spans = {}
+    rows = {}
     for shot in loaded.shots:
         for b in shot.blocks:
             span = spans.setdefault((b.address, b.codec, b.bpp),
@@ -81,7 +81,6 @@ def tile_view(reader, loaded):
                 if found:
                     for key in kinds.tile_keys(*found, shot.bpp):
                         rows.setdefault(key, p.row)
-    # raw frames of one block of tiles share it: merge what overlaps
     merged = []
     for (address, codec, bpp), (start, end) in sorted(spans.items()):
         if codec == 'raw':
@@ -99,7 +98,7 @@ def tile_view(reader, loaded):
     depth = merged[0][2] if merged else 4
     for address, codec, bpp, start, end in merged:
         if bpp != depth:
-            continue                # no shipped picture has two depths
+            continue
         if codec == 'raw':
             data = reader.rom[start - B:end - B]
             start, end = 0, end - start

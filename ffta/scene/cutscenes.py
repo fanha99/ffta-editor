@@ -14,14 +14,8 @@ ARCHIVE = 0x089A5D54
 EVENTS = 0x08A19970
 OPCODES = 0x083A7EE4
 END = 0x02
-# The opcodes whose handlers end the task: 0x02 returns 0x11E and 0x17 returns
-# 0x11D, and the task callback at 0x08121FB8 treats both as finished.  No other
-# handler returns either (research/probe_script_end.py).
 TERMINATORS = (END, 0x17)
 
-# The one literal each base is reached through. Following these instead of the
-# constants means a ROM whose archives have been relocated still reads
-# correctly - and it is what the game itself does.
 ARCHIVE_LITERAL = 0x081223C0
 EVENTS_LITERAL = 0x08009A20
 
@@ -116,7 +110,6 @@ def disassemble(rom, addr, lengths, end=None):
     return out, ended or not out
 
 
-# The archive block ends where the story dialogue archive begins.
 ARCHIVE_END = 0x089C1484
 
 
@@ -143,10 +136,6 @@ def raw_scripts(rom, base=None, end=ARCHIVE_END):
     sl = slots(rom, base)
     inside = {a for _, _, a in sl} | set(groups(rom, base))
     if end <= max(inside):
-        # `end` defaults to where the archive ends in the shipped ROM.  Follow
-        # the literal into a *relocated* archive and that default is below the
-        # whole structure, which used to come out as a KeyError three frames
-        # deep.  Nothing stores an archive's size, so the caller has to say.
         raise ValueError(
             'end 0x%08X is inside this archive, whose highest pointer is '
             '0x%08X - a relocated archive needs its end passed in, because '

@@ -17,7 +17,7 @@ import pkgutil
 import struct
 
 B = 0x08000000
-MOVS, ADDS, SUBS = 0b00100, 0b00110, 0b00111   # movs, adds, subs rd,#n
+MOVS, ADDS, SUBS = 0b00100, 0b00110, 0b00111
 COLUMNS = ['address', 'value', 'animations', 'what']
 
 
@@ -75,8 +75,8 @@ class Own:
         return _mine.get(self.name, self.value)
 
 
-OWN = {}                            # name: Own, as the modules declare them
-_mine = {}                          # name: value, from the file in use
+OWN = {}
+_mine = {}
 
 
 def use(path=None):
@@ -211,7 +211,6 @@ def apply(builder, path):
                 if new == old:
                     continue
                 sign = num.sign(builder.src)
-                # a table holds no more than the routine asks for
                 most = min(num.most, sign * old) if what.endswith(
                     'count') else num.most
                 if not num.least <= sign * new <= most:

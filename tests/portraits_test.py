@@ -149,7 +149,6 @@ def boot(rom):
     blank = bootjobs.erased_save('portraits')
     os.makedirs(bb.OUT, exist_ok=True)
     jobs = {}
-    # 9000: the dialogue box; 16000: the battle's status box
     for frames, names in ((9000, images), (16000, ('original', 'moved',
                                                    'noisy'))):
         keys = bb.keys_file(frames)

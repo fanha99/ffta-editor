@@ -29,10 +29,10 @@ import fire_compare                                         # noqa: E402
 import scene_trace                                          # noqa: E402
 
 EVENT = 227
-START = 431                 # the scene frame the caster's pose starts on
-CASTER = 51, 0              # sprite set, facing: the ghost
-AT = 137, 120               # where it stands on the screen
-CONSTANT = 0x0811E9A4       # the casting word `clip 47` passes
+START = 431
+CASTER = 51, 0
+AT = 137, 120
+CONSTANT = 0x0811E9A4
 
 
 def capture(rom, first, last, folder):

@@ -28,10 +28,10 @@ from ffta.core.rompath import MISSING, default_rom
 from ffta.gamedata import index, stats
 
 B = 0x08000000
-CODE_END = 0x148000         # the shipped code and its literal pools end here
+CODE_END = 0x148000
 PACKAGE = os.path.dirname(os.path.abspath(__file__))
 CODE_MAP = os.path.join(os.path.dirname(PACKAGE), 'docs', 'code-map.md')
-LIMIT = 15                  # lines of one list, without --full
+LIMIT = 15
 
 
 def runs(a, b, gap=8):
@@ -55,8 +55,6 @@ def words(rom, end):
     return struct.unpack_from('<%dI' % (end // 4), rom)
 
 
-# ------------------------------------------------------------------ names
-
 def routines(rom):
     """(sorted routine starts, {start: what docs/code-map.md says it does}).
     A start is a `push {.., lr}` or the target of a BL; a routine with neither
@@ -65,9 +63,9 @@ def routines(rom):
     half = struct.unpack_from('<%dH' % (CODE_END // 2), rom)
     for i in range(len(half) - 1):
         hi, lo = half[i], half[i + 1]
-        if hi & 0xFF00 == 0xB500:       # reached only by pointer, or by BL
+        if hi & 0xFF00 == 0xB500:
             starts.add(B + i * 2)
-        if hi & 0xF800 == 0xF000 and lo & 0xF800 == 0xF800:     # a Thumb BL
+        if hi & 0xF800 == 0xF000 and lo & 0xF800 == 0xF800:
             off = (hi & 0x7FF) << 12 | (lo & 0x7FF) << 1
             off -= (off & 0x400000) << 1
             to = i * 2 + 4 + off
@@ -105,8 +103,6 @@ def tool_addresses():
                         out.setdefault(at, '%s %s' % (name, first.group(1)))
     return out
 
-
-# ------------------------------------------------------------------ bytes
 
 def pointer_changes(old, new):
     """[(code address, was, now)]: a literal that held an address and now
@@ -154,8 +150,6 @@ def data_blocks(old, changed, named):
     return [(at, n, named.get(at, '')) for at, n in sorted(totals.items())]
 
 
-# ------------------------------------------------------------------ records
-
 def extract(path, out, modded, step):
     """Run in a worker: one extraction step of the image at `path`."""
     with open(path, 'rb') as f:
@@ -165,7 +159,7 @@ def extract(path, out, modded, step):
         try:
             allow_base(rom)
         except ValueError as e:
-            if step == export_assets.STEPS[0]:      # say it once
+            if step == export_assets.STEPS[0]:
                 failed.append(('writing tools', str(e)))
     with contextlib.redirect_stdout(io.StringIO()):
         export_assets.export(rom, out, failed, only=step)
@@ -204,8 +198,6 @@ def sheet_changes(was, now):
         with open(path, 'rb') as f:
             return f.read()
 
-    # thousands of files just written: opening them one by one is slow on
-    # Windows, where each is scanned at its first open
     with ThreadPoolExecutor(32) as pool:
         data = {p: pool.submit(read, p) for p in
                 (os.path.join(d, rel) for rel in old.keys() & new.keys() for d in (was, now))}
@@ -235,8 +227,6 @@ def sheet_changes(was, now):
             sheets[rel] = lines
     return sheets, other
 
-
-# ------------------------------------------------------------------ report
 
 def disassemble(rom, a, b):
     from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
@@ -289,7 +279,6 @@ def report(original_path, mod_path, full=False, asm=False):
     if len(new) > len(old):
         out.append('%d bytes longer than the ROM' % (len(new) - len(old)))
 
-    # literals the tools follow themselves (index.py, the write side of stats)
     followed = {a for a, _ in index.ANCHORS.values()}
     followed |= set(stats.JOB_LITERALS) | set(stats.ABILITY_LITERALS)
     warnings = ['the code reads %s at %08X now, the tools still at %08X: what '

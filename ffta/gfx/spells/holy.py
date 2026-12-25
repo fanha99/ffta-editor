@@ -5,14 +5,14 @@ from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
 SEQUENCE = 0x08396DDC, 5
-ORB = 0x084FAB20, 0x3FB, 7          # resource, tile, palette
-SCALES = 0x08396E78                 # u16 matrix value per step
-SINES = 0x08149568                  # s16 per 1/256 turn; the cosine is +64
+ORB = 0x084FAB20, 0x3FB, 7
+SCALES = 0x08396E78
+SINES = 0x08149568
 ORB_SOUND, PILLAR_SOUND = 0x08396FA4, 0x08396FAC
 ORB_SCRIPT, PILLAR_SCRIPT = 0x0894ADAC, 0x08949498
-BEAM = 0x088ED968, 0x31B, 6         # model, base, row
-RINGS = 0x08396E18, 4               # particle objects
-STRETCH = 0x08396F68                # screen lines of each line of the map
+BEAM = 0x088ED968, 0x31B, 6
+RINGS = 0x08396E18, 4
+STRETCH = 0x08396F68
 BLEND = 0x0894D69C
 
 
@@ -23,7 +23,6 @@ def _path(start, target, duration, count):
 
 
 class Holy(Spell):
-    # frames of the first part, then what its five ramps end on
     ORBS = Num(0x080E4EE0, 0x080E4EEA, 0x080E4F06, 0x080E4F14,
                0x080E4F22, what='frames of the orbs')
     RADIUS = Num(0x080E4EE6, what='orbs radius at first')
@@ -33,7 +32,7 @@ class Holy(Spell):
     SPIN = Num(0x080E4F20, what='orbs spin, 1/256 turns')
 
     @property
-    def PILLAR(self):           # the second part's first frame
+    def PILLAR(self):
         return self.ORBS + 1
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
@@ -77,7 +76,7 @@ class Holy(Spell):
                 upper[i], upper[i + 3] = self._orbit(r, h, angle, centre[k], 1)
                 lower[i], lower[i + 3] = self._orbit(r, h, 0xEA - angle,
                                                      centre[k], -1)
-            if not spin[k] & 0x3F:          # the lower ones are put away
+            if not spin[k] & 0x3F:
                 lower = [(x, 0xB0) for x, _ in lower]
             places = [p for pair in zip(upper, lower) for p in pair]
             out.append((_at(self.rom, '<H', SCALES + 2 * step[k])[0], places))

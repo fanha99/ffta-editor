@@ -64,7 +64,7 @@ def _pieces(rom, entry):
 def load(reader, name):
     rom, entry = reader.rom, _entries(reader)[name]
     data = banks.vram(reader.store, entry)
-    spans = []                      # (first unit, codec, address, length)
+    spans = []
     for t in entry['tiles']:
         length = t['length']
         r = reader.store.get(int(t['source'], 16), t['codec'],

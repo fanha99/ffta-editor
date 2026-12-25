@@ -29,7 +29,7 @@ from ffta.core.build import ARENA, B, DEF_REC, DEFS, ENC_REC, ENCOUNTERS, RomBui
 from ffta.gamedata.missions import MISSION, STRIDE
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 
-JUDGE = 0x21                            # encounter field both tools can write
+JUDGE = 0x21
 
 
 def fresh(name):
@@ -217,8 +217,6 @@ def boot(rom):
         return name, game.frames(name, game.path(name + '.gba'), sav,
                                  nb.keys(), frames)
 
-    # deployment screen, then the battle under way; and, at the same time,
-    # one run to the end of the battle
     frames = (16200, 18700)
     with ThreadPoolExecutor(min(7, os.cpu_count())) as pool:
         end = pool.submit(game.peek, 'copy', game.path('copy.gba'), sav,

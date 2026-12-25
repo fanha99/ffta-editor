@@ -20,10 +20,9 @@ from ffta.gamedata.specials import END as SPECIAL_END
 
 B = 0x08000000
 MAGIC = b'FFTAIDX1'
-BLOCK = struct.Struct('<4H')        # jobs, abilities, new items, specials end
-JOB_LIMIT = 0x080C952A      # `cmp r6, #last job` of the job-by-ability search
+BLOCK = struct.Struct('<4H')
+JOB_LIMIT = 0x080C952A
 
-# table -> (a code word that holds its address, what it adds to the address)
 ANCHORS = {
     'jobs': (0x080C8598, 0),
     'abilities': (0x08023320, 0),
@@ -104,8 +103,6 @@ def check(rom, original, tables):
     ROM and `tables` {name: (address there, stride, count)}."""
     out = []
     for name, (base, stride, count) in tables.items():
-        # a table may start inside another's span (the special units are
-        # counted from two records before their first, inside the combos)
         end = min([base + stride * count]
                   + [other for other, _, _ in tables.values()
                      if base < other < base + stride * count])

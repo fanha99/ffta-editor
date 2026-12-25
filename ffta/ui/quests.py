@@ -70,7 +70,6 @@ class Game:
                 if enc:
                     maps.setdefault(int(enc['map']), e['_place'])
         self.map_places = maps
-        # battle missions that can be copied: {id: (encounter, location)}
         self.templates = {}
         for i, m in missions.items():
             if int(m['type']) != newbattle.BATTLE:
@@ -146,7 +145,7 @@ class Quests:
                     spec = json.load(f)
                 if not isinstance(spec, dict):
                     raise ValueError('not an object')
-            except ValueError as e:     # a hand edit: say so, never overwrite
+            except ValueError as e:
                 self.error, spec = '%s: %s' % (FILE, e), {}
         self.spec = spec
 
@@ -176,7 +175,6 @@ class Quests:
         self.spec = spec
         self.stamp = self._stamp()
 
-    # ---- records, keyed 'b0', 'd1' ------------------------------------------
     def keys(self):
         return [letter + str(n) for kind, letter in KINDS.items()
                 for n in range(len(self.spec.get(kind, [])))]

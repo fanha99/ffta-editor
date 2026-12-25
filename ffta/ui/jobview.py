@@ -22,9 +22,9 @@ from ffta.ui.art import zoomed
 from ffta.ui.data import engine, reference
 from ffta.ui.spritesheet import Sheets
 
-MONSTERS = range(6, 19)     # races; their menu entries are signs or filler
-SOLDIER = 2                 # the one job that means sprite 0 and portrait 0
-FACES = 103                 # portraits the workspace has
+MONSTERS = range(6, 19)
+SOLDIER = 2
+FACES = 103
 
 
 def _frame(rom, bases, record):
@@ -88,13 +88,12 @@ class Looks:
                      for r in reference(workspace, 'job_looks')]
         self.palettes_of_faces = A7Archive(workspace.rom,
                                            portraits.PAL_ARCHIVES[0])
-        # (own palette or shared, number) -> colours
         self.palettes = {
             (r['table'], int(r['index'])): _colours(r['colours'])
             for r in engine(workspace, 'sprite_palettes')}
         self.default = {}
-        self.game = {}          # (set, action) -> _pose_of_rom()
-        self.stood = {}         # standing() of the sets that are not edited
+        self.game = {}
+        self.stood = {}
 
     def usual(self, number):
         """The colours portrait `number` was extracted with, or None."""
@@ -152,7 +151,7 @@ class Looks:
                 parts = self._of_rom(number, action, colours)
             else:
                 parts = self._of_sheet(number, action, colours)
-        except (OSError, ValueError, KeyError):     # an edit nothing can show
+        except (OSError, ValueError, KeyError):
             return None
         if not parts:
             return None
@@ -174,7 +173,7 @@ class Looks:
 
     def _of_rom(self, number, action, colours):
         """As _of_sheet, of a set nothing was changed in."""
-        if colours is None:             # no unit of the game has it
+        if colours is None:
             return []
         if (number, action) not in self.game:
             self.game[number, action] = self._pose_of_rom(number, action)
@@ -198,7 +197,6 @@ class Looks:
 
         pose = next((frames for a, frames in rows if a == action), [])
         if not any(parts(record) for _, record in pose):
-            # a set without that action stands still as its first picture
             pose = next(([f] for _, frames in rows for f in frames
                          if parts(f[1])), [])
         boxes = [parts(record) and self._box(rom, bases, record)
@@ -206,7 +204,7 @@ class Looks:
         box = next((b for b in boxes if b), None)
         out = []
         for (duration, record), own_box in zip(pose, boxes):
-            box = own_box or box    # a blank frame takes a neighbour's size
+            box = own_box or box
             if box:
                 left, top, right, bottom = box
                 size = left, top, right - left, bottom - top
@@ -228,12 +226,11 @@ class Looks:
         meta = self.sheets.meta(number)
         rows, own_colours = self.sheets.read(number)
         colours = own_colours or colours
-        if colours is None:             # no unit of the game has it
+        if colours is None:
             return []
         pose = next(([(r['action'], k, f) for k, f in enumerate(r['frames'])]
                      for r in meta['rows'] if r['action'] == action), [])
         if not any(f['cell'] for _, _, f in pose):
-            # a set without that action stands still as its first picture
             pose = next(([(r['action'], k, f)]
                          for r in meta['rows']
                          for k, f in enumerate(r['frames']) if f['cell']), [])
@@ -245,7 +242,7 @@ class Looks:
         box = next((b for b in boxes if b), None)
         parts = []
         for (of, k, frame), own_box in zip(pose, boxes):
-            box = own_box or box    # a blank frame takes a neighbour's size
+            box = own_box or box
             if box:
                 name = frame['cell'] and frame['picture'] + '.png'
                 picture = image(self.sheets.shown(
@@ -273,7 +270,7 @@ class Looks:
                     path = self.ws.find(folder + name)
                     read[name] = image(read_indexed(path)[0], colours)
                 shown = read[name], _int(r, 'x'), _int(r, 'y')
-            if shown:               # a row with no picture only moves it
+            if shown:
                 picture, x, y = shown
                 if _int(r, 'flip_x'):
                     picture = picture.mirrored(True, False)
@@ -307,7 +304,7 @@ class Looks:
                 sprite = int(table.get(job, 'sprite'), 0)
                 bank, own = record['sprite_palette'] >> 4, 0
                 if sprite == 0 and source != SOLDIER and record['sprite'] == 0:
-                    return None         # a job with no look of its own
+                    return None
             if sprite == 0xFFFF or not (own or bank <= 2):
                 return None
             return self.standing(sprite, bank, own, facing)
@@ -325,9 +322,8 @@ class Looks:
             face = int(table.get(i, 'portrait'), 0)
         except ValueError:
             return []
-        if sprite == 0xFFFF:            # a blank job
+        if sprite == 0xFFFF:
             return []
-        # 0 is the soldier's; on another job it is an empty field
         empty = record['sprite'] == 0 and source != SOLDIER
         player = record['sprite_palette'] & 15
         enemy = record['sprite_palette'] >> 4

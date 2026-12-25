@@ -48,7 +48,6 @@ def load(reader, i):
     address = arc.entry_addr(i)
     data = decompress(reader.rom, arc.entry_offset(i))[0]
     pixels = gba.tiles(data, 8)
-    # colour numbers as the export has them: 1.. from PAL_BASE
     pixels = np.where(pixels != 0, pixels - np.uint8(P.PAL_BASE), 0).astype(
         np.uint8)
     frames = OffsetArchive(reader.rom, reader.follow(P.FRAMES))

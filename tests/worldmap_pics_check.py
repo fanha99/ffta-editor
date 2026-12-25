@@ -96,7 +96,6 @@ def main(argv):
     t.check('the 30 names use the whole block of 225 entries',
             len(b''.join(old)) == 225 * p.ENTRY)
 
-    # the same width: only the block changes
     d, path = fresh(work, 'name', 'banners/02.png')
     rows = repaint(path)
     image = build(rom, d)
@@ -108,7 +107,6 @@ def main(argv):
             image[p.BANNER_WIDTH - p.B:p.BANNER_AT - p.B + 60]
             == rom[p.BANNER_WIDTH - p.B:p.BANNER_AT - p.B + 60])
 
-    # a narrower name moves every name after it
     d, path = fresh(work, 'narrow', 'banners/01.png')
     rows = repaint(path, 40)
     image = build(rom, d)
@@ -142,7 +140,6 @@ def main(argv):
                       pal[:16], [0])
         t.check('refused: %s %d wide' % (rel, width), refused(rom, d))
 
-    # tables: one cell each, checked against the bytes it names
     name, anim, step, at, count = next(
         a for a in w.animations(rom) if a[0] == 'walker_party' and a[1] == 1)
     drop = list(struct.unpack_from('48b', rom, w.DROP - p.B))
@@ -166,7 +163,6 @@ def main(argv):
         got = diff(rom, build(rom, d))
         t.check('%s %s changes its own byte only' % (table, col),
                 got == {addr}, ' '.join('%08X' % a for a in sorted(got)))
-    # the screen's piece lists, palettes and day digits
     pal = w.worldscreen.palette_address(rom, 0, 1, 4)
     for table, key, col, change, want in (
             ('palettes', ('0', 'obj', '4'), 'colours',
@@ -187,7 +183,6 @@ def main(argv):
         t.check('%s %s changes its own bytes only' % (table, col),
                 got and got <= want, ' '.join('%08X' % a for a in sorted(got)))
 
-    # a list with a piece more moves to free space, and only its slot follows
     d, path = fresh(work, 'longer', 'pieces.tsv')
     cell(path, ('walker_party', '1'), 'pieces', lambda v: v + ' 0,0,8x8,1')
     image = build(rom, d)
@@ -210,7 +205,6 @@ def main(argv):
     got = diff(rom, build(rom, d))
     t.check('a repainted digit changes its own glyph only',
             got == {at + 64}, ' '.join('%08X' % a for a in sorted(got)))
-    # the list menus: an item's text and a window title
     d, path = fresh(work, 'table_menus', 'menus.tsv')
     cell(path, ('foot', '0'), 'ui', lambda v: '21')
     got = diff(rom, build(rom, d))

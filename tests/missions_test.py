@@ -24,23 +24,19 @@ HOLDINGS = ((savefile.ITEMS, 4 * (savefile.ITEM_SLOTS + savefile.EXTRA_SLOTS)),
             (savefile.FLAGS, savefile.FLAG_COUNT // 8),
             (savefile.VARIABLES, savefile.VARIABLE_COUNT),
             (savefile.MISSION_ITEMS, 4 * savefile.MISSION_ITEM_SLOTS))
-# the result screen's work block and its queue of rewards, 8 bytes an entry
 BLOCK_AT, BLOCK, QUEUE = 0x03002810, 0x02030000, 0x914
 PLACE_REWARDS, ADD_ITEM, SORT_HAND = 0x0803890C, 0x080CA900, 0x080CB27C
 SWAP_ITEM, SWAP_CARD, RELEASE = 0x08038524, 0x0803865C, 0x080CF118
 WORKSPACE, ENTRY = 0x02003CB0, 0x02031000
-# the mission list: 64 records of 16 bytes, 64 nodes {record, previous, next}
 HELD, NODES, HEAD = 0x020021C8, 0x020025C8, 0x020028C8
 HAS_NEEDS = 0x080CEECC
 FREE_AREA, ACCEPT = 0x080CFA48, 0x080D0B48
 NEXT_ENDED, END_RECORD = 0x080D2D54, 0x080D0ED4
 PUB = 0x080D0590
 MARKET_NEW, MARKET_NEXT, PRICE = 0x080CC0DC, 0x080CC198, 0x080CC218
-# the card keeper's screen: its block, the marks, and what a yes runs
 SHOP_AT, MARKS = 0x0200F428, BLOCK + 0x1D48
 MARKED_SUM, DROP_MARKED = 0x08053568, 0x08051048
 CLOSE_HAND, ADD_CARD, CLOSE_STOCK = 0x080CC2B4, 0x080CCAAC, 0x080CC300
-# the world map screen's figures: 6 of 0x34 bytes, +0 bit 0 set, +3 slot - 1
 FIGURES, FIGURE = BLOCK + 0x7B8, 0x34
 
 
@@ -142,7 +138,6 @@ def rewards(game):
         waited += bool(left)
         raised += any(state['variables'][n] != d[savefile.VARIABLES + n]
                       for n in range(1, 5))
-        # the discard screen: swap each that waits, then leave
         for i, (ident, kind) in enumerate(left):
             places = 64 if kind == mf.MISSION_ITEM else 20
             place = rng.randrange(places)
@@ -174,7 +169,7 @@ def bags(game):
     """080CA900 alone: more than one, over 99, a full second bank."""
     pairs = []
     full = blank()
-    for i in range(savefile.EXTRA_SLOTS):       # 14 records of other ids
+    for i in range(savefile.EXTRA_SLOTS):
         savefile.put(full, savefile.EXTRA_ITEMS + 4 * i, 2, 500 + i)
     some = blank()
     savefile.put(some, savefile.ITEMS + 8, 2, 7)
@@ -258,7 +253,7 @@ def clan_has(world, game, rng):
     for i, code in enumerate(codes):
         at = savefile.MISSION_ITEMS + 4 * i
         game.write(EWRAM_BASE + at, code)
-        if rng.randrange(2):                    # held: it still counts
+        if rng.randrange(2):
             game.write(EWRAM_BASE + at + 1, 1)
             game.write(EWRAM_BASE + at + 2, 9, 2)
     levels = [[rng.randrange(40), 0] for _ in range(9)]
@@ -363,7 +358,7 @@ def areas(world, game):
             game.read(EWRAM_BASE + savefile.VARIABLES + variable),
             game.read(EWRAM_BASE + savefile.FLAGS + mf.ALL_FREED // 8)
             >> mf.ALL_FREED % 8 & 1, game.read(SEED, 4)), (
-            state['places'][location][1], 0,     # +2 is only cleared
+            state['places'][location][1], 0,
             state['variables'][variable],
             int(mf.ALL_FREED in state.get('flags', ())), dice.state)))
         all_freed += mf.ALL_FREED in state.get('flags', ())

@@ -16,7 +16,7 @@ from ffta.gfx import sprites as sp
 from ffta.gfx.screens_gba import read_indexed, write_indexed
 from ffta.scene import stage
 
-SAMPLE = 8          # every SAMPLE-th set is set against the renderer
+SAMPLE = 8
 
 
 def has_qt():
@@ -183,7 +183,6 @@ def refusal_checks(rom, base, temp):
         rom, [found.save(os.path.join(temp, 'empty'))],
         'row %d, column %d' % empty[::-1], 'no picture'))
 
-    # one picture in two cells, painted two ways
     found = Set(source)
     seen = {}
     for cell, frame in sorted(found.cells.items()):
@@ -216,11 +215,11 @@ def stacked_checks(rom, base, temp):
         if len(sp.frame_sprites(rom, at + sp.BASE)) > 1:
             break
     image = bytearray(rom)
-    image[at + 8:at + 12] = rom[at + 2:at + 6]      # y, shape; x, size
+    image[at + 8:at + 12] = rom[at + 2:at + 6]
     image = bytes(image)
     x, y, w, h, _ = sp.frame_sprites(image, at + sp.BASE)[0]
     lone = bytearray(image)
-    lone[at] = 1                                    # the first object alone
+    lone[at] = 1
     first = sheets.picture(bytes(lone), b, record)
     both = sheets.picture(image, b, record)
     t.check('of two objects on each other the first is in front',
@@ -274,7 +273,6 @@ def edit_checks(rom, base, temp):
     t.check('the other cells that change are reported',
             'set 0 also changes' in text, text)
 
-    # a pixel cleared, and one drawn where the frame showed nothing
     found = Set(source)
     at = min(found.cells)
     old = found.pixels(*at)
@@ -291,7 +289,6 @@ def edit_checks(rom, base, temp):
     t.check('a pixel cleared and one drawn on empty ground are shown so',
             all(shown.get(p) == want.get(p) for p in (gone, blank)))
 
-    # sets 122 and 123 draw from the same tiles
     found = Set(os.path.join(base, '122'))
     at = min(found.cells)
     p, v = min(found.pixels(*at).items())

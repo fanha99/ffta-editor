@@ -16,8 +16,8 @@ The start points, the blend steps and the sound are read from the play image
 from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.scene import numbers
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actors
-POINTS = 0x083A6C18         # s16 x, y of the map picture, by effect - 0x178
+CUES = 0x083A8194
+POINTS = 0x083A6C18
 BLEND = 0x0894DD84
 SOUND = 0x083A6C10
 
@@ -41,7 +41,7 @@ class Flight(Spell):
         for n in CLIPS:
             _, self.actors[n] = _at(self.rom, '<2B', CUES + 4 * (n - 1))
             self.points[n] = _at(self.rom, '<2h', POINTS + 4 * (n - 14))
-        self.song = self.song_events(SOUND)[0]      # (tick, song)
+        self.song = self.song_events(SOUND)[0]
 
     def place(self, start, end, k):
         """Where on the screen the unit's position is `k` frames after the

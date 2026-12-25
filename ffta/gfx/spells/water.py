@@ -4,15 +4,15 @@ windows line by line.  BG3 is the body, BG2 the surface, an ellipse."""
 from ffta.gfx.spell import Frame, Spell, _at, _ramp
 from ffta.gfx.spells.numbers import Num
 
-SEQUENCE = 0x0839735C               # palettes, tiles, then the two maps
+SEQUENCE = 0x0839735C
 LOADED = 4
-MAPS = 5, 4                         # entries of the body's and surface's maps
+MAPS = 5, 4
 ROWS = (0x088EA2CC, 6), (0x088E9C70, 7)
-DROPS = 0x083973A4                  # a particle object
+DROPS = 0x083973A4
 BLEND = 0x0894D7A8
 SCRIPT = 0x08949538
 SOUND = 0x083973D0
-SPANS = 0x0894DF50                  # u16 count, {u8 first, past last} a line
+SPANS = 0x0894DF50
 
 
 def _ellipse(x, y, wide, high):
@@ -109,12 +109,11 @@ class Water(Spell):
             for first, colours, _ in scripts.get(t, ()):
                 bg[first:first + len(colours)] = colours
             f.bg_palette, f.obj_palette = list(bg), list(self.obj_base)
-            if not t:               # the child loads its rows afterwards
+            if not t:
                 f.bg_palette = list(self.before)
             f.blend = control, alpha[min(max(t - 1, 0), len(alpha) - 1)]
             if 1 < t <= len(alpha):
                 k = t - 2
-                # the last step fills the ball and draws no new surface
                 ripple = lines[min(k, self.FILL - 2)] if k < self.FILL else None
                 body, surface = self._water(lines[min(k, self.FILL - 1)], ripple)
                 f.windows = [(body_map, body)]

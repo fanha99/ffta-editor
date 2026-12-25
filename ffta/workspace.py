@@ -50,7 +50,6 @@ from ffta.sound import playfiles
 
 FORMAT = 1
 
-# campaign key -> the folder or file of the workspace that feeds it
 WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'scene': 'scene',
          'spells': 'spells', 'battles': 'battles', 'units': 'units/units.tsv',
@@ -59,7 +58,6 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
 EXPORT = '32'
-# keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
 
@@ -101,24 +99,18 @@ def _files(root):
                     walk(entry.path, prefix + name + '/')
             elif not name.startswith('.'):
                 try:
-                    s = entry.stat()        # no extra system call on Windows
+                    s = entry.stat()
                     out[prefix + name] = s.st_size, s.st_mtime_ns
-                except OSError:             # a broken link: reading says so
+                except OSError:
                     out[prefix + name] = None
 
     walk(root, '')
     return out
 
 
-# What an earlier look found, so that an unchanged file is not read again:
-# first a line about the list, then a line for each file looked at: [name, size
-# and SHA-1 of the game's (null: the game has none), the size and mtime_ns of the
-# workspace's, whether the two were equal]
 LIST = '.ffta/files.jsonl'
 LIST_FORMAT = 2
-_SETTLED = 2 * 10 ** 9          # ns; a younger file can change within its stamp
-# the same for files looked at by this process, which may save no list:
-# file -> (its stamp, SHA-1 of the game's, whether they were equal)
+_SETTLED = 2 * 10 ** 9
 _compared = {}
 
 
@@ -172,7 +164,6 @@ class Workspace:
         """`keep_list` False: the list of files is used but never written."""
         self.keep_list = keep_list
         self.path = os.path.abspath(path)
-        # the whole export an older version kept beside the workspace
         self.original = os.path.join(self.path, '.ffta', 'original')
         try:
             with open(self.at('mod.json'), encoding='utf-8-sig') as f:
@@ -186,7 +177,7 @@ class Workspace:
                              % (self.mod.get('format'), FORMAT))
         self._rom_path, self._rom = rom_path, None
         self._game = self._listed = self._digest = None
-        self._built = {}        # image(): steps -> (stamp, what it gives)
+        self._built = {}
 
     def at(self, rel):
         return os.path.join(self.path, *rel.split('/'))
@@ -219,14 +210,13 @@ class Workspace:
             self._game = Files(self.path, shipped=shipped.of(self.rom))
         return self._game
 
-    # ---- a workspace of before, with every file of the game -----------------
     def convert(self):
         """Take the files that are as they were extracted out of a workspace
         made with all of them, and .ffta/original: the ROM has them.  Returns
         how many, None for a workspace that has no .ffta/original."""
         if not os.path.isdir(self.original):
             return None
-        self.rom                        # without it nothing may go
+        self.rom
         gone = [rel for rel in _files(self.path)
                 if rel != 'mod.json' and self._as_extracted(rel)
                 and not self._named(rel)]
@@ -235,7 +225,7 @@ class Workspace:
             with contextlib.suppress(FileNotFoundError):
                 os.remove(self.at('.ffta/' + name))
         shutil.rmtree(self.at('.ffta/cache'), ignore_errors=True)
-        shutil.rmtree(self.original)    # last: until then it is converted again
+        shutil.rmtree(self.original)
         self._listed = None
         return len(gone)
 
@@ -267,10 +257,9 @@ class Workspace:
                 rel = rel.rpartition('/')[0]
                 folders.add(rel)
         for rel in sorted(folders, key=len, reverse=True):
-            with contextlib.suppress(OSError):      # something is left in it
+            with contextlib.suppress(OSError):
                 os.rmdir(self.at(rel))
 
-    # ---- the game's files ---------------------------------------------------
     def export(self, rel=''):
         """Put the game's files of `rel`, a file or a folder ('' for all),
         into the workspace to be edited.  A file already there stays.  Returns
@@ -328,7 +317,7 @@ class Workspace:
         something).  `stamp` is its size and mtime_ns, None for a file that
         cannot be looked at."""
         if os.path.isdir(self.original) and self._as_extracted(rel):
-            return 'same', False        # not converted: nothing may be written
+            return 'same', False
         if self._listed is None:
             self._listed = _read_list(self.path, self._rom_sha1()) or {}
         learned = rel not in self._listed
@@ -352,7 +341,7 @@ class Workspace:
     def _game_data(self, rel):
         try:
             return self.files.was_data(rel)
-        except ValueError as e:         # a modded image that lacks this part
+        except ValueError as e:
             if read_only(rel):
                 return None
             raise SystemExit(str(e))
@@ -443,7 +432,7 @@ class Workspace:
                 continue
             if key in ('spells', 'scene'):
                 names = spellfiles.wanted(names)
-            elif key == 'audio':        # its rows are told from the game's
+            elif key == 'audio':
                 game.write('audio', temp)
                 os.rename(os.path.join(temp, 'audio'),
                           os.path.join(temp, 'audio' + playfiles.GAME))
@@ -468,10 +457,8 @@ class Workspace:
         new = [self.at('maps/' + n) for n in maps if n.startswith('new')]
         if new:
             project['maps'] = new
-        # an added set is built whole, by its campaign row
         added = {int(r['set']) for r in
                  self.mod.get('campaign', {}).get('sprites', [])}
-        # a set's single pictures, and its sheet
         sets = {str(int(n)): merged('sprites/' + n)
                 for n in unit_of('sprites')
                 if n.isdigit() and int(n) not in added
@@ -527,7 +514,6 @@ class Workspace:
                 b, done = campaign.build(self.rom, project, self.path)
             except (Exception, SystemExit) as first:
                 errors = []
-                # each step alone, with what it cannot do without
                 needs = {'music': ('music_voices',),
                          'new_battles': ('maps', 'scenes'),
                          'sprites': ('stats',), 'sprite_edits': ('stats',),
@@ -588,8 +574,6 @@ def create(rom_path, out):
         mod['base_sha1'] = digest
     with open(os.path.join(out, 'mod.json'), 'w', encoding='utf-8') as f:
         json.dump(mod, f, indent=2)
-    # for a user who keeps the workspace under git: leave the program's own
-    # folders out, and never let git rewrite a file's line ends
     for name, text in (('.gitignore', '.ffta/\nbuild/\n'),
                        ('.gitattributes', '* -text\n')):
         with open(os.path.join(out, name), 'w', newline='\n') as f:
@@ -642,7 +626,6 @@ def restore(ws, rel):
 
 def write_build(ws):
     b, done, status = ws.build()
-    # "embed": false in mod.json leaves the sources out of the image
     if done and ws.mod.get('embed', True) and any(
             status[k] for k in ('modified', 'added')):
         try:
@@ -653,7 +636,7 @@ def write_build(ws):
     out = ws.at('build')
     os.makedirs(out, exist_ok=True)
     patches = [('gba', b.result()), ('bps', b.patch('bps'))]
-    if len(b.result()) <= 0x1000000:     # IPS cannot address past 16 MiB
+    if len(b.result()) <= 0x1000000:
         patches.append(('ips', b.patch('ips')))
     elif os.path.exists(os.path.join(out, 'mod.ips')):
         os.remove(os.path.join(out, 'mod.ips'))
@@ -694,7 +677,7 @@ def open_mod(mod_path, out, rom_path):
     try:
         with zipfile.ZipFile(io.BytesIO(modfile.source(mod_path))) as z:
             with open(rom_path, 'rb') as f:
-                modfile.read_mod(z, f.read())   # refuse before extracting
+                modfile.read_mod(z, f.read())
             create(rom_path, out)
             count = len(modfile.overlay(z, Workspace(out, rom_path)))
     except (zipfile.BadZipFile, KeyError, ValueError, OSError) as e:

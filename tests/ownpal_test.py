@@ -31,9 +31,7 @@ from ffta.gfx.screens_gba import read_indexed, write_indexed
 
 B = 0x08000000
 NEW_SET, FACE = 248, 8
-# (width, height) of a unit picture
 W, H = spritewrite.PICTURE_W, spritewrite.PICTURE_H
-# 20 different colours, none near the shipped unit palette by intent
 WILD = [(8 * k, 255 - 12 * k, 128 + 6 * k) for k in range(20)]
 
 
@@ -88,7 +86,6 @@ def static(rom):
     t.check('1024 colours come down to 47',
             len(colours) == 47 == max(max(row) for row in numbered[0]))
 
-    # a new sprite set in its own colours, drawn by a new special unit
     b = RomBuilder(rom)
     spritewrite.four_folder(b, NEW_SET, make.DONOR, wild_folder('wild'))
     unit = add_unit(b)
@@ -105,7 +102,6 @@ def static(rom):
             and all(unit_colours(b, x, slot) == first
                     for x in ownpal.UNIT_TABLES), first)
 
-    # the exported palette still means colour numbers
     folder = os.path.dirname(t.work('ownpal', 'plain', 'x'))
     spritewrite.export(rom, 1, folder)
     plain = RomBuilder(rom)
@@ -146,7 +142,6 @@ def static(rom):
 
     sheet_checks(rom)
 
-    # a portrait in colours of its own
     where, (w, h) = P.pixels(rom, FACE)
     covered = {(x, y) for x, y, _ in where}
     faces = os.path.dirname(t.work('ownpal', 'faces', 'x'))

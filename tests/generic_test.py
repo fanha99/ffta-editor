@@ -23,10 +23,9 @@ from ffta import savefile
 import worldmap_data_boot as wm
 from ffta.core.build import B, RomBuilder
 
-ENTRY = 171                     # the first battle entry newbattle.py takes
+ENTRY = 171
 LINE = 'You will not have@nthis town, kupo!@a@c@0'
 FRAMES = (17550, 17900)
-# the speaker's race is added to the line number, so 1..6 are one line
 SPOKEN = range(1, 7)
 
 
@@ -99,7 +98,7 @@ def boot(rom, look):
             dialogue.apply(rom, document(rom, records), builder=b)
         newbattle.add(b, spec)
         out = bytearray(b.result())
-        if stale:                   # the offsets as the old rebuild left them
+        if stale:
             at = dlgarc.generic_banks(bytes(out))[0] - 4 * 26 - B
             out[at:at + 4 * 26] = rom[dlgarc.generic_banks(rom)[0] - 4 * 26 - B:
                                       dlgarc.generic_banks(rom)[0] - B]

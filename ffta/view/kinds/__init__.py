@@ -18,7 +18,7 @@ from ffta.gfx import sprites as sp
 from ffta.pic import draw
 
 B = 0x08000000
-NAMES = 0x08526680              # unit and job names, item names from 123 on
+NAMES = 0x08526680
 KINDS = ('portraits', 'units', 'banks', 'tilesheets', 'icons')
 
 
@@ -46,7 +46,7 @@ class Reader:
         self.store = screens_export.Store(self.rom)
         self._follow = Follow(self.rom, self.ref)
         self._records = self._names = None
-        self.cache = {}             # what a kind keeps about this image
+        self.cache = {}
 
     @classmethod
     def of(cls, rom):
@@ -117,12 +117,12 @@ class Reader:
 
 class Block(NamedTuple):
     """Tiles of one place of the ROM, as a frame numbers them."""
-    address: int            # of the block, raw or packed
-    codec: str              # 'raw', 'lz77', 'ffta' or 'a7'
+    address: int
+    codec: str
     bpp: int
-    first: int              # its first tile's number, in 32-byte units
-    offset: int             # of that tile, bytes into the unpacked block
-    length: int             # bytes of the block the frame has
+    first: int
+    offset: int
+    length: int
 
 
 def tile_keys(block, offset, bpp):
@@ -137,11 +137,11 @@ def tile_keys(block, offset, bpp):
 @dataclass
 class Shot:
     """One frame."""
-    pieces: list            # pic Pieces, the first in front
-    pixels: object          # uint8 (n, 8, 8): the tiles the pieces number
+    pieces: list
+    pixels: object
     bpp: int
-    blocks: list            # [Block], a later one lies over an earlier
-    duration: int = 0       # screen frames
+    blocks: list
+    duration: int = 0
     name: str = ''
 
     def locate(self, tile):
@@ -176,7 +176,7 @@ class Shot:
 
 class Palette(NamedTuple):
     name: str
-    colours: list           # (r, g, b) by colour number
+    colours: list
     users: str
 
 
@@ -186,9 +186,9 @@ class Loaded:
     key: object
     name: str
     shots: list
-    palettes: list          # [Palette], the one to show first
-    animations: dict = field(default_factory=dict)  # name -> [frame number]
-    shift: int = 0          # tile bytes are colour numbers plus this
+    palettes: list
+    animations: dict = field(default_factory=dict)
+    shift: int = 0
 
     def box(self):
         """(left, top, width, height) holding every frame."""

@@ -4,7 +4,7 @@ import os
 import sys
 
 NAME = 'Final Fantasy Tactics Advance (USA).gba'
-if getattr(sys, 'frozen', False):       # an .exe unpacks itself elsewhere
+if getattr(sys, 'frozen', False):
     ROOT = os.path.dirname(sys.executable)
 else:
     ROOT = os.path.dirname(os.path.dirname(os.path.dirname(

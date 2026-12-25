@@ -81,7 +81,6 @@ def events(rom, addr):
         elif cmd == TIE:
             yield at, 'tie', data(2)
         elif cmd > TIE:
-            # key, velocity, extra gate time; omitted ones repeat the last
             yield at, 'note', [CLOCKS[cmd - TIE]] + data(3)
         else:
             raise ValueError('unknown command %02X at %08X' % (cmd, at))

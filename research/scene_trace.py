@@ -24,7 +24,7 @@ from ffta.core.rompath import take_rom
 from ffta.scene import preview
 from ffta.scene import stage
 
-STATE_WRAM = 0x21000     # EWRAM inside mGBA's GBASerializedState
+STATE_WRAM = 0x21000
 EWRAM, EWRAM_SIZE = 0x02000000, 0x40000
 MANAGER = 0x020159CC
 CALLBACK = 0x08121FB9
@@ -101,7 +101,6 @@ def trace(rom, event, frames=3000, tap=40, work=None):
         return out
 
 
-# waits that end when the player or another script does
 NOT_TIMED = {'message', 'message_centered', 'notice', 'wait_key', 'wait_all',
              'wait_kind'}
 

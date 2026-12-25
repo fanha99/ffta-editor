@@ -23,7 +23,7 @@ def _voice(rom, voice):
         mixer.Note(rom, voice, 60, 1, None)
     except (IndexError, ValueError, KeyError, ZeroDivisionError, struct.error,
             OverflowError):
-        pass                            # a slot nothing names may be junk
+        pass
 
 
 def _group(rom, address, done):
@@ -129,7 +129,6 @@ def edited(rom, root):
     other = next(r for r in songs[13:50] if r['header'] != songs[12]['header'])
     edit_table(at('songs.tsv'), lambda r: r['slot'] == '12',
                header=other['header'])
-    # a louder first track, and one note longer by its gate byte
     song = at('songs', '011.txt')
     with open(song, encoding='utf-8') as f:
         lines = f.read().split('\n')
@@ -155,7 +154,7 @@ def edited(rom, root):
 
     def played(source, slot):
         header = audio.songs(source)[slot]['header']
-        return [midisong._play(source, start)    # one pass, not the loop
+        return [midisong._play(source, start)
                 for start in header['track']]
 
     first, then = played(rom, 11)[0], played(out, 11)[0]
@@ -164,7 +163,7 @@ def edited(rom, root):
     edit = os.path.join(root, 'edit', 'engine')
     shutil.copytree(os.path.join(root, 'engine'), edit)
     image = playdata.image(edit)
-    past = o + 16 + 400         # the frame a build adds for the mixer
+    past = o + 16 + 400
     differ = [i for i in range(len(rom))
               if out[i] != rom[i] and image[i] != out[i] and i != past]
     t.check('the players\' image has what the build writes', not differ,

@@ -220,6 +220,10 @@ gba-recomp never writes a save back, so `savefile.py newgame` patches a hook
 the flash is drawn on screen, then decoded. The result is the state at boot
 (Marche + 5 members, 5000 gil, day 0), not a playthrough. Only slot 0 has been
 written and loaded.
+The hook sits at `0x08FFF800`, called from `0x08000460`; `savefile.py` embeds its
+bytes, assembled with devkitARM: `arm-none-eabi-as savehook.s -o h.o`,
+`arm-none-eabi-ld -Ttext=0x08FFF800 h.o -o h.elf`,
+`arm-none-eabi-objcopy -O binary h.elf h.bin`.
 
 ### Seeing a `stats.py` edit in the game
 

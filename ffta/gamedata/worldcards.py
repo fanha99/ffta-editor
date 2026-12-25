@@ -25,13 +25,11 @@ from ffta.scene import boxtext
 from ffta.strings import textcodec
 
 EVENT, KEEPER = 'cards_event', 'cards_keeper'
-# message numbers of table 4
 GREETING, AGAIN, LIST, NONE_LEFT, BYE, FIRST_VISIT = 108, 109, 110, 111, 115, 141
-# the menu's rows (08051D50)
 TRADE, GOSSIP, LEAVE = range(3)
-MET = 0x5AD                     # flag: the keeper has explained the trade
-ICON = 16                       # an item icon's width and height
-LIST_TITLE = 1                  # LIST, in pub_titles
+MET = 0x5AD
+ICON = 16
+LIST_TITLE = 1
 
 
 def stock(world, state):
@@ -56,7 +54,6 @@ def _market(state):
     return {savefile.MARKET: up, savefile.MARKET + 1: down}
 
 
-# ---------------------------------------------------------------- opening, keys
 def _go(state, screen, **more):
     state['menu'] = dict(state['menu'], screen=screen, **more)
 
@@ -75,7 +72,7 @@ def open(world, state, place):
     state['menu'] = {'kind': 'cards', 'screen': 'menu', 'place': place,
                      'row': 0, 'first': 0, 'tick': 0, 'greeting': GREETING}
     flags = state.setdefault('flags', set())
-    if MET not in flags:            # the first visit goes on to the list
+    if MET not in flags:
         flags.add(MET)
         _say(state, FIRST_VISIT, 'list')
 
@@ -109,14 +106,13 @@ def press(world, state, key, members=()):
         if key in ('up', 'down') and ids:
             rows = world.screen['cards_list_window'][3]
             row = menu['row'] + (1 if key == 'down' else -1)
-            row = min(max(row, 0), len(ids) - 1)     # no going round
+            row = min(max(row, 0), len(ids) - 1)
             state['menu'] = worldpub._scroll(menu, row, len(ids), rows)
         elif key == 'b':
             _go(state, 'menu', row=0, first=0, greeting=AGAIN)
     return True
 
 
-# ---------------------------------------------------------------- drawing
 def _message(world, number, members):
     name = worldpub.textcodec_name(members[0] if members else None)
     return worldpub.message(world, ('table', 4, number), {0: name})
@@ -206,7 +202,6 @@ def layers(world, state, members=()):
     else:
         out.say = _message(world, menu['greeting'], members)
         left, top, width = world.screen['cards_menu_window']
-        # like the pub's, the left edge is a column off the screen
         worldpub.menu_window(world, out, left - 1, top, width + 1,
                              world.screen['cards_menu'], menu['row'],
                              menu['tick'])

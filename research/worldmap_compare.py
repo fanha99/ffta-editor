@@ -36,14 +36,11 @@ def presses(keys, start, count, step=20):
     return [(start + step * k, keys) for k in range(count)]
 
 
-# name: (key presses, frame)
 CASES = {
     'start': (LOAD, 6800),
     'cursor': (LOAD + presses(DOWN, 6900, 8), 7200),
     'north': (LOAD + presses(UP | LEFT, 6900, 40, 8), 7400),
-    # 48 frames after the confirming A: the party between two places
     'walking': (TRAVEL_KEYS, 7340),
-    # B leaves the town the party walked into
     'walked': (TRAVEL_KEYS + presses(2, 9500, 6, 150), 10700),
 }
 THIRD = []
@@ -52,19 +49,14 @@ for start, way in ((9500, UP), (13100, DOWN), (16700, UP)):
               + [(f, way) for f in range(start + 1300, start + 1560, 20)]
               + [(start + 1700, A)]
               + [(f, A) for f in range(start + 2900, start + 3200, 120)])
-# two more walks, then B out of the town
 CASES['days'] = (TRAVEL_KEYS + [(f, k) for f, k in THIRD if f < 16700]
                  + presses(2, 16100, 4, 150), 17000)
 
 
-# name: (key presses, first and last frame kept, goal slot)
 JOURNEYS = {
-    # to slot 20: three paths, two days passed on the way
     'journey': (LOAD + [(6900 + 6 * k, DOWN) for k in range(7)]
                 + [(7100 + 6 * k, LEFT) for k in range(3)] + [(7400, A)],
                 7390, 7700, 20),
-    # a fourth walk on an image where a clan has come (clan_chance 100,
-    # spawn_after_story_step 0; give it as --rom2): the clan chases
     'chase': (CASES['days'][0] + presses(2, 16100, 4, 150)
               + [(17000 + 6 * k, UP) for k in range(7)] + [(17300, A)]
               + [(f, A) for f in range(18500, 18800, 120)],
@@ -106,10 +98,10 @@ def journey(world, rom_path, sav, name, out):
                for f in before['figures'][1:]]
     walk = worldwalk.Walk(world, dict(before, party=before['slot'],
                                       markers=markers))
-    play, busy = [start], False                 # the rows that are game time
+    play, busy = [start], False
     for i in range(start + 1, len(rows)):
         if rows[i][1]['day'] != rows[play[-1]][1]['day']:
-            busy = True                         # the arrival itself
+            busy = True
         elif busy and rows[i][3] != 1:
             continue
         else:
@@ -126,7 +118,6 @@ def journey(world, rom_path, sav, name, out):
             (f['x'], f['y'], f['now']) for f in state['figures']])
         if ours != game:
             wrong.append((first + play[k], ours, game))
-        # a picture shows the figures of the frame before its scroll
         if last_frame and play[k] + 1 < len(rows):
             shown = dict(frame, figures=last_frame['figures'])
             got = match(world.draw(shown), rows[play[k] + 1][0])
@@ -144,8 +135,6 @@ def journey(world, rom_path, sav, name, out):
         print('  frame %d: drawer %s game %s' % w)
 
 
-# icon effects, started by writing what 0803701C reads into the screen's work
-# block: (kind it holds, location, frames compared)
 EFFECTS = {'fx_drop': (1, 'drop', 2, 60), 'fx_shake': (2, 'pick', 3, 20),
            'fx_cycle': (3, 'cycle', 8, 40), 'fx_blink': (5, 'blink', 2, 60)}
 
@@ -164,7 +153,7 @@ def effect(world, rom_path, sav, name, out):
         core.lib.retro_run()
     s = bytearray(core.state())
     heap = struct.unpack_from('<I', s, IWRAM + 0x2810)[0] - 0x02000000
-    work = EWRAM + heap + 0x685     # kind, location - 1, frames, tick
+    work = EWRAM + heap + 0x685
     s[work:work + 4] = bytes((number, location - 1, 120, 0))
     core.load_state(bytes(s))
     exact, ticks, phase = 0, [], None
@@ -172,16 +161,14 @@ def effect(world, rom_path, sav, name, out):
         core.want = True
         core.lib.retro_run()
         shot, state = core.rgb()[2], read_state(core.state())
-        if phase is None:       # the cursor's and party's animation phases
+        if phase is None:
             best_phases(world, state, shot)
             phase = dict(state['ticks'])
         state['ticks'] = {k: v + n for k, v in phase.items()}
-        # the next tick of the effect, else any; a shake also any offset
         jitters = ([(x, y) for x in range(-3, 3) for y in range(-3, 3)]
                    if kind == 'pick' else [None])
         near = [ticks[-1] + 1, ticks[-1]] if ticks else []
         found = None
-        # a shake's picture does not tell its frame
         for tick in [n] if kind == 'pick' else near + list(range(64)):
             for jitter in jitters:
                 state['effect'] = (kind, location, tick) + (
@@ -194,7 +181,7 @@ def effect(world, rom_path, sav, name, out):
                     break
             if found[0] == 38400 or found[0] > 38390 and tick in near:
                 break
-        if found[0] != 38400:       # a step of the cursor or the party ends
+        if found[0] != 38400:
             state['effect'] = (kind, location, found[1]) + (
                 (found[3],) if found[3] else ())
             got = best_phases(world, state, shot)
@@ -225,8 +212,6 @@ def emulate(rom_path, sav, keys, frame):
         core.keys = held
         core.want = n == frame
         if n >= frame - 1:
-            # what frame n shows was set up by the end of frame n - 1,
-            # where the figures stand by the end of frame n - 2
             before.append(core.state())
         core.lib.retro_run()
     return core.rgb()[2], before
@@ -263,9 +248,8 @@ def read_state(s):
             'x': e[0x2A], 'y': struct.unpack_from('<H', e, 0x2C)[0],
             'kind': bits >> 3 & 7 if moved else 0,
             'hidden': bits >> 13 & 1 or moved and mode == 1 and available,
-            'facing': e[0x31] >> 4,     # the one the sprite entry holds
+            'facing': e[0x31] >> 4,
             'now': e[0x31] & 15,
-            # what a walk needs of a clan
             'slot': e[3] + 1, 'behaviour': bits >> 6 & 15, 'goal': e[5] + 1,
             'days': ew(0x2E34 + 6 * (i - 1) + 5)[0] >> 1 if i else 0,
             'priority': (0 if not moved else 1) if available else 2})

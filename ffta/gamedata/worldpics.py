@@ -28,23 +28,22 @@ from ffta.gfx.screens_gba import (palette, put_tile, read_indexed, tile,
                                   write_indexed)
 
 B = 0x08000000
-N = 30                                      # locations
-BANNERS = 0x083AB42C                        # a7: one entry a tile column
-BANNER_WIDTH = 0x08391DE4                   # u8 per location, tiles - 5
-BANNER_AT = 0x08391E02                      # u16 per location, 2 * first entry
-BANNER_PIECES = 0x08391A48                  # u32 per width: piece list
-BANNER_SIZES = 5                            # widths 5..9 tiles
-MONTHS = 0x083ACD68                         # a7: 6 entries a month
+N = 30
+BANNERS = 0x083AB42C
+BANNER_WIDTH = 0x08391DE4
+BANNER_AT = 0x08391E02
+BANNER_PIECES = 0x08391A48
+BANNER_SIZES = 5
+MONTHS = 0x083ACD68
 MONTH_PIECES = 0x083919B0
 MONTH_COUNT, MONTH_ENTRIES = 5, 6
-MONTH_AT = 0x0839195A                       # u8 per month, 2 * first entry
+MONTH_AT = 0x0839195A
 OBJ_PALETTE = 0x089554B8
 BANNER_ROW, MONTH_ROW = 0, 4
-ENTRY = 64                                  # bytes an entry: two tiles
-TITLES = 0x083D5070                         # a7: 6 tiles a title
+ENTRY = 64
+TITLES = 0x083D5070
 TITLE_COUNT, TITLE_SIZE = 30, 192
-TITLE_ROW = 12                              # BG palette row
-# (wide, high) in tiles by OAM shape and size
+TITLE_ROW = 12
 CELLS = (((1, 1), (2, 2), (4, 4), (8, 8)), ((2, 1), (4, 1), (4, 2), (8, 4)),
          ((1, 2), (1, 4), (2, 4), (4, 8)))
 
@@ -197,17 +196,13 @@ def apply(builder, indir):
             continue
         rows = read_picture(path, widths)
         wide = len(rows[0]) // 8
-        # by the layout as the build has it (world/pieces.tsv)
         data = cut(rows, banner_pieces(bytes(builder.buf), wide))
-        # a shipped picture no piece covers in full keeps its bytes
         if len(data) != len(old[loc - 1]) or data != old[loc - 1]:
             new[loc - 1] = data
             changed.append(('banners', (str(loc),), 'png', path))
     if changed:
         data = b''.join(new)
         count = len(data) // ENTRY
-        # the block is stored entry by entry: entry i keeps its packed form
-        # where its bytes are what entry i held
         block.entries = (block.entries + [bytes(ENTRY)] * count)[:count]
         block.data = bytearray(data)
         block.original = None

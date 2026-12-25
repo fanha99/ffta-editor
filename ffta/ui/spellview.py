@@ -12,8 +12,8 @@ from ffta.gfx.spells import before, effect, numbers
 from ffta.scene import built
 
 ZOOM = 2
-GROUND = (32, 40, 56)           # what the frames are drawn over
-TAIL = 8                        # silent frames that let the sink play out
+GROUND = (32, 40, 56)
+TAIL = 8
 
 
 def edited(ws):
@@ -48,7 +48,7 @@ class SpellView(QWidget):
         self.screen_.setFixedSize(240 * ZOOM, 160 * ZOOM)
         self.screen_.hide()
         column.addWidget(self.screen_)
-        self.status = QLabel()          # why it does not play
+        self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.hide()
         column.addWidget(self.status)
@@ -72,7 +72,6 @@ class SpellView(QWidget):
             self.status.setText(str(e) or type(e).__name__)
             self.status.show()
             return
-        # stageplayer imports the pages that import this one
         from ffta.ui.stageplayer import Sound
         if image is not self.image:
             self.close_sound()
@@ -80,7 +79,7 @@ class SpellView(QWidget):
         self.status.clear()
         self.status.hide()
         self.screen_.show()
-        QTimer.singleShot(0, self.reveal)       # once it has its place
+        QTimer.singleShot(0, self.reveal)
         self.play()
 
     def reveal(self):
@@ -94,7 +93,7 @@ class SpellView(QWidget):
     def play(self):
         self.close_sound()
         self.sound.mixer.stop()
-        self.at = 0             # game frames run so far
+        self.at = 0
         self.clock.start()
         self.timer.start()
         self.step()

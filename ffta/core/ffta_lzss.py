@@ -51,13 +51,11 @@ def decompress(buf, off=0, limit=1 << 22):
     return bytes(out[:size]), p - off
 
 
-# ---------------------------------------------------------------- encoder
-
-MAX_LITERAL = 64            # 0x40 | (n-1)
-MAX_SHORT_LEN, MAX_SHORT_DISP = 18, 2048        # 0x80
-MAX_MED_LEN, MAX_MED_DISP = 67, 16384           # 0x10
-MAX_LONG_LEN, MAX_LONG_DISP = 260, 65536        # 0x00
-MAX_FILL = 258              # 0x01 / 0x02 with a count byte
+MAX_LITERAL = 64
+MAX_SHORT_LEN, MAX_SHORT_DISP = 18, 2048
+MAX_MED_LEN, MAX_MED_DISP = 67, 16384
+MAX_LONG_LEN, MAX_LONG_DISP = 260, 65536
+MAX_FILL = 258
 
 
 def _emit_match(out, length, disp):
@@ -102,13 +100,12 @@ def compress(data, level=3):
     data = bytes(data)
     out = bytearray(len(data).to_bytes(4, 'big'))
     chains = {}
-    pending = 0          # start of the un-emitted literal run
+    pending = 0
     i = 0
     n = len(data)
     while i < n:
         best_len, best_disp, fill = 0, 0, None
 
-        # runs of 0x00 and 0xFF have dedicated commands and beat any match
         if data[i] == 0:
             r = min(_run(data, i, 0), MAX_FILL)
             if r >= 2:
@@ -118,7 +115,6 @@ def compress(data, level=3):
             if r >= 3:
                 best_len, fill = r, 0xFF
 
-        # longest back-reference
         if i + 3 <= n:
             key = data[i:i + 3]
             cand = chains.get(key)
@@ -132,7 +128,6 @@ def compress(data, level=3):
                     cap = min(MAX_LONG_LEN, n - i)
                     while L < cap and data[pos + L] == data[i + L]:
                         L += 1
-                    # a length must be expressible together with its distance
                     while L >= 3 and not _expressible(L, disp):
                         L -= 1
                     if L > best_len:

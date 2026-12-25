@@ -50,7 +50,7 @@ def self_check(rom):
     app = QApplication([])
 
     class Checked(Window):
-        def fail(self, text):           # a message box would wait for ever
+        def fail(self, text):
             raise RuntimeError(text)
 
     with tempfile.TemporaryDirectory() as temp:

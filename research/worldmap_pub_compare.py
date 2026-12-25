@@ -29,7 +29,6 @@ from ffta.ui import worldpub as room_ui
 from worldmap_data_boot import A, DOWN, TRAVEL_KEYS, world_save
 
 B, RIGHT = 2, 0x10
-# (name, [(key of mGBA, key of ours, frames to wait)]), one after the other
 STEPS = (
     ('menu', ()),
     ('menu_down', ((DOWN, 'down', 60),)),
@@ -39,7 +38,6 @@ STEPS = (
     ('page1', ((A, 'a', 90),)),
     ('page2', ((RIGHT, 'right', 60),)),
     ('page3', ((RIGHT, 'right', 60),)),
-    # the game goes by the mission items' tutorial and the EQUIP window
     ('confirm', ((A, 'a', 200),) + ((A, None, 120),) * 4
      + ((A, None, 150), (A, None, 200))),
     ('confirm_no', ((RIGHT, 'right', 60),)),
@@ -137,7 +135,6 @@ def main(argv):
                for r in files.rows('stats/missions.tsv')}
     listed = [by_name[n] for n in LISTED]
     state['missions'] = [(i, worldpub.worldmission.OFFERED) for i in listed]
-    # White Flowers gives its mission item and what the game's dice drew
     drawn = {'White Flowers': (495, 63)}
     state['rolled'] = {by_name[n]: {'items': list(v), 'cards': [0, 0]}
                        for n, v in drawn.items()}

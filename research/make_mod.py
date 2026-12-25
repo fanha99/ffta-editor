@@ -153,10 +153,10 @@ from ffta.strings import textcodec as tc
 
 B = 0x08000000
 ENC = 20
-ENC_NEW_MAP = 51        # encounter 20 ships as map 7; 51 is a real change
+ENC_NEW_MAP = 51
 GROUP, SCRIPT = 4, 0
-SCRIPT_NEW_MAP = 7      # that script's opcode 0x0C ships as 0 ("no map")
-NEW_MESSAGE = 5         # its first opcode 0x0F ships as message 0
+SCRIPT_NEW_MAP = 7
+NEW_MESSAGE = 5
 
 ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'textnull', 'text', 'scriptnull', 'script',
@@ -166,12 +166,9 @@ ORDER = ['null', 'map', 'units', 'full', 'wreck', 'moved', 'moved0', 'full0',
          'maptabwreck', 'maptab', 'maptabgrow', 'maptabnowipe',
          'slotref', 'slotnew', 'slotnoenc', 'slotnomap']
 
-# The opening snowball fight: group 1 script 0, and what the 3,600-frame
-# checkpoint is looking at.  Editing anything else would be invisible there.
 OPENING = 0x089A5E6C
 
-# the archive runs from its base to the start of the dialogue archive
-ARCHIVE = 0x089A5D54          # ARCHIVE_END comes from cutscenes.py
+ARCHIVE = 0x089A5D54
 
 
 def _script_bytes(entry):
@@ -319,10 +316,8 @@ def _rescript(b, rom, edit):
     return total, changed
 
 
-# --------------------------------------------------------------- growth
-
-GROW_PAD = 16               # inert bytes appended to every script extent
-GROW_WAITS = 8              # `wait 255` instructions prepended to the opening
+GROW_PAD = 16
+GROW_WAITS = 8
 WAIT_OP, END_OP = 0x15, 0x02
 
 DLG_BANK, DLG_SLOT = 1, 5
@@ -402,9 +397,9 @@ def _longer_line(rom, pack=False):
             len(body))
 
 
-MAPTAB_EXTRA = 4            # records appended by maptabgrow
-ENCTAB_EXTRA = 8            # records appended by enctabgrow
-ENCTAB_ENC = 1              # the encounter enctabmap retargets
+MAPTAB_EXTRA = 4
+ENCTAB_EXTRA = 8
+ENCTAB_ENC = 1
 ENCTAB_MAP = 51
 
 
@@ -501,9 +496,6 @@ def _maptab(b, rom, variant):
     return notes
 
 
-# The opening, followed from its script: `op_53 01` -> definition record 1 ->
-# encounter 30 -> map id 1.  SLOT_DONOR is a shipped map that looks nothing
-# like the snowfield, so that drawing it instead is visible.
 SLOT_IDENT, SLOT_ENC, SLOT_DONOR = 1, 30, 6
 
 
@@ -558,9 +550,6 @@ def build(rom, variant):
         notes = _maptab(b, rom, variant)
         return b.result(), notes
     if variant.startswith('enctab'):
-        # notes first: the edits happen inside _enctab, and a tuple evaluates
-        # left to right, so `return b.result(), _enctab(...)` snapshots the
-        # ROM before anything is written to it
         notes = _enctab(b, rom, variant)
         return b.result(), notes
     if variant.startswith('dlg'):
@@ -628,7 +617,7 @@ def build(rom, variant):
                              'nothing')
         return b.result(), notes
     if variant in ('null', 'moved0', 'full0'):
-        pass        # moved0 is a pure relocation control: no data edits at all
+        pass
     else:
         was = b.get_map(ENC)
         if was == ENC_NEW_MAP:
@@ -675,8 +664,6 @@ def main(argv):
         print('%-6s %s' % (variant, path))
         print('       sha1 %s  %d byte(s) differ' % (hashlib.sha1(img).hexdigest(), diff))
         if diff:
-            # make_bps builds the patch, applies it back and compares, so a
-            # patch that reaches disk has already reproduced this image.
             bps = make_bps(rom, img)
             if apply_bps(rom, bps) != img:
                 raise SystemExit('the patch for %r does not reproduce it' % variant)

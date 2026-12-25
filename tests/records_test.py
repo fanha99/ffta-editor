@@ -28,7 +28,7 @@ from ffta.gamedata.items import ITEM, ITEM_COUNT, ITEM_STRIDE
 from ffta.gamedata.jobs import COUNT, JOB, STRIDE
 
 GOBLIN_JOB, MOOGLE_JOB, TARGET = 44, 38, 40
-STILL = 17300                           # the battle's first turn is up
+STILL = 17300
 
 
 def sheet(name, table, *lines):
@@ -85,9 +85,9 @@ def static(rom):
         rom, 'specials', ['id', 'job'], [15, COUNT]))
 
 
-SWORD = 5                               # the item the new one copies
-NAME = 753                              # first name past the 'units' table
-TROPHY = 376 + 40                       # a mission item, by its code
+SWORD = 5
+NAME = 753
+TROPHY = 376 + 40
 
 
 def items_static(rom):
@@ -163,7 +163,7 @@ def items_boot(rom):
         old, new = [j.result() for j in rams]
         shots = [j.result() for j in shots]
 
-    def panel(shot, y, right=232):      # a reward line of the results window
+    def panel(shot, y, right=232):
         return Image.open(io.BytesIO(shot)).crop((108, y, right, y + 16))
 
     last = 22200
@@ -183,7 +183,7 @@ def items_boot(rom):
             sorted(set(have_new) ^ set(have_old)))
     end = savefile.ITEMS + 4 * savefile.ITEM_SLOTS
     diff = [o for o in range(min(len(old), len(new))) if old[o] != new[o]]
-    stray = [o for o in diff                  # 0..15: the save's checksum
+    stray = [o for o in diff
              if o >= 16 and not savefile.ITEMS <= o < end]
     t.check('the mission item is stored as in the game without new items',
             not stray, ['0x%X' % o for o in stray[:12]])
@@ -227,7 +227,7 @@ def worn(rom):
     t.check('its own stats are read', shots['new'] != shots['weak'])
 
 
-ARCHER, AIM = 4, 54           # the save's Viera and the entry its bow teaches
+ARCHER, AIM = 4, 54
 FIRE, THUNDER_ENTRY, NEW = 23, 69, stats.ABILITY_COUNT
 
 
@@ -303,7 +303,7 @@ def party(part):
     game = wm.Game(t.RECOMP, os.path.dirname(t.work('records', part, 'x')))
     sav = wm.world_save(open(t.new_game_save(), 'rb').read())
     for i in range(6):
-        for off in (0x18, 0x1A, 0x20, 0x22, 0x26):     # a party that one-shots
+        for off in (0x18, 0x1A, 0x20, 0x22, 0x26):
             sav = wm.poke(sav, savefile.UNIT + i * savefile.UNIT_STRIDE + off,
                           nb.ATTACK.to_bytes(2, 'little'))
     return game, sav
@@ -314,8 +314,6 @@ def boot(rom):
     game, sav = party('boot')
 
     def image(name, job, d, target=None):
-        # a special unit wears its own record's sprite, so only the one that
-        # has to be named as the goal is one
         one = dict(nb.SPEC['battles'][0])
         first = dict(nb.GOBLIN, job=job)
         if target:
@@ -359,7 +357,7 @@ def boot(rom):
 
 def main():
     rom = t.rom()
-    part = sys.argv[1]                  # 'jobs', 'items' or 'abilities'
+    part = sys.argv[1]
     {'jobs': static, 'items': items_static,
      'abilities': abilities_static}[part](rom)
     if '--boot' in sys.argv:

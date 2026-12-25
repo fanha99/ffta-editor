@@ -11,13 +11,13 @@ class Elixir(Esuna):
     ANIMATION = 251
     SEQUENCE, LOADED = 0x083A01AC, 5
     MODEL = 0x088F468C
-    SCRIPTS = ((0x08948994, 0), (0x08948B94, 0))    # from the box on
+    SCRIPTS = ((0x08948994, 0), (0x08948B94, 0))
     BLEND, SOUND = 0x0894D690, 0x083A0268
     PARTICLES = 0x083A01E8
     COUNT = Num(0x081061A6, what='particles count')
     START = Num(0x08106206, what='frames from the objects to the box')
 
-    _last = Box._last           # off with the blend and scripts, not the objects
+    _last = Box._last
 
     def sounds(self):
         return [e for i in range(2)

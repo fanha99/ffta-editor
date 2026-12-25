@@ -14,9 +14,9 @@ from ffta.scene import effectparts as parts
 
 NAME = 'shatter'
 CLIPS = (1, 2, 3, 4)
-_PICTURES, _SPARKS = 0x08507828, 0x0850341C     # object resources
-_TILE = 0x34C                       # the pieces' first tile
-_MAP = 0x5800                       # VRAM offset of the layer's map
+_PICTURES, _SPARKS = 0x08507828, 0x0850341C
+_TILE = 0x34C
+_MAP = 0x5800
 
 PARTS = (
     parts.entries(0x083A6898, 4),

@@ -7,7 +7,6 @@ import numpy as np
 from ffta.pic.bgr import rgb, word      # noqa: F401  (part of these forms)
 from ffta.pic.model import Piece
 
-# (width, height) in pixels, [shape][size]; shape 3 is not a shape
 SHAPES = (((8, 8), (16, 16), (32, 32), (64, 64)),
           ((16, 8), (32, 8), (32, 16), (64, 32)),
           ((8, 16), (8, 32), (16, 32), (32, 64)))
@@ -40,7 +39,7 @@ def piece(a0, a1, a2):
         raise ValueError('an object of shape 3')
     w, h = SHAPES[a0 >> 14][a1 >> 14]
     x, y = a1 & 511, a0 & 255
-    flips = 0 if a0 & 0x100 else a1      # affine: those bits pick a matrix
+    flips = 0 if a0 & 0x100 else a1
     bpp = 8 if a0 & 0x2000 else 4
     return Piece(x - 512 if x >= 256 else x, y - 256 if y >= 128 else y,
                  w, h, a2 & 1023, 0 if bpp == 8 else a2 >> 12,

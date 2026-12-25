@@ -18,8 +18,6 @@ def palette(data):
     return [rgb(v) for v, in struct.iter_unpack('<H', data[:len(data) & ~1])]
 
 
-# ------------------------------------------------------------------ tiles
-
 def tile(data, n, bpp):
     """Tile n as 8 rows of 8 indices; blank if it lies outside data."""
     size = 8 * bpp
@@ -77,8 +75,6 @@ def sheet(tiles, bpp, cols, bank=0, order=None):
                 p + bank * 16 for p in t[j])
     return img
 
-
-# ------------------------------------------------------------- dump views
 
 def bg_layer(vram, io, n):
     """The whole tilemap of text BG n as palette indices."""

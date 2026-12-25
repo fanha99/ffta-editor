@@ -13,11 +13,10 @@ from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
 from ffta.ui.inputs import ComboBox
 
-# the rooms of a town that are their own screen, by the menu's kind
 ROOMS = {'pub': worldpub, 'cards': worldcards}
 
 ZOOM = 3
-NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
+NEW_PLACE = -1
 FPS = 59.73
 SCROLL_MAX = 192
 
@@ -58,7 +57,7 @@ class WorldMapView(QWidget):
         self.ws, self.tr_ = workspace, tr
         self.world, self.state, self.frames = None, None, None
         self.walk, self.image = None, None
-        self.room, self.members = None, ()     # the room last entered
+        self.room, self.members = None, ()
         self.stay = False
         self.setWindowTitle(tr('worldview_title'))
         self.setFocusPolicy(Qt.StrongFocus)
@@ -104,7 +103,6 @@ class WorldMapView(QWidget):
         self.timer.timeout.connect(lambda: self.step())
         self.reload()
 
-    # ---- the files and the state -------------------------------------------
     def fail(self, error):
         self.timer.stop()
         self.frames = None
@@ -114,7 +112,7 @@ class WorldMapView(QWidget):
         self.room = None
         try:
             self.world = worldview.World(self.ws.files)
-        except Exception as e:          # a file edited into something else
+        except Exception as e:
             self.world = None
             self.fail(e)
             return
@@ -189,8 +187,6 @@ class WorldMapView(QWidget):
         self.screen_.setPixmap(QPixmap.fromImage(self.image).scaled(
             self.screen_.size()))
 
-    # ---- the player's hand -------------------------------------------------
-    # ---- the list menus ----------------------------------------------------
     KEYS = {Qt.Key_Return: 'a', Qt.Key_Enter: 'a', Qt.Key_Escape: 'b',
             Qt.Key_Up: 'up', Qt.Key_Down: 'down', Qt.Key_Space: 'start',
             Qt.Key_Left: 'left', Qt.Key_Right: 'right',
@@ -347,7 +343,7 @@ class WorldMapView(QWidget):
         if self.room is None or self.room.rules is not rules:
             try:
                 self.room = pubview.Room(self.world, built.of(self.ws), rules)
-            except (Exception, SystemExit) as e:    # an edit that is refused
+            except (Exception, SystemExit) as e:
                 self.fail(e)
                 return
             self.members = clan.new_game(self.room.data).members
@@ -412,10 +408,10 @@ class WorldMapView(QWidget):
         places[location] = slot, 1
         try:
             length = len(self.world.drop())
-        except Exception as e:          # no motion.tsv, or a broken one
+        except Exception as e:
             self.fail(e)
             return
-        y = self.world.slots[slot][1]      # bring the spot into view
+        y = self.world.slots[slot][1]
         if not 32 <= y - self.state['scroll'] <= 128:
             self.state['scroll'] = max(0, min(SCROLL_MAX, y - 80))
         state = dict(self.state)
@@ -474,10 +470,10 @@ class WorldMapView(QWidget):
             if shown:
                 self.show_state(shown)
             return
-        self.timer.stop()                   # arrived, or landed
+        self.timer.stop()
         self.frames = None
         walk = self.walk
-        if self.stay:                       # the cursor stays on the place
+        if self.stay:
             self.stay = False
             self.show_state(self.state)
             return

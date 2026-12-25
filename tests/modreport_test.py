@@ -14,14 +14,13 @@ rom = t.rom()
 t.check('the ROM against itself differs nowhere',
         modreport.runs(rom, rom) == [])
 
-# a mod with one change of each kind the report tells apart
 builder = RomBuilder(rom)
 stats.edit(builder, 'jobs', 2, move=7)
 mod = bytearray(builder.buf)
 mod += bytes(len(rom) - len(mod)) if len(mod) < len(rom) else b''
 CODE, LITERAL, REQ, TO = 0x0802DA02, 0x0806209C, 0x085231A4, 0x08A39940
-mod[CODE - B] ^= 1                                  # a routine
-struct.pack_into('<I', mod, LITERAL - B, TO)        # a table moved
+mod[CODE - B] ^= 1
+struct.pack_into('<I', mod, LITERAL - B, TO)
 mod[TO - B:TO - B + 160] = rom[REQ - B:REQ - B + 160]
 path = t.work('modreport', 'mod.gba')
 with open(path, 'wb') as f:

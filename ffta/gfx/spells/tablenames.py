@@ -8,8 +8,6 @@ fields.  "unknown" where the reading routine does not say.
 import importlib
 import pkgutil
 
-# readers whose records are reached through pointers, not by a constant:
-# (reader, struct letters or None) -> (fields, fixed values, counts)
 _REACHED = {
     ('spell.map_cell', 'H'): ('where a cell of a BG model is, from its head',
                               (0,), ()),
@@ -60,7 +58,6 @@ _REACHED = {
     ('skills.rocks', 'b'): ('sequence or order of a rock, by facing', (), ()),
 }
 
-# constant -> (fields, is it a count)
 _TABLES = {
     'PIECES': 'two particle objects (24 bytes each), as bytes',
     'SONG': 'a sound: frame, -, -, song, -',
@@ -169,7 +166,6 @@ def describe(address, form, reader, rom, read):
     if key:
         text, fixed, counts = key
         if (reader, form) == ('spell.scripts', '2B'):
-            # op 11: the first is how many colours follow
             n = rom[address - 0x08000000]
             if (address - 0x08000000 + 2, '<%dH' % n) in read:
                 counts = 0,

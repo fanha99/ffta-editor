@@ -58,8 +58,8 @@ def refusal(table, ident, column, value):
 
 def main():
     t.check('unedited sheets apply byte-identically', applied(folder()) == rom)
-    combo = stats.COMBO - B + 2 * stats.COMBO_STRIDE     # row 2
-    thrown = stats.THROWN - B + 2 * (stats.THROWN_ITEMS + 2)     # row 1, item 3
+    combo = stats.COMBO - B + 2 * stats.COMBO_STRIDE
+    thrown = stats.THROWN - B + 2 * (stats.THROWN_ITEMS + 2)
     for table, row, column, value, at in (
             ('combos', 2, 'power', 4, {combo + 1}),
             ('combos', 2, 'range', 9, {combo + 1, combo + 2}),
@@ -86,7 +86,6 @@ def main():
         t.check('%s %s %d is refused' % (table, column, value),
                 refusal(table, 1, column, value))
 
-    # an added item is named by its file id and stored as the game's
     d = folder()
     stats.dump(rom, d)
     for name in os.listdir(d):

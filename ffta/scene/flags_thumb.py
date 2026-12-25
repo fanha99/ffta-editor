@@ -18,7 +18,7 @@ from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
 
 B = 0x08000000
 CODE_END = 0x08149000
-LIMIT = 96                      # widest constant set before giving up
+LIMIT = 96
 
 _md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
 _REG = {'r0': 0, 'r1': 1, 'r2': 2, 'r3': 3, 'r4': 4, 'r5': 5, 'r6': 6,
@@ -51,7 +51,7 @@ class Sym(object):
     def __init__(self, tag, add=0, shift=0):
         self.tag = tag[:160]
         self.add = add
-        self.shift = shift          # pending left shift (zero-extension)
+        self.shift = shift
 
     def __eq__(self, o):
         return (isinstance(o, Sym) and o.tag == self.tag
@@ -159,25 +159,19 @@ class Rom(object):
                 if (self.u16(t) & 0xFF00) == 0xB500:
                     starts.add(t)
                     self.pointed.setdefault(t, []).append(B + off)
-        # the two opcode tables are packed {u16, u32}, so their handler
-        # pointers are not word aligned
         for base, n in ((0x083A7EE4, 114), (0x0836D5A4, 17)):
             for k in range(n):
                 v = self.u32(base + 6 * k + 2)
                 starts.add(v & ~1)
                 self.pointed.setdefault(v & ~1, []).append(base + 6 * k + 2)
-        # functions reached only through state tables we do not parse
         starts.update(a for a in range(B, CODE_END, 4)
                       if self.data[a - B + 1] == 0xB5)
-        # the compiler aligns functions to 4; other hits are literal pools
         return sorted(t for t in starts if not t & 3)
 
     def function_of(self, a):
         import bisect
         i = bisect.bisect_right(self.starts, a) - 1
         return self.starts[i] if i >= 0 else B
-
-    # -------------------------------------------------------------- analysis
 
     def analyse(self, start, hook, args=None):
         """Run the function at `start`; hook(kind, addr, ...) sees every call
@@ -460,7 +454,6 @@ def _shift(kind, a, b):
         return Const({((x - (1 << 32) if x >> 31 else x) >> n)
                       & 0xFFFFFFFF for x in a.v})
     if kind == 'lsl':
-        # `adds r0, #1; lsls r0, #24` narrows a symbol with a pending add
         return Sym(a.text() if a.shift else a.tag,
                    0 if a.shift else a.add, n)
     if a.shift:

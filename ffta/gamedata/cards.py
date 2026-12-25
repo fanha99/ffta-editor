@@ -20,26 +20,22 @@ from ffta import savefile
 from ffta.scene import clan
 
 STOCK_SLOTS = 20
-STOCK_LEAST, STOCK_SPREAD = 10, 11      # 10 + rand % 11 cards
-# (highest roll of rand % 100, first column, columns); a higher roll takes
-# the fixed column
+STOCK_LEAST, STOCK_SPREAD = 10, 11
 RANGES = ((64, 0, 20), (89, 20, 20), (94, 40, 5))
 FIXED_COLUMN = 45
-LAWS = 85                       # cards 1..85; + this: the antilaw card
-GROUP_CARD = 0xAB               # + law set: R1..R6 Antilaw, Allmighty
+LAWS = 85
+GROUP_CARD = 0xAB
 SET_DAYS = 20
 
-# story flags, the first one set wins (08035E04); flag 0x36 is 54
 STAGE_FLAGS = ((0x36, 6), (0x215, 5), (0x211, 4), (0x20C, 3), (0x209, 2),
                (0x206, 1))
-# 080D21A8 has its own: the last one set wins, and 0x21D for 0x36
 REWARD_FLAGS = ((0x206, 1), (0x209, 2), (0x20C, 3), (0x211, 4), (0x215, 5),
                 (0x21D, 6))
 
-NEVER_HOT = 3, 5                # categories the market does not roll
-NUMBERS = 310                   # the first draw of a listed mission
-ROLL_CARD = 0xFF                # reward_card: a random one
-POOLED = 0xFFF1                 # reward_item from here: a random pool
+NEVER_HOT = 3, 5
+NUMBERS = 310
+ROLL_CARD = 0xFF
+POOLED = 0xFFF1
 ANY_POOL = 0xFFFF, 7
 POOL_SIZE = 20
 
@@ -90,13 +86,13 @@ def card_stock(world, stage, rng):
                     card = column[first + below(rng, width)]
                 break
         else:
-            card = column[FIXED_COLUMN]         # taken even if empty
+            card = column[FIXED_COLUMN]
         if card <= LAWS:
             law, antilaw = laws.get(card, (0, 0))
             if law and antilaw:
                 if below(rng, 2) == 1:
                     card += LAWS
-            elif not law:                       # also a law with neither
+            elif not law:
                 card += LAWS
         stock.append(card)
     return stock + [0] * (STOCK_SLOTS - len(stock))

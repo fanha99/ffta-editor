@@ -30,7 +30,7 @@ def main(argv):
         print(__doc__)
         return 2
     app = QApplication.instance() or QApplication(sys.argv[:1])
-    if language not in ('en', 'vi'):        # the editor's choice
+    if language not in ('en', 'vi'):
         language = QSettings('FFTA Editor', 'FFTA Editor').value('language',
                                                                  'vi')
     window = Window(language)

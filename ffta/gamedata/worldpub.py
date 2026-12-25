@@ -28,23 +28,18 @@ from ffta.gfx.screens_gba import tile
 from ffta.scene import boxtext
 from ffta.strings import dialogue, textcodec
 
-# the rows of world/screen.tsv of this room's event and keeper
 EVENT, KEEPER = 'pub_event', 'pub_keeper'
-# message numbers of table 4, what the keeper says (speaker: rules 'keeper')
 GREETING, AGAIN = 62, 63
-HEARD = 64                              # before the list of rumours
+HEARD = 64
 NO_RUMORS, NO_MISSIONS, WHAT_MISSION, NONE_TAKEN = 65, 66, 67, 69
 FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 71, 72, 74, 75, 76
 THANKS, WINDOW_SHOPPING = 78, 85
-RUMOR_TEXTS, RUMOR_READ = 8, 0x500      # message table; flag + id once read
-SPECIAL_ICON = 1                        # a mission of this type has one icon
-# the menu's rows (0805D534)
+RUMOR_TEXTS, RUMOR_READ = 8, 0x500
+SPECIAL_ICON = 1
 RUMORS, MISSIONS, QUIT, LEAVE = range(4)
-# 0805FB9C: the window kinds of world/pub_windows.tsv
 MENU_WINDOW, RUMOR_WINDOW, MISSION_WINDOW, MEMBER_WINDOW = 1, 2, 3, 4
 QUIT_WINDOW = 7
-TEXT_WINDOW = 2, 1, 26, 19              # a mission's and a rumour's pages
-# missionflow.why_not's reasons and what the keeper says to each
+TEXT_WINDOW = 2, 1, 26, 19
 REFUSALS = {'not enough gil': FEE, 'the unit has another job': JOB,
             'the clan skill is too low': SKILL,
             'a mission item is missing': REQUIRED_ITEMS}
@@ -65,7 +60,6 @@ class Layers:
         self.pointer.update(window.pointer)
 
 
-# ---------------------------------------------------------------- what is there
 def _numbers(world, name):
     return world.screen[name]
 
@@ -124,7 +118,6 @@ def running(world, state):
             if status == 0 and i not in worldmission.DUMMIES]
 
 
-# ---------------------------------------------------------------- opening, keys
 def open(world, state, place):
     state['menu'] = {'kind': 'pub', 'screen': 'menu', 'place': place,
                      'row': 0, 'tick': 0, 'greeting': GREETING}
@@ -284,14 +277,13 @@ def _take(world, state, members):
 def _check(world, state, unit):
     """Ask to accept, or have the keeper say why not (0805DF94)."""
     ident = state['menu']['mission']
-    # a state without the clan's skills has every one at the first level
     state.setdefault('clan_levels', [[1, 0] for _ in range(9)])
     reason = missionflow.why_not(world, state, ident, unit)
     if reason is None:
         _go(state, 'confirm', asked=True, answer=0, page=3,
             unit=None if unit is None else unit.slot)
         return
-    if reason not in REFUSALS:          # the unit is away: pick another
+    if reason not in REFUSALS:
         return
     values = _values(world, state, ident, unit)
     values[0x15] = values[0x24] if values[0x24] != '-' else values[0x25]
@@ -310,7 +302,6 @@ def _accept(world, state, members):
          values, row=0, first=0, shown=state['menu']['shown'])
 
 
-# ---------------------------------------------------------------- a mission
 def _item(world, item):
     """The name of a reward: item or mission item `item`."""
     return world.texts('units')[_numbers(world, 'pub_item_names')[0] + item] \
@@ -356,7 +347,7 @@ def _values(world, state, ident, unit=None):
         0x1C: mission['name'],
         0x1D: _digits(days) if days else '-',
         0x1E: _digits(mission['done_amount']),
-        0x22: '-', 0x23: '-',           # mission items brought: not ported
+        0x22: '-', 0x23: '-',
         0x24: _item(world, mission['need_item1']
                     and mission['need_item1'] + missionflow.FIRST_MISSION_ITEM
                     - 1),
@@ -392,7 +383,6 @@ def description(world, ident):
     return _text(world, ('fixed', bank, index))
 
 
-# ---------------------------------------------------------------- drawing
 def _frame(world, left, top, width, height):
     colour, = world.screen['text_palette']
     return Window(world, left, top, width, height, colour)
@@ -429,7 +419,6 @@ def menu_window(world, layers, left, top, width, words, picked_row, tick):
 def _menu_window(world, layers, state):
     menu = state['menu']
     size = _window(world, MENU_WINDOW)
-    # the left edge is off the screen: the window starts a column before it
     menu_window(world, layers, size['x'] - 1, size['y'], size['width'] + 3,
                 _numbers(world, 'pub_menu'), menu['row'],
                 menu.get('tick', 0))
@@ -461,7 +450,6 @@ def _list_window(world, layers, state):
     if screen in ('rumors', 'missions', 'running'):
         lines = {int(r['lines']): int(r['y'])
                  for r in world.table('pub_heights')}
-        # 0805FB9C: a longer list keeps the window's own row
         if screen == 'rumors' and len(ids) <= 8:
             top = lines[len(ids) - 1]
         elif screen != 'rumors' and len(ids) <= 6:

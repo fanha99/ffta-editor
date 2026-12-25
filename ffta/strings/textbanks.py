@@ -17,19 +17,16 @@ from ffta.core.ffta_lzss import decompress                          # noqa: E402
 from ffta.strings.messages import entry_slots                          # noqa: E402
 
 B = 0x08000000
-TABLE = 0x0836D678          # u32 per id, 0 = none
+TABLE = 0x0836D678
 TABLE_COUNT = 27
-# banks the code names directly: the literals that hold each one's address
 FIXED = (
     (0x080237F4, 0x08027484, 0x080274DC),
     (0x0803F6B8,),
     (0x08013D98, 0x08013DE0, 0x08013E34, 0x08013E98),
     (0x0812AD98, 0x0812B4DC),
-    # mission descriptions: ids 1..200, then 201 on (func_08013C20, code 0x80)
     (0x08013CD8,),
     (0x08013CC0,),
 )
-# literals naming a bank that the table also holds, by table id
 ALSO = {
     1: (0x0805493C, 0x08065C18, 0x0806DF5C),
     9: (0x0804ED3C, 0x0804FD14, 0x08050134),
@@ -72,7 +69,6 @@ def _read(rom, at):
     if flags & 1:
         payload = rom[e + 2:rom.index(b'\xff', e + 2) + 1]
     else:
-        # not up to the first NUL: an @S choice holds two of its own
         payload = rom[e + 2:e + 2 + tc.scan(rom[e + 2:e + 2 + 0x4000])[1]]
     return flags, bytes(payload), len(payload)
 

@@ -13,11 +13,11 @@ from ffta.workspace import Workspace
 
 
 class State(NamedTuple):
-    base: object            # kinds.Reader of the base ROM
-    image: object           # kinds.Reader of what is shown
-    changed: set            # {(kind, key)} of the image that differ
-    errors: list            # why the last build or reading was refused
-    seconds: float          # to build and to compare
+    base: object
+    image: object
+    changed: set
+    errors: list
+    seconds: float
 
 
 def signature(loaded):
@@ -90,11 +90,10 @@ class Source:
         self.rom_path = rom_path
         self.state = None
         self._ref = _pinned()
-        self._base = None           # (Reader, all_inputs of it or None)
+        self._base = None
 
     def _build(self):
         """(base ROM, image) of the workspace."""
-        # nothing is written: no list of files, no older workspace converted
         ws = Workspace(self.path, self.rom_path, keep_list=False)
         return ws.rom, ws.build()[0].result()
 

@@ -38,13 +38,11 @@ SPEC = {'battles': [
      'encounter': {'template': 298, 'deploy': [[11, 6]], 'units': [GOBLIN]}},
     {'name': 'Second', 'location': 3},
 ]}
-FIRST = 407                             # the mission the boot test plays
-FEE = 300                               # 200 as written; Cyril charges half more
+FIRST = 407
+FEE = 300
 ATTACK = 999
 
 
-# as FFTA Editor writes one: a copy of mission 41 stating its whole field, the
-# unit a copy of one of encounter 298 with another job
 WINDOW = {'name': 'From the window', 'description': 'A lone Goblin.',
           'template': 41, 'location': 2, 'mission': {'gil': 2000, 'fee': 200},
           'encounter': {'template': 298, 'map': 42, 'deploy': [[11, 6]],
@@ -53,9 +51,8 @@ WINDOW = {'name': 'From the window', 'description': 'A lone Goblin.',
                              'x': 10, 'y': 6, 'facing': 3}]}}
 
 
-# the scene FFTA Editor writes: two characters placed, one walking, two lines
-SCENE_KEYS = [(14600, wm.A), (15100, wm.A)]     # one for each line
-SCENE_LENGTH = 1100         # what it delays the battle by
+SCENE_KEYS = [(14600, wm.A), (15100, wm.A)]
+SCENE_LENGTH = 1100
 
 
 def with_scene(rom):
@@ -83,8 +80,6 @@ def with_scene(rom):
 
 
 def scene_keys():
-    # the press at 18000, spent before the first turn's menu without a scene,
-    # would open the move grid here
     return ([k for k in keys() if k[0] <= 13800] + SCENE_KEYS
             + [(f + SCENE_LENGTH, k) for f, k in keys()
                if 13800 < f <= 22600 and f != 18000])
@@ -224,19 +219,19 @@ def keys():
     """Frame and button for the whole play-through."""
     a, down, start, left = wm.A, wm.DOWN, wm.START, wm.LEFT
     out = list(wm.LOAD)
-    out += [(7300, a), (7700, a), (8300, down), (8360, a)]      # pub, missions
-    out += [(f, a) for f in range(8800, 12401, 400)]            # accept
-    out += [(12800, down), (12860, down), (12920, a)]           # leave
+    out += [(7300, a), (7700, a), (8300, down), (8360, a)]
+    out += [(f, a) for f in range(8800, 12401, 400)]
+    out += [(12800, down), (12860, down), (12920, a)]
     out += [(13300, a), (13600, down), (13660, down), (13720, down), (13800, a)]
-    out += [(f, a) for f in (14300, 14700, 15100, 15500, 16300)]  # deploy
-    out += [(16900, start), (17350, a), (18000, a)]             # begin
-    out += [(18700, down), (18800, a), (19100, a),              # action, fight
+    out += [(f, a) for f in (14300, 14700, 15100, 15500, 16300)]
+    out += [(16900, start), (17350, a), (18000, a)]
+    out += [(18700, down), (18800, a), (19100, a),
             (19600, left), (19750, a), (20100, a), (20600, a)]
-    out += [(f, a) for f in range(21400, 23401, 400)]           # rewards
+    out += [(f, a) for f in range(21400, 23401, 400)]
     return out
 
 
-FIGHT = 18700                   # the first press of the one attack in keys()
+FIGHT = 18700
 
 
 def won(game, name, path, sav, presses, at, fight, done):
@@ -251,7 +246,6 @@ def won(game, name, path, sav, presses, at, fight, done):
     return data
 
 
-# two goblins; the first, which the play-through attacks, has an id of its own
 NAMED = 40
 TWO = [dict(GOBLIN, id=NAMED), dict(GOBLIN, x=3, y=3)]
 
@@ -269,7 +263,6 @@ def ending_static(rom):
     new = endings.read_triggers(out, moved)
     group = endings.GROUPS[0]
     lost = endings.guard(bytes([endings.STANDING, 8]), endings.LOST)
-    # the event number follows the test: compare up to it
     won = endings.guard(bytes([endings.STANDING, NAMED]), 0)[:-3]
     t.check('after an action: the loss is tested first, then the win',
             new[5][group].startswith(lost + won))
@@ -314,7 +307,6 @@ def unit_static(rom):
 
 
 def boot(rom):
-    # one battle only, so the pub offers one mission and the buttons find it
     new = newbattle.build(rom, {'battles': SPEC['battles'][:1]})[0].result()
     game = wm.Game(t.RECOMP, t.work('newbattle', 'x')[:-2])
     with open(t.new_game_save(), 'rb') as f:
@@ -327,7 +319,7 @@ def boot(rom):
         dict(SPEC['battles'][0], survive={'turns': 3})]})[0].result()
     tough = sav
     for i in range(6):
-        for off in (0x18, 0x1A, 0x22, 0x26):    # HP, its maximum, defences
+        for off in (0x18, 0x1A, 0x22, 0x26):
             tough = wm.poke(tough, savefile.UNIT + i * savefile.UNIT_STRIDE
                             + off, (999).to_bytes(2, 'little'))
 
@@ -341,14 +333,13 @@ def boot(rom):
         path = game.path(name + '.gba')
         with open(path, 'wb') as f:
             f.write(image)
-        if fight:               # this one should win
+        if fight:
             return name, won(game, name, path, save, presses, at, fight[0],
                              done)
         return name, game.peek(name, path, save, presses, at)
 
     marche = newbattle.build(rom, {'battles': [
         dict(SPEC['battles'][0], survive={'turns': 2, 'unit': 2})]})[0].result()
-    # Marche is already placed: close the notice, START, then Wait every turn
     alone = [k for k in keys() if k[0] <= 13800]
     alone += [(19550, wm.A), (20000, wm.START), (20400, wm.A)]
     for turn in range(5):

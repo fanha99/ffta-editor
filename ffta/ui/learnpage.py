@@ -18,8 +18,7 @@ from ffta.ui.lawspage import CHANGED, LawsPage
 from ffta.ui.pages import _heading, _note, split
 
 TYPES = range(6)
-ACTION = (1, 4)             # `ref` is an ability id
-# (first message id, bank) of the ability and the combo descriptions
+ACTION = (1, 4)
 DESCRIPTIONS = ((105, 17), (478, 19))
 NAMES, GRANTS = 'names/ui.tsv', 'stats/grants.tsv'
 
@@ -42,7 +41,7 @@ def _stamp(path):
 
 class LearnPage(data.Table):
     name = 'learn'
-    tr_ = staticmethod(words('en'))     # the window sets its own
+    tr_ = staticmethod(words('en'))
     combo = LawsPage.combo
 
     def __init__(self, workspace):
@@ -87,14 +86,12 @@ class LearnPage(data.Table):
     def set(self, i, column, text):
         super().set(i, column, text)
         if column == 'name_id' and i in self.rows:
-            # the sheet's `name` is read by the unit form
             original = self.original[i]
             n = self.number(i, column)
             self.rows[i]['name'] = original['name'] \
                 if n == int(original[column]) else self.names.get(n, '')
             self.save()
 
-    # ---- the list -----------------------------------------------------------
     def shown_name(self, i):
         if not int(i.split()[1]):
             return self.tr_('learn_reserved')
@@ -128,7 +125,6 @@ class LearnPage(data.Table):
             out.append(i)
         return out
 
-    # ---- who has an entry ---------------------------------------------------
     def jobs_of(self, i):
         """The jobs whose range of the race's list holds entry `i`."""
         race, entry = map(int, i.split())
@@ -153,7 +149,6 @@ class LearnPage(data.Table):
                 found.append(k)
         return found
 
-    # ---- what `ref` can be --------------------------------------------------
     def ability(self, i, column):
         """A cell of ability `i`; an added one has its source's blank cells."""
         table = self.window.tables['abilities']
@@ -187,9 +182,8 @@ class LearnPage(data.Table):
                 if row else {}
         race = int(i.split()[0])
         out = {'name_id': self.ability(ref, 'name_id')}
-        if race:            # the item commands are listed at no AP
+        if race:
             out['ap'] = self.ability(ref, 'ap')
-        # the description an entry of the game has for it, or for its source
         for wanted in (ref, self.window.tables['abilities'].source_of(ref)):
             donors = [r for r in self.original.values()
                       if int(r['type']) in ACTION and int(r['ref']) == wanted]
@@ -199,7 +193,6 @@ class LearnPage(data.Table):
                 break
         return out
 
-    # ---- the descriptions ---------------------------------------------------
     def descriptions(self):
         """{message id: the text, as the workspace's dialogue.txt has it}."""
         lines, found = self.window.tables['dialogue'], {}
@@ -212,7 +205,6 @@ class LearnPage(data.Table):
                     re.sub(r'@.(\([0-9A-Fa-f]+\))?', '', body))
         return found
 
-    # ---- the form -----------------------------------------------------------
     def mark(self, window, i, column, box):
         if self.changed(i, column):
             box.setStyleSheet(CHANGED)

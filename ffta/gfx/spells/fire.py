@@ -3,9 +3,9 @@ per-target child 0x080E7D20.
 """
 from ffta.gfx.spell import Strike, _at
 
-FIRST = 24                  # the animation id of variant 0
+FIRST = 24
 WINDOWS = 0x08397C94
-CHILD_PALETTE = 0x088E9C0C  # copied into BG row 6
+CHILD_PALETTE = 0x088E9C0C
 
 
 class Fire(Strike):

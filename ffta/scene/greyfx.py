@@ -20,13 +20,13 @@ from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.gfx.spells.casting import Casting
 from ffta.scene import numbers
 
-CUES = 0x083A8194           # 4 bytes a `clip`: kind, actor
-GAPS = 0x08149FAC           # u8 x 8, frames after each unit starts
+CUES = 0x083A8194
+GAPS = 0x08149FAC
 SOUND = 0x083A6D64
 CLIPS = (24, 25, 26, 27, 28)
-CASTING = 0x402             # casting effect 2 in colours 4, in the code
-ANIMATION = 15              # the game's action 0x3C, 4 each
-KNEEL = 3                   # the units' pose under grey, action 0xC
+CASTING = 0x402
+ANIMATION = 15
+KNEEL = 3
 
 
 class Grey(Spell):
@@ -57,7 +57,7 @@ class Timeline:
             at += gaps[i & 7]
         self.back = self.window + n.grey_grow + n.grey_delay
         ended = max([self.back + n.grey_back - 1] + self.starts[-1:])
-        self.over = ended + 1           # the window is switched off
+        self.over = ended + 1
         self.length = max([ended] + [s + n.grey_fade for s in self.starts[-1:]]) + 2
         self.out, self.in_ = (
             _ramp(0, n.grey_radius, n.grey_grow),

@@ -13,17 +13,15 @@ import struct
 
 B = 0x08000000
 
-PALETTES = 0x08391960           # {BG, OBJ} pointers per COLOR MODE
-MODES = 3                       # mode 3 points at mode 0's
-# the piece lists that no sprite bank holds
-BANNER_LISTS = 0x08391A48       # u32 per width 5..9 tiles
-MONTH_LITERAL = 0x0804C348      # holds the month picture's list
-DAY_LITERAL = 0x0804C354        # holds the day picture's list
-DIGIT_GLYPH = 0x118             # font glyph of the day's "0" (08035CAC)
+PALETTES = 0x08391960
+MODES = 3
+BANNER_LISTS = 0x08391A48
+MONTH_LITERAL = 0x0804C348
+DAY_LITERAL = 0x0804C354
+DIGIT_GLYPH = 0x118
 GLYPHS, WIDTHS = 0x08433330, 0x084966B0
-GLYPH = 128                     # bytes of a 16x16 glyph
+GLYPH = 128
 
-# (width, height) in pixels by OAM shape and size
 SIZES = (((8, 8), (16, 16), (32, 32), (64, 64)),
          ((16, 8), (32, 8), (32, 16), (64, 32)),
          ((8, 16), (8, 32), (16, 32), (32, 64)))
@@ -129,7 +127,6 @@ def write_list(builder, slot, others, pieces):
         return
     at, base = slot
     if at == base:
-        # the first offset is also how many pictures the bank holds
         raise ValueError('picture 0 of a bank cannot grow')
     builder.set_u32(at, builder.alloc(data) - base)
 

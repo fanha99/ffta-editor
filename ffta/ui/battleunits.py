@@ -33,14 +33,13 @@ def _number(unit, field):
 class BattleUnits:
     name = 'battle_units'
     columns = ['state']
-    restorable = False              # undo, or the Battles page's own list
+    restorable = False
 
     def __init__(self, battles):
         self.battles = battles
         self.tr_ = battles.tr_
         self.window = None
 
-    # ---- what data.Table answers --------------------------------------------
     def reload_if_changed(self):
         return self.battles.reload_if_changed()
 
@@ -78,7 +77,7 @@ class BattleUnits:
     def modified(self, i):
         e, n = split(i)
         if n >= self.battles.shipped_units.get(e, 0):
-            return True             # added on the Battles page
+            return True
         was = self.battles.units.original.get((e, n), {})
         now = self._row(e, n) or {}
         return any(not _same(now.get(c), was.get(c)) for c in FIELDS)
@@ -86,7 +85,6 @@ class BattleUnits:
     def added(self, i):
         return False
 
-    # ---- the list -----------------------------------------------------------
     def who(self, e, n):
         """'Job — Name' of unit n of encounter e."""
         u = self._row(e, n)
@@ -115,7 +113,6 @@ class BattleUnits:
             _number(u, 'facing'))
         return QIcon(QPixmap.fromImage(picture)) if picture else QIcon()
 
-    # ---- the form -----------------------------------------------------------
     def form(self, window, i):
         tr = window.tr_
         e, n = split(i)

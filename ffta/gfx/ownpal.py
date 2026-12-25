@@ -29,14 +29,13 @@ from ffta.pic.bgr import rgb, same, word as bgr555
 
 B = 0x08000000
 UNIT_TABLES = (0x0841A560, 0x0841BB40, 0x0841B060)
-UNIT_SLOTS = range(9, 87)       # entries no shipped record names, in all three
-BANKS = (4, 3)                  # the banks shipped records load own palettes in
-PORTRAIT_ARCHIVES = (              # (archive, the literal that points at it)
+UNIT_SLOTS = range(9, 87)
+BANKS = (4, 3)
+PORTRAIT_ARCHIVES = (
     (0x083D5A1C, 0x080CB924), (0x083D965C, 0x080CB910),
     (0x083DD360, 0x080CB900))
-CODEBOOK = 4 + 1023 + 34        # header and the longest dictionary reachable
+CODEBOOK = 4 + 1023 + 34
 JOBS, JOB_REC, JOB_COUNT = 0x08521A14, 0x34, 116
-# sets drawing from the same tiles as another: recolouring one changes both
 SHARED_TILES = {45: 84, 84: 45, 86: 106, 106: 86, 122: 123, 123: 122,
                 126: 187, 187: 126}
 
@@ -98,7 +97,7 @@ def quantize(pictures, limit):
         values = [v >> s & 31 for v in box]
         return max(values) - min(values)
 
-    while len(boxes) < limit:           # median cut
+    while len(boxes) < limit:
         wide = [(spread(box, s) * sum(count[v] for v in box), i, s)
                 for i, box in enumerate(boxes) if len(box) > 1
                 for s in (0, 5, 10)]
@@ -150,7 +149,6 @@ def prepare(builder, number, folder, names, temp, source=None):
     out_pal = [(0, 0, 0)] + [rgb(v) for v in colours]
     out_pal += [(0, 0, 0)] * (16 - len(out_pal))
     for n, rows in zip(names, numbered):
-        # the writers take numbers, so the palette in the file does not matter
         write_indexed(os.path.join(temp, n), rows, out_pal, transparent=[0])
     builder.own_sets[number] = colours
     return temp
@@ -214,7 +212,6 @@ def _write_units(builder):
         data = struct.pack('<16H', 0, *(colours + [0] * (15 - len(colours))))
         for table in UNIT_TABLES:
             builder.write(table + 32 * slot, data)
-        # a unit that already has an own palette keeps its bank
         old = [builder.u16(a + 8) & 15 for a in users
                if builder.u16(a + 8) >> 4 & 255]
         bank = old[0] if old else BANKS[given % len(BANKS)]

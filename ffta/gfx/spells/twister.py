@@ -9,21 +9,21 @@ from ffta.gfx.spell import Frame, Spell, _at
 from ffta.gfx.spells.numbers import Num
 
 FIRST, SECOND = 273, 278
-SEQUENCES = 0x083A17B8              # pointer of each
-ENTRIES = 0x083A17C0                # u8 of each
+SEQUENCES = 0x083A17B8
+ENTRIES = 0x083A17C0
 MAP = 0x5800
-ANCHOR = 0x088F63C0                 # u8 wide, high, anchor x, anchor y
+ANCHOR = 0x088F63C0
 BLENDS = 0x0894DCA4, 0x0894DCB8
-TURNS = 0x08949554, 0x08949564      # they start again until the BG goes
+TURNS = 0x08949554, 0x08949564
 FLASHES = 0x0894AC40, 0x0894ACE0
-WAVE = 0x083A180C                   # u8 phase a frame, a line, amplitude, phase
-SINES = 0x08149568                  # s16 per 1/256 turn
+WAVE = 0x083A180C
+SINES = 0x08149568
 SOUND = 0x083A1838
-PARTICLES = 0x083A17C4              # three
+PARTICLES = 0x083A17C4
 
 
 class Twister(Spell):
-    FLASH = Num(0x08109878)         # frames before the screen's script
+    FLASH = Num(0x08109878)
 
     def __init__(self, rom, animation=None, x=120, y=96, palette=None):
         animation = FIRST if animation is None else animation
@@ -53,7 +53,7 @@ class Twister(Spell):
 
     def frames(self):
         control, alpha = self.blend_values(BLENDS[self.v])
-        end = len(alpha)            # then BG2 goes off
+        end = len(alpha)
         scripts = {}
         for address, delay, until in ((TURNS[0], None, end),
                                       (TURNS[1], None, end),
@@ -75,7 +75,7 @@ class Twister(Spell):
             f.blend = control, alpha[min(max(t - 1, 0), end - 1)]
             if 1 <= t <= end:
                 f.bg_map = picture
-                if t > 1:       # the sway's task starts a frame later
+                if t > 1:
                     f.wave = self._wave(t - 2)
                 f.scroll = (ax - self.x) & 511, (ay - self.y) & 511
             f.objects = particles.get(t, [])

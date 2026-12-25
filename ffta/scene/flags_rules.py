@@ -16,9 +16,9 @@ def _each(space, lo, hi):
     return [(space, n) for n in range(lo, hi + 1)]
 
 
-JOB_FLAGS = _each('flag', 0x05, 0x2E)           # job id 2..43, plus 3
-AREA_WAIT = _each('flag', 0x581, 0x59E)         # 0x580 + location 1..30
-TURF_VARS = _each('var', 21, 50)                # 20 + location 1..30
+JOB_FLAGS = _each('flag', 0x05, 0x2E)
+AREA_WAIT = _each('flag', 0x581, 0x59E)
+TURF_VARS = _each('var', 21, 50)
 
 _OPERAND = ([], 'operand of a script instruction')
 _MISSION = ([], 'from the mission record (see the mission rows)')
@@ -27,25 +27,21 @@ _DONE = ([], 'mission-done flag, 0x2FF + mission id')
 RULES = {
     0x0800A1BC: _OPERAND, 0x0800A1D0: _OPERAND, 0x0800A1E4: _OPERAND,
     0x08122E90: _OPERAND, 0x08122EA8: _OPERAND, 0x08123ACC: _OPERAND,
-    # missions
     0x080D0F74: _MISSION, 0x080D1E70: _MISSION,
-    0x080CFD00: _MISSION,       # the conditions, inside 080CFCD0
-    0x080480C8: _MISSION,       # the report screen repeats the effects
+    0x080CFD00: _MISSION,
+    0x080480C8: _MISSION,
     0x08015858: _DONE, 0x08061804: _DONE, 0x080D2AD0: _DONE,
-    0x080CE8A8: _DONE, 0x0804F5BC: _DONE, 0x0813B9F8: _DONE,  # id list 08529EE4
-    # job unlock flags
+    0x080CE8A8: _DONE, 0x0804F5BC: _DONE, 0x0813B9F8: _DONE,
     0x080C8A24: (JOB_FLAGS, 'job unlocked, job id + 3'),
     0x08061F54: (JOB_FLAGS, 'job unlocked, job id + 3'),
     0x080C9644: (JOB_FLAGS, 'job unlocked, job id + 3'),
     0x080CD364: (JOB_FLAGS, 'job unlocked, job id + 3'),
-    # turf: the area is mission +0x02 bits 6..11, or the loop index
     0x080CFA48: (TURF_VARS, 'turf countdown of an area, var 20 + location'),
     0x080D2FD8: (TURF_VARS + AREA_WAIT, 'area waits to be freed'),
     0x080CFAD4: (_each('var', 27, 50) + _each('flag', 0x587, 0x59E),
                  'daily turf step, locations 7..30'),
     0x080D1218: (TURF_VARS, 'var 20 + location'),
     0x080CC8D0: (_each('var', 14, 18), 'town stock seen, per town'),
-    # tables below
     0x0805FFF0: ([], 'rumour read marker, 0x500 | rumour id'),
     0x0806130C: ([], 'rumour read marker, 0x500 | rumour id'),
     0x080D1B80: ([], 'rumour conditions, table 085573F4'),

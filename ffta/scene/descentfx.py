@@ -17,8 +17,8 @@ from ffta.scene import effectparts as parts
 
 NAME = 'descent'
 CLIPS = (10, 11)
-_PICTURE = 0x5800                   # VRAM offset of the picture's map
-_MIRRORED = (10,)                   # the routine flips the unit of effect 372
+_PICTURE = 0x5800
+_MIRRORED = (10,)
 
 PARTS = (
     effectfiles.Table('cue', 0x083A8194 + 4 * 9,
@@ -141,7 +141,6 @@ class Show:
                        for tick, song in found['sounds']]
         self.blend = parts.weighted(found['blend'])[1]
         self.leave = parts.weighted(found['leave'])[1]
-        # the window is shut and the blend has run: the map's unit shows
         self.exit = max(len(self.blend),
                         n.descent_wait + n.descent_fall + n.descent_grow)
         self.length = n.descent_lead + self.exit + len(self.leave) + 1
@@ -182,7 +181,6 @@ class Show:
         frames = [None] * self.n.descent_lead
         changed = 0
         for t in range(self.exit + len(self.leave)):
-            # the script began with the task, a frame before the blend
             for j in range(changed, t + 2):
                 for first, values, _ in window.changes.get(j, ()):
                     colours[first:first + len(values)] = values
@@ -191,7 +189,6 @@ class Show:
             up = t < self.exit
             hole = portalfx.circle(sx, sy, self.radius(t)) \
                 if up and self.radius(t) else {}
-            # it moves from the frame after the lines are set up
             angle = phase + frame_step * (t - 1)
             wave = [_offset(self.sines[(angle + line_step * line) & 255],
                             amplitude) for line in range(160)]

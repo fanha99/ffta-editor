@@ -44,7 +44,7 @@ from ffta.scene import stage as scene
 from ffta.ui import mapview, qpic, stageclip, stagebox, stagefx
 
 WIDTH, HEIGHT = 240, 160
-SIZE = mapview.SIZE             # the map picture, which wraps
+SIZE = mapview.SIZE
 
 
 def _layers(data):
@@ -65,11 +65,10 @@ class View:
         """`source` is a ROM image or a romdata.RomData."""
         self.data = romdata.of(source)
         self.maps, self.poses, self.shadows = {}, {}, {}
-        self.recoloured = {}            # map: its layers in a hole's colours
-        self.cast = None, None, None    # `clip 47`: its frames, made once
-        self.painted = {}               # map: its layers as `clip 5` has them
+        self.recoloured = {}
+        self.cast = None, None, None
+        self.painted = {}
 
-    # ---- what to draw -------------------------------------------------------
     def _data(self, number, cleared, filled=()):
         """A map's data with the rectangles `cleared` of its props layer
         (left, top, right, bottom in cells) empty, and `filled` of its ground
@@ -161,7 +160,7 @@ class View:
             pose = scene.Pose(0, actor.since, 0, 'loop')
         n = 1 if move is not None and move.walk else pose.n if pose else 0
         layers = self.frame_layers(number, palette, n, actor.facing)
-        if not layers[0]:               # the set has no such animation
+        if not layers[0]:
             move = pose = None
             layers = self.frame_layers(number, palette, 0, actor.facing)
         if not layers[0]:
@@ -169,7 +168,7 @@ class View:
         if move is None and pose and pose.weapon:
             number, bank, n = pose.weapon
             layers = self.frame_layers(number, (False, bank), n,
-                                       actor.facing) + layers  # under it
+                                       actor.facing) + layers
         return [piece for frames in layers
                 for piece in self.shown(stage, move, pose, frames)]
 
@@ -184,11 +183,11 @@ class View:
             if move.hold:
                 frames = [(move.hold, pieces) for _, pieces in frames]
             loop = True
-        elif pose is None:              # standing: its second picture
+        elif pose is None:
             return frames[1 % len(frames)][1]
         elif pose.kind == 'still':
             return frames[pose.start % len(frames)][1]
-        else:                           # it begins the frame after
+        else:
             ticks = max(0, stage.frame - pose.begin - 1)
             if pose.held:
                 at, held = pose.held
@@ -228,7 +227,7 @@ class View:
             action = scene.action_of(n, facing)
             actions = self.data.actions(number)
             if action >= len(actions) or not actions[action]:
-                action &= ~1            # no back view
+                action &= ~1
             self.poses[key] = [self._frames(number, palette, action, facing)]
             if self.poses[key][0]:
                 self.poses[key] += [
@@ -259,7 +258,7 @@ class View:
         for command, duration, dx, dy, flip_x, flip_y, picture \
                 in records:
             if command == sprites.EVENT:
-                if frames:              # the picture before stays
+                if frames:
                     frames[-1] = (frames[-1][0] + duration, frames[-1][1])
                 continue
             if command == sprites.BLANK or picture is None:
@@ -267,8 +266,6 @@ class View:
                 continue
             out = []
             for x, y, w, h, rows in self.data.pieces(number, picture):
-                # a frame's flips turn each object about the unit's place,
-                # its offset is added after; facing 2 and 3 mirror the whole
                 if flip_x:
                     x = -x - w
                 if flip_y:
@@ -295,7 +292,6 @@ class View:
                 numbers, self._colours(palette))
         return self.shadows[palette, rows]
 
-    # ---- drawing ------------------------------------------------------------
     @staticmethod
     def hidden(clip, unit, left, top, width, height):
         """Whether the props cover the object at this place on the map."""
@@ -320,7 +316,7 @@ class View:
             x, y = actor.tile
             px, py = stage.spot(actor)
             units.append((py, px, (x, y, stage.level(actor)), actor, look))
-        if stage.slid == stage.map_since:   # `clip 35..39`: nothing hides
+        if stage.slid == stage.map_since:
             clip = bytes(len(clip)) if isinstance(clip, bytes) \
                 else [0] * len(clip)
         out = []
@@ -334,7 +330,7 @@ class View:
             if pose and pose.prop and actor.motion is None:
                 pieces = pieces + self.prop(stage, pose, actor.facing)
             shadow = stage.shadow(actor)
-            if shadow:                      # an object of its own, under
+            if shadow:
                 rows = stage.n.shadow_large if stage.large_shadow(actor) \
                     else stage.n.shadow_rows
                 image = stagefx.tinted(stage, actor,
@@ -374,7 +370,7 @@ class View:
         if not level:
             return image
 
-        def change(data):                       # blue, green, red, alpha
+        def change(data):
             for i in range(0, len(data), 4):
                 r, g, b = greyfx.greyed((data[i + 2] >> 3, data[i + 1] >> 3,
                                          data[i] >> 3), level,
@@ -432,7 +428,6 @@ class View:
         for left, top, dots in made.sparks(appear, k, x, y):
             for i, j, rgb in dots:
                 painter.fillRect(left + i, top + j, 1, 1, QColor(*rgb))
-        # (top * eva + under * 16) >> 4, so what is added is cut to 5 bits
         table = bytes((v >> 3) * eva >> 4 << 3 for v in range(256))
         painter.setCompositionMode(QPainter.CompositionMode_Plus)
         for image, dx, dy in self.pose(stage, actor, *look):
@@ -774,13 +769,13 @@ class View:
             ground, props = self._painted(stage)
         painter = QPainter(screen)
         shade = stageclip.shade(stage)
-        black = stage.curtain()         # `clip 35..44`
+        black = stage.curtain()
         if black:
             table = bytes((v >> 3) - ((v >> 3) * black >> 4) << 3
                           for v in range(256))
             shade = shade.translate(table) if shade else table
         if stage.flat_sky is not None and stage.frame >= stage.flat_sky:
-            sky = sky[:1] * HEIGHT          # the backdrop alone
+            sky = sky[:1] * HEIGHT
 
         def backdrop(painter):
             for y, colour in enumerate(() if stage.blank else sky[:HEIGHT]):
@@ -794,18 +789,18 @@ class View:
         cx = (stage.camera[0] + dx) % SIZE
         cy = (stage.camera[1] + dy) % SIZE
 
-        gleam = self.gleaming(stage)    # `clip 22` whitens the map
+        gleam = self.gleaming(stage)
         lit = shade
         if gleam:
             add = gleam[0].added(gleam[2])
-            if any(add):        # one amount on the three channels, added to
-                lit = bytes(min(31, (v >> 3) + add[0]) << 3     # the colours
-                            for v in range(256))    # as `clip 45` left them
+            if any(add):
+                lit = bytes(min(31, (v >> 3) + add[0]) << 3
+                            for v in range(256))
                 if shade:
                     lit = shade.translate(lit)
 
         def layer(painter, motion):
-            motion.at(stage.frame - stage.map_since)    # water and lava move
+            motion.at(stage.frame - stage.map_since)
             image = stageclip.shaded(motion.image, lit)
             if swipe:
                 return swiped(painter, image, swipe, cy)
@@ -821,7 +816,7 @@ class View:
             swipe = swipefx.lines(n in swipefx.IN, x, stage.frame - begin,
                                   stage.n)
 
-        fade = 16                   # `clip 9` takes the units away
+        fade = 16
         if stage.show and hasattr(stage.show[1], 'fade'):
             fade = stage.show[1].fade(stage.frame - stage.show[0])
 
@@ -847,13 +842,13 @@ class View:
                 layer(painter, props)
             units(painter, False, pieces)
 
-        opened = self.opened(stage)     # `clip 6` and `7`
+        opened = self.opened(stage)
         usual = ground, props
         if stage.recoloured:
             ground, props = self._recoloured(
                 stage.map, portalfx.of(self.data).colours, stage.cleared,
                 stage.filled, own=True)
-        circle = self.circle(stage)     # `clip 24..28`
+        circle = self.circle(stage)
         if opened:
             rows, dots = opened
             view(painter, ground, props)
@@ -877,7 +872,6 @@ class View:
                 stage.map, made.colours, stage.cleared, stage.filled)
             if not inside:
                 base, other = other, base
-            # while the circle grows, the map is over the units it greys
             view(painter, *base, self.pieces(stage, clip, stage.seal[2])
                  if inside else pieces)
             rows = portalfx.circle(stage.n.grey_x, stage.n.grey_y,
@@ -895,7 +889,7 @@ class View:
         else:
             view(painter, ground, props)
         hole = self.hole(stage)
-        if hole:                        # `clip 12` and `13`
+        if hole:
             made, k = hole
             lines = made.wave(k, self.data.sines())
             waved = [waving(m, stage.frame - stage.map_since, shade,
@@ -922,7 +916,6 @@ class View:
         screen = self.casting(screen, stage, cx, cy, shade)
         screen = self.beam(screen, stage, cx, cy, shade)
         screen = self.show(screen, stage, cx, cy, shade)
-        # the game turns the fade off for a message
         screen = stagefx.banner(stagefx.weather(screen, stage), stage)
         eva = stagefx.card_shown(stage)
         if eva is None:
@@ -946,7 +939,7 @@ def finished(screen):
 
 def pixels(screen):
     """Rows of (r, g, b) of a screen."""
-    bits = bytes(screen.constBits())            # blue, green, red, alpha
+    bits = bytes(screen.constBits())
     return [[(bits[i + 2], bits[i + 1], bits[i])
              for i in range(y * WIDTH * 4, (y + 1) * WIDTH * 4, 4)]
             for y in range(HEIGHT)]
@@ -996,7 +989,7 @@ class Blended:
         return self.image.height()
 
     def paint(self, painter, left, top):
-        def black(opacity):             # the object's shape, that solid
+        def black(opacity):
             out = self.image.convertToFormat(QImage.Format_ARGB32)
             over = QPainter(out)
             over.setCompositionMode(QPainter.CompositionMode_SourceIn)

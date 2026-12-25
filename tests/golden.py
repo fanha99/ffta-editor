@@ -26,15 +26,13 @@ os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 import testlib as t
 
 HOME = os.path.join(t.ROOT, 'build', 'golden')
-WS = os.path.join(HOME, 'unedited')         # a workspace
-ASSETS = os.path.join(HOME, 'assets')       # every picture of an export
+WS = os.path.join(HOME, 'unedited')
+ASSETS = os.path.join(HOME, 'assets')
 SAVED = os.path.join(HOME, 'digests.json')
 WORKERS = 6
 SETS, FACES, MAPS = 248, 103, 162
-# plain ones, those that recolour an actor (95 turns one to stone), then a
-# grey unit in flight, a card, a unit seen through, a beam
 SCENES = (1, 9, 28, 95, 14, 16, 49, 61, 63, 104, 131, 226, 25, 105, 124, 206)
-FRAMES, EVERY = 1400, 4         # of a scene: how far, and which are drawn
+FRAMES, EVERY = 1400, 4
 
 
 def sha(*parts):
@@ -58,7 +56,6 @@ def of_png(path):
     return sha([list(r) for r in rows], [tuple(c) for c in colours])
 
 
-# ---- the parts: name -> digest --------------------------------------------------
 def pngs(paths):
     out = {}
     for path in paths:

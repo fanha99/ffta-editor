@@ -14,21 +14,20 @@ from ffta.core import files
 from ffta.core.arcfmt import BASE as B
 from ffta.sound import audio, midisong, tracks as T
 
-#: kind -> (file, the columns that name a row)
 TABLES = {'samples': ('samples.tsv', ('address',)),
           'voices': ('voices.tsv', ('group', 'slot')),
           'keys': ('keys.tsv', ('address',)),
           'waves': ('waves.tsv', ('address',)),
           'songs': ('songs.tsv', ('slot',)),
           'unused': ('unused.tsv', ('address',))}
-GAME = '.game'                      # after a folder's name: the game's own files
-SONGS = 'songs'                     # the folder of the tracks, NNN.txt
-UNUSED = 4                          # bytes read to tell a slot holds no song
+GAME = '.game'
+SONGS = 'songs'
+UNUSED = 4
 
 ADSR = ('attack', 'decay', 'sustain', 'release')
 SPLITS = (audio.KEYSPLIT, audio.PERCUSSION)
-KEYS_PER_ROW = 12                   # an octave: the key tables step by it
-WAVE = 16                           # bytes, 32 points of 4 bits
+KEYS_PER_ROW = 12
+WAVE = 16
 
 
 def _hex(value):
@@ -78,8 +77,6 @@ def _voices(rom):
             for voice in group['voices']]
 
 
-# ------------------------------------------------------------------ samples
-
 def _samples(rom):
     """{address: audio.sample} of every sample a voice names."""
     out = {}
@@ -121,7 +118,7 @@ def _sample_bytes(found, row, was=None):
     loop = _int(row, 'loop_start', 0, len(data), what)
     if rate != pitch // 1024:
         if was is None or pitch == was:
-            pitch = rate * 1024             # a new recording: its own rate
+            pitch = rate * 1024
         elif rate != was // 1024:
             raise ValueError('%s: the WAV is at %d Hz and pitch says %d'
                              % (what, rate, pitch // 1024))
@@ -163,21 +160,18 @@ def _apply_samples(builder, found):
         if new == old:
             continue
         after = order.index(address) + 1
-        # up to the next sample; the last one keeps its own length
         room = order[after] - address - 16 if after < len(order) \
             else s['length']
         if len(new) - 16 > room:
             raise ValueError('audio: sample %s holds %d frames, the WAV has %d'
                              % (_hex(address), room, len(new) - 16))
-        if len(new) - 16 < room:            # one frame on for the mixer
+        if len(new) - 16 < room:
             loop = struct.unpack_from('<I', new, 8)[0]
             new += new[16 + loop:17 + loop] if new[3] & 0x40 else b'\0'
         builder.write(address, new)
         changed += 1
     return changed
 
-
-# ------------------------------------------------------------------- voices
 
 VOICE_COLUMNS = ('group', 'slot', 'type', 'key', 'pan', 'sweep', 'a', *ADSR,
                  'keys')
@@ -249,7 +243,7 @@ def _key_bytes(row):
     what = 'audio: keys %s' % row['address']
     out = []
     for i in range(KEYS_PER_ROW):
-        if row.get('k%d' % i) in (None, ''):    # the last row is short
+        if row.get('k%d' % i) in (None, ''):
             break
         out.append(_int(row, 'k%d' % i, 0, 255, what))
     return bytes(out)
@@ -283,7 +277,7 @@ def _check_voice(rom, data, what, known):
     if kind in SPLITS and a not in known['groups']:
         raise ValueError('%s: a is not the address of a voice group' % what)
     if kind == audio.KEYSPLIT:
-        start, end = known['keys']      # the pointer may lie before the table
+        start, end = known['keys']
         if not start - 128 < second < end:
             raise ValueError('%s: keys is not in the key tables' % what)
 
@@ -350,14 +344,10 @@ def _apply_waves(builder, found):
                        dict.fromkeys(_waves(builder.src), WAVE), 'wave')
 
 
-# ------------------------------------------------------------------- tracks
-
-#: event name -> command byte, for those that are not a wait or a note
 CODES = {name: code for code, name in T.ONE_BYTE.items()}
 CODES.update({'end': T.FINE, 'goto': T.GOTO, 'call': T.PATT,
               'return': T.PEND, 'repeat': T.REPT, 'memacc': T.MEMACC,
               'xcmd': T.XCMD, 'note_off': T.EOT, 'tie': T.TIE})
-#: command byte -> how many values follow (least, most); a jump's is a label
 ARGS = {T.FINE: (0, 0), T.PEND: (0, 0), T.GOTO: (1, 1), T.PATT: (1, 1),
         T.REPT: (2, 2), T.MEMACC: (3, 3), T.XCMD: (2, 2), T.EOT: (0, 1),
         T.TIE: (0, 2), **dict.fromkeys(T.ONE_BYTE, (1, 1))}
@@ -377,7 +367,7 @@ def _headers(rom):
 def _track_lines(rom, start, label):
     lines = []
     for at, name, args in T.events(rom, start):
-        running = rom[at - B] < 0x80        # the command byte is left out
+        running = rom[at - B] < 0x80
         if name in ('goto', 'call', 'repeat'):
             args = args[:-1] + [label[args[-1]]]
         if at in label:
@@ -452,7 +442,7 @@ def _parse_song(text, name):
     """{'header': .., .., 'tracks': [(address or None, {label: event number},
     [_Event])]}"""
     head, parts = {}, []
-    seen = {}                           # most lines repeat: one _Event each
+    seen = {}
     for number, line in enumerate(text.split('\n'), 1):
         words = line.split('#')[0].split()
         where = 'audio: %s line %d' % (name, number)
@@ -496,11 +486,10 @@ def _parse_song(text, name):
 def _encode(events):
     """(bytes of a track, [offset of each event], [(offset, label)])."""
     out, at, holes = bytearray(), [], []
-    running, open_ = None, False        # open_: the last one takes more values
+    running, open_ = None, False
     for e in events:
         at.append(len(out))
         args = bytes(e.args)
-        # a command byte may be left out only where it reads back the same
         omit = (e.running and running == e.code and args and args[0] < 0x80
                 and not open_)
         if not omit:
@@ -528,7 +517,7 @@ def _assemble(song, name):
     places, end = [], first
     for start, _, data, _, _ in parts:
         if start is not None and start < end:
-            places, end = [], first     # something grew: pack them all
+            places, end = [], first
             for _, _, data, _, _ in parts:
                 places.append(end)
                 end += len(data)
@@ -683,8 +672,6 @@ def _apply_unused(builder, found):
     return 0
 
 
-# ------------------------------------------------------------------- all of it
-
 def export(rom, folder):
     export_samples(rom, folder)
     export_voices(rom, folder)
@@ -706,7 +693,7 @@ def overlay(image, folder):
 def apply(builder, folder):
     """Returns how many records changed."""
     found = _files(folder)
-    builder.sound_edits = set()     # the slots changed, for the music step
+    builder.sound_edits = set()
     changed = sum(step(builder, found) for step in (
         _apply_samples, _apply_voices, _apply_keys, _apply_waves,
         _apply_tracks, _apply_table, _apply_unused))

@@ -12,26 +12,25 @@ from ffta.gfx.spells.numbers import Num, Own
 JUDGE = 14
 ANIMATIONS = (14, 334, 338)
 SEQUENCE, ENTRIES = 0x083970F0, 8
-GROWN, PICTURE = 0x5800, 0x5000     # the VRAM of the two maps
-ANCHORS = 0x088F5514, 0x088F54E0    # u8 wide, high, anchor x, anchor y
-SCALES = 0x083971C8                 # s16 BgAffineSet scale of each frame
-FALLING = 0x08397150                # three particle objects
-BURSTS = 0x08397198, 0x083971B0     # every Judge's, then the Sword's
+GROWN, PICTURE = 0x5800, 0x5000
+ANCHORS = 0x088F5514, 0x088F54E0
+SCALES = 0x083971C8
+FALLING = 0x08397150
+BURSTS = 0x08397198, 0x083971B0
 BLEND = 0x0894D8A8
 SCRIPTS = 0x08949820, 0x08949808, 0x08949F18
-SOUNDS = 0x08397218, 0x08397230     # three sounds each
-STEPS = 20                          # scales the table holds
+SOUNDS = 0x08397218, 0x08397230
+STEPS = 20
 
 
 class Judge(Spell):
-    WAIT = Num(0x080E5AAC)          # frames before the picture
+    WAIT = Num(0x080E5AAC)
     RISE = Num(0x080E5C54, 0x080E5C7A, 0x080E5D58, taken=True,
                what='pixels up')
     RISE_TIME = Num(0x080E5C5A, 0x080E5C80, what='frames up')
     DROP = Num(0x080E5D34, what='objects, pixels down')
     LAND = Num(0x080E5D5E, what='picture, pixels down')
     DROP_TIME = Num(0x080E5D3A, 0x080E5D64, what='frames down')
-    # the task's steps, seen in mGBA
     LIFT_LAG = Own('lag.judge_lift', 1, '14, 334, 338: frames from the '
                    'picture\'s turn to its lift')
     FLASH_LEAD = Own('lead.judge_flash', 1, '14, 334, 338: frames the flash '
@@ -73,17 +72,16 @@ class Judge(Spell):
 
     def frames(self):
         grow = self._script(0, self.WAIT)
-        shown = max(grow)               # the last frame of BG2
-        white = 6 * 16          # row 6 is filled white as it starts
-        base = self.bg_base     # so the picture's script fades from it
+        shown = max(grow)
+        white = 6 * 16
+        base = self.bg_base
         self.bg_base = base[:white] + [0x7FFF] * 16 + base[white + 16:]
         turn = self._script(1, shown)
         self.bg_base = base
         fall = max(turn) + 1
-        # how far down the picture and the objects are at each frame
         rise = _ramp(0, -self.RISE, self.RISE_TIME)
-        down = self.DROP - self.RISE    # where the objects and the picture
-        low = self.LAND                 # end, from where they were
+        down = self.DROP - self.RISE
+        low = self.LAND
         move = [(v, v) for v in rise] + list(zip(
             _ramp(-self.RISE, down, self.DROP_TIME),
             _ramp(-self.RISE, low, self.DROP_TIME)))
@@ -92,7 +90,7 @@ class Judge(Spell):
         at = lift + len(move)
         landed = at - 1
         flash = self._script(2, landed - self.FLASH_LEAD)
-        burst = landed + shown - self.WAIT      # the count of the growth
+        burst = landed + shown - self.WAIT
         falling = self.objects(self._entries(FALLING, 3))
         particles = {}
         for t, pieces in falling.items():
@@ -102,12 +100,12 @@ class Judge(Spell):
         for t, pieces in self.objects(self._entries(BURSTS[0], 1),
                                       begin=burst).items():
             particles.setdefault(t, []).extend(pieces)
-        if self.sword:          # in front of the others (0x080D620C)
+        if self.sword:
             for t, pieces in self.objects(self._entries(BURSTS[1], 1),
                                           begin=burst).items():
                 particles[t] = pieces + particles.get(t, [])
         control, alpha = self.blend_values(BLEND)
-        end = max(max(particles) + 1, len(alpha))       # then BG3 goes off
+        end = max(max(particles) + 1, len(alpha))
         scripts = {}
         for part in (grow, turn, flash):
             for t, lines in part.items():
@@ -118,7 +116,7 @@ class Judge(Spell):
         bg, flashed, out = list(self.bg_base), (0, 0, 0), []
         for t in range(max(end, max(flash)) + 2):
             f = Frame()
-            if t == 1:          # CpuFill16, 0x080E5A70
+            if t == 1:
                 bg[white:white + 16] = [0x7FFF] * 16
             for first, colours, add in scripts.get(t, ()):
                 bg[first:first + len(colours)] = colours

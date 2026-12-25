@@ -14,12 +14,11 @@ the play image (ffta.playdata).
 from ffta.gfx.spell import Spell, _at, _ramp
 from ffta.scene import numbers
 
-WOBBLE = 0x083A6BDC                 # s8 x 20, an edge's offset
-WAVES = 0x083A6BF0                  # {frame step, line step, amplitude,
-                                    #  phase} x 4: BG2 x, y, BG3 x, y
+WOBBLE = 0x083A6BDC
+WAVES = 0x083A6BF0
 SONGS = {12: 0x083A6C08, 13: 0x083A6C00}
-FADE = 0x0894DD64                   # BLDY of clip 13
-COLOURS = 0x088EB4A4                # the hole's palette bank
+FADE = 0x0894DD64
+COLOURS = 0x088EB4A4
 
 
 
@@ -41,7 +40,7 @@ class Portal(Spell):
     def load(self):
         self.wobble = _at(self.rom, '<20b', WOBBLE)
         self.waves = [_at(self.rom, '<4B', WAVES + 4 * i) for i in range(4)]
-        self.colours = self.colour_rows(COLOURS)[0]     # entries 1..15
+        self.colours = self.colour_rows(COLOURS)[0]
         self.fade = [v & 31 for v in self.blend_values(FADE)[1]]
         self.songs = {n: self.song_events(a)[0] for n, a in SONGS.items()}
 
@@ -50,9 +49,9 @@ class Portal(Spell):
         radius; right is past the last pixel."""
         radius = self.radii[n][k]
         rows = circle(120, 80, radius) if radius else {}
-        if n != 12:                 # its edges are still
+        if n != 12:
             return rows
-        steps = (k + 1) // 2        # the two phases move every other frame
+        steps = (k + 1) // 2
         left, right = (19 - steps) % 20, steps % 20
         for y in range(80 - radius, 80 + radius):
             if y < 0:

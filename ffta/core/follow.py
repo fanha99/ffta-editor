@@ -12,7 +12,7 @@ import struct
 from ffta.core.memo import of_rom
 
 B = 0x08000000
-CODE_END = 0x150000             # literals the game's code reads
+CODE_END = 0x150000
 
 
 @of_rom

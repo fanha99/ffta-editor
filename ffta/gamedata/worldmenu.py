@@ -25,21 +25,16 @@ from ffta.gfx.screens_gba import read_indexed, tile
 from ffta.scene import boxtext
 from ffta.strings import dialogue, textcodec
 
-# window places, sizes, titles and palette rows: world/rules.tsv, screen.tsv
 PLACE_WINDOWS = ('info', 'town')
-# the town menu (0803CDAC): world/facilities.tsv columns, in the list's order
 FACILITIES = ('pub', 'shop', 'prison', 'card keeper', 'monster bank')
-ICON_COLOURS = 256                  # icon pixels: after the 256 of BG
-# 08043DF4: the rule an item of the foot menu waits for, by its row
+ICON_COLOURS = 256
 FOOT_RULES = {1: 'clan_menu_flag', 2: 'link_menu_flag'}
 FOOT_ITEMS = ('party', 'clan', 'link', 'area list', 'system')
-PLACE_NAMES = 717                   # units.tsv id of location n's name
-NAME_BASE = 625                     # and of law n's
-PLACE_ROWS = 4                      # rows of a place's window in view
-LAW_ROWS = 7                        # days the Law window lists
-LAW_DAYS = 20                       # days of a calendar set
-# the Law window's map entries count from BG tile 0x56; the tiles are
-# screens/worldmap/banner_tiles, which starts at tile 0x52
+PLACE_NAMES = 717
+NAME_BASE = 625
+PLACE_ROWS = 4
+LAW_ROWS = 7
+LAW_DAYS = 20
 LAW_TILE = 0x56 - 0x52
 
 
@@ -128,12 +123,11 @@ def law_rows(world, menu):
     recommended)].  menu['set'] is the calendar set, 'day' today 1..20,
     'first' the days scrolled."""
     first = menu.get('first', 0)
-    names = world.texts('units')            # law n's name is id 625 + n
-    today = menu.get('active', 1)           # days under today's mark
+    names = world.texts('units')
+    today = menu.get('active', 1)
     out = []
     for i, (law, other) in enumerate(law_days(world, menu)):
         place = (first + i) % LAW_DAYS
-        # 0803920C: 2 is a marked row; +4 and +8 shape the edge below
         kind = 2 if place < today else 0
         after = (place + 1) % LAW_DAYS < today
         if i == LAW_ROWS - 1:
@@ -197,7 +191,7 @@ def law_window(world, menu):
 def law_message(world, menu):
     """The message of the law under the Law window's hand."""
     column = menu.get('column', 0)
-    law = law_days(world, menu)[menu['row']][0]      # also for column 1
+    law = law_days(world, menu)[menu['row']][0]
     return world.rules['law_recommend_help' if column
                        else 'law_help'] + int(law['id'])
 
@@ -258,7 +252,7 @@ def box_text(world, window, lines, left, row):
             for j in range(16):
                 for i in range(16):
                     v = font[gy + j][gx + i]
-                    if v:           # levels 1..3 are colours 4..6
+                    if v:
                         window.panel[(left + 1) * 8 + at + i,
                                      (row + 1) * 8 + 16 * line + j] = \
                             16 * box + 3 + v
@@ -319,7 +313,7 @@ class Glyphs:
     def width(self, number):
         return self.widths[number]
 
-    def name(self, number):                 # @r(NN) of a message
+    def name(self, number):
         row = next(r for r in _rows(self.world.at('engine', 'names.tsv'))
                    if int(r['number']) == number)
         return bytes.fromhex(row['bytes'])
@@ -355,10 +349,8 @@ class Window:
         self.frame = world.sheet_tiles('worldmap/frame_tiles')
         if not frame:
             return
-        # 08016344: the frame
         for row, corner, edge in ((0, 5, 6), (1, 7, 8), (height - 1, 9, 10)):
             self.bar(row, corner, edge)
-        # 08016560: the inside, tile 1 of the sheet
         for row in range(2, height - 1):
             for column in range(width):
                 self.put(self.fill, self.frame, 1, column, row, fill)
@@ -508,7 +500,7 @@ def layers(world, state):
     if kind in PLACE_WINDOWS:
         place = world.texts('units')[PLACE_NAMES + menu['place']]
         window.text(place, 24, 2, 8 * (width - 2), text_row)
-        window.bar(4, 0x51, 0x50, window.text_colour)  # tile 0xC050
+        window.bar(4, 0x51, 0x50, window.text_colour)
         first = max(0, picked - PLACE_ROWS + 1)
         shown = rows[first:first + PLACE_ROWS]
         if any(w[2] == 'mission' for w, _ in rows):
@@ -524,12 +516,12 @@ def layers(world, state):
             if name != 'mission':
                 window.text(text, 24, row, 8 * (width - 2), colour)
                 continue
-            window.text(text, 24, row, 120, colour)     # 12 tiles
+            window.text(text, 24, row, 120, colour)
             days = (names.encode(world.texts('ui')[0]) if value == worldmission.NO_LIMIT
                     else number(value))
             window.write(days, 136, row, 152, colour)
             small = world.sheet_tiles('worldmap/banner_tiles')
-            for k in range(2):          # the small DAYS after the number
+            for k in range(2):
                 window.put(window.panel, small, k, 19 + k, row + 1,
                            window.colour)
         if rows:
@@ -538,7 +530,7 @@ def layers(world, state):
     else:
         for n, (_, text) in enumerate(rows):
             row = 2 + 2 * n
-            for k in range(2):              # the dot's column
+            for k in range(2):
                 window.put(window.panel, window.frame, 11 + k, 0, row + k,
                            dot_row)
             window.text(text, 8, row, 8 * (width - 2),

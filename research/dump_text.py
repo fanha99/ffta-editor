@@ -33,7 +33,6 @@ for name, addr in TABLES:
 json.dump(index, open('assets/text/index.json', 'w'), indent=1)
 print(f"\n{grand:,} strings, {clean_n:,} fully clean ({100*clean_n/grand:.1f}%)")
 
-# dialogue hunt: does any extracted LZ77 blob look like FFTA text?
 print("\n=== scanning the 783 LZ77 blobs for text ===")
 import glob
 found = []
@@ -41,7 +40,6 @@ for path in sorted(glob.glob('assets/blobs/*.bin')):
     data = open(path, 'rb').read()
     if len(data) < 32:
         continue
-    # a text blob is dominated by the 0x80 escape
     n80 = data.count(0x80)
     if n80 * 2 > len(data) * 0.5:
         s = decode(data + b'\0', B, limit=60)

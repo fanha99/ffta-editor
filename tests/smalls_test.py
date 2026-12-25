@@ -65,7 +65,6 @@ for i, s in enumerate(sets):
 t.check('every frame that shows a picture has a readable OAM list',
         not bad, bad[:5])
 
-# Keysplit voices (type 0x40) of the group at 0x0814A004.
 tables = set()
 for a in range(0x08149000, 0x0814A600, 4):
     if rom[a - B] == 0x40 and u32(a + 4) == 0x0814A004:

@@ -11,7 +11,6 @@ class Esuna(Box):
     ANIMATION = 5
     SEQUENCE, LOADED = 0x08396884, 5
     MODEL = 0x088F4680
-    # the colour scripts and their frames after START (the autolife's: 0)
     SCRIPTS = ((0x089486D4, 0),
                (0x08948684, Num(0x080E3FD6,
                                 what='frames to the second colour script')))

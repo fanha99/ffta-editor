@@ -93,7 +93,6 @@ def apply_edits(ws):
                 'sprites/058', 'spells/palettes.tsv',
                 'spells/tiles/088FAC64.png', 'screens/ending'):
         ws.export(rel)
-    # dialogue, script
     edit(at('dialogue.txt'), '[story 1:0 ', '[story 1:0 ', 1)
     with open(at('dialogue.txt'), encoding='utf-8') as f:
         lines = f.read().split('\n')
@@ -107,7 +106,6 @@ def apply_edits(ws):
     body = text.index('\n', start) + 1
     with open(at('scripts.txt'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(text[:body] + 'wait 45\n' + text[body:])
-    # a map: pixels, ground, a layer; a deleted file means unchanged
     repaint(at('maps/001/tiles.png'), (0, 0, 128, 48), 3)
     with open(at('maps/001/terrain.tsv')) as f:
         rows = [line.split('\t') for line in f.read().split('\n') if line]
@@ -117,19 +115,15 @@ def apply_edits(ws):
     with open(at('maps/001/terrain.tsv'), 'w', newline='\n') as f:
         f.write(''.join('\t'.join(r) + '\n' for r in rows))
     os.remove(at('maps/001/layer1.tsv'))
-    # a new map, on an encounter
     shutil.copytree(at('maps/001'), at('maps/newa'))
     shutil.copy(ws.was('maps/001/layer1.tsv'),
                 at('maps/newa/layer1.tsv'))
     repaint(at('maps/newa/tiles.png'), (0, 48, 128, 96), 5)
-    # units: one moved, one added, a battle's deployment tiles
     tsv(at('units/units.tsv'), (31, 0), {'x': 3, 'y': 3})
     with open(at('units/units.tsv'), encoding='utf-8') as f:
         own = [x for x in f.read().split('\n') if x.startswith('31\t')]
     tsv(at('units/units.tsv'), (31, 0), {},
         append={'unit': len(own), 'x': 8, 'y': 8})
-    # sprites: a sheet in colours of its own, single pictures put into the
-    # folder of a second set, the sheet of a third
     path = at('sprites/056/sheet.png')
     repaint(path, (0, 0, 10000, 14), 2)
     recolour(path)
@@ -141,15 +135,13 @@ def apply_edits(ws):
     shutil.rmtree(at('pictures'))
     path = at('sprites/058/sheet.png')
     repaint(path, (0, 0, 10000, 14), 3)
-    # a portrait repainted, another in colours of its own
     repaint(at('portraits/portrait056.png'), (0, 0, 200, 20), 7)
     recolour(at('portraits/portrait057.png'))
-    # a new set, a special unit and a job that are new, a name
     spritewrite.export(t.rom(), 46, at('hero'))
     for name in os.listdir(at('hero')):
         if name.endswith('.png'):
             repaint(at('hero/' + name), (0, 10, 64, 20), 4)
-            recolour(at('hero/' + name))    # special 95 gets its own palette
+            recolour(at('hero/' + name))
     tsv(at('stats/specials.tsv'), (2,), {}, append={'id': 95, 'sprite': 248})
     tsv(at('stats/jobs.tsv'), (2,), {})
     with open(at('stats/jobs.tsv'), encoding='utf-8') as f:
@@ -163,7 +155,6 @@ def apply_edits(ws):
         f.write('\n'.join(lines) + '\n')
     tsv(at('stats/specials.tsv'), (8,), {'job': 116, 'sprite': 45})
     tsv(at('names/characters.tsv'), (2,), {'text': 'Renamed'})
-    # a song over another, and every spell colour turned
     songs = sorted(os.listdir(at('music')))
     shutil.copyfile(at('music/' + songs[1]), at('music/' + songs[0]))
     with open(at('spells/palettes.tsv'), encoding='utf-8') as f:
@@ -173,12 +164,8 @@ def apply_edits(ws):
     with open(at('spells/palettes.tsv'), 'w', encoding='utf-8',
               newline='\n') as f:
         f.write('\n'.join(lines))
-    # the sparks of `clip` 48 and 49 (their colours are greys, which no hue
-    # turns)
     repaint(at('spells/tiles/088FAC64.png'), (0, 0, 8, 64), 2)
-    # a page of the staff roll (`picture`)
     repaint(at('screens/ending/credits_00.png'), (0, 0, 240, 160), 129)
-    # two new scenes and a battle that plays one
     os.makedirs(at('scenes'))
     with open(at('scenes/a.json'), 'w') as f:
         json.dump({'name': 'walk', 'text': ['I am new here.@nRenamed?'],
@@ -271,7 +258,7 @@ def main():
     t.check('an unedited workspace plays as the ROM', not wrong, wrong)
 
     apply_edits(ws)
-    ws = workspace.Workspace(root)          # mod.json is read once
+    ws = workspace.Workspace(root)
     b, _, _ = ws.build()
     image = b.result()
     built = Built(image)
@@ -291,7 +278,6 @@ def main():
         t.check('event %d, edited, as the build has it' % mine, not wrong,
                 wrong)
 
-    # what the scenes above may not show, set against the build directly
     for number in (56, 57):
         mine, theirs = data.portrait(number), built.portrait(number)
         t.check('portrait %d has the build\'s pixels' % number,
@@ -309,7 +295,7 @@ def main():
             for p, q in zip(*pictures))
         t.check('set %d has the build\'s pixels' % number,
                 same and pictures[0])
-    for ident in (24, 26):              # the units that draw set 56
+    for ident in (24, 26):
         mine, theirs = data.special(ident), built.special(ident)
         colours = [source.sprite_palette(True, found[2] - 1)
                    for source, found in ((data, mine), (built, theirs))]
@@ -324,7 +310,7 @@ def main():
     speaker = next(i for i in range(2, 95) if data.character(i)[0] == 57)
     moved = A7Archive(image, built._u32(0x080CB924)).colors(
         image[built._u32(specials.LITERALS[0]) - B + speaker * specials.REC
-              + 0x0C])                  # the table moved for unit 95
+              + 0x0C])
     t.check('a portrait in colours of its own, as the build has it',
             data.portrait_colours(data.character(speaker)[1])[1:] == moved[1:])
     t.check('the edits show', data.portrait(56)[0] != plain.portrait(56)[0]

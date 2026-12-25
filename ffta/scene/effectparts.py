@@ -219,7 +219,6 @@ class Steps(_Part):
                   lambda rom: [(at, 'BB', 2) for _, _, at in self._found(rom)])
 
 
-# the words of a palette command's data, by operation (Spell.scripts)
 def _size(op, timed, count, first):
     if op in (12,):
         return 3

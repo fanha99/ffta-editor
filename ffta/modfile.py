@@ -20,8 +20,6 @@ from ffta.core.build import ROM_SHA1
 
 BLOCKS = ('dialogue.txt', 'scripts.txt')
 HEAD = re.compile(r'\[([^\]]*?\d+:\d+)')
-# the block in a built image: magic, length of the zip, SHA-1 of the image as
-# it is with the whole block still 0xFF
 MAGIC = b'FFTAMOD1'
 BLOCK = struct.Struct('<8sI20s')
 
@@ -34,8 +32,6 @@ def _read(path):
     with open(path, 'rb') as f:
         return _text_of(f.read())
 
-
-# ------------------------------------------------------------- spreadsheets
 
 def _notes(text):
     """The `#` lines above a sheet's header."""
@@ -98,8 +94,6 @@ def _rows_merge(was, part):
     return _notes(was) + _text(header, rows)
 
 
-# -------------------------------------------------------------- text blocks
-
 def _blocks(text):
     """(preamble, {key: block}) of a file whose blocks start with [..n:m ..]."""
     preamble, out, key, lines = [], {}, None, []
@@ -135,8 +129,6 @@ def _kind(rel):
         return _blocks_diff, _blocks_merge
     return None
 
-
-# -------------------------------------------------------------- the archive
 
 def pack(ws, status):
     """(files, the .fftamod as bytes) of what `status` says was changed.  The

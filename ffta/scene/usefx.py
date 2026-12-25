@@ -19,11 +19,11 @@ from ffta.scene.effectfiles import Table
 
 CLIPS = (50,)
 NAME = 'use_item'
-ITEM = 362                      # the item the routine shows: a Potion
-POTION = 247                    # the animation that follows
-TILES_BLOCK = 0x08922FB8        # loader blocks, spells/ exports them
+ITEM = 362
+POTION = 247
+TILES_BLOCK = 0x08922FB8
 COLOUR_BLOCK, COLOUR_ROW = 0x088E9C60, 1
-OBJ_COLOUR = 97                 # where they go: object row 6
+OBJ_COLOUR = 97
 ENTRY, LOADER = 0x083959D4, 0x083957E0
 
 PARTS = (
@@ -137,7 +137,6 @@ class Timeline:
         self.potion = end + n.item_gap
         frames, potion_sounds = made.potion_frames()
         self.length = self.potion + frames
-        # Table rows: (frame, song), the padding left out
         self.sounds = [(start + tick, song) for start, (tick, song)
                        in zip((self.shown, self.burst), made.sounds)] \
             + [(self.potion + t, song) for t, song in potion_sounds]

@@ -89,7 +89,6 @@ JOB_FIELDS = (
     [u8('race', 0x04, 0, 23), u16('sprite', 0x07, 255), u8('portrait', 0x0D),
      u8('command_set', 0x10), u8('innate_element', 0x11, 0, 8),
      u8('redirect', 0x05), u8('innate_ability', 0x2C)]
-    # 0 weak, 1 normal, 2 and 3 stronger
     + [bits('resist_' + e, 0x12, 3 + 3 * i, 3, 3)
        for i, e in enumerate(ELEMENTS)]
     + [bits('status_resist', 0x16, 0, 7),
@@ -123,13 +122,11 @@ def _item_field(name, off, fmt):
     return (name, off, 0, width, lo, hi, 1)
 
 
-# The text ids and the bytes that are zero in every record are left out.
 ITEM_FIELDS = [_item_field(*f) for f in ITEM_LAYOUT
                if f[0] not in ('name_id', 'description_id')
                and not f[0].startswith('byte_')]
 
 
-# recruit records, clan level rewards and the one-time clan skill gifts
 RECRUIT, RECRUIT_STRIDE, RECRUIT_COUNT = 0x08529764, 12, 160
 CLAN_LEVEL, CLAN_LEVEL_STRIDE, CLAN_LEVELS = 0x08527E62, 10, 100
 CLAN_GIFT, CLAN_GIFT_STRIDE, CLAN_GIFTS = 0x08528256, 12, 64
@@ -140,25 +137,17 @@ RECRUIT_FIELDS = [u8('weight', 0, 0, 100), u8('level_plus_3', 1),
                   u16('ability2', 6)]
 CLAN_LEVEL_FIELDS = ([u8(n, i, 0, 99) for i, n in enumerate(SKILLS)]
                      + [u8('discount', 8, 0, 100)])
-# item: an item id, or 375 + a mission item
 CLAN_GIFT_FIELDS = ([u16('item', 1, newitems.FIRST + len(newitems.IDS) - 1), u8('count', 3, 0, 99)]
                     + [u8('need_' + n, 4 + i, 0, 99)
                        for i, n in enumerate(SKILLS)])
 
 
-# combos, indexed by the `ref` of a learn-list entry of type 5 (row 0: none)
 COMBO, COMBO_STRIDE, COMBOS = 0x0852736C, 4, 34
-# `power` 0..4 is 5, 8, 10, 12 or 15 percent: immediates of 081304E0, which
-# gives 0 for any other value
 COMBO_PERCENT = (5, 8, 10, 12, 15)
-# `range` is read by 0812E3B0, `accuracy` (a chance in percent) by 0812E130;
-# nothing reads `byte2_high`
 COMBO_FIELDS = [bits('power', 1, 0, 5, len(COMBO_PERCENT) - 1),
                 bits('range', 1, 5, 5), bits('byte2_high', 2, 2, 6),
                 u8('accuracy', 3, 0, 100)]
 
-# what Throw and Hurl throw: 080D2F78 takes row min(level / 5, 9) of the
-# thrower and one of the columns at random
 THROWN, THROWN_ROWS = newitems.THROWN, newitems.THROWN_ROWS
 THROWN_ITEMS = newitems.THROWN_ITEMS
 THROWN_FIELDS = [u16('item%d' % (k + 1), 2 * k,
@@ -178,15 +167,12 @@ SPECIAL_FIELDS = [
     u8('portrait_palette_enemy', 0x0D, 0, PORTRAIT_PALETTES - 1)]
 
 
-# equipment grant records: who learns what from an item
 GRANT, GRANT_STRIDE, GRANTS = 0x08520080, 0x14, 225
 GRANT_FIELDS = [u8('count', 0, 0, 9)] + [
     u8('%s%d' % (n, i), 2 + 2 * i + k)
     for i in range(9) for k, n in enumerate(['job', 'entry'])]
 
 
-# table -> (base, stride, count, fields, string table of the u16 name at +0,
-# or None where a record has no name)
 TABLES = {
     'jobs': (JOB, JOB_STRIDE, JOB_COUNT, JOB_FIELDS, UNIT_NAMES),
     'abilities': (ABILITY, ABILITY_STRIDE, ABILITY_COUNT, ABILITY_FIELDS,
@@ -207,8 +193,6 @@ TABLES = {
 }
 
 
-# recruits the game writes as code, not as records (specials.py).  table ->
-# (column, [(id, address of its 'movs r0,#value', what else the row says)])
 CODE_TABLES = {
     'story_recruits': ('job', [(pool, job, {'unit': unit})
                                for pool, unit, job, *_ in STORY_RECRUITS]),
@@ -279,7 +263,7 @@ def read_field(rec, field):
     _, off, bit, width, _, _, scale = field
     raw = int.from_bytes(rec[off:off + _span(bit, width)], 'little')
     value = raw >> bit & ((1 << width) - 1)
-    if field[4] < 0 and value >> (width - 1):     # two's complement
+    if field[4] < 0 and value >> (width - 1):
         value -= 1 << width
     return value * scale
 
@@ -307,7 +291,6 @@ def _file_item(ident, added):
     return ident
 
 
-# table -> fields that hold a reward code or item id
 REWARD_FIELDS = {'missions': ('reward_item1', 'reward_item2'),
                  'clan_gifts': ('item',),
                  'thrown_items': tuple(f[0] for f in THROWN_FIELDS)}
@@ -353,7 +336,6 @@ def _copy_of(rom, table, ident):
                'items': ITEM_COUNT}[table]
     candidates = range(1, shipped)
     if table == 'items':
-        # the copy also gives the icon
         icons = A7Archive(rom, struct.unpack_from(
             '<I', rom, newitems.ICON_LITERAL - B)[0])
         icon = icons.entry(ident)
@@ -386,8 +368,6 @@ def edit(builder, table, index, **values):
     for name, value in values.items():
         if name not in known:
             raise KeyError('%s has no field %r' % (table, name))
-        # compared first, so a value the ROM already holds is never
-        # range-checked against what we believe the field may be
         if read_field(rec, known[name]) != value:
             write_field(rec, 0, known[name], value)
             if table == 'thrown_items' and not (
@@ -457,7 +437,7 @@ def _changed(rom, table, index, values):
     unedited cell does not undo an earlier step of the same build."""
     base, stride, count, fields, _ = TABLES[table]
     if not 0 <= index < count:
-        return values                       # edit() reports it
+        return values
     rec = rom[base - B + index * stride:base - B + index * stride + stride]
     known = {f[0]: f for f in fields}
     return {k: v for k, v in values.items()
@@ -495,20 +475,18 @@ def _balance_pools(builder, edited):
                                  'at row %d add up to more than 100' % first)
 
 
-# the code that reads the job table by its address
 JOB_LITERALS = [0x080C8598, 0x080C8D88, 0x080C8DE4, 0x080C953C, 0x0812FEF4,
                 0x0812FF28, 0x08130830, 0x08134158]
 JOB_LIMIT = index.JOB_LIMIT
-MAX_JOB = 255               # a job id is one byte
+MAX_JOB = 255
 
 
-# the code that reads the ability table by its address
 ABILITY_LITERALS = [0x08023320, 0x080236AC, 0x08025998, 0x08026C9C,
                     0x08026D3C, 0x08026E18, 0x08027048, 0x08027170,
                     0x080279A0, 0x08027A94, 0x080A784C, 0x080B5D18,
                     0x080C3080, 0x080C3474, 0x080CCD84, 0x08133E70,
                     0x0813416C]
-MAX_ABILITY = 0xFFFF        # a learn-list entry names one with a u16
+MAX_ABILITY = 0xFFFF
 
 
 def add_abilities(builder, records):
@@ -609,7 +587,6 @@ def apply(builder, indir):
         if not os.path.exists(path):
             continue
         seen += 1
-        # utf-8-sig: spreadsheets like to add a byte order mark
         with open(path, encoding='utf-8-sig', newline='') as f:
             for line, row in enumerate(csv.DictReader(f, delimiter='\t'), 2):
                 try:
@@ -653,8 +630,6 @@ def apply(builder, indir):
                     if table == 'jobs' and (row.pop('copy', None)
                                             or '').strip():
                         raise ValueError('copy is for new jobs')
-                    # abilities: start from another ability's record; the
-                    # cells edited in this row then go on top
                     copy = ((row.pop('copy', None) or '').strip()
                             if table == 'abilities' else '')
                     if copy:
@@ -666,7 +641,6 @@ def apply(builder, indir):
                         builder.write(ABILITY + index * ABILITY_STRIDE,
                                       builder.src[at:at + ABILITY_STRIDE])
                         total += 1
-                    # an added row brings the name_id column to every row
                     if (table in ('jobs', 'items')
                             and not (row.get('name_id') or '').strip()):
                         row.pop('name_id', None)

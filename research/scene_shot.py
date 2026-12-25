@@ -25,7 +25,7 @@ from ffta.scene import stage as scene
 from ffta.ui import stageview
 from research import scene_trace
 
-SLACK = 9               # one step of 5 bits, 8 or 9 as a byte (pic/bgr.py)
+SLACK = 9
 
 
 def poked(rom, event, pokes):

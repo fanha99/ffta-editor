@@ -40,25 +40,20 @@ def seen_objects(objects):
     others."""
     def on(o):
         w, h = SIZES[o[0] >> 14, o[1] >> 14]
-        if o[0] & 0x300 == 0x300:       # a double-size box
+        if o[0] & 0x300 == 0x300:
             w, h = 2 * w, 2 * h
         x, y = o[1] & 0x1FF, o[0] & 0xFF
         return (x < 240 or x + w > 512) and (y < 160 or y + h > 256)
     return [o for o in objects if on(o)]
 
 
-# where the target shows from (120, 96) in the captured battle, for routines
-# that draw the caster there first: the battle's camera moves in between
 TARGETS = {a: ((16, -8),) for a in range(239, 247)}
 
 
-# the pose fire_capture.py patches in: (animation, its sprite set 31)
 POSES = {280: 0x34}
-# the same for the skills of skills.py: the caster drawn and its pose
 STANCES = {a: (31, 0x34) for a in (106, 117, 128, 327, 329)}
 
 
-# the unit the game casts these on stands elsewhere in the captured battle
 PLACES = {100: (192, 128), 329: (192, 128)}
 
 
@@ -75,7 +70,6 @@ def cast(rom, animation, **kwargs):
     return spell
 
 
-# where the captured unit's picture and its weapon are in the object tiles
 UNIT_TILES = (range(24, 40), range(296, 297), range(500, 520))
 
 
@@ -196,7 +190,6 @@ def windows(animation, rom, frames, out):
         return struct.unpack_from('<H', frames[n]['io'], at)[0]
 
     on_at = next(n for n in sorted(frames) if io(n, 0) & 0x6C00 == 0x6C00)
-    # ours may have frames before the windows come on
     lead = next(t for t, f in enumerate(effect(rom, animation).frames())
                 if f.windows)
     start = on_at - (lead or 1)
@@ -207,14 +200,12 @@ def windows(animation, rom, frames, out):
     tiles = all(spell.vram[at:at + size]
                 == frames[start + 1]['vram'][at:at + size]
                 for at, size in spell.loaded)
-    # the units beside the target keep moving: a pixel may be over any pose
-    # seen before the cast or after it
     poses = [n for n in sorted(frames) if n in (start - 1, on_at - 1)
              or start + len(mine) + 8 <= n < start + len(mine) + 80]
     under = list({frames[n]['rgb']: screen(frames[n]['rgb'])
                   for n in poses}.values())
     step = 1
-    if len(mine) > 120:             # pixels of a long one are sampled
+    if len(mine) > 120:
         step, under = 5, under[:4]
     wrong, total, rows = [], 0, []
     for t, f in enumerate(mine):
@@ -279,7 +270,6 @@ def main(argv):
         return list(struct.unpack_from('<1024H', frames[n]['vram'],
                                        (control >> 8 & 31) * 0x800))
 
-    # frame 0 of the player is the one before the first cell of the burst
     player = cast(rom, animation)
     probe = player.frames()
     if any(f.windows for f in probe):
@@ -291,14 +281,12 @@ def main(argv):
             a <= 0x10000 + (o[2] & 0x3FF) * 32 < a + size
             for a, size in player.loaded)])
 
-    # the first cell that shows something, or with no burst the first object
     burst = any(f.bg_map and f.layer == 2 for f in probe)
     player_affine = any(f.affine for f in probe)
     backed = any(f.bg3 for f in probe)
     first = next(t for t, f in enumerate(probe)
                  if (f.bg_map and set(f.bg_map) != {0x3FF} if burst
                      else seen_objects(f.objects)))
-    # the map alone can be there before its tiles or its place are
     start = next(n for n in sorted(frames)
                  if not burst and particles_of(n)
                  == seen_objects(probe[first].objects)
@@ -334,13 +322,12 @@ def main(argv):
         """What the game's frame t does not share with our frame i."""
         f, g, cnt = mine[i], frames[start + t], registers(start + t)
         out = []
-        if f.bg_map:                # in the burst's screen block, BG2 or BG3
+        if f.bg_map:
             if not cnt & 0x100 << f.layer:
                 out.append('BG%d on' % f.layer)
             if seen_map(bg_map(start + t, f.layer), f.scroll) != seen_map(f.bg_map,
                                                                  f.scroll):
                 out.append('BG2 map')
-            # swayed lines: the register is left with the first line's
             sway = f.wave[0] if f.wave else 0
             if struct.unpack_from('<HH', g['io'], 0x10 + 4 * f.layer) != (
                     f.scroll[0] + sway & 511, f.scroll[1]):
@@ -349,10 +336,9 @@ def main(argv):
                 out.append('blend')
         elif (burst and i and cnt & 0x400
                 and set(bg_map(start + t)) != {0x3FF}
-                # in colours that are all black it adds nothing
                 and any(struct.unpack_from('<15H', g['pram'], 2 * 97))):
             out.append('BG2 off')
-        if f.affine:                # a rotated BG2: mode 1, its registers
+        if f.affine:
             control = struct.unpack_from('<H', g['io'], 0x0C)[0]
             at = (control >> 8 & 31) * 0x800
             if cnt & 0x407 != 0x401:
@@ -379,7 +365,7 @@ def main(argv):
             if struct.unpack_from('<HH', g['io'], 0x50) != f.blend:
                 out.append('blend')
         pal = struct.unpack_from('<512H', g['pram'])
-        if f.bg3:                   # a BG3 under the BG2
+        if f.bg3:
             entries, scroll = f.bg3[:2]
             if not cnt & 0x800:
                 out.append('BG3 on')
@@ -415,10 +401,6 @@ def main(argv):
                 out.append('object colours')
         return out
 
-    # The game falls a frame behind when it has much to load.  Find which of
-    # our frames each of its frames shows: the next one, or else the same one
-    # again, keeping the fewest repeats.
-    # A repeat before the first cell that shows moves the start back.
     found = start
     for start in (found, found - 1, found - 2):
         reach = {0: (0, [])} if not differs(0, 0) else {}
@@ -451,7 +433,6 @@ def main(argv):
             ', the game showing %d of ours twice, at %s' % (late, at)
             if late else ''))
     else:
-        # say what differs without any repeat
         for t in range(len(mine)):
             for name in differs(t, t):
                 bad.setdefault(name, []).append(t)
@@ -462,7 +443,6 @@ def main(argv):
     wrong = compare_units(spell, mine, frames, start,
                           reach[len(mine) - 1][1] if reach else (),
                           os.path.join(out, 'units.png'))
-    # the game's screen beside ours drawn over the screen before the cast
     before = screen(frames[start - 1]['rgb'])
     rows = []
     for t in range(2, len(mine) - 4, 4 if len(mine) < 60 else 8):
@@ -471,7 +451,7 @@ def main(argv):
         rows += [bytes(c for p in a[y] for c in p) + b[720 * y:720 * y + 720]
                  for y in range(160)]
     write_png(os.path.join(out, 'compare.png'), 480, len(rows), rows)
-    if backed:                  # windows the trace has no lines of
+    if backed:
         screen_pixels(spell, mine, frames, start, before)
     return 0 if reach and not wrong and not any(bad.values()) else 1
 

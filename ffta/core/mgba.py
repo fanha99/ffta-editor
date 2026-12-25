@@ -35,16 +35,12 @@ def command(emulator):
     return [emulator]
 
 
-# libretro.h
 ENV_GET_CAN_DUPE, ENV_SET_PIXEL_FORMAT = 3, 10
 ENV_GET_INPUT_BITMASKS = 51 | 0x10000
 RGB565, XRGB8888 = 2, 1
 SAVE_RAM, JOYPAD_MASK = 0, 256
-# KEYINPUT bit -> RETRO_DEVICE_ID_JOYPAD_*: A B Select Start Right Left Up
-# Down R L
 PAD = (8, 0, 2, 3, 7, 6, 4, 5, 11, 10)
 
-# offsets in mGBA's GBASerializedState
 STATE_PC, STATE_CPSR, STATE_DISPCNT = 0x5C, 0x60, 0x400
 
 
@@ -78,7 +74,6 @@ class Core:
         self.format = 0
         self.want = False
         self.picture = None
-        # the callbacks must stay referenced while the core holds them
         self.callbacks = (
             ENVIRONMENT(self._environment), VIDEO(self._video),
             AUDIO(lambda left, right: None),
@@ -200,7 +195,6 @@ def main(argv):
 
     marks = {int(f) for f in args.dump_at.split(',') if f}
     held = 0x3FF
-    # keys set before the first frame still apply
     for frame in sorted(f for f in script if f <= 0):
         held = script[frame]
     for frame in range(1, args.frames + 1):

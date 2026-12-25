@@ -13,8 +13,8 @@ sav = open(src, 'rb').read()
 copy = savefile.newest(sav)[0]
 data = bytearray(copy.data)
 for i in range(30):
-    data[0x2CC0 + 12 * i + 1] = 1          # placed
-    data[0x2CC0 + 12 * i + 3] = i + 1      # slot
-data[0x2E58] |= 3                          # Bervenia Palace and Ambervale
+    data[0x2CC0 + 12 * i + 1] = 1
+    data[0x2CC0 + 12 * i + 3] = i + 1
+data[0x2E58] |= 3
 savefile.write_new(dst, savefile.rebuild(sav, copy, data), [src])
 print('wrote', dst)

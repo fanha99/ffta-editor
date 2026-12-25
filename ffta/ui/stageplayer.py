@@ -24,7 +24,7 @@ from ffta.ui.player import pause_button
 
 SCALE = 3
 FPS = 60
-AT_MOST = 8             # frames run between two pictures
+AT_MOST = 8
 PRESS = (Qt.Key_X, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)
 
 
@@ -39,7 +39,7 @@ class Sound:
     """What the scene's `bgm`, `sfx` and `volume` sound like.  Without
     QtMultimedia or a sound device it follows along silently."""
 
-    STOP = 0xFF             # `bgm 255`: no music
+    STOP = 0xFF
 
     def __init__(self, rom):
         self.mixer = mixer.Mixer(rom)
@@ -78,7 +78,6 @@ class Sound:
             return
         if self.out is None:
             self.out = self.sink.start()
-            # a head start, so that a late tick does not leave a gap
             self.out.write(bytes(mixer.PER_FRAME * 2 * 5))
         self.out.write(data)
 
@@ -113,11 +112,11 @@ class StagePlayer(QWidget):
         the scene in it."""
         super().__init__(parent, Qt.Window)
         self.image, self.event_, self.tr_ = image, event, words(language)
-        self.presses = []               # frames a button was pressed after
+        self.presses = []
         self.view = None
         self.sound = None
-        self.heard = 0                  # entries of stage.seen the sound has
-        self.waited = 0                 # frames the box has waited
+        self.heard = 0
+        self.waited = 0
         self.setWindowTitle(self.tr_('stage_title'))
         self.setFocusPolicy(Qt.StrongFocus)
         row = QHBoxLayout(self)
@@ -138,7 +137,7 @@ class StagePlayer(QWidget):
         self.audible.setChecked(True)
         for widget in (self.restart, self.pause, self.step_, self.auto,
                        self.fast, self.audible):
-            widget.setFocusPolicy(Qt.NoFocus)   # keys go to the scene
+            widget.setFocusPolicy(Qt.NoFocus)
             buttons.addWidget(widget)
         buttons.addStretch()
         column.addLayout(buttons)
@@ -166,14 +165,13 @@ class StagePlayer(QWidget):
         self.clock.timeout.connect(self.tick)
         self.clock.start(16)
 
-    # ---- the scene ----------------------------------------------------------
     def begin(self):
         """The scene at its start."""
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
             self.view = stageview.View(self.stage.data)
         self.listed, self.waited, self.heard = 0, 0, 0
-        self.rung = 0                   # of stage.sounds
+        self.rung = 0
         if self.sound is None:
             rom = self.stage.data.play_image()
             self.sound = Silence() if rom is None else Sound(rom)
@@ -227,7 +225,7 @@ class StagePlayer(QWidget):
         queue = list(presses)
         while self.stage.frame < frame and not self.stage.over:
             self.stage.step()
-            self.listen(False)          # the music is where it would be
+            self.listen(False)
             while queue and queue[0] <= self.stage.frame:
                 queue.pop(0)
                 self.stage.press()
@@ -235,14 +233,14 @@ class StagePlayer(QWidget):
         self.draw()
 
     def tick(self):
-        now = self.elapsed.nsecsElapsed()    # whole ms would lose 6%
+        now = self.elapsed.nsecsElapsed()
         self.owed += (now - self.last) * FPS / 1e9
         self.last = now
         if self.pause.isChecked() or self.stage.over:
             self.owed = 0.0
             return
         frames = min(int(self.owed), AT_MOST)
-        self.owed = min(self.owed - frames, 1.0)    # a slow PC only slows down
+        self.owed = min(self.owed - frames, 1.0)
         if not frames:
             return
         times = 4 if self.fast.isChecked() else 1
@@ -250,7 +248,6 @@ class StagePlayer(QWidget):
             self.advance(n % times == 0)
         self.draw()
 
-    # ---- what is shown ------------------------------------------------------
     def draw(self):
         picture = self.view.draw(self.stage)
         self.screen_.setPixmap(QPixmap.fromImage(picture).scaled(
@@ -283,7 +280,6 @@ class StagePlayer(QWidget):
         self.sound.close()
         super().closeEvent(event)
 
-    # ---- the keys -----------------------------------------------------------
     def keyPressEvent(self, event):
         if event.key() in PRESS:
             self.press()
