@@ -4,29 +4,24 @@ The picture is the shipped map's two tile layers; tile (x, y) at height h is a
 32x16 diamond centred on (256 + 16*(x-y), 244 + 8*(x+y) - 8*(h-2)) on it
 (docs/guide.md)."""
 import struct
-from array import array
 
+import numpy as np
 from PySide6.QtCore import (QElapsedTimer, QPoint, QPointF, QRect, Qt, QTimer,
                             Signal)
 from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QWidget
 
-from ffta.field import mapdata, terrain
+from ffta.field import mapdata, render_maps, terrain
+from ffta.pic import draw, gba
 from ffta.pic.bgr import rgb
-from ffta.ui import mapsdata
+from ffta.ui import mapsdata, qpic
 from ffta.ui.art import ZOOM
 
 SIZE = 512
 OUT_OF_PLAY, NO_STANDING = 8, 1
 _cache = {}
-_BLANK = array('I', [0xFF202020]) * 8
-
-
-def _tile(data, at):
-    out = []
-    for b in data[at:at + 32]:
-        out += [b & 0xF, b >> 4]
-    return out
+BLANK = 0xFF202020              # where the map shows nothing
+CHECKER = 0xFF404040, 0xFF505050    # behind the tiles of a tile picture
 
 
 def map_picture(workspace, map_id, layers=(1, 0)):
@@ -64,19 +59,14 @@ def tile_picture(workspace, map_id, bank, across=16):
         return None
     data = found[1]()
     colours = _colours(data['palette'])
-    tiles = data['tiles']
-    count = len(tiles) // 32
-    wide, high = across * 8, max(1, (count + across - 1) // across) * 8
-    pixels = [0xFF404040 if (x // 8 + y // 8) % 2 else 0xFF505050
-              for y in range(high) for x in range(wide)]
-    for t in range(count):
-        for k, v in enumerate(_tile(tiles, 32 * t)):
-            if v and bank * 16 + v < len(colours):
-                y = t // across * 8 + k // 8
-                pixels[y * wide + t % across * 8 + k % 8] = \
-                    colours[bank * 16 + v]
-    raw = struct.pack('<%dI' % len(pixels), *pixels)
-    image = QImage(raw, wide, high, QImage.Format_ARGB32).copy()
+    numbers = draw.sheet(gba.tiles(data['tiles'], 4), across, bank)
+    numbers[numbers >= len(colours)] = 0
+    # 0 and 16 are clear in every row: the two colours of the checker
+    y, x = np.indices(numbers.shape)
+    numbers[(numbers == 0) & ((x // 8 + y // 8) % 2 == 0)] = 16
+    table = (colours + [0] * 256)[:256]
+    table[0], table[16] = CHECKER
+    image = qpic.image(numbers, table).convertToFormat(QImage.Format_ARGB32)
     return image, len(colours) // 16
 
 
@@ -110,24 +100,21 @@ def _colours(palette):
 
 
 class _Cells:
-    """A map drawn 8x8 cell by cell, so that only what moves is drawn anew."""
+    """A map drawn 8x8 cell by cell, so that only what moves is drawn anew.
+    A picture of it is uint8 colour numbers, 0 for nothing."""
 
-    def __init__(self, data, layers, blank=_BLANK):
-        self.blank = blank
+    def __init__(self, data, layers, blank=BLANK):
+        self.blank = blank              # ARGB of number 0
         self.colours = _colours(data['palette'])
-        self.tiles, self.base = data['tiles'], data['tile_base']
+        self.memory = render_maps.tile_memory(data)
         self.layers = layers
-        self.entries = struct.unpack_from('<8192H', data['layers'], 0)
-        # animations: (first VRAM tile, tiles, pixels, [(duration, offset)])
-        self.anims = [((a['dest'] & 0xFFFF) // 32, a['size'] // 32,
-                       a['tiles'], a['frames'])
-                      for _, a in sorted(data['anims'].items())]
-        moved = {first + k for first, count, _, _ in self.anims
-                 for k in range(count)}
-        self.moving = [k for k in range(4096)
-                       if any(self.entries[n * 4096 + k]
-                              and self.entries[n * 4096 + k] & 0x3FF in moved
-                              for n in layers)]
+        self.entries = np.frombuffer(data['layers'], '<u2', 8192)
+        self.anims = render_maps.animations(data)
+        moved = [first + k for first, count, _, _ in self.anims
+                 for k in range(count)]
+        both = self.entries.reshape(2, 4096)[list(layers)]
+        self.moving = np.flatnonzero(
+            ((both != 0) & np.isin(both & 0x3FF, moved)).any(0)).tolist()
 
     def frames(self, ticks):
         """The frame each animation shows `ticks` screen frames in."""
@@ -141,63 +128,41 @@ class _Cells:
             found.append(n)
         return tuple(found)
 
-    def draw(self, pixels, cells, shown):
-        """Draw `cells` into `pixels` with the animations at frames `shown`."""
-        moving = {}             # VRAM tile -> (pixels, offset)
-        for (first, count, tiles, frames), n in zip(self.anims, shown):
-            for k in range(count):
-                moving[first + k] = tiles, 32 * (frames[n][1] + k)
-        cache = {}
-        for k in cells:
-            left, top = k % 64 * 8, k // 64 * 8
-            for y in range(8):
-                at = (top + y) * SIZE + left
-                pixels[at:at + 8] = self.blank
-            for layer in self.layers:
-                e = self.entries[layer * 4096 + k]
-                if not e:
-                    continue
-                raw = e & 0x3FF
-                if raw not in cache:
-                    t = raw - self.base
-                    if raw in moving:       # it is copied over what was there
-                        cache[raw] = _tile(*moving[raw])
-                    elif 0 <= t < len(self.tiles) // 32:
-                        cache[raw] = _tile(self.tiles, 32 * t)
-                    else:
-                        cache[raw] = None
-                px = cache[raw]
-                if not px:
-                    continue
-                flip_x, flip_y, bank = e >> 10 & 1, e >> 11 & 1, e >> 12
-                for y in range(8):
-                    sy = 7 - y if flip_y else y
-                    for x in range(8):
-                        v = px[sy * 8 + (7 - x if flip_x else x)]
-                        if v and bank * 16 + v < len(self.colours):
-                            pixels[(top + y) * SIZE + left + x] = \
-                                self.colours[bank * 16 + v]
+    def draw(self, numbers, cells, shown):
+        """Draw `cells` into `numbers` with the animations at frames
+        `shown`."""
+        cells = np.asarray(cells, np.intp)
+        memory = render_maps.copied(self.memory, self.anims, shown)
+        out = np.zeros((len(cells), 8, 8), np.uint8)
+        for layer in self.layers:
+            entries = self.entries[layer * 4096 + cells]
+            top = draw.text_cells(memory, entries)
+            top[entries == 0] = 0       # even where tile 0 is not blank
+            top[top >= len(self.colours)] = 0
+            out = np.where(top, top, out)
+        draw.cells_of(numbers)[cells // 64, cells % 64] = out
 
 
-def _image(pixels):
-    return QImage(pixels.tobytes(), SIZE, SIZE, QImage.Format_ARGB32).copy()
+def _image(cells, numbers):
+    table = [cells.blank] + cells.colours[1:]
+    return qpic.image(numbers, table).convertToFormat(QImage.Format_ARGB32)
 
 
 def _draw(data, layers):
     """(cells, pixels, image) of a map at the start of its animations."""
     cells = _Cells(data, layers)
-    pixels = array('I', [0xFF202020]) * (SIZE * SIZE)
+    pixels = np.zeros((SIZE, SIZE), np.uint8)
     cells.draw(pixels, range(4096), cells.frames(0))
-    return cells, pixels, _image(pixels)
+    return cells, pixels, _image(cells, pixels)
 
 
 class Motion:
     """A map's picture as its water and lava move."""
 
     def __init__(self, cells, pixels):
-        self.cells, self.pixels = cells, pixels[:]
+        self.cells, self.pixels = cells, pixels.copy()
         self.shown = cells.frames(0)
-        self.image = _image(self.pixels)
+        self.image = _image(cells, self.pixels)
 
     def at(self, ticks):
         """Draw the picture `ticks` screen frames in; False if it is as was."""
@@ -206,7 +171,7 @@ class Motion:
             return False
         self.shown = shown
         self.cells.draw(self.pixels, self.cells.moving, shown)
-        self.image = _image(self.pixels)
+        self.image = _image(self.cells, self.pixels)
         return True
 
 
@@ -225,15 +190,10 @@ def animate(widget, motion, show):
 
 def _opaque(picture):
     """The part of `picture` that is not clear."""
-    xs, ys = [], []
-    for y in range(picture.height()):
-        for x in range(picture.width()):
-            if picture.pixel(x, y) >> 24:
-                xs.append(x)
-                ys.append(y)
-    if not xs:
+    box = qpic.opaque_box(picture)
+    if box is None:
         return picture.rect()
-    return QRect(QPoint(min(xs), min(ys)), QPoint(max(xs), max(ys)))
+    return QRect(QPoint(*box[:2]), QPoint(*box[2:]))
 
 
 def centre(x, y, height):

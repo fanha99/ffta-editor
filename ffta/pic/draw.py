@@ -90,6 +90,32 @@ def text_map(tiles, entries, width, add=0, bpp=4):
     return Drawn(numbers, source, 0, 0)
 
 
+def text_cells(tiles, entries, add=0, bpp=4):
+    """uint8 (n, 8, 8) numbers of n tilemap entries, each on its own: to draw
+    some cells of a map again."""
+    return text_map(tiles, entries, 1, add, bpp).numbers.reshape(-1, 8, 8)
+
+
+def cells_of(numbers):
+    """The (rows, columns, 8, 8) cells of a picture of whole tiles, a view:
+    what is written to it is written to `numbers`."""
+    high, width = numbers.shape
+    return numbers.reshape(high // 8, 8, width // 8, 8).swapaxes(1, 2)
+
+
+def sheet(tiles, across, rows=0):
+    """uint8 numbers of all uint8 (n, 8, 8) 4bpp `tiles`, `across` a row and
+    at least one row of them: tile t in palette row rows[t], or all in
+    `rows`."""
+    count = len(tiles)
+    out = np.zeros((max(1, -(-count // across)) * across, 8, 8), np.uint8)
+    rows = np.broadcast_to(np.asarray(rows, np.uint8), count).reshape(-1, 1, 1)
+    out[:count] = np.where(tiles, tiles + rows * 16, 0)
+    high = len(out) // across
+    return out.reshape(high, across, 8, 8).swapaxes(1, 2).reshape(
+        high * 8, across * 8)
+
+
 def placed(frame):
     """The pieces of a Frame where they show: its flips turn each about the
     anchor, then its offset is added."""

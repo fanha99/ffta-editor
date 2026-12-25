@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
                                QPushButton, QScrollArea, QVBoxLayout, QWidget)
 
 from ffta.field import picmap, tilesets
+from ffta.pic import draw, gba
 from ffta.pic.bgr import rgb
+from ffta.ui import qpic
 from ffta.ui.art import ZOOM
 from ffta.ui.data import reference
 from ffta.ui.i18n import words
@@ -22,21 +24,15 @@ FOLDER = 'tilesets'
 
 def _picture(tiles, palette, banks, first=0):
     """The tiles from number `first` on, 32 a row, each in its bank."""
-    colours = [r << 16 | g << 8 | b for r, g, b in
+    colours = [0xFF000000 | r << 16 | g << 8 | b for r, g, b in
                (rgb(int.from_bytes(palette[i:i + 2], 'little'))
                 for i in range(0, len(palette), 2))]
-    count = len(tiles) // 32
-    wide, high = 8 * tilesets.ACROSS, 8 * max(1, -(-count // tilesets.ACROSS))
-    image = QImage(wide, high, QImage.Format_RGB32)
-    image.fill(0x404040)
-    for t in range(count):
-        bank = banks.get(first + t, 0)
-        x0, y0 = t % tilesets.ACROSS * 8, t // tilesets.ACROSS * 8
-        for k in range(64):
-            v = tiles[32 * t + k // 2] >> 4 * (k & 1) & 15
-            if v and bank * 16 + v < len(colours):
-                image.setPixel(x0 + k % 8, y0 + k // 8,
-                               0xFF000000 | colours[bank * 16 + v])
+    pixels = gba.tiles(tiles, 4)
+    numbers = draw.sheet(pixels, tilesets.ACROSS,
+                         [banks.get(first + t, 0) for t in range(len(pixels))])
+    numbers[numbers >= len(colours)] = 0
+    image = qpic.image(numbers, [0xFF404040] + colours[1:])
+    image = image.convertToFormat(QImage.Format_RGB32)
     return image
 
 

@@ -21,6 +21,19 @@ def repainted(picture, colours):
     return out
 
 
+def opaque_box(picture):
+    """(left, top, right, bottom), the last dots within, of what is not clear
+    in `picture`; None if all of it is."""
+    if picture.isNull():
+        return None
+    p = picture.convertToFormat(QImage.Format_ARGB32)
+    dots = np.frombuffer(p.constBits(), '<u4').reshape(p.height(), -1)
+    ys, xs = np.nonzero(dots[:, :p.width()] >> 24)
+    if not len(xs):
+        return None
+    return int(xs.min()), int(ys.min()), int(xs.max()), int(ys.max())
+
+
 def recoloured(picture, change):
     """A copy of `picture` in other colours.  `change` takes a bytearray of
     blue, green, red, alpha and returns as many bytes: the colour table of an
