@@ -314,8 +314,12 @@ routine are not played.
   `0x0839A4DC`, and Shiva's `0x0839A574`, `0x0839A8B8`. Seen in captures and not
   explained: the card's priority turns once more when it changes sequence and
   once after the attack ends, and the closing cards are not mirrored. Shiva
-  matches on all 298 frames (maps, blend, palettes, objects); units and the
-  target's reaction (`0x080F0EF4`) are not played.
+  matches on all 298 frames (maps, blend, palettes, objects, units). The
+  camera has moved so that the target stands at screen (120, 120), and the
+  summoner holds animation `0x98` + facing from before the first frame to the
+  end: both measured (player numbers `summon.target_y`, `summon.pose`), the
+  setter in the loader `0x080E03F8` not read. The target's reaction
+  (`0x080F0EF4`) is not played.
 - The casting effect goes before an animation unless its word is `0x7FFF`, has
   any of bits 12..15, or names colour row 0xB or 0xD (`0x080A6A30`,
   `0x080E2398`). The ability page plays it first, at the target's place, for

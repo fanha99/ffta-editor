@@ -2,8 +2,8 @@
 creature's appearance and attack, and the end.  A creature is one class with
 `appear` and `attack`."""
 
-from ffta.gfx.spell import _at, _ramp
-from ffta.gfx.spells.numbers import Num
+from ffta.gfx.spell import ATTACKER, _at, _ramp
+from ffta.gfx.spells.numbers import Num, Own
 from ffta.gfx.spells.skills import NEVER, Map, Skill, Task
 
 LOADERS = 0x0839A358
@@ -15,6 +15,10 @@ END_Y = 0x0839A4EC
 PANEL_SOUND = 0x0839A4D4
 END_SOUND = 0x0839A4DC
 SINES = 0x08149568
+TARGET_Y = Own('summon.target_y', 120,
+               'screen y of the target once the camera has moved')
+POSE = Own('summon.pose', 0x98,
+           'animation the summoner holds, before the facing')
 
 
 class Panel:
@@ -38,6 +42,7 @@ class Summon(Skill):
     Y = Num(0x080F0CBA, 0x080F0B46, what='y of the panel')
 
     def load(self):
+        self.y = TARGET_Y()
         kind = self.ANIMATION - self.FIRST
         self.load_sequence(_at(self.rom, '<I', LOADERS + 4 * kind)[0],
                            _at(self.rom, '<B', COUNTS + kind)[0])
@@ -159,6 +164,7 @@ class Summon(Skill):
     def routine(self):
         self.panel, self.turn = Panel(), 0
         self.oam.append(((-1, 0), self.panel.pieces))
+        self.struck(0, 0, (ATTACKER[0](), POSE() + (ATTACKER[1]() & 3)), {})
         yield from self.begin()
         yield
         orbit = self.spawn(self.orbit())
