@@ -20,7 +20,6 @@ Of the battle animations (`clip*`) only 45 and 46 are drawn; `picture` is not.
 """
 import struct
 import sys
-from array import array
 
 import numpy as np
 from PySide6.QtGui import QColor, QImage, QPainter
@@ -50,11 +49,10 @@ SIZE = mapview.SIZE             # the map picture, which wraps
 
 def _layers(data):
     """[Motion] of the ground and the props of a map."""
-    clear = array('I', [0]) * 8
     layers = []
     for layer in (1, 0):
-        cells = mapview._Cells(data, (layer,), blank=clear)
-        pixels = array('I', [0]) * (SIZE * SIZE)
+        cells = mapview._Cells(data, (layer,), blank=0)
+        pixels = np.zeros((SIZE, SIZE), np.uint8)
         cells.draw(pixels, range(4096), cells.frames(0))
         layers.append(mapview.Motion(cells, pixels))
     return layers
@@ -127,7 +125,7 @@ class View:
 
     def _painted(self, stage):
         """The ground and the props with the colours and cells `clip 5` set:
-        drawn whole once, then the cells of the colour rows that changed."""
+        drawn once, then given the colours as they are now."""
         filled = () if stage.filled_at else stage.filled
         key = stage.map, stage.cleared, filled
         palette = struct.pack('<256H', *stage.map_palette())
@@ -135,18 +133,10 @@ class View:
             self.painted[key] = _layers(dict(self._data(*key),
                                              palette=palette))
         colours = mapview._colours(palette)
-        for layer, motion in zip((1, 0), self.painted[key]):
-            drawn = motion.cells
-            rows = {i >> 4 for i, (a, b) in enumerate(zip(drawn.colours,
-                                                          colours)) if a != b}
-            if not rows:
-                continue
-            drawn.colours = colours
-            again = [k for k, e in enumerate(
-                drawn.entries[layer * 4096:(layer + 1) * 4096])
-                if e and e >> 12 in rows]
-            drawn.draw(motion.pixels, again, motion.shown)
-            motion.image = mapview._image(motion.pixels)
+        for motion in self.painted[key]:
+            if motion.cells.colours != colours:
+                motion.cells.colours = colours
+                motion.image = mapview._image(motion.cells, motion.pixels)
         return self.painted[key]
 
     def look(self, stage, actor):

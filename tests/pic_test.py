@@ -210,30 +210,62 @@ def screen_maps(rom, store):
             str(unlike[:5]))
 
 
+def layer_reference(data, layer):
+    """One layer of a map as 512 rows of palette indices, decoded pixel by
+    pixel: what render_maps.layer_rows is held against."""
+    tiles, base = data['tiles'], data['tile_base']
+    moving = {}                     # VRAM tile -> (tiles, offset) of frame 0
+    for _, anim in sorted(data['anims'].items()):
+        first = (anim['dest'] & 0xFFFF) // 32
+        for k in range(anim['size'] // 32):
+            moving[first + k] = anim['tiles'], 32 * (anim['frames'][0][1] + k)
+    entries = struct.unpack_from('<4096H', data['layers'], layer * 8192)
+    rows = [bytearray(512) for _ in range(512)]
+    for cell, e in enumerate(entries):
+        if not e:
+            continue
+        raw = e & 0x3FF
+        if raw in moving:
+            source, at = moving[raw]
+        elif 0 <= raw - base < len(tiles) // 32:
+            source, at = tiles, 32 * (raw - base)
+        else:
+            continue
+        flip_x, flip_y, bank = e >> 10 & 1, e >> 11 & 1, e >> 12
+        left, top = cell % 64 * 8, cell // 64 * 8
+        for y in range(8):
+            row = rows[top + y]
+            sy = 7 - y if flip_y else y
+            for x in range(8):
+                sx = 7 - x if flip_x else x
+                v = source[at + sy * 4 + sx // 2] >> (sx & 1) * 4 & 15
+                if v:
+                    row[left + x] = bank * 16 + v
+    return rows
+
+
 def field_maps(rom):
     bad = []
     for number in range(1, mapdata.COUNT + 1):
         data = mapdata.read_map(rom, number)
-        # tile VRAM at the start of the animations
-        vram = np.zeros((1024, 8, 8), np.uint8)
-        base = data['tile_base']
-        block = gba.tiles(data['tiles'], 4)[:1024 - base]
-        vram[base:base + len(block)] = block
-        for _, anim in sorted(data['anims'].items()):
-            first = (anim['dest'] & 0xFFFF) // 32
-            at = 32 * anim['frames'][0][1]
-            moved = gba.tiles(anim['tiles'][at:at + anim['size']], 4)
-            vram[first:first + len(moved)] = moved
-        # an entry of 0 shows nothing, even where the map's tiles begin at
-        # tile 0 with one that is not blank (63, 67; seen in mGBA)
-        vram[0] = 0
+        anims = render_maps.animations(data)
+        vram = render_maps.copied(render_maps.tile_memory(data), anims,
+                                  [0] * len(anims))
         for layer in (0, 1):
             entries = struct.unpack_from('<4096H', data['layers'],
                                          layer * 8192)
+            old = layer_reference(data, layer)
+            # an entry of 0 shows nothing, even where the map's tiles begin
+            # at tile 0 with one that is not blank (63, 67; seen in mGBA)
             got = noted(draw.text_map(vram, entries, 64), vram)
-            if not same_rows(got, render_maps.layer_rows(data, layer)):
+            draw.cells_of(got.numbers)[
+                np.reshape(entries, (64, 64)) == 0] = 0
+            got.source[got.numbers == 0] = -1
+            new = render_maps.layer_rows(data, layer)
+            if not (same_rows(got, old) and new == old):
                 bad.append((number, layer))
-    t.check('%d field maps, both layers, as render_maps.layer_rows'
+    t.check('%d field maps, both layers: text_map and layer_rows as decoded '
+            'pixel by pixel'
             % mapdata.COUNT, not bad,
             '%d differ: %s' % (len(bad), bad[:5]))
 

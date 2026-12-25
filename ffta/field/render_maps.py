@@ -9,53 +9,60 @@ colour 0 of every bank is clear.  Animated tiles show their first frame.
 BG entries and drawing order: docs/formats/maps.md.
 """
 import os
-import struct
 import sys
 
+import numpy as np
+
 from ffta.field import mapdata
-from ffta.gfx import screens_gba as gba
+from ffta.gfx import screens_gba
+from ffta.pic import draw, gba
 
 SIZE = 512                          # the map picture, pixels
 CLEAR = [bank * 16 for bank in range(16)]
 
 
+def tile_memory(data):
+    """uint8 (1024, 8, 8): the tile VRAM of a map, its animations not copied
+    there yet."""
+    memory = np.zeros((1024, 8, 8), np.uint8)       # what an entry can name
+    base = data['tile_base']
+    block = gba.tiles(data['tiles'], 4)[:len(memory) - base]
+    memory[base:base + len(block)] = block
+    return memory
+
+
+def animations(data):
+    """[(first VRAM tile, tiles, pixels, [(duration, offset)])] of a map's
+    animations, in the order they are copied."""
+    return [((a['dest'] & 0xFFFF) // 32, a['size'] // 32,
+             gba.tiles(a['tiles'], 4), a['frames'])
+            for _, a in sorted(data['anims'].items())]
+
+
+def copied(memory, anims, shown):
+    """A copy of `memory` with frame shown[n] of animation n copied over it."""
+    memory = memory.copy()
+    for (first, count, pixels, frames), n in zip(anims, shown):
+        block = pixels[frames[n][1]:frames[n][1] + count]
+        block = block[:max(0, len(memory) - first)]
+        memory[first:first + len(block)] = block
+    return memory
+
+
 def layer_rows(data, layer):
     """One layer as SIZE rows of palette indices."""
-    tiles, base = data['tiles'], data['tile_base']
-    moving = {}                     # VRAM tile -> (tiles, offset) of frame 0
-    for _, anim in sorted(data['anims'].items()):
-        first = (anim['dest'] & 0xFFFF) // 32
-        for k in range(anim['size'] // 32):
-            moving[first + k] = anim['tiles'], 32 * (anim['frames'][0][1] + k)
-    entries = struct.unpack_from('<4096H', data['layers'], layer * 8192)
-    rows = [bytearray(SIZE) for _ in range(SIZE)]
-    for cell, e in enumerate(entries):
-        if not e:
-            continue
-        raw = e & 0x3FF
-        if raw in moving:
-            source, at = moving[raw]
-        elif 0 <= raw - base < len(tiles) // 32:
-            source, at = tiles, 32 * (raw - base)
-        else:
-            continue
-        flip_x, flip_y, bank = e >> 10 & 1, e >> 11 & 1, e >> 12
-        left, top = cell % 64 * 8, cell // 64 * 8
-        for y in range(8):
-            row = rows[top + y]
-            sy = 7 - y if flip_y else y
-            for x in range(8):
-                sx = 7 - x if flip_x else x
-                v = source[at + sy * 4 + sx // 2] >> (sx & 1) * 4 & 15
-                if v:
-                    row[left + x] = bank * 16 + v
-    return rows
+    anims = animations(data)
+    memory = copied(tile_memory(data), anims, [0] * len(anims))
+    entries = np.frombuffer(data['layers'], '<u2', 4096, layer * 8192)
+    numbers = draw.text_map(memory, entries, 64).numbers
+    draw.cells_of(numbers)[entries.reshape(64, 64) == 0] = 0    # shows nothing
+    return [bytearray(row) for row in numbers]
 
 
 def export(rom, outdir):
     for number in range(1, mapdata.COUNT + 1):
         data = mapdata.read_map(rom, number)
-        colours = gba.palette(data['palette'])
+        colours = screens_gba.palette(data['palette'])
         colours += [(0, 0, 0)] * (256 - len(colours))
         props, ground = layer_rows(data, 0), layer_rows(data, 1)
         over = [bytes(p or g for p, g in zip(a, b))
@@ -63,7 +70,7 @@ def export(rom, outdir):
         folder = os.path.join(outdir, '%03d' % number)
         for name, rows in (('ground', ground), ('props', props),
                            ('picture', over)):
-            gba.write_indexed(os.path.join(folder, name + '.png'), rows,
+            screens_gba.write_indexed(os.path.join(folder, name + '.png'), rows,
                               colours[:256], transparent=CLEAR)
     return mapdata.COUNT
 
