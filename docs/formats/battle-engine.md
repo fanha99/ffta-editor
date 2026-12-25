@@ -279,6 +279,7 @@ what)`, read by the players, ignored by a build.
 | `cards.py` | 339 Yellow Card, 337 Yellow Clip | `0x0811A97C`, `0x0811A7C0` |
 | `heartrender.py` | 318 Heart Render | `0x08116CB0` |
 | `checkmate.py` | 139 Checkmate | `0x080FBC1C` |
+| `munch.py` | 284 Munch | `0x0810ADF4` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -682,7 +683,7 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
 every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 139, 141, 143, 170,
-171, 184, 220, 222, 231, 300, 306, 318, 327, 329, 335, 339 (300 with `0x080DD5EC` patched to 0 and
+171, 184, 220, 222, 231, 284, 300, 306, 318, 327, 329, 335, 339 (300 with `0x080DD5EC` patched to 0 and
 `0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
 Differ:
 
@@ -749,6 +750,22 @@ Checkmate (`0x080FBC1C`; loader `0x0839CF58`, 3 entries):
   (delay 120), reaction `0x0839CF7C`, sound table `0x0839CF94`.
 - 60 frames on, the picture's scales follow two s16 tables of 60 entries,
   across `0x0839CF9C` and down `0x0839D014`.
+
+Munch (`0x0810ADF4`; loader `0x083A1D64`, 4 entries):
+
+- Attacker pose `0x5C` (entry `0x083A1E1C`), particles from the table at
+  `0x08149F04` by facing, sound `0x083A1E20`.
+- The item is the s16 at target `+0x28` (`0x080DD56C`). With no item, or with
+  bit 7 of target `+0x0C` clear (`0x080DD580`), it goes straight to the
+  reaction (the second entry of `0x083A1DF4` when there is no item).
+- Else the item's icon (cell `0x083954B8`, tiles at object `0x3D3`, palette
+  row 8) sits 32 pixels above the target, blinks for 6 frames, then palette
+  script `0x0894A76C` (delay 20), sound `0x083A1E28`, particles `0x083A1DC4`
+  (2 entries) and the reaction.
+- The capture patches `0x0810AEEE` (pose `0x34`), `0x0810AF90` (the flag
+  branch) and `0x0810AED4` (item 1). `fire_compare.py` reports the icon's
+  frames as a particles difference: it leaves objects outside `loaded` out of
+  the game's side. Object for object with them in, all 182 frames are equal.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 

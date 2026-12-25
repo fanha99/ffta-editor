@@ -39,6 +39,7 @@ bind      Bind
 cards     Yellow Clip and Yellow Card: a moving sprite
 heartrender Heart Render: the attacker goes and returns
 checkmate  Checkmate: a picture stretched on a rotated background
+munch     Munch: the target's item over it
 aim       Aim: Armor, Weapon and Wallet
 aimlimb   Aim: Legs, Arm
 steal     the Thief's Steal skills
@@ -103,6 +104,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('lvspells', 'LvSpell') for a in (300, 306)},
           266: ('blowup', 'Blowup'), 98: ('blowup', 'Meltdown'),
           318: ('heartrender', 'HeartRender'), 139: ('checkmate', 'Checkmate'),
+          284: ('munch', 'Munch'),
           335: ('bind', 'Bind'),
           337: ('cards', 'YellowClip'), 339: ('cards', 'YellowCard'),
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
