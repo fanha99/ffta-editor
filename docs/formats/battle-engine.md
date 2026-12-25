@@ -276,6 +276,7 @@ what)`, read by the players, ignored by a build.
 | `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
 | `blowup.py` | 98 Meltdown, 266 Blowup | `0x080F6520`, child `0x080F6490` |
 | `bind.py` | 335 Bind | `0x0811A488` |
+| `cards.py` | 339 Yellow Card | `0x0811A97C` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -721,6 +722,12 @@ Bind (`0x0811A488`; loader `0x083A6650`, 3 entries):
 - Two engine sprites of `0x084F6130` on the target; after a wait a third of
   `0x084FE8B0`, in front of them in OAM. The reaction (`0x083A6674`) starts with
   it, no delay.
+
+Yellow Card (`0x0811A97C`; loader `0x083A67B4`, 2 entries):
+
+- One map sprite (`0x088F3604`) on the target, moved by linear interpolation
+  over a blend sequence (`0x0894DEA8`), from 8 pixels over the target to 24
+  under; then the reaction (`0x083A67CC`) and a second sound.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 
