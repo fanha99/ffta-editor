@@ -2,10 +2,8 @@
 """The picture of a Stage (ffta/scene/stage.py): the map and who stands on it,
 as the 240x160 screen shows them.
 
-    python -m ffta.ui.stageview EVENT FRAME out.png [--assets FOLDER]
-
-With --assets everything drawn is read from that folder (extract_all writes
-one), not from the ROM.
+    python -m ffta.ui.stageview EVENT FRAME out.png
+        [--rom ROM | --workspace DIR]
 
 The screen is the map picture from the camera's position on.  A unit's
 position is 4 pixels under the middle of its tile; its frames place their
@@ -20,7 +18,6 @@ higher tile that is not behind the unit (docs/formats/maps.md).
 
 Of the battle animations (`clip*`) only 45 and 46 are drawn; `picture` is not.
 """
-import os
 import struct
 import sys
 from array import array
@@ -29,9 +26,8 @@ import numpy as np
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from ffta.gfx import sprites
-from ffta.gfx import sheets as sheetfile
 from ffta.pic.bgr import rgb
-from ffta.scene import assetdata, romdata
+from ffta.scene import built, romdata
 from ffta.scene import castfx
 from ffta.scene import clipfx
 from ffta.scene import flyfx
@@ -65,14 +61,11 @@ def _layers(data):
 
 
 class View:
-    """Draws stages of one image; keeps what it has decoded.  A set whose
-    sheet under `sheets` (ffta/gfx/sheets.py) was edited is drawn from it."""
+    """Draws stages of one image; keeps what it has decoded."""
 
-    def __init__(self, source, sheets=None):
-        """`source` is a ROM image or an assetdata.AssetData."""
+    def __init__(self, source):
+        """`source` is a ROM image or a romdata.RomData."""
         self.data = romdata.of(source)
-        self.folder, self.edited = sheets, {}
-        self.problems = []              # sheets that cannot be used, and why
         self.maps, self.poses, self.shadows = {}, {}, {}
         self.recoloured = {}            # map: its layers in a hole's colours
         self.cast = None, None, None    # `clip 47`: its frames, made once
@@ -271,21 +264,15 @@ class View:
             if action >= len(actions) or not actions[action]:
                 return []
             records = actions[action]
-        sheet = self.sheet(number)
-        cells = sheet and self._cells(sheet, palette, action)
         colours = self._colours(palette)
-        frames, shown = [], 0
+        frames = []
         for command, duration, dx, dy, flip_x, flip_y, picture \
                 in records:
             if command == sprites.EVENT:
                 if frames:              # the picture before stays
                     frames[-1] = (frames[-1][0] + duration, frames[-1][1])
                 continue
-            cell = cells[0][shown] if cells and shown < len(cells[0]) \
-                else None
-            shown += 1
-            if command == sprites.BLANK or picture is None \
-                    or cells and cell is None:
+            if command == sprites.BLANK or picture is None:
                 frames.append((duration, []))
                 continue
             out = []
@@ -297,54 +284,16 @@ class View:
                 if flip_y:
                     y = -y - h
                 x, y = x + dx, y + dy
-                if cell is None:
-                    image = qpic.image(np.frombuffer(b''.join(map(
-                        bytes, rows)), np.uint8).reshape(h, w), colours)
-                    if flip_x or flip_y:
-                        image = image.mirrored(flip_x, flip_y)
-                else:           # the cell has the flips and the offset
-                    ax, ay = cells[1]
-                    image = cell.copy(x + ax, y + ay, w, h)
+                image = qpic.image(np.frombuffer(b''.join(map(
+                    bytes, rows)), np.uint8).reshape(h, w), colours)
+                if flip_x or flip_y:
+                    image = image.mirrored(flip_x, flip_y)
                 if facing & 2:
                     x = -x - w
                     image = image.mirrored(True, False)
                 out.append((image, x, y))
             frames.append((duration, out))
         return frames
-
-    def sheet(self, number):
-        if self.folder and number not in self.edited:
-            try:
-                self.edited[number] = sheetfile.edited(
-                    os.path.join(self.folder, '%03d' % number))
-            except (ValueError, KeyError) as e:     # drawn as the game has it then
-                self.edited[number] = None
-                self.problems.append(str(e))
-        return self.edited.get(number)
-
-    def _cells(self, sheet, palette, action):
-        """([QImage or None of each frame of an action in an edited sheet],
-        anchor); None when the sheet has no such action.  The colours are the
-        game's, unless the sheet has its own."""
-        meta, rows, own = sheet
-        row = next((r for r in meta['rows'] if r['action'] == action), None)
-        if row is None:
-            return None
-        table = self._colours(palette) if own is None \
-            else [0] + self._argb(own)
-        table += [0] * (256 - len(table))
-        width, height = meta['cell']
-        cells = []
-        for frame in row['frames']:
-            image = None
-            if frame['cell']:
-                column, line = frame['cell']
-                image = qpic.image(np.frombuffer(b''.join(
-                    bytes(r[column * width:(column + 1) * width]) for r in
-                    rows[line * height:(line + 1) * height]),
-                    np.uint8).reshape(height, width), table)
-            cells.append(image)
-        return cells, meta['anchor']
 
     def shadow(self, palette, rows):
         if (palette, rows) not in self.shadows:
@@ -1104,7 +1053,7 @@ def faded(screen, white, by):
 
 
 def main(argv):
-    source, argv = assetdata.take_source(argv)
+    source, argv = built.take_source(argv)
     if len(argv) != 3:
         print(__doc__)
         return 2

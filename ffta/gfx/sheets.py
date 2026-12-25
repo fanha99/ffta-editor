@@ -138,21 +138,6 @@ def read(path, meta):
     return rows, colours
 
 
-def edited(folder):
-    """(meta, rows, own colours or None) of a sheet changed since it was
-    written, else None."""
-    try:
-        with open(os.path.join(folder, META)) as f:
-            meta = json.load(f)
-        path = os.path.join(folder, SHEET)
-        with open(path, 'rb') as f:
-            if hashlib.sha1(f.read()).hexdigest() == meta['sha1']:
-                return None
-    except OSError:
-        return None
-    return (meta, *read(path, meta))
-
-
 def across(meta):
     """The number of columns of a set's sheet."""
     return max(sum(1 for f in r['frames'] if f['cell']) for r in meta['rows'])

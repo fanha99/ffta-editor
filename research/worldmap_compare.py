@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The Python world map screen against mGBA's, pixel by pixel.
 
-    python research/worldmap_compare.py <rom> <newgame.sav> <assets> <outdir>
+    python research/worldmap_compare.py <rom> <newgame.sav> <workspace> <outdir>
         [--rom2 IMAGE] [case ...]
 
-<assets> holds world/ and screens/ (an extracted folder or a workspace).  For
+The drawer reads world/ and screens/ of <workspace>, else the ROM's.  For
 each case the emulator is run to one frame, the screen's state is read from its
-RAM, the drawer draws that state from <assets> and the share of equal pixels
+RAM, the drawer draws that state from <workspace> and the share of equal pixels
 (5 bits a channel) is printed; OUTDIR gets emulator, drawing and difference
 side by side.  The drawer's animation phases are not in RAM in a usable form,
 so the phase of each sprite is the one that matches best.
@@ -323,11 +323,11 @@ def main(argv):
         i = argv.index('--rom2')
         other = argv[i + 1]
         del argv[i:i + 2]
-    rom, sav_path, assets, out = argv[:4]
+    rom, sav_path, folder, out = argv[:4]
     os.makedirs(out, exist_ok=True)
     with open(sav_path, 'rb') as f:
         sav = world_save(f.read())
-    world = worldview.World(assets)
+    world = worldview.World(folder)
     for name in argv[4:] or list(CASES) + ['journey'] + list(EFFECTS):
         if name in EFFECTS:
             effect(world, other or rom, sav, name, out)

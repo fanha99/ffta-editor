@@ -10,6 +10,7 @@ steps a scene shows nothing of (LEFT_OUT).
 """
 from ffta import campaign
 from ffta.core.follow import Follow
+from ffta.core.rompath import take_rom
 from ffta.field import mapdata
 from ffta.gamedata import index
 from ffta.gfx import portraits
@@ -24,8 +25,6 @@ SPELLS = ('audio', 'spells')            # what an ability's effect is played of
 
 
 class BuiltData(romdata.RomData):
-    sheets = None           # the image has the edited sheets already
-
     def __init__(self, image, base, scenes=()):
         """`base` is the ROM the image was built on."""
         super().__init__(image)
@@ -48,3 +47,15 @@ def of(ws):
     data._cache['numbers'] = numbers.load(ws.files)
     spell_numbers.use(ws.at('spells/player.tsv'))
     return data
+
+
+def take_source(argv):
+    """(what the player reads, the other arguments): the workspace
+    `--workspace` names, with its edits, else the ROM image."""
+    if '--workspace' in argv:
+        from ffta.workspace import Workspace
+        at = argv.index('--workspace')
+        return of(Workspace(argv[at + 1])), argv[:at] + argv[at + 2:]
+    path, argv = take_rom(argv)
+    with open(path, 'rb') as f:
+        return f.read(), argv

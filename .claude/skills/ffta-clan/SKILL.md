@@ -1,6 +1,6 @@
 ---
 name: ffta-clan
-description: Work on the player's clan of FFTA from the game's own code - members, the starting clan, the save's records, what scripts and battles take from it - find the data a routine reads, export it to assets and workspaces, build it back into the ROM, then use it in Python from the exported files. Use when asked to study, export, edit or show the player's clan or its units (roster, recruits, select_unit, clan menu, clan level).
+description: Work on the player's clan of FFTA from the game's own code - members, the starting clan, the save's records, what scripts and battles take from it - find the data a routine reads, export it to assets and workspaces, build it back into the ROM, then use it in Python from the ROM or a workspace. Use when asked to study, export, edit or show the player's clan or its units (roster, recruits, select_unit, clan menu, clan level).
 ---
 
 # The player's clan
@@ -32,11 +32,11 @@ save field the routine reads.
 ## 2. Find the data
 
 The player reads through `ffta/scene/romdata.py` (the ROM, or a workspace built
-in memory: `built.py`) or `assetdata.py` (an exported folder). Often it is exported already: `units/units.tsv` (encounter 28 is New
+in memory: `built.py`) never from `assets/`. Often it is exported already: `units/units.tsv` (encounter 28 is New
 Game's clan), `engine/editor/job_looks.tsv`, `names/`.
 
 Missing data gets a reader in the module of its topic, an export a person can
-edit (TSV, indexed PNG, JSON), the same method on `RomData` / `AssetData`, and a
+edit (TSV, indexed PNG, JSON), a method on `RomData`, and a
 writer applied from `ffta/campaign.py` `STEPS` (file in `WHOLE` of
 `workspace.py`). A new exported file that no folder in `PLACES` of
 `ffta/shipped.py` covers needs a row there (`STEPS` for `engine/`): that gives a
@@ -54,7 +54,7 @@ of the change in `PROGRESS.md` or ask for it, do not edit it.
 ## 4. Check
 
 ```sh
-python -m ffta.scene.clan ASSETS [--sav SAV [--slot N]]
+python -m ffta.scene.clan WORKSPACE [--sav SAV [--slot N]]
 python tests/test.py roster            # --boot: a new game's save and select_unit against mGBA
 python tests/test.py clan              # recruits, clan levels, gifts, experience
 python tests/test.py shipped workspace # after a new or changed exported file

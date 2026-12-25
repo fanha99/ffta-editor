@@ -487,11 +487,6 @@ class AssetData:
             return out
         return self._once(('listed', number), make)
 
-    @property
-    def sheets(self):
-        """Where a view looks for edited sheets: these sprite sets."""
-        return os.path.join(self.folder, 'sprites')
-
     def _sheet(self, number):
         """(anchor, cell size, rows of sheet.png, {picture name: (cell or
         None, dx, dy, flip_x, flip_y) of a frame that shows it})."""
@@ -646,22 +641,6 @@ def weather_tiles(path):
     return [[[v & 15 for v in rows[y * 8 + j][x * 8:x * 8 + 8]]
              for j in range(8)]
             for x, y, _ in (places[129], places[130])]
-
-
-def take_source(argv):
-    """(what the player reads, the other arguments): the folder `--assets`
-    names, or the workspace there with its edits; else the ROM image."""
-    if '--assets' in argv:
-        at = argv.index('--assets')
-        folder, argv = argv[at + 1], argv[:at] + argv[at + 2:]
-        if os.path.isfile(os.path.join(folder, 'mod.json')):
-            from ffta.scene import built
-            from ffta.workspace import Workspace
-            return built.of(Workspace(folder)), argv
-        return AssetData(folder), argv
-    path, argv = take_rom(argv)
-    with open(path, 'rb') as f:
-        return f.read(), argv
 
 
 def main(argv):

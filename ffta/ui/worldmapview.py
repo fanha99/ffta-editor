@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
 
 from ffta.gamedata import worldmenu, worldpub, worldview, worldwalk
 from ffta.pic import bgr
-from ffta.scene import clan
+from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
 from ffta.ui.inputs import ComboBox
 
@@ -331,7 +331,11 @@ class WorldMapView(QWidget):
     def open_pub(self, location):
         """The pub of a town: its own screen until it is left."""
         if self.room is None:
-            self.room = pubview.Room(self.world)
+            try:
+                self.room = pubview.Room(self.world, built.of(self.ws))
+            except (Exception, SystemExit) as e:    # an edit that is refused
+                self.fail(e)
+                return
             self.members = clan.new_game(self.room.data).members
         worldpub.open(self.world, self.state, location)
         self.show_state(self.state)

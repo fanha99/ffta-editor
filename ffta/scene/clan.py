@@ -1,7 +1,7 @@
 """The player's clan, for a preview that has no save: the clan New Game
 starts with, or the one of a battery save, and the pick of `select_unit`.
 
-    python -m ffta.scene.clan ASSETS [--sav SAV [--slot N]]
+    python -m ffta.scene.clan WORKSPACE [--sav SAV [--slot N]]
 
 `data` is an assetdata.AssetData (an exported folder), or a romdata.RomData (a
 ROM, or a workspace's edits built in memory: built.py).
@@ -10,7 +10,6 @@ The starting clan is encounter 28's unit list (units.tsv; the game's New Game,
 0x0800977C).  Facts: docs/formats/save.md, "The clan".
 """
 import copy
-import os
 import sys
 
 from ffta import savefile
@@ -699,7 +698,8 @@ def from_ram(data, ram):
 
 
 def main(argv):
-    from ffta.scene import assetdata
+    from ffta.scene import built
+    from ffta.workspace import Workspace
     argv = list(argv)
     slot = sav = None
     if '--slot' in argv:
@@ -713,7 +713,7 @@ def main(argv):
     if len(argv) != 1:
         print(__doc__)
         return 2
-    data = assetdata.AssetData(argv[0])
+    data = built.of(Workspace(argv[0]))
     if sav:
         with open(sav, 'rb') as f:
             clan = from_save(data, f.read(), slot)

@@ -213,7 +213,7 @@ skills 1, items 362 x10, 367 x4, 373 x4, 375 x2; the names offered are
 characters name 2 (Marche) and clan name 0 (`0x08565F14`).
 
 `ffta/scene/clan.py` gives a preview this clan or a save's
-(`python -m ffta.scene.clan ASSETS [--sav SAV]`).
+(`python -m ffta.scene.clan WORKSPACE [--sav SAV]`).
 
 gba-recomp never writes a save back, so `savefile.py newgame` patches a hook
 (`ffta/savehook.s`) into a temporary ROM: the game's own save routine runs and

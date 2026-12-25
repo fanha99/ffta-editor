@@ -1,10 +1,10 @@
-"""The world map screen drawn from exported files only: no ROM, no build.
+"""The world map screen drawn from the files of a workspace, those it
+lacks from the ROM.
 
-    python -m ffta.gamedata.worldview ASSETS OUT.png [--cursor X,Y]
+    python -m ffta.gamedata.worldview WORKSPACE OUT.png [--cursor X,Y]
         [--scroll N] [--place LOC:SLOT] [--party SLOT] [--day M:D] [--funds N]
 
-ASSETS is an extracted folder or a workspace: screens/ (pictures, sheets and
-banks/) and world/ (tables and names).  The layout and the screen's constants
+It reads screens/ (pictures, sheets and banks/) and world/ (tables and names).  The layout and the screen's constants
 are the game's code, ported here; routines are named beside them.  The list
 menus are worldmenu.py's; the other windows are not drawn.  docs/formats/graphics.md ("World map screen").
 """
@@ -475,7 +475,7 @@ def write_png(path, rows):
 
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('assets')
+    ap.add_argument('workspace')
     ap.add_argument('out')
     ap.add_argument('--cursor')
     ap.add_argument('--scroll', type=int)
@@ -484,7 +484,8 @@ def main(argv):
     ap.add_argument('--day', metavar='M:D')
     ap.add_argument('--funds', type=int)
     args = ap.parse_args(argv)
-    world, state = World(args.assets), new_state()
+    from ffta.workspace import Workspace
+    world, state = World(Workspace(args.workspace).files), new_state()
     if args.place:
         state['places'] = {int(l): (int(s), 1) for l, s in
                            (p.split(':') for p in args.place)}

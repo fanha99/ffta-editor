@@ -7,27 +7,18 @@ from PySide6.QtGui import QImage, QPainter
 
 from ffta.gamedata import worldpub, worldview
 from ffta.pic import bgr
-from ffta.scene import assetdata, boxtext, stage as scene
+from ffta.scene import boxtext, stage as scene
 from ffta.ui import stagebox, stageview
 
 STEPS = 600                 # frames a room's event gets to finish
 BOX_CORNER = 0x82           # right of the top: the keeper's portrait there
 
 
-class _Data(assetdata.AssetData):
-    def __init__(self, files):
-        super().__init__(files.folder)
-        self.files = files
-
-    def map_data(self, number):
-        self.files.complete('maps/%03d' % number)
-        return super().map_data(number)
-
-
 class Room:
-    def __init__(self, world):
-        self.world = world
-        self.data = _Data(world.files)
+    def __init__(self, world, data):
+        """`data` is what the scene player reads of the same workspace
+        (ffta.scene.built)."""
+        self.world, self.data = world, data
         self.event, = world.screen['pub_event']
         self.stage = scene.Stage(self.data, self.data.script(self.event))
         self.stage.event = self.event

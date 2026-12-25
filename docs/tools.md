@@ -268,12 +268,15 @@ Each stage prints what it produced beside the figures of our known-good run.
 | `assets/sprites/NNN/` | each unit sprite set as one `sheet.png`: a row an action, its pictures in order, the unit at the same point of every cell; `sprite.json`, `frames.tsv` |
 | `assets/portraits/`, `icons/`, `screens/`, `font/` | portraits, item icons, menu and title pictures, the font |
 | `assets/screens/banks/` | screen pictures put together (piece banks, piece lists, menu tilemaps): a `sheet.png` and `bank.json` each |
-| `assets/spells/`, `scene/` | what the spell and scene players read ([spells](formats/battle-engine.md#editable-spell-data), [scenes](design/scene-player.md#data)) |
-| `assets/engine/` | what the scene player reads that nothing else exports |
+| `assets/spells/`, `scene/` | spell and scene data ([spells](formats/battle-engine.md#editable-spell-data), [scenes](design/scene-player.md#data)) |
+| `assets/engine/` | scene data that nothing else exports |
 | `assets/stats/`, `names/`, `laws/`, `world/`, `battles/`, `units/`, `ai/`, `clan/`, `learn.tsv` | the tables, as in a [workspace](workspace.md) |
 | `assets/dialogue.txt`, `scripts.txt`, `music/` | dialogue, cutscene scripts, songs as MIDI |
 | `assets/audio/` | the sound as [editable files](formats/audio.md#editable-files), and an index of all 454 songs |
 | `assets/terrain/`, `palettes/`, `blobs/`, `text/`, `encounters/`, ... | what `extract_all` reads to check the formats, as JSON |
+
+It is for looking at and for checking the formats: the editor and the players draw
+from the ROM or a workspace, never from here.
 
 Every PNG is indexed (palette) with its clear colour marked.
 

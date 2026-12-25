@@ -290,9 +290,6 @@ def main():
         wrong = compare(data, built, mine, theirs, views)
         t.check('event %d, edited, as the build has it' % mine, not wrong,
                 wrong)
-        if app:
-            t.check('event %d: every sheet can be used' % mine,
-                    not views[0].problems, views[0].problems)
 
     # what the scenes above may not show, set against the build directly
     for number in (56, 57):
@@ -385,7 +382,6 @@ def main():
         t.check('the window plays it, with sound',
                 window.stage.frame == 400 or window.stage.over,
                 window.stage.error)
-        t.check('and no sheet folder of assets/', window.view.folder is None)
         window.close()
     t.finish()
 

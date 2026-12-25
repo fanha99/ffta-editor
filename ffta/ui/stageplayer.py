@@ -2,11 +2,11 @@
 ffta/ui/stageview.py), beside the mGBA preview of ffta/ui/player.py.
 
     python -m ffta.ui.stageplayer EVENT [--language en|vi]
+        [--rom ROM | --workspace DIR]
 
 A press is remembered with its frame, so any earlier frame can be shown again
 by running the scene anew up to it.
 """
-import os
 import sys
 
 from PySide6.QtCore import QElapsedTimer, QTimer, Qt
@@ -15,8 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout, QLabel,
                                QListWidget, QListWidgetItem, QPushButton,
                                QVBoxLayout, QWidget)
 
-from ffta.core.rompath import ROOT
-from ffta.scene import assetdata, scriptasm
+from ffta.scene import built, scriptasm
 from ffta.sound import mixer
 from ffta.scene import stage as scene
 from ffta.ui import stageview
@@ -24,8 +23,6 @@ from ffta.ui.i18n import words
 from ffta.ui.player import pause_button
 
 SCALE = 3
-# an edited sheet here shows in the scene, without a build
-SHEETS = os.path.join(ROOT, 'assets', 'sprites')
 FPS = 60
 AT_MOST = 8             # frames run between two pictures
 PRESS = (Qt.Key_X, Qt.Key_Space, Qt.Key_Return, Qt.Key_Enter)
@@ -112,7 +109,7 @@ class Silence:
 
 class StagePlayer(QWidget):
     def __init__(self, image, event, language, parent=None):
-        """`image` is a ROM or an assetdata.AssetData, `event` the number of
+        """`image` is a ROM or a built.BuiltData, `event` the number of
         the scene in it."""
         super().__init__(parent, Qt.Window)
         self.image, self.event_, self.tr_ = image, event, words(language)
@@ -174,9 +171,7 @@ class StagePlayer(QWidget):
         """The scene at its start."""
         self.stage = scene.Stage.of_event(self.image, self.event_)
         if self.view is None:
-            # a workspace's data has its own sheets applied already
-            self.view = stageview.View(
-                self.stage.data, getattr(self.stage.data, 'sheets', SHEETS))
+            self.view = stageview.View(self.stage.data)
         self.listed, self.waited, self.heard = 0, 0, 0
         self.rung = 0                   # of stage.sounds
         if self.sound is None:
@@ -270,7 +265,7 @@ class StagePlayer(QWidget):
         if new:
             self.lines.setCurrentRow(self.lines.count() - 1)
             self.lines.scrollToBottom()
-        self.status.setText('\n'.join([self.told(), *self.view.problems]))
+        self.status.setText(self.told())
 
     def told(self):
         said = [self.tr_('stage_frame', self.stage.frame)]
@@ -310,7 +305,7 @@ def main(argv):
         at = argv.index('--language')
         language = argv[at + 1]
         argv = argv[:at] + argv[at + 2:]
-    source, argv = assetdata.take_source(argv)
+    source, argv = built.take_source(argv)
     if len(argv) != 1:
         print(__doc__)
         return 2

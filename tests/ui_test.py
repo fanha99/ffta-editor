@@ -1047,6 +1047,23 @@ def world_map(qt, window, ws, errors):
     t.check('every place can be shown', len(view.state['places']) > 25
             and view.state['open'] == 3 and view.image is not None,
             len(view.state['places']))
+    bad = ws.at('scenes/refused.json')
+    os.makedirs(os.path.dirname(bad), exist_ok=True)
+    with open(bad, 'w') as f:
+        f.write('{"name": "refused", "text": [], "script": ["no_such"]}')
+    view.open_pub(2)
+    t.check('the pub names an edit the build refuses',
+            view.room is None and 'no_such' in view.status.text(),
+            view.status.text())
+    os.remove(bad)
+    files = {n for _, _, names in os.walk(ws.at('maps')) for n in names}
+    view.restart()
+    before = view.image
+    view.open_pub(2)
+    t.check('the pub opens and puts no file in the workspace',
+            view.room is not None and view.image != before
+            and files == {n for _, _, names in os.walk(ws.at('maps'))
+                          for n in names}, view.status.text())
     t.check('looking at the map edits nothing', not any(ws.status().values())
             and not errors, errors)
     window.close_world_map()

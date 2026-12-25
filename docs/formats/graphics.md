@@ -279,7 +279,7 @@ feathers `0x089511A4`, buttons `0x089511F8`, figures `0x08951220` (party),
 ### World map screen
 
 At rest (walking screen), back to front; `ffta/gamedata/worldview.py` draws it
-from the exported files.
+from a workspace's files, else the ROM's.
 
 | what | where |
 |---|---|
@@ -306,7 +306,7 @@ edited files.
 ### World map menus
 
 The list windows: START opens the foot menu; its rows open the System menu and
-the Area List.  `ffta/gamedata/worldmenu.py` draws the three from the exported
+the Area List.  `ffta/gamedata/worldmenu.py` draws the three from the same
 files (mGBA: every pixel).
 
 | what | where |

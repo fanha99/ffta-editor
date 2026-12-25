@@ -19,14 +19,13 @@ All shipped scenes play; what is not drawn is under [Unknowns](#unknowns).
 ## Data
 
 The player takes its data through one interface, with two sources:
-`ffta/scene/romdata.py` (a ROM image) and `ffta/scene/assetdata.py` (an exported
-folder; `--assets FOLDER` on `ffta.ui.stageview` and `ffta.ui.stageplayer`). A
-workspace is the first: `ffta/scene/built.py` builds its edits into an image in
+a ROM image and a workspace (`--workspace DIR` on `ffta.ui.stageview` and
+`ffta.ui.stageplayer`), both read by `ffta/scene/romdata.py`; nothing is drawn
+from `assets/`. For a workspace `ffta/scene/built.py` builds its edits into an image in
 memory (`Workspace.image`, kept until a file changes; without the laws, world
 map and AI steps) and reads that, following the tables a build moves. The
 editor's quick view uses it; `tests/review_test.py` sets it against the whole
-build. On unedited data ROM and folder give the same pictures
-over events 1..233. `assets/engine/` holds what no other exporter wrote (opcode
+build. The pub of the world map is drawn from the same data. An export's `engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names). A unit's
 picture is cut out of `sprites/NNN/sheet.png` object by object (`sprite.json`
@@ -36,8 +35,8 @@ Sound and spells: `spells/` (tiles, palettes, numbers, `data/`), `scene/data/`
 and `audio/` are put into an otherwise empty image of the ROM's size
 (`ffta/playdata.py`; [spell data](../formats/battle-engine.md#editable-spell-data),
 [sound](../formats/audio.md#editable-files)); all 454 songs and the animations
-come out as from the ROM. This is for an exported folder; a workspace's sound
-and spells are played from the built image.
+come out as from the ROM. That checks the exported files; the players take sound
+and spells from the ROM or the built image.
 
 An edit the build refuses stops the quick view, with the build's message.
 

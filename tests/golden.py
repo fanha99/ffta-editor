@@ -167,7 +167,7 @@ def scenes(numbers):
     data, out = built.of(_workspace()), {}
     for event in numbers:
         s = stage.Stage.of_event(data, event)
-        view = stageview.View(s.data, s.data.sheets)
+        view = stageview.View(s.data)
         while not s.over and s.frame < FRAMES:
             s.step()
             if any(x.state == stage.KEY for x in s.scripts):

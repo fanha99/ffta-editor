@@ -24,7 +24,7 @@ from ffta.core import mgba
 from ffta.core.png import write_png
 from ffta.core.rompath import default_rom
 from ffta.gamedata import worldpub, worldview
-from ffta.scene import clan
+from ffta.scene import built, clan
 from ffta.ui import worldpub as room_ui
 from worldmap_data_boot import A, DOWN, TRAVEL_KEYS, world_save
 
@@ -86,9 +86,10 @@ def main(argv):
     run({}, 60)
 
     app = QGuiApplication.instance() or QGuiApplication([])
-    files = workspace.Workspace(folder).files
+    ws = workspace.Workspace(folder)
+    files = ws.files
     world = worldview.World(files)
-    room = room_ui.Room(world)
+    room = room_ui.Room(world, built.of(ws))
     members = clan.new_game(room.data).members
     copies = savefile.newest(sav)
     data = copies[min(copies)].data

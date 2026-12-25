@@ -1,6 +1,6 @@
 ---
 name: ffta-worldmap
-description: Work on the world map of FFTA from the game's own code - find the data a routine reads, export it to assets and workspaces, build it back into the ROM, and later draw the screen from the exported files only. Use when asked to study, export, edit or play the world map (places, paths, clans, days, the screen's pictures).
+description: Work on the world map of FFTA from the game's own code - find the data a routine reads, export it to assets and workspaces, build it back into the ROM, and draw the screen from a workspace's files, else the ROM's. Use when asked to study, export, edit or play the world map (places, paths, clans, days, the screen's pictures).
 ---
 
 # The world map
@@ -37,16 +37,16 @@ workspace the ROM's copy.
 
 ## 3. Draw and compute
 
-`ffta/gamedata/worldview.py` draws and `worldwalk.py` walks. They read files of
-an export through `ffta/core/files.py` (in a workspace: its own files over the
-ROM's), never ROM addresses; which files is in `PROGRESS.md`. Rules of movement and time are code: port them from
+`ffta/gamedata/worldview.py` draws and `worldwalk.py` walks. They read files
+through `ffta/core/files.py` (a workspace's own over the ROM's), never ROM
+addresses or `assets/`; which files is in `PROGRESS.md`. Rules of movement and time are code: port them from
 step 1, naming the routine.
 
 ## 4. Check
 
 ```sh
 python research/worldmap_probe.py <rom> <newgame.sav> <outdir>   # mGBA: walks, days, clans
-python research/worldmap_compare.py <rom> <newgame.sav> <assets> <outdir>   # drawer vs mGBA
+python research/worldmap_compare.py <rom> <newgame.sav> <workspace> <outdir>   # drawer vs mGBA
 python tests/test.py worldmap screens shipped ui-records
 ```
 

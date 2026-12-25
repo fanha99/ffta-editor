@@ -1,13 +1,13 @@
 ---
 name: ffta-opcode
-description: Port cutscene script opcodes into the scene player (reviewer) from the game's own code - find the data a handler reads, export it to assets and workspaces, build it back into the ROM, then draw from the exported files. Use when asked to add, fix or finish an opcode of the scene player or quick view, or to replace one of its measured or guessed numbers.
+description: Port cutscene script opcodes into the scene player (reviewer) from the game's own code - find the data a handler reads, export it to assets and workspaces, build it back into the ROM, then draw from the ROM or a workspace. Use when asked to add, fix or finish an opcode of the scene player or quick view, or to replace one of its measured or guessed numbers.
 ---
 
 # Porting a script opcode to the scene player
 
 The reviewer is `ffta/scene/stage.py` (runs a script frame by frame) and
 `ffta/ui/stage*.py` (draws it). An opcode is done when its behaviour comes from
-reading the game's code, its data comes from exported files, and both are
+reading the game's code, its data is read through `romdata.py` and can be edited in a workspace, and both are
 checked against the game on mGBA. Give this whole file to a subagent that does
 the work; one subagent at a time, it shares `stage.py`.
 
@@ -51,8 +51,8 @@ disassembly, or gba-recomp's C in `E:\BGA\target\emit\*.c` (search
 
 ## 2. Find the data
 
-The player reads through one interface: `ffta/scene/romdata.py` (ROM),
-also of a workspace built in memory, `built.py`; `assetdata.py` (exported folder). Look for
+The player reads through one interface: `ffta/scene/romdata.py`, of the ROM or of
+a workspace built in memory (`built.py`); never from `assets/`. Look for
 the data in `ffta/export_assets.py` and `assetdata.py` before adding any: often
 a column is already exported and written back, and only the reader drops it.
 Never read the ROM from `stage*.py`.
@@ -64,7 +64,7 @@ Missing data:
    form a person can edit: TSV, indexed PNG, JSON. A file that no folder in
    `PLACES` of `ffta/shipped.py` covers needs a row there (`STEPS` for
    `engine/`): that gives a workspace the ROM's copy.
-3. The same method on `AssetData`. If a build moves the table, its address goes
+3. If a build moves the table, its address goes
    in `RomData.places` and `BuiltData` follows it.
 4. **Build back**: a writer applied from `ffta/campaign.py` `STEPS`, the file
    in `WHOLE` (or `project`) of `workspace.py`. An unedited export must build
@@ -99,9 +99,6 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
   `scene_shot.game_frames` / `our_frames`.
 - Some instructions never end without what their scene set up: `vanish` hangs
   without `clip_open`. A trace that stops moving after a poke means that.
-- The folder check of `tests/stage_test.py` needs a full `assets/`
-  (`python -m ffta.extract_all ROM`); `ffta.scene.assetdata` writes only
-  `engine/`.
 - `review` is needed when a reader of `romdata`/`built` changed, not for a
   change of `stage*.py` alone.
 - Without the mGBA core (`thirdparty/mGBA/libretro/`), say so: not checked.

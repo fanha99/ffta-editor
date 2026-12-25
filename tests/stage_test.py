@@ -6,16 +6,18 @@ still frames of ffta/ui/stageview.py against its screen.
     python tests/stage_test.py [--boot]
 """
 import array
+import json
 import os
+import shutil
 import sys
 import tempfile
 
 import testlib as t
 from ffta.core import build
 from ffta.core import files
-from ffta.scene import assetdata
+from ffta.scene import built
 from ffta.sound import mixer
-from ffta import playdata
+from ffta import playdata, workspace
 from ffta.scene import cards
 from ffta.gfx.spells import scene as unit_effects
 from ffta.scene import castfx
@@ -111,15 +113,25 @@ def window_checks(rom):
     window.close()
 
 
-def asset_checks(rom):
-    """The player on assets/ gives what it gives on the ROM."""
-    folder = os.path.join(t.ROOT, 'assets')
-    if not os.path.isfile(os.path.join(folder, assetdata.ENGINE,
-                                       'opcodes.tsv')):
-        print('(no assets/engine: python -m ffta.extract_all ROM)')
-        return
+def workspace_checks(rom):
+    """The game's scenes in a workspace are the ROM's, also where its edits
+    move the tables they are read by."""
     from ffta.ui import stageview
-    sources = rom, assetdata.AssetData(folder)
+    folder = os.path.dirname(t.work('stage', 'ws', 'x'))
+    shutil.rmtree(folder, ignore_errors=True)
+    workspace.create(t.ROM, folder)
+    os.makedirs(os.path.join(folder, 'stats'))
+    with open(os.path.join(folder, 'stats', 'jobs.tsv'), 'w') as f:
+        f.write('id\tcopy\n116\t2\n')
+    os.makedirs(os.path.join(folder, 'scenes'))
+    with open(os.path.join(folder, 'scenes', 'a.json'), 'w') as f:
+        json.dump({'name': 'added', 'text': ['Added.'],
+                   'script': ['setmap 1', 'end']}, f)
+    ws = workspace.Workspace(folder)
+    sources = rom, built.of(ws)
+    t.check('the added job and scene are in the image',
+            sources[1].job_count > romdata.RomData(rom).job_count
+            and 'added' in sources[1].scenes and sources[1].rom != rom)
     views = [stageview.View(s) for s in sources]
     wrong = []
     # walks, a banner, shared scripts, bank 61 text, the props' order
@@ -132,7 +144,7 @@ def asset_checks(rom):
             if a.frame % 100 == 0 and views[0].draw(a) != views[1].draw(b):
                 wrong.append((event, a.frame))
                 break
-    t.check('scenes drawn from assets/ are those drawn from the ROM',
+    t.check('scenes drawn from a workspace are those drawn from the ROM',
             not wrong, wrong)
 
 
@@ -585,7 +597,7 @@ def main():
     sound_checks(rom)
     if has_qt():
         window_checks(rom)
-        asset_checks(rom)
+        workspace_checks(rom)
 
     if '--boot' in sys.argv:
         from research import scene_trace
