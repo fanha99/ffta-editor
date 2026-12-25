@@ -34,6 +34,7 @@ summon    the summons: the shared part and Shiva
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
 lvspells  LV? S-Flare, LV?D Holy
+blowup    Meltdown, Blowup
 aim       Aim: Armor, Weapon and Wallet
 aimlimb   Aim: Legs, Arm
 steal     the Thief's Steal skills
@@ -96,6 +97,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
           **{a: ('aimlimb', 'AimLimb') for a in (170, 171)},
           **{a: ('lvspells', 'LvSpell') for a in (300, 306)},
+          266: ('blowup', 'Blowup'), 98: ('blowup', 'Meltdown'),
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
           **{a: ('greased', 'Greased') for a in (83, 175)},
           **{a: ('ultima', 'Ultima') for a in (23, 116, 136, 159, 183, 315)},

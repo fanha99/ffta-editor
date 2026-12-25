@@ -37,14 +37,15 @@ class Task:
 class Pose:
     """The attacker's pose (0x080DDF68) from frame `t`, with the `count`
     {u8 type, event, repeat, delay} at `entries`: it stays `delay` frames at an
-    event of type 1, and at one of type 2 or 3 until `resume`."""
+    event of type 1, and at one of type 2 or 3 until `resume`.  With no
+    `count`, `entries` are those four numbers themselves."""
 
     def __init__(self, skill, t, animation, entries, count, unit=None):
         self.start, self.skill = t + 1, skill
         self.given = (unit, animation)
         self.weapon = animation == ATTACKER[1]()
-        self.entries = [_at(skill.rom, '<4B', entries + 4 * i)
-                        for i in range(count)]
+        self.entries = entries if count is None else [
+            _at(skill.rom, '<4B', entries + 4 * i) for i in range(count)]
         self._shape({e: d for kind, e, _, d in self.entries if kind == 1})
         self.stopped = next((e for kind, e, _, _ in self.entries
                              if kind > 1), None)
@@ -84,7 +85,8 @@ class Pose:
     def resume(self, t, entries):
         """Go on from the event it is stopped at, with another entry."""
         self.held, held = False, self.events[self.stopped]
-        kind, event, _, delay = _at(self.skill.rom, '<4B', entries)
+        kind, event, _, delay = entries if isinstance(entries, tuple) \
+            else _at(self.skill.rom, '<4B', entries)
         self._shape({event: delay} if kind == 1 else {})
         self.start = t + 1 - held
         self.entries = [(kind, event, 0, delay)]

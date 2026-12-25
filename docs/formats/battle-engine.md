@@ -274,6 +274,7 @@ what)`, read by the players, ignored by a build.
 | `twister.py` | 273 Twister, 278 Sandstorm | `0x0810973C`, `0x08109664` |
 | `matra.py` | 283 Matra Magic | `0x0810AC28` |
 | `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
+| `blowup.py` | 98 Meltdown, 266 Blowup | `0x080F6520`, child `0x080F6490` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -694,6 +695,25 @@ The reaction is wired for 24..32, 85..181 of `skills.py` and `subdue.py`, and
 231..233; other routines show the attacker only, or nothing. Palette scripts do
 not colour the units. The idle animation starts at its first frame (the game's
 phase is its own). The sound is our own PCM mixer, not compared with the game.
+
+Meltdown and Blowup (`0x080F6520`; loader `0x0839B800`, 6 entries):
+
+- Pose `0x24` (98) or `0x54` with a wait on event 2 (266), then map
+  `0x088F58EC` on BG2 at the caster, scripts `0x0894A07C`, `0x0894A0B0`, blend
+  `0x0894D69C`; when the scripts are over, map sprite `0x088EF6CC` (tile
+  `0x2AC`, row 7), scripts `0x0894A0E8` and `0x0894AAB0` (26 frames later),
+  particles `0x0839B848`; 266 lets the pose go on after 16 frames. Then, sprite,
+  blend and scripts over, 3 particles `0x0839B860` and the fall
+  `0x080DF8E8(caster, 1, 30)`, which is not drawn. Sounds `0x0839B8BC` (266),
+  `0x0839B8C4`, `0x0839B8CC`, `0x0839B8D4`.
+- Command options bit 2 gives 266 another form: pose `0x24` and a count of 60
+  frames for the event. Not played. The captured cast takes it; the capture
+  clears it (`PATCHES`).
+- Command +0x16 set: camera argument 0 and no effect (phase `0x106`); not
+  played. Other targets get a child `0x080F6490` each, 30 frames apart; not
+  played.
+- Matched with pose `0x34` for `0x54` on set 31. Units differ from the fall on
+  (from frame 148 of 178, 173 of 203).
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 

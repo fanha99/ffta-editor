@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (220 animations), with routines and facts:
+What plays (222 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -46,7 +46,7 @@ What plays (220 animations), with routines and facts:
 
 ## Next
 
-About 134 animations with a named ability do not play. By what they need:
+About 132 animations with a named ability do not play. By what they need:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.
