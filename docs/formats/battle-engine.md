@@ -243,6 +243,7 @@ what)`, read by the players, ignored by a build.
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
 | `aim.py` | 220..222 Aim: Armor, Weapon, Wallet | `0x08103E14` |
+| `aimlimb.py` | 170, 171 Aim: Legs, Arm | `0x080FF5C8`, `0x080FF2C4` |
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
 | `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
@@ -487,6 +488,10 @@ all 13 equal to mGBA in every frame):
   delay}), acts on its event, then starts a task on each target every 30 or 40
   frames (particle objects, reaction `0x080DCFE4`, a song). Nurse's three
   flowers start 16, 28 and 40 frames in (u8 at `0x08149D10`).
+- 170, 171 on oneself (measured): the target stands from the child's start,
+  then shows its idle animation again from the pose's event 0, on the idle
+  clock. `units.py` keeps it standing, so 32 frames differ (216..231,
+  240..255); equal on all 287 if the standing stops at a later act.
 - `0x080DE1F0` (the pose is over) also answers yes for an animation held at an
   event. Inferred from mGBA (95 and 110): an animation that runs out is over as
   its last step begins.
