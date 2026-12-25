@@ -34,6 +34,14 @@ B, RIGHT, LEFT = 2, 0x10, 0x20
 EWRAM = 0x21000
 MISSION_NODES, NODE_REC = 0x25C8, 12
 NODE_HEAD = MISSION_NODES + 64 * NODE_REC
+THROUGH_EQUIP = (
+    ('equip', ((A, 'a', 200),)),
+    ('say2', ((A, 'a', 200),)),
+    ('say3', ((A, 'a', 200),)),
+    ('window', ((A, 'a', 300),)),
+    ('sure', ((A, 'a', 200),)),
+    ('page_asked', ((A, 'a', 150),)),
+)
 STEPS = (
     ('menu', ()),
     ('menu_down', ((DOWN, 'down', 60),)),
@@ -43,8 +51,8 @@ STEPS = (
     ('page1', ((A, 'a', 90),)),
     ('page2', ((RIGHT, 'right', 60),)),
     ('page3', ((RIGHT, 'right', 60),)),
-    ('confirm', ((A, 'a', 200),) + ((A, None, 120),) * 4
-     + ((A, None, 150), (A, None, 200))),
+) + THROUGH_EQUIP + (
+    ('confirm', ((A, 'a', 200),)),
     ('confirm_no', ((RIGHT, 'right', 60),)),
     ('refused', ((A, 'a', 150),)),
     ('heard', ((B, 'b', 90), (B, 'b', 150), (-1, 'up', 0),
@@ -52,7 +60,7 @@ STEPS = (
     ('rumors', ((A, 'a', 90), (A, None, 90))),
     ('rumor', ((A, 'a', 90),)),
 )
-QUIT_STEPS = STEPS[:9] + (
+QUIT_STEPS = STEPS[:15] + (
     ('accept', ((A, 'a', 200),)),
     ('accepted', ((A, 'a', 200),)),
     ('back', ((B, 'b', 200),)),
@@ -87,6 +95,42 @@ MEMBER_STEPS = STEPS[:4] + (
     ('m_up', ((0x40, 'up', 60),)),
     ('m_back', ((B, 'b', 120),)),
 )
+UP, L = 0x40, 0x200
+EQUIP_STEPS = STEPS[:6] + (
+    ('equip', ((A, 'a', 200),)),
+    ('say2', ((A, 'a', 200),)),
+    ('say3', ((A, 'a', 200),)),
+    ('window', ((A, 'a', 300),)),
+    ('e_up', ((UP, 'up', 60),)),
+    ('e_up2', ((UP, 'up', 60),)),
+    ('items', ((A, 'a', 90),)),
+    ('i_down', ((DOWN, 'down', 60),)),
+    ('i_down2', ((DOWN, 'down', 60),)),
+    ('i_end', ((DOWN, 'down', 30),) * 7),
+    ('i_end_up', ((UP, 'up', 30),) * 5),
+    ('chosen', ((A, 'a', 150),)),
+    ('again', ((A, 'a', 150),)),
+    ('again_b', ((B, 'b', 150),)),
+    ('again3', ((A, 'a', 150),)),
+    ('again4', ((A, 'a', 300),)),
+    ('e_down', ((DOWN, 'down', 60),)),
+    ('items2', ((A, 'a', 90),)),
+    ('i_up', ((UP, 'up', 60),)),
+    ('i_up2', ((UP, 'up', 60),)),
+    ('chosen2', ((A, 'a', 150),)),
+    ('again_2', ((A, 'a', 150),)),
+    ('again_3', ((A, 'a', 150),)),
+    ('again_4', ((A, 'a', 300),)),
+    ('removed', ((L, 'l', 90),)),
+    ('e_ok', ((DOWN, 'down', 60),)),
+    ('sure', ((A, 'a', 200),)),
+    ('page_asked', ((A, 'a', 150),)),
+    ('confirm', ((A, 'a', 200),)),
+    ('yes', ((A, 'a', 200),)),
+    ('after', ((A, 'a', 200),)),
+    ('after2', ((A, 'a', 200),)),
+)
+ITEM_CODES = (0x15, 1, 3, 4, 5, 6, 7, 8)
 LISTED = ('Delia Dunes', 'White Flowers', 'Watching You', 'Fowl Thief',
           'Golden Gil', 'Snow Fairy', 'Girl In Love')
 
@@ -175,14 +219,33 @@ def main(argv):
                for r in files.rows('stats/missions.tsv')}
     listed = [by_name[n] for n in LISTED]
     drawn = {'White Flowers': (495, 63)}
-    for sheet, steps in (('pub', STEPS), ('quit', QUIT_STEPS),
-                         ('members', MEMBER_STEPS)):
+    sheets = [(sheet, steps, sav, data) for sheet, steps in (
+        ('pub', STEPS), ('quit', QUIT_STEPS), ('members', MEMBER_STEPS))]
+    for sheet, count in (('equip', len(ITEM_CODES)), ('equip_few', 4)):
+        held, raw = with_items(folder, out, ITEM_CODES[:count])
+        sheets.append((sheet, EQUIP_STEPS, held, raw))
+    for sheet, steps, sav, data in sheets:
         state = new_state(data, listed)
+        state['save'] = bytearray(data)
         state['rolled'] = {by_name[n]: {'items': list(v), 'cards': [0, 0]}
                            for n, v in drawn.items()}
         play(rom, sav, world, room, members, state, listed, steps,
              os.path.join(out, sheet + '.png'))
     return 0
+
+
+def with_items(folder, out, codes):
+    """(sav, its slot) of the story save holding the mission items `codes`."""
+    path = os.path.join(out, 'items.sav')
+    records = b''.join(bytes((code, 0, 0, 0)) for code in codes)
+    subprocess.run([sys.executable, '-m', 'ffta.savefile', 'set',
+                    os.path.join(out, 'story.sav'), path, '--data', folder,
+                    '--poke', '%#x=%s' % (savefile.MISSION_ITEMS,
+                                          records.hex())],
+                   check=True, stdout=subprocess.DEVNULL)
+    raw = open(path, 'rb').read()
+    copies = savefile.newest(raw)
+    return world_save(raw), copies[min(copies)].data
 
 
 def new_state(data, listed):
@@ -211,7 +274,9 @@ def play(rom, sav, world, room, members, state, listed, steps, path):
                 run({}, wait)
             if ours:
                 worldpub.press(world, state, ours, members)
-            if state['menu']['screen'] in ('say', 'missions'):
+            running = [i for i, status in state['missions']
+                   if status == 0 and i in listed]
+        if state['menu']['screen'] in ('say', 'missions') and not running:
                 state['menu']['shown'] = listed
         compare(core, room.draw(state, members), name,
                 state['menu']['screen'], lines)
@@ -221,6 +286,12 @@ def play(rom, sav, world, room, members, state, listed, steps, path):
             print('  game', [e for e in theirs if e[0] in listed], money)
             print('  ours', [(i, s, days.get(i, 0))
                              for i, s in state['missions']], state['funds'])
+            if os.path.basename(path).startswith('equip'):
+                core_items = core.state()[EWRAM:][
+                    savefile.MISSION_ITEMS:savefile.MISSION_ITEMS + 32]
+                print('  game items', core_items.hex())
+                print('  our items ', bytes(state['save'][
+                    savefile.MISSION_ITEMS:savefile.MISSION_ITEMS + 32]).hex())
     write_png(path, 724, len(lines), lines)
 
 if __name__ == '__main__':

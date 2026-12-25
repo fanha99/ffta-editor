@@ -410,8 +410,20 @@ R opens the unit's whole status screen (`g_state_0200F390` mode `0x1B`), not
 ported: R does nothing here.  Compared with mGBA (`members`, `m_*` steps): the
 differences are the keeper, a torch, the hand and the page arrows.
 
-Not drawn: the EQUIP window and the mission item messages (88, 89).  Members
-are a new game's clan.
+EQUIP (`0805EAA8` states 9..11, `0805E354`, `0805E5C0`), after the member is
+chosen: window 5 (CHOSE, two item slots and OK) and, A on a slot, window 6 (the
+held items, a scrolling list).  The window is hidden while the keeper speaks
+(messages 77, 80, 84, 86, 88, 89) and those speeches advance with A only; with
+no item held it still opens, after OK.  "L Remove" (`080613D0`, 5x2 at tilemap
+`0x153`) is up while the cursor's slot holds an item that is not required,
+except while window 6 is open; the hand of window 5 stays then.  In window 6 an
+item already in a slot is greyed: A on the other slot's item does nothing, A on
+the cursor slot's own item empties it.  A short list wraps (`0805F824`), a
+scrolling one stops at its ends (`0805FA4C`; its L+direction page jump is not
+ported).  Compared with mGBA (`equip`, `equip_few` steps): the differences are
+animation phase (hands, arrows, torch).  Not compared: a mission with required
+items (`0805DE30` also swaps when the chosen item's flags bit 0 is set, not
+ported).  Members are a new game's clan.
 
 ### The card keeper
 

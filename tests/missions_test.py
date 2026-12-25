@@ -14,12 +14,12 @@ import testlib as t
 from ffta import export_assets, savefile
 from ffta.gamedata import missionflow as mf
 from ffta.gamedata import cards, worldmission, worldpub, worldview
-from ffta.scene import clan
+from ffta.scene import clan, romdata
 from cards_test import LIST_MISSIONS, MONTH, PLACES, SEED, SET_FLAG
 from cards_test import open_missions
 
 STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules',
-         'font', 'dialogue')
+         'font', 'dialogue', 'names')
 EWRAM_BASE = 0x02000000
 HOLDINGS = ((savefile.ITEMS, 4 * (savefile.ITEM_SLOTS + savefile.EXTRA_SLOTS)),
             (savefile.CARDS, 2 * savefile.CARD_COUNT),
@@ -615,7 +615,8 @@ def dispatching(world):
                 'missions': [(ident, worldmission.OFFERED)], 'accepted': {},
                 'places': {}, 'clan_levels': [[99, 0] for _ in range(9)],
                 'menu': {'screen': 'detail', 'mission': ident, 'page': 0,
-                         'unit': None, 'asked': False, 'shown': [ident]}}
+                         'unit': None, 'asked': False, 'shown': [ident],
+                         'place': 0}}
 
     state = offer()
     worldpub.press(world, state, 'a', units)
@@ -636,6 +637,69 @@ def dispatching(world):
     seen.append(state['menu']['message'])
     t.check('the keeper refuses before the list is shown',
             seen == [70, 71], str(seen))
+    equipping(world, offer(),
+              clan.new_game(romdata.RomData(t.rom())).members, ident)
+
+
+def equipping(world, state, units, ident):
+    """The EQUIP window of a dispatch (0805E354, 0805E5C0)."""
+    for i, code in enumerate((5, 6, 7)):
+        state['save'][savefile.MISSION_ITEMS + 4 * i] = code
+
+    def keys(*pressed):
+        for key in pressed:
+            worldpub.press(world, state, key, units)
+
+    def to_window():
+        for _ in range(6):
+            if state['menu']['screen'] == 'say':
+                keys('a')
+
+    keys('a')
+    for _ in range(3):
+        to_window()
+        if state['menu']['screen'] == 'members':
+            keys('a')
+    to_window()
+    menu = state['menu']
+    seen = [menu['screen'], menu['cursor']]
+    keys('up', 'up', 'a')
+    seen.append(state['menu']['screen'])
+    keys('down', 'down', 'down')
+    seen.append(state['menu']['pick'])
+    keys('up', 'a')
+    to_window()
+    seen.append(state['menu']['held']['codes'][:])
+    keys('a', 'a')
+    to_window()
+    seen.append(state['menu']['held']['codes'][:])
+    keys('down', 'a', 'a')
+    seen += [state['menu']['screen'], state['menu']['held']['codes'][:]]
+    keys('down', 'a')
+    to_window()
+    keys('l')
+    seen.append(state['menu']['held']['codes'][:])
+    keys('a', 'down', 'a')
+    to_window()
+    keys('down')
+    seen.append(state['menu']['cursor'])
+    t.check('the EQUIP window opens on OK, its short list wraps, A takes an '
+            'item not in the other slot and L puts it back',
+            seen == ['equip', 2, 'items', 0, [7, 0], [5, 0], 'items', [5, 0],
+                     [5, 0], 2],
+            str(seen))
+    keys('a')
+    to_window()
+    keys('a', 'a')
+    held = [(c, f, m) for c, f, m in
+            savefile.mission_items(state['save'])[:3]]
+    missionflow_items = [c for c, _, m in held if m == ident]
+    mf.quit_mission(world, state, ident)
+    back = [c for c, _, m in savefile.mission_items(state['save'])[:3] if m]
+    t.check('the items chosen go with the mission, unlocked, and come back',
+            missionflow_items and not any(f & 1 for _, f, m in held
+                                          if m == ident) and not back,
+            '%s %s' % (held, back))
 
 
 def pub(world, game):

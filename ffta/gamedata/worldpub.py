@@ -12,15 +12,16 @@ same Layers, compose, menu_window and add_funds.
 state['menu'] is {'kind': 'pub', 'screen', 'place', 'row', ...}; the screens
 are 'menu', 'say' (the keeper speaks), 'rumors', 'rumor', 'missions',
 'detail', 'members', 'confirm', 'running', 'quit' (a running mission's pages)
-and 'quit_confirm'.  `members` are the clan's units
-(ffta.scene.clan), of whom a dispatch takes one.
+'quit_confirm', 'equip' (which mission items to bring) and 'items' (the ones
+held).  `members` are the clan's units (ffta.scene.clan), of whom a dispatch
+takes one.
 
-Not drawn: the status screen R Info opens, the EQUIP window of mission items
-(none are brought).
+Not drawn: the status screen R Info opens.
 docs/formats/graphics.md ("The pub").
 """
 import random
 
+from ffta import savefile
 from ffta.gamedata import cards, missionflow, worldmission, worldview
 from ffta.gamedata.worldmenu import (Glyphs, ICON_COLOURS, Window,
                                      box_frame, box_text, icon_colours,
@@ -34,13 +35,23 @@ GREETING, AGAIN = 62, 63
 HEARD = 64
 NO_RUMORS, NO_MISSIONS, WHAT_MISSION, ACCEPTED_ONES, NONE_TAKEN = 65, 66, 67, 68, 69
 NOBODY, FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 70, 71, 72, 74, 75, 76
+CHOOSE, NOTHING_HELD, ALL_SET, BE_SURE = 77, 80, 84, 86
+ASK_ITEMS, NO_ITEMS_NEEDED = 88, 89
+TOLD_ITEMS = 0x202
+EQUIP_WINDOW, ITEMS_WINDOW = 5, 6
+EQUIP_OK = 2
+ITEMS_TITLE = 15
+EMPTY_SLOT, OK_WORD = 0x40, 0x43
+REQUIRED_COLOUR = 10
+DIM = 3
+REMOVE_LABEL = (23, 19, 10), (28, 19, 11)
 AWAY_OR_UNFIT = 0x1C
 PREVIEW_ANIMATIONS = {0: 3, 1: 6, 2: 6, 3: 0, 4: 0, 5: 3}
 NEVER_SENT = (2, 8)
 LEVEL_ROW = 13
 THANKS, WINDOW_SHOPPING = 78, 85
 QUITTED, ASK_QUIT = 81, 3
-PAID, PROMPT_Y, PROMPT_AT = 68, 7, ((40, 0), (72, 4))
+PAID, GIL, PROMPT_Y, PROMPT_AT = 68, 732, 7, ((40, 0), (72, 4))
 QUITTABLE, QUIT_PAGE = 4, 3
 RUMOR_TEXTS, RUMOR_READ = 8, 0x500
 SPECIAL_ICON = 1
@@ -141,7 +152,8 @@ def _go(state, screen, **more):
 def _say(state, number, then, values=(), **more):
     """The keeper speaks; a key goes on to screen `then`."""
     _go(state, 'say', message=number, then=then, values=dict(values),
-        say_page=0, **dict({'bare': False}, **more))
+        say_page=0, **dict({'bare': False, 'a_only': False,
+                           'window': False}, **more))
 
 
 def _menu(state, row):
@@ -178,6 +190,8 @@ def pages(world, state):
             world, ('table', 4, menu['message']), menu['values'])))
     if menu['screen'] == 'rumor':
         return len(_rumor_pages(world, menu['rumor']))
+    if menu['screen'] == 'equip':
+        return menu['say_page'] + 1
     return 4 if menu.get('unit') is not None or menu.get('asked') else 3
 
 
@@ -187,7 +201,7 @@ def _rumor_pages(world, rumor):
 
 
 def _scroll(menu, row, count, rows):
-    row %= count
+    row = row % count if count <= rows else max(0, min(row, count - 1))
     first = min(max(menu.get('first', 0), row - rows + 1), row)
     return dict(menu, row=row, first=first)
 
@@ -224,8 +238,13 @@ def press(world, state, key, members=()):
             _accepted(world, state)
     elif screen == 'say':
         if key == 'a' or key == 'b' and not menu.get('a_only'):
-            if menu['say_page'] + 1 < pages(world, state):
+            left = pages(world, state) - menu['say_page'] - 1
+            if menu['then'] == 'equip' and left == 1:
+                _go(state, 'equip', say_page=menu['say_page'] + 1)
+            elif left:
                 _go(state, screen, say_page=menu['say_page'] + 1)
+            elif menu['then'] == 'equip_again':
+                _equip(world, state, False, menu['cursor'], opened=True)
             elif menu['then'] == 'accepted':
                 _accepted(world, state, bare=True)
             else:
@@ -249,7 +268,7 @@ def press(world, state, key, members=()):
             _go(state, 'rumor', rumor=rumor, page=0)
         elif key == 'a' and screen == 'missions':
             _go(state, 'detail', mission=ids[menu['row']], page=0, unit=None,
-                asked=False)
+                asked=False, held=None)
         elif key == 'a' and ids:
             ident = ids[menu['row']]
             _go(state, 'quit', mission=ident, page=QUIT_PAGE, asked=True,
@@ -281,7 +300,12 @@ def press(world, state, key, members=()):
             else:
                 _go(state, 'rumors')
     elif screen == 'detail':
-        if key in ('left', 'right', 'l', 'r'):
+        if menu.get('asked') and menu['page'] == 3 and key in ('a', 'b'):
+            if key == 'a':
+                _go(state, 'confirm', answer=0)
+            else:
+                _equip(world, state, True)
+        elif key in ('left', 'right', 'l', 'r'):
             step = -1 if key in ('left', 'l') else 1
             _go(state, screen,
                 page=(menu['page'] + step) % pages(world, state))
@@ -308,10 +332,17 @@ def press(world, state, key, members=()):
     elif screen == 'confirm':
         if key in ('left', 'right', 'up', 'down'):
             _go(state, screen, answer=1 - menu['answer'])
-        elif key == 'b' or key == 'a' and menu['answer']:
-            _say(state, WINDOW_SHOPPING, 'missions', unit=None, asked=False)
+        elif key == 'b':
+            _go(state, 'detail')
+        elif key == 'a' and menu['answer']:
+            _say(state, WINDOW_SHOPPING, 'missions', unit=None, asked=False,
+                 held=None)
         elif key == 'a':
             _accept(world, state, members)
+    elif screen == 'equip':
+        _press_equip(world, state, key)
+    elif screen == 'items':
+        _press_items(world, state, key)
     return True
 
 
@@ -320,6 +351,8 @@ def _take(world, state, members):
     ident = state['menu']['mission']
     mission = missionflow.mission(world, ident)
     if mission['type']:
+        leader = min(members, key=lambda m: m.slot)
+        _go(state, state['menu']['screen'], leader=textcodec_name(leader))
         _check(world, state, None)
     elif not sendable(world, state, members):
         _say(state, NOBODY, 'detail')
@@ -331,6 +364,7 @@ def _take(world, state, members):
         elif not sendable(world, state, members, ident):
             _refuse(world, state, ident, None, 'the unit has another job')
         else:
+            _hold(world, state)
             _say(state, DISPATCH, 'members', member=0, member_first=0,
                  bare=True)
 
@@ -352,8 +386,10 @@ def _check(world, state, unit):
     state.setdefault('clan_levels', [[1, 0] for _ in range(9)])
     reason = missionflow.why_not(world, state, ident, unit)
     if reason is None:
-        _go(state, 'confirm', asked=True, answer=0, page=3,
+        _go(state, state['menu']['screen'],
             unit=None if unit is None else unit.slot)
+        _hold(world, state)
+        _equip(world, state, True)
         return
     if reason in REFUSALS:
         _refuse(world, state, ident, unit, reason)
@@ -371,10 +407,137 @@ def _accept(world, state, members):
     ident = menu['mission']
     unit = next((m for m in members if m.slot == menu['unit']), None)
     values = _values(world, state, ident, unit)
-    missionflow.accept(world, state, ident, unit, _dice(state))
+    missionflow.accept(world, state, ident, unit, _dice(state),
+                       items=menu['held']['codes'])
     state['menu']['shown'] = offered(world, state)
     _say(state, THANKS, 'missions' if state['menu']['shown'] else 'menu',
-         values, row=0, first=0, shown=state['menu']['shown'])
+         values, row=0, first=0, shown=state['menu']['shown'], held=None)
+
+
+def _hold(world, state):
+    """The mission items the EQUIP window chooses from, the required ones in
+    their slots (0805DF94).  `list` are records of the save, `slots` and
+    `required` positions in it, `codes` what the slots pass on.  Kept while
+    the mission's page stays open."""
+    menu = state['menu']
+    if menu.get('held'):
+        return
+    records = savefile.mission_items(missionflow.holdings(state))
+    free = [(n, code) for n, (code, _, holder) in enumerate(records)
+            if code and not holder]
+    held = {'list': [n for n, _ in free], 'codes': [0, 0],
+            'slots': [None, None], 'required': set(), 'taken': set()}
+    mission = missionflow.mission(world, menu['mission'])
+    for slot, code in enumerate((mission['need_item1'],
+                                 mission['need_item2'])):
+        at = next((i for i, (_, c) in enumerate(free)
+                   if c == code and i not in held['taken']), None)
+        if code and at is not None:
+            held['slots'][slot] = at
+            held['codes'][slot] = code
+            held['required'].add(at)
+            held['taken'].add(at)
+    _go(state, menu['screen'], held=held)
+
+
+def _code(state, position):
+    """The mission item at `position` of the EQUIP window's list."""
+    record = state['menu']['held']['list'][position]
+    return savefile.mission_items(missionflow.holdings(state))[record][0]
+
+
+def _equip(world, state, option, cursor=EQUIP_OK, opened=False):
+    """The keeper speaks of the items (0805D1C0) and the EQUIP window opens
+    with the last page."""
+    menu = state['menu']
+    if menu['held']['required']:
+        number = ALL_SET
+    elif TOLD_ITEMS in state.get('flags', ()):
+        number = CHOOSE
+    else:
+        number = ASK_ITEMS if option else NO_ITEMS_NEEDED
+    unit = next((m for m in menu.get('members', ())
+                 if m.slot == menu.get('unit')), None)
+    values = _values(world, state, menu['mission'], unit)
+    if unit is None:
+        values[0x00] = menu.get('leader', values[0x00])
+    _say(state, number, 'equip', values, cursor=cursor, bare=True,
+         a_only=True, window=opened)
+    if pages(world, state) == 1:
+        _go(state, 'equip')
+
+
+def _press_equip(world, state, key):
+    menu = state['menu']
+    held, cursor = menu['held'], menu['cursor']
+    slots, required = held['slots'], held['required']
+    if key == 'down':
+        cursor += 1
+        if cursor > EQUIP_OK:
+            cursor = 0
+            for slot in slots:
+                cursor += slot in required
+        _go(state, 'equip', cursor=cursor)
+    elif key == 'up':
+        cursor -= 1
+        top = next((i for i in (2, 1) if slots[i - 1] in required), 0)
+        _go(state, 'equip', cursor=EQUIP_OK if cursor < top else cursor)
+    elif key == 'l' and cursor < EQUIP_OK:
+        if slots[cursor] is not None and slots[cursor] not in required:
+            _empty(held, cursor)
+    elif key == 'b':
+        if missionflow.mission(world, menu['mission'])['type']:
+            _go(state, 'detail', page=0, asked=False, unit=None)
+        else:
+            _say(state, DISPATCH, 'members', unit=None, bare=True)
+    elif key == 'a' and cursor == EQUIP_OK:
+        _say(state, BE_SURE, 'detail', page=3, asked=True,
+             bare=True)
+    elif key == 'a' and not held['list']:
+        _say(state, NOTHING_HELD, 'equip_again', cursor=cursor, a_only=True,
+             bare=True, window=True)
+    elif key == 'a':
+        _go(state, 'items', pick=0, pick_first=0)
+
+
+def _empty(held, slot):
+    at = held['slots'][slot]
+    held['taken'].discard(at)
+    held['required'].discard(at)
+    held['slots'][slot], held['codes'][slot] = None, 0
+
+
+def _choose(state, position):
+    """A on a held item puts it in the cursor's slot, or empties the slot
+    that holds it already (0805DE30); False for one in the other slot,
+    which the list does not let be chosen."""
+    held, cursor = state['menu']['held'], state['menu']['cursor']
+    current, taken = held['slots'][cursor], held['taken']
+    if position == current:
+        _empty(held, cursor)
+    elif position in taken:
+        return False
+    else:
+        taken.discard(current)
+        held['slots'][cursor] = position
+        held['codes'][cursor] = _code(state, position)
+        taken.add(position)
+    return True
+
+
+def _press_items(world, state, key):
+    menu = state['menu']
+    count = len(menu['held']['list'])
+    if key in ('up', 'down'):
+        step = 1 if key == 'down' else -1
+        moved = _scroll(dict(menu, first=menu['pick_first']),
+                        menu['pick'] + step, count,
+                        _window(world, ITEMS_WINDOW)['rows'])
+        _go(state, 'items', pick=moved['row'], pick_first=moved['first'])
+    elif key in ('a', 'b'):
+        if key == 'a' and not _choose(state, menu['pick']):
+            return
+        _equip(world, state, True, menu['cursor'], opened=True)
 
 
 def _quit(world, state, members):
@@ -391,6 +554,10 @@ def _item(world, item):
     """The name of a reward: item or mission item `item`."""
     return world.texts('units')[_numbers(world, 'pub_item_names')[0] + item] \
         if item else '-'
+
+
+def _mission_item(world, code):
+    return _item(world, code and code + missionflow.FIRST_MISSION_ITEM - 1)
 
 
 def _digits(value):
@@ -424,21 +591,21 @@ def _values(world, state, ident, unit=None):
                     else r['name'] for r in world.files.rows('stats/jobs.tsv')
                     if missionflow.job_key(world, int(r['id']))
                     == mission['need_job']), '-')
+    held = state.get('menu', {}).get('held')
+    need = held['codes'] if held else (mission['need_item1'],
+                                       mission['need_item2'])
     values = {
         0x00: textcodec_name(unit) if unit else '-',
         0x13: _text(world, ('fixed', 2, cancel)).split('@c')[0],
         0x14: textcodec_name(unit) if unit else '-',
-        0x1B: _digits(missionflow.fee(world, state, ident)),
+        0x1B: _digits(missionflow.fee(world, state, ident)) + ui[GIL],
         0x1C: mission['name'],
         0x1D: _digits(days) if days else '-',
         0x1E: _digits(mission['done_amount']),
-        0x22: '-', 0x23: '-',
-        0x24: _item(world, mission['need_item1']
-                    and mission['need_item1'] + missionflow.FIRST_MISSION_ITEM
-                    - 1),
-        0x25: _item(world, mission['need_item2']
-                    and mission['need_item2'] + missionflow.FIRST_MISSION_ITEM
-                    - 1),
+        0x22: _mission_item(world, held['codes'][0] if held else 0),
+        0x23: _mission_item(world, held['codes'][1] if held else 0),
+        0x24: _mission_item(world, need[0]),
+        0x25: _mission_item(world, need[1]),
         0x18: ui[skills + mission['need_skill'] - 1]
         if mission['need_skill'] else '-',
         0x19: job,
@@ -572,6 +739,88 @@ def _list_window(world, layers, state):
     arrow, = _numbers(world, 'pub_arrow')
     for more, y, flip in ((first > 0, (top + 1) * 8 + 3, False),
                           (first + shown < len(ids),
+                           (top + 2 + 2 * shown) * 8 - 3, True)):
+        if more:
+            _sprite(world, window.pointer, 'obj_small', (arrow,), 1,
+                    (left + width - 1) * 8, y, vflip=flip)
+    layers.add(window)
+
+
+def _equip_window(world, layers, state):
+    """The two slots and OK (window 5), and "L Remove" (080613D0)."""
+    menu = state['menu']
+    held = menu['held']
+    cursor, choosing = menu['cursor'], menu['screen'] == 'items'
+    size = _window(world, EQUIP_WINDOW)
+    window = _frame(world, size['x'], size['y'], size['width'],
+                    3 + 2 * size['rows'])
+    titles = _numbers(world, 'pub_titles')
+    window.title(titles[6])
+    ui, picked = world.texts('ui'), world.rules['picked_palette']
+    for row in range(size['rows']):
+        line = 2 + 2 * row
+        colour = window.text_colour
+        at = held['slots'][row] if row < EQUIP_OK else None
+        if at in held['required'] and at is not None:
+            colour = REQUIRED_COLOUR
+        if row == cursor:
+            colour = picked
+        if row == EQUIP_OK:
+            text = ui[OK_WORD]
+        elif at is None:
+            text = ui[EMPTY_SLOT]
+        else:
+            text = _mission_item(world, _code(state, at))
+            _mission_icon(world, window, _code(state, at), line)
+        window.text(text, 16, line, 8 * (size['width'] - 2), colour,
+                    DIM if row < EQUIP_OK and at is None else 0)
+    _sprite(world, window.pointer, 'obj_small', (0, 1), 2,
+            (size['x'] + size['width']) * 8 - 8,
+            (size['y'] + 2 + 2 * cursor) * 8 + 4, hflip=True)
+    at = (held['slots'][cursor]
+          if not choosing and cursor != EQUIP_OK else None)
+    if at is not None and at not in held['required']:
+        banner = world.sheet_tiles('worldmap/banner_tiles_alt')
+        label = Window(world, 0, 0, 0, 0, frame=False)
+        for first, column, row in REMOVE_LABEL:
+            for n in range(5):
+                label.put(label.panel, banner, first + n, column + n, row, 13)
+        layers.add(label)
+    layers.add(window)
+
+
+def _mission_icon(world, window, code, line):
+    _items_icon(window, code + missionflow.FIRST_MISSION_ITEM - 1, 0, line)
+
+
+def _held_window(world, layers, state):
+    """The mission items held (window 6), dim when in a slot."""
+    menu = state['menu']
+    held, first, row = menu['held'], menu['pick_first'], menu['pick']
+    size = _window(world, ITEMS_WINDOW)
+    left, top, width = size['x'], size['y'], size['width']
+    count = len(held['list'])
+    shown = min(count, size['rows'])
+    if count <= size['rows']:
+        lines = {int(r['lines']): int(r['y'])
+                 for r in world.table('pub_heights')}
+        top = 2 * lines[count + 1] + 4
+    window = _frame(world, left, top, width, 3 + 2 * shown)
+    window.title(ITEMS_TITLE)
+    picked = world.rules['picked_palette']
+    for n in range(shown):
+        at, line = first + n, 2 + 2 * n
+        colour = window.text_colour
+        if at == row:
+            colour = picked
+        code = _code(state, at)
+        _mission_icon(world, window, code, line)
+        window.text(_mission_item(world, code), 16, line, 8 * (width - 2),
+                    colour, DIM if at in held['taken'] else 0)
+    window.hand((0, 1), left * 8 - 8, (top + 2 + 2 * (row - first)) * 8 + 4)
+    arrow, = _numbers(world, 'pub_arrow')
+    for more, y, flip in ((first > 0, (top + 1) * 8 + 3, False),
+                          (first + shown < len(held['list']),
                            (top + 2 + 2 * shown) * 8 - 3, True)):
         if more:
             _sprite(world, window.pointer, 'obj_small', (arrow,), 1,
@@ -778,6 +1027,8 @@ def layers(world, state, members=()):
         out.say_page = menu['say_page']
         funds = (menu['message'] != WINDOW_SHOPPING
                  and not menu.get('bare'))
+        if menu.get('window'):
+            _equip_window(world, out, state)
     elif screen in ('rumors', 'missions', 'running', 'members'):
         _list_window(world, out, state)
         funds = screen == 'missions'
@@ -785,6 +1036,14 @@ def layers(world, state, members=()):
             _preview(world, state, out)
     elif screen == 'rumor':
         _rumor_window(world, out, state)
+    elif screen == 'equip':
+        out.say = message(world, ('table', 4, menu['message']),
+                          menu['values'])
+        out.say_page = menu['say_page']
+        _equip_window(world, out, state)
+    elif screen == 'items':
+        _equip_window(world, out, state)
+        _held_window(world, out, state)
     else:
         _detail_window(world, out, state)
         if screen in ('confirm', 'quit_confirm'):

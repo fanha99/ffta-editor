@@ -95,8 +95,8 @@ class Room:
                 SimpleNamespace(dots=[pages[page].dots[answer]]),
                 text_column * 8, (row + 1) * 8 + 1, stagebox.LINE)
         if page + 1 < len(pages):
-            stagebox._arrow(box, self.data, column * 8 + (cells + 2) * 4 - 4,
-                            (row + rows - 1) * 8 + 10)
+            stagebox._arrow(box, self.data, column * 8 + cells * 4 - 8,
+                            (row + rows - 1) * 8 - 5)
         stagebox._portrait(box, self.data, stagebox.face_of(stage),
                            row * 8 + 56, True)
         painter = QPainter(image)

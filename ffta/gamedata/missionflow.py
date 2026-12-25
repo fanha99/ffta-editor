@@ -349,7 +349,15 @@ def score(world, state, ident, unit):
     return 5
 
 
-def accept(world, state, ident, unit=None, rng=None):
+def _unlock_brought(d, ident, required):
+    """Only a required item keeps the record's lock (0805DF94); one picked
+    in the EQUIP window holds the mission's number alone (0805DE30)."""
+    for i, (code, _, mission_) in enumerate(savefile.mission_items(d)):
+        if mission_ == ident and code not in required:
+            d[savefile.MISSION_ITEMS + 4 * i + 1] &= ~1 & 0xFF
+
+
+def accept(world, state, ident, unit=None, rng=None, items=None):
     """Take a mission in a pub (080D0B48): it runs, at the end of the list.
     A dispatch's grade is rolled now.  Returns it, or None."""
     reason = why_not(world, state, ident, unit)
@@ -363,7 +371,10 @@ def accept(world, state, ident, unit=None, rng=None):
     taken = state.setdefault('accepted', {})[ident] = {}
     taken['holds'] = tuple(
         savefile.reserve_mission_item(holdings(state), code, ident)
-        if code else 0 for code in (m['need_item1'], m['need_item2']))
+        if code else 0
+        for code in (items or (m['need_item1'], m['need_item2'])))
+    _unlock_brought(holdings(state), ident,
+                    (m['need_item1'], m['need_item2']))
     if unit is not None:
         taken['unit'] = unit.slot
     if m['type'] == 1:

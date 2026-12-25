@@ -1034,8 +1034,9 @@ offered mission's page (`0805DF94`) refuses, in this order: a dispatch with
 nobody to send (message 70 of table 4), the fee (71), the required items (87,
 73 or 72), the skill (74), no member of `need_job` (75).  Else a dispatch
 speaks message 76 (two pages) and shows the member list.  Accepting
-(`080D0B48`) takes the fee (with the town's discount or surcharge), sets
-status 0, `days_limit`, `done_amount`, moves the entry to the end and, for a
+(`080D0B48`) takes the fee (with the town's discount or surcharge), reserves
+the two items of the EQUIP window (only the required ones also get byte +1 of
+their record unlocked), sets status 0, `days_limit`, `done_amount`, moves the entry to the end and, for a
 dispatch, rolls the grade.  The unit's score (`080CF310`): level, max HP, max
 MP, attack, defence, power and resistance by `world/dispatch_weights.tsv`
 (divide, then times), the job group's weight, x1.2 for `bonus_job`, x1.05 for
