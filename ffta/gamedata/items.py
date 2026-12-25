@@ -24,14 +24,12 @@ from ffta.strings.messages import read_bank
 
 B = 0x08000000
 OUT = 'assets/items'
-DESC_LITERAL = 0x0836D6CC       # holds the address of the description bank
-DESC_FIRST = 707                # global message id of item 1's description
-UNIDENT, UNIDENT_COUNT = 0x08528968, 31   # {u8, u8 text, u16 price/200}
-UNIDENT_UI = 686                # 'ui' string of class n is 686 + n
-WOMEN_LITERAL = 0x080CB628      # in func_080CB5A8
+DESC_LITERAL = 0x0836D6CC
+DESC_FIRST = 707
+UNIDENT, UNIDENT_COUNT = 0x08528968, 31
+UNIDENT_UI = 686
+WOMEN_LITERAL = 0x080CB628
 
-# (name, offset, struct format).  Covers all 0x20 bytes, so a writer can pack
-# a record from a decoded one.
 FIELDS = [
     ('name_id', 0x00, '<H'), ('description_id', 0x02, '<H'),
     ('buy_price', 0x04, '<H'), ('sell_price', 0x06, '<H'),
@@ -51,15 +49,13 @@ ELEMENTS = [None, 'fire', 'wind', 'earth', 'water', 'ice', 'lightning', 'holy',
             'dark']
 SLOTS = {0: 'none', 1: 'one hand', 2: 'two hands', 3: 'head', 4: 'body',
          5: 'feet', 6: 'arms', 7: 'accessory'}
-# bits 0 and 2 have no reader; their membership is checked, their use is not
 FLAGS = {0: 'bit0 (no reader found)', 1: 'doublehand_takes_both',
          2: 'bit2 (no reader found)', 3: 'discountable', 4: 'shop_rank_0',
          5: 'shop_rank_1', 6: 'shop_rank_2', 7: 'random_pool_any_rank'}
-# property codes (+0x1A..+0x1C)
-AFFINITY = ['absorb', 'null', 'half', 'weak', 'enhance']   # 1 + 5*(elem-1) + k
+AFFINITY = ['absorb', 'null', 'half', 'weak', 'enhance']
 STATUS = ['frog', 'stop', 'slow', 'charm', 'immobilize', 'disable', 'berserk',
           'blind', 'confuse', 'doom', 'sleep', 'petrify', 'ko', 'silence',
-          'poison']                                        # codes 41..55
+          'poison']
 GROUPS = {56: ['all'],
           57: ['ko', 'petrify', 'confuse', 'berserk', 'stop', 'charm',
                'sleep'],
@@ -69,11 +65,9 @@ GROUPS = {56: ['all'],
 SPECIALS = {60: 'better_steal', 61: 'drain_hp', 62: 'remove_doom',
             63: 'heal_target', 64: 'auto_raise', 65: 'auto_reflect'}
 WEAPON_TYPES = range(1, 20)
-# types whose graphic ids are interchangeable
 GFX_FAMILY = {t: f for f, ts in enumerate(
     [(1, 2, 3, 4), (5, 6), (7,), (8,), (9,), (10, 11), (12,), (13, 14), (15,),
      (16,), (17,), (18,), (19,)]) for t in ts}
-# func_080CCF44: a grant entry with this job sets the movement type
 MOVEMENT_GRANT_JOB = 0xFF
 
 
@@ -108,8 +102,6 @@ def reach(rec):
     return 'adjacent (range byte unread)'
 
 
-# --------------------------------------------------------------- descriptions
-
 def read_descriptions(rom):
     """{item id: description text}, located through the engine's own literal."""
     base = struct.unpack_from('<I', rom, DESC_LITERAL - B)[0]
@@ -139,7 +131,6 @@ def parse_description(text):
     out = {'type': None, 'element': None, 'hands': None, 'range': None,
            'tags': set(), 'women': 'omen' in plain}
     for line in lines:
-        # one message has a stray control in place of "Dark Knight"
         m = CLASS_LINE.match(line.replace('@rsword', 'Knightsword'))
         if m and out['type'] is None:
             out['type'] = CLASS_WORDS.index(m.group(2)) + 1
@@ -158,7 +149,6 @@ def parse_description(text):
             w = w.strip().lower()
             if w.startswith('all status'):
                 w = 'all'
-            # "[null]Dark" is element 8 or Blind; the check resolves it
             out['tags'].add((kind, words.get(w, w)))
     for w in re.findall(r'\(weak:(\w+)\)', plain):
         out['tags'].add(('weak', w.lower()))
@@ -189,8 +179,6 @@ def record_tags(rec):
             tags.add(('unknown', c))
     return tags
 
-
-# --------------------------------------------------------------------- checks
 
 def description_checks(recs, desc):
     """[(label, passed, of, failing ids)] against the description text."""
@@ -324,7 +312,6 @@ def table_checks(rom, recs, ui):
 def code_checks(rom, recs, desc, grants):
     """Constants the code hard-codes, against what the text says."""
     ids = range(1, ITEM_COUNT)
-    # func_080CB5A8 loads 0x137, then adds 5 and subtracts 0x1D from that
     lit = struct.unpack_from('<I', rom, WOMEN_LITERAL - B)[0]
     women_code = {lit, lit + 5, lit + 5 - 0x1D} | \
         {i for i in ids if recs[i]['type'] == 0x16}
@@ -345,10 +332,7 @@ def code_checks(rom, recs, desc, grants):
     ]
 
 
-# Known disagreements between the record and the text, by check label.  A new
-# one, or one of these going away, fails the run.
 EXPECTED = {
-    # item 41's message has a control code where "Dark Knight" should be
     'element byte is the element in the class line': [41],
 }
 
@@ -377,17 +361,13 @@ def main(argv):
     for label, bad in failed:
         print('FAILED: %s: items %s' % (label, bad[:20]))
 
-    # The text is indexed by item id, not by the record's own +0x02, so a
-    # shifted table cannot bring its matching description along.
     print('\ncontrols: the same checks on a shifted table (should fail)')
     for title, base in (('one record later', ITEM + ITEM_STRIDE),
                         ('one byte later', ITEM + 1)):
         bad = read_records(rom, base)
-        # keep the last record in range and the enums indexable
         print('  ' + title)
         show(description_checks(bad, desc))
         if title == 'one record later':
-            # byte-shifted values are too wild to index the enums below
             show(table_checks(rom, bad, ui))
 
     by_grant = {g['item']: [t['name'] for t in g['teaches'] if t['name']]

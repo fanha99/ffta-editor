@@ -18,7 +18,6 @@ import time
 
 import testlib as t
 
-# Windows: the real platform, for its fonts; the window is never put on screen
 if os.name != 'nt':
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 
@@ -40,7 +39,7 @@ from ffta.ui.gamescenes import Context
 from ffta.ui.spellview import SpellView
 
 
-HERE = 'ui'             # this run's folder under build/test
+HERE = 'ui'
 
 
 def finish(qt, window):
@@ -117,7 +116,6 @@ def quests(qt, window, ws, errors):
             record()['description'].endswith('@nHurry!')
             and record()['mission'] == {'gil': 2000}, record())
 
-    # the map: choose the second enemy by clicking it, then move it
     enemies = record()['encounter']['units']
     view = window.editors['map_view']
 
@@ -372,7 +370,6 @@ def law_page(qt, window, ws, errors):
     window.restore_row()
     t.check('a tier comes back', read('law_fines') == dumped['law_fines'])
 
-    # a value typed into the file: the build's complaint leads to the law
     page.sheets['law'].set(5, 'rank', '3')
     with open(ws.at('laws/law_table.tsv'), 'rb') as f:
         text = f.read().split(b'\n')
@@ -654,7 +651,6 @@ def scene_page(qt, window, ws, errors):
         os.remove(ws.at('new_battles.json'))
     window.load(ws.path)
 
-    # every shipped script line survives the form's model
     lens = scriptasm.lengths(ws.rom)
     with open(ws.was('scripts.txt'), encoding='utf-8') as f:
         blocks = f.read().split('[script ')[1:]
@@ -797,7 +793,6 @@ def scene_page(qt, window, ws, errors):
     window.flush()
     t.check('and it builds', not window.checked())
 
-    # the mission that plays it
     window.show_table('quests')
     new(window, 'battles')
     quests_ = window.tables['quests']
@@ -913,7 +908,7 @@ def world_page(qt, window, ws, errors):
             page.get('place 2', 'pub') == '1'
             and not any(ws.status().values()))
     types = page.get('place 2', 'discount_item_types')
-    window.editors['discount 6'].click()        # broadsword
+    window.editors['discount 6'].click()
     window.editors['prison'].click()
     window.commit('goal', 's4')
     t.check('a town and a clan are stored',
@@ -975,7 +970,7 @@ def world_map(qt, window, ws, errors):
     view.press('start')
     opened = view.image
     view.press('down')
-    view.press('a')                     # a new game's second row: Area List
+    view.press('a')
     listed = view.state.get('menu', {}).get('kind')
     view.press('down')
     view.press('a')
@@ -1069,14 +1064,14 @@ def world_map(qt, window, ws, errors):
     view.restart()
     flag = view.world.rules['card_keeper_flag']
     view.state.setdefault('flags', set()).add(flag)
-    view.open_town(5)                   # Cadoan, the town with a card keeper
+    view.open_town(5)
     rows = [what for what, _ in worldmenu.items(view.world, view.state)]
     for _ in range([what[2] for what in rows].index('card keeper')):
         view.press('down')
     view.press('a')
     opened = dict(view.state['menu'])
     greeting = view.image
-    view.press('a')                     # the first visit's words
+    view.press('a')
     while view.state['menu']['screen'] == 'say':
         view.press('a')
     listed = view.image
@@ -1162,7 +1157,7 @@ def battle_units_page(window, ws, page, errors):
 
 def shipped_page(qt, window, ws, errors):
     """The shipped battles, stored in units.tsv and encounters.tsv."""
-    errors.clear()                  # an earlier page leaves its refusals
+    errors.clear()
     window.load(ws.path)
     window.show_table('shipped', 30)
     page = window.tables['shipped']
@@ -1181,7 +1176,7 @@ def shipped_page(qt, window, ws, errors):
             and '55' in window.editors['scene_warning'].text(),
             page.scene_maps(46))
     window.show_table('shipped', 30)
-    window.show_table('jobs', 2)        # its form, and the map's box, go
+    window.show_table('jobs', 2)
     qt.sendPostedEvents(None, QEvent.DeferredDelete)
     window.show_table('shipped', 30)
     t.check('a battle opens again after another page', 'map_view'
@@ -1206,7 +1201,7 @@ def shipped_page(qt, window, ws, errors):
     window.show_table('shipped', 30)
     view = window.editors['map_view']
     drawn = [u for u in view.units if u.get('picture')]
-    n, u, tile = view.standing()[-1]        # the front one hides under none
+    n, u, tile = view.standing()[-1]
     body = view.spot(*tile).toPoint()
     body.setY(body.y() - 12)
     t.check('units are drawn as their sprites, and a click on one is on it',
@@ -1313,7 +1308,6 @@ def tiles_page(qt, window, ws, errors):
             and not any(made['layers']) and any(made['terrain']))
     maps.remove(i)
 
-    # a picture of two tiles, one of them two colours
     sheet = os.path.join(t.work(HERE), 'sheet.png')
     image = QImage(16, 8, QImage.Format_RGB32)
     for y in range(8):
@@ -1410,7 +1404,7 @@ def maps_page(qt, window, ws, errors):
     head, rows = text.split('<data encoding="csv">\n', 1)
     cells = rows.split(',', 4096)
     cells[0] = next(c for c in cells if c.strip() not in ('0', '1'))
-    with open(path, 'w') as f:          # another picture in the first cell
+    with open(path, 'w') as f:
         f.write(head + '<data encoding="csv">\n' + ','.join(cells))
     window.editors['map_tmx_import'].click()
     t.check('an edit in Tiled reaches the folder',
@@ -1546,7 +1540,7 @@ def sheet_pictures(qt, window, ws, errors):
 def new_sprites(qt, window, ws, errors):
     """A sprite set added as a copy: replaced, built, packed, removed."""
     window.load(ws.path)
-    ws = window.ws              # its mod.json is read when it opens
+    ws = window.ws
     errors.clear()
     window.show_table('sprites', 'sprites/000')
     page = window.table
@@ -1758,8 +1752,8 @@ def learn_page(qt, window, ws, errors):
     t.check('an ability a list names is not removed',
             errors and added in window.table.ids(), errors)
     errors.clear()
-    window.undo.undo()          # the AP
-    window.undo.undo()          # what is learned, as one step
+    window.undo.undo()
+    window.undo.undo()
     t.check('one undo takes back the ability and what came with it',
             page.get('1 103', 'ref') == '0'
             and page.get('1 103', 'name_id') == '491')
@@ -1910,14 +1904,12 @@ def basics(qt, window, ws, errors):
     t.check('back to the original undoes both', not any(ws.status().values()),
             ws.status())
 
-    # another program writes the file while the window is open
     data.Table(ws, 'jobs').set(3, 'move', '6')
     window.commit('jump', '5')
     again = data.Table(ws, 'jobs')
     t.check('an outside edit is kept', again.get(3, 'move') == '6'
             and again.get(2, 'jump') == '5')
 
-    # a hand-written value the build refuses: the problem leads to the row
     with open(path, encoding='utf-8') as f:
         lines = f.read().split('\n')
     head = lines[0].split('\t')
@@ -1945,7 +1937,6 @@ def basics(qt, window, ws, errors):
     t.check('a build error leads to its record', row
             and window.table.name == 'jobs' and window.current == 4, error)
 
-    # dialogue
     shutil.copyfile(window.tables['jobs'].original_path, path)
     for name in data.FILES:
         window.tables[name].load()
@@ -1961,7 +1952,7 @@ def basics(qt, window, ws, errors):
     window.editors['text'].selectAll()
     window.editors['text'].insertPlainText('Hello\nthere.')
     window.editors['text'].document().setModified(True)
-    window.flush()              # as a toolbar button does
+    window.flush()
     t.check('a typed line reaches dialogue.txt',
             pages.Dialogue(ws).get(key) == 'Hello@nthere.' + tail
             and ws.status()['modified'].count('dialogue.txt') == 1)
@@ -1974,7 +1965,6 @@ def basics(qt, window, ws, errors):
     with open(ws.at('dialogue.txt'), 'rb') as f:
         t.check('back to the original gives the extracted file', f.read() == dumped)
 
-    # portraits
     window.show_table('portraits', 8)
     art = window.tables['portraits']
     t.check('portraits in the list are shown at their own size',
@@ -2013,10 +2003,9 @@ def toolbar(qt, window, ws, errors):
     window.set_language('vi')
     t.check('and back', window.actions_['check'].text() == 'Kiểm tra')
 
-    # the toolbar's slow actions, with the dialogs answered here
     window.load(ws.path)
     window.show_table('jobs', 4)
-    window.restore_row()        # the refused value above
+    window.restore_row()
     window.show_table('jobs', 2)
     window.commit('hp', '77')
     told, opened, started = [], [], []
@@ -2095,7 +2084,6 @@ def mouse_wheel(qt, window, ws, errors):
     def turn(box, delta, top=window):
         """As the mouse does it, so that Qt gives focus where it would; False
         if the pointer would not be over the box."""
-        # near the left end: a wide box can reach past its page
         at = box.mapTo(top, QPoint(12, box.height() // 2))
         under = top.childAt(at)
         QTest.wheelEvent(top.windowHandle(), QPointF(at), QPoint(0, delta))
@@ -2141,7 +2129,6 @@ def mouse_wheel(qt, window, ws, errors):
         was = [bar.value() for bar in bars]
         room = any(bar.value() < bar.maximum() for bar in bars)
         under = turn(box, -120)
-        # a box that takes the wheel changes, and the form is drawn again
         now = [bar.value() if isValid(bar) else -1 for bar in bars]
         t.check('%s: the wheel over a box scrolls its page' % label,
                 under and room and sum(now) > sum(was),
@@ -2163,7 +2150,7 @@ def mouse_wheel(qt, window, ws, errors):
     view, index = box.view(), box.currentIndex()
     view.window().setAttribute(Qt.WA_DontShowOnScreen)
     box.showPopup()
-    view.window().resize(view.window().width(), 300)     # shorter than the list
+    view.window().resize(view.window().width(), 300)
     qt.processEvents()
     bar = view.verticalScrollBar()
     was = bar.value()
@@ -2177,7 +2164,6 @@ def mouse_wheel(qt, window, ws, errors):
             [was, bar.value(), bar.maximum()])
     box.hidePopup()
 
-    # a drop-down that is typed in: the wheel reaches the line inside it first
     area = QScrollArea(widgetResizable=True)
     body = QWidget()
     column = QVBoxLayout(body)
@@ -2215,7 +2201,6 @@ def mouse_wheel(qt, window, ws, errors):
     window.load(ws.path)
 
 
-# the parts, each able to run by itself
 def dialogue_groups(qt, window, ws, errors):
     """The dialogue list, built a group at a time."""
     window.open_groups, window.line = set(), None
@@ -2294,7 +2279,6 @@ def game_scenes(qt, window, ws, errors):
     t.check('a line leads to the dialogue page',
             window.table.name == 'dialogue' and window.current in line,
             (window.current, line))
-    # a unit looks where the script last turned it
     looks = window.looks
     special = window.tables['specials'].ids()[0]
     faces = [looks.on_map(window.tables, 0, special, f) for f in range(4)]
@@ -2736,7 +2720,7 @@ def started(w):
 def main():
     global HERE
     part = next((a for a in sys.argv[1:] if a in PARTS), None)
-    if part:            # its own workspace, so that parts can run at once
+    if part:
         HERE = 'ui-' + part
     w = t.work(HERE, 'w')
     keep = '--keep' in sys.argv and os.path.isfile(os.path.join(w, 'mod.json'))
@@ -2750,7 +2734,7 @@ def main():
     window.fail = errors.append
     window.rom_path = lambda: t.ROM
     window._new_folder = lambda: w
-    if keep:            # undo what the last run left edited
+    if keep:
         t.check('the workspace opens', window.load(w), errors)
         ws = window.ws
         for rel in ws.status()['modified']:

@@ -81,7 +81,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Editor | ability flags and item properties by name (now one number each); fees shown at 200 a step whatever the battle number says; drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
+| Editor | fees shown at 200 a step whatever the battle number says; drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); scenes with commands outside the usual steps, branches of several commands | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |

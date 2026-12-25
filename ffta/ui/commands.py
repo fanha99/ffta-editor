@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QComboBox, QCompleter, QDialog,
 from ffta.scene import scriptasm
 from ffta.ui.inputs import ComboBox, SpinBox
 
-LABEL = 'label'         # an `@name:` line: a place jumps land on
+LABEL = 'label'
 RANGES = {'u8': (0, 255), 'i8': (-128, 127), 'i16': (-32768, 32767),
           'u16': (0, 65535)}
 
@@ -29,7 +29,6 @@ AXIS = ((1, 'left-right', 'ngang'), (2, 'up-down', 'dọc'),
         (3, 'both', 'cả hai'))
 CHOICES = {'facing': FACING, 'box': BOX, 'onoff': ONOFF, 'axis': AXIS}
 
-# what an operand is called: id -> (English, Vietnamese)
 NAMES = {
     'actor': ('Character', 'Nhân vật'),
     'actor2': ('Towards', 'Quay về ai'),
@@ -87,7 +86,6 @@ def _p(spec):
     return out
 
 
-# group -> (English, Vietnamese, [(mnemonic, English, Vietnamese, operands)])
 GROUPS = (
     ('Dialogue', 'Thoại', (
         ('message', 'Say a line', 'Nói một câu',
@@ -276,12 +274,10 @@ GROUPS = (
     )),
 )
 
-# mnemonic -> (group number, English, Vietnamese, [(name, kind)])
 COMMANDS = {m: (g, en, vi, _p(spec))
             for g, (_, _, rows) in enumerate(GROUPS)
             for m, en, vi, spec in rows}
 
-# a new line of a command; `{a}` is the character.  Others start at zero.
 DEFAULTS = {'message': 'message 0 {a} 128', 'place': 'place {a} 8/8 0 0/2 0',
             'walk_to': 'walk_to {a} 8 8 0 0 1', 'wait': 'wait 30',
             'walk_by': 'walk_by {a} 32 0 0 0 1', 'bgm': 'bgm 24',
@@ -334,7 +330,6 @@ class Picker(ComboBox):
         complete.setFilterMode(Qt.MatchContains)
         complete.setCaseSensitivity(Qt.CaseInsensitive)
         self.setCurrentIndex(max(0, self.findData(value)))
-        # a long label shows its start, not its end
         self.currentIndexChanged.connect(
             lambda *_: self.lineEdit().setCursorPosition(0))
         self.lineEdit().setCursorPosition(0)
@@ -428,7 +423,7 @@ class CommandDialog(QDialog):
         """The boxes of the command now chosen."""
         try:
             command = self.command.value()
-        except ValueError:          # half typed
+        except ValueError:
             return
         if command == self.drawn:
             return
@@ -478,7 +473,7 @@ class CommandDialog(QDialog):
             widget.setValue(value)
             return widget, lambda: str(widget.value())
 
-        if field == 'nib':              # `x/y`, two boxes
+        if field == 'nib':
             lo, hi = map(int, word.split('/'))
             holder = QWidget()
             row = QHBoxLayout(holder)
@@ -601,7 +596,7 @@ class CommandDialog(QDialog):
                 if who is not None:
                     try:
                         actor = int(self.boxes[who](), 0)
-                    except ValueError:      # half typed
+                    except ValueError:
                         pass
                 x, y = spots[0].value(), spots[1].value()
                 tile = (x, y) if 0 <= x < 16 and 0 <= y < 16 else None
@@ -646,7 +641,7 @@ class CommandDialog(QDialog):
             chosen = None
             self.error.setText(self.window_.tr_('bad_value',
                                                 self.window_.tr_('command'), e))
-        if chosen != self.drawn:    # typed, its boxes not yet seen
+        if chosen != self.drawn:
             self.draw()
             return None
         try:

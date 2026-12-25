@@ -246,7 +246,7 @@ WORDS = {
     'export_png': ('Save a copy…', 'Lưu một bản…'),
     'portrait_help': ('A PNG of %d×%d pixels.', 'File PNG cỡ %d×%d pixel.'),
 
-    'new_battle_name': ('New battle', 'New battle'),    # the game's font
+    'new_battle_name': ('New battle', 'New battle'),
     'new_job_name': ('New job', 'New job'),
     'no_quests': ('No new missions yet. Press “New…” for a battle or a '
                   'dispatch: the pub will offer it.',
@@ -308,7 +308,6 @@ WORDS = {
     'line_setup': ('(set up the scene)', '(chuẩn bị cảnh)'),
     'line_units': ('The battle’s units appear', 'Quân của trận xuất hiện'),
     'line_fade': ('Fade in', 'Hiện dần màn hình'),
-    # scene steps: facing, gestures, box corner, at the same time
     'step_turn': ('Turn to a direction', 'Quay sang một hướng'),
     'step_gesture': ('Gesture', 'Làm động tác'),
     'step_pose': ('Hold a pose (do not wait)', 'Giữ một tư thế (không chờ)'),
@@ -547,7 +546,6 @@ WORDS = {
                     'Đổi xong hãy bấm Kiểm tra: nó build thử và báo những gì '
                     'game không nhận.'),
 
-    # laws
     'law_set': ('Calendar set %d', 'Lịch luật bộ %d'),
     'law_tier': ('Penalties, tier %d', 'Án phạt bậc %d'),
     'law_test': ('The law forbids', 'Luật cấm'),
@@ -623,7 +621,6 @@ WORDS = {
     'day19': ('Day 19', 'Ngày 19'),
     'day20': ('Day 20', 'Ngày 20'),
 
-    # fields
     'race': ('Race', 'Tộc'), 'job': ('Job', 'Job'),
     'start_job': ('Starting job', 'Job ban đầu'),
     'second_job': ('Second job', 'Job thứ hai'),
@@ -829,7 +826,6 @@ WORDS = {
     'new_map_tiles_help': ('Flat ground to stand on; draw it in Tiled.', 'Nền phẳng đứng được; vẽ hình bằng Tiled.'),
     'new_map_picture': ('From a picture…', 'Từ ảnh…'),
 
-    # the learn lists page
     'learn': ('Learn lists', 'Danh sách học'),
     'learn_items': ('Item commands', 'Lệnh dùng vật phẩm'),
     'learn_free': ('(free place)', '(chỗ trống)'),
@@ -865,14 +861,12 @@ WORDS = {
         'sửa. Khi chọn thứ được học, tên, mô tả và AP được điền theo; sau đó '
         'bạn vẫn sửa được. Kỹ năng mới không có mô tả riêng mà dùng mô tả của '
         'kỹ năng gốc đã chép.'),
-    # combos and thrown items
     'combos': ('Combos', 'Đòn phối hợp'),
     'thrown_items': ('Thrown items', 'Vật phẩm ném'),
     'combo_power': ('Power', 'Sức mạnh'),
     'accuracy': ('Accuracy (%)', 'Độ chính xác (%)'),
     'thrown_levels': ('Thrower level %d-%d', 'Người ném cấp %d-%d'),
     **{'item%d' % n: ('Item %d' % n, 'Vật phẩm %d' % n) for n in range(1, 21)},
-    # ---- battle numbers ----------------------------------------------------
     'battle_numbers': ('Battle numbers', 'Con số trong trận'),
     'bn_value': ('Value', 'Giá trị'),
     'bn_range': ('Allowed: %d to %d.', 'Cho phép: từ %d đến %d.'),
@@ -940,8 +934,6 @@ WORDS = {
         'Down.'),
 }
 
-# monster races and the parts of an effect record (gamedata/jobs.py,
-# gamedata/abilities.py)
 WORDS.update({
     'efr_none': ('no effect', 'không tác dụng'),
     'efr_delay': ('delay the turn', 'làm chậm lượt'),

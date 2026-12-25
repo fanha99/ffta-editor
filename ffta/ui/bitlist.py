@@ -2,7 +2,7 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QCheckBox, QFrame, QVBoxLayout
 
-from ..gamedata import abilities, items
+from ffta.gamedata import abilities, items
 
 BITS = {
     'abilities': tuple(

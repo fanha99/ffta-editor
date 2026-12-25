@@ -54,9 +54,8 @@ from ffta.ui.worlddata import FILES as WORLD_FILES
 from ffta.ui.worldpage import WorldPage
 from ffta.ui.worldmapview import WorldMapView
 
-# the left menu: group -> entries; one not in PAGES is not built yet
 MENU = (
-    ('mission_group', ('missions', 'shipped')),   # battle_units: hidden for now
+    ('mission_group', ('missions', 'shipped')),
     ('story', ('game_scenes', 'dialogue')),
     ('characters', ('jobs', 'specials', 'people', 'portraits', 'sprites')),
     ('gear', ('abilities', 'learn', 'items', 'spells', 'combos',
@@ -65,24 +64,19 @@ MENU = (
     ('rules', tuple(LAWS) + ('ai', 'battle_numbers')),
     ('media', ('screens', 'songs')),
 )
-# menu entry -> its two tables: the game's records, and the ones added
 PAIRS = {'missions': ('missions', 'quests'),
-         'shipped': ('shipped', 'quests'),     # ours: the new pub battles
+         'shipped': ('shipped', 'quests'),
          'game_scenes': ('game_scenes', 'scenes')}
 ENTRY = {'missions': 'missions', 'quests': 'missions', 'shipped': 'shipped',
          'game_scenes': 'game_scenes', 'scenes': 'game_scenes'}
 LABELS = {'game_scenes': 'scenes_menu'}
-# a field whose name means something else on another page
 FIELD_LABELS = {('combos', 'power'): 'combo_power'}
-# the pages whose list of the user's records can grow
 ADDABLE = tuple(GROWS) + ('maps', 'tilesets', 'dialogue',
                           'sprites') + tuple(PAIRS)
-# the lists of a page: the game's records, the ones added, the changed ones
 ORIGIN, YOURS, CHANGED = range(3)
 SHELVES = ('tab_origin', 'tab_yours', 'tab_changed')
 _STATS = ['hp', 'mp', 'speed', 'attack', 'defence', 'power', 'resistance']
 _RESIST = ['resist_' + e for e in items_module.ELEMENTS[1:]]
-# table -> ((tab, fields), ...); every other column goes under "advanced"
 TABS = {
     'jobs': (('stats', ['race'] + _STATS + ['grow_' + s for s in _STATS]
               + ['move', 'jump', 'evade', 'innate_element', 'status_resist']
@@ -112,8 +106,7 @@ PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
                         'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped',
                         'battle_units', 'learn', 'battle_numbers') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
-MATCHES = 400               # dialogue lines a search lists at most
-# a mission's `type` -> the mark it wears in the list
+MATCHES = 400
 MISSION_MARKS = {0: '✉', 1: '⚑', 2: '⚔', 3: '★', 4: '∅', 5: '▶'}
 
 
@@ -227,7 +220,7 @@ class Job(QThread):
         self.call = call
 
     def run(self):
-        output = io.StringIO()      # the tools print; a window has no console
+        output = io.StringIO()
         try:
             with contextlib.redirect_stdout(output):
                 result = self.call()
@@ -248,7 +241,7 @@ class Window(QMainWindow):
         self.tab, self.editors = 0, {}
         self.open_groups, self.keep, self.line = set(), None, None
         self.shown = []
-        self.yours, self.picked = False, {}     # which list, what was in it
+        self.yours, self.picked = False, {}
         self.dialog = None
         self.world_map = None
         self.undo = QUndoStack(self)
@@ -264,7 +257,6 @@ class Window(QMainWindow):
         if self.settings:
             self.settings.setValue(key, value)
 
-    # ---- the frame ----------------------------------------------------------
     def build(self):
         """(Re)build every widget, so that a change of language is complete."""
         self.tr_ = tr = words(self.language)
@@ -402,7 +394,6 @@ class Window(QMainWindow):
         name = ' — %s' % self.ws.mod.get('name', '') if self.ws else ''
         self.setWindowTitle('FFTA Editor ' + __version__ + name)
 
-    # ---- the workspace ------------------------------------------------------
     def load(self, path):
         """Show the workspace at `path`; False (and why) if it is not one."""
         try:
@@ -509,7 +500,6 @@ class Window(QMainWindow):
             self.run(lambda: workspace.save(self.ws, out),
                      lambda _: self.tell(self.tr_('saved', out)))
 
-    # ---- check, export, play ------------------------------------------------
     def run(self, call, then, message='working'):
         self.flush()
         wait = QProgressDialog(self.tr_(message), None, 0, 0, self)
@@ -684,13 +674,11 @@ class Window(QMainWindow):
     def fail(self, text):
         QMessageBox.warning(self, 'FFTA Editor', text)
 
-    # ---- the list and the form ----------------------------------------------
     def menu_picked(self, item, _=None):
         key = item and item.data(0, Qt.UserRole)
         if key and self.ws:
             self.show_table(key, shelf=ORIGIN)
 
-    # ---- the lists of a page ------------------------------------------------
     def entry_for(self, name, row):
         """The menu entry that shows record `row` of table `name`."""
         if name == 'quests' and self.entry == 'shipped' \
@@ -752,17 +740,17 @@ class Window(QMainWindow):
                 if top.child(k).data(0, Qt.UserRole) == entry:
                     self.menu.setCurrentItem(top.child(k))
         self.menu.blockSignals(False)
-        self.table.tr_ = self.tr_           # the Laws list has words in it
+        self.table.tr_ = self.tr_
         self.table.window = self
         every = self.table.ids()
         stays = same and self.shelf == CHANGED and (
             row is None or row in every and self.table.modified(row))
-        if entry in PAIRS:          # ours are a table of their own
+        if entry in PAIRS:
             if name == PAIRS[entry][1]:
                 shelf = YOURS
             elif shelf is None:
                 shelf = CHANGED if stays else ORIGIN
-        elif shelf is None:         # follow the record asked for
+        elif shelf is None:
             if row in every:
                 shelf = YOURS if self.is_new(name, row) \
                     else CHANGED if stays else ORIGIN
@@ -800,7 +788,7 @@ class Window(QMainWindow):
                                        wordWrap=True))
             self.count()
             return
-        if row not in ids:      # the first records of most tables are blanks
+        if row not in ids:
             start = {'jobs': 2, 'dialogue': 0, 'portraits': 0,
                      'quests': 0, 'scenes': 0, 'people': 0,
                      'worldmap': 0, 'game_scenes': 0, 'learn': '1 1',
@@ -817,7 +805,7 @@ class Window(QMainWindow):
         ids = self.listed(name, self.shelf)
         self.list.blockSignals(True)
         self.list.clear()
-        size = QSize(16, 16) * ZOOM        # an item icon
+        size = QSize(16, 16) * ZOOM
         if name == 'portraits':
             for i in ids:
                 size = size.expandedTo(self.table.picture(i).size())
@@ -825,9 +813,8 @@ class Window(QMainWindow):
         self.shown = self.arranged(name)
         for i in self.shown:
             item = QListWidgetItem()
-            if isinstance(i, tuple):        # a heading, not to be picked
+            if isinstance(i, tuple):
                 item.setText(self.heading_text(name, i))
-                # a click opens or closes a group of dialogue
                 item.setFlags(Qt.ItemIsEnabled
                               if name == 'dialogue' and i[0] != 'more'
                               else Qt.NoItemFlags)
@@ -856,7 +843,6 @@ class Window(QMainWindow):
             return self.dialogue_heading(key)
         return race_label(key[0], self.tr_)
 
-    # ---- the groups of the dialogue list ------------------------------------
     def dialogue_heading(self, key):
         table, tr = self.tables['dialogue'], self.tr_
         if key[0] == 'more':
@@ -935,7 +921,7 @@ class Window(QMainWindow):
                             left += 1
                 else:
                     hit = lines if (kind, bank) in self.open_groups else []
-                if kind == 'config':        # one bank: no heading of its own
+                if kind == 'config':
                     rows += hit
                 elif hit or not wanted:
                     rows += [(kind, bank)] + hit
@@ -1110,7 +1096,7 @@ class Window(QMainWindow):
         except (ValueError, OSError) as e:
             self.fail(str(e))
             return
-        self.undo.clear()           # its steps may name the files
+        self.undo.clear()
         self.show_table('sprites')
 
     def add_quest(self, kind):
@@ -1253,12 +1239,12 @@ class Window(QMainWindow):
 
     def name_of(self, name, i):
         """What to call record `i` of a table in lists and drop-downs."""
-        if name == 'combos':        # as the learn list that names it does
+        if name == 'combos':
             learn = self.tables['learn']
             row = learn.family(5).get(i)
             return learn.names.get(int(row['name_id']), '?') if row \
                 else self.tr_('none')
-        if name == 'thrown_items':  # row min(level / 5, 9) of the thrower
+        if name == 'thrown_items':
             return self.tr_('thrown_levels', max(1, 5 * i),
                             5 * i + 4 if i < stats.THROWN_ROWS - 1 else 50)
         text = self.tables[name].get(i, 'name')
@@ -1320,7 +1306,6 @@ class Window(QMainWindow):
 
     def show_form(self):
         table, i, tr = self.table, self.current, self.tr_
-        # not setWidget alone: the old form may be inside its own signal
         old = self.form.takeWidget()
         tabs = old.findChild(QTabWidget) if old else None
         tab = self.tab = tabs.currentIndex() if tabs else self.tab
@@ -1333,7 +1318,6 @@ class Window(QMainWindow):
             self.editors['duplicate'] = self.duplicate_button
         if table.name not in FILES:
             page = table.form(self, i)
-            # an added line or sprite set has nothing to go back to
             added = table.name in ('dialogue', 'sprites') \
                 and self.is_new(table.name, i)
             if added or getattr(table, 'restorable', True):
@@ -1389,7 +1373,6 @@ class Window(QMainWindow):
             whole = QVBoxLayout(body)
             fields = [f for f in fields if f in table.columns]
             plays = key != 'advanced' and 'animation' in fields
-            # two columns leave the effect room under the values
             half = -(-len(fields) // 2) if plays else len(fields)
             columns = QHBoxLayout()
             for part in filter(None, (fields[:half], fields[half:])):
@@ -1410,7 +1393,6 @@ class Window(QMainWindow):
             tabs.addTab(scroll, tr(key))
         tabs.setCurrentIndex(tab)
         column.addWidget(tabs)
-        # a record of ours has nothing to go back to: it can be taken away
         added = table.added(i)
         button = QPushButton(tr('remove_record' if added else 'restore'))
         button.clicked.connect(
@@ -1523,9 +1505,9 @@ class Window(QMainWindow):
             box = ComboBox()
             box.setMinimumWidth(220)
             box.setMaxVisibleItems(16)
-            size = QSize()      # the largest picture in the list
+            size = QSize()
             for k, label, icon in choices:
-                if isinstance(icon, QPixmap):   # QIcon never enlarges it
+                if isinstance(icon, QPixmap):
                     picture, icon = icon, None
                     if not picture.isNull():
                         icon = QIcon(picture)
@@ -1581,7 +1563,7 @@ class Window(QMainWindow):
         except (ValueError, OSError) as e:
             self.statusBar().showMessage(
                 self.tr_('bad_value', self.tr_(field), e))
-            box = self.editors.get(field)   # a map's cell has no box
+            box = self.editors.get(field)
             if box:
                 box.setStyleSheet('background: #ffd0d0; color: black')
 
@@ -1590,7 +1572,7 @@ class Window(QMainWindow):
         does not take it."""
         for field, box in list(getattr(self, 'editors', {}).items()):
             if self.editors.get(field) is not box:
-                return          # the form was drawn again
+                return
             if isinstance(box, QLineEdit):
                 if box.isModified():
                     getattr(box, 'pending',
@@ -1598,7 +1580,7 @@ class Window(QMainWindow):
             elif isinstance(box, QPlainTextEdit):
                 if box.document().isModified():
                     box.pending()
-            elif hasattr(box, 'pending'):       # a number being typed
+            elif hasattr(box, 'pending'):
                 box.pending()
 
     def closeEvent(self, event):
@@ -1622,13 +1604,13 @@ class Window(QMainWindow):
             self.show_table(table.name, i)
             return
         if table.name == 'dialogue' and self.shelf == ORIGIN:
-            if i not in self.shown:     # a line never changes its group
+            if i not in self.shown:
                 self.show_table(table.name, i)
                 return
             for row, key in enumerate(self.shown):
                 if isinstance(key, tuple):
                     self.list.item(row).setText(self.dialogue_heading(key))
-        elif self.arranged(table.name) != self.shown:   # another race now
+        elif self.arranged(table.name) != self.shown:
             self.show_table(table.name, i)
             return
         if getattr(table, 'shared', False):
@@ -1660,7 +1642,6 @@ def main(argv):
     app = QApplication.instance() or QApplication([])
     window = Window()
     window.show()
-    # none is opened by itself: several windows may work on different ones
     if argv and os.path.exists(os.path.join(argv[0], 'mod.json')):
         window.load(argv[0])
     return app.exec()
