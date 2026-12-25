@@ -385,9 +385,45 @@ pixel.  Other states differ only in what moves (hand, orb, arrows, a torch of
 the map, letters still appearing), and: the picked rumour title, whose
 `@>(03)` `names/misc.tsv` reads as a space.
 
-Not drawn: the member's preview and R Info, the EQUIP window and the mission
-item messages (88, 89), Quit Mission's cancelling.  Members are a new game's
-clan.
+Quit Mission (`0805EFEC`, state from 0): the running missions in window 4 at a
+time (`0805DA10(3, 4, 1)`); A or B as above, L/R turn the three pages.  A on a
+page (`0805DAA8` option 1) asks message 3 of table 1 when `080D2E78`, flags
+byte +0x41 bit 4, else sound `0x64` back to the list.  Those missions show
+"Paid" (ui text 68) and the prompt "A CANCEL": `0805D91C` draws it at (40, 7),
+two 32x8 OBJ tiles 303 and 307, palette 0, from the `ffta-codec` block
+`0x083AF504` (512 bytes to tile 296, `screens/worldmap/pub_prompt`).  Yes: the
+mission is quit (`game-data.md`), message 81.  A then rebuilds the list:
+message 68 and the list, or message 69 and the menu; the cursor is back on the
+Quit row.  No funds box is up after quitting.
+
+Member list (`080611F0`, window 4, title MEMBERS, no funds box): the clan's
+records last to first, without specials 2 and 8, flags `u16` +0x28 bits
+`0x1C`, those away, and for a mission with `need_job` other jobs.  Beside it,
+for the member the hand is on: a 6x7 window at cell (20, 8) (frame tiles
+13..20, fill 3, palette 11), "Lv:" (`banner_tiles_alt` 33, 34) and the level
+(frame tiles 30..39) on row 13; "R Info" (`banner_tiles_alt` 17..22) at cell
+(24, 2), palette 13; the unit's sprite anchored at (184, 100) (`0802995C`,
+`08029D48`).  It plays animation 0 for 32 frames, then by the grade
+`080CF310` would give the member: 1, 2 animation 6; 3, 4 stays 0; 0, 5
+animation 3 (`080614C4`, `08021004`, `08060E30`).  Another member starts over.
+R opens the unit's whole status screen (`g_state_0200F390` mode `0x1B`), not
+ported: R does nothing here.  Compared with mGBA (`members`, `m_*` steps): the
+differences are the keeper, a torch, the hand and the page arrows.
+
+EQUIP (`0805EAA8` states 9..11, `0805E354`, `0805E5C0`), after the member is
+chosen: window 5 (CHOSE, two item slots and OK) and, A on a slot, window 6 (the
+held items, a scrolling list).  The window is hidden while the keeper speaks
+(messages 77, 80, 84, 86, 88, 89) and those speeches advance with A only; with
+no item held it still opens, after OK.  "L Remove" (`080613D0`, 5x2 at tilemap
+`0x153`) is up while the cursor's slot holds an item that is not required,
+except while window 6 is open; the hand of window 5 stays then.  In window 6 an
+item already in a slot is greyed: A on the other slot's item does nothing, A on
+the cursor slot's own item empties it.  A short list wraps (`0805F824`), a
+scrolling one stops at its ends (`0805FA4C`; its L+direction page jump is not
+ported).  Compared with mGBA (`equip`, `equip_few` steps): the differences are
+animation phase (hands, arrows, torch).  Not compared: a mission with required
+items (`0805DE30` also swaps when the chosen item's flags bit 0 is set, not
+ported).  Members are a new game's clan.
 
 ### The card keeper
 

@@ -13,11 +13,13 @@ import shutil
 import testlib as t
 from ffta import export_assets, savefile
 from ffta.gamedata import missionflow as mf
-from ffta.gamedata import cards, worldmission, worldview
+from ffta.gamedata import cards, worldmission, worldpub, worldview
+from ffta.scene import clan, romdata
 from cards_test import LIST_MISSIONS, MONTH, PLACES, SEED, SET_FLAG
 from cards_test import open_missions
 
-STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules')
+STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules',
+         'font', 'dialogue', 'names')
 EWRAM_BASE = 0x02000000
 HOLDINGS = ((savefile.ITEMS, 4 * (savefile.ITEM_SLOTS + savefile.EXTRA_SLOTS)),
             (savefile.CARDS, 2 * savefile.CARD_COUNT),
@@ -560,6 +562,146 @@ def trades(world, game):
             0 < refused < len(swaps), str(refused))
 
 
+def quitting(world, game):
+    """Quit Mission on a running mission (080D0ED4)."""
+    missions, _ = worldmission.table(world)
+    plain = [i for i, m in missions.items() if 0 < i < 512 and m['type'] != 1]
+    waits = [i for i in plain if int(missions[i]['wait_after_loss'])]
+    gone = [i for i in plain if not int(missions[i]['wait_after_loss'])]
+    rng = random.Random(81)
+    wanted = [i for i in waits if int(missions[i]['need_item1'])][:4]
+    wanted += waits[:3] + gone[:3]
+    pairs = []
+    for n, ident in enumerate(wanted):
+        m = mf.mission(world, ident)
+        d = blank()
+        codes = [c for c in (m['need_item1'], m['need_item2']) if c]
+        for i, code in enumerate(codes + [99]):
+            d[savefile.MISSION_ITEMS + 4 * i] = code
+        held = tuple(savefile.reserve_mission_item(d, c, ident) if c else 0
+                     for c in (m['need_item1'], m['need_item2']))
+        listed = [(i, rng.randrange(3)) for i in rng.sample(plain, 4)
+                  if i != ident]
+        listed.insert(n % (len(listed) + 1), (ident, 0))
+        load(game, d)
+        write_list(game, listed, rng)
+        node = next(k for k, (i, _) in enumerate(listed) if i == ident)
+        record = game.read(NODES + 12 * node, 4)
+        game.put(record + 4, bytes(held))
+        game.call(END_RECORD, record)
+        state = {'save': bytearray(d), 'missions': list(listed), 'days': {},
+                 'accepted': {ident: {'holds': held}}}
+        mf.quit_mission(world, state, ident)
+        left = game.read(record + 3, 1) if ident in waits else None
+        pairs.append((('list', ident), read_list(game), state['missions']))
+        pairs.append((('days', ident), left, state['days'].get(ident)))
+        pairs.append((('held', ident), same(game, state['save']), []))
+    t.check('a quit mission waits or leaves the list and frees its items as '
+            'in the game', *t.differs(pairs))
+
+
+def dispatching(world):
+    """A dispatch's two pages, its member list (080611F0) and refusals."""
+    missions, _ = worldmission.table(world)
+    ident = next(i for i in missions if 0 < i < 512 and not any(
+        mf.mission(world, i)[k]
+        for k in ('type', 'need_job', 'need_item1', 'need_skill')))
+    units = [clan.Member(slot, special, 2, flags=flags)
+             for slot, (special, flags) in enumerate(
+                 ((2, 0), (8, 0), (1, 0), (1, 0x4), (1, 0)))]
+
+    def offer():
+        return {'save': bytearray(blank()), 'funds': 99999, 'days': {},
+                'missions': [(ident, worldmission.OFFERED)], 'accepted': {},
+                'places': {}, 'clan_levels': [[99, 0] for _ in range(9)],
+                'menu': {'screen': 'detail', 'mission': ident, 'page': 0,
+                         'unit': None, 'asked': False, 'shown': [ident],
+                         'place': 0}}
+
+    state = offer()
+    worldpub.press(world, state, 'a', units)
+    seen = [state['menu']['screen'], state['menu']['message']]
+    for _ in range(2):
+        worldpub.press(world, state, 'a', units)
+        seen.append(state['menu']['screen'])
+    worldpub.press(world, state, 'a', units)
+    seen.append(state['menu']['unit'])
+    t.check('a dispatch speaks two pages, then lists the members who can go',
+            seen == ['say', 76, 'say', 'members', 4], str(seen))
+    state = offer()
+    worldpub.press(world, state, 'a', units[:2])
+    seen = [state['menu']['message']]
+    state = offer()
+    state['funds'] = 0
+    worldpub.press(world, state, 'a', units)
+    seen.append(state['menu']['message'])
+    t.check('the keeper refuses before the list is shown',
+            seen == [70, 71], str(seen))
+    equipping(world, offer(),
+              clan.new_game(romdata.RomData(t.rom())).members, ident)
+
+
+def equipping(world, state, units, ident):
+    """The EQUIP window of a dispatch (0805E354, 0805E5C0)."""
+    for i, code in enumerate((5, 6, 7)):
+        state['save'][savefile.MISSION_ITEMS + 4 * i] = code
+
+    def keys(*pressed):
+        for key in pressed:
+            worldpub.press(world, state, key, units)
+
+    def to_window():
+        for _ in range(6):
+            if state['menu']['screen'] == 'say':
+                keys('a')
+
+    keys('a')
+    for _ in range(3):
+        to_window()
+        if state['menu']['screen'] == 'members':
+            keys('a')
+    to_window()
+    menu = state['menu']
+    seen = [menu['screen'], menu['cursor']]
+    keys('up', 'up', 'a')
+    seen.append(state['menu']['screen'])
+    keys('down', 'down', 'down')
+    seen.append(state['menu']['pick'])
+    keys('up', 'a')
+    to_window()
+    seen.append(state['menu']['held']['codes'][:])
+    keys('a', 'a')
+    to_window()
+    seen.append(state['menu']['held']['codes'][:])
+    keys('down', 'a', 'a')
+    seen += [state['menu']['screen'], state['menu']['held']['codes'][:]]
+    keys('down', 'a')
+    to_window()
+    keys('l')
+    seen.append(state['menu']['held']['codes'][:])
+    keys('a', 'down', 'a')
+    to_window()
+    keys('down')
+    seen.append(state['menu']['cursor'])
+    t.check('the EQUIP window opens on OK, its short list wraps, A takes an '
+            'item not in the other slot and L puts it back',
+            seen == ['equip', 2, 'items', 0, [7, 0], [5, 0], 'items', [5, 0],
+                     [5, 0], 2],
+            str(seen))
+    keys('a')
+    to_window()
+    keys('a', 'a')
+    held = [(c, f, m) for c, f, m in
+            savefile.mission_items(state['save'])[:3]]
+    missionflow_items = [c for c, _, m in held if m == ident]
+    mf.quit_mission(world, state, ident)
+    back = [c for c, _, m in savefile.mission_items(state['save'])[:3] if m]
+    t.check('the items chosen go with the mission, unlocked, and come back',
+            missionflow_items and not any(f & 1 for _, f, m in held
+                                          if m == ident) and not back,
+            '%s %s' % (held, back))
+
+
 def pub(world, game):
     """The pub leaves mission 0x17F out while a special unit is in."""
     missions, _ = worldmission.table(world)
@@ -607,6 +749,8 @@ def main():
     market(world, game)
     trades(world, game)
     pub(world, game)
+    quitting(world, game)
+    dispatching(world)
     t.finish()
 
 

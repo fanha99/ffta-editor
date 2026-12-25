@@ -251,6 +251,14 @@ def _retire(world, state, ident, m, won):
     state['missions'], state['days'] = listed, days
 
 
+def quit_mission(world, state, ident):
+    """A running mission is given up (080D0ED4): what it holds comes back
+    and it ends as lost, without its lose effects or its fee."""
+    m = mission(world, ident)
+    _release(world, state, ident, m, False)
+    _retire(world, state, ident, m, False)
+
+
 def end_others(world, state):
     """What taking mission 0x17F does (0805EF7C): story flag 0x36 is
     cleared, and every listed mission 0x184..0x18C or with flags bit 0x1000
@@ -263,18 +271,17 @@ def end_others(world, state):
                            & ENDED_BIT)), None)
         if found is None:
             return
-        m = mission(world, found)
-        _release(world, state, found, m, False)
-        _retire(world, state, found, m, False)
+        quit_mission(world, state, found)
 
 
-def why_not(world, state, ident, unit=None):
-    """Why `ident` cannot be taken (0805DF94), or None."""
+def why_not(world, state, ident, unit=None, terms=False):
+    """Why `ident` cannot be taken (0805DF94), or None.  `terms`: what the
+    pub asks before a unit is chosen for a dispatch."""
     m = mission(world, ident)
     status = dict(state['missions']).get(ident)
     if status not in (wm.SEEN, wm.OFFERED):
         return 'not offered'
-    if m['type'] == 0 and unit is None:
+    if m['type'] == 0 and unit is None and not terms:
         return 'a dispatch needs a unit'
     if unit is not None:
         if any(a.get('unit') == unit.slot
@@ -342,7 +349,15 @@ def score(world, state, ident, unit):
     return 5
 
 
-def accept(world, state, ident, unit=None, rng=None):
+def _unlock_brought(d, ident, required):
+    """Only a required item keeps the record's lock (0805DF94); one picked
+    in the EQUIP window holds the mission's number alone (0805DE30)."""
+    for i, (code, _, mission_) in enumerate(savefile.mission_items(d)):
+        if mission_ == ident and code not in required:
+            d[savefile.MISSION_ITEMS + 4 * i + 1] &= ~1 & 0xFF
+
+
+def accept(world, state, ident, unit=None, rng=None, items=None):
     """Take a mission in a pub (080D0B48): it runs, at the end of the list.
     A dispatch's grade is rolled now.  Returns it, or None."""
     reason = why_not(world, state, ident, unit)
@@ -356,7 +371,10 @@ def accept(world, state, ident, unit=None, rng=None):
     taken = state.setdefault('accepted', {})[ident] = {}
     taken['holds'] = tuple(
         savefile.reserve_mission_item(holdings(state), code, ident)
-        if code else 0 for code in (m['need_item1'], m['need_item2']))
+        if code else 0
+        for code in (items or (m['need_item1'], m['need_item2'])))
+    _unlock_brought(holdings(state), ident,
+                    (m['need_item1'], m['need_item2']))
     if unit is not None:
         taken['unit'] = unit.slot
     if m['type'] == 1:
