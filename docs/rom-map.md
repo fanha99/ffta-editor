@@ -161,6 +161,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | 0 | `0x0836D6E4` | ? |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | 2 (100% là 0x00/0xFF) | `0x085668B0` | `0x08566A00` |  | `world/words.tsv` | game-data.md |
 | World map | Chữ Rate, Rank, Cards ở tiệm đổi thẻ | 0 | `0x083937F8` | `0x08393808` | 4 con trỏ, tới chữ ở `0x083917D4..0x083917F9` | `world/cardlabels.tsv` | graphics.md |
+| World map | Tile của quán rượu và tiệm đổi thẻ: bàn tay, mũi tên, chấm (`obj_small`); biển tên (`banner_tiles`); chữ tiêu đề, "Lv:", "R Info", "L Remove" (`banner_tiles_alt`); "A CANCEL" (`pub_prompt`) | 0 | `0x083A93AC` | `0x083AF710` | 4 gói nén rời: `0x083A93AC` (A7), `0x083AD5F8`, `0x083AEEA4`, `0x083AF504` (LZSS của game) | `screens/worldmap/` | graphics.md |
 | World map | Biển TRADE ở tiệm đổi thẻ: kịch bản, khung hình | 22.812 (41% là 0x00/0xFF) | `0x0841CE18` | `0x08422894` | 9 bước ở đầu, 11 khung ở `0x08422764`; tile LZSS `0x083AF710` | `world/trade_sign.tsv`, `screens/worldmap/trade_sign` | graphics.md |
 | World map | Tilemap cửa sổ Law | 2.048 (24% là 0x00/0xFF) | `0x08955EB8` | ? |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
 | World map | Trọng số điểm dispatch | 1.316 (13% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |

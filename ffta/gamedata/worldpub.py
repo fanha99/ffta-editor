@@ -351,8 +351,9 @@ def _take(world, state, members):
     ident = state['menu']['mission']
     mission = missionflow.mission(world, ident)
     if mission['type']:
-        leader = min(members, key=lambda m: m.slot)
-        _go(state, state['menu']['screen'], leader=textcodec_name(leader))
+        if members:
+            leader = min(members, key=lambda m: m.slot)
+            _go(state, state['menu']['screen'], leader=textcodec_name(leader))
         _check(world, state, None)
     elif not sendable(world, state, members):
         _say(state, NOBODY, 'detail')
