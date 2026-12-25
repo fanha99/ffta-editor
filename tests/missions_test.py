@@ -560,6 +560,44 @@ def trades(world, game):
             0 < refused < len(swaps), str(refused))
 
 
+def quitting(world, game):
+    """Quit Mission on a running mission (080D0ED4)."""
+    missions, _ = worldmission.table(world)
+    plain = [i for i, m in missions.items() if 0 < i < 512 and m['type'] != 1]
+    waits = [i for i in plain if int(missions[i]['wait_after_loss'])]
+    gone = [i for i in plain if not int(missions[i]['wait_after_loss'])]
+    rng = random.Random(81)
+    wanted = [i for i in waits if int(missions[i]['need_item1'])][:4]
+    wanted += waits[:3] + gone[:3]
+    pairs = []
+    for n, ident in enumerate(wanted):
+        m = mf.mission(world, ident)
+        d = blank()
+        codes = [c for c in (m['need_item1'], m['need_item2']) if c]
+        for i, code in enumerate(codes + [99]):
+            d[savefile.MISSION_ITEMS + 4 * i] = code
+        held = tuple(savefile.reserve_mission_item(d, c, ident) if c else 0
+                     for c in (m['need_item1'], m['need_item2']))
+        listed = [(i, rng.randrange(3)) for i in rng.sample(plain, 4)
+                  if i != ident]
+        listed.insert(n % (len(listed) + 1), (ident, 0))
+        load(game, d)
+        write_list(game, listed, rng)
+        node = next(k for k, (i, _) in enumerate(listed) if i == ident)
+        record = game.read(NODES + 12 * node, 4)
+        game.put(record + 4, bytes(held))
+        game.call(END_RECORD, record)
+        state = {'save': bytearray(d), 'missions': list(listed), 'days': {},
+                 'accepted': {ident: {'holds': held}}}
+        mf.quit_mission(world, state, ident)
+        left = game.read(record + 3, 1) if ident in waits else None
+        pairs.append((('list', ident), read_list(game), state['missions']))
+        pairs.append((('days', ident), left, state['days'].get(ident)))
+        pairs.append((('held', ident), same(game, state['save']), []))
+    t.check('a quit mission waits or leaves the list and frees its items as '
+            'in the game', *t.differs(pairs))
+
+
 def pub(world, game):
     """The pub leaves mission 0x17F out while a special unit is in."""
     missions, _ = worldmission.table(world)
@@ -607,6 +645,7 @@ def main():
     market(world, game)
     trades(world, game)
     pub(world, game)
+    quitting(world, game)
     t.finish()
 
 

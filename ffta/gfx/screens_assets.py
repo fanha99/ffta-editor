@@ -49,6 +49,8 @@ S('worldmap/trade_sign', T(0x083AF710, 'ffta'), 4, 8, (1, 1), WM_OBJ, 0,
   'OBJ 0x06015800: the TRADE sign and its arrows (card keeper)')
 S('worldmap/menu_arrows', raw(0x083BE6B4, 0x80), 4, 1, (2, 2), WM_OBJ, 1,
   'the L and R arrows over a mission in a pub (OBJ tile 299)')
+S('worldmap/pub_prompt', T(0x083AF504, 'ffta', None, 0xE0, 0x100), 4, 8, (1, 1),
+  WM_OBJ, 0, 'OBJ tile 303: A ... CANCEL over a mission that can be quit')
 S('worldmap/banner_tiles', T(0x083AD5F8, 'ffta'), 4, 11, (1, 1), WM_BG, 13,
   'BG 0x06008A40')
 S('worldmap/banner_tiles_alt', T(0x083AEEA4, 'ffta'), 4, 10, (1, 1), WM_BG, 13,

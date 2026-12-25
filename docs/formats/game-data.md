@@ -1042,7 +1042,12 @@ and gil and AP bonus; `job_keys.tsv` and `reward_pools.tsv` the rest.  Ending
 (`080D1E70`): done flag on a win, the win or lose effects, items back, then
 `wait_after_win`/`_loss` days.  mGBA: score exact for Caroline on 128, 270 and
 216 (with the job and skill bonuses), fee, list, gil, clan experience and AP
-equal after a dispatch won at grade 4 and one lost.
+equal after a dispatch won at grade 4 and one lost.  Quitting (`080D0ED4`, on
+the mission's record) lets go what is held as a loss does (`080CF118`), then
+waits `wait_after_loss` days (status 3, days at +3) or leaves the list: no
+lose effects, no flags, the fee stays paid.  The list is 64 records of 16 bytes
+(id in bits 0-9, status in bits 18-20 of the first word) linked by nodes
+{record, previous, next} of 12 bytes at `0x020025C8`, head `0x020028C8`.
 
 `worldwalk.py` also ports the daily step (turf, clan spawn) from the code, not
 compared with mGBA: it rolls its own dice.

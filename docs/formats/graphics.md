@@ -385,9 +385,19 @@ pixel.  Other states differ only in what moves (hand, orb, arrows, a torch of
 the map, letters still appearing), and: the picked rumour title, whose
 `@>(03)` `names/misc.tsv` reads as a space.
 
+Quit Mission (`0805EFEC`, state from 0): the running missions in window 4 at a
+time (`0805DA10(3, 4, 1)`); A or B as above, L/R turn the three pages.  A on a
+page (`0805DAA8` option 1) asks message 3 of table 1 when `080D2E78`, flags
+byte +0x41 bit 4, else sound `0x64` back to the list.  Those missions show
+"Paid" (ui text 68) and the prompt "A CANCEL": `0805D91C` draws it at (40, 7),
+two 32x8 OBJ tiles 303 and 307, palette 0, from the `ffta-codec` block
+`0x083AF504` (512 bytes to tile 296, `screens/worldmap/pub_prompt`).  Yes: the
+mission is quit (`game-data.md`), message 81.  A then rebuilds the list:
+message 68 and the list, or message 69 and the menu; the cursor is back on the
+Quit row.  No funds box is up after quitting.
+
 Not drawn: the member's preview and R Info, the EQUIP window and the mission
-item messages (88, 89), Quit Mission's cancelling.  Members are a new game's
-clan.
+item messages (88, 89).  Members are a new game's clan.
 
 ### The card keeper
 

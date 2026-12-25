@@ -25,7 +25,7 @@ map screen", "World map menus"). Routines without decomp C:
 ## Not ported or not drawn
 
 - The pub (`worldpub.py`) is drawn; not: member preview, EQUIP window and
-  mission items brought, cancelling a mission.
+  mission items brought.
 - The card keeper (`worldcards.py`, graphics.md) is drawn, the trade too; not: the
   discard, Gossip, help, paging.  Other town rooms: event 165 is the prison; 163,
   164 not checked.

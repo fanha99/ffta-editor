@@ -6,11 +6,13 @@
 Loads story mission 20 at the gate of Sprohm, walks in, opens the pub and, at
 each state, draws the same with ffta.gamedata.worldpub.  Writes pub.png (game
 | ours | differing pixels, a state a line) and prints the differing pixels of
-each state.  The listed missions and rewards are set from the game's screen
+each state.  A second run takes White Flowers and quits it (quit.png), and
+compares the game's mission list and gil with ours.  The listed missions and rewards are set from the game's screen
 (its dice are not ours).  Needs FFTA_ROM and FFTA_MGBA_CORE.
 """
 import ctypes
 import os
+import struct
 import subprocess
 import sys
 
@@ -28,7 +30,10 @@ from ffta.scene import built, clan
 from ffta.ui import worldpub as room_ui
 from worldmap_data_boot import A, DOWN, TRAVEL_KEYS, world_save
 
-B, RIGHT = 2, 0x10
+B, RIGHT, LEFT = 2, 0x10, 0x20
+EWRAM = 0x21000
+MISSION_NODES, NODE_REC = 0x25C8, 12
+NODE_HEAD = MISSION_NODES + 64 * NODE_REC
 STEPS = (
     ('menu', ()),
     ('menu_down', ((DOWN, 'down', 60),)),
@@ -46,6 +51,27 @@ STEPS = (
                (0x40, None, 60), (A, 'a', 40))),
     ('rumors', ((A, 'a', 90), (A, None, 90))),
     ('rumor', ((A, 'a', 90),)),
+)
+QUIT_STEPS = STEPS[:9] + (
+    ('accept', ((A, 'a', 200),)),
+    ('accepted', ((A, 'a', 200),)),
+    ('back', ((B, 'b', 200),)),
+    ('quit_row', ((DOWN, 'down', 60),)),
+    ('quit_speech', ((A, 'a', 90),)),
+    ('quit_list', ((0, 'a', 250),)),
+    ('quit_view', ((A, 'a', 90),)),
+    ('quit_right', ((RIGHT, 'right', 60),)),
+    ('quit_left', ((LEFT, 'left', 60),)),
+    ('quit_left2', ((LEFT, 'left', 60),)),
+    ('ask', ((A, 'a', 150),)),
+    ('ask_back', ((B, 'b', 150),)),
+    ('ask_again', ((A, 'a', 150),)),
+    ('ask_no', ((RIGHT, 'right', 60),)),
+    ('kept', ((A, 'a', 150),)),
+    ('view_back', ((A, 'a', 90), (B, 'b', 90))),
+    ('ask_yes', ((A, 'a', 90), (A, 'a', 150))),
+    ('quitted', ((A, 'a', 250),)),
+    ('after', ((A, 'a', 250),)),
 )
 LISTED = ('Delia Dunes', 'White Flowers', 'Watching You', 'Fowl Thief',
           'Golden Gil', 'Snow Fairy', 'Girl In Love')
@@ -102,6 +128,17 @@ def compare(core, image, name, screen, lines):
     lines += [[255] * 3 * 724] * 2
 
 
+def missions(core):
+    """[(id, status, days)] of the game's mission list, in its order."""
+    ram = core.state()[EWRAM:]
+    out, node = [], struct.unpack_from('<I', ram, NODE_HEAD)[0]
+    while node:
+        item, _, node = struct.unpack_from('<III', ram, node - 0x02000000)
+        head, flags, days = struct.unpack_from('<HBB', ram, item - 0x02000000)
+        out.append((head & 0x3FF, flags >> 2 & 7, days))
+    return out, struct.unpack_from('<I', ram, savefile.MONEY)[0]
+
+
 def main(argv):
     newgame, folder, out = argv
     rom = default_rom()
@@ -112,13 +149,6 @@ def main(argv):
                     '0x303=1'], check=True, cwd=ROOT,
                    stdout=subprocess.DEVNULL)
     sav = world_save(open(story, 'rb').read())
-    core, run, keys = game(rom, sav)
-
-    run(keys([k for k in TRAVEL_KEYS if k[0] < 8700]), 8600)
-    for _ in range(2):
-        run(keys([(1, A)]), 90)
-    run({}, 60)
-
     app = QGuiApplication.instance() or QGuiApplication([])
     ws = workspace.Workspace(folder)
     files = ws.files
@@ -127,32 +157,56 @@ def main(argv):
     members = clan.new_game(room.data).members
     copies = savefile.newest(sav)
     data = copies[min(copies)].data
-    state = worldview.new_state()
-    state['party'] = 18
-    state['flags'] = {n for n in range(0x800)
-                      if data[savefile.FLAGS + n // 8] >> n % 8 & 1}
     by_name = {r['name']: int(r['id'])
                for r in files.rows('stats/missions.tsv')}
     listed = [by_name[n] for n in LISTED]
-    state['missions'] = [(i, worldpub.worldmission.OFFERED) for i in listed]
     drawn = {'White Flowers': (495, 63)}
-    state['rolled'] = {by_name[n]: {'items': list(v), 'cards': [0, 0]}
-                       for n, v in drawn.items()}
+    for sheet, steps in (('pub', STEPS), ('quit', QUIT_STEPS)):
+        state = new_state(data, listed)
+        state['rolled'] = {by_name[n]: {'items': list(v), 'cards': [0, 0]}
+                           for n, v in drawn.items()}
+        play(rom, sav, world, room, members, state, listed, steps,
+             os.path.join(out, sheet + '.png'))
+    return 0
+
+
+def new_state(data, listed):
+    state = worldview.new_state()
+    state['funds'] = savefile.get(data, savefile.MONEY, 4)
+    state['party'] = 18
+    state['flags'] = {n for n in range(0x800)
+                      if data[savefile.FLAGS + n // 8] >> n % 8 & 1}
+    state['missions'] = [(i, worldpub.worldmission.OFFERED) for i in listed]
+    return state
+
+
+def play(rom, sav, world, room, members, state, listed, steps, path):
+    core, run, keys = game(rom, sav)
+    run(keys([k for k in TRAVEL_KEYS if k[0] < 8700]), 8600)
+    for _ in range(2):
+        run(keys([(1, A)]), 90)
+    run({}, 60)
     worldpub.open(world, state, 2)
-    lines, previous = [], None
-    for name, presses in STEPS:
+    lines = []
+    for name, presses in steps:
         for theirs, ours, wait in presses:
             if theirs > 0:
                 run(keys([(1, theirs)]), wait)
+            else:
+                run({}, wait)
             if ours:
                 worldpub.press(world, state, ours, members)
             if state['menu']['screen'] in ('say', 'missions'):
                 state['menu']['shown'] = listed
         compare(core, room.draw(state, members), name,
                 state['menu']['screen'], lines)
-    write_png(os.path.join(out, 'pub.png'), 724, len(lines), lines)
-    return 0
-
+        if name in ('accepted', 'kept', 'quitted', 'after'):
+            theirs, money = missions(core)
+            days = state.get('days', {})
+            print('  game', [e for e in theirs if e[0] in listed], money)
+            print('  ours', [(i, s, days.get(i, 0))
+                             for i, s in state['missions']], state['funds'])
+    write_png(path, 724, len(lines), lines)
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv[1:]))

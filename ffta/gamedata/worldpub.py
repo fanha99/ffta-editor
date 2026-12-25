@@ -1,5 +1,5 @@
 """The pub of a town (0805CF5C): its menu, the rumours and missions on offer,
-a mission's pages, accepting one.  Drawn over the room from a workspace's files,
+a mission's pages, accepting one, quitting one.  Drawn over the room from a workspace's files,
 with the windows of worldmenu; the room and the speech boxes are the scene
 player's (ffta/ui/worldpub.py).  The card keeper (worldcards) draws with the
 same Layers, compose, menu_window and add_funds.
@@ -11,11 +11,12 @@ same Layers, compose, menu_window and add_funds.
 
 state['menu'] is {'kind': 'pub', 'screen', 'place', 'row', ...}; the screens
 are 'menu', 'say' (the keeper speaks), 'rumors', 'rumor', 'missions',
-'detail', 'members', 'confirm' and 'running'.  `members` are the clan's units
+'detail', 'members', 'confirm', 'running', 'quit' (a running mission's pages)
+and 'quit_confirm'.  `members` are the clan's units
 (ffta.scene.clan), of whom a dispatch takes one.
 
 Not drawn: the preview and Info of a member, the EQUIP window of mission
-items (none are brought), cancelling a running mission.
+items (none are brought).
 docs/formats/graphics.md ("The pub").
 """
 import random
@@ -31,9 +32,12 @@ from ffta.strings import dialogue, textcodec
 EVENT, KEEPER = 'pub_event', 'pub_keeper'
 GREETING, AGAIN = 62, 63
 HEARD = 64
-NO_RUMORS, NO_MISSIONS, WHAT_MISSION, NONE_TAKEN = 65, 66, 67, 69
+NO_RUMORS, NO_MISSIONS, WHAT_MISSION, ACCEPTED_ONES, NONE_TAKEN = 65, 66, 67, 68, 69
 FEE, REQUIRED_ITEMS, SKILL, JOB, DISPATCH = 71, 72, 74, 75, 76
 THANKS, WINDOW_SHOPPING = 78, 85
+QUITTED, ASK_QUIT = 81, 3
+PAID, PROMPT_Y, PROMPT_AT = 68, 7, ((40, 0), (72, 4))
+QUITTABLE, QUIT_PAGE = 4, 3
 RUMOR_TEXTS, RUMOR_READ = 8, 0x500
 SPECIAL_ICON = 1
 RUMORS, MISSIONS, QUIT, LEAVE = range(4)
@@ -131,11 +135,22 @@ def _go(state, screen, **more):
 
 def _say(state, number, then, values=(), **more):
     """The keeper speaks; a key goes on to screen `then`."""
-    _go(state, 'say', message=number, then=then, values=dict(values), **more)
+    _go(state, 'say', message=number, then=then, values=dict(values),
+        **dict({'bare': False}, **more))
 
 
 def _menu(state, row):
     _go(state, 'menu', row=row, first=0, greeting=AGAIN)
+
+
+def _accepted(world, state, bare=False):
+    """The row of the running missions: the list, or that there is none.
+    `bare`: the gil is not on the screen any more."""
+    if running(world, state):
+        _say(state, ACCEPTED_ONES, 'running', row=0, first=0, back=QUIT,
+             a_only=False, bare=bare)
+    else:
+        _say(state, NONE_TAKEN, 'menu', a_only=True, bare=bare)
 
 
 def _rows(world, state):
@@ -198,14 +213,14 @@ def press(world, state, key, members=()):
             else:
                 _say(state, NO_MISSIONS, 'menu')
         elif key == 'a':
-            if running(world, state):
-                _go(state, 'running', row=0, first=0, back=QUIT)
-            else:
-                _say(state, NONE_TAKEN, 'menu')
+            _accepted(world, state)
     elif screen == 'say':
-        if key in ('a', 'b'):
-            _go(state, menu['then'],
-                **({'greeting': AGAIN} if menu['then'] == 'menu' else {}))
+        if key == 'a' or key == 'b' and not menu.get('a_only'):
+            if menu['then'] == 'accepted':
+                _accepted(world, state, bare=True)
+            else:
+                _go(state, menu['then'], a_only=False,
+                    **({'greeting': AGAIN} if menu['then'] == 'menu' else {}))
     elif screen in ('rumors', 'missions', 'running'):
         ids = _rows(world, state)
         rows = _window(world, {'rumors': RUMOR_WINDOW,
@@ -225,6 +240,30 @@ def press(world, state, key, members=()):
         elif key == 'a' and screen == 'missions':
             _go(state, 'detail', mission=ids[menu['row']], page=0, unit=None,
                 asked=False)
+        elif key == 'a' and ids:
+            ident = ids[menu['row']]
+            _go(state, 'quit', mission=ident, page=QUIT_PAGE, asked=True,
+                unit=state.get('accepted', {}).get(ident, {}).get('unit'))
+    elif screen == 'quit':
+        if key in ('left', 'right'):
+            _go(state, screen, page=(menu['page'] + (1 if key == 'right'
+                                                     else -1))
+                % pages(world, state))
+        elif key in ('a', 'b'):
+            flags = missionflow.mission(world, menu['mission'])['flags']
+            if key == 'a' and flags & QUITTABLE:
+                _go(state, 'quit_confirm', answer=0)
+            else:
+                _go(state, 'running')
+    elif screen == 'quit_confirm':
+        if key in ('left', 'right', 'up', 'down'):
+            _go(state, screen, answer=1 - menu['answer'])
+        elif key == 'b':
+            _go(state, 'quit')
+        elif key == 'a' and menu['answer']:
+            _go(state, 'running')
+        elif key == 'a':
+            _quit(world, state, members)
     elif screen == 'rumor':
         if key in ('a', 'b'):
             if key == 'a' and menu['page'] + 1 < pages(world, state):
@@ -300,6 +339,16 @@ def _accept(world, state, members):
     state['menu']['shown'] = offered(world, state)
     _say(state, THANKS, 'missions' if state['menu']['shown'] else 'menu',
          values, row=0, first=0, shown=state['menu']['shown'])
+
+
+def _quit(world, state, members):
+    menu = state['menu']
+    ident = menu['mission']
+    unit = next((m for m in members if m.slot == menu['unit']), None)
+    values = _values(world, state, ident, unit)
+    missionflow.quit_mission(world, state, ident)
+    _say(state, QUITTED, 'accepted', values, a_only=True, row=QUIT, first=0,
+         unit=None, asked=False, bare=True)
 
 
 def _item(world, item):
@@ -578,6 +627,8 @@ def _detail_window(world, layers, state):
                dot)
     members = {m.slot: m for m in layers.members}
     values = _values(world, state, ident, members.get(menu.get('unit')))
+    if menu['screen'] in ('quit', 'quit_confirm'):
+        values[0x1B] = world.texts('ui')[PAID]
     if page == 0:
         text = description(world, ident)
         lines = boxtext.layout(Glyphs(world), textcodec.loads(text))[0].lines
@@ -596,16 +647,22 @@ def _detail_window(world, layers, state):
                 row += _numbers(world, 'pub_cancel_shift')[0]
             _line(world, window, line.split('@w')[0], row, values)
     left, right, y = _numbers(world, 'pub_page_arrows')
-    if menu['screen'] == 'detail':
+    if menu['screen'] in ('detail', 'quit'):
         for x, flip in ((left, True), (right, False)):
             _sprite(world, window.pointer, 'menu_arrows', (0, 1, 2, 3), 2, x,
                     y, 1, hflip=flip)
+    if menu['screen'] == 'quit' and mission['flags'] & QUITTABLE:
+        for x, first in PROMPT_AT:
+            _sprite(world, window.pointer, 'pub_prompt',
+                    range(first, first + 4), 4, x, PROMPT_Y)
     layers.add(window)
 
 
 def _notice(world, layers, state):
-    """The box that asks to accept, the orb on the answer."""
+    """The box that asks to accept or to quit, the orb on the answer."""
     table, index = _numbers(world, 'pub_notice')
+    if state['menu']['screen'] == 'quit_confirm':
+        index = ASK_QUIT
     page = boxtext.layout(Glyphs(world),
                           message(world, ('table', table, index)))[0]
     left, top, width, height, title = _numbers(world, 'pub_notice_box')
@@ -648,15 +705,16 @@ def layers(world, state, members=()):
     elif screen == 'say':
         out.say = message(world, ('table', 4, menu['message']),
                           menu['values'])
-        funds = menu['message'] != WINDOW_SHOPPING
+        funds = (menu['message'] != WINDOW_SHOPPING
+                 and not menu.get('bare'))
     elif screen in ('rumors', 'missions', 'running', 'members'):
         _list_window(world, out, state)
-        funds = screen != 'rumors'
+        funds = screen not in ('rumors', 'running')
     elif screen == 'rumor':
         _rumor_window(world, out, state)
     else:
         _detail_window(world, out, state)
-        if screen == 'confirm':
+        if screen in ('confirm', 'quit_confirm'):
             _notice(world, out, state)
     if funds:
         add_funds(world, state, out)

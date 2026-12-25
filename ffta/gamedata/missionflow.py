@@ -251,6 +251,14 @@ def _retire(world, state, ident, m, won):
     state['missions'], state['days'] = listed, days
 
 
+def quit_mission(world, state, ident):
+    """A running mission is given up (080D0ED4): what it holds comes back
+    and it ends as lost, without its lose effects or its fee."""
+    m = mission(world, ident)
+    _release(world, state, ident, m, False)
+    _retire(world, state, ident, m, False)
+
+
 def end_others(world, state):
     """What taking mission 0x17F does (0805EF7C): story flag 0x36 is
     cleared, and every listed mission 0x184..0x18C or with flags bit 0x1000
@@ -263,9 +271,7 @@ def end_others(world, state):
                            & ENDED_BIT)), None)
         if found is None:
             return
-        m = mission(world, found)
-        _release(world, state, found, m, False)
-        _retire(world, state, found, m, False)
+        quit_mission(world, state, found)
 
 
 def why_not(world, state, ident, unit=None):
