@@ -137,6 +137,12 @@ _TABLES = {
     'HEIGHTS': 'frames before the sound of each way',
     'GROW': 'how far the dome grows',
     'RADIUS': 'radius of the dome',
+    'POSE': "the attacker's pose: type, event, repeat, delay",
+    'PLACE': "a box's map record",
+    'BLEND': 'blend sequence',
+    'WAYS': 'x, y of the three legs of a box, by variant and facing',
+    'DURATIONS': 'frames of each leg',
+    'REACTION_SCRIPT': "the target's reaction script",
     'SPANS': 'screen lines of the water: how many, then first and past last '
              'of each',
 }

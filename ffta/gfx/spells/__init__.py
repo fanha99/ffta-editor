@@ -32,6 +32,7 @@ swords    Fire, Bolt and Ice Sword
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
 aim       Aim: Armor, Weapon and Wallet
+aimlimb   Aim: Legs, Arm
 steal     the Thief's Steal skills
 breaks    Powerbreak and the other breaks
 potion    Potion, Hi-Potion, X-Potion
@@ -88,6 +89,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           **{a: ('confushot', 'Confushot') for a in range(234, 239)},
           **{a: ('mogguard', 'MogGuard') for a in (130, 133)},
           **{a: ('dispel', 'Dispel') for a in (11, 104)},
+          **{a: ('aimlimb', 'AimLimb') for a in (170, 171)},
           **{a: ('sensor', 'Sensor') for a in (81, 134, 112, 174)},
           **{a: ('greased', 'Greased') for a in (83, 175)},
           **{a: ('ultima', 'Ultima') for a in (23, 116, 136, 159, 183, 315)},

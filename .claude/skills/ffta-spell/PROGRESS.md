@@ -51,11 +51,16 @@ About 140 animations with a named ability do not play. By what they need:
 - Both units' places: Steal 168, 263 (task `0x080FEBDC`), 154..158, 208..214
   (`0x080FDB98`, `0x081023E8`), Drain. 88 and 123 are mostly the target's sprite.
 - Jump, Life Render (121, 317): child `0x080F9B14` moves the attacker's sprite.
-- Aim legs, arm, armor and others: engine sprite objects (`0x0800B2A4`).
+- Aim armor and others: engine sprite objects (`0x0800B2A4`).
+- Skipped, a large unported child: 229 (`0x081051A0`) only starts the summons
+  `0x080F082C`.
+  279 (`0x0810A4B0`) starts Death `0x080EFAB0` (animation 61, 528 bytes) for
+  each target, which starts `0x080EF484`, `0x080EF638`, `0x080EF970` (436,
+  824, 320 bytes).
 - 290 (`0x0810B978`): clear from its C, but the capture hangs after the casting
   effect with the pose patched to 0x34 or 0x54.
 - No C: the Saint Cross group, sword skills.
-- Not read: 84, 155, 170/171, 229, 262, 264, 267, 279, 324, 335, and groups with
+- Not read: 84, 155, 262, 264, 267, 279, 324, 335, and groups with
   their own child tasks.
 
 Numbers are `numbers.Num` (in the ROM) or `numbers.Own` (the player's only), no
