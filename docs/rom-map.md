@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,7%**: 10.010.208 byte trong 16.777.216.
+- **Đã biết: 59,7%**: 10.010.624 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
 
@@ -149,8 +149,9 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Nhân vật | Job | 0 | `0x08521A14` | `0x085231A4` | 116 × 0x34 | unit +1; sprite +7, bảng màu +0xB | game-data.md |
 | Text | Nội dung 9 bảng chuỗi | 240 (92% là 0x00/0xFF) | `0x0852336C` | `0x08569104` | nằm ngay trước từng bảng con trỏ, từng đoạn rời | bảng con trỏ chuỗi | text.md |
 | Text | Chuỗi "units" | 0 | `0x08526680` | `0x08527244` | 753 | job, vật phẩm (id+123), luật (625+id), địa điểm (717+n) | text.md |
-| Nhân vật | Nhóm lệnh của job | 0 | `0x08527244` | `0x085273D8` | 4 byte mỗi dòng | job +0x10; tên "ui" | game-data.md |
-| Nhân vật | Unit đặc biệt | 0 | `0x085273D8` | `0x085278EE` | 93 × 14 | unit trong trận +0 là id; job, sprite, chân dung nằm trong bản ghi | game-data.md |
+| Nhân vật | Nhóm lệnh của job | 0 | `0x08527244` | `0x0852736C` | 74 × 4 | job +0x10; tên "ui" | game-data.md |
+| Nhân vật | Combo: sức mạnh, tầm, độ chính xác | 0 | `0x0852736C` | `0x085273F4` | 34 × 4 | `ref` loại 5 của danh sách học (1..33) | game-data.md |
+| Nhân vật | Unit đặc biệt | 0 | `0x085273F4` | `0x0852790A` | 93 × 14 (id 2..94; code tính từ `0x085273D8`, hai id đầu là bảng combo) | unit trong trận +0 là id; job, sprite, chân dung nằm trong bản ghi | game-data.md |
 | World map | Danh sách mục menu world map | 0 | `0x081499AC` | ? |  | `world/menus.tsv` | game-data.md |
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | 0 | `0x0836D6E4` | ? |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | 2 (100% là 0x00/0xFF) | `0x085668B0` | `0x08566A00` |  | `world/words.tsv` | game-data.md |
@@ -172,7 +173,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Kho thẻ của người bán thẻ | 98 (1% là 0x00/0xFF) | `0x08528C86` | `0x08528E1C` | 7 × 58; cột 46..57 bằng 0, không được đọc | bộ luật (theo cờ cốt truyện); thẻ rút ra nằm ở save 0x2E64 | game-data.md |
 | Quy tắc | Lịch luật | 0 | `0x08528E1C` | `0x08528F34` | 7 bộ × 20 ô | luật | game-data.md |
 | Quy tắc | Luật | 0 | `0x08528F34` | `0x08529494` | 86 × 0x10 | lịch luật ngay trước đó | game-data.md |
-| Quy tắc | Tuyển quân | 400 (50% là 0x00/0xFF) | `0x08529764` | `0x08529EE4` | 160 × 12 | theo cấp clan | game-data.md |
+| Nhân vật | Đồ mà Throw, Hurl ném | 0 | `0x085295D4` | `0x08529764` | 10 × 20 × 2 | `func_080D2F78`, gọi từ `0x080C278E` (kỹ năng 148, 211) | game-data.md |
+| Quy tắc | Tuyển quân | 0 | `0x08529764` | `0x08529EE4` | 160 × 12 | theo cấp clan | game-data.md |
 | Quy tắc | Job nhân vật gia nhập theo cốt truyện, tên generic đặt sẵn | 0 | `0x080D2512` | `0x080D289C` | hằng số trong mã (5 job, 6 tên) | `story_recruits.tsv`, `named_recruits.tsv` | game-data.md |
 | Quy tắc | Số của clan: seed và bộ sinh số của New Game, tên generic, combo, cặp song sinh, unit mà `select_unit` bỏ qua, cờ truyện | 0 | `0x08002808` | `0x0812269E` | hằng số trong mã (11 đoạn rời, `clanrules.py`) | `clan/rules.tsv` | save.md |
 | Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | 0 | `0x080F2E78` | `0x0811A756` | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |

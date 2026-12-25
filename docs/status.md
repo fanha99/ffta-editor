@@ -102,6 +102,9 @@ code exactly; these wait until the user picks one.
 | More new records | jobs for the player's clan, longer learn lists, more than 12 items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Unit picker | mark ids drawn from the front only and the judges 20..23; warn of "destroy all targets" without a target id | [battles](formats/battles.md#unit-ids) |
 | Win by reaching a tile | needs new code | [battles](formats/battles.md#other-endings) |
+| Numbers held in code | level cap; EXP (`0x0812E658`); MP back each turn (`0x08093096`) and on entering a battle (`0x080C98F2`); HP after a revival (`0x08131A6A`); combo damage (`0x0813049A`); accuracy (`0x0812C61E`..`C664`, `0x0812D1C6`, `0x0812D1D4`); gil (`0x080CE80C`). Sites from the BCROBERT notes, bytes checked, none booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
+| Spear or bow for any ability | the check at `0x08026EC6` knows two abilities only (`0xDE`, `0x7C`); not booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
+| Parley, Oust without the KO penalty | a unit test at `0x0812D3D4`; not booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |
 
 Routines the decomp has no C for: [decomp gaps](decomp-gaps.md). Small

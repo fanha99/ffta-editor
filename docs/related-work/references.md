@@ -27,6 +27,15 @@ Against our measurements:
 - names terrain flags 0 walkable, 1 impassable, 2 water;
 - says 163 maps: that is 163 ids including "no map" (0); the table holds 162.
 
+## FFTA notes v12.2 (BCROBERT)
+
+Text files of 2013 to 2015, no licence: facts only, each checked in the ROM. Kept
+in `other/` (not committed). Read 2026-12-25. New to us: the combo table, what
+Throw and Hurl throw, accuracy numbers in code, names of the monster races and
+of the effect records, and the sites of the "numbers in code" in
+[status](../status.md#suggestions). Wrong: its "double EXP" writes `lsrs #3`
+(`e5 08`); twice the EXP is `lsrs #15` (`e5 0b`).
+
 ## Not yet read
 
 `github.com/kwsch/FF_TA`, a damage calculator.

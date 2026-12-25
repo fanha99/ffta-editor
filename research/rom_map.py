@@ -271,7 +271,7 @@ def tables(rom):
             ('text banks outside the archives', 0x08497418, 0x084EF394),
             ('items', 0x0851D180, 0x08520080), ('jobs', 0x08521A14, 0x085231A4),
             ('strings', 0x08526680, 0x08527244),
-            ('special units', 0x085273D8, 0x085278EE),
+            ('special units', 0x085273F4, 0x0852790A),
             ('clan rules', 0x08527E62, 0x0852824A),
             ('laws', 0x08528E1C, 0x08529494),
             ('recruits', 0x08529764, 0x08529EE4),
@@ -421,7 +421,9 @@ DOCUMENTED = (
     # no count given: these run to the table that follows
     (0x0851BA84, 1, 0x0851D180 - 0x0851BA84),       # learn lists, item masks
     (0x08521214, 1, 0x08521A14 - 0x08521214),       # mission items
-    (0x08527244, 1, 0x085273D8 - 0x08527244),       # command sets
+    (0x08527244, 74, 4),                            # command sets
+    (0x0852736C, 34, 4),                            # combos
+    (0x085295D4, 10, 40),                           # what Throw and Hurl throw
 )
 
 
