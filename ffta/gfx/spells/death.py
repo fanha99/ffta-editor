@@ -200,3 +200,17 @@ class Death(Skill):
                 solid = self.solid is not None and t > self.solid
                 f.bg3 = entries, scroll, None, solid
         return out
+
+
+class Level5Death(Death):
+    """LV5 Death: 61's effect started on each target in turn; the player has
+    one.
+
+    Animation and routine: 279 0x0810A4B0.
+    """
+
+    ANIMATION = 279
+
+    def routine(self):
+        yield
+        yield from super().routine()

@@ -367,7 +367,7 @@ def playing(rom):
     lengths.update({247: 66, 248: 88, 249: 122})
     lengths.update({146: 93, 147: 38, 148: 77, 149: 67, 150: 38})
     lengths.update(dict.fromkeys(range(199, 208), 123))
-    lengths.update({61: 238})
+    lengths.update({61: 238, 279: 239})
     lengths.update(dict.fromkeys(range(239, 247), 437))
     lengths.update({87: 37, 92: 37, 181: 63})
     lengths.update(dict.fromkeys(range(234, 239), 94))
