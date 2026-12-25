@@ -2516,10 +2516,53 @@ def export_files(qt, window, ws, errors):
         workspace.restore(ws, rel)
 
 
+def battle_numbers_page(qt, window, ws, errors):
+    """The Battle numbers page, which writes stats/battle_numbers.tsv."""
+    window.load(ws.path)
+    window.show_table('battle_numbers')
+    page = window.tables['battle_numbers']
+    path = ws.at('stats/battle_numbers.tsv')
+    dumped = ws.files.data('stats/battle_numbers.tsv')
+    t.check('every battle number has a record',
+            window.list.count() == len(page.ids()) == 16,
+            (window.list.count(), len(page.ids())))
+
+    def value(i):
+        return page.get(i, 'value')
+
+    window.show_table('battle_numbers', 'level_cap')
+    window.editors['value'].setValue(70)
+    t.check('a number typed on the page is saved',
+            value('level_cap') == '70' and page.modified('level_cap')
+            and b'level_cap\t70\t' in ws.files.data(
+                'stats/battle_numbers.tsv'), value('level_cap'))
+    window.restore_row()
+    t.check('restore gives the game\'s number and file back',
+            value('level_cap') == '50'
+            and ws.files.data('stats/battle_numbers.tsv') == dumped)
+    window.show_table('battle_numbers', 'facing_evade_divisor')
+    window.editors['value3'].setValue(8)
+    window.editors['value1'].setValue(3)
+    t.check('a facing table has a box per facing',
+            value('facing_evade_divisor') == '1 3 2 8',
+            value('facing_evade_divisor'))
+    t.check('a divisor box stops at 1',
+            window.editors['value'].minimum() == 1)
+    window.commit('value', '0 1 1 1')
+    t.check('a divisor of 0 is refused',
+            value('facing_evade_divisor') == '1 3 2 8')
+    window.undo.undo()
+    window.undo.undo()
+    t.check('undo brings the game\'s table back',
+            value('facing_evade_divisor') == '1 2 2 4'
+            and os.path.isfile(path)
+            and ws.files.data('stats/battle_numbers.tsv') == dumped)
+
+
 PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
-                world_map, learn_page),
+                world_map, learn_page, battle_numbers_page),
     'quests': (quests, scene_page, battle_lists, mouse_wheel),
     'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
              new_sprites, job_pictures),
