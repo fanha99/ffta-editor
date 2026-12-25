@@ -36,6 +36,7 @@ C must not be copied anywhere.
 | `0x080F9B14` | child of Jump and Life Render: moves the attacker's sprite | not ported | not read |
 | `0x080DF31C` | a unit dissolving into sparks (`clip` 19..21) | ported | not recorded |
 | `0x080F8E3C` | Fire, Bolt, Ice Sword (113..115) | ported (`ffta/gfx/spells/swords.py`) | assembly |
+| `0x080EFAB0` | Death (61); an unmatched draft in `Parked/` | ported (`ffta/gfx/spells/death.py`) | assembly |
 | `0x080F21E8` | summon Ifrit | not ported | not read |
 | `0x081023E8` | task of abilities 210, 212, 214 | not ported | not read |
 | `0x0803B5C4` | writes a mission's result kind (unit +0xA9) | read | assembly |

@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (209 animations), with routines and facts:
+What plays (211 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
