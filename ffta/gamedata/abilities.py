@@ -102,6 +102,80 @@ def read_abilities(rom, ui, base=ABILITY):
     return out
 
 
+# The four indices of an effect record that have a name, read from the code
+# of their table entries (docs/formats/game-data.md). The names are keys of
+# ffta/ui/i18n.py; an index not listed is shown as its number.
+EFFECT_ROUTINES = {
+    0: 'none', 1: 'delay', 2: 'quicken', 3: 'all_up', 5: 'swap', 6: 'hp', 7:
+    'jp', 8: 'mp', 9: 'restore_mp', 10: 'astra', 11: 'esuna', 12: 'frog', 13:
+    'unfrog', 14: 'cover', 15: 'toss', 16: 'draw', 17: 'advice', 18: 'shift',
+    19: 'stop', 20: 'speed_down', 21: 'damage', 22: 'disable', 23:
+    'undisable', 24: 'immobilize', 25: 'unimmobilize', 26: 'knockback', 27:
+    'berserk', 28: 'unhaste', 29: 'random', 30: 'random2', 31: 'regen', 32:
+    'reflect', 33: 'auto_life', 34: 'reveal', 35: 'blind', 36: 'unblind', 37:
+    'speed_down2', 38: 'heal', 39: 'revive', 40: 'gil', 41: 'confuse', 42:
+    'doom', 43: 'bad_breath', 44: 'leave', 45: 'sleep', 46: 'petrify', 47:
+    'unpetrify', 48: 'def_res_down', 49: 'break_armor', 50: 'ko', 51: 'slow',
+    52: 'haste', 53: 'dispel', 55: 'guard', 56: 'silence', 57: 'unsilence',
+    58: 'hibernate', 59: 'steal', 60: 'conceal', 61: 'poison', 62: 'unpoison',
+    63: 'zombie', 64: 'unzombie', 65: 'break_weapon', 66: 'break_random', 67:
+    'drop', 68: 'revive2', 69: 'atk_down', 70: 'boost', 71: 'addle', 72:
+    'def_down', 73: 'def_up', 74: 'capture', 75: 'hurl', 76: 'mag_down', 77:
+    'res_down', 78: 'res_up', 79: 'cureall', 80: 'charm', 81: 'laws', 82:
+    'protect', 83: 'shell', 84: 'defend', 85: 'none', 86: 'control', 87:
+    'morph', 88: 'abate', 89: 'bind', 90: 'give_jp', 91: 'unyellow', 92:
+    'yellow'}
+EFFECT_TARGETS = {
+    2: 'sword', 3: 'side', 4: 'side_living', 5: 'ko', 6: 'self', 7:
+    'ally_any', 9: 'digit', 10: 'undead_digit', 11: 'level3', 12: 'level5',
+    13: 'undead5', 14: 'day', 15: 'foe', 16: 'foe_human', 17: 'same', 18:
+    'others', 19: 'living', 20: 'not_monster', 21: 'not_dragon', 22: 'undead',
+    23: 'monster', 24: 'dragon', 25: 'cover', 26: 'own_kind', 27: 'not_judge',
+    28: 'judge'}
+EFFECT_HITS = {
+    4: 'if1', 5: 'if1b', 6: 'if1c', 7: 'if2', 8: 'talk', 9: 'gaze', 10:
+    'roll', 11: 'double', 12: 'half', 13: 'thrown', 14: 'steal', 15: 'steal2',
+    16: 'break', 18: 'drop', 19: 'capture', 21: 'status', 24: 'status1', 25:
+    'status2', 26: 'status_half', 29: 'breath', 30: 'control', 31: 'immune'}
+EFFECT_POWERS = {
+    1: 'jp_part', 2: 'flat30', 3: 'flat999', 4: 'half_hp', 5: 'quarter_hp', 6:
+    'one_jp', 10: 'x4', 11: 'mid_random', 12: 'random', 14: 'flat999b', 18:
+    'dealt', 19: 'dealt_quarter', 20: 'max', 21: 'tenth_left', 22: 'all_mp',
+    25: 'own_hp', 26: 'own_missing', 31: 'x2', 32: 'tenth', 33: 'to_mp', 34:
+    'flat80', 36: 'throw', 38: 'hurl', 39: 'to_hp', 40: 'full', 41:
+    'half_max', 42: 'recoil', 43: 'x3', 44: 'halved'}
+EFFECT_LOOT = {
+    7: 'accessory', 8: 'ability', 9: 'gil', 15: 'armor', 16: 'helm', 17:
+    'exp', 27: 'shield', 37: 'weapon'}
+# power formulas that say nothing: none, standard damage, standard healing
+PLAIN_POWERS = (0, 30, 35)
+ANY_TARGET = 8                          # any unit that is not KO'd
+SURE_HITS = (0, 1, 2, 17, 20, 22, 23, 27, 28)     # no roll to speak of
+STEAL_ROUTINE = 59
+
+
+def effect_label(effect, tr):
+    """A short name of one effect record: what it does, to whom, how sure."""
+    def word(table, prefix, index, unknown):
+        if index in table:
+            return tr(prefix + table[index])
+        return '%s %d' % (tr(unknown), index)
+
+    routine, power = effect['routine'], effect['power']
+    what = word(EFFECT_ROUTINES, 'efr_', routine, 'ef_routine')
+    if routine == STEAL_ROUTINE and power in EFFECT_LOOT:
+        what += ' ' + tr('efl_' + EFFECT_LOOT[power])
+    elif power not in PLAIN_POWERS:
+        what += ', ' + word(EFFECT_POWERS, 'efp_', power, 'ef_power')
+    parts = [what]
+    if effect['target'] not in (0, ANY_TARGET):
+        parts.append(word(EFFECT_TARGETS, 'eft_', effect['target'],
+                          'ef_target'))
+    if effect['hit'] not in SURE_HITS:
+        parts.append(word(EFFECT_HITS, 'efh_', effect['hit'], 'ef_hit'))
+    return ' \u00b7 '.join(parts)
+
+
 def read_effects(rom, base=EFFECT):
     out = []
     for i in range(EFFECT_COUNT):

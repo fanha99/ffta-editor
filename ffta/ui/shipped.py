@@ -126,6 +126,18 @@ class _Sheet:
         self.stamp = self._stamp()
 
 
+# Runs of encounters the missions lead to, first and last index, and the key of
+# their name in ffta/ui/i18n.py (docs/formats/battles.md, "Groups").
+GROUPS = ((30, 58, 'group_story'), (235, 326, 'group_mission'),
+          (398, 420, 'group_help'))
+
+
+def group_of(encounter):
+    """The key of the group of an encounter, None outside the known ones."""
+    return next((name for first, last, name in GROUPS
+                 if first <= encounter <= last), None)
+
+
 class Shipped:
     name = 'shipped'
     columns = ['state']

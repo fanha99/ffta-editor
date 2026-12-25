@@ -34,7 +34,9 @@ class ShippedPage(shipped.Shipped):
         map_id = int(self.encounters.row(i)['map'])
         name = (', '.join(self.called.get(i, ())) or self.where.get(i)
                 or self.game.map_places.get(map_id, ''))
-        return '%3d  %s · %s %d' % (i, name, self.tr_('map').lower(), map_id)
+        text = '%3d  %s · %s %d' % (i, name, self.tr_('map').lower(), map_id)
+        group = shipped.group_of(i)
+        return text + (' · ' + self.tr_(group) if group else '')
 
     def searched(self, i):
         return '%s %s %s' % (self.label(i), self.where.get(i, ''),

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFormLayout, QLineEdit, QVBoxLayout, QWidget
 
 from ffta.battle import laws
 from ffta.gamedata import learn
-from ffta.gamedata.jobs import RACES
+from ffta.gamedata.jobs import race_label
 from ffta.ui import data
 from ffta.ui.i18n import words
 from ffta.ui.lawspage import CHANGED, LawsPage
@@ -117,12 +117,7 @@ class LearnPage(data.Table):
     def race_name(self, race):
         if not race:
             return self.tr_('learn_items')
-        if race in RACES:
-            return RACES[race].title()
-        jobs = self.window.tables['jobs']
-        first = next((jobs.get(k, 'name') for k in jobs.ids()
-                      if self.window.race_of(k) == race), '')
-        return '%s %d · %s' % (self.tr_('race'), race, first)
+        return race_label(race, self.tr_)
 
     def arranged(self, ids):
         out, race = [], None
