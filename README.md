@@ -4,13 +4,15 @@
 
 ## Tiếng Việt
 
-Công cụ sửa game **Final Fantasy Tactics Advance** (GBA) trên Windows: làm
+Công cụ sửa game **Final Fantasy Tactics Advance** (GBA) trên Windows (Linux
+mới chạy thử trên Ubuntu 26.04 trong WSL): làm
 nhiệm vụ mới, sửa lời thoại, nhân vật, bản đồ, rồi xuất thành bản vá để chơi.
 Không kèm ROM hay dữ liệu game.
 
 ### Cần có
 
-- Windows.
+- Windows. Linux x86_64 mới chạy thử trên Ubuntu 26.04 trong WSL; cách chạy
+  và đóng gói: [docs/tools.md](docs/tools.md#on-linux).
 - ROM **bản USA** do bạn tự dump, SHA-1
   `4ac05441f4de70a4ec3dd932116346c61b8783d9`.
 - Muốn bấm "Chơi thử" thì cần [mGBA](https://mgba.io/downloads.html) bản
@@ -53,13 +55,15 @@ file save.
 
 ## English
 
-A Windows editor for **Final Fantasy Tactics Advance** (GBA): make new
+A Windows editor (on Linux only tried on Ubuntu 26.04 in WSL) for
+**Final Fantasy Tactics Advance** (GBA): make new
 missions, change dialogue, characters and maps, and export a patch to play.
 No ROM or game data is included.
 
 ### You need
 
-- Windows.
+- Windows. Linux x86_64 has only been tried on Ubuntu 26.04 in WSL; how to run
+  and package it: [docs/tools.md](docs/tools.md#on-linux).
 - The **USA** ROM you dumped yourself, SHA-1
   `4ac05441f4de70a4ec3dd932116346c61b8783d9`.
 - For **Play test**, the portable build of

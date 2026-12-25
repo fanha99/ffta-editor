@@ -21,6 +21,14 @@ https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zi
 
 Windows có thể cảnh báo "unrecognized app" vì file không được ký số.
 
+Linux (x86_64)
+Mới chạy thử trên Ubuntu 26.04 trong WSL. Cần glibc từ 2.43 trở lên.
+Giải nén FFTA-Editor-linux-x86_64.tar.gz rồi chạy "./FFTA Editor"; các bước
+còn lại như trên. Chơi thử: cài mgba-qt (sudo apt install mgba-qt), hoặc đặt
+mGBA vào thirdparty/mGBA/ cạnh chương trình. "Xem bằng mGBA" cần
+mgba_libretro.so đặt cạnh chương trình, tải tại
+https://buildbot.libretro.com/nightly/linux/x86_64/latest/mgba_libretro.so.zip
+
 English
 -------
 An editor for Final Fantasy Tactics Advance (GBA). No Python needed.
@@ -40,6 +48,14 @@ https://buildbot.libretro.com/nightly/windows/x86_64/latest/mgba_libretro.dll.zi
 put the dll next to the exe.
 
 Windows may warn about an unrecognized app: the file is not signed.
+
+Linux (x86_64)
+Only tried on Ubuntu 26.04 in WSL. Needs glibc 2.43 or newer.
+Unpack FFTA-Editor-linux-x86_64.tar.gz and run "./FFTA Editor"; the other steps
+are as above. Play test: install mgba-qt (sudo apt install mgba-qt), or put
+mGBA in thirdparty/mGBA/ next to the program. "In mGBA" needs mgba_libretro.so
+next to the program, from
+https://buildbot.libretro.com/nightly/linux/x86_64/latest/mgba_libretro.so.zip
 
 Qt for Python (PySide6, LGPL-3.0) is included: https://pyside.org
 NumPy (BSD) is included: https://numpy.org
