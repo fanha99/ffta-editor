@@ -302,8 +302,8 @@ routine are not played.
   palette script `0x0839C360`, song `0x0839C3A0` (to `0x0839C3B8`), pose 0x54
   with holds `0x0839C39C`, reaction script `0x0839C36C` copied with its effect
   from `0x0839C380` (1, 4, 3). The pose starts a frame after the sprite
-  (measured, not explained). Matched with pose 0x34 on the captured set 31;
-  the units' reaction colour is equal only once `units.add` takes that effect.
+  (measured, not explained). Matched with pose 0x34 on the captured set 31,
+  units included on all 71 frames.
 - The casting effect goes before an animation unless its word is `0x7FFF`, has
   any of bits 12..15, or names colour row 0xB or 0xD (`0x080A6A30`,
   `0x080E2398`). The ability page plays it first, at the target's place, for
@@ -563,9 +563,24 @@ past the effect.
 The editor's preview gives it the set and a weapon of the first job that can use
 the ability, the attacker one tile (16, 8) down-right of the target unless the
 ability's range (+0x06) is 0. Facing 0..3 looks down-left, up-left, up-right,
-down-right; only 0 and 1 are drawn (no mirroring). The effect's timing stays
-that of the captured attacker, and all of the effect is drawn at the target,
-also what a routine draws round the caster (not checked against mGBA).
+down-right; only 0 and 1 are drawn (no mirroring). The effect's timing follows
+the attacker shown: its events for the pose of its weapon type, or of the
+routine's fixed pose, and its swing song (`numbers.instead`). Where its set
+lacks the pose or an event, the captured attacker's timing is kept and the unit
+stands. All of the effect is drawn at the target, also what a routine draws
+round the caster (not checked against mGBA).
+
+The swing song is `0x080DDE1C`(group, weapon item, flags), called only from the
+pose routine at `0x080DE03A`: item types (+8) 13, 14 give 127, type 19 128;
+otherwise, with flags 5 as almost every pose entry has, no weapon gives 126 and
+a weapon 347. Flags `0x15` (greased bolt, `0x0839AED4`) let a hit pick a song
+by weapon category (123..132), not modelled; 109 (`0x0839C2A4`) computes its
+flags.
+
+`fire_capture.py ID --attacker SET ITEM` captures with sprite set `SET` holding
+`ITEM`. Effect 231 as sets 31 (bow), 2 (sword) and 36 (bow) matched on every
+effect frame (89, 79, 88 frames). Units differ for set 36 once its pose has run
+out: the game's unit stands again, ours holds the pose.
 
 Read in code:
 

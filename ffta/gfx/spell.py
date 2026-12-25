@@ -31,10 +31,20 @@ FPS = 59.7275
 _RGB = []
 
 
+SAMPLE_POSE = 0x6C
 ATTACKER = (numbers.Own('attacker.set', 31, 'sprite set of the caster drawn'),
-            numbers.Own('attacker.pose', 0x6C + 1, 'the pose it strikes'))
+            numbers.Own('attacker.pose', SAMPLE_POSE + 1,
+                        'the pose it strikes'))
 SWING = numbers.Own('attacker.swing', 127, 'song of that pose (0x080DDE1C)',
                     most=999)
+SWINGS = {13: 127, 14: 127, 19: 128}
+UNARMED_SWING, OTHER_SWING = 126, 347
+
+
+def swing_song(kind):
+    """The song of a swing with a weapon of item type `kind`, None unarmed
+    (0x080DDE1C under flags 5, without a hit check)."""
+    return UNARMED_SWING if kind is None else SWINGS.get(kind, OTHER_SWING)
 
 
 def _at(rom, fmt, address):
@@ -120,6 +130,8 @@ class Spell:
     A routine gives `load()` (graphics into vram and palettes), `frames()`,
     `sounds()`."""
 
+    reaction_effect = None
+
     def __init__(self, rom, x=120, y=96, palette=None):
         for name in dir(type(self)):
             value = getattr(type(self), name)
@@ -204,8 +216,14 @@ class Spell:
         shown and where it ends.  It stays `holds[event]` frames longer at an
         event.
 
-        The player has no attacker: it takes the captured battle's."""
+        The player has no attacker: it takes the captured battle's, or that of
+        `numbers.instead`, whose set then poses every `unit` and whose pose
+        stands for the captured one's."""
         number, animation = unit or (ATTACKER[0](), ATTACKER[1]())
+        if numbers.given('attacker.set') is not None:
+            number = ATTACKER[0]()
+        if animation & ~3 == SAMPLE_POSE:
+            animation = ATTACKER[1]() & ~3 | animation & 3
         t, events = 0, {}
         for duration, command, value, _ in self.anim_steps(number, animation):
             if command == 8:

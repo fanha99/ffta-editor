@@ -4,8 +4,9 @@ the engine's sprites on it, and the target's reaction.
 Animation and routine: 113, 114 and 115 0x080F8E3C.
 
 The routine is a generator written as skills.py's are.  `LATE` is measured in
-mGBA; the camera is not drawn and the target's answer to 0x080D8858 is taken as yes.  The reaction's
-effect id is one the routine writes into its copy of the script, `EFFECTS`.
+mGBA; the camera is not drawn and the target's answer to 0x080D8858 is taken
+as yes.  The reaction's effect id is one the routine writes into its copy of
+the script, `EFFECTS`.
 """
 from ffta.gfx.spell import _at
 from ffta.gfx.spells.numbers import Num, Own

@@ -375,6 +375,19 @@ def main():
 
         t.check('the preview shows the attacker unless the units are off',
                 attacker(True) != attacker(False))
+
+        def effect_frames(mine):
+            made = spellview.players(rom, 231, lambda place: place, mine)
+            return len(made[-1][1])
+
+        shown = spellview.actor(rom, 231)
+        sword = spellview.timing(rom, 231, 2, 1)
+        sample, other = effect_frames({}), effect_frames(sword)
+        preview_frames = spellview.shown_frames(rom, 231)[-1][1]
+        t.check('the preview starts the effect at the shown attacker\'s event',
+                (sample, other) == (89, 79) and shown[0] == 36
+                and len(preview_frames) == 103,
+                (sample, other, shown, len(preview_frames)))
         view.close()
         window = stageplayer.StagePlayer(data, data.scenes['walk'], 'en')
         window.clock.stop()

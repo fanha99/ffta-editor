@@ -2,7 +2,10 @@
 """What mGBA shows while an effect is cast, one record a frame: the ground
 truth for the Python player of spell animations.
 
-    python research/fire_capture.py [ANIMATION [FIRST LAST]]
+    python research/fire_capture.py [--attacker SET ITEM] [ANIMATION [FIRST LAST]]
+
+--attacker casts with sprite set SET in place of the battle's and with the pose,
+weapon sprite and type of ITEM in place of its bow's, into build/fire/<id>-SET-ITEM.
 
 The battle is tests/spells_test.py's (the Potion given the animation, 24 Fire
 unless named).  Writes build/fire/<id>/trace.pkl.gz: {'image': ROM bytes, 'frames': {frame:
@@ -25,7 +28,8 @@ import testlib as t
 import newbattle_test as nb
 import spells_test
 import worldmap_data_boot as wm
-from ffta.battle import newbattle
+from ffta.battle import newbattle, poses
+from ffta.gfx import spell, sprites
 from ffta.core import mgba
 from ffta.core.build import B
 from ffta.core.png import write_png
@@ -56,12 +60,38 @@ def image(animation):
     return bytes(out)
 
 
+SAMPLE_SET, SAMPLE_ITEM = 31, 162
+
+
+def dressed(rom, number, item):
+    """(the image with sprite set `number` and item `item`'s type and sprite in
+    the places of the battle's attacker's, the player's numbers for it)."""
+    out = bytearray(rom)
+    index = struct.unpack_from('<I', rom, sprites.SPRITE_INDEX_PTR - B)[0] - B
+    out[index + 4 * SAMPLE_SET:index + 4 * SAMPLE_SET + 4] = \
+        rom[index + 4 * number:index + 4 * number + 4]
+    at, mine = (sprites.ITEMS - B + i * sprites.ITEM_REC
+                for i in (item, SAMPLE_ITEM))
+    for off, size in ((poses.ITEM_TYPE, 1), (poses.ITEM_SPRITE, 2)):
+        out[mine + off:mine + off + size] = rom[at + off:at + off + size]
+    kind = rom[at + poses.ITEM_TYPE]
+    return bytes(out), {
+        'attacker.pose': poses.ATTACK_POSE.get(kind, poses.UNARMED)
+        + (spell.ATTACKER[1]() & 3),
+        'attacker.swing': spell.swing_song(kind)}
+
+
 def main(argv):
+    attacker = None
+    if argv[:1] == ['--attacker']:
+        attacker, argv = (int(argv[1]), int(argv[2])), argv[3:]
     animation = int(argv[0]) if argv else spells_test.FIRE
     first, last = map(int, argv[1:3]) if len(argv) > 2 else (19880, 20700)
-    out = os.path.join(OUT, str(animation))
+    out = os.path.join(OUT, '-'.join(map(str, (animation,) + (attacker or ()))))
     os.makedirs(out, exist_ok=True)
-    rom = image(animation)
+    rom, mine = image(animation), {}
+    if attacker:
+        rom, mine = dressed(rom, *attacker)
     path = os.path.join(out, 'cast.gba')
     with open(path, 'wb') as f:
         f.write(rom)
@@ -94,7 +124,7 @@ def main(argv):
                         for p in PLAYERS]}
 
     with gzip.open(os.path.join(out, 'trace.pkl.gz'), 'wb', 3) as f:
-        pickle.dump({'image': rom, 'frames': frames}, f)
+        pickle.dump({'image': rom, 'frames': frames, 'mine': mine}, f)
 
     picked = sorted(frames)[::8]
     across = 6
