@@ -1649,7 +1649,9 @@ class Stage:
     def _gleaming(self):
         actor, begin = self.gleam
         if self.frame == begin + self.n.gleam_lead + 1:
-            actor.pose = Pose(gleamfx.ANIMATION, self.frame, 0)
+            # the game's first picture lasts its own duration from this
+            # frame on; a pose counts from the frame after its begin
+            actor.pose = Pose(gleamfx.ANIMATION, self.frame - 1, 0)
         if self.frame >= begin + gleamfx.of(self.data).length:
             self.gleam = None
 

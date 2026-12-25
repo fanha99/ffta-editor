@@ -68,6 +68,10 @@ played that way, which need no line in `stage.py` or `stageview.py` of their own
 
 ## Compared with the game
 
+The frame drift between the game and ours is that of the run: message boxes and
+the mission banner count the taps of A from their own start, the game from the
+frame the scene began. A change that moves them moves the drift a test uses.
+
 `python -m research.scene_shot EVENT FRAME out.png` puts mGBA's screen, ours
 and the differences side by side. Measured when each part was written:
 
