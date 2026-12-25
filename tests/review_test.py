@@ -239,6 +239,9 @@ def has_qt():
     return QApplication.instance() or QApplication([])
 
 
+ATTACKER_AREA = 138, 76, 14, 28
+
+
 def main():
     rom = t.rom()
     root = t.work('review', 'ws')
@@ -358,6 +361,20 @@ def main():
                 and not view.timer.isActive()
                 and not os.path.exists(ws.at('build/spells')),
                 view.status.text())
+
+        def attacker(on):
+            view.units.setChecked(on)
+            view.shown = view.frames[0]
+            view.draw()
+            shot = view.screen_.pixmap().toImage().copy(
+                ATTACKER_AREA[0] * spellview.ZOOM,
+                ATTACKER_AREA[1] * spellview.ZOOM,
+                ATTACKER_AREA[2] * spellview.ZOOM,
+                ATTACKER_AREA[3] * spellview.ZOOM)
+            return bytes(shot.constBits())
+
+        t.check('the preview shows the attacker unless the units are off',
+                attacker(True) != attacker(False))
         view.close()
         window = stageplayer.StagePlayer(data, data.scenes['walk'], 'en')
         window.clock.stop()

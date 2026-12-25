@@ -1,24 +1,61 @@
 """An ability's effect, played as ffta/gfx/spells draws it, with the
 workspace's spells/ and audio/ edits built into the ROM in memory.  Each frame
 is drawn as it is shown and the sound mixed with it; nothing is stored."""
+import copy
+import struct
+
 from PySide6.QtCore import QElapsedTimer, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel, QPushButton,
                                QScrollArea, QVBoxLayout, QWidget)
 
-from ffta.gfx import spell
+from ffta.battle import poses
+from ffta.gamedata import index
+from ffta.gfx import spell, sprites
 from ffta.gfx.spellfast import Painter
-from ffta.gfx.spells import before, effect, numbers
+from ffta.gfx.spells import PLAYABLE, before, effect, numbers, units
 from ffta.scene import built
 
 ZOOM = 2
 GROUND = (32, 40, 56)
 TAIL = 8
+UNITS = ('sprites', 'sprite_edits', 'learn', 'stats')
+RANGE = 6
 
 
 def edited(ws):
-    """The ROM with the workspace's sound, spell colours, tiles and numbers."""
-    return ws.image(built.SPELLS)[0]
+    """The ROM with the workspace's sound, spell colours, tiles and numbers,
+    and its unit sprites and who learns what; without those where they do not
+    build on their own."""
+    try:
+        return ws.image(UNITS + built.SPELLS)[0]
+    except (Exception, SystemExit):
+        return ws.image(built.SPELLS)[0]
+
+
+def actor(rom, animation):
+    """(attacker's sprite set, weapon item, whether on oneself) for a preview:
+    the first job that can use the animation's ability with every pose it asks
+    for, else the first that can use it; (None, None, False) for none."""
+    check = poses.Check(rom)
+    base = index.address(rom, 'abilities') - poses.B
+    asked = poses.table().get(animation, ())
+    weapons, first = {}, None
+    for i in range(1, sprites.ITEM_COUNT):
+        at = sprites.ITEMS - poses.B + i * sprites.ITEM_REC
+        if struct.unpack_from('<H', rom, at + poses.ITEM_SPRITE)[0]:
+            weapons.setdefault(rom[at + poses.ITEM_TYPE], i)
+    for _, _, _, number, _, kinds, entry, played in poses.users(rom):
+        if played != animation or not 0 < number < len(check.sets):
+            continue
+        own = rom[base + entry['ref'] * poses.ABILITY_REC + RANGE] == 0
+        for kind in [k for k in kinds if k in weapons] or [0]:
+            found = number, weapons[kind] if kind else 0, own
+            first = first or found
+            if not any(check.fault(number, c, e, (kind,) if kind else ())
+                       for c, e in asked):
+                return found
+    return first or (None, None, False)
 
 
 def pixmap(data, wide, high):
@@ -40,8 +77,14 @@ class SpellView(QWidget):
         self.button.clicked.connect(lambda *_: self.load())
         self.audible = QCheckBox(tr('spell_sound'))
         self.audible.setChecked(True)
+        self.units = QCheckBox(tr('spell_units'))
+        self.units.setChecked(True)
+        self.units.setEnabled(animation in PLAYABLE)
+        self.units.toggled.connect(lambda *_: self.draw())
+        self.shown = None
         row.addWidget(self.button)
         row.addWidget(self.audible)
+        row.addWidget(self.units)
         row.addStretch()
         column.addLayout(row)
         self.screen_ = QLabel()
@@ -63,11 +106,18 @@ class SpellView(QWidget):
             image = edited(self.ws)
             numbers.use(self.ws.at('spells/player.tsv'))
             played = effect(image, self.animation)
-            cast = before(image, self.animation)
-            self.frames = [(painter, frame)
-                           for one in (cast, played) if one
-                           for painter in [Painter(one, GROUND)]
-                           for frame in one.frames()]
+            attacker, weapon, own = actor(image, self.animation)
+            target = played.x, played.y
+            at = target if own else units.beside(*target)
+            cast = before(image, self.animation, *at)
+            self.frames = []
+            for one in (cast, played):
+                if one:
+                    painter = Painter(one, GROUND)
+                    self.frames += [
+                        (painter, frame) for frame in units.add(
+                            one, one.frames(), at, target, attacker, weapon)]
+            self.shown = None
         except (Exception, SystemExit) as e:
             self.status.setText(str(e) or type(e).__name__)
             self.status.show()
@@ -115,8 +165,18 @@ class SpellView(QWidget):
             self.sound.frame(self.audible.isChecked())
             self.at += 1
         if shown is not None:
-            painter, frame = shown
-            self.screen_.setPixmap(pixmap(painter.draw(frame), 240, 160))
+            self.shown = shown
+            self.draw()
+
+    def draw(self):
+        """The last frame due, with the units or without."""
+        if self.shown is None:
+            return
+        painter, frame = self.shown
+        if not self.units.isChecked():
+            frame = copy.copy(frame)
+            frame.units = []
+        self.screen_.setPixmap(pixmap(painter.draw(frame), 240, 160))
 
     def close_sound(self):
         if self.sound is not None:
