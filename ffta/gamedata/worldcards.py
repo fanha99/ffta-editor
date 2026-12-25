@@ -1,5 +1,6 @@
 """The card keeper of a town (08050F1C): the greeting and the menu (080510B0),
-the stock list with each card's rate and rank (08051DB4).  Drawn over the
+the stock list with each card's rate and rank (08051DB4) and the trade
+(08052870).  Drawn over the
 room from a workspace's files, like the pub (worldpub, whose layers, compose and
 menu it uses; ffta/ui/worldpub.py draws both).
 
@@ -9,18 +10,21 @@ menu it uses; ffta/ui/worldpub.py draws both).
     worldpub.compose(world, layers, backdrop)
 
 state['menu'] is {'kind': 'cards', 'screen', 'place', 'row', 'first', ...};
-the screens are 'menu', 'say' and 'list'.  state['stock'] is the keeper's 20
-cards and state['market'] the (up, down) categories; a state without them
-gets what cards.card_stock and cards.new_market draw.
+the screens are 'menu', 'say', 'list', 'trade' and 'confirm'.  state['stock']
+is the keeper's 20 cards and state['market'] the (up, down) categories; a
+state without them gets what cards.card_stock and cards.new_market draw.
+The law cards owned are those of missionflow.holdings, where a mission's
+reward puts them.
 
-Not done: the trade (08052870, A on a card does nothing), the discard, the
-market news of Gossip, the HELP of SELECT, a page at a time with L.
+Not done: the discard, the market news of Gossip, the HELP of SELECT, a page
+at a time with L.
 docs/formats/graphics.md ("The card keeper").
 """
 from ffta import savefile
-from ffta.gamedata import cards, worldpub
+from ffta.gamedata import cards, missionflow, worldpub
 from ffta.gamedata.worldmenu import (Glyphs, ICON_COLOURS, Window, box_frame,
                                      box_text, icon_colours)
+from ffta.gfx.sprites import OBJ_SIZE
 from ffta.scene import boxtext
 from ffta.strings import textcodec
 
@@ -30,6 +34,15 @@ TRADE, GOSSIP, LEAVE = range(3)
 MET = 0x5AD
 ICON = 16
 LIST_TITLE = 1
+NEEDS_CARDS, OFFER, DONE, NO_TRADE = 112, 113, 114, 116
+TRADE_LIST = 2, 6, 15, 14
+TRADE_ROWS = 4
+TRADE_TITLE_COLUMN = 11
+WANTED = 2, 1, 15, 5
+PRICE = 18, 3, 11, 2
+TOTALS = 18, 6, 11, 4
+SIGN_AT = 70, 48
+MARKED = 3
 
 
 def stock(world, state):
@@ -62,6 +75,51 @@ def _say(state, number, then, **more):
     _go(state, 'say', message=number, then=then, page=0, **more)
 
 
+def hand(state):
+    """The law cards owned, closed up as the game keeps them."""
+    return [card for card in savefile.hand(missionflow.holdings(state)) if card]
+
+
+def _marked_points(world, state):
+    cards_held = hand(state)
+    return sum(cards.card_rank(world, cards_held[i])
+               for i in state['menu']['marked']) & 0xFF
+
+
+def _wanted_price(world, state):
+    card = stock(world, state)[state['menu']['wanted']]
+    return cards.price(world, _market(state), card)
+
+
+def _trade(state):
+    """The trade screen as it is built: nothing marked, the cursor on top."""
+    _go(state, 'trade', row=0, first=0, marked=(), tick=0)
+
+
+def _give(world, state):
+    """cards.trade on the clan's holdings, with the keeper's stock."""
+    data = missionflow.holdings(state)
+    for at, value in _market(state).items():
+        data[at] = value
+    end = savefile.CARD_STOCK + savefile.STOCK_COUNT
+    data[savefile.CARD_STOCK:end] = bytes(state['stock']).ljust(
+        savefile.STOCK_COUNT, b'\0')
+    cards.trade(world, data, state['menu']['marked'], state['menu']['wanted'])
+    state['stock'] = list(data[savefile.CARD_STOCK:end])
+
+
+def _leave_say(world, state):
+    menu = state['menu']
+    if menu['then'] == 'trade':
+        _trade(state)
+        return
+    row, first = menu.get('back') or (0, 0)
+    if menu['then'] == 'list':
+        row = min(row, max(len(stock(world, state)) - 1, 0))
+        first = min(first, row)
+    _go(state, menu['then'], row=row, first=first, greeting=AGAIN, back=None)
+
+
 def _pages(world, state, members):
     return len(boxtext.layout(Glyphs(world),
                               _message(world, state['menu']['message'],
@@ -80,7 +138,11 @@ def open(world, state, place):
 def press(world, state, key, members=()):
     menu = state['menu']
     screen = menu['screen']
-    if screen == 'say':
+    if screen == 'trade':
+        _press_trade(world, state, key)
+    elif screen == 'confirm':
+        _press_confirm(world, state, key, members)
+    elif screen == 'say':
         if key not in ('a', 'b'):
             return True
         if menu['page'] + 1 < _pages(world, state, members):
@@ -89,7 +151,7 @@ def press(world, state, key, members=()):
             del state['menu']
             return False
         else:
-            _go(state, menu['then'], row=0, first=0, greeting=AGAIN)
+            _leave_say(world, state)
     elif screen == 'menu':
         if key in ('up', 'down'):
             _go(state, screen, row=(menu['row'] + (1 if key == 'down' else -1))
@@ -108,9 +170,51 @@ def press(world, state, key, members=()):
             row = menu['row'] + (1 if key == 'down' else -1)
             row = min(max(row, 0), len(ids) - 1)
             state['menu'] = worldpub._scroll(menu, row, len(ids), rows)
+        elif key == 'a' and ids:
+            at = menu['row'], menu['first']
+            if hand(state):
+                state['menu'] = dict(menu, wanted=menu['row'], back=at)
+                _trade(state)
+            else:
+                _say(state, NEEDS_CARDS, 'list', back=at)
         elif key == 'b':
             _go(state, 'menu', row=0, first=0, greeting=AGAIN)
     return True
+
+
+def _press_trade(world, state, key):
+    menu = state['menu']
+    count = len(hand(state))
+    if key in ('up', 'down'):
+        row = menu['row'] + (1 if key == 'down' else -1)
+        row = min(max(row, 0), count - 1)
+        state['menu'] = worldpub._scroll(menu, row, count, TRADE_ROWS)
+    elif key == 'a':
+        _go(state, 'trade',
+            marked=tuple(sorted(set(menu['marked']) ^ {menu['row']})))
+        if _wanted_price(world, state) <= _marked_points(world, state):
+            _go(state, 'confirm', page=0, answer=0)
+    elif key == 'b':
+        row, first = menu['back']
+        _go(state, 'list', row=row, first=first, back=None)
+
+
+def _press_confirm(world, state, key, members):
+    menu = state['menu']
+    last = len(boxtext.layout(Glyphs(world),
+                              _message(world, OFFER, members))) - 1
+    if menu['page'] < last:
+        if key in ('a', 'b'):
+            _go(state, 'confirm', page=menu['page'] + 1)
+    elif key in ('left', 'right'):
+        _go(state, 'confirm', answer=1 - menu['answer'])
+    elif key == 'b':
+        _trade(state)
+    elif key == 'a' and menu['answer']:
+        _say(state, NO_TRADE, 'trade')
+    elif key == 'a':
+        _give(world, state)
+        _say(state, DONE, 'list')
 
 
 def _message(world, number, members):
@@ -137,6 +241,93 @@ def _icon(world, window, number, x, row):
                              (window.top + row) * 8 + j] = ICON_COLOURS + v
 
 
+def _arrows(world, window, column, above, up_y, below, down_y):
+    """The arrows of a list that goes on past what it shows."""
+    arrow, = world.screen['pub_arrow']
+    for more, y, flip in ((above, up_y, False), (below, down_y, True)):
+        if more:
+            worldpub._sprite(world, window.pointer, 'obj_small', (arrow,), 1,
+                             column * 8, y, vflip=flip)
+
+
+def _rank(world, window, card, column, row):
+    """RANK and the number, from the tile (column, row) of the window."""
+    word = world.screen['pub_banner_tiles']
+    rank_tile, digit = word[0], word[3]
+    banner = world.sheet_tiles('worldmap/banner_tiles_alt')
+    dot, = world.screen['dot_palette']
+    for k in range(4):
+        window.put(window.panel, banner, rank_tile + k, column + k, row, dot)
+    for k, d in enumerate(str(cards.card_rank(world, card))):
+        window.put(window.panel, window.frame, digit + int(d), column + 4 + k,
+                   row, window.text_colour)
+
+
+def _card_icon(world, card):
+    law, antilaw = world.screen['cards_icons']
+    return antilaw if card > cards.LAWS else law
+
+
+def _wanted_window(world, layers, card):
+    left, top, width, height = WANTED
+    window = Window(world, 0, 0, 0, 0, frame=False)
+    box_frame(world, window, left, top, width, height)
+    _icon(world, window, _card_icon(world, card), 8, 1)
+    line = boxtext.layout(Glyphs(world), textcodec.loads(
+        _card_name(world, card) + '@0'))[0].lines[0]
+    box_text(world, window, [line], left + 2, top)
+    _rank(world, window, card, 4, 3)
+    layers.add(window)
+
+
+def _sign(world, layers, tick):
+    """The animated TRADE sign, the frame it shows after `tick` frames."""
+    rows = world.table('trade_sign')
+    steps = {}
+    for r in rows:
+        steps.setdefault(int(r['step']), []).append(r)
+    tick %= sum(int(pieces[0]['ticks']) for pieces in steps.values())
+    for step in sorted(steps):
+        tick -= int(steps[step][0]['ticks'])
+        if tick < 0:
+            break
+    for r in reversed(steps[step]):
+        a0, a1, a2 = (int(r['attr%d' % k]) for k in range(3))
+        w, h = OBJ_SIZE[a0 >> 14][a1 >> 14]
+        x, y = (a1 & 0x1FF ^ 0x100) - 0x100, (a0 & 0xFF ^ 0x80) - 0x80
+        tile = a2 & 0x3FF
+        worldpub._sprite(world, layers.pointer, 'trade_sign',
+                         range(tile, tile + w * h // 64), w // 8,
+                         SIGN_AT[0] + x, SIGN_AT[1] + y)
+
+
+def _trade_window(world, layers, state):
+    menu = state['menu']
+    left, top, width, height = TRADE_LIST
+    owned = hand(state)
+    first, row = menu['first'], menu['row']
+    window = worldpub._frame(world, left, top - 1, width, height + 1)
+    window.title(world.screen['pub_titles'][LIST_TITLE], TRADE_TITLE_COLUMN)
+    for n, card in enumerate(owned[first:first + TRADE_ROWS]):
+        line = 2 + 3 * n
+        _icon(world, window, _card_icon(world, card), 8, line)
+        window.text(_card_name(world, card), 24, line, 8 * (width - 1),
+                    world.rules['picked_palette'] if first + n == row
+                    else window.text_colour,
+                    MARKED if first + n in menu['marked'] else 0)
+        _rank(world, window, card, 4, line + 2)
+    window.hand((0, 1), left * 8 - 8, (top + 3 * (row - first)) * 8 + 12)
+    _arrows(world, window, left + width - 1, first > 0, top * 8 + 3,
+            first + TRADE_ROWS < len(owned), (top + height) * 8 - 12)
+    layers.add(window)
+    wanted = stock(world, state)[menu['wanted']]
+    _wanted_window(world, layers, wanted)
+    _figures(world, layers, PRICE, [(0, _wanted_price(world, state))])
+    _figures(world, layers, TOTALS, [(2, len(menu['marked'])),
+                                     (3, _marked_points(world, state))])
+    _sign(world, layers, menu['tick'])
+
+
 def _list_window(world, layers, state):
     menu = state['menu']
     left, top, width, rows = world.screen['cards_list_window']
@@ -154,13 +345,8 @@ def _list_window(world, layers, state):
                     else window.text_colour)
     if shown:
         window.hand((0, 1), left * 8 - 8, (top + 2 + 2 * (row - first)) * 8 + 4)
-    arrow, = world.screen['pub_arrow']
-    for more, y, flip in ((first > 0, (top + 1) * 8 + 3, False),
-                          (first + shown < len(ids),
-                           (top + 2 + 2 * shown) * 8 - 3, True)):
-        if more:
-            worldpub._sprite(world, window.pointer, 'obj_small', (arrow,), 1,
-                             (left + width - 1) * 8, y, vflip=flip)
+    _arrows(world, window, left + width - 1, first > 0, (top + 1) * 8 + 3,
+            first + shown < len(ids), (top + 2 + 2 * shown) * 8 - 3)
     layers.add(window)
     if ids:
         _info_window(world, layers, state, ids[row])
@@ -168,24 +354,29 @@ def _list_window(world, layers, state):
 
 def _info_window(world, layers, state, card):
     """RATE, the points a trade asks, and RANK of the card."""
-    left, top, width, height = world.screen['cards_info_window']
-    right, = world.screen['cards_info_right']
+    _figures(world, layers, world.screen['cards_info_window'], [
+        (0, cards.price(world, _market(state), card)),
+        (1, cards.card_rank(world, card))])
+
+
+def _figures(world, layers, box, rows):
+    """A box of lines, each a word of cardlabels and a number at the right."""
+    left, top, width, height = box
+    right = 8 * (width - 1)
     window = Window(world, 0, 0, 0, 0, frame=False)
     box_frame(world, window, left, top, width, height)
     labels = {int(r['id']): r['text'] for r in world.table('cardlabels')}
-    values = (cards.price(world, _market(state), card),
-              cards.card_rank(world, card))
     glyphs = Glyphs(world)
     lines = []
-    for n, value in enumerate(values):
-        label = boxtext.layout(glyphs, textcodec.loads(
-            labels[n] + '@0'))[0].lines[0]
+    for label, value in rows:
+        line = boxtext.layout(glyphs, textcodec.loads(
+            labels[label] + '@0'))[0].lines[0]
         digits = [0x118 + int(d) for d in str(value)]
         x = right - 8 - sum(glyphs.width(g) for g in digits)
         for glyph in digits:
-            label.append((x, glyph))
+            line.append((x, glyph))
             x += glyphs.width(glyph)
-        lines.append(label)
+        lines.append(line)
     box_text(world, window, lines, left, top - 1)
     layers.add(window)
 
@@ -196,6 +387,12 @@ def layers(world, state, members=()):
     out.colours = icon_colours(world)
     if menu['screen'] == 'list':
         _list_window(world, out, state)
+    elif menu['screen'] == 'trade':
+        _trade_window(world, out, state)
+    elif menu['screen'] == 'confirm':
+        out.say = _message(world, OFFER, members)
+        out.say_page = menu['page']
+        out.answer = menu['answer']
     elif menu['screen'] == 'say':
         out.say = _message(world, menu['message'], members)
         out.say_page = menu['page']

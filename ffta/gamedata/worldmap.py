@@ -81,7 +81,9 @@ CLAN, CLAN_STRIDE = 0x08564670, 27
 MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
 TITLES, TITLE_COUNT = 0x0836D6E4, 32
 WORDS = 0x085668B0
-CARD_LABELS = 0x083937F8, 2
+CARD_LABELS = 0x083937F8, 4
+TRADE_SIGN = 0x08422764
+TRADE_SIGN_SCRIPT = 0x0841CE18
 WORD_IDS = range(2, 8)
 LAW_HEAD = [(0x08955EB8, 2), (0x08955F24, 1)]
 LAW_HEAD_WIDTH = 27
@@ -296,8 +298,6 @@ SCREEN = [
      'column, row, width, rows of the stock list (08051DB4)'),
     ('cards_info_window', '19 4 9 4',
      'column, row, width, height of the RATE and RANK box (08053714)'),
-    ('cards_info_right', '64',
-     'pixels from that box to the right of its numbers (measured)'),
     ('cards_icons', '393 394',
      'icons/items.png: a law card, an antilaw card (08054314)'),
 ]
@@ -995,6 +995,20 @@ def word_rule(addr, base):
     return Field(read, write)
 
 
+def trade_sign(rom):
+    """The pieces of each step of the sign over a card trade, as OAM words."""
+    out = []
+    for step in range(u16(rom, TRADE_SIGN_SCRIPT + 8)):
+        entry = TRADE_SIGN_SCRIPT + 12 + 4 * step
+        frame = TRADE_SIGN + u32(rom, TRADE_SIGN + 4 * u16(rom, entry + 2))
+        out += [((step, piece), None, dict(
+            {'ticks': num(entry, 2, 1)},
+            **{'attr%d' % k: num(frame + 2 + 6 * piece + 2 * k, 2)
+               for k in range(3)}))
+            for piece in range(u16(rom, frame))]
+    return out
+
+
 def rules():
     out = [((name,), what, {'value': rule(addr, 0x21, 1, 0, 254)})
            for name, addr, what in EFFECT_RULES]
@@ -1159,6 +1173,7 @@ def tables(rom):
     out['cardlabels'] = (['id'], [((i,), None, {
         'text': word(CARD_LABELS[0] + 4 * i)})
         for i in range(CARD_LABELS[1])])
+    out['trade_sign'] = (['step', 'piece'], trade_sign(rom))
     out['lawmaps'] = (['map', 'kind', 'line'], law_maps(rom))
     out['titles'] = (['title'], [((i,), None, {
         'tiles': num(TITLES + 4 * i, 1, 0, 6),

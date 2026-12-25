@@ -1,13 +1,16 @@
 """The world map in a window: drawn from the workspace's files by
 ffta.gamedata.worldview and walked by worldwalk, with no build."""
+import random
+
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
-from ffta.gamedata import (worldcards, worldmenu, worldpub, worldview,
-                           worldwalk)
+from ffta import savefile
+from ffta.gamedata import (cards, missionflow, worldcards, worldmenu,
+                           worldpub, worldview, worldwalk)
 from ffta.pic import bgr
 from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
@@ -19,6 +22,7 @@ ZOOM = 3
 NEW_PLACE = -1
 FPS = 59.73
 SCROLL_MAX = 192
+SIGN_FRAMES = 4
 
 
 class Screen(QLabel):
@@ -101,6 +105,9 @@ class WorldMapView(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(10)
         self.timer.timeout.connect(lambda: self.step())
+        self.sign = QTimer(self)
+        self.sign.setInterval(int(SIGN_FRAMES * 1000 / FPS))
+        self.sign.timeout.connect(self.turn_sign)
         self.reload()
 
     def fail(self, error):
@@ -138,9 +145,19 @@ class WorldMapView(QWidget):
                     slot = next(free, None)
                     if slot:
                         placed[location] = slot, 1
+            self.open_keeper(state)
         state['open'] = 3 if self.locked.isChecked() else 0
         self.state = state
         self.stand()
+
+    def open_keeper(self, state):
+        """The card keeper in every town, and law cards to trade there."""
+        state['flags'] = {self.world.rules['card_keeper_flag']}
+        held = missionflow.holdings(state)
+        for card in cards.card_stock(self.world, cards.law_set(state['flags']),
+                                     random.Random()):
+            if card:
+                savefile.add_card(held, card)
 
     def stand(self, follow=True):
         """The screen while nobody moves; `follow` scrolls to the party."""
@@ -162,7 +179,19 @@ class WorldMapView(QWidget):
                         self.state['party'])
         self.status.setText(text + ('   ' + more if more else ''))
 
+    def turn_sign(self):
+        """The TRADE sign of the card keeper moves on."""
+        menu = self.state.get('menu') or {}
+        if menu.get('screen') != 'trade':
+            self.sign.stop()
+            return
+        menu['tick'] += SIGN_FRAMES
+        self.show_state(self.state)
+
     def show_state(self, state):
+        if (state.get('menu') or {}).get('screen') == 'trade' \
+                and not self.sign.isActive():
+            self.sign.start()
         try:
             if (state.get('menu') or {}).get('kind') in ROOMS:
                 self.show_image(self.room.draw(state, self.members))

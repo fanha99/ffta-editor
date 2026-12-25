@@ -51,10 +51,11 @@ class Room:
                        3 * worldview.W, QImage.Format_RGB888) \
             .convertToFormat(QImage.Format_ARGB32)
         if over.say is not None:
-            self._speech(image, over.say, over.say_page)
+            self._speech(image, over.say, over.say_page,
+                         getattr(over, 'answer', None))
         return image
 
-    def _speech(self, image, text, page):
+    def _speech(self, image, text, page, answer=None):
         """The keeper's box: stagebox's pieces, at the pub's size."""
         keeper, = self.world.screen[self.rules.KEEPER]
         column, row, cells, rows, text_column = self.world.screen['pub_box']
@@ -69,6 +70,11 @@ class Room:
         stagebox._text(box, self.data, pages[page],
                        text_column * 8, (row + 1) * 8 + 1,
                        stagebox._palette(self.data, 'box')[4:7], stagebox.LINE)
+        if answer is not None and pages[page].dots:
+            stagebox._cursor(
+                box, self.data,
+                SimpleNamespace(dots=[pages[page].dots[answer]]),
+                text_column * 8, (row + 1) * 8 + 1, stagebox.LINE)
         if page + 1 < len(pages):
             stagebox._arrow(box, self.data, column * 8 + (cells + 2) * 4 - 4,
                             (row + rows - 1) * 8 + 10)

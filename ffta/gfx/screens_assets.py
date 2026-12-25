@@ -45,6 +45,8 @@ S('worldmap/location_icons', T(0x083AE194, 'ffta'), 4, 20, (4, 4), WM_OBJ,
 S('worldmap/frame_tiles', T(0x083A94CC, 'a7'), 4, 2, (2, 1), WM_BG, 12,
   'window border pieces, BG tile 0 of charblock 2')
 S('worldmap/obj_small', T(0x083A93AC, 'a7'), 4, 8, (2, 1), WM_OBJ, 0, 'OBJ 0')
+S('worldmap/trade_sign', T(0x083AF710, 'ffta'), 4, 8, (1, 1), WM_OBJ, 0,
+  'OBJ 0x06015800: the TRADE sign and its arrows (card keeper)')
 S('worldmap/menu_arrows', raw(0x083BE6B4, 0x80), 4, 1, (2, 2), WM_OBJ, 1,
   'the L and R arrows over a mission in a pub (OBJ tile 299)')
 S('worldmap/banner_tiles', T(0x083AD5F8, 'ffta'), 4, 11, (1, 1), WM_BG, 13,

@@ -1061,9 +1061,8 @@ def world_map(qt, window, ws, errors):
             and files == {n for _, _, names in os.walk(ws.at('maps'))
                           for n in names}, view.status.text())
     from ffta.gamedata import worldmenu
+    view.places.setCurrentIndex(1)
     view.restart()
-    flag = view.world.rules['card_keeper_flag']
-    view.state.setdefault('flags', set()).add(flag)
     view.open_town(5)
     rows = [what for what, _ in worldmenu.items(view.world, view.state)]
     for _ in range([what[2] for what in rows].index('card keeper')):
@@ -1077,6 +1076,16 @@ def world_map(qt, window, ws, errors):
     listed = view.image
     view.press('down')
     moved = view.state['menu']['row'], view.image != listed
+    view.press('a')
+    traded, trading = view.state['menu']['screen'], view.image
+    view.press('a')
+    t.check('A on a card opens the trade and marks a card of the clan',
+            traded == 'trade' and view.image != trading
+            and view.sign.isActive() == (view.state['menu']['screen']
+                                         == 'trade'),
+            '%s %s' % (view.state['menu'], view.status.text()))
+    while view.state['menu']['screen'] != 'list':
+        view.press('b')
     view.press('b')
     view.press('b')
     view.press('a')

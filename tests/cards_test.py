@@ -10,10 +10,13 @@ Needs the mGBA core (thirdparty/README.md).
 import shutil
 
 import testlib as t
+from ffta import savefile
 from ffta import export_assets
-from ffta.gamedata import cards, worldmission, worldview
+from ffta.gamedata import (cards, missionflow, worldcards, worldmission,
+                           worldview)
 
-STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules')
+STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules',
+         'font', 'dialogue')
 
 SEED = 0x030034B0
 STAGE, STOCK = 0x02001F6A, 0x02002E64
@@ -171,6 +174,55 @@ def listings(world, game):
             and max(sizes) <= 64, (random_cards, pooled, max(sizes)))
 
 
+def trade_screen(world):
+    """The keys of the card keeper's trade: mark, the price, no and yes."""
+    hand, wanted = [2, 4, 11, 13, 16, 91], 1
+    state = {'stock': [wanted, 90, 3], 'market': (0, 0),
+             'flags': set()}
+    for card in hand:
+        savefile.add_card(missionflow.holdings(state), card)
+    worldcards.open(world, state, 5)
+    price = cards.price(world, {savefile.MARKET: 0, savefile.MARKET + 1: 0},
+                        wanted)
+    need, total = 0, 0
+    while total < price:
+        total += cards.card_rank(world, hand[need])
+        need += 1
+
+    def press(*keys):
+        for key in keys:
+            worldcards.press(world, state, key, ())
+        return state['menu']['screen']
+
+    def mark_enough():
+        seen = [press('a')]
+        for _ in range(need - 1):
+            seen.append(press('down', 'a'))
+        return seen
+
+    press('a', 'a')
+    while state['menu']['screen'] == 'say':
+        press('a')
+    t.check('A on a card of the stock opens the trade', press('a') == 'trade',
+            state['menu'])
+    seen = mark_enough()
+    t.check('the trade is offered only when the marked cards reach the price',
+            need > 1 and seen == ['trade'] * (need - 1) + ['confirm'],
+            (price, seen))
+    press('a', 'right', 'a')
+    while state['menu']['screen'] == 'say':
+        press('a')
+    t.check('No keeps every card and clears the marks',
+            (worldcards.hand(state), state['stock'][0], state['menu']['screen'],
+             state['menu']['marked']) == (hand, wanted, 'trade', ()), state)
+    mark_enough()
+    press('a', 'a')
+    t.check('Yes gives the marked cards for the wanted one',
+            sorted(worldcards.hand(state))
+            == sorted(hand[need:] + [wanted])
+            and wanted not in state['stock'], (worldcards.hand(state), state['stock']))
+
+
 def main():
     rom = t.rom()
     work = t.work('cards', 'x')[:-2]
@@ -183,6 +235,7 @@ def main():
     law_sets(world, game)
     reward_cards(world, game)
     listings(world, game)
+    trade_screen(world)
     t.finish()
 
 

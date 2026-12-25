@@ -401,17 +401,18 @@ class Window:
                         self.panel[(self.left + column) * 8 + i,
                                    (self.top + 1) * 8 + j] = self.text_colour * 16 + v
 
-    def text(self, text, x, row, room, palette):
+    def text(self, text, x, row, room, palette, shift=0):
         """A line of the font from pixel x of the window, cut at `room`."""
-        self.write(names.encode(text), x, row, room, palette)
+        self.write(names.encode(text), x, row, room, palette, shift)
 
-    def write(self, data_bytes, x, row, room, palette):
+    def write(self, data_bytes, x, row, room, palette, shift=0):
         """The same of the game's bytes."""
         line = boxtext.layout(Glyphs(self.world), data_bytes)[0].lines[0]
-        self.glyphs(line, x, row, room, palette)
+        self.glyphs(line, x, row, room, palette, shift)
 
-    def glyphs(self, line, x, row, room, palette):
-        """A line of a boxtext page, [(x, glyph)], from pixel x."""
+    def glyphs(self, line, x, row, room, palette, shift=0):
+        """A line of a boxtext page, [(x, glyph)], from pixel x; `shift`
+        is added to the font's colour numbers."""
         font = self.world.png('font', 'glyphs.png')
         across = len(font[0]) // 16
         for at, glyph in line:
@@ -421,7 +422,7 @@ class Window:
                     v = font[gy + j][gx + i]
                     if v and at + i < room:
                         self.panel[self.left * 8 + x + at + i,
-                                   (self.top + row) * 8 + j] = 16 * palette + v
+                                   (self.top + row) * 8 + j] = 16 * palette + v + shift
 
     def icon(self, number, column, row, recolour=None):
         """16 x 16 of icons/set2.png, in the picture's own colours."""
