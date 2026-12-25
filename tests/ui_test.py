@@ -1869,9 +1869,9 @@ def basics(qt, window, ws, errors):
     shown = window.animations.preview(number, window.tr_)
     kinds = [type(w) for w in shown.children() if isinstance(w, QWidget)
              and not w.isHidden()]
-    t.check('under the values only a play button and a sound box',
+    t.check('under the values only a play button, a sound box and a units box',
             isinstance(shown, SpellView) and shown.button.isEnabled()
-            and kinds == [QPushButton, QCheckBox], str(kinds))
+            and kinds == [QPushButton, QCheckBox, QCheckBox], str(kinds))
     still = next(i for i in window.animations.abilities if i not in PLAYABLE)
     t.check('an effect that cannot be played has them dead',
             not window.animations.preview(still, window.tr_)
