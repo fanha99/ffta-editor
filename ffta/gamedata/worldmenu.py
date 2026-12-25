@@ -222,7 +222,7 @@ def help_pages(world, message):
                           textcodec.loads(world.messages[key]))
 
 
-def box_frame(world, window, left, row, width, height, title):
+def box_frame(world, window, left, row, width, height, title=None):
     """The beige box of a HELP or a NOTICE, `title` its label."""
     box = world.screen['help_palettes'][0]
     tiles = mapdata._read_tiles(
@@ -236,6 +236,8 @@ def box_frame(world, window, left, row, width, height, title):
             number = ((0x0D, 0x13, 0x0E), (0x11, 0x03, 0x12),
                       (0x0F, 0x14, 0x10))[down][across]
             window.put(window.panel, tiles, number, c, r, box)
+    if title is None:
+        return
     title = next(r for r in world.table('titles') if int(r['title']) == title)
     picture = world.png('world', 'titles', '%02d.png' % int(title['picture']))
     for j in range(8):

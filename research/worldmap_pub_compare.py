@@ -53,16 +53,8 @@ LISTED = ('Delia Dunes', 'White Flowers', 'Watching You', 'Fowl Thief',
           'Golden Gil', 'Snow Fairy', 'Girl In Love')
 
 
-def main(argv):
-    newgame, folder, out = argv
-    rom = default_rom()
-    os.makedirs(out, exist_ok=True)
-    story = os.path.join(out, 'story.sav')
-    subprocess.run([sys.executable, '-m', 'ffta.savefile', 'set', newgame,
-                    story, '--data', folder, '--story', '20', '--flag',
-                    '0x303=1'], check=True, cwd=ROOT,
-                   stdout=subprocess.DEVNULL)
-    sav = world_save(open(story, 'rb').read())
+def game(rom, sav):
+    """mGBA on `rom` with `sav`: (core, run(presses, frames), keys(presses))."""
     core = mgba.Core(mgba.CORE, rom)
     address, size = core.save_memory()
     ctypes.memmove(address, sav, min(size, len(sav)))
@@ -79,6 +71,50 @@ def main(argv):
         for at, key in presses:
             out[at], out[at + 6] = 0x3FF & ~key, 0x3FF
         return out
+
+    return core, run, keys
+
+
+def compare(core, image, name, screen, lines):
+    """Prints the pixels `image` differs in from the screen of `core` and
+    adds game | ours | difference to the rows of the sheet."""
+    width, height, rgb = core.rgb()
+    game, mine, diff, spots = [], [], [], []
+    for y in range(160):
+        a, b, c = [], [], []
+        for x in range(240):
+            p = list(rgb[3 * (y * width + x):][:3])
+            q = image.pixel(x, y)
+            q = [q >> 16 & 255, q >> 8 & 255, q & 255]
+            same = [v >> 3 for v in p] == [v >> 3 for v in q]
+            a += p
+            b += q
+            c += [v // 4 for v in q] if same else [255, 0, 255]
+            if not same:
+                spots.append((x, y))
+        game.append(a)
+        mine.append(b)
+        diff.append(c)
+    box = (min(x for x, _ in spots), min(y for _, y in spots),
+           max(x for x, _ in spots), max(y for _, y in spots)) \
+        if spots else ''
+    print('%-10s %6d %s %s' % (name, len(spots), box, screen))
+    lines += [g + [255] * 6 + m + [255] * 6 + d
+              for g, m, d in zip(game, mine, diff)]
+    lines += [[255] * 3 * 724] * 2
+
+
+def main(argv):
+    newgame, folder, out = argv
+    rom = default_rom()
+    os.makedirs(out, exist_ok=True)
+    story = os.path.join(out, 'story.sav')
+    subprocess.run([sys.executable, '-m', 'ffta.savefile', 'set', newgame,
+                    story, '--data', folder, '--story', '20', '--flag',
+                    '0x303=1'], check=True, cwd=ROOT,
+                   stdout=subprocess.DEVNULL)
+    sav = world_save(open(story, 'rb').read())
+    core, run, keys = game(rom, sav)
 
     run(keys([k for k in TRAVEL_KEYS if k[0] < 8700]), 8600)
     for _ in range(2):
@@ -115,32 +151,8 @@ def main(argv):
                 worldpub.press(world, state, ours, members)
             if state['menu']['screen'] in ('say', 'missions'):
                 state['menu']['shown'] = listed
-        width, height, rgb = core.rgb()
-        image = room.draw(state, members)
-        game, mine, diff, spots = [], [], [], []
-        for y in range(160):
-            a, b, c = [], [], []
-            for x in range(240):
-                p = list(rgb[3 * (y * width + x):][:3])
-                q = image.pixel(x, y)
-                q = [q >> 16 & 255, q >> 8 & 255, q & 255]
-                same = [v >> 3 for v in p] == [v >> 3 for v in q]
-                a += p
-                b += q
-                c += [v // 4 for v in q] if same else [255, 0, 255]
-                if not same:
-                    spots.append((x, y))
-            game.append(a)
-            mine.append(b)
-            diff.append(c)
-        box = (min(x for x, _ in spots), min(y for _, y in spots),
-               max(x for x, _ in spots), max(y for _, y in spots)) \
-            if spots else ''
-        print('%-10s %6d %s %s' % (name, len(spots), box,
-                                   state['menu']['screen']))
-        lines += [g + [255] * 6 + m + [255] * 6 + d
-                  for g, m, d in zip(game, mine, diff)]
-        lines += [[255] * 3 * 724] * 2
+        compare(core, room.draw(state, members), name,
+                state['menu']['screen'], lines)
     write_png(os.path.join(out, 'pub.png'), 724, len(lines), lines)
     return 0
 

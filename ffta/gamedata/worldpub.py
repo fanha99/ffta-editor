@@ -1,7 +1,8 @@
 """The pub of a town (0805CF5C): its menu, the rumours and missions on offer,
 a mission's pages, accepting one.  Drawn over the room from exported files,
 with the windows of worldmenu; the room and the speech boxes are the scene
-player's (ffta/ui/worldpub.py).
+player's (ffta/ui/worldpub.py).  The card keeper (worldcards) draws with the
+same Layers, compose, menu_window and add_funds.
 
     worldpub.open(world, state, location)
     worldpub.press(world, state, key, members) -> False once the pub is left
@@ -27,6 +28,8 @@ from ffta.gfx.screens_gba import tile
 from ffta.scene import boxtext
 from ffta.strings import dialogue, textcodec
 
+# the rows of world/screen.tsv of this room's event and keeper
+EVENT, KEEPER = 'pub_event', 'pub_keeper'
 # message numbers of table 4, what the keeper says (speaker: rules 'keeper')
 GREETING, AGAIN = 62, 63
 HEARD = 64                              # before the list of rumours
@@ -54,7 +57,7 @@ class Layers:
 
     def __init__(self):
         self.panel, self.fill, self.pointer, self.colours = {}, {}, {}, []
-        self.say = None
+        self.say, self.say_page = None, 0
 
     def add(self, window):
         self.panel.update(window.panel)
@@ -403,28 +406,41 @@ def _number(window, value, right, row, palette):
     window.write(data, right - wide, row, right, palette)
 
 
-def _menu_window(world, layers, state):
-    menu = state['menu']
-    size = _window(world, MENU_WINDOW)
-    # the left edge is off the screen: the window starts a column before it
-    left, top = size['x'] - 1, size['y']
-    last = size['width'] + 2
-    window = _frame(world, left, top, last + 1, 3 + 2 * size['rows'])
-    titles = _numbers(world, 'pub_titles')
-    window.title(titles[0], 2)
+def menu_window(world, layers, left, top, width, words, picked_row, tick):
+    """A keeper's menu: `words` of ui.tsv, a dot beside each, the orb on
+    `picked_row`."""
+    last = width - 1
+    window = _frame(world, left, top, width, 3 + 2 * len(words))
+    window.title(_numbers(world, 'pub_titles')[0], 2)
     dot, = world.screen['dot_palette']
     picked, plain = world.rules['picked_palette'], window.text_colour
     ui = world.texts('ui')
-    for n, word in enumerate(_numbers(world, 'pub_menu')):
+    for n, word in enumerate(words):
         row = 2 + 2 * n
         for k in range(2):
             window.put(window.panel, window.frame, 11 + k, last, row + k, dot)
         window.text(ui[word], 16, row, 8 * last,
-                    picked if n == menu['row'] else plain)
-    window.hand((pointer_tile(world.screen['hand_swing'], menu.get('tick', 0)),
-                 ), (left + last) * 8 - 1,
-                (top + 2 + 2 * menu['row']) * 8 + 5)
+                    picked if n == picked_row else plain)
+    window.hand((pointer_tile(world.screen['hand_swing'], tick),),
+                (left + last) * 8 - 1, (top + 2 + 2 * picked_row) * 8 + 5)
     layers.add(window)
+
+
+def _menu_window(world, layers, state):
+    menu = state['menu']
+    size = _window(world, MENU_WINDOW)
+    # the left edge is off the screen: the window starts a column before it
+    menu_window(world, layers, size['x'] - 1, size['y'], size['width'] + 3,
+                _numbers(world, 'pub_menu'), menu['row'],
+                menu.get('tick', 0))
+
+
+def add_funds(world, state, layers):
+    """The clan funds panel, under the windows."""
+    left, top = _numbers(world, 'pub_funds_at')
+    layers.panel.update({k: v for k, v in
+                         world.panels(state, (left, top)).items()
+                         if k not in layers.panel})
 
 
 def _list_window(world, layers, state):
@@ -655,10 +671,7 @@ def layers(world, state, members=()):
         if screen == 'confirm':
             _notice(world, out, state)
     if funds:
-        left, top = _numbers(world, 'pub_funds_at')
-        out.panel.update({k: v for k, v in
-                          world.panels(state, (left, top)).items()
-                          if k not in out.panel})
+        add_funds(world, state, out)
     out.colours = icon_colours(world)
     return out
 
