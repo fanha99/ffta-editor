@@ -276,6 +276,9 @@ def layer_reference(data, layer):
 
 def field_maps(rom):
     bad = []
+    past = dict(mapdata.read_map(rom, 1), tile_base=1100)
+    t.check('a tile base past the tile numbers leaves the memory blank',
+            not render_maps.tile_memory(past).any())
     for number in range(1, mapdata.COUNT + 1):
         data = mapdata.read_map(rom, number)
         anims = render_maps.animations(data)

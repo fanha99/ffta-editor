@@ -28,8 +28,8 @@ editor's quick view uses it; `tests/review_test.py` sets it against the whole
 build. The pub of the world map is drawn from the same data. An export's `engine/` holds what no other exporter wrote (opcode
 lengths, event directory, OAM objects, palettes, box and banner tiles, paths,
 sines, skies, names). A unit's
-picture is cut out of `sprites/NNN/sheet.png` object by object (`sprite.json`
-and `frames.tsv` say where); there are no PNGs of single pictures.
+picture is read from the image, frame by frame; an edited `sprites/NNN/sheet.png`
+is built into it first.
 
 Sound and spells: `spells/` (tiles, palettes, numbers, `data/`), `scene/data/`
 and `audio/` are put into an otherwise empty image of the ROM's size

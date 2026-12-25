@@ -45,6 +45,7 @@ JOB_COUNT = 0x74
 PAL_ARCHIVES = {0: 0x083D5A1C, 1: 0x083D965C, 2: 0x083DD360}
 PAL_BASE = 0x60          # where the game loads entry 0 of the 48, never drawn
 STRAY = (255, 0, 255)    # pixel 0x90, past the 48 entries
+PAPER = (248, 248, 248)  # behind the pictures main() writes
 OUT = 'assets/portraits'
 
 # GBA object dimensions, [shape][size], in pixels. Shape 3 does not exist.
@@ -288,6 +289,15 @@ def apply(rom, indir, builder=None):
     return b.result(), sorted(edits)
 
 
+def _rgb(drawn, colours):
+    """The rows write_png takes of `drawn` numbers; colour 0 is the paper."""
+    table = np.full((256, 3), STRAY, np.uint8)
+    shown = colours[:256 - PAL_BASE]
+    table[PAL_BASE:PAL_BASE + len(shown)] = shown
+    table[0] = PAPER
+    return table[drawn].reshape(len(drawn), -1)
+
+
 def main():
     if sys.argv[1] == 'export':
         export(open(sys.argv[2], 'rb').read(), sys.argv[3])
@@ -376,14 +386,15 @@ def main():
                        'named_by': 'job %d' % rec['job'] if 'job' in rec
                                    else 'special unit %d' % rec['character']}
         name = 'portrait%03d.png' % i
-        w, h, canvas = render(tiles, sprites, None)
-        write_png(os.path.join(out_dir, name), w, h, canvas)
+        drawn = draw.compose(gba.tiles(tiles, 8), _pieces(rom, i)).numbers
+        h, w = drawn.shape
+        grey = [(g, g, g) for g in (min(255, 5 * k) for k in range(256))]
+        write_png(os.path.join(out_dir, name), w, h, _rgb(drawn, grey))
         rgb_name = None
         if pal:
             coloured += 1
             rgb_name = 'portrait%03d_rgb.png' % i
-            w2, h2, c2 = render(tiles, sprites, pal)
-            write_png(os.path.join(out_dir, rgb_name), w2, h2, c2)
+            write_png(os.path.join(out_dir, rgb_name), w, h, _rgb(drawn, pal))
         sizes_seen['%dx%d' % (w, h)] = sizes_seen.get('%dx%d' % (w, h), 0) + 1
         index.append({
             'index': i,

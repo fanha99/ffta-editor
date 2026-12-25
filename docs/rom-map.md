@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,7%**: 10.010.624 byte trong 16.777.216.
+- **Đã biết: 59,7%**: 10.010.650 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
 
@@ -155,6 +155,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Danh sách mục menu world map | 0 | `0x081499AC` | ? |  | `world/menus.tsv` | game-data.md |
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | 0 | `0x0836D6E4` | ? |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | 2 (100% là 0x00/0xFF) | `0x085668B0` | `0x08566A00` |  | `world/words.tsv` | game-data.md |
+| World map | Chữ Rate, Rank ở tiệm đổi thẻ | 0 | `0x083937F8` | `0x08393800` | 2 con trỏ, tới chữ ở `0x083917D4` | `world/cardlabels.tsv` | graphics.md |
 | World map | Tilemap cửa sổ Law | 2.048 (24% là 0x00/0xFF) | `0x08955EB8` | ? |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
 | World map | Trọng số điểm dispatch | 1.316 (13% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |
 | World map | Tỉ lệ thành công theo grade | 0 | `0x08527E4E` | `0x08527E5F` |  | `world/dispatch_grades.tsv` | game-data.md |

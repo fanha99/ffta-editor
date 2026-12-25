@@ -677,7 +677,7 @@ that, plus one, in battles.
 
 ### Card keeper stock and reward cards
 
-`ffta/gamedata/cards.py`, from the exported files. All rolls use the game's
+`ffta/gamedata/cards.py`, from a workspace's files, else the ROM's. All rolls use the game's
 generator (`func_08002804`, state 0x030034B0; `rand` below). **Compared with
 mGBA** (`tests/cards_test.py`, the routines called directly): cards, their
 order and the generator's state afterwards.

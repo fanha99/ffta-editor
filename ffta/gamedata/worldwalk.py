@@ -1,4 +1,4 @@
-"""Walking on the world map as the game does it, from exported files only.
+"""Walking on the world map as the game does it, from `Files` only.
 
     walk = Walk(world, state)          # a worldview.World and a screen state
     for frame in walk.journey(20):     # to slot 20, one screen state a frame

@@ -5,9 +5,13 @@
 
 The boot test plays the opening with battles_boot's button script.
 """
+import contextlib
+import io
 import os
 import random
 import sys
+
+from PIL import Image
 
 import testlib as t
 
@@ -55,6 +59,22 @@ def mirrored(rom):
     return folder
 
 
+def pictures(rom):
+    """The plain command: a grey and a coloured picture of each portrait."""
+    folder = os.path.dirname(t.work('portraits', 'pictures', 'x'))
+    argv, sys.argv = sys.argv, ['portraits', t.ROM, folder]
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            P.main()
+    finally:
+        sys.argv = argv
+    image = Image.open(os.path.join(folder, 'portrait002.png'))
+    return (os.path.isfile(os.path.join(folder, 'portrait002_rgb.png'))
+            and list(image.convert('RGB').getdata()) == [
+                (min(255, 5 * v),) * 3 if v else P.PAPER
+                for row in P.numbers(rom, 2) for v in row])
+
+
 def refused(rom, i, rows, pal):
     try:
         P.tiles_from_picture(rom, i, rows, pal)
@@ -64,6 +84,7 @@ def refused(rom, i, rows, pal):
 
 
 def static(rom):
+    t.check('the plain command writes the pictures', pictures(rom))
     want = tiles_of(rom)
     for label, edits in (('unchanged', {}), ('scrambled', noisy(rom))):
         image, addr = moved_image(rom, edits)

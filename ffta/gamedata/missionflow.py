@@ -1,5 +1,5 @@
 """Taking a mission, what a dispatched unit brings back, and what a won or
-lost mission changes, from exported files only (080D0B48, 080CF310,
+lost mission changes, from `Files` only (080D0B48, 080CF310,
 080D1E70, 080CF118, 0805DF94).  docs/formats/game-data.md ("World map").
 
     why_not(world, state, ident, unit)           # None: it can be taken

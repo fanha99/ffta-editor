@@ -1,4 +1,4 @@
-"""The missions the game has on offer, from exported files only: the daily
+"""The missions the game has on offer, from `Files` only: the daily
 step's list (080CFCD0) and what a place starts on arrival (080D17C4).
 
     listed = board(world, flags, variables, month, places, listed)

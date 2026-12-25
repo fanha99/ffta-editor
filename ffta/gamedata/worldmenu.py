@@ -1,4 +1,4 @@
-"""The world map's list menus, drawn from exported files only: the foot menu
+"""The world map's list menus, drawn from `Files` only: the foot menu
 (START, 08043468), its System menu (0804393C), the Area List (0803D550) and
 a place's Info window (R, 0803BAE8).
 

@@ -32,7 +32,7 @@ save field the routine reads.
 ## 2. Find the data
 
 The player reads through `ffta/scene/romdata.py` (the ROM, or a workspace built
-in memory: `built.py`) never from `assets/`. Often it is exported already: `units/units.tsv` (encounter 28 is New
+in memory: `built.py`), never from `assets/`. Often it is exported already: `units/units.tsv` (encounter 28 is New
 Game's clan), `engine/editor/job_looks.tsv`, `names/`.
 
 Missing data gets a reader in the module of its topic, an export a person can

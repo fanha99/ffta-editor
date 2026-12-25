@@ -1,4 +1,4 @@
-"""The law cards the game rolls, from exported files only: the card keeper's
+"""The law cards the game rolls, from `Files` only: the card keeper's
 stock (080CBF34), the random reward card (080D21A8), what a mission's
 rewards are when it is listed (080CFCD0), and the card keeper's trade: the
 price of a stock card (080CC218), the market (080CC0DC, 080CC198) and the

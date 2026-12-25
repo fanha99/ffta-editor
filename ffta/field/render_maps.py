@@ -26,7 +26,7 @@ def tile_memory(data):
     there yet."""
     memory = np.zeros((1024, 8, 8), np.uint8)       # what an entry can name
     base = data['tile_base']
-    block = gba.tiles(data['tiles'], 4)[:len(memory) - base]
+    block = gba.tiles(data['tiles'], 4)[:max(0, len(memory) - base)]
     memory[base:base + len(block)] = block
     return memory
 
