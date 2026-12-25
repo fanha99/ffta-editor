@@ -6,10 +6,14 @@ from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
-from ffta.gamedata import worldmenu, worldpub, worldview, worldwalk
+from ffta.gamedata import (worldcards, worldmenu, worldpub, worldview,
+                           worldwalk)
 from ffta.pic import bgr
 from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
+
+# the rooms of a town that are their own screen, by the menu's kind
+ROOMS = {'pub': worldpub, 'cards': worldcards}
 from ffta.ui.inputs import ComboBox
 
 ZOOM = 3
@@ -54,7 +58,7 @@ class WorldMapView(QWidget):
         self.ws, self.tr_ = workspace, tr
         self.world, self.state, self.frames = None, None, None
         self.walk, self.image = None, None
-        self.room, self.members = None, ()     # the pub, once entered
+        self.room, self.members = None, ()     # the room last entered
         self.stay = False
         self.setWindowTitle(tr('worldview_title'))
         self.setFocusPolicy(Qt.StrongFocus)
@@ -162,7 +166,7 @@ class WorldMapView(QWidget):
 
     def show_state(self, state):
         try:
-            if (state.get('menu') or {}).get('kind') == 'pub':
+            if (state.get('menu') or {}).get('kind') in ROOMS:
                 self.show_image(self.room.draw(state, self.members))
                 return
             rows = self.world.draw(state)
@@ -206,9 +210,9 @@ class WorldMapView(QWidget):
             return
         menu = self.state.get('menu')
         try:
-            if menu is not None and menu['kind'] == 'pub':
-                if not worldpub.press(self.world, self.state, key,
-                                      self.members):
+            if menu is not None and menu['kind'] in ROOMS:
+                if not ROOMS[menu['kind']].press(self.world, self.state, key,
+                                                 self.members):
                     self.open_town(menu['place'])
                     return
                 self.show_state(self.state)
@@ -268,6 +272,9 @@ class WorldMapView(QWidget):
                     return
                 if menu['kind'] == 'town' and what[2] == 'pub':
                     self.open_pub(menu['place'])
+                    return
+                if menu['kind'] == 'town' and what[2] == 'card keeper':
+                    self.open_cards(menu['place'])
                     return
             self.show_state(self.state)
         except Exception as e:
@@ -330,14 +337,21 @@ class WorldMapView(QWidget):
 
     def open_pub(self, location):
         """The pub of a town: its own screen until it is left."""
-        if self.room is None:
+        self.open_room(worldpub, location)
+
+    def open_cards(self, location):
+        """The card keeper of a town, in the same way."""
+        self.open_room(worldcards, location)
+
+    def open_room(self, rules, location):
+        if self.room is None or self.room.rules is not rules:
             try:
-                self.room = pubview.Room(self.world, built.of(self.ws))
+                self.room = pubview.Room(self.world, built.of(self.ws), rules)
             except (Exception, SystemExit) as e:    # an edit that is refused
                 self.fail(e)
                 return
             self.members = clan.new_game(self.room.data).members
-        worldpub.open(self.world, self.state, location)
+        rules.open(self.world, self.state, location)
         self.show_state(self.state)
 
     def open_menu(self, kind):

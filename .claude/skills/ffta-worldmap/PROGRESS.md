@@ -26,14 +26,11 @@ map screen", "World map menus"). Routines without decomp C:
 
 - The pub (`worldpub.py`) is drawn; not: member preview, EQUIP window and
   mission items brought, cancelling a mission.
-- The card keeper's screen. Stock, market, prices and exchange are computed
-  (`cards.py`), nothing is drawn. Read so far: room = event 165 (map 64,
-  units 2 and 55, camera 120 208), leaving = event 167; mode `08050F1C`, top
-  menu `080510B0`, stock list `08051DB4` (msg 0x6E/0x6F, window 15 x 17 at 2,2;
-  A `080524C0`; 254 `08052870`, 255 back), trade `08052870` (states 0 msg 0x70,
-  20..22, 101 msg 0x71, 0x72 done, 0x74 no; mark `080530A0`, price `080CC218`),
-  helpers `080531F0`..`08053C74`; the decomp has C for all but `080530A0`.
-  The other towns' interiors: events 163 shop, 164 prison, 166 monster bank.
+- The card keeper (`worldcards.py`, graphics.md) is drawn; not: the trade
+  `08052870` (states 0 msg 0x70, 20..22, 101 msg 0x71, 0x72 done, 0x74 no; mark
+  `080530A0` has no C, price `080CC218`; helpers `080531F0`..`08053C74`), the
+  discard, Gossip, help, paging.  Other town rooms: event 165 is the prison;
+  163, 164 not checked.
 - The marks clan law cards give on the Law window; System's Save, Load, Options
   and Back; confirm boxes and messages.
 - The Area List past 6 places (scroll arrows); Engage! and dust.

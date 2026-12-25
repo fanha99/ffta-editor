@@ -1,6 +1,7 @@
-"""The picture of the pub (ffta.gamedata.worldpub): the room as the scene
-player draws the event that sets it up, the windows over it, and the scene
-player's box for what the keeper says or asks."""
+"""The picture of a keeper's room in a town, the pub
+(ffta.gamedata.worldpub) or the card keeper (worldcards): the room as the
+scene player draws the event that sets it up, the windows over it, and the
+scene player's box for what the keeper says or asks."""
 from types import SimpleNamespace
 
 from PySide6.QtGui import QImage, QPainter
@@ -15,11 +16,12 @@ BOX_CORNER = 0x82           # right of the top: the keeper's portrait there
 
 
 class Room:
-    def __init__(self, world, data):
+    def __init__(self, world, data, rules=worldpub):
         """`data` is what the scene player reads of the same workspace
-        (ffta.scene.built)."""
-        self.world, self.data = world, data
-        self.event, = world.screen['pub_event']
+        (ffta.scene.built); `rules` the module of the place (worldpub or
+        worldcards)."""
+        self.world, self.data, self.rules = world, data, rules
+        self.event, = world.screen[rules.EVENT]
         self.stage = scene.Stage(self.data, self.data.script(self.event))
         self.stage.event = self.event
         for _ in range(STEPS):
@@ -38,8 +40,8 @@ class Room:
                 for x in range(0, 3 * worldview.W, 3)])
 
     def draw(self, state, members=()):
-        """The pub of `state` as a 240 x 160 QImage."""
-        over = worldpub.layers(self.world, state, members)
+        """The room of `state` as a 240 x 160 QImage."""
+        over = self.rules.layers(self.world, state, members)
         rows = worldpub.compose(self.world, over, self.backdrop)
         data = bytearray()
         for row in rows:
@@ -49,12 +51,12 @@ class Room:
                        3 * worldview.W, QImage.Format_RGB888) \
             .convertToFormat(QImage.Format_ARGB32)
         if over.say is not None:
-            self._speech(image, over.say)
+            self._speech(image, over.say, over.say_page)
         return image
 
-    def _speech(self, image, text):
+    def _speech(self, image, text, page):
         """The keeper's box: stagebox's pieces, at the pub's size."""
-        keeper, = self.world.screen['pub_keeper']
+        keeper, = self.world.screen[self.rules.KEEPER]
         column, row, cells, rows, text_column = self.world.screen['pub_box']
         stage = SimpleNamespace(
             message=(1, keeper, BOX_CORNER), find=self.stage.find,
@@ -63,9 +65,13 @@ class Room:
         box.fill(0)
         stagebox._box(box, self.data, column, row, cells, rows,
                       left_round=True, right_round=False)
-        stagebox._text(box, self.data, boxtext.layout(self.data, text)[0],
+        pages = boxtext.layout(self.data, text)
+        stagebox._text(box, self.data, pages[page],
                        text_column * 8, (row + 1) * 8 + 1,
                        stagebox._palette(self.data, 'box')[4:7], stagebox.LINE)
+        if page + 1 < len(pages):
+            stagebox._arrow(box, self.data, column * 8 + (cells + 2) * 4 - 4,
+                            (row + rows - 1) * 8 + 10)
         stagebox._portrait(box, self.data, stagebox.face_of(stage),
                            row * 8 + 56, True)
         painter = QPainter(image)

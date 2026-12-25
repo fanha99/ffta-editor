@@ -1064,6 +1064,33 @@ def world_map(qt, window, ws, errors):
             view.room is not None and view.image != before
             and files == {n for _, _, names in os.walk(ws.at('maps'))
                           for n in names}, view.status.text())
+    from ffta.gamedata import worldmenu
+    view.restart()
+    flag = view.world.rules['card_keeper_flag']
+    view.state.setdefault('flags', set()).add(flag)
+    view.open_town(5)                   # Cadoan, the town with a card keeper
+    rows = [what for what, _ in worldmenu.items(view.world, view.state)]
+    for _ in range([what[2] for what in rows].index('card keeper')):
+        view.press('down')
+    view.press('a')
+    opened = dict(view.state['menu'])
+    greeting = view.image
+    view.press('a')                     # the first visit's words
+    while view.state['menu']['screen'] == 'say':
+        view.press('a')
+    listed = view.image
+    view.press('down')
+    moved = view.state['menu']['row'], view.image != listed
+    view.press('b')
+    view.press('b')
+    view.press('a')
+    t.check('the card keeper shows its greeting and stock, and is left',
+            opened['kind'] == 'cards' and listed != greeting
+            and moved == (1, True) and view.state['menu']['kind'] == 'town',
+            '%s %s %s' % (opened, moved, view.status.text()))
+    t.check('the card keeper puts no file in the workspace',
+            files == {n for _, _, names in os.walk(ws.at('maps'))
+                      for n in names})
     t.check('looking at the map edits nothing', not any(ws.status().values())
             and not errors, errors)
     window.close_world_map()

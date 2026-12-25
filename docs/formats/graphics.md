@@ -389,6 +389,33 @@ Not drawn: the member's preview and R Info, the EQUIP window and the mission
 item messages (88, 89), Quit Mission's cancelling.  Members are a new game's
 clan.
 
+### The card keeper
+
+The room is event 166 (`screen.tsv` `cards_event`), the keeper's portrait 10
+(measured by pixels); leaving is event 167.  Drawing and keys:
+`ffta/gamedata/worldcards.py`; the box is the pub's.  The town menu's card
+keeper row (flag `card_keeper_flag`) opens it.
+
+| What | Where |
+|---|---|
+| mode, top menu, stock list | `08050F1C`, `080510B0` (jump table `0x080510D0`, 256 states), `08051DB4` |
+| A: menu, list | `08051D50` (Trade to 254, Gossip to state 180, Leave), `080524C0` (card to the trade `08052870`) |
+| messages of table 4 | 108 greeting, 109 again, 110 list, 111 no stock, 115 bye, 141 first visit (flag `0x5AD`; then straight to the list) |
+| menu words | ui 30..32 |
+| windows (x y w h) | menu 0 9 9, list 2 2 15 7 rows, info box 19 4 9 4 (`080537A8`) |
+| info labels | 2 pointers at `0x083937F8` (`world/cardlabels.tsv`): Rate = price `080CC218`, Rank `080CCA20` |
+| row icons | 393 law, 394 antilaw (card above 85) |
+
+The top menu wraps round; the list stops at its ends.
+
+mGBA (`research/worldmap_cards_compare.py`): differing pixels are what moves in
+the room (the keeper and the cards, the hand, the orb).
+
+Not done: the trade (A on a card does nothing here) and the discard; Gossip's
+market news (states 180..183); SELECT help; L with up/down (a page of 7);
+a message closing by its `@t(60)` (a key is waited for); letters appearing one
+by one.
+
 ## Screen piece lists
 
 Which tiles make a screen's picture is data in the ROM. A **bank** is u32

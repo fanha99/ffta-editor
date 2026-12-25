@@ -86,6 +86,7 @@ CLAN, CLAN_STRIDE = 0x08564670, 27          # row = byte +6 of a REF record
 MENUS = [('foot', 0x081499AC, 5), ('system', 0x081499B6, 4)]
 TITLES, TITLE_COUNT = 0x0836D6E4, 32           # u8 tiles, first, picture, pad
 WORDS = 0x085668B0                             # u32 string per symbol word
+CARD_LABELS = 0x083937F8, 2        # the card keeper's RATE and RANK (080537A8)
 # the town menu's: pub, shop, prison, card keeper, monster bank, treasure hunt
 WORD_IDS = range(2, 8)
 # the Law window's tilemaps (08039424, 08038ECC): rows of u16 map entries, one
@@ -319,6 +320,19 @@ SCREEN = [
     ('pub_page_arrows', '16 208 6', 'x of the L and of the R arrow, y'),
     ('pub_banner_tiles', '47 51 54 30',
      'banner_tiles of RANK, PAGE and its slash; frame_tiles of digit 0'),
+    # the card keeper (08050F1C); drawn with the pub's box, funds and blend
+    ('cards_event', '166', 'scene that sets up the room: its map and units'),
+    ('cards_keeper', '10', 'the unit whose portrait speaks (measured)'),
+    ('cards_menu', '30 31 32', 'ui strings of the menu: Trade Gossip Leave'),
+    ('cards_menu_window', '0 9 9', 'column, row, width of the menu (080510B0)'),
+    ('cards_list_window', '2 2 15 7',
+     'column, row, width, rows of the stock list (08051DB4)'),
+    ('cards_info_window', '19 4 9 4',
+     'column, row, width, height of the RATE and RANK box (08053714)'),
+    ('cards_info_right', '64',
+     'pixels from that box to the right of its numbers (measured)'),
+    ('cards_icons', '393 394',
+     'icons/items.png: a law card, an antilaw card (08054314)'),
 ]
 PLAYER_ONLY = '# for the drawer only: a build ignores this file\n'
 
@@ -1190,6 +1204,9 @@ def tables(rom):
     out['rules'] = (['rule'], rules())
     out['words'] = (['id'], [((i,), None, {'text': word(WORDS + 4 * i)})
                              for i in WORD_IDS])
+    out['cardlabels'] = (['id'], [((i,), None, {
+        'text': word(CARD_LABELS[0] + 4 * i)})
+        for i in range(CARD_LABELS[1])])
     out['lawmaps'] = (['map', 'kind', 'line'], law_maps(rom))
     out['titles'] = (['title'], [((i,), None, {
         'tiles': num(TITLES + 4 * i, 1, 0, 6),
