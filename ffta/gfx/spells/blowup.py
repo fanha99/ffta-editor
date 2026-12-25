@@ -1,6 +1,6 @@
 """Meltdown and Blowup (0x080F6520): the caster blows up."""
 from .numbers import Num
-from .skills import Pose, Skill
+from .skills import CASTER, Pose, Skill
 
 SEQUENCE = 0x0839B800
 ENTRIES = Num(0x080F65B8, what='loader entries')
@@ -63,7 +63,8 @@ class Blowup(Skill):
 
     def stand(self):
         self.song(FIRST_SONG)
-        return Pose(self, self.t, self.POSE, [(2, self.HELD, 0, 0)], None)
+        return Pose(self, self.t, self.POSE, [(2, self.HELD, 0, 0)], None,
+                    CASTER())
 
 
 class Meltdown(Blowup):

@@ -30,6 +30,10 @@ What plays (228 animations), with routines and facts:
 - A routine that waits for the attacker's pose uses `Spell.pose`, the captured
   battle's caster (sprite set 31); another unit or weapon has other timing.
 
+- 266 and 284 ask poses sprite set 31 lacks: the player poses 266 with
+  `caster.skills` (11) and 284 with `caster.munch` (12); only the capture's
+  patched pose was compared.
+
 ## How sure
 
 - Not captured: 97 (same code as 37). Compared with a patched test or pose

@@ -10,6 +10,7 @@ from ffta.gfx.spells.skills import Pose, Skill
 
 UNIT_COLOURS = 0x08419D60
 ICON_CELL = 0x083954B8
+MUNCHER = Own('caster.munch', 12, 'sprite set posing for Munch')
 
 
 class Munch(Skill):
@@ -49,7 +50,7 @@ class Munch(Skill):
 
     def routine(self):
         yield from self.begin()
-        pose = Pose(self, self.t, self.POSE, *self.ENTRIES)
+        pose = Pose(self, self.t, self.POSE, *self.ENTRIES, MUNCHER())
         yield
         yield from self.ready(pose)
         table = _at(self.rom, '<I',

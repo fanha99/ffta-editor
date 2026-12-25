@@ -762,6 +762,8 @@ Munch (`0x0810ADF4`; loader `0x083A1D64`, 4 entries):
   row 8) sits 32 pixels above the target, blinks for 6 frames, then palette
   script `0x0894A76C` (delay 20), sound `0x083A1E28`, particles `0x083A1DC4`
   (2 entries) and the reaction.
+- The captured unit's set has no `0x5C`, so the player poses Munch with set
+  12 (`caster.munch`; 188 frames, 182 with the capture's pose).
 - The capture patches `0x0810AEEE` (pose `0x34`), `0x0810AF90` (the flag
   branch) and `0x0810AED4` (item 1). `fire_compare.py` reports the icon's
   frames as a particles difference: it leaves objects outside `loaded` out of
