@@ -48,7 +48,18 @@ class Painter:
             cells[(e & 0x3FF) == BLANK] = 0
             found = self._maps[key] = cells.reshape(32, 32, 8, 8).transpose(
                 0, 2, 1, 3).reshape(256, 256)
-        return found
+        lines = getattr(entries, 'lines', None)
+        return found if lines is None else self._sheared(
+            found, entries.vofs, lines)
+
+    def _sheared(self, image, vofs, lines):
+        """The map with each screen line taken from a row of its own, moved
+        sideways (`lines`, {row, dx} of each screen line)."""
+        rows, moved = np.array(lines).T
+        out = np.zeros_like(image)
+        out[(np.arange(len(rows)) + vofs) % 256] = image[
+            rows[:, None], (np.arange(256) + moved[:, None]) % 256]
+        return out
 
     def _affine(self, entries, matrix):
         """160x240 palette numbers of a rotated background."""
