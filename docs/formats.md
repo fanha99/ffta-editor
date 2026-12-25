@@ -53,7 +53,7 @@ Text and script:
 Where each table and archive lies, with diagrams of what points at what:
 [rom-map.md](rom-map.md) (in Vietnamese).
 
-ROM areas (`python research/rom_map.py`: 59.7% accounted, 36.1% padding, 4.3%
+ROM areas (`python research/rom_map.py`: 59.9% accounted, 36.0% padding, 4.0%
 unknown):
 
 - the largest unaccounted stretches: `089F830E..08A1926C`,

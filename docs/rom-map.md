@@ -50,9 +50,9 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,7%**: 10.011.046 byte trong 16.777.216.
-- **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
-- **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
+- **Đã biết: 59,9%**: 10.052.708 byte trong 16.777.216.
+- **Trống: 36,0%**: 6.047.977 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
+- **Chưa biết: 4,0%**: khoảng 0,68 MB, rải thành nhiều đoạn.
 
 | Đoạn chưa tính được | Byte | 0x00/0xFF | Ghi chú |
 |---|---|---|---|
@@ -67,8 +67,10 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 | `0x08431A59–0x08433330` | 6.359 | 0% | gần như một màu tô phẳng khi vẽ thành tile; chưa rõ |
 | `0x084F6FD8–0x084F8050` | 4.216 | 42% | chưa rõ |
 | `0x083A5188–0x083A6030` | 3.752 | 10% | chưa rõ |
+| `0x089556B8–0x089564FC` | 3.652 | 16% | chưa rõ |
+| `0x083A3E54–0x083A4C88` | 3.636 | 9% | giữa các bảng nạp của phép; có lẽ của phép chưa phát được |
 | `0x0869AAD4–0x0869B89C` | 3.528 | 30% | giữa map và tile sprite |
-| `0x0894B268–0x0894C028` | 3.520 | 49% | giữa các script màu của phép |
+| `0x0894B3E6–0x0894C028` | 3.138 | 48% | giữa các script màu của phép |
 
 Giữa `0x08397218` và `0x08424F4C` có 30 gói nén ('A7' và kiểu nén riêng của game, 84 KB) được con trỏ trỏ tới nhưng chưa rõ chỗ nào dùng.
 
@@ -124,7 +126,10 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Hạng của 7 thẻ luật thêm (171..177) | 1.632 (44% là 0x00/0xFF) | `0x0839475C` | `0x08394778` | 7 × 4 | số thẻ | game-data.md |
 | Kỹ năng | Bảng hàm của phép | 0 | `0x083947D8` | `0x08395398` | 341 + 35 × 8 byte | kỹ năng +0x14 (id hình động) | battle-engine.md |
 | Kỹ năng | Phản ứng của mục tiêu: màu nháy, id hiệu ứng | 436 (38% là 0x00/0xFF) | `0x0839554C` | `0x083955A4` | 10 × 4 + 12 × 4 byte | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
-| Kỹ năng | Phản ứng của mục tiêu: script | 4 (25% là 0x00/0xFF) | `0x08397CE4` | `0x0839D3E4` | 19 × 20 byte, rời | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
+| Kỹ năng | Phản ứng của mục tiêu: script | 0 | `0x08397A0C` | `0x083A67E0` | 37 × 20 byte, rời | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
+| Kỹ năng | Bảng của các phép phát được: bảng nạp, vật thể, pose, bài nhạc, phản ứng (nhiều đoạn rời) | 0 | `0x08395670` | `0x083A6830` | 37.328 byte | bảng `0x083947D8`, hằng số trong routine; xuất ra `spells/` | battle-engine.md |
+| Kỹ năng | Hình của các phép phát được: mô hình nền và sprite ghép mảnh (nhiều đoạn rời) | 1.188 (65% là 0x00/0xFF) | `0x088E9C0C` | `0x08901041` | 67.383 byte | bảng `0x083947D8`, hằng số trong routine; xuất ra `spells/` | battle-engine.md |
+| Kỹ năng | Script màu và chuỗi blend của các phép phát được (nhiều đoạn rời) | 2 (100% là 0x00/0xFF) | `0x089406F8` | `0x0894DFA4` | 42.718 byte | bảng `0x083947D8`, hằng số trong routine; xuất ra `spells/` | battle-engine.md |
 | Đồ họa | Bóng dưới chân nhân vật | 388 (41% là 0x00/0xFF) | `0x0869AAB4` | `0x0869AAD4` | 32 byte (1 tile) | `units.py` (trong `spells/numbers.tsv` và dữ liệu trình phát) | battle-engine.md |
 | Thế giới | Ảnh tên địa điểm (A7) | 537 (58% là 0x00/0xFF) | `0x083AB42C` | ? | 30 địa điểm, rộng 5–9 tile | độ rộng 0x08391DE4, vị trí 0x08391E02 | graphics.md |
 | Thế giới | Ảnh tên tháng (A7) | 1 (100% là 0x00/0xFF) | `0x083ACD68` | ? | 6 mục mỗi tháng | vị trí 0x0839195A | graphics.md |
@@ -179,7 +184,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Quy tắc | Tuyển quân | 0 | `0x08529764` | `0x08529EE4` | 160 × 12 | theo cấp clan | game-data.md |
 | Quy tắc | Job nhân vật gia nhập theo cốt truyện, tên generic đặt sẵn | 0 | `0x080D2512` | `0x080D289C` | hằng số trong mã (5 job, 6 tên) | `story_recruits.tsv`, `named_recruits.tsv` | game-data.md |
 | Quy tắc | Số của clan: seed và bộ sinh số của New Game, tên generic, combo, cặp song sinh, unit mà `select_unit` bỏ qua, cờ truyện | 0 | `0x08002808` | `0x0812269E` | hằng số trong mã (11 đoạn rời, `clanrules.py`) | `clan/rules.tsv` | save.md |
-| Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | 0 | `0x080F2E78` | `0x0811A756` | hằng số trong mã (135 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
+| Quy tắc | Số trong các routine phép (số hạt, số bài nhạc, độ trễ, độ nâng hình) | 0 | `0x080DCA74` | `0x0811E9A6` | hằng số trong mã (424 lệnh rời) | `spells/numbers.tsv` | battle-engine.md |
 | Quy tắc | Vị trí, pose và script palette mà player phép đọc thêm | 0 | `0x08149D10` | `0x08949238` | nhiều đoạn rời | `spells/numbers.tsv` | battle-engine.md |
 | World map | Số của màn world map: khung hình, cờ menu, chỗ đặt nút/ngày tháng/biểu tượng, độ pha màu, camera, mảng đất, chữ menu thị trấn, ảnh biểu tượng nhiệm vụ, tiêu đề DAYS, ngày bang thứ năm rời đi | 0 | `0x08030F5A` | `0x080CF770` | hằng số trong mã (lệnh/literal rời) | `world/rules.tsv` | game-data.md |
 | Quy tắc | Luật AI theo hiệu ứng (bảng nhảy trong mã) | 0 | `0x080C3624` | `0x080C3794` | 92 × 4 | routine của hiệu ứng, `ai/ai_rules.tsv` | battle-engine.md |
