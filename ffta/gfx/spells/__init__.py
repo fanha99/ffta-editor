@@ -28,6 +28,7 @@ sleep     Sleep
 speed     Slow, Haste
 matra     Matra Magic
 judge     Judge, Judge Sword
+death     Death
 swords    Fire, Bolt and Ice Sword
 twister   Twister, Sandstorm
 beastmaster  the Beastmaster's skills
@@ -58,6 +59,7 @@ _FILES = {**{a: ('cure', 'Cure') for a in (2, 3, 4)},
           5: ('esuna', 'Esuna'), 8: ('autolife', 'AutoLife'),
           96: ('autolife', 'AutoLife'),
           **{a: ('life', 'Life') for a in (6, 7, 102)},
+          61: ('death', 'Death'),
           **{a: ('protect', 'Protect') for a in (9, 10)},
           12: ('holy', 'Holy'),
           13: ('barrier', 'Barrier'),

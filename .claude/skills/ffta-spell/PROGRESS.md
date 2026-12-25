@@ -39,6 +39,9 @@ What plays (209 animations), with routines and facts:
 - Copied from mGBA, not explained: the breaks' arcs swap OAM order on their last
   frame (objects are sorted on insert by x + z, then priority: `0x080105C4`,
   `0x08011058`). Judge's offsets between its parts are read off captures.
+- 61 captured with the kill patched in (`PATCHES`); the miss path
+  captured unpatched. Units differ on the 12 frames of the KO fall. The path
+  of a soul returning (no bit 7) was not ported or captured.
 
 ## Next
 
