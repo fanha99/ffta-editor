@@ -1076,9 +1076,39 @@ def write_sound(path, rom, sounds, rate=22050):
             'h', (int(v * scale) for v in mix)).tobytes())
 
 
+def sound_player(path):
+    """A function that starts the WAV at `path` over again, and one that
+    stops it: winsound on Windows, else the first of pw-play, paplay and
+    aplay.  With none of them, says so and both do nothing."""
+    if os.name == 'nt':
+        import winsound
+        return (lambda: winsound.PlaySound(
+            path, winsound.SND_FILENAME | winsound.SND_ASYNC), lambda: None)
+    import shutil
+    import subprocess
+    program = next(filter(None, map(shutil.which,
+                                    ('pw-play', 'paplay', 'aplay'))), None)
+    if program is None:
+        print('no sound: none of pw-play, paplay, aplay is installed '
+              '(the sound is in %s)' % path)
+        return (lambda: None, lambda: None)
+    playing = []
+
+    def stop():
+        while playing:
+            process = playing.pop()
+            process.kill()
+            process.wait()
+
+    def start():
+        stop()
+        playing.append(subprocess.Popen([program, path]))
+    return start, stop
+
+
 def play(pictures, sound):
     import tkinter
-    import winsound
+    start, stop = sound_player(sound)
     root = tkinter.Tk()
     root.title('spell (click to play again)')
     label = tkinter.Label(root)
@@ -1088,8 +1118,7 @@ def play(pictures, sound):
 
     def run(t=0):
         if t == 0:
-            winsound.PlaySound(sound, winsound.SND_FILENAME
-                               | winsound.SND_ASYNC)
+            start()
         label.configure(image=images[t])
         if t + 1 < len(images):
             root.after(17, run, t + 1)
@@ -1097,6 +1126,7 @@ def play(pictures, sound):
     label.bind('<Button-1>', lambda event: run())
     run()
     root.mainloop()
+    stop()
 
 
 def main(argv):
