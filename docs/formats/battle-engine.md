@@ -220,6 +220,7 @@ what)`, read by the players, ignored by a build.
 | `skills.py` | 95 Mow Down | `0x080F6060`, `0x080F5F7C` |
 | `skills.py` | 99 Whirlwind | `0x080F6A40`, `0x080F695C` |
 | `skills.py` | 100 Earth Render, 329 Firestream | `0x080F6E74`, `0x080F6C48` |
+| `skills.py` | 105 Air Render, 131 Mog Lance | `0x080F7720` |
 | `skills.py` | 106 Far Fist, 327 Breath of God | `0x080F7B18`, `0x080F7A34` |
 | `skills.py` | 107 Air Blast | `0x080F7F70`, `0x080F7EC0` |
 | `skills.py` | 110 Wild Swing | `0x080F86EC`, `0x080F8608` |
@@ -508,7 +509,7 @@ routine are not played.
   is in its hit pose.
 
 Skills of one pose and a child a target (`skills.py`; read in code unless said,
-all 13 equal to mGBA in every frame):
+all 15 equal to mGBA in every frame):
 
 - The routine takes a pose (`0x080DDF68`, table of {u8 type, event, repeat,
   delay}), acts on its event, then starts a task on each target every 30 or 40
@@ -521,6 +522,19 @@ all 13 equal to mGBA in every frame):
   its last step begins.
 - `0x080DDF68` entry types: 1 stays `delay` frames at the event, 3 (and 2)
   stays until `0x080DE3BC` resumes it (Far Fist).
+- Air Render, Mog Lance: no child, the routine does the first target's part
+  itself. The pose (`0x34`; 131 `0x8007`, the weapon's) stops at event 2, the
+  map `0x088F58E0` shows at the attacker plus {s16 x, y} by facing
+  (`0x08149D4C`); after its scripts and blend the pose goes on, and its event 3
+  starts the target's part a frame later.
+- The pose task (`0x080DDC18`), with flag 1, plays the swing song at the pose's
+  event 0 (`0x080DE02E`), also after a stop; a pose not asked by weapon
+  (`0x8000`) counts as unarmed, song 126. Songs and frames equal mGBA for 105
+  and 131; the player has it for these and 143, not checked for the other
+  routines of `skills.py`.
+- Loader `0x080E03F8`, fourth argument: 0..6 are its cases, 7 is none of them:
+  105 and 131 leave the camera where it is (the captured unit at (121, 87),
+  not (120, 96); `fire_compare.PLACES`).
 - A map sprite that is over is cleared from the map only while its background
   stays on (inferred from mGBA, 95 and 106).
 - Far Fist's and Breath of God's child ends with the reaction, not with its
@@ -651,7 +665,7 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 106, 107, 110, 113..115, 128, 141, 143, 170,
+every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 128, 131, 141, 143, 170,
 171, 220, 222, 231, 327, 329. Differ:
 
 | Animation | Frames | Cause |

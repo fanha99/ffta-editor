@@ -64,6 +64,9 @@ _REACHED = {
                                ()),
     ('skills.routine', 'B'): ('frames before each flower falls', (), ()),
     ('skills.routine', 'b'): ('how far the arrow flies, by facing', (), ()),
+    ('skills.routine', '2h'): ('the picture\'s place off the attacker, by '
+                               'facing: x, y', (), ()),
+    ('skills.box', '4B'): ('a map picture: -, -, anchor x, y', (), ()),
     ('skills.rocks', 'b'): ('sequence or order of a rock, by facing', (), ()),
     ('death.routine', 'H'): ('frames before the reaction of Death: killed, '
                              'else', (), ()),

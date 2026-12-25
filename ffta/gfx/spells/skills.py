@@ -3,8 +3,8 @@ routine draws round it, then starts a task on each target (particle objects,
 its reaction and a song).
 
 Animation and routine: 85 0x080F41C8, 95 0x080F6060, 99 0x080F6A40,
-100 and 329 0x080F6E74, 106 and 327 0x080F7B18, 107 0x080F7F70,
-110 0x080F86EC, 117 0x080F9168, 128 0x080FADA8, 141 0x080FC13C,
+100 and 329 0x080F6E74, 105 and 131 0x080F7720, 106 and 327 0x080F7B18,
+107 0x080F7F70, 110 0x080F86EC, 117 0x080F9168, 128 0x080FADA8, 141 0x080FC13C,
 143 0x080FC504.
 
 Each routine here is a generator written as its phases are: what it does
@@ -12,7 +12,8 @@ between two `yield`s it does on one frame.  Drawn for an attacker of facing 1
 and one target, both at the captured unit's place.  The camera is not drawn and
 the target's answer to 0x080DD580 is taken as yes; the units are units.py's.
 """
-from ffta.gfx.spell import ATTACKER, SWING, Frame, Spell, _at, _ramp
+from ffta.gfx.spell import (ATTACKER, SWING, UNARMED_SWING, Frame, Spell, _at,
+                            _ramp)
 from ffta.gfx.spells.numbers import Num, Own
 
 SETUP = Own('setup.skills', 1, 'frame the loader of a skill is done')
@@ -46,6 +47,7 @@ class Pose:
         self._shape({e: d for kind, e, _, d in self.entries if kind == 1})
         self.stopped = next((e for kind, e, _, _ in self.entries
                              if kind > 1), None)
+        self.held = self.stopped is not None
         self._draw(t + 1)
 
     def _draw(self, since):
@@ -61,7 +63,13 @@ class Pose:
         self.last = self.skill.last_step
 
     def ready(self, t, i=0):
-        return t >= self.start + self.events[self.entries[i][1]]
+        return self.reached(t, self.entries[i][1])
+
+    def reached(self, t, event):
+        """Whether it came to `event`; not to one after that it is held at."""
+        if self.held and self.events[event] > self.events[self.stopped]:
+            return False
+        return t >= self.start + self.events[event]
 
     def done(self, t):
         """Over, or held at an event: 0x080DE1F0 takes a stopped animation
@@ -74,7 +82,7 @@ class Pose:
 
     def resume(self, t, entries):
         """Go on from the event it is stopped at, with another entry."""
-        held = self.events[self.stopped]
+        self.held, held = False, self.events[self.stopped]
         kind, event, _, delay = _at(self.skill.rom, '<4B', entries)
         self._shape({event: delay} if kind == 1 else {})
         self.start = t + 1 - held
@@ -173,12 +181,13 @@ class Skill(Spell):
         self.maps.append(one)
         return one
 
-    def box(self, place):
+    def box(self, place, right=0, down=0):
         """The loader's map at the anchor of the record `place`
-        (0x080D7220)."""
+        (0x080D7220), moved off the unit by `right` and `down`."""
         _, _, ax, ay = _at(self.rom, '<4B', place)
         picture = (self.screen_map(0x5800),
-                   ((ax - self.x) & 511, (ay - self.y) & 511))
+                   ((ax - self.x - right) & 511,
+                    (ay - self.y - down) & 511))
         one = Map(self.t, 2, lambda t: picture, NEVER)
         self.maps.append(one)
         return one
@@ -492,6 +501,72 @@ class Firestream(EarthRender):
 
     def unit(self):
         return CASTER()
+
+
+class AirRender(Skill):
+    """The pose is held at its blow while a picture shows by the attacker;
+    released, its next event starts the one target's part, which the routine
+    does itself."""
+    ANIMATION = 105
+    LOADER = 0x0839BC28, 5
+    STANCE = Num(0x080F77EA, what='attacker pose')
+    ENTRIES = 0x0839BCA8, Num(0x080F780E, what='attacker pose entries')
+    PICTURE = 0x088F58E0
+    ASIDE = 0x08149D4C
+    PARTICLES = 0x0839BC64, Num(0x080F7978, what='particles count')
+    REACTION = 0x0839BC94, Num(0x080F79AE,
+                               what='frames before the reaction', least=0)
+
+    SWUNG = Num(0x080DE02E, what='pose event of the swing song', least=0)
+
+    def stand(self):
+        return self.STANCE
+
+    def swing(self):
+        return UNARMED_SWING
+
+    def swung(self, pose):
+        """The pose task (0x080DDC18) plays the swing song itself."""
+        while not pose.reached(self.t, self.SWUNG):
+            yield
+        self.songs.append((self.t, self.swing()))
+
+    def routine(self):
+        yield from self.begin()
+        table, count = self.ENTRIES
+        pose = Pose(self, self.t, self.stand(), table, count)
+        self.spawn(self.swung(pose))
+        yield
+        yield from self.ready(pose)
+        self.box(self.PICTURE, *_at(self.rom, '<2h', self.ASIDE + 4))
+        blend = self.blend(0x0894D69C)
+        first = self.script(0x0894A028)
+        second = self.script(0x0894A050)
+        self.song(0x0839BCB0)
+        yield
+        yield from self.until(first, second, blend)
+        self.off(2)
+        pose.resume(self.t, table + 4)
+        yield
+        yield from self.ready(pose)
+        yield
+        objects = self.particles(*self.PARTICLES)
+        script = self.script(0x089484DC)
+        self.reacted(self.t, *self.REACTION)
+        self.song(0x0839BCB8)
+        yield
+        yield from self.until(pose, objects, script)
+
+
+class MogLance(AirRender):
+    """Air Render with the pose of the attacker's weapon (command 0x8007)."""
+    ANIMATION = 131
+
+    def stand(self):
+        return ATTACKER[1]()
+
+    def swing(self):
+        return SWING()
 
 
 class FarFist(Skill):
