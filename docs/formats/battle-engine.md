@@ -278,6 +278,7 @@ what)`, read by the players, ignored by a build.
 | `bind.py` | 335 Bind | `0x0811A488` |
 | `cards.py` | 339 Yellow Card, 337 Yellow Clip | `0x0811A97C`, `0x0811A7C0` |
 | `heartrender.py` | 318 Heart Render | `0x08116CB0` |
+| `checkmate.py` | 139 Checkmate | `0x080FBC1C` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -680,7 +681,7 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
+every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 139, 141, 143, 170,
 171, 184, 220, 222, 231, 300, 306, 318, 327, 329, 335, 339 (300 with `0x080DD5EC` patched to 0 and
 `0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
 Differ:
@@ -740,6 +741,14 @@ Heart Render (`0x08116CB0`; loader `0x083A4D1C`, 6 entries):
   `0x083A4FE4` for the return; `0x080D6194` takes a flag by facing from
   `0x083A4FF4`, not drawn), two sets on the target (`0x083A4D64`,
   `0x083A4EB4`), reaction `0x083A4FF8` when the second is over.
+
+Checkmate (`0x080FBC1C`; loader `0x0839CF58`, 3 entries):
+
+- Attacker pose (entry `0x0839CF90`), then a picture (`0x088F5AFC`) on affine
+  BG2 at the target, blend sequence `0x0894DA80`, palette script `0x0894848C`
+  (delay 120), reaction `0x0839CF7C`, sound table `0x0839CF94`.
+- 60 frames on, the picture's scales follow two s16 tables of 60 entries,
+  across `0x0839CF9C` and down `0x0839D014`.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 
