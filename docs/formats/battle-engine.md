@@ -242,6 +242,7 @@ what)`, read by the players, ignored by a build.
 | `sleep.py` | 33 Sleep | `0x080E8B24`, `0x080E8A30` |
 | `beastmaster.py` | 186..198 the Beastmaster's 13 skills | `0x08100D00` |
 | `steal.py` | 160..167 the Thief's Steal skills | `0x080FEE60` |
+| `aim.py` | 220..222 Aim: Armor, Weapon, Wallet | `0x08103E14` |
 | `breaks.py` | 75..78, 120, 138, 142, 289 Powerbreak and the other breaks | `0x080F2FFC` |
 | `potion.py` | 247..249 Potion, Hi-Potion, X-Potion | `0x08105D40` |
 | `veils.py` | 146..150 the Veils (Wood, Fire, Earth, Metal, Water) | `0x080FE594` |
@@ -349,6 +350,14 @@ routine are not played.
   `0x08949FC0`, object row 6 from `0x088EA990`, and a child `0x080F378C` that
   waits 71 frames, starts the attacker's pose and at its second event adds one
   object (`0x0839ACB8`) with sound `0x0839AD08` ten frames later.
+- Aim: Armor, Weapon, Wallet (`0x08103E14`, sequence `0x0839F31C` of 7):
+  cast particles `0x0839F370`; a bubble `0x08502630` blinking around the item
+  taken (220, 221: icon bank 2 `0x0841A100`, its colours the unit palette of
+  the item's nibble, `0x08419D60`, in object row 8) or a coin `0x085028E0`
+  (222); pose holds `0x0839F424` (event 3, 68 frames); the picture again 10
+  frames after that event, script `0x0894A76C`, particles `0x0839F3A0` and for
+  222 the coins `0x0839F3D0`; target's reaction `0x0839F3E8` + 20 per kind.
+  `0x080DC12C` is a position query, not a pose reset.
 - Attacker's pose (`0x080DDF68`, command `0x8007`): action 7, animation by the
   weapon's category + facing (`0x0809836C`; 0x34 none, 0x6C bow). A routine
   gives two {u8 type, event, repeat, delay}; an event is a frame record with

@@ -387,6 +387,7 @@ def playing(rom):
     lengths.update({108: 49, 178: 49, 282: 49})
     lengths.update({231: 89, 232: 92, 233: 118})
     lengths[62] = 290
+    lengths.update({220: 289, 221: 289, 222: 321})
     lengths.update({21: 294, 312: 294})
     lengths[297] = 73
     lengths.update({251: 82})
