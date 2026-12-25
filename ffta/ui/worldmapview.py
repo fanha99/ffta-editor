@@ -181,16 +181,13 @@ class WorldMapView(QWidget):
 
     def turn_sign(self):
         """The TRADE sign of the card keeper moves on."""
-        menu = self.state.get('menu') or {}
-        if menu.get('screen') != 'trade':
-            self.sign.stop()
-            return
-        menu['tick'] += SIGN_FRAMES
+        self.state['menu']['tick'] += SIGN_FRAMES
         self.show_state(self.state)
 
     def show_state(self, state):
-        if (state.get('menu') or {}).get('screen') == 'trade' \
-                and not self.sign.isActive():
+        if (state.get('menu') or {}).get('screen') != 'trade':
+            self.sign.stop()
+        elif not self.sign.isActive():
             self.sign.start()
         try:
             if (state.get('menu') or {}).get('kind') in ROOMS:
@@ -527,5 +524,6 @@ class WorldMapView(QWidget):
 
     def hideEvent(self, event):
         self.timer.stop()
+        self.sign.stop()
         self.frames = None
         super().hideEvent(event)
