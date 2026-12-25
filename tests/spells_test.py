@@ -415,7 +415,7 @@ def playing(rom):
     lengths.update({37: 29, 97: 29})
     lengths.update({85: 153, 95: 153, 99: 82, 100: 87, 329: 89, 106: 124,
                     327: 124, 107: 127, 110: 104, 117: 125, 128: 112,
-                    141: 122, 143: 139})
+                    141: 122, 143: 139, 105: 121, 131: 146})
     played = {a: players.effect(rom, a) for a in players.PLAYABLE}
     mix = functools.cache(
         lambda song: len(spell.song_pcm(rom, song)))
