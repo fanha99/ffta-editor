@@ -21,7 +21,7 @@ from PySide6.QtGui import QGuiApplication
 from ffta import savefile, workspace
 from ffta.core.png import write_png
 from ffta.core.rompath import default_rom
-from ffta.gamedata import worldcards, worldview
+from ffta.gamedata import missionflow, worldcards, worldview
 from ffta.scene import built, clan
 from ffta.ui import worldpub as room_ui
 from worldmap_data_boot import A, DOWN, LOAD, world_save
@@ -179,7 +179,8 @@ def main(argv):
         run(keys(LOAD), 6900)
         run(keys([(1, A)]), 300)
         state = worldview.new_state()
-        state['hand'] = list(owned)
+        for card in owned:
+            savefile.add_card(missionflow.holdings(state), card)
         state['flags'] = {flag} | ({worldcards.MET} if met else set())
         for name, presses in steps:
             for theirs, ours, wait in presses:

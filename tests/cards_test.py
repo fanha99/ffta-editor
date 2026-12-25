@@ -12,7 +12,8 @@ import shutil
 import testlib as t
 from ffta import savefile
 from ffta import export_assets
-from ffta.gamedata import cards, worldmission, worldview, worldcards
+from ffta.gamedata import (cards, missionflow, worldcards, worldmission,
+                           worldview)
 
 STEPS = ('laws', 'world map', 'data tables', 'battle tables', 'clan rules',
          'font', 'dialogue')
@@ -177,7 +178,9 @@ def trade_screen(world):
     """The keys of the card keeper's trade: mark, the price, no and yes."""
     hand, wanted = [2, 4, 11, 13, 16, 91], 1
     state = {'stock': [wanted, 90, 3], 'market': (0, 0),
-             'hand': list(hand), 'flags': set()}
+             'flags': set()}
+    for card in hand:
+        savefile.add_card(missionflow.holdings(state), card)
     worldcards.open(world, state, 5)
     price = cards.price(world, {savefile.MARKET: 0, savefile.MARKET + 1: 0},
                         wanted)
@@ -210,14 +213,14 @@ def trade_screen(world):
     while state['menu']['screen'] == 'say':
         press('a')
     t.check('No keeps every card and clears the marks',
-            (state['hand'], state['stock'][0], state['menu']['screen'],
+            (worldcards.hand(state), state['stock'][0], state['menu']['screen'],
              state['menu']['marked']) == (hand, wanted, 'trade', ()), state)
     mark_enough()
     press('a', 'a')
     t.check('Yes gives the marked cards for the wanted one',
             sorted(worldcards.hand(state))
             == sorted(hand[need:] + [wanted])
-            and wanted not in state['stock'], (state['hand'], state['stock']))
+            and wanted not in state['stock'], (worldcards.hand(state), state['stock']))
 
 
 def main():

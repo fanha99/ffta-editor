@@ -13,14 +13,15 @@ state['menu'] is {'kind': 'cards', 'screen', 'place', 'row', 'first', ...};
 the screens are 'menu', 'say', 'list', 'trade' and 'confirm'.  state['stock']
 is the keeper's 20 cards and state['market'] the (up, down) categories; a
 state without them gets what cards.card_stock and cards.new_market draw.
-state['hand'] is the 20 law cards owned (none without it).
+The law cards owned are those of missionflow.holdings, where a mission's
+reward puts them.
 
 Not done: the discard, the market news of Gossip, the HELP of SELECT, a page
 at a time with L.
 docs/formats/graphics.md ("The card keeper").
 """
 from ffta import savefile
-from ffta.gamedata import cards, worldpub
+from ffta.gamedata import cards, missionflow, worldpub
 from ffta.gamedata.worldmenu import (Glyphs, ICON_COLOURS, Window, box_frame,
                                      box_text, icon_colours)
 from ffta.gfx.sprites import OBJ_SIZE
@@ -76,7 +77,7 @@ def _say(state, number, then, **more):
 
 def hand(state):
     """The law cards owned, closed up as the game keeps them."""
-    return [card for card in state.get('hand', ()) if card]
+    return [card for card in savefile.hand(missionflow.holdings(state)) if card]
 
 
 def _marked_points(world, state):
@@ -96,18 +97,14 @@ def _trade(state):
 
 
 def _give(world, state):
-    """cards.trade on a save slot made of what the walk holds."""
-    data = bytearray(savefile.CARD_STOCK + savefile.STOCK_COUNT)
-    owned = hand(state) + [0] * savefile.CARD_COUNT
-    for i in range(savefile.CARD_COUNT):
-        savefile.put(data, savefile.CARDS + 2 * i, 2, owned[i])
+    """cards.trade on the clan's holdings, with the keeper's stock."""
+    data = missionflow.holdings(state)
     for at, value in _market(state).items():
         data[at] = value
     end = savefile.CARD_STOCK + savefile.STOCK_COUNT
     data[savefile.CARD_STOCK:end] = bytes(state['stock']).ljust(
         savefile.STOCK_COUNT, b'\0')
     cards.trade(world, data, state['menu']['marked'], state['menu']['wanted'])
-    state['hand'] = savefile.hand(data)
     state['stock'] = list(data[savefile.CARD_STOCK:end])
 
 

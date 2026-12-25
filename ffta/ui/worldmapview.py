@@ -1,13 +1,16 @@
 """The world map in a window: drawn from the workspace's files by
 ffta.gamedata.worldview and walked by worldwalk, with no build."""
+import random
+
 from PySide6.QtCore import QElapsedTimer, Qt, QTimer
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (QCheckBox, QHBoxLayout, QLabel,
                                QLayout, QPushButton, QVBoxLayout,
                                QWidget)
 
-from ffta.gamedata import (worldcards, worldmenu, worldpub, worldview,
-                           worldwalk)
+from ffta import savefile
+from ffta.gamedata import (cards, missionflow, worldcards, worldmenu,
+                           worldpub, worldview, worldwalk)
 from ffta.pic import bgr
 from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
@@ -19,8 +22,6 @@ ZOOM = 3
 NEW_PLACE = -1
 FPS = 59.73
 SCROLL_MAX = 192
-
-
 SIGN_FRAMES = 4
 
 
@@ -105,7 +106,7 @@ class WorldMapView(QWidget):
         self.timer.setInterval(10)
         self.timer.timeout.connect(lambda: self.step())
         self.sign = QTimer(self)
-        self.sign.setInterval(SIGN_FRAMES * 1000 // FPS)
+        self.sign.setInterval(int(SIGN_FRAMES * 1000 / FPS))
         self.sign.timeout.connect(self.turn_sign)
         self.reload()
 
@@ -144,9 +145,19 @@ class WorldMapView(QWidget):
                     slot = next(free, None)
                     if slot:
                         placed[location] = slot, 1
+            self.open_keeper(state)
         state['open'] = 3 if self.locked.isChecked() else 0
         self.state = state
         self.stand()
+
+    def open_keeper(self, state):
+        """The card keeper in every town, and law cards to trade there."""
+        state['flags'] = {self.world.rules['card_keeper_flag']}
+        held = missionflow.holdings(state)
+        for card in cards.card_stock(self.world, cards.law_set(state['flags']),
+                                     random.Random()):
+            if card:
+                savefile.add_card(held, card)
 
     def stand(self, follow=True):
         """The screen while nobody moves; `follow` scrolls to the party."""
