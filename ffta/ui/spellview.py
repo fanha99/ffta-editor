@@ -83,6 +83,7 @@ def players(image, animation, at_of, mine):
     try:
         with numbers.instead(mine):
             played = effect(image, animation)
+            played.stands = at_of((played.x, played.y))
             cast = before(image, animation, *at_of((played.x, played.y)))
             return [(one, one.frames()) for one in (cast, played) if one]
     except Exception:

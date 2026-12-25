@@ -1,11 +1,13 @@
 # Spell animations: what is left
 
-What plays (220 animations), with routines and facts:
+What plays (228 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
 ## Not drawn
 
+- A flash of a unit also colours the shadow piece in its frame record; the game
+  draws that piece with OBJ palette 0 (45 pixels at the feet in 337).
 - `Spell.scripts` stops at palette script operation 8 (every channel n
   sixteenths towards white); `ffta/scene/effectparts.py` (`_whitened`) has it.
 
@@ -28,6 +30,10 @@ What plays (220 animations), with routines and facts:
 - A routine that waits for the attacker's pose uses `Spell.pose`, the captured
   battle's caster (sprite set 31); another unit or weapon has other timing.
 
+- 266 and 284 ask poses sprite set 31 lacks: the player poses 266 with
+  `caster.skills` (11) and 284 with `caster.munch` (12); only the capture's
+  patched pose was compared.
+
 ## How sure
 
 - Not captured: 97 (same code as 37). Compared with a patched test or pose
@@ -46,7 +52,7 @@ What plays (220 animations), with routines and facts:
 
 ## Next
 
-About 134 animations with a named ability do not play. By what they need:
+About 126 animations with a named ability do not play. By what they need:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.
@@ -64,7 +70,8 @@ About 134 animations with a named ability do not play. By what they need:
 - 290 (`0x0810B978`): clear from its C, but the capture hangs after the casting
   effect with the pose patched to 0x34 or 0x54.
 - No C: the Saint Cross group, sword skills.
-- Not read: 84, 155, 262, 264, 267, 324, 335, and groups with
+- 324 (`0x0811896C`) only starts the routines of 307..311, none ported.
+- Not read: 84, 155, 262, 264, 267, and groups with
   their own child tasks.
 
 Numbers are `numbers.Num` (in the ROM) or `numbers.Own` (the player's only), no

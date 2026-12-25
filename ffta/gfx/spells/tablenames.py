@@ -28,6 +28,8 @@ _REACHED = {
     ('spell.anim_steps', 'H'): ('frames of a unit animation', (), (0,)),
     ('spell.anim_steps', '3B'): ('a frame of a unit animation: duration, '
                                  'command (8: event), value', (), ()),
+    ('heartrender.facing_particles', 'I'): ('particles of a facing '
+                                           '(pointer)', (), ()),
     ('units.shadow', '32B'): ('the tile of the shadow under a unit', (), ()),
     ('units.flash', '2B'): ('flash of an effect id: mode (1: grey), colour',
                             (), ()),

@@ -131,6 +131,8 @@ class Spell:
     `sounds()`."""
 
     reaction_effect = None
+    unseen = None
+    stands = None
 
     def __init__(self, rom, x=120, y=96, palette=None):
         for name in dir(type(self)):

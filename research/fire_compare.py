@@ -51,7 +51,8 @@ TARGETS = {a: ((16, -8),) for a in range(239, 247)}
 
 
 POSES = {280: 0x34}
-STANCES = {a: (31, 0x34) for a in (106, 113, 114, 115, 117, 128, 327, 329)}
+STANCES = {a: (31, 0x34) for a in (106, 113, 114, 115, 117, 128, 266, 284,
+                               327, 329)}
 
 
 PLACES = {100: (192, 128), 329: (192, 128), 105: (121, 87), 131: (121, 87)}
@@ -289,11 +290,14 @@ def compare(animation, out, trace):
     burst = any(f.bg_map and f.layer == 2 for f in probe)
     player_affine = any(f.affine for f in probe)
     backed = any(f.bg3 for f in probe)
+    bare = (not burst and player_affine
+            and not any(seen_objects(f.objects) for f in probe))
     first = next(t for t, f in enumerate(probe)
                  if (f.bg_map and set(f.bg_map) != {0x3FF} if burst
-                     else seen_objects(f.objects)))
+                     else f.affine if bare else seen_objects(f.objects)))
     start = next(n for n in sorted(frames)
-                 if not burst and particles_of(n)
+                 if bare and registers(n) & 0x407 == 0x401
+                 or not burst and not bare and particles_of(n)
                  == seen_objects(probe[first].objects)
                  and all(player.vram[at:at + size]
                          == frames[n]['vram'][at:at + size]

@@ -336,10 +336,13 @@ def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
         for flash, effect, start, action in hits:
             if flash is not None:
                 palette = units.flash(palette, effect, t - flash)
+        gone = spell.unseen and spell.unseen[0] <= t < spell.unseen[1]
+        if gone:
+            striker = []
         reacting = [units.shadow(units.body_palette(shown), x, y)] \
             + behind + [units.picture(body, palette, x, y)] + front
         if at == target:
-            frame.units = reacting
+            frame.units = [] if gone else reacting
         else:
             pair = [(at[1], striker), (target[1], reacting)]
             frame.units = [p for _, found in sorted(pair, key=lambda one:

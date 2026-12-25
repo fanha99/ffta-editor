@@ -274,6 +274,12 @@ what)`, read by the players, ignored by a build.
 | `twister.py` | 273 Twister, 278 Sandstorm | `0x0810973C`, `0x08109664` |
 | `matra.py` | 283 Matra Magic | `0x0810AC28` |
 | `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
+| `blowup.py` | 98 Meltdown, 266 Blowup | `0x080F6520`, child `0x080F6490` |
+| `bind.py` | 335 Bind | `0x0811A488` |
+| `cards.py` | 339 Yellow Card, 337 Yellow Clip | `0x0811A97C`, `0x0811A7C0` |
+| `heartrender.py` | 318 Heart Render | `0x08116CB0` |
+| `checkmate.py` | 139 Checkmate | `0x080FBC1C` |
+| `munch.py` | 284 Munch | `0x0810ADF4` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -677,8 +683,8 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
-171, 184, 220, 222, 231, 300, 306, 327, 329 (300 with `0x080DD5EC` patched to 0 and
+every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 139, 141, 143, 170,
+171, 184, 220, 222, 231, 284, 300, 306, 318, 327, 329, 335, 339 (300 with `0x080DD5EC` patched to 0 and
 `0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
 Differ:
 
@@ -695,6 +701,74 @@ The reaction is wired for 24..32, 85..181 of `skills.py` and `subdue.py`, and
 231..233; other routines show the attacker only, or nothing. Palette scripts do
 not colour the units. The idle animation starts at its first frame (the game's
 phase is its own). The sound is our own PCM mixer, not compared with the game.
+
+Meltdown and Blowup (`0x080F6520`; loader `0x0839B800`, 6 entries):
+
+- Pose `0x24` (98) or `0x54` with a wait on event 2 (266), then map
+  `0x088F58EC` on BG2 at the caster, scripts `0x0894A07C`, `0x0894A0B0`, blend
+  `0x0894D69C`; when the scripts are over, map sprite `0x088EF6CC` (tile
+  `0x2AC`, row 7), scripts `0x0894A0E8` and `0x0894AAB0` (26 frames later),
+  particles `0x0839B848`; 266 lets the pose go on after 16 frames. Then, sprite,
+  blend and scripts over, 3 particles `0x0839B860` and the fall
+  `0x080DF8E8(caster, 1, 30)`, which is not drawn. Sounds `0x0839B8BC` (266),
+  `0x0839B8C4`, `0x0839B8CC`, `0x0839B8D4`.
+- Command options bit 2 gives 266 another form: pose `0x24` and a count of 60
+  frames for the event. Not played. The captured cast takes it; the capture
+  clears it (`PATCHES`).
+- Command +0x16 set: camera argument 0 and no effect (phase `0x106`); not
+  played. Other targets get a child `0x080F6490` each, 30 frames apart; not
+  played.
+- Matched with pose `0x34` for `0x54` on set 31. Units differ from the fall on
+  (from frame 148 of 178, 173 of 203).
+
+Bind (`0x0811A488`; loader `0x083A6650`, 3 entries):
+
+- Two engine sprites of `0x084F6130` on the target; after a wait a third of
+  `0x084FE8B0`, in front of them in OAM. The reaction (`0x083A6674`) starts with
+  it, no delay.
+
+Yellow Card and Yellow Clip (`0x0811A97C`, `0x0811A7C0`; loaders
+`0x083A67B4`, `0x083A6774`, 2 entries each):
+
+- One map sprite (`0x088F3604`, `0x088F3334`) on the target, moved by linear
+  interpolation over a blend sequence (`0x0894DEA8`, `0x0894DE94`). The card
+  comes from 8 pixels over the target to 24 under; the clip rises from under
+  it to it, with flash effect 4 on the target (`0x080DBB14`).
+- The card ends with the reaction (`0x083A67CC`) and a second sound.
+
+Heart Render (`0x08116CB0`; loader `0x083A4D1C`, 6 entries):
+
+- The attacker is hidden (`0x080DBEB4`) from 30 frames in until the last
+  particles are over. Particles by facing where it stood (`0x083A4FD4`, and
+  `0x083A4FE4` for the return; `0x080D6194` takes a flag by facing from
+  `0x083A4FF4`, not drawn), two sets on the target (`0x083A4D64`,
+  `0x083A4EB4`), reaction `0x083A4FF8` when the second is over.
+
+Checkmate (`0x080FBC1C`; loader `0x0839CF58`, 3 entries):
+
+- Attacker pose (entry `0x0839CF90`), then a picture (`0x088F5AFC`) on affine
+  BG2 at the target, blend sequence `0x0894DA80`, palette script `0x0894848C`
+  (delay 120), reaction `0x0839CF7C`, sound table `0x0839CF94`.
+- 60 frames on, the picture's scales follow two s16 tables of 60 entries,
+  across `0x0839CF9C` and down `0x0839D014`.
+
+Munch (`0x0810ADF4`; loader `0x083A1D64`, 4 entries):
+
+- Attacker pose `0x5C` (entry `0x083A1E1C`), particles from the table at
+  `0x08149F04` by facing, sound `0x083A1E20`.
+- The item is the s16 at target `+0x28` (`0x080DD56C`). With no item, or with
+  bit 7 of target `+0x0C` clear (`0x080DD580`), it goes straight to the
+  reaction (the second entry of `0x083A1DF4` when there is no item).
+- Else the item's icon (cell `0x083954B8`, tiles at object `0x3D3`, palette
+  row 8) sits 32 pixels above the target, blinks for 6 frames, then palette
+  script `0x0894A76C` (delay 20), sound `0x083A1E28`, particles `0x083A1DC4`
+  (2 entries) and the reaction.
+- The captured unit's set has no `0x5C`, so the player poses Munch with set
+  12 (`caster.munch`; 188 frames, 182 with the capture's pose).
+- The capture patches `0x0810AEEE` (pose `0x34`), `0x0810AF90` (the flag
+  branch) and `0x0810AED4` (item 1). `fire_compare.py` reports the icon's
+  frames as a particles difference: it leaves objects outside `loaded` out of
+  the game's side. Object for object with them in, all 182 frames are equal.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 
