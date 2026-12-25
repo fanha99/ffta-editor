@@ -357,6 +357,24 @@ routine are not played.
   set's action table (`0x08021004`). The player takes the captured battle's
   attacker (sprite set 31, bow, facing 1); another weapon or unit times it
   otherwise.
+- A pose the set lacks hangs the battle: `0x080DDA94` has no timeout and does
+  not leave when the sprite's frames run out. Type 0 (or event -1) reads the
+  event of the first existing of the handles +0x4C, +0x50, else the body +0x44
+  (`0x08099C34`); another type asks every existing one to be at the event or
+  already held (flag `0x100`, `0x08097478`). A record without command 8 never
+  gets there. A null record leaves the body handle at -1 (`0x080975DC` stores
+  the result of `0x08021618`): the unit is not drawn, and -1 counts as an
+  existing handle whose event never matched on mGBA (it reads outside memory;
+  hardware not checked). Measured with sprite set 31: animations 106 (pose
+  `0x90`, no events) and 329 (`0x54`, null) still wait at frame 21600; 106 with
+  its pose changed to `0x34` ends by 20300.
+- `research/pose_check.py` follows each animation routine to its `0x080DDF68`
+  calls: of 341, 148 ask a pose, 172 none, 21 are not determined (a bare wait
+  or a call it cannot read). Branches by ability and by effect descriptor flags
+  bit 2 (+0x0C; meaning not read) give several poses; some monster branches
+  skip the pose (Fire, `0x080E805C`). Over jobs' own and learnable abilities, 11
+  pairs fault on every pose it finds: Dragoon set 12 Jump (`0xA4`, facings 1, 2
+  null), set 89 Fire/Blizzard/Thunder (that skip) and a dummy job.
 - Casting effect (`casting.py`, `0x080E2398`; not an animation): before a spell
   as effect id `0x159` (`0x080D3508`) and in `clip 47`. Its word is the u16 at
   +6 of the spell's record in `0x083947D8`: low byte the effect, bits 8..11 the
