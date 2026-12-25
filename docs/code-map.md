@@ -235,6 +235,7 @@ Details: [battle engine](formats/battle-engine.md).
 | Routine | Does | |
 |---|---|---|
 | `0809DF7C` | charges CT for every unit | read |
+| `080A433C`, `0812EA44`, `0812E6E0` | reactions: queues what one casts (five have a fixed ability id), whether it triggers, its condition | [reactions](formats/game-data.md#reactions-that-cast-an-ability-record) | read in part |
 | `0812E368` | effective speed (Haste, Slow, Speed down) | read |
 | `0812F1DC` | AI percent roll | read |
 | `08131C58` | clears duration counters whose status bit is off | read |

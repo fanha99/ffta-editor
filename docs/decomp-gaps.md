@@ -12,6 +12,8 @@ C must not be copied anywhere.
 | `0x0801B630` | builds the two 32x32 maps of the `clip` 12, 13 window | ported | assembly; callee `0801AF08` has C |
 | `0x0809B88C` | path movement | ported (path waits within 4 frames of mGBA) | assembly |
 | `0x080D791C` | loader task: one 12-byte entry of tiles, palettes, map | played by our own loader; its frames are measured | assembly, its start |
+| `0x080A23B8`, `0x080A39F8` | run a queued action (mode 11: a reaction's, no MP, always hits) | not ported | assembly, in part |
+| `0x0812E6E0` | the condition of each reaction | not ported | assembly, in part |
 | `0x080DB00C` | copies a unit's picture to a background | ported (`clip` 48, 49) | assembly, in part |
 | `0x080E03F8` | starts the loader task (`0x080DFF04`, no C either) for n entries of a sequence; for Meteor and Giga Flare it also moves the camera | not ported | its callers' C |
 | `0x080D4A28` | sets up the BG layer of a picture (`clip` 10, 11, 22) | not ported as code | its result, from the game's registers and maps in mGBA |
