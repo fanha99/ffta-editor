@@ -644,18 +644,19 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
   the event or when every sprite is already paused, counts the entry's delay and
   releases the pause whatever the unit shows. A unit stood before its pose
   reached the event is held for the delay from the stand, then walks on.
+- 107 and 128 start the reaction in the routine itself (phases 0x103, 0x104),
+  the frame after its objects, scripts and children are over and without waiting
+  for the attacker's pose; the child does not (`0x080F7EC0`, `0x080FACF8`).
 - The shadow is its own object, tile `0x0869AAB4` mirrored, at (-8, -4), and
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 106, 110, 113..115, 141, 143, 170, 171, 220, 222,
-231, 327, 329. Differ:
+every frame: 24, 85, 99, 100, 106, 107, 110, 113..115, 128, 141, 143, 170,
+171, 220, 222, 231, 327, 329. Differ:
 
 | Animation | Frames | Cause |
 |---|---|---|
 | 95 | 38, 40 | the second pose one frame early |
-| 107 | 16 from 126 | our hit reaction starts 1 frame early |
-| 128 | 31 from 118 | our hit reaction starts 9 frames early |
 | 117 | 138 | the stand after the shake comes a few frames early; the script task's end is not read |
 | 181 | 0, 1 | the pose before the effect is not the player's |
 | 231, set 36 | 7 before 44 (of 103) | the bow pose shows 1 frame sooner than ours; not explained |

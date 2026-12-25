@@ -588,8 +588,11 @@ class AirBlast(Skill):
         yield
         yield from self.until(picture)
         self.off(2)
-        yield from self.until(blend, first, second, child, pose)
+        yield from self.until(blend, first, second, child)
+        yield
         self.reacted(self.t, *self.REACTION, began)
+        yield
+        yield from self.until(pose)
 
 
 class WildSwing(Skill):
@@ -671,7 +674,7 @@ class BangaaCry(Skill):
     CHILD = 0x0839CB44, Num(0x080FAD52, what='particles count')
     WAIT = Num(0x08149D71, code='B', what='frames before one target')
 
-    REACTION = 0x0839CA0C, Num(0x080FAC5C,
+    REACTION = 0x0839CB74, Num(0x080FB02E,
                                what='frames before the reaction', least=0)
     def routine(self):
         yield from self.begin()
@@ -680,10 +683,16 @@ class BangaaCry(Skill):
         yield from self.ready(pose)
         objects = self.particles(*self.PARTICLES)
         script = self.script(0x0894ABF0, self.DELAY)
-        child = self.spawn(self.child(*self.CHILD, 0x0839CB94, self.WAIT))
+        child = self.spawn(self.child(*self.CHILD, 0x0839CB94, self.WAIT,
+                                      reacts=False))
+        began = self.t
         self.song(0x0839CB8C)
         yield
-        yield from self.until(objects, script, child, pose)
+        yield from self.until(objects, script, child)
+        yield
+        self.reacted(self.t, *self.REACTION, began)
+        yield
+        yield from self.until(pose)
 
 
 class Swallowtail(Skill):
