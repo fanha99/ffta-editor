@@ -1197,16 +1197,22 @@ WORDS.update({
 WORDS.update({
     'pose_job': ('job', 'job'),
     'pose_special': ('special unit', 'unit đặc biệt'),
-    'pose_all': ('%s %d %s (sprite %d) using ability #%d %s: the battle will '
+    'pose_all': ('%s %s using ability #%d %s: the battle will '
                  'hang, the sprite lacks a pose this animation needs. Change '
                  "the ability's animation or the unit's sprite.",
-                 '%s %d %s (sprite %d) dùng kỹ năng #%d %s: trận đấu sẽ treo '
+                 '%s %s dùng kỹ năng #%d %s: trận đấu sẽ treo '
                  'vì sprite thiếu động tác mà hình phép này cần. Đổi animation '
                  'của kỹ năng hoặc sprite của unit.'),
-    'pose_some': ('%s %d %s (sprite %d) using ability #%d %s: the battle may '
+    'pose_weapon': ('%s %s using ability #%d %s: the battle '
+                    'hangs when the unit holds: %s. The sprite lacks the pose '
+                    'of these weapons.',
+                    '%s %s dùng kỹ năng #%d %s: trận đấu treo '
+                    'khi unit cầm: %s. Sprite thiếu động tác của các vũ khí '
+                    'này.'),
+    'pose_some': ('%s %s using ability #%d %s: the battle may '
                   'hang (it depends on the ability and the unit), the sprite '
                   'lacks a pose this animation can ask for.',
-                  '%s %d %s (sprite %d) dùng kỹ năng #%d %s: trận đấu có thể '
+                  '%s %s dùng kỹ năng #%d %s: trận đấu có thể '
                   'treo (tùy kỹ năng và unit) vì sprite thiếu một động tác mà '
                   'hình phép này có thể cần.'),
 })

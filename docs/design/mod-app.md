@@ -78,7 +78,10 @@ Nút xem: cảnh chạy trên lõi mGBA (`player.py`) hoặc bằng player Pytho
 Kiểm tra và build cảnh báo (không chặn) unit dùng kỹ năng mà sprite thiếu động
 tác hình phép cần: trận sẽ treo
 ([vì sao](../formats/battle-engine.md)). "Sẽ treo" khi mọi nhánh của hình phép
-đều hỏng, "có thể treo" khi chỉ một phần. Cặp (nội dung set, animation, mức) đã
+đều hỏng với mọi vũ khí của job, "treo khi cầm..." khi chỉ với vài loại, "có thể
+treo" khi chỉ vài nhánh hỏng. Unit đặc biệt
+chỉ ở mức "có thể" (nhiều unit chung một job, không rõ ai có kỹ năng nào). Không xét unit tay không của job có vũ khí. Cặp
+(nội dung set, animation, mức) đã
 có trong ROM gốc thì im. Code ở `ffta/battle/poses.py`, dữ liệu
 `ffta/gfx/spells/poses.json` (.exe không phân tích code).
 

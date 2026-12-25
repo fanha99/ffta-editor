@@ -28,6 +28,7 @@ WEAPON_TYPES = 20
 ITEM_REC, ITEM_TYPE, ITEM_SPRITE = 0x20, 0x08, 0x0E
 ABILITY_REC, ABILITY_ANIMATION = 0x1C, 0x14
 ACTION_TYPES = (1, 4)
+SHOWN = 3
 
 
 @functools.lru_cache(maxsize=1)
@@ -112,11 +113,20 @@ class Check:
         return out
 
     def level(self, number, animation, kinds):
-        """'all' when every pose the animation may ask hangs, 'some' when only
-        some of them do, None when none does."""
-        bad = [bool(self.fault(number, c, e, kinds))
-               for c, e in table()[animation]]
-        return 'all' if all(bad) else 'some' if any(bad) else None
+        """(level, weapon types): 'all' when every pose the animation may ask
+        hangs with every weapon of `kinds`, 'weapon' when every pose does with
+        the types given, 'some' when only some poses do, or for the weapon's
+        pose of a unit without weapons (Fire skips it); None for no hang."""
+        poses = table()[animation]
+        by = {k: [bool(self.fault(number, c, e, (k,) if k else ()))
+                  for c, e in poses] for k in kinds or (0,)}
+        if all(map(all, by.values())):
+            skips = not kinds and any(c & 0x8000 for c, _ in poses)
+            return 'some' if skips else 'all', ()
+        worst = tuple(k for k, bad in by.items() if all(bad))
+        if worst:
+            return 'weapon', worst
+        return ('some', ()) if any(map(any, by.values())) else None
 
     def contents(self, number):
         """What a wait can read of a sprite set, to know it in another image."""
@@ -153,7 +163,7 @@ def units(rom):
 
 def faults(rom):
     """(check, [(kind, id, name id, set, ability, ability name, animation,
-    level)]) of an image."""
+    (level, weapon types))]) of an image."""
     check, out = Check(rom), []
     ui = [jobs.decode(rom, p) for p in jobs.pointer_table(rom, jobs.UI_NAMES)]
     lists = abilities.read_race_lists(rom, ui)
@@ -177,6 +187,8 @@ def faults(rom):
             if anim not in table():
                 continue
             level = check.level(number, anim, kinds)
+            if level and kind == 'special' and level[0] == 'all':
+                level = 'some', ()
             if level:
                 out.append((kind, ident, name, number, ref, entry['name'],
                             anim, level))
@@ -191,8 +203,8 @@ def shipped(original):
 
 
 def check(original, built):
-    """[('pose', level, 'job' or 'special', id, unit name, set, ability,
-    ability name)] the original ROM does not already have."""
+    """[('pose', level, 'job' or 'special', ability, ability name, weapon
+    types, ((id, unit name, set), ...))] the original ROM does not already have."""
     original, built = bytes(original), bytes(built)
     if built == original:
         return []
@@ -203,22 +215,29 @@ def check(original, built):
     if not new:
         return []
     names = jobs.pointer_table(built, jobs.UNIT_NAMES)
-    out = []
-    for kind, ident, name, number, ref, ability, _, level in new:
+    rows = {}
+    for kind, ident, name, number, ref, ability, _, (level, types) in new:
         unit = jobs.decode(built, names[name]) if name < len(names) else '?'
-        row = ('pose', level, kind, ident, unit, number, ref, ability)
-        if row not in out:
-            out.append(row)
-    return out
+        units_of = rows.setdefault(
+            (level, kind, ref, ability.strip(),
+             ', '.join(jobs.ITEM_TYPES[k] for k in types)), [])
+        if (ident, unit, number) not in units_of:
+            units_of.append((ident, unit, number))
+    return [('pose', *key, tuple(found)) for key, found in rows.items()]
 
 
 def describe(problem, tr=None):
-    _, level, kind, ident, unit, number, ref, ability = problem
+    _, level, kind, ref, ability, weapons, found = problem
+    who = ', '.join('%d %s (sprite %d)' % u for u in found[:SHOWN])
+    if len(found) > SHOWN:
+        who += ', +%d' % (len(found) - SHOWN)
     if tr:
-        return tr('pose_' + level, tr('pose_' + kind), ident, unit, number,
-                  ref, ability)
-    return ('%s %d %s (sprite %d) using ability #%d %s %s: the sprite lacks an '
-            'attack pose the animation needs' % (
-                kind, ident, unit, number, ref, ability,
+        return tr('pose_' + level, tr('pose_' + kind), who, ref, ability,
+                  *([weapons] if weapons else []))
+    return ('%s %s using ability #%d %s %s: the sprite lacks an attack pose the '
+            'animation needs' % (
+                kind, who, ref, ability,
                 'will hang the battle' if level == 'all' else
+                'hangs the battle with a weapon of type ' + weapons
+                if level == 'weapon' else
                 'may hang the battle (depends on ability and unit)'))

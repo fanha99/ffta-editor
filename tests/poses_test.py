@@ -29,7 +29,8 @@ def animation(image, ability, value):
 
 
 def archer(found):
-    return [p for p in found if p[2:4] == ('job', ARCHER)]
+    return [p for p in found
+            if p[2] == 'job' and ARCHER in [u[0] for u in p[6]]]
 
 
 job = jobs.read_jobs(rom)[ARCHER]
@@ -49,12 +50,26 @@ built = bytearray(rom)
 animation(built, ABILITY, NO_POSE)
 found = archer(poses.check(rom, bytes(built)))
 t.check('an animation whose pose set %d lacks will hang the Archer' % SPRITE,
-        [(p[1], p[5], p[6]) for p in found] == [('all', SPRITE, ABILITY)])
+        [(p[1], p[6][0][2], p[3]) for p in found]
+        == [('all', SPRITE, ABILITY)])
 
 built = bytearray(rom)
 animation(built, ABILITY, HAS_POSE)
 t.check('an animation whose pose the set has gives none',
         poses.check(rom, bytes(built)) == [])
+
+built = bytearray(rom)
+HUNTER, GREATBOW, KNIFE = 12, 14, 7
+at = index.address(rom, 'jobs') - B + HUNTER * jobs.STRIDE
+mask = jobs.EQUIP_MASK - B + 4 * rom[at + 0x2D]
+struct.pack_into('<I', built, mask, struct.unpack_from('<I', rom, mask)[0]
+                 | 1 << KNIFE - 1)
+found = [p for p in poses.check(rom, bytes(built))
+         if HUNTER in [u[0] for u in p[6]]]
+t.check('a weapon type whose pose the set lacks is named',
+        ('weapon', 180, jobs.ITEM_TYPES[KNIFE])
+        in [(p[1], p[3], p[5]) for p in found]
+        and 'all' not in [p[1] for p in found])
 
 ui = [jobs.decode(rom, p) for p in jobs.pointer_table(rom, jobs.UI_NAMES)]
 records = abilities.read_abilities(rom, ui)
@@ -65,7 +80,7 @@ at = struct.unpack_from('<I', rom, abilities.RACE_LISTS - B + 4 * job['race'])[0
 struct.pack_into('<H', built, at - B + 8 * FIRST_ENTRY + 4, borrowed)
 found = archer(poses.check(rom, bytes(built)))
 t.check('a learn list edit alone is found',
-        [(p[1], p[6]) for p in found] == [('all', borrowed)])
+        [(p[1], p[3]) for p in found] == [('all', borrowed)])
 
 try:
     import capstone
