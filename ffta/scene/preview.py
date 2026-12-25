@@ -102,8 +102,7 @@ def clan_places(data, battle, code):
 
 
 def setup(data, event, code):
-    """The source lines to put before `code`.  `data` is a romdata.RomData or
-    an assetdata.AssetData."""
+    """The source lines to put before `code`.  `data` is a romdata.RomData."""
     lines = scriptasm.dumps(code, data.lens).split('\n')
     words = [x.split()[1:] for x in lines if not x.startswith('@')]
     words = [w for w in words if w]

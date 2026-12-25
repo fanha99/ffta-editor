@@ -18,8 +18,8 @@ with --data, applies what winning it does to flags, variables and the clan's
 level and skills (the last only with story flag 515, as in the game).  Nothing checks
 that the result is a state the game could have reached.
 
---data is a workspace or an exported assets folder: names, missions, clan
-levels and what a unit can carry and learn are read from it, as edited.
+--data is a workspace: names, missions, clan levels and what a unit can carry
+and learn are read from it, as edited.
 
 --unit's fields are the record's (items, reaction, support and combo need
 --data: they follow the game's rules, and an item comes from the bag);
@@ -421,7 +421,7 @@ def mission(data, ident):
 
 
 def finish_mission(d, data, ident):
-    """The done flag and, with `data` (a workspace or assets folder's Files),
+    """The done flag and, with `data` (a workspace's Files),
     the two effects of winning and the clan experience of the mission."""
     if not 1 <= ident < MISSION_COUNT:
         raise SystemExit('missions are 1..%d' % (MISSION_COUNT - 1))
@@ -550,7 +550,7 @@ def progress(d, args):
 def edit_unit(d, args):
     """--unit and --ability.  What the unit carries, has learnt and has set
     goes through the game's own rules (ffta/scene/clan.py), with --data."""
-    from ffta.scene import assetdata, clan   # they import this module
+    from ffta.scene import clan           # it imports this module
     rules = None
     # what the unit is and carries, then what it has learnt, then what it sets
     set_last = lambda spec: pair(spec)[0].partition('.')[2] in \
@@ -582,7 +582,7 @@ def edit_unit(d, args):
             raise SystemExit('%s needs --data: what a unit can carry and learn '
                              'is the game\'s' % spec)
         if rules is None:
-            rules = clan.tables(assetdata.AssetData(args.data))
+            rules = clan.tables(datafiles.of(args.data))
         if not unit[4]:
             raise SystemExit('%s: record %s holds no unit' % (spec, index))
         record = clan.read_record(unit, rules)

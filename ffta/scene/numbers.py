@@ -564,9 +564,9 @@ def load(found):
 
 
 def of(data):
-    """The numbers of a RomData or an AssetData."""
-    return data._once('numbers', lambda: load(data.files)
-                      if hasattr(data, 'files') else from_rom(data.rom))
+    """The numbers of a RomData; a workspace's built data has its own already
+    (ffta.scene.built)."""
+    return data._once('numbers', lambda: from_rom(data.rom))
 
 
 def export(rom, folder):

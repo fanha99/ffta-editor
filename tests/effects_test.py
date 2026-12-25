@@ -7,8 +7,8 @@ import os
 from PySide6.QtGui import QGuiApplication
 
 import testlib as t
-from ffta.core import build, files
-from ffta.scene import assetdata, effectfiles, romdata, stage
+from ffta.core import build
+from ffta.scene import effectfiles, stage
 from ffta.ui import stageview
 
 # one part of each kind over data no other test writes, beside the modules'
@@ -160,12 +160,10 @@ def main():
     base = os.path.dirname(t.work('effects', 'assets', 'x'))
     folder = os.path.join(base, *effectfiles.FOLDER.split('/'))
     effectfiles.export(rom, folder, found)
-    data = assetdata.AssetData.__new__(assetdata.AssetData)
-    data.files, data._cache = files.of(base), {}
-    ours = romdata.of(rom)
     t.check('the files read as the ROM does', all(
-        effectfiles.load(data, n, p) == effectfiles.load(ours, n, p)
-        is not None for n, p in found.items()))
+        effectfiles._parse(part, os.path.join(
+            folder, n, part.name + '.' + part.ext)) == part.read(rom)
+        for n, p in found.items() for part in p))
 
     def built():
         b = build.RomBuilder(rom)
@@ -214,9 +212,6 @@ def main():
     grimoire(rom, base, found)
     app = QGuiApplication.instance() or QGuiApplication([])
     quench(rom)
-    data._cache = {}
-    t.check('an export without a part is not drawn',
-            effectfiles.load(data, 'sample', SAMPLE['sample']) is None)
     t.finish()
 
 

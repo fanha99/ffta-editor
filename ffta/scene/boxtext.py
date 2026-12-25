@@ -1,6 +1,6 @@
 """The text of a Stage's dialogue box: which message it shows, and its pages.
 
-`data` is a romdata.RomData or an assetdata.AssetData.
+`data` is a romdata.RomData.
 """
 
 from ffta.scene import cutscenes as cs

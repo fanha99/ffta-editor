@@ -3,8 +3,9 @@ starts with, or the one of a battery save, and the pick of `select_unit`.
 
     python -m ffta.scene.clan WORKSPACE [--sav SAV [--slot N]]
 
-`data` is an assetdata.AssetData (an exported folder), or a romdata.RomData (a
-ROM, or a workspace's edits built in memory: built.py).
+`data` is a romdata.RomData (a ROM, or a workspace's edits built in memory:
+built.py).  `numbers` and `tables` also take a workspace's Files, or what has
+one (worldview.World).
 
 The starting clan is encounter 28's unit list (units.tsv; the game's New Game,
 0x0800977C).  Facts: docs/formats/save.md, "The clan".
@@ -13,6 +14,7 @@ import copy
 import sys
 
 from ffta import savefile
+from ffta.core import files as datafiles
 
 # The numbers that are the game's to change (New Game's seed, the generator,
 # the generic names, the story units and their flags) are clan/rules.tsv of the
@@ -26,7 +28,6 @@ ON_MAP, SELECTED, JUDGE, GUEST, ENEMY = 0x1, 0x400, 0x1000, 0x2000, 0x8000
 UNFIT = ENEMY | GUEST | JUDGE       # `select_unit` 254, 255 pass these over
 FIRST_FIT, FIRST_FIT_GENERIC = 255, 254
 UNITS = 24                          # records of the clan
-ENGINE_EDITOR = ('engine', 'editor')
 
 
 def name_pool(numbers_, race):
@@ -215,9 +216,8 @@ def _make_numbers(data):
     if hasattr(data, 'rom'):
         from ffta.gamedata import clanrules
         return clanrules.read(data.rom)
-    sheets = getattr(data, 'files', data)       # a source, or its Files
     found = {r['id']: int(r['value'], 0)
-             for r in sheets.rows('clan/rules.tsv')}
+             for r in _sheet(data, 'clan', 'rules.tsv')}
     if not found:
         raise ValueError('no clan/rules.tsv: export the assets again')
     return found
@@ -229,7 +229,7 @@ def numbers(data):
 
 
 def tables(data):
-    """Tables of an AssetData or RomData."""
+    """Tables of a RomData, a Files or what has one (worldview.World)."""
     return _once(data, '_clan_tables', lambda: _make_tables(data))
 
 
@@ -433,28 +433,23 @@ class Clan:
 # ---------------------------------------------------------------- the files
 
 def _sheet(data, *parts, keys=('id',)):
-    """The rows of a spreadsheet of the export, a workspace's edits over
-    them (ffta.core.files)."""
-    return data.files.rows('/'.join(parts), keys)
+    """The rows of a spreadsheet, a workspace's edits over the ROM's
+    (ffta.core.files)."""
+    return datafiles.of(data).rows('/'.join(parts), keys)
 
 
 def _name(data, table, index):
     """Name `index` of names/`table`.tsv."""
-    if hasattr(data, 'rom'):
-        from ffta.gamedata import names
-        found = names.read(data.rom, table)
-        return found[index] if index < len(found) else ''
-    return next((r.get('text') or '' for r in _sheet(
-        data, 'names', table + '.tsv') if int(r['id']) == index), '')
+    from ffta.gamedata import names
+    found = names.read(data.rom, table)
+    return found[index] if index < len(found) else ''
 
 
 def _special_row(data, ident):
     """{column: value} of a special unit's record, or None."""
-    if hasattr(data, 'rom'):
-        from ffta.gamedata import specials
-        return _once(data, '_clan_specials',
-                     lambda: specials.read_specials(data.rom)).get(ident)
-    return data._special(ident)
+    from ffta.gamedata import specials
+    return _once(data, '_clan_specials',
+                 lambda: specials.read_specials(data.rom)).get(ident)
 
 
 def _record(data, ident):
@@ -467,11 +462,8 @@ def _record(data, ident):
 
 def story_job(data, unit):
     """The job story recruit `unit` joins with, or None."""
-    if hasattr(data, 'rom'):
-        from ffta.gamedata import stats
-        rows = stats.code_rows(data.rom, 'story_recruits')
-    else:
-        rows = _sheet(data, 'stats', 'story_recruits.tsv')
+    from ffta.gamedata import stats
+    rows = stats.code_rows(data.rom, 'story_recruits')
     return next((int(r['job']) for r in rows if int(r['unit']) == unit), None)
 
 
@@ -483,13 +475,7 @@ def _second_job(data, ident):
 def player_bank(data, job):
     """The palette bank a job is drawn in on the player's side: the low half
     of job +0x0B (`RomData.job` gives the enemy's, the high half)."""
-    if hasattr(data, 'rom'):
-        return data.job_records()[job]['sprite_palette'] & 15
-    job = getattr(data, '_jobs', {}).get(job, job)      # an added job's copy
-    for row in _sheet(data, *ENGINE_EDITOR, 'job_looks.tsv'):
-        if int(row['id']) == job:
-            return int(row['sprite_palette']) & 15
-    return 0
+    return data.job_records()[job]['sprite_palette'] & 15
 
 
 def sprite(data, member):
@@ -543,19 +529,15 @@ def reward(clan_levels, gains, level_rows):
 
 def _units(data, encounter):
     """[{column: text}] of the units of an encounter, units.tsv's columns."""
-    if hasattr(data, 'rom'):
-        from ffta.battle import unitsheet
-        rom = data.rom                  # as New Game reaches it, built or not
-        first = savefile.get(rom, NEW_GAME_LITERAL - 0x08000000, 4)
-        record = first - 0x08000000 + (encounter - 1) * 0x28
-        count = savefile.get(rom, record, 2)
-        at = savefile.get(rom, record + 4, 4) - 0x08000000
-        return [{k: str(v) for k, v in unitsheet.fields(
-            bytes(rom[at + 0x30 * i:at + 0x30 * (i + 1)])).items()}
-            for i in range(count)]
-    return [r for r in _sheet(data, 'units', 'units.tsv',
-                              keys=('encounter', 'unit'))
-            if int(r['encounter']) == encounter and r['kind'] != '-']
+    from ffta.battle import unitsheet
+    rom = data.rom                  # as New Game reaches it, built or not
+    first = savefile.get(rom, NEW_GAME_LITERAL - 0x08000000, 4)
+    record = first - 0x08000000 + (encounter - 1) * 0x28
+    count = savefile.get(rom, record, 2)
+    at = savefile.get(rom, record + 4, 4) - 0x08000000
+    return [{k: str(v) for k, v in unitsheet.fields(
+        bytes(rom[at + 0x30 * i:at + 0x30 * (i + 1)])).items()}
+        for i in range(count)]
 
 
 def new_record(data, tables_, row, special, job, job2, rand, average=1):
