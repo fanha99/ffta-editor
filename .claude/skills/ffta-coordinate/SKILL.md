@@ -34,8 +34,11 @@ agents, over 80% 1, over 90% none.
 Most of the cost is an agent reading its own context again at every call
 (measured 2026-12-25: 65%, at 175-240k tokens a call). So:
 
-- One small part an agent: one screen, one clip, one spell routine. The next part
-  goes to a new agent, not to the same one.
+- One small part a subagent: one screen, one clip, one spell routine. The next
+  part goes to a new agent, not to the same one.
+- A session of the user's own (`spells`, `world`, in a worktree beside this
+  folder) gets a package: several small items in order, a commit each, one report
+  at the end, then it stops. The user clears it before the next package.
 - Resume an agent only within 5 minutes of its last call or for a small fix: later
   its whole context is written to the cache again. Do not stop one halfway; let
   it finish the item, commit and report.
