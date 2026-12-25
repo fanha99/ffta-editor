@@ -225,6 +225,7 @@ what)`, read by the players, ignored by a build.
 | `skills.py` | 107 Air Blast | `0x080F7F70`, `0x080F7EC0` |
 | `skills.py` | 110 Wild Swing | `0x080F86EC`, `0x080F8608` |
 | `skills.py` | 117 Warcry | `0x080F9168`, `0x080F9094` |
+| `skills.py` | 127 Wyrmkiller, 184 Sidewinder | `0x080FA76C` |
 | `skills.py` | 128 Bangaa Cry | `0x080FADA8`, `0x080FACF8` |
 | `skills.py` | 141 Swallowtail | `0x080FC13C`, `0x080FC058` |
 | `skills.py` | 143 Piercethrough | `0x080FC504`, `0x080FC444` |
@@ -509,7 +510,7 @@ routine are not played.
   is in its hit pose.
 
 Skills of one pose and a child a target (`skills.py`; read in code unless said,
-all 15 equal to mGBA in every frame):
+all 17 equal to mGBA in every frame):
 
 - The routine takes a pose (`0x080DDF68`, table of {u8 type, event, repeat,
   delay}), acts on its event, then starts a task on each target every 30 or 40
@@ -529,12 +530,21 @@ all 15 equal to mGBA in every frame):
   starts the target's part a frame later.
 - The pose task (`0x080DDC18`), with flag 1, plays the swing song at the pose's
   event 0 (`0x080DE02E`), also after a stop; a pose not asked by weapon
-  (`0x8000`) counts as unarmed, song 126. Songs and frames equal mGBA for 105
-  and 131; the player has it for these and 143, not checked for the other
+  (`0x8000`) counts as unarmed, song 126. Songs and frames equal mGBA for 105,
+  127, 131 and 184; the player has it for these and 143, not checked for the other
   routines of `skills.py`.
 - Loader `0x080E03F8`, fourth argument: 0..6 are its cases, 7 is none of them:
   105 and 131 leave the camera where it is (the captured unit at (121, 87),
   not (120, 96); `fire_compare.PLACES`).
+- Wyrmkiller, Sidewinder: no child. A map sprite on BG2 as a rotated
+  background of 128x128 (map of 16x16 bytes, 255 blank): its cells hold runs of
+  bytes (`0x080D66F0`'s form), not of u16. It turns about the point (u8
+  `0x0839CA48`, `0x0839CA4A` by variant) 64 pixels over the target by its y
+  scale alone: 15 s16 at `0x0839C9EC`, then the same backwards, negated. It is
+  8 higher when the attacker has bit 15 of +0x30 (`0x080DD73C`): what that
+  marks is not read, not drawn.
+- Particle objects flagged by `0x080D6180` stay on their last cell until their
+  task is freed, a frame after they are over.
 - A map sprite that is over is cleared from the map only while its background
   stays on (inferred from mGBA, 95 and 106).
 - Far Fist's and Breath of God's child ends with the reaction, not with its
@@ -665,8 +675,8 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
   shakes with the unit. Half of the shake's offset shows, +1 nothing down.
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
-every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 128, 131, 141, 143, 170,
-171, 220, 222, 231, 327, 329. Differ:
+every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
+171, 184, 220, 222, 231, 327, 329. Differ:
 
 | Animation | Frames | Cause |
 |---|---|---|

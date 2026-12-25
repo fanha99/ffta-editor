@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (216 animations), with routines and facts:
+What plays (218 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -21,7 +21,7 @@ What plays (216 animations), with routines and facts:
   target) are not compared with mGBA.
 - 220..222: sounds were not compared.
 - The swing song at the pose's event 0 (`battle-engine.md`, `0x080DDC18`): in
-  `skills.py` only 105, 131 and 143 play it; the others were not checked.
+  `skills.py` only 105, 127, 131, 143 and 184 play it; the others were not checked.
 - One target, first cast. Morphs, breaths and poses are for facing 1.
 - `skills.py` draws 106, 117, 128 and 329 with sprite set 11 (31 has no events
   for their poses).
@@ -46,7 +46,7 @@ What plays (216 animations), with routines and facts:
 
 ## Next
 
-About 138 animations with a named ability do not play. By what they need:
+About 136 animations with a named ability do not play. By what they need:
 
 - Candidates: 300/306 (`0x0810E8FC`).
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine

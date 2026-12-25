@@ -4,8 +4,8 @@ its reaction and a song).
 
 Animation and routine: 85 0x080F41C8, 95 0x080F6060, 99 0x080F6A40,
 100 and 329 0x080F6E74, 105 and 131 0x080F7720, 106 and 327 0x080F7B18,
-107 0x080F7F70, 110 0x080F86EC, 117 0x080F9168, 128 0x080FADA8, 141 0x080FC13C,
-143 0x080FC504.
+107 0x080F7F70, 110 0x080F86EC, 117 0x080F9168, 127 and 184 0x080FA76C,
+128 0x080FADA8, 141 0x080FC13C, 143 0x080FC504.
 
 Each routine here is a generator written as its phases are: what it does
 between two `yield`s it does on one frame.  Drawn for an attacker of facing 1
@@ -13,7 +13,7 @@ and one target, both at the captured unit's place.  The camera is not drawn and
 the target's answer to 0x080DD580 is taken as yes; the units are units.py's.
 """
 from ffta.gfx.spell import (ATTACKER, SWING, UNARMED_SWING, Frame, Spell, _at,
-                            _ramp)
+                            _ramp, bg_affine)
 from ffta.gfx.spells.numbers import Num, Own
 
 SETUP = Own('setup.skills', 1, 'frame the loader of a skill is done')
@@ -21,6 +21,7 @@ CASTER = Own('caster.skills', 11, 'sprite set posing for 106, 117, 128, 329')
 BLANK = [0x3FF] * 1024
 NEVER = 2000
 UNITS = 256 + 16 + 1
+ONCE = 0x100
 
 
 class Task:
@@ -106,6 +107,23 @@ class Map:
             self.end = t
 
 
+class Turned:
+    """A map sprite on a rotated background from the frame after `t`, until
+    `end`; `matrices` {frame: the matrix set on it}."""
+
+    def __init__(self, t, cells):
+        self.start, self.cells, self.matrices = t, cells, {}
+        self.end = None
+
+    def done(self, t):
+        return t >= self.start + len(self.cells)
+
+    def shown(self, t):
+        k = t - self.start - 1
+        entries = self.cells[k] if k < len(self.cells) else [255] * 256
+        return entries, self.matrices[max(m for m in self.matrices if m < t)]
+
+
 class Skill(Spell):
     ANIMATION = 0
     LOADER = 0, 0
@@ -126,16 +144,28 @@ class Skill(Spell):
         base[row * 16 + 1:row * 16 + 1 + len(line)] = line
 
     def particles(self, table, count, lift=0, entries=None):
-        """Particle objects (0x080D6098) `lift` under the unit."""
+        """Particle objects (0x080D6098) `lift` under the unit.  Its `found`
+        are for `freed`."""
         entries = entries or [self.object_entry(table + 24 * i)
                               for i in range(count)]
-        end = self.t
+        end, each = self.t, []
         for i, entry in enumerate(entries):
             found = self.objects([entry], (self.x, self.y + lift),
                                  self.t + 1)
             self.oam.append(((self.t + entry['start'], len(self.oam)), found))
             end = max(end, max(found) + 1)
-        return Task(end)
+            each.append(found)
+        task = Task(end)
+        task.found = each
+        return task
+
+    def freed(self, task):
+        """Particle objects told to stay once over (0x080D6180) go as their
+        task does, on this frame."""
+        for found in task.found:
+            last = max(found)
+            for t in range(last + 1, self.t + 1):
+                found[t] = found[last]
 
     def song(self, table, count=1):
         for i in range(count):
@@ -237,7 +267,7 @@ class Skill(Spell):
     def _run(self):
         self.t, self.oam, self.songs, self.lines = 0, [], [], []
         self.acts, self.hits, self.flashes = {}, {}, {}
-        self.blends, self.maps = [], []
+        self.blends, self.maps, self.turned = [], [], []
         self.sorted = []
         main = Task(NEVER)
         self.tasks = [(self.routine(), main)]
@@ -292,6 +322,9 @@ class Skill(Spell):
                     f.bg_map, f.scroll = one.shown(t)
                     if t > one.start + one.total and t != one.end:
                         f.bg_map = BLANK
+            for one in self.turned:
+                if one.start < t and (one.end is None or t <= one.end):
+                    f.affine = one.shown(t)
             f.objects = objects.get(t, [])
             f.sounds = [s for when, s in self.songs if when == t]
             out.append(f)
@@ -567,6 +600,101 @@ class MogLance(AirRender):
 
     def swing(self):
         return SWING()
+
+
+class Wyrmkiller(AirRender):
+    """A picture over the target turns over about its middle, rises and falls
+    on it: a map sprite on a rotated background."""
+    ANIMATION = 127
+    VARIANT = 0
+    SEQUENCES, COUNTS = 0x0839C964, 0x0839C96C
+    ENTRIES = 0x0839CA34, Num(0x080FA882, what='attacker pose entries')
+    LIFT = Num(0x080FA8D6, 0x080FA95C, 0x080FA9B0, 0x080FAA2A, 0x080FAAA0,
+               0x080FAB44, 0x080FABC2, what='pixels over the unit',
+               taken=True)
+    OPENING = 0x0839C9D0, Num(0x080FA8DC, what='particles count')
+    FLASHES = 0x0839C9D8
+    MODELS, BASES = 0x0839C9E0, 0x0839C9E8
+    ACROSS, DOWN = 0x0839CA48, 0x0839CA4A
+    TURNS = 0x0839C9EC
+    LAST = Num(0x080FAA7C, what='last scale of the turn', most=14)
+    HOLD = Num(0x080FA9EC, what='frames before the turn')
+    WAIT = Num(0x080FAAF8, what='frames after the turn')
+    RISE = Num(0x080FAB1E, 0x080FAB94, what='pixels risen')
+    RISING = Num(0x080FAB24, what='frames rising')
+    FALL = Num(0x080FAB9A, what='pixels fallen')
+    FALLING = Num(0x080FAB9C, what='frames falling')
+    PARTICLES = 0x0839C970, Num(0x080FAC28, what='particles count')
+    REACTIONS = 0x0839CA0C
+    DELAY = Num(0x080FAC5C, what='frames before the reaction', least=0)
+
+    def load(self):
+        v = self.VARIANT
+        self.load_sequence(_at(self.rom, '<I', self.SEQUENCES + 4 * v)[0],
+                           _at(self.rom, '<B', self.COUNTS + v)[0])
+
+    def stand(self):
+        return ATTACKER[1]()
+
+    def swing(self):
+        return SWING()
+
+    def turn(self, picture, scale, down=0):
+        """The picture's height at `scale`, `down` under its place."""
+        point = [_at(self.rom, '<B', table + self.VARIANT)[0]
+                 for table in (self.ACROSS, self.DOWN)]
+        picture.matrices[self.t] = bg_affine(
+            point, (self.x, self.y - self.LIFT + down), (ONCE, scale), 0)
+
+    def routine(self):
+        v = self.VARIANT
+        yield from self.begin()
+        pose = Pose(self, self.t, self.stand(), *self.ENTRIES)
+        self.spawn(self.swung(pose))
+        yield
+        yield from self.ready(pose)
+        yield
+        stood = self.t
+        table, count = self.OPENING
+        opening = self.particles(_at(self.rom, '<I', table + 4 * v)[0], count,
+                                 lift=-self.LIFT)
+        script = self.script(_at(self.rom, '<I', self.FLASHES + 4 * v)[0])
+        self.song(0x0839CA38)
+        yield
+        yield from self.until(opening)
+        self.freed(opening)
+        yield from self.until(script)
+        model = _at(self.rom, '<I', self.MODELS + 4 * v)[0]
+        base = _at(self.rom, '<H', self.BASES + 2 * v)[0]
+        picture = Turned(self.t, [self.affine_cell(model, c, base)
+                                  for c, n in self.model_steps(model)
+                                  for _ in range(n)])
+        self.turned.append(picture)
+        self.turn(picture, ONCE)
+        blend = self.blend(0x0894D9E4)
+        yield
+        yield from self.wait(self.HOLD - 1)
+        scales = _at(self.rom, '<%dh' % (self.LAST + 1), self.TURNS)
+        for scale in scales + tuple(-s for s in reversed(scales)):
+            self.turn(picture, scale)
+            yield
+        yield from self.wait(self.WAIT)
+        for down in (_ramp(0, -self.RISE, self.RISING)
+                     + _ramp(-self.RISE, self.FALL, self.FALLING)):
+            self.turn(picture, -ONCE, down)
+            yield
+        objects = self.particles(*self.PARTICLES)
+        self.reacted(self.t, self.REACTIONS + 20 * v, self.DELAY, stood)
+        self.song(0x0839CA40)
+        yield
+        yield from self.until(pose, blend, picture)
+        picture.end = self.t
+        yield from self.until(objects)
+
+
+class Sidewinder(Wyrmkiller):
+    ANIMATION = 184
+    VARIANT = 1
 
 
 class FarFist(Skill):

@@ -11,6 +11,8 @@ import pkgutil
 _REACHED = {
     ('spell.map_cell', 'H'): ('where a cell of a BG model is, from its head',
                               (0,), ()),
+    ('spell.affine_cell', 'H'): ('where a cell of a BG model is, from its '
+                                 'head', (0,), ()),
     ('spell._burst_steps', 'H'): ('where a model\'s steps are', (0,), ()),
     ('spell.model_steps', 'H'): ('where a model\'s steps are', (0,), ()),
     **{(reader, 'H'): ('where a model\'s steps are', (0,), ())
@@ -66,6 +68,8 @@ _REACHED = {
     ('skills.routine', 'b'): ('how far the arrow flies, by facing', (), ()),
     ('skills.routine', '2h'): ('the picture\'s place off the attacker, by '
                                'facing: x, y', (), ()),
+    ('skills.turn', 'B'): ('the point a picture turns about, by variant: x, '
+                           'or y', (), ()),
     ('skills.box', '4B'): ('a map picture: -, -, anchor x, y', (), ()),
     ('skills.rocks', 'b'): ('sequence or order of a rock, by facing', (), ()),
     ('death.routine', 'H'): ('frames before the reaction of Death: killed, '
@@ -107,6 +111,8 @@ _TABLES = {
     'CASTS': 'particle objects at the cast (pointer)',
     'HITS': 'particle objects at the target (pointer)',
     'HIT': 'where the cells and steps of an object are: two offsets',
+    'OPENING': 'particle objects before the picture (pointer)',
+    'TURNS': 'height of a picture as it turns over: 256 / scale',
     'BASES': 'first tile of each variant',
     'MODELS': 'BG model of each variant (pointer)',
     'WINDOWS': 'particle objects of each variant (pointer)',

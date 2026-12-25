@@ -18,7 +18,7 @@ import pkgutil
 import struct
 
 B = 0x08000000
-MOVS, ADDS, SUBS = 0b00100, 0b00110, 0b00111
+MOVS, CMP, ADDS, SUBS = 0b00100, 0b00101, 0b00110, 0b00111
 COLUMNS = ['address', 'value', 'animations', 'what']
 
 
@@ -40,7 +40,7 @@ class Num:
         if self.code:
             return 1
         h = struct.unpack_from('<H', rom, self.address - B)[0]
-        if h >> 11 not in (MOVS, ADDS, SUBS):
+        if h >> 11 not in (MOVS, CMP, ADDS, SUBS):
             raise ValueError('0x%08X holds no number' % self.address)
         return -1 if h >> 11 == SUBS and not self.taken else 1
 

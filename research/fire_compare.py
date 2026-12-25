@@ -348,7 +348,7 @@ def compare(animation, out, trace):
             at = (control >> 8 & 31) * 0x800
             if cnt & 0x407 != 0x401:
                 out.append('BG2 on')
-            elif list(g['vram'][at:at + 1024]) != [e & 0xFF
+            elif list(g['vram'][at:at + len(f.affine[0])]) != [e & 0xFF
                                                    for e in f.affine[0]]:
                 out.append('BG2 map')
             if struct.unpack_from('<4h2i', g['io'], 0x20) != f.affine[1]:
