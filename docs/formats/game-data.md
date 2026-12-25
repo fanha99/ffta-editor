@@ -50,6 +50,11 @@ function table above. A routine record is `{u32 code, u8 stat (0 none/status, 1 
 s8 sign (+1 harmful, -1 beneficial)}`. Cure is two effects: heal HP for the living, damage HP for
 the undead. Fire is one.
 
+The editor names the indices (`EFFECT_*` in `ffta/gamedata/abilities.py`, `effect_label`); 200 of
+the 209 records are fully named. Shown as numbers: target 1, routines 4 and 54 (empty functions),
+hit 3 (`0812DAB8`), powers 13, 23, 24, 28. Notable values: power 3 and 14 return 999; 4 and 5 are
+half and a quarter of current HP, 20 all of max HP (`08131760`, unit +0x1A), 41 half of max HP.
+
 Damage (`0x0812FE38`): base from attack and defence, times power/100 (or a weapon term), then the
 target's resistance to the element: 0 weak x1.5, 1 normal, 2 immune, 3 absorb, 4 half; then variance.
 

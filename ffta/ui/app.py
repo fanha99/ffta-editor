@@ -23,7 +23,8 @@ from ffta.battle import actors
 from ffta.core.rompath import default_rom
 from ffta.gamedata import items as items_module
 from ffta.gamedata import names
-from ffta.gamedata.jobs import ITEM_TYPES, RACES
+from ffta.gamedata.abilities import effect_label, read_effects
+from ffta.gamedata.jobs import ITEM_TYPES, RACES, race_label
 from ffta.scene import newscene, preview
 from ffta.ui import player
 from ffta.ui import stageplayer
@@ -839,11 +840,7 @@ class Window(QMainWindow):
                             table.place_name(maps[0]) if maps else '')
         if name == 'dialogue':
             return self.dialogue_heading(key)
-        first = self.tables['jobs'].get(
-            next(k for k in self.tables['jobs'].ids()
-                 if self.race_of(k) == key[0]), 'name')
-        return RACES[key[0]].title() if key[0] in RACES \
-            else '%s %d · %s' % (self.tr_('race'), key[0], first)
+        return race_label(key[0], self.tr_)
 
     # ---- the groups of the dialogue list ------------------------------------
     def dialogue_heading(self, key):
@@ -1440,6 +1437,9 @@ class Window(QMainWindow):
         if field.startswith('resist_'):
             return [(0, tr('weak'), None), (1, tr('normal'), None),
                     (2, tr('strong', 2), None), (3, tr('strong', 3), None)]
+        if field in ('effect1', 'effect2', 'effect3'):
+            return [(e['id'], '%d · %s' % (e['id'], effect_label(e, tr)), None)
+                    for e in read_effects(self.ws.rom)]
         if field == 'race':
             jobs = self.tables['jobs']
             first = {}

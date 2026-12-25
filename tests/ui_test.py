@@ -2489,10 +2489,51 @@ def export_files(qt, window, ws, errors):
         workspace.restore(ws, rel)
 
 
+def readable_names(qt, window, ws, errors):
+    """Names where a number stood: monster races, effects, battle groups."""
+    import re
+    from ffta.gamedata.abilities import effect_label, read_effects
+    from ffta.ui.i18n import words
+    window.load(ws.path)
+    window.show_table('abilities', 23)
+    before = window.tr_
+    keys = re.compile(r'(efr|eft|efh|efp|efl|race|group)_[a-z]')
+    for language, race, effect, group in (
+            ('en', 'Dragon', '14 · revive, all max HP · KO\'d, not undead',
+             'story'),
+            ('vi', 'Rồng', '14 · hồi sinh, đầy HP · đã gục, trừ xác sống',
+             'cốt truyện')):
+        window.tr_ = words(language)
+        found = window.heading_text('jobs', (9,))
+        t.check('%s: a monster race has a name' % language, found == race,
+                found)
+        shown = [label for _, label, _ in window.choices('effect1')]
+        t.check('%s: an effect has a label' % language,
+                len(shown) == 209 and shown[14] == effect, shown[14:15])
+        made = [effect_label({'target': n % 29, 'routine': n % 93,
+                              'hit': n % 32, 'power': n % 46}, window.tr_)
+                for n in range(93 * 46)]
+        made += [effect_label(e, window.tr_) for e in read_effects(ws.rom)]
+        made.append(effect_label({'target': 255, 'routine': 255, 'hit': 255,
+                                  'power': 255}, window.tr_))
+        t.check('%s: every record gets a label, added ones too' % language,
+                all(made) and not any(map(keys.search, made)))
+        window.show_table('shipped', 30)
+        page = window.tables['shipped']
+        page.tr_ = window.tr_
+        t.check('%s: a battle says its group' % language,
+                page.label(30).endswith('· ' + group)
+                and not page.label(29).endswith('· ' + group),
+                page.label(30))
+        window.show_table('abilities', 23)
+        page.tr_ = before
+    window.tr_ = before
+
+
 PARTS = {
     'main': (rom_only, export_files, basics, dialogue_groups, new_lines, game_scenes, toolbar),
     'records': (new_units, more_records, people_page, law_page, ai_page, world_page,
-                world_map, learn_page),
+                world_map, learn_page, readable_names),
     'quests': (quests, scene_page, battle_lists, mouse_wheel),
     'maps': (shipped_page, maps_page, tiles_page, media_page, sheet_pictures,
              new_sprites, job_pictures),

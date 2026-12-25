@@ -38,6 +38,16 @@ Unit lists are packed back to back (gap = `count * 0x30`). A unit holds no encou
 Mission names (512) do not map one-to-one to encounters: the link is mission
 record byte +0x45 (see ["Missions"](game-data.md#missions---0x0855ae4c-512-records-of-0x46)).
 
+## Groups
+
+Runs of encounter indices by the missions that lead to them (the list of
+shipped battles names them): 30..58 the story; 235..326 other missions (71..121
+at 235..284, 28..69 at 285..326); 398..420 area help (missions 336..358).
+Open: 421..429 (missions 365..373) and 430..442 are called link and secret by
+outside notes, not confirmed from the mission records; 175..234 have no
+mission (the entry block 225..255 reaches 174..234); 28..29 as a new clan's
+battles.
+
 ## How a battle picks its map
 
 The script opcode handler at `0x08122D20` does:

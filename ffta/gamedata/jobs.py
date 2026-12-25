@@ -36,6 +36,22 @@ ITEM_TYPES = [
     'hair ornament', 'hat', 'armour', 'clothing', 'robe', 'boots', 'gloves',
     'accessory']
 RACES = {1: 'human', 2: 'bangaa', 3: 'nu mou', 4: 'viera', 5: 'moogle'}
+# the other values of a job's race byte, named after the jobs that have it
+# (keys of ffta/ui/i18n.py, race_<name>)
+MONSTER_RACES = {
+    6: 'goblin', 7: 'flan', 8: 'bomb', 9: 'dragon', 10: 'lamia', 11:
+    'antlion', 12: 'biter', 13: 'tonberry', 14: 'panther', 15: 'malboro', 16:
+    'ahriman', 17: 'undead', 18: 'fairy', 19: 'biskmatar', 20: 'special', 21:
+    'totema', 22: 'ligrim', 23: 'judge'}
+
+
+def race_label(race, tr):
+    """The name of a value of the race byte."""
+    if race in RACES:
+        return RACES[race].title()
+    if race in MONSTER_RACES:
+        return tr('race_' + MONSTER_RACES[race])
+    return '%s %d' % (tr('race'), race)
 PLAYABLE = range(2, 44)
 
 
