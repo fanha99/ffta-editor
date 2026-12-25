@@ -53,21 +53,22 @@ disassembly, or gba-recomp's C in `E:\BGA\target\emit\*.c` (search
 
 The player reads through one interface: `ffta/scene/romdata.py`, of the ROM or of
 a workspace built in memory (`built.py`); never from `assets/`. Look for
-the data in `ffta/export_assets.py` and `assetdata.py` before adding any: often
-a column is already exported and written back, and only the reader drops it.
+the data in `RomData` and the module of its topic before adding any: often a
+workspace file already holds the column, and only the reader drops it.
 Never read the ROM from `stage*.py`.
 
 Missing data:
 
 1. A reader in the module of its topic, and a method on `RomData`.
-2. Export it in `export_assets.export` (a step, or `assetdata.export`), in a
-   form a person can edit: TSV, indexed PNG, JSON. A file that no folder in
-   `PLACES` of `ffta/shipped.py` covers needs a row there (`STEPS` for
-   `engine/`): that gives a workspace the ROM's copy.
+2. Its form as a workspace file a person can edit: TSV, indexed PNG, JSON. The
+   ROM's copy is made on demand by `ffta/shipped.py` through the steps of
+   `export_assets.py`; a file that no folder in its `PLACES` covers needs a row
+   there (`STEPS` for `engine/`). A workspace holds only what differs from the
+   ROM; nobody exports a whole one, and no code reads `assets/`.
 3. If a build moves the table, its address goes
    in `RomData.places` and `BuiltData` follows it.
 4. **Build back**: a writer applied from `ffta/campaign.py` `STEPS`, the file
-   in `WHOLE` (or `project`) of `workspace.py`. An unedited export must build
+   in `WHOLE` (or `project`) of `workspace.py`. An unedited file must build
    the unchanged ROM; an edit must change only the bytes it names; refuse what
    cannot be stored. Only data that is truly reference goes to `engine/`,
    which `read_only` covers and no build takes.
@@ -114,7 +115,7 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
   may cover it); poke it into a plain one.
 - A duration that is not read out of the code: fit it over every shipped use
   (`scene_trace.trace` gives the frames, `stage.seen` the instructions), and
-  say in the comment what was measured and how close.
+  say in the topic doc what was measured and how close.
 - The same pictures from ROM, folder and workspace (`tests/stage_test.py`,
   `tests/review_test.py`); add the opcode's case there.
 - A new writer: unedited build byte-identical, one edit changes only its bytes.

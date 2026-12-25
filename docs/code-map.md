@@ -417,6 +417,33 @@ Decoded with `ffta/battle/battles.py`; `research/battles_consumers.py` lists rea
 | `08140310` | the book of the opening | | partly |
 | `0812BD4C` | staff roll pages | `083A832C`, `08A1BEDC` | read |
 
+## Named in our code
+
+The code carries no comments; `git log` of 2026-12-25 has the earlier ones.
+
+| Routine | Does | Name in our code |
+|---|---|---|
+| `0812FEC4` | damage reads what the ability needs in hand (+0x05) | `abilities.WEAPON_USE` |
+| `080C841C` | job keys whose dispatch score takes the `listed_job` weight | `missionflow.LISTED_JOBS` |
+| `080482B2` | the most clan funds, 99999999 | `missionflow.TOP_FUNDS` |
+| `0808A268` | makes a menu window: place, size and title are its arguments | `worldmap.WINDOW_RULES` |
+| `080D2FB8` | mission ids `080D1218` leaves out | `worldmission.DUMMIES` |
+| `0804BDDC` | last step of the fade that brings the world map up; copied for BG only, OBJ stay one step short | `worldview.OBJ_LEVEL` |
+| `080372FC` | the place's icon in the place windows | `worldview` |
+| `080D4444` | palette script: a command between two untimed holds drops the saved colours | `spell.py` |
+| `080DBC88` | breath: sound and side by element, facing 1 or 2 | `breath.SIDE` |
+| `080D620C` | Judge: the sword's burst goes in front of the others | `judge.py` |
+| `08011484`, `080DE10C` | an object plays once and goes; the animation set as the first picture starts | `skills.py` |
+| `08126D34`, `0809836C` | `animate 9` of actors 20..23 is another pose, action 13 | `stage.PROP_ACTORS` |
+| `08124710` | actors and jobs that go through their standing pictures | `stage.LIVELY_ACTORS`, `LIVELY_JOBS` |
+| `080C8240`, `080C8260`, `080C8298` | unit flags of the groups of `units_pose`; group 0 has neither, past 2 is everyone | `stage.SIDES`, `OTHER_SIDE` |
+| `08126BFC` | `set_facing` turns the picture only (unit +0x1F), later turns start from the way before | `stage._op_set_facing` |
+| `080C7A74` | the map's objects are listed in the order they were made | `stage.py` |
+| `080DE278` | the unit stands in animation 1, whose pictures hold no shadow, and that one is copied | `stage.py` |
+| `080132B8` | the portrait's side widens the box: 2 tiles on the right, 6 more with a portrait | `stagebox.py` |
+| `08000468` | where `savehook.s` returns unless L+R+Select is held | `savefile.py` |
+| `03007FF0` | word that holds the address of the sound mixer's state | `music_test.py` |
+
 ## Our scripts
 
 | Script | Works on |

@@ -28,6 +28,8 @@ or closing work; an agent with a brief does not need it).
   saying which piece goes where. No per-frame or per-tile small files, no
   separate assembled copies. Every picture is edited in that form and cut back
   into ROM data by the build.
+- No `#` comments in code (only `#!` lines and `# noqa`). ROM facts and reasons go
+  in the topic docs.
 - `vendor/fftadecomp` has no licence: read it for facts, never copy its code.
 - After changing `ffta/`, `research/` or `tests/`, run only the suites that cover
   the change, once (`ffta-test` skill). An agent given part of a task runs one

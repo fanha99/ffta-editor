@@ -31,11 +31,15 @@ more than anything else.
   `FFTA_MGBA_CORE="E:/FFTA-MOD/thirdparty/mGBA/libretro/mgba_libretro.dll"`,
   `QT_QPA_PLATFORM=offscreen`, `PYTHONUTF8=1`.
 - Files and pictures only through the project's libraries, no reader, parser,
-  decoder or writer of your own: `ffta/core/files.py` (workspace and assets
-  files), `ffta/playdata.py` and the `playfiles.py` of spells and sound,
+  decoder or writer of your own: `ffta/core/files.py` (workspace
+  files over the ROM's), `ffta/playdata.py` and the `playfiles.py` of spells and sound,
   `ffta/scene/effectfiles.py` and `numbers.py` (scene effects), `ffta/pic/`
   (PNG, colours, tiles, pieces, drawing). Add there what a library lacks, small,
   and report it.
+- A workspace holds only what differs from the ROM; no code reads `assets/`.
+- Write no `#` comments in code. A fact the code cannot show (a ROM address, a
+  reason, a measurement) goes in the topic doc. A docstring is not a rule and may
+  be out of date: these rules and the brief win; report one that says otherwise.
 - Follow the game's own code. What cannot be matched is reported, not tuned away.
   Numbers are named as read from the ROM or measured, no bare constants.
 - Exported pictures: one sheet per set plus a JSON/TSV, no per-frame small files.

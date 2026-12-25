@@ -58,9 +58,7 @@ WHOLE = {'stats': 'stats', 'laws': 'laws', 'worldmap': 'world', 'ai': 'ai',
          'dialogue': 'dialogue.txt', 'scripts': 'scripts.txt',
          'names': 'names', 'learn': 'learn.tsv',
          'portraits': 'portraits', 'screens': 'screens', 'audio': 'audio'}
-# raised when the export writes a file otherwise: what .ffta/files.jsonl says of
-# the game's files is then found again
-EXPORT = '33'
+EXPORT = '32'
 # keys of mod.json "campaign", passed to the build as they are
 EXTRA = ('sprites', 'encounter_maps', 'redrawn_screens', 'music_voices')
 
