@@ -11,7 +11,7 @@ from ffta.battle import actors, ai, battles, laws, unitsheet
 from ffta import playdata
 from ffta.core.arcfmt import BASE, A7Archive
 from ffta.field import mapdata, tilesets
-from ffta.gamedata import clanrules, learn, names, stats, worldmap
+from ffta.gamedata import battlenumbers, clanrules, learn, names, stats, worldmap
 from ffta.gfx import bankimport, banks, icons, portraits, screens_export, sheets, sprites
 from ffta.gfx import spritewrite
 from ffta.gfx.screens_gba import write_indexed
@@ -220,8 +220,13 @@ def export(rom, out, failed=None, only=None):
         bankimport.export_coverage(rom, folder('screens'))
         return sum(1 for count in done.values() if count)
 
+    def data_tables():
+        done = stats.dump(rom, folder('stats'))
+        battlenumbers.export(rom, folder('stats'))
+        return done
+
     steps = {
-        'data tables': lambda: stats.dump(rom, folder('stats')),
+        'data tables': data_tables,
         'names': lambda: names.dump(rom, folder('names')),
         'learn lists': lambda: learn.dump(rom, sub('learn.tsv')),
         'laws': lambda: laws.dump(rom, folder('laws')),

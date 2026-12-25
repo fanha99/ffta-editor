@@ -44,16 +44,20 @@ ENTRY_TYPES = {0: 'empty', 1: 'action', 2: 'reaction', 3: 'support',
 # +0x05: what the ability needs in hand (func_08133E18, damage at 0x0812FEC4)
 WEAPON_USE = {0: 'none - uses its own power', 1: 'uses the weapon',
               2: 'item type 0x0F only', 3: 'item type 0x0D or 0x0E only'}
-# bits of the u32 at +0x10.  Only bits whose reader was followed, or whose
-# membership is exactly a known list, are named.  The rest stay numbers.
+# bits of the u32 at +0x10, named by the code that tests them
+# (docs/formats/game-data.md); 1..4 no ability has
 FLAGS = {
-    0: 'can_target_self',       # 0x080A0014 rejects own tile without it
-    7: 'reflectable',           # 0x080C32C0: fails against a Reflect target
-    9: 'usable_when_silenced',  # menus grey it out under Silence without it
+    0: 'can_target_self', 5: 'offensive', 6: 'ignores_reaction',
+    7: 'reflectable', 8: 'usable_with_doublecast', 9: 'usable_when_silenced',
+    10: 'usable_while_controlling',
     11: 'blue_magic',           # exactly the Blue Mage list (checked below)
-    13: 'usable_when_confused',  # 0x08133E18
+    12: 'blocked_by_cover',     # the covering unit takes the hit
+    13: 'usable_when_confused', 14: 'stealable', 15: 'return_magic',
     16: 'thrown_item',          # Throw and Hurl only
+    17: 'absorb_mp',
     18: 'physical',             # selects the weapon attack/defence stats
+    19: 'usable_when_morphed',
+    20: 'usable_in_link_battle',    # story variable 13 is 1: inferred
 }
 
 

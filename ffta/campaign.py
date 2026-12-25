@@ -58,6 +58,7 @@ from ffta.battle import laws
 from ffta.field import mapdata
 from ffta.battle import newbattle
 from ffta.battle import unitsheet
+from ffta.gamedata import battlenumbers
 from ffta.gamedata import clanrules
 from ffta.gamedata import learn
 from ffta.gamedata import names
@@ -207,6 +208,11 @@ def _music(b, table):
                           voices=b.music_voices.get(str(int(slot))))
 
 
+def _stats(b, folder):
+    stats.apply(b, folder)
+    battlenumbers.apply(b, folder)
+
+
 # In build order: edits in place first, then what moves a table, so that a
 # moved table carries the earlier edits with it.  (key, step, kind of value)
 STEPS = (
@@ -217,7 +223,7 @@ STEPS = (
     ('audio', playfiles.apply, 'path'),
     ('music', _music, 'files'),
     ('learn', learn.apply, 'path'),
-    ('stats', stats.apply, 'path'),
+    ('stats', _stats, 'path'),
     ('laws', laws.apply, 'path'),
     ('worldmap', worldmap.apply_tables, 'path'),
     ('ai', ai.apply, 'path'),

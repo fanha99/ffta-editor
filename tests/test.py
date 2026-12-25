@@ -22,6 +22,7 @@ SUITES = {
     'worldmap': ('worldmap_test.py', []),
     'cards': ('cards_test.py', []),
     'missions': ('missions_test.py', []),
+    'battlenumbers': ('battlenumbers_test.py', []),
     'battles': ('battles_test.py', []),
     'flags': ('flags_test.py', []),
     'icons': ('icons_test.py', []),

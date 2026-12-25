@@ -30,6 +30,7 @@ from ffta.ui import player
 from ffta.ui import stageplayer
 from ffta.ui.art import ZOOM, Animations, item_icons, zoomed
 from ffta.ui.aipage import AiPage
+from ffta.ui.battlenumberspage import BattleNumbersPage
 from ffta.ui.data import FILES, GROWS, Table, name_texts, users
 from ffta.ui.i18n import words
 from ffta.ui.jobview import Looks
@@ -60,7 +61,7 @@ MENU = (
     ('gear', ('abilities', 'learn', 'items', 'spells', 'combos',
               'thrown_items')),
     ('world', ('maps', 'tilesets', 'worldmap', 'worldart')),
-    ('rules', tuple(LAWS) + ('ai',)),
+    ('rules', tuple(LAWS) + ('ai', 'battle_numbers')),
     ('media', ('screens', 'songs')),
 )
 # menu entry -> its two tables: the game's records, and the ones added
@@ -105,7 +106,7 @@ TABS = {
 }
 PAGES = tuple(FILES) + ('people', 'dialogue', 'portraits', 'quests',
                         'scenes', 'game_scenes', 'ai', 'worldmap', 'maps', 'tilesets', 'shipped',
-                        'battle_units', 'learn') + tuple(LAWS) + tuple(MEDIA)
+                        'battle_units', 'learn', 'battle_numbers') + tuple(LAWS) + tuple(MEDIA)
 MODIFIED = QColor('#b35c00')
 MATCHES = 400               # dialogue lines a search lists at most
 # a mission's `type` -> the mark it wears in the list
@@ -408,7 +409,8 @@ class Window(QMainWindow):
                           quests=QuestPage(ws),
                           ai=AiPage(ws), worldmap=WorldPage(ws),
                           maps=MapsPage(ws), shipped=ShippedPage(ws),
-                          people=People(ws), learn=LearnPage(ws))
+                          people=People(ws), learn=LearnPage(ws),
+                          battle_numbers=BattleNumbersPage(ws))
             tables['tilesets'] = TilesetsPage(ws, tables['maps'])
             tables['battle_units'] = BattleUnits(tables['shipped'])
             tables.update((s, MediaPage(ws, s)) for s in MEDIA)
@@ -799,6 +801,7 @@ class Window(QMainWindow):
                      'quests': 0, 'scenes': 0, 'people': 0,
                      'worldmap': 0, 'game_scenes': 0, 'learn': '1 1',
                      'thrown_items': 0,
+                     'battle_numbers': '',
                      **dict.fromkeys((*LAWS, *MEDIA), '')}.get(name, 1)
             row = next((i for i in ids if start and i >= start), ids[0])
         self.list.setCurrentRow(self.shown.index(row))

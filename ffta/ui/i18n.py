@@ -872,6 +872,72 @@ WORDS = {
     'accuracy': ('Accuracy (%)', 'Độ chính xác (%)'),
     'thrown_levels': ('Thrower level %d-%d', 'Người ném cấp %d-%d'),
     **{'item%d' % n: ('Item %d' % n, 'Vật phẩm %d' % n) for n in range(1, 21)},
+    # ---- battle numbers ----------------------------------------------------
+    'battle_numbers': ('Battle numbers', 'Con số trong trận'),
+    'bn_value': ('Value', 'Giá trị'),
+    'bn_range': ('Allowed: %d to %d.', 'Cho phép: từ %d đến %d.'),
+    'bn_front': ('Attacked from the front', 'Bị đánh từ phía trước'),
+    'bn_side_a': ('Attacked from one side', 'Bị đánh từ một bên hông'),
+    'bn_side_b': ('Attacked from the other side', 'Bị đánh từ hông bên kia'),
+    'bn_back': ('Attacked from behind', 'Bị đánh từ phía sau'),
+    'bn_accuracy_concentrate': ('Accuracy: Concentrate adds',
+                                'Chính xác: Concentrate cộng'),
+    'bn_accuracy_turbo_mp': ('Accuracy: Turbo MP adds',
+                             'Chính xác: Turbo MP cộng'),
+    'bn_accuracy_target_blind': ('Accuracy: added against a blind target',
+                                 'Chính xác: cộng khi mục tiêu bị mù'),
+    'bn_accuracy_target_confused': (
+        'Accuracy: added against a confused target',
+        'Chính xác: cộng khi mục tiêu bị rối loạn'),
+    'bn_accuracy_attacker_blind': ('Accuracy: a blind attacker loses',
+                                   'Chính xác: người đánh bị mù mất'),
+    'bn_status_concentrate': ('Status chance: Concentrate adds',
+                              'Tỉ lệ trạng thái: Concentrate cộng'),
+    'bn_status_turbo_mp': ('Status chance: Turbo MP adds',
+                           'Tỉ lệ trạng thái: Turbo MP cộng'),
+    'bn_facing_evade_divisor': ('Evasion divisor by facing',
+                                'Số chia né tránh theo hướng'),
+    'bn_facing_evade_divisor_help': (
+        'The evasion of the target is divided by this number: 1 keeps all of '
+        'it, 4 keeps a quarter.',
+        'Né tránh của mục tiêu được chia cho số này: 1 giữ nguyên, 4 còn một '
+        'phần tư.'),
+    'bn_facing_status_resist': ('Status resistance by facing',
+                                'Kháng trạng thái theo hướng'),
+    'bn_facing_status_resist_help': (
+        'Added to the resistance of the target to a status; below zero, the '
+        'status lands more easily.',
+        'Cộng vào sức kháng trạng thái của mục tiêu; số âm thì trạng thái dễ '
+        'trúng hơn.'),
+    'bn_level_cap': ('Highest level', 'Cấp cao nhất'),
+    'bn_level_cap_help': (
+        'The game stops at 50. Screens show two digits, so 99 is the most. '
+        'Levels above 50 have not been tried in play.',
+        'Game dừng ở cấp 50. Màn hình hiện hai chữ số nên tối đa là 99. Cấp '
+        'trên 50 chưa được chơi thử.'),
+    'bn_exp_base': ('EXP: base', 'EXP: mức gốc'),
+    'bn_exp_base_help': (
+        'EXP against a unit of the same level; each level of difference still '
+        'counts 2.',
+        'EXP khi đối thủ cùng cấp; mỗi cấp chênh lệch vẫn tính 2.'),
+    'bn_exp_least': ('EXP: least gained', 'EXP: nhận ít nhất'),
+    'bn_exp_most': ('EXP: most gained', 'EXP: nhận nhiều nhất'),
+    'bn_mission_fee_step': ('Gil of one mission fee step',
+                            'Gil của một bậc phí nhiệm vụ'),
+    'bn_mission_fee_step_help': (
+        'The fee of a mission is its number of steps times this. The Missions '
+        'page still counts steps of 200, and rewards are not changed.',
+        'Phí nhiệm vụ bằng số bậc nhân với số này. Trang Nhiệm vụ vẫn tính '
+        'mỗi bậc là 200, và phần thưởng không đổi.'),
+    'bn_mp_per_turn': ('MP got back each turn', 'MP hồi mỗi lượt'),
+    'bn_half_hp_shift': ('HP after Life or Phoenix Down',
+                         'HP sau khi hồi sinh (Life, Phoenix Down)'),
+    'bn_half_hp_shift_help': (
+        'Max HP is divided by 2 this many times: 1 is half, 2 a quarter. For '
+        'every ability with effect 15: Life, Raise, Revive, Phoenix Down.',
+        'HP tối đa chia đôi bấy nhiêu lần: 1 là một nửa, 2 là một phần tư. '
+        'Áp dụng cho mọi kỹ năng có hiệu ứng 15: Life, Raise, Revive, Phoenix '
+        'Down.'),
 }
 
 # monster races and the parts of an effect record (gamedata/jobs.py,

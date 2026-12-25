@@ -37,6 +37,29 @@ that order; the meaning of +0xE6 is theirs.
 |---|---|---|---|---|---|---|
 | silence | confuse | charm | immobilize | disable | addle | id of the unit covered, or linked |
 
+## Numbers held in instructions
+
+Sheet `stats/battle_numbers.tsv` (`ffta/gamedata/battlenumbers.py`).
+
+| Address | Value | Meaning | Reader |
+|---|---|---|---|
+| 0812C61E, 0812C62C | 50, 15 | accuracy added by Concentrate, Turbo MP | func_0812C610 |
+| 0812C648, C656, C664 | 20, 10, 50 | target blind, target confused, attacker blind | func_0812C634 |
+| 0812D1C6, 0812D1D4 | 20, 10 | status chance: Concentrate, Turbo MP | func_0812D1B8 |
+| 083A8444 (4 x s8) | 1 2 2 4 | evasion divisor: front, side, side, back | func_0812C7F4 (literal 0812C8D8) |
+| 083A8448 (4 x s8) | 0 -10 -10 -20 | added to status resistance, same order | func_0812D1DC (literal 0812D2EC) |
+| 080C9BAA, BAE; 0812E672, 08133120 | 50, 50; 49, 49 | level cap | func_080C9B8C, func_0812E5B4, result apply |
+| 0812E652 + E654 | 10 << 16 | EXP at equal level | func_0812E5B4 |
+| 0812E65E; 0812E664 + E668 | 1; 100 | least and most EXP | func_0812E5B4 |
+| 080CE80C | 200 | gil per step of mission byte +0x3E (fee) | fee getter |
+| 08093096 + 3098 | 5 << 16 | MP back each turn | routine at 0809308E |
+| 08131A6A | lsrs #1 | power function 41 = max HP >> 1 (effect 15) | 08131A60 |
+
+- The facing index is func_0812C700's; the offsets at 083A843C (0, -1, 1, 2)
+  are added to the target's direction.
+- Open: play above level 50 (no level-indexed table found); the combo damage
+  shape at 08130454 (fields unnamed); the reward's 200 is (100 + bonus) * 2.
+
 ## Turn order
 
 `0x0809DF7C` (ours). Per unit: CT u16 +0xD0, speed s16 +0xD2, carry u16 +0xD4.
