@@ -130,6 +130,8 @@ class Spell:
     A routine gives `load()` (graphics into vram and palettes), `frames()`,
     `sounds()`."""
 
+    reaction_effect = None
+
     def __init__(self, rom, x=120, y=96, palette=None):
         for name in dir(type(self)):
             value = getattr(type(self), name)

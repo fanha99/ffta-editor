@@ -15,10 +15,8 @@ What plays (209 animations), with routines and facts:
   for some units a palette script at `0x0894BDF8`.
 - Unexplained: a standing target walks again before the hit (107, 128, 231);
   95's second pose is a frame early.
-- 113..115: `units.add` must take the player's `reaction_effect` in place of
-  the script's effect byte (units differ on frames 32..46 until then). The pose
-  starts a frame after the sprite (`late.swords`), unexplained. Pose 0x54 itself
-  not compared.
+- 113..115: the pose starts a frame after the sprite (`late.swords`),
+  unexplained. Pose 0x54 itself not compared.
 - 220..222: once the attacker's pose has run out the game's unit starts its
   idle animation at a phase of its own; the player holds the last record
   (units differ on frames 284..289, 222 also on 290..299 and 308..321).

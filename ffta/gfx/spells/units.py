@@ -211,6 +211,8 @@ def add(spell, frames, at=None, to=None, attacker=None, weapon=None):
     hits = []
     for child, (script, delay, _) in spell.hits.items():
         flash, effect, _, start, action = _at(spell.rom, SCRIPT, script)
+        if spell.reaction_effect is not None:
+            effect = spell.reaction_effect
         first = child + delay + units.begin
         hits.append((None if flash == -1 else first + flash, effect,
                      None if start == -1 else first + start, action))
