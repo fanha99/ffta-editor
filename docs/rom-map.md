@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,7%**: 10.010.666 byte trong 16.777.216.
+- **Đã biết: 59,7%**: 10.011.046 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
 
@@ -58,7 +58,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 |---|---|---|---|
 | `0x089F830E–0x08A1926C` | 135.006 | 12% | trong kho hội thoại; có thể là tin không nén mà script không đếm (chưa kiểm) |
 | `0x08985078–0x089951A0` | 65.832 | 33% | giữa đồ họa đoạn mở đầu |
-| `0x0841C620–0x08422C04` | 26.084 | 42% | sau ba bộ bảng màu unit; chưa rõ |
+| `0x0841CE48–0x08422764` | 22.812 | 41% | sau ba bộ bảng màu unit; chưa rõ |
 | `0x0899A39C–0x0899F31C` | 20.352 | 80% | phần lớn trống |
 | `0x089F21BA–0x089F5D36` | 15.228 | 17% | trong kho hội thoại |
 | `0x0880441C–0x08807B1C` | 14.080 | 75% | trong vùng tile sprite |
@@ -155,7 +155,8 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | World map | Danh sách mục menu world map | 0 | `0x081499AC` | ? |  | `world/menus.tsv` | game-data.md |
 | World map | Tiêu đề cửa sổ world map (bảng, hình) | 0 | `0x0836D6E4` | ? |  | `world/titles.tsv`, hình ở `0x083D5070` | game-data.md |
 | World map | Chữ của menu thị trấn | 2 (100% là 0x00/0xFF) | `0x085668B0` | `0x08566A00` |  | `world/words.tsv` | game-data.md |
-| World map | Chữ Rate, Rank ở tiệm đổi thẻ | 0 | `0x083937F8` | `0x08393800` | 2 con trỏ, tới chữ ở `0x083917D4` | `world/cardlabels.tsv` | graphics.md |
+| World map | Chữ Rate, Rank, Cards ở tiệm đổi thẻ | 0 | `0x083937F8` | `0x08393808` | 4 con trỏ, tới chữ ở `0x083917D4..0x083917F9` | `world/cardlabels.tsv` | graphics.md |
+| World map | Biển TRADE ở tiệm đổi thẻ: kịch bản, khung hình | 22.812 (41% là 0x00/0xFF) | `0x0841CE18` | `0x08422894` | 9 bước ở đầu, 11 khung ở `0x08422764`; tile LZSS `0x083AF710` | `world/trade_sign.tsv`, `screens/worldmap/trade_sign` | graphics.md |
 | World map | Tilemap cửa sổ Law | 2.048 (24% là 0x00/0xFF) | `0x08955EB8` | ? |  | `world/lawmaps.tsv`, con trỏ `0x08391D44..0x08391DE3` | game-data.md |
 | World map | Trọng số điểm dispatch | 1.316 (13% là 0x00/0xFF) | `0x08527E2A` | `0x08527E3C` |  | `world/dispatch_weights.tsv` | game-data.md |
 | World map | Tỉ lệ thành công theo grade | 0 | `0x08527E4E` | `0x08527E5F` |  | `world/dispatch_grades.tsv` | game-data.md |

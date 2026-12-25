@@ -52,7 +52,7 @@ S('worldmap/menu_arrows', raw(0x083BE6B4, 0x80), 4, 1, (2, 2), WM_OBJ, 1,
 S('worldmap/banner_tiles', T(0x083AD5F8, 'ffta'), 4, 11, (1, 1), WM_BG, 13,
   'BG 0x06008A40')
 S('worldmap/banner_tiles_alt', T(0x083AEEA4, 'ffta'), 4, 10, (1, 1), WM_BG, 13,
-  'func_0803131C, same VRAM; not seen on screen')
+  'func_0803131C, same VRAM: RANK and PAGE')
 S('worldmap/obj_cursor', T(0x083ADB08, 'ffta'), 4, 4, (1, 1), WM_OBJ, 0,
   'OBJ 0x06010100')
 S('worldmap/obj_parts', T(0x083AA184, 'a7'), 4, 15, (1, 2), WM_OBJ, 0,

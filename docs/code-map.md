@@ -292,7 +292,7 @@ Decoded with `ffta/battle/laws.py`.
 | `080BB5C4` | who earns judge points from an action | | partly |
 | `08092784`, `080BAB90`, `080BC7AC`, `0812BA08` | pick the battle's judge from encounter +0x21 | `0854CD54` | read |
 | `08099544` | "is there a judge", asked before every law effect | | read |
-| `08052870` | card keeper trade screen; `080530A0` marks a card, `080531AC` is the price gate | stock `02002E64` | partly |
+| `08052870` | card keeper trade screen (`worldcards.py`); `080530A0` marks a card, `080531AC` is the price gate | stock `02002E64` | partly |
 | `0805CF5C`; `0805D534`, `0805D784`, `0805EAA8`, `0805DAA8` | the pub: its mode; menu, rumour list, missions, page keys | `08393890` | mGBA |
 | `080D1B80` | which rumours a pub tells | `085573F4` | mGBA (the list) |
 | `0805FB9C` | place and size of the pub's list windows | `08393890`, `08393910` | mGBA |

@@ -60,7 +60,7 @@ def recolour(rows):
 rom = t.rom()
 BASE = folder('base')
 code, log = t.tool('ffta.gfx.screens_export', R, BASE)
-t.check('59 pictures and sheets export', code == 0 and '59 PNGs' in log,
+t.check('60 pictures and sheets export', code == 0 and '60 PNGs' in log,
         log[-400:])
 
 null, log = imported(BASE, 'null')

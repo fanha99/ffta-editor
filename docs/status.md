@@ -59,7 +59,7 @@ frames; no campaign-length playthrough.
 | Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
 | Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
 | Spell player | 203 animations and the casting effect; frames equal mGBA's, sound not compared; the units on request (`units.py`): the attacker's pose, the target's reaction for 28 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
-| World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA), its room, menu and stock list (compared with mGBA), the pub (menu, rumours, missions, accepting; compared with mGBA except the member list and refusals); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `worldpub.py`, `worldcards.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
+| World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA), its room, menu, stock list and trade screen (compared with mGBA), the pub (menu, rumours, missions, accepting; compared with mGBA except the member list and refusals); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `worldpub.py`, `worldcards.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
 
 ### The editor and builds
 
@@ -89,7 +89,7 @@ Roughly by how much each blocks a campaign.
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | the mission banner of event 93 stays 191 frames where the game's stays 169 (the taps of A are counted from the scene's start there); numbers measured, not read; the jitter of `shake`; `clip` 10, 11 compared in events 197, 198 only | [design](design/scene-player.md#unknowns) |
 | Spells, the rest | about 137 animations not played; the camera's move to the target; the units: show them in the editor, reactions of the other routines, damage numbers, a walk the target resumes before some hits; no new motion or more tiles | [battle engine](formats/battle-engine.md#spell-animations-ours) |
-| World map, the rest | the pub's member preview, EQUIP window and quitting a mission; the card keeper's trade screen (`08052870`), Gossip and the discard; turf battles (`080D1218`, `080D2FD8`), a marker's end after its battle (`080D0F74`) | [game data](formats/game-data.md#the-screen-at-run-time) |
+| World map, the rest | the pub's member preview, EQUIP window and quitting a mission; the card keeper's Gossip and the discard; the next-page arrow of a keeper's message is a few pixels off; turf battles (`080D1218`, `080D2FD8`), a marker's end after its battle (`080D0F74`) | [game data](formats/game-data.md#the-screen-at-run-time) |
 | Screens and tiles | screens keep their size (VRAM); a sprite over 24 tiles needs code; no tool for interface animations | [graphics](formats/graphics.md) |
 
 ## Suggestions
