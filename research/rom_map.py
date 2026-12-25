@@ -425,6 +425,7 @@ DOCUMENTED = (
     (0x08521214, 1, 0x08521A14 - 0x08521214),       # mission items
     (0x08527244, 74, 4),                            # command sets
     (0x0852736C, 34, 4),                            # combos
+    (0x083A843C, 4, 4),                             # facing: evasion, status
     (0x085295D4, 10, 40),                           # what Throw and Hurl throw
 )
 

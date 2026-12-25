@@ -28,6 +28,8 @@ frames; no campaign-length playthrough.
 | Other endings | survive, defeat one unit, protect (booted) | `endings.py` | [battles](formats/battles.md#other-endings) |
 | Script against encounter | warns of a unit the encounter lacks, one that is invisible, a judge as the only enemy | `actors.py` | [battles](formats/battles.md#boot-tests) |
 | Jobs, abilities, items, missions | written from sheets (job move, item attack and a dispatch's pay booted; abilities not) | `stats.py` | [game data](formats/game-data.md) |
+| Combos, thrown items | power, range, accuracy of the 33 combos; what Throw and Hurl throw by level (sheets and editor pages, edits not booted) | `stats.py` | [game data](formats/game-data.md#combos) |
+| Battle numbers | accuracy, facing, level cap, EXP, MP a turn, mission fee, HP after Life: 16 numbers of the code (sheet and editor page; one read back from the game's routine, the rest not booted) | `battlenumbers.py` | [battle engine](formats/battle-engine.md#numbers-held-in-instructions) |
 | New jobs, items, abilities | jobs 116.. (enemies, special units), abilities 347.., 12 items (booted) | `stats.py`, `newitems.py` | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Special units | written, ids 95..127 added (booted) | `stats.py` | [game data](formats/game-data.md#special-units-named-characters) |
 | Recruits, clan levels, gifts | written (shop discount and a story recruit booted) | `stats.py` | [game data](formats/game-data.md#recruitment) |
@@ -79,7 +81,7 @@ Roughly by how much each blocks a campaign.
 
 | What | Note | Details |
 |---|---|---|
-| Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
+| Editor | ability flags and item properties by name (now one number each); fees shown at 200 a step whatever the battle number says; drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); scenes with commands outside the usual steps, branches of several commands | |
 | Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |
@@ -102,7 +104,7 @@ code exactly; these wait until the user picks one.
 | More new records | jobs for the player's clan, longer learn lists, more than 12 items | [game data](formats/game-data.md#new-jobs-items-and-abilities) |
 | Unit picker | mark ids drawn from the front only and the judges 20..23; warn of "destroy all targets" without a target id | [battles](formats/battles.md#unit-ids) |
 | Win by reaching a tile | needs new code | [battles](formats/battles.md#other-endings) |
-| Numbers held in code | level cap; EXP (`0x0812E658`); MP back each turn (`0x08093096`) and on entering a battle (`0x080C98F2`); HP after a revival (`0x08131A6A`); combo damage (`0x0813049A`); accuracy (`0x0812C61E`..`C664`, `0x0812D1C6`, `0x0812D1D4`); gil (`0x080CE80C`). Sites from the BCROBERT notes, bytes checked, none booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
+| Battle hacks, the rest | twice the EXP a level counts (a shift, `0x0812E658`); MP on entering a battle (`0x080C98F2`); combo damage limit (`0x0813049A`); Damage>MP passing its rest to HP; stealable shoes. Sites from the BCROBERT notes, none booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
 | Spear or bow for any ability | the check at `0x08026EC6` knows two abilities only (`0xDE`, `0x7C`); not booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
 | Parley, Oust without the KO penalty | a unit test at `0x0812D3D4`; not booted | [references](related-work/references.md#ffta-notes-v122-bcrobert) |
 | New AI conditions | a rule's shape is code; HP, MP and CT thresholds are not written | [battle engine](formats/battle-engine.md#effect-rules-ours) |

@@ -50,7 +50,7 @@ Bốn sơ đồ trên vẽ bằng `python research/rom_map_svg.py`: thêm bảng
 
 Đo ngày 25/12 bằng `research/rom_map.py`: vùng nào công cụ giải nén hoặc đọc được, hoặc đã ghi độ dài trong tài liệu, thì tính là đã biết. Vùng code chạy từ RAM, các gói nén chỉ tìm được qua con trỏ, và đúng những byte mà trình phát spell, hiệu ứng cảnh và phần xuất ảnh world map đọc cũng được tính (ghi lại khi chạy, nên dữ liệu mới của các phần này tự vào).
 
-- **Đã biết: 59,7%**: 10.010.650 byte trong 16.777.216.
+- **Đã biết: 59,7%**: 10.010.666 byte trong 16.777.216.
 - **Trống: 36,1%**: 6.049.993 byte chỉ toàn 0x00/0xFF, gần như hết là phần cuối ROM.
 - **Chưa biết: 4,3%**: khoảng 0,72 MB, rải thành nhiều đoạn.
 
@@ -188,6 +188,7 @@ Hàm `0x080014C8` dựng OAM từ bảng mảnh: cộng toạ độ, số tile g
 | Cốt truyện | Lệnh của script cảnh (độ dài, hàm) | 1.200 (87% là 0x00/0xFF) | `0x083A7EE4` | `0x083A8190` | 114 × 6 | mã lệnh | scripts.md |
 | Quy tắc | Án phạt thẻ vàng: ước số, số thẻ, vật phẩm bị lấy | 18 (83% là 0x00/0xFF) | `0x083A8260` | `0x083A8284` | 4 mức | `laws/law_fines.tsv` | game-data.md |
 | Cảnh | Trang danh sách người làm game | 168 (29% là 0x00/0xFF) | `0x083A832C` | ? |  | `{offset, size, tilemap}`; hình ở `0x08A1BEDC` | graphics.md |
+| Quy tắc | Hướng đứng: độ lệch hướng, hệ số vị trí (toàn 0), số chia né tránh, cộng vào kháng trạng thái | 0 | `0x083A843C` | `0x083A844C` | 4 × 4 | `func_0812C700`, `func_0812C7F4`, `func_0812D1DC`; `stats/battle_numbers.tsv` | battle-engine.md |
 | Kỹ năng | Hàm chọn đích, tỉ lệ trúng, sức mạnh | 896 (47% là 0x00/0xFF) | `0x083A8604` | `0x083A87B0` | 29 + 32 + 46 con trỏ | kỹ năng | game-data.md |
 | Kỹ năng | Routine của hiệu ứng | 0 | `0x083A87B0` | `0x083A8C0C` | 93 × 12 | hiệu ứng kỹ năng | game-data.md |
 | Quy tắc | Trạng thái mà luật xét | 48 (50% là 0x00/0xFF) | `0x083A8C3C` | `0x083A8C51` | 21 × 1 | `laws/law_status.tsv` | game-data.md |
