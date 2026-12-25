@@ -42,12 +42,13 @@ more than anything else.
   be out of date: these rules and the brief win; report one that says otherwise.
 - Follow the game's own code. What cannot be matched is reported, not tuned away.
   Numbers are named as read from the ROM or measured, no bare constants.
-- Exported pictures: one sheet per set plus a JSON/TSV, no per-frame small files.
+- Pictures of a workspace: one sheet per set plus a JSON/TSV, no per-frame small
+  files.
 - Editor strings in English and Vietnamese; inputs from `ffta/ui/inputs.py`;
   reuse existing forms.
 - Never write to the ROM, commit nothing taken from it. `vendor/fftadecomp` has
   no licence: facts only, never copy its code.
-- One quick check of your own part, not the suites. A new check must be able to
+- One quick check of your own part, not the suites, also where a skill lists more. A new check must be able to
   fail.
 - Temporary files under the worktree's `build/`, removed at the end. Keep each
   file's line endings.

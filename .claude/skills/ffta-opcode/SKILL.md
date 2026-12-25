@@ -1,6 +1,6 @@
 ---
 name: ffta-opcode
-description: Port cutscene script opcodes into the scene player (reviewer) from the game's own code - find the data a handler reads, export it to assets and workspaces, build it back into the ROM, then draw from the ROM or a workspace. Use when asked to add, fix or finish an opcode of the scene player or quick view, or to replace one of its measured or guessed numbers.
+description: Port cutscene script opcodes into the scene player (reviewer) from the game's own code - find the data a handler reads, make it a workspace file a person can edit, build it back into the ROM, then draw from the ROM or a workspace. Use when asked to add, fix or finish an opcode of the scene player or quick view, or to replace one of its measured or guessed numbers.
 ---
 
 # Porting a script opcode to the scene player
@@ -8,8 +8,10 @@ description: Port cutscene script opcodes into the scene player (reviewer) from 
 The reviewer is `ffta/scene/stage.py` (runs a script frame by frame) and
 `ffta/ui/stage*.py` (draws it). An opcode is done when its behaviour comes from
 reading the game's code, its data is read through `romdata.py` and can be edited in a workspace, and both are
-checked against the game on mGBA. Give this whole file to a subagent that does
-the work; one subagent at a time, it shares `stage.py`.
+checked against the game on mGBA. An agent with a brief does only the part it names; its own rules
+(`.claude/agents/ffta-coder.md`) win over this file on what to test and which
+shared docs to write: those are the coordinator's.
+Two agents never edit `stage.py` at once.
 
 ## What is left
 
@@ -24,7 +26,7 @@ reads from `stage.seen` still needs an `_op_` in `stage.py`, or it counts as
 skipped. One that changes nothing on screen gets a no-op there, after reading
 its handler. Also replace numbers that were measured or guessed: the `player`
 rows of `ffta/scene/numbers.py`. A new number goes there, not in a module
-constant: `ROM` (instruction immediate, exported and built) or `PLAYER`.
+constant: `ROM` (instruction immediate, editable and built) or `PLAYER`.
 `PROGRESS.md` beside this file and `docs/design/scene-player.md` list the gaps.
 
 ## 1. Read the handler
@@ -116,13 +118,15 @@ python tests/stage_test.py --boot                     # STILLS against mGBA
 - A duration that is not read out of the code: fit it over every shipped use
   (`scene_trace.trace` gives the frames, `stage.seen` the instructions), and
   say in the topic doc what was measured and how close.
-- The same pictures from ROM, folder and workspace (`tests/stage_test.py`,
+- The same pictures from the ROM and from a workspace (`tests/stage_test.py`,
   `tests/review_test.py`); add the opcode's case there.
+- The suites, `review` and `--boot` are the coordinator's; an agent runs one
+  `scene_shot` or `scene_trace` of its opcode and `effects`.
 - A new writer: unedited build byte-identical, one edit changes only its bytes.
 
 ## 5. Record
 
 Reference facts and addresses in `docs/formats/scripts.md` (or the topic file),
-a line in `docs/code-map.md` for each routine read, gaps in
-`docs/design/scene-player.md`, every routine without decomp C, or with C that
-disagrees with the game, in `docs/decomp-gaps.md`. Report: opcodes done, what was verified and how, what is left.
+gaps in `docs/design/scene-player.md`. By the coordinator, from the report: a
+line in `docs/code-map.md` for each routine read, every routine without decomp C,
+or with C that disagrees with the game, in `docs/decomp-gaps.md`. Report: opcodes done, what was verified and how, what is left.

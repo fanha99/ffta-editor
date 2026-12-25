@@ -24,7 +24,9 @@ or closing work; an agent with a brief does not need it).
   `rom/Final Fantasy Tactics Advance (USA).gba` (never committed). Build tools
   and tests read it there unless `FFTA_ROM` or `--rom` says otherwise
   (`ffta/core/rompath.py`). Tools never write to it.
-- Exported pictures (assets and workspace): one sheet per set plus a JSON/TSV
+- A workspace holds only what differs from the ROM. Code reads the ROM or a
+  workspace, never `assets/`: that is a dump to look at.
+- Pictures (workspace and dump): one sheet per set plus a JSON/TSV
   saying which piece goes where. No per-frame or per-tile small files, no
   separate assembled copies. Every picture is edited in that form and cut back
   into ROM data by the build.
@@ -37,4 +39,5 @@ or closing work; an agent with a brief does not need it).
 - Keep docs short: reference facts and open unknowns. No account of failed
   attempts for things that are solved.
 - When a task is finished or a new gap is found, update `docs/status.md`: one
-  line per item, details go in the topic file.
+  line per item, details go in the topic file. An agent with a brief reports it
+  instead.

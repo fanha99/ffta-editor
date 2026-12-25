@@ -448,7 +448,7 @@ The code carries no comments; `git log` of 2026-12-25 has the earlier ones.
 
 | Script | Works on |
 |---|---|
-| `ffta/battle/battles.py`, `research/battles_consumers.py`, `research/disasm_range.py` | battle records; `assets/battles/` |
+| `ffta/battle/battles.py`, `research/battles_consumers.py`, `research/disasm_range.py` | battle records |
 | `ffta/battle/laws.py` | laws, calendar, cards, fines, judges |
 | `ffta/gamedata/worldmap.py` | slots, paths, locations, towns, clans, treasure |
 | `ffta/scene/flags.py`, `flags_thumb.py`, `flags_rules.py` | story flag and variable cross-reference |

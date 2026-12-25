@@ -54,6 +54,8 @@ not in a worktree; the brief gives their paths.
 
 ## 4. The brief
 
+The user may ask for more agents than section 2 gives: their word wins that time.
+
 Agent type `ffta-coder` (`.claude/agents/ffta-coder.md`): Sonnet, few tools, and
 the standing rules, environment, libraries and report format already in it. Do not
 repeat those. A stronger model only for a part where Sonnet has already failed,
@@ -78,7 +80,7 @@ context.
 1. `git diff master...wt-NAME`: read all of it. Look for files read or written
    outside those libraries (search the diff for `open(`, `csv`, `json`,
    `Image.open`, `struct.unpack`, `os.path.join`), a second copy of something
-   that exists, checks that cannot fail, untranslated strings, plain Qt
+   that exists, `#` comments, checks that cannot fail, untranslated strings, plain Qt
    inputs, claims in the docs that the report does not support.
 2. Look yourself at the frames behind a claim that something shows in the game.
 3. Send faults back to the same agent; fix only trifles yourself.
@@ -96,7 +98,8 @@ with `--boot` only where the write path or offsets changed.
   `docs/formats.md`.
 - Diagrams: boxes and arrows in `research/rom_map_svg.py`, then run it and look
   at the pictures.
-- Routines the decomp has wrong or no C for: `docs/decomp-gaps.md`.
+- Routines read: `docs/code-map.md`; those the decomp has wrong or no C for:
+  `docs/decomp-gaps.md`.
 
 Commit to local `master`; push only when the user asks.
 

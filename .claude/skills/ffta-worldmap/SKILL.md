@@ -1,6 +1,6 @@
 ---
 name: ffta-worldmap
-description: Work on the world map of FFTA from the game's own code - find the data a routine reads, export it to assets and workspaces, build it back into the ROM, and draw the screen from a workspace's files, else the ROM's. Use when asked to study, export, edit or play the world map (places, paths, clans, days, the screen's pictures).
+description: Work on the world map of FFTA from the game's own code - find the data a routine reads, make it a workspace file a person can edit, build it back into the ROM, and draw the screen from a workspace's files, else the ROM's. Use when asked to study, edit or play the world map (places, paths, clans, days, the screen's pictures).
 ---
 
 # The world map
@@ -9,6 +9,9 @@ Read `PROGRESS.md` beside this file, then
 `docs/formats/game-data.md` ("World map"), `docs/formats/graphics.md`
 ("World map words") and the world map tables of `docs/code-map.md`.
 `vendor/fftadecomp` has no licence: read it for facts, never copy code.
+An agent with a brief does only the part it names; its own rules
+(`.claude/agents/ffta-coder.md`) win over this file on what to test and which
+shared docs to write: those are the coordinator's.
 
 ## 1. Read the code
 
@@ -24,14 +27,14 @@ the assembly or gba-recomp's C in `E:\BGA\target\emit\*.c` (read only).
 
 ## 2. Find the data
 
-Look in what is exported first: `ffta/gamedata/worldmap.py` (tables, sprite
+Look in what a workspace has first: `ffta/gamedata/worldmap.py` (tables, sprite
 animations), `worldpics.py` (names as pictures), `ffta/gfx/screens_assets.py`
 (tiles, tilemaps), `ffta/gfx/banks_low.json` (piece banks).
 
-What is missing gets an export and a write back: a table goes in
+What is missing gets a workspace file and a write back: a table goes in
 `worldmap.tables` (TSV column), tiles in `screens_assets.py`, pictures put
 together by piece lists in `worldpics.py`. Write through `RomBuilder`; an
-unchanged export must build the ROM unchanged. A new exported file that no
+unedited file must build the ROM unchanged. A new file that no
 folder in `PLACES` of `ffta/shipped.py` covers needs a row there: that gives a
 workspace the ROM's copy.
 
@@ -47,13 +50,13 @@ step 1, naming the routine.
 ```sh
 python research/worldmap_probe.py <rom> <newgame.sav> <outdir>   # mGBA: walks, days, clans
 python research/worldmap_compare.py <rom> <newgame.sav> <workspace> <outdir>   # drawer vs mGBA
-python tests/test.py worldmap screens shipped ui-records
+python tests/test.py worldmap screens shipped ui-records         # coordinator
 ```
 
 `newgame.sav` is made by the boot tests (`build/test/`).
 
 ## 5. Record
 
-Facts in `docs/formats/`, routines in `docs/code-map.md`, one line in
-`docs/status.md`, in `PROGRESS.md` what is still unknown, and every routine
-read without decomp C in `docs/decomp-gaps.md`.
+Facts in `docs/formats/`, in `PROGRESS.md` what is still unknown. By the
+coordinator: routines in `docs/code-map.md`, one line in `docs/status.md`, every
+routine read without decomp C in `docs/decomp-gaps.md`.

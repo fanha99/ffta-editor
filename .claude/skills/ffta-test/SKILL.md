@@ -32,7 +32,7 @@ to 6 minutes: run it when the write path or the offsets changed.
 | spells | `spells` (265, b), `playdata` (150: their files) |
 | scenes | `stage` (200-300, b), `effects`, `preview` (b), `review` (30-40: played from an image built in memory) |
 | sound | `sound` (100), `tracks`, `music` (b) |
-| workspace | `files`, `shipped` (90: every export file from the ROM), `workspace` (100, b), `fftamod` (100, b), `modbase` (65), `modreport` (85) |
+| workspace | `files`, `shipped` (90: every file a workspace can hold, made from the ROM), `workspace` (100, b), `fftamod` (100, b), `modbase` (65), `modreport` (85) |
 | the editor | `ui-main` (110-220), `ui-records` (60), `ui-quests` (30), `ui-maps` (60): name the one for the page edited; `ui` runs all four |
 
 - `review` checks that a scene opens in under 3 s: run it alone.
