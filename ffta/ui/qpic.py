@@ -14,6 +14,14 @@ def image(numbers, colours):
     return out
 
 
+def opaque(colours):
+    """The 256 ARGB values of (r, g, b) `colours`: number 0 and those past
+    them clear, the others opaque."""
+    table = [0] + [0xFF000000 | c[0] << 16 | c[1] << 8 | c[2]
+                   for c in colours[1:256]]
+    return table + [0] * (256 - len(table))
+
+
 def repainted(picture, colours):
     """A copy of an Indexed8 `picture` with other ARGB `colours`."""
     out = picture.copy()

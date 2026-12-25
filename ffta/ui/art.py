@@ -3,12 +3,12 @@ and a spell animation being played.  Display only."""
 import functools
 import struct
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QImage, QPixmap
+from PySide6.QtGui import QIcon, QImage, QPixmap
 
 from ffta.gfx import icons
 from ffta.gfx.spells import PLAYABLE
 from ffta.gfx.spells import assets as spells
+from ffta.ui import qpic
 from ffta.ui.spellview import SpellView
 
 ZOOM = 2        # every picture is shown at this multiple of its own size
@@ -27,15 +27,10 @@ def item_icons(workspace):
         found = icons.load(workspace.rom, icons.ICONS, icons.NIBBLES)
     except (ValueError, IndexError, struct.error, SystemExit):
         return out
+    table = qpic.opaque(colours)
     for _, rows in found:
-        image = QImage(16, 16, QImage.Format_ARGB32)
-        image.fill(Qt.transparent)
-        for y, row in enumerate(rows):
-            for x, p in enumerate(row):
-                if p:
-                    image.setPixelColor(x, y, QColor(*colours[p][:3]))
+        image = qpic.image(rows, table).convertToFormat(QImage.Format_ARGB32)
         out.append(QIcon(QPixmap.fromImage(zoomed(image))))
-    return out
     return out
 
 
