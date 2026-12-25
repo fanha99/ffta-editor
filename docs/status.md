@@ -58,7 +58,7 @@ frames; no campaign-length playthrough.
 |---|---|---|---|
 | Scene player | every shipped scene, step by step, with sound; frames compared with mGBA, sound not | `stage.py`, `ffta/ui/stage*.py` | [design](design/scene-player.md) |
 | Scene preview | the same scene on the mGBA core, without sound | `preview.py` | [scripts](formats/scripts.md#playing-one-scene) |
-| Spell player | 216 animations and the casting effect; frames equal mGBA's, sound not compared; the units (`units.py`), shown in the editor too with a job that can use the ability: the attacker's pose, the target's reaction for 36 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
+| Spell player | 216 animations and the casting effect; frames equal mGBA's, sound not compared; the units (`units.py`), shown in the editor too with a job that can use the ability: the attacker's pose, the target's reaction for 43 of them | `spell.py`, `spells/` | [battle engine](formats/battle-engine.md#playing-spells-ours) |
 | World map | screen, walk, windows, missions on offer (64 at most), dispatches, rewards, freed areas, markers, card keeper's stock and trade (rules on mGBA), its room, menu, stock list and trade screen (compared with mGBA), the pub (menu, rumours, missions, accepting; compared with mGBA except the member list and refusals); clan spawning and turf from the code only | `worldview.py`, `worldwalk.py`, `worldpub.py`, `worldcards.py`, `missionflow.py`, `cards.py` | [game data](formats/game-data.md#the-screen-at-run-time) |
 
 ### The editor and builds
