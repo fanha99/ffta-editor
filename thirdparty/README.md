@@ -10,7 +10,8 @@ yourself.
 | `thirdparty/gba-recomp/` | [gba-recomp](https://github.com/JRickey/gba-recomp/releases) (MIT or Apache-2.0): put `recomp.exe` and `gamedb.sqlite` here | `python -m ffta.workspace play DIR`, the boot tests without mGBA |
 
 `play` uses `$RECOMP` if set, else mGBA, else gba-recomp, each from
-`thirdparty/` or `PATH`.
+`thirdparty/` or `PATH`. On Linux an installed mGBA also counts (`mgba-qt` or
+`mgba`), and the libretro core is `mgba_libretro.so`.
 
 [FFTARecomp](https://github.com/Jorge262007/FFTARecomp) is not used by these
 tools. It and gba-recomp both run the USA ROM (tested by hand, 2026-12-23),

@@ -278,7 +278,8 @@ what)`, read by the players, ignored by a build.
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
 in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
-<outdir> [--animation N] [--background shot.png] [--at x,y] [--play]`, or from
+<outdir> [--animation N] [--background shot.png] [--at x,y] [--play]` (on Linux
+the sound needs `pw-play`, `paplay` or `aplay`), or from
 the editor's ability page, which shows the workspace's colour and tile edits and
 each cell at its real size. The page draws each frame as it shows it
 (`ffta/gfx/spellfast.py`, numpy: the pixels of `compose`, a few ms a frame) and

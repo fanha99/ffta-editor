@@ -690,11 +690,13 @@ def open_mod(mod_path, out, rom_path):
 
 def emulator(rom):
     """The command that plays `rom` in a window: $RECOMP, else mGBA from
-    thirdparty/ or PATH, else gba-recomp."""
+    thirdparty/ or PATH (on Linux also named mgba-qt or mgba), else
+    gba-recomp."""
     recomp = os.environ.get('RECOMP')
     if recomp:
         return [recomp, 'play', rom]
-    for name, verb in (('mGBA', []), ('recomp', ['play'])):
+    linux = () if os.name == 'nt' else (('mgba-qt', []), ('mgba', []))
+    for name, verb in (('mGBA', []), *linux, ('recomp', ['play'])):
         found = glob.glob(os.path.join(ROOT, 'thirdparty', '**', name + (
             '.exe' if os.name == 'nt' else '')), recursive=True)
         exe = next((p for p in found if os.path.isfile(p)), None) \
