@@ -1,6 +1,6 @@
 """Pictures with colours of their own: give them a new palette.
 
-A unit sprite or portrait PNG that keeps the exported palette is written by
+A unit sprite or portrait PNG that keeps the game's palette is written by
 its colour numbers, as before.  Any other PNG (RGB, RGBA or another palette)
 is reduced to 15 colours (a sprite set, all its pictures together) or 47 (a
 portrait), and the palette goes into the game:
@@ -128,7 +128,7 @@ def shared_palette(rom):
 
 def prepare(builder, number, folder, names, temp, source=None):
     """The folder to write set `number` from.  `folder` itself when its PNGs
-    keep the exported palette; else `temp`, holding every picture renumbered
+    keep the game's palette; else `temp`, holding every picture renumbered
     into a palette of the set's own.  `source` is the set whose shipped
     pictures stand in for the ones `folder` does not have."""
     pal = shared_palette(builder.src)

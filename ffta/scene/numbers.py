@@ -1,9 +1,9 @@
-"""The scene player's numbers, in the export's scene/numbers.tsv.
+"""The scene player's numbers, in a workspace's scene/numbers.tsv.
 
     name    value    where    what
 
 `where` is `rom` for a number the game holds (an instruction's immediate):
-read at export and written back by the build, only over the
+read from the ROM and written back by the build, only over the
 expected instruction, nothing when unchanged.  `player` is a number measured on
 mGBA, or one of our player's own: a build ignores it.  A value is a number or
 several split by spaces.
@@ -451,7 +451,7 @@ def _read(rom, name):
 
 
 def _shipped():
-    """Values for what a ROM or an older export does not say."""
+    """Values for what a ROM or an older file does not say."""
     out = {name: value for name, (value, _) in PLAYER.items()}
     out.update({
         'rain.every': 3,

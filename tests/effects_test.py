@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""A scene effect's files (ffta/scene/effectfiles.py): what an export holds
-reads as the ROM does, an unedited export builds the ROM's bytes, an edit is
+"""A scene effect's files (ffta/scene/effectfiles.py): what the files hold
+reads as the ROM does, unedited files build the ROM's bytes, an edit is
 written and read back, what does not fit is refused."""
 import os
 

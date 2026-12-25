@@ -1,4 +1,4 @@
-"""Tile sheets: one block laid out as the export lays it out."""
+"""Tile sheets: one block laid out as in a workspace's sheet."""
 from ffta.gfx import screens_assets as A
 from ffta.gfx import screens_export as X
 from ffta.pic import gba

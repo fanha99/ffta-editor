@@ -15,6 +15,6 @@ def word(colour):
 
 
 def same(a, b):
-    """Whether two (r, g, b) are one colour of the GBA.  PNGs exported before
+    """Whether two (r, g, b) are one colour of the GBA.  Older PNGs
     have other low bits."""
     return word(a) == word(b)

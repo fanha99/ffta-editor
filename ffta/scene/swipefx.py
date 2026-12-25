@@ -77,8 +77,7 @@ class Swipe(Spell):
 
 
 def of(data):
-    """The Swipe of a scene's data, None when its play image lacks it (an
-    export made before it)."""
+    """The Swipe of a scene's data, None when it is not in its image."""
     def make():
         rom = data.effect_image()
         if rom is None or rom[STEPS - 0x08000000:STEPS - 0x08000000 + 8] == b'\xff' * 8:

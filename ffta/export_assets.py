@@ -1,6 +1,7 @@
-"""Everything that is exported from a ROM, one function for all who want it:
-`export` writes a workspace (ffta/workspace.py) and the assets/ folder of
-extract_all alike.  Every PNG is indexed, with its clear colour marked.
+"""The game's files as a person edits them, made from a ROM.  The steps give
+ffta/shipped.py the ROM's copy of a file a workspace does not hold; `export` runs
+them all, for the assets/ dump of extract_all, which no code reads.
+Every PNG is indexed, with its clear colour marked.
 """
 import contextlib
 import io
@@ -41,7 +42,7 @@ _READ_ONLY = ('spells/animations.tsv', 'screens/index.json',
 
 
 def read_only(rel):
-    """Whether the '/'-separated file of an export is for reference only."""
+    """Whether the '/'-separated file is for reference only, not built."""
     parts = rel.split('/')
     return (rel.startswith(_READ_ONLY)
             or parts[0] == 'screens' and rel.endswith('.json')
@@ -104,7 +105,7 @@ def menu_pictures(rom, outdir):
 
 def editor_data(rom, outdir):
     """Write outdir/engine/editor/: what the editor's window shows that no
-    other file of an export says (ffta/ui/)."""
+    other file says (ffta/ui/)."""
     out = os.path.join(outdir, assetdata.ENGINE, 'editor')
     os.makedirs(os.path.join(out, 'menu'), exist_ok=True)
 

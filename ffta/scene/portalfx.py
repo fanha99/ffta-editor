@@ -100,8 +100,7 @@ def circle(x, y, radius):
 
 
 def of(data):
-    """The Portal of a scene's data, None when its play image lacks it (an
-    export made before it)."""
+    """The Portal of a scene's data, None when it is not in its image."""
     def make():
         rom = data.effect_image()
         if rom is None or rom[FADE - 0x08000000:FADE - 0x08000000 + 8] == b'\xff' * 8:

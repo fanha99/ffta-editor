@@ -2,7 +2,8 @@
 """FFTA-MOD - one-shot extraction pipeline.
 
 Runs every stage in order against a Final Fantasy Tactics Advance (USA) ROM and
-writes everything under assets/.  Each stage prints what it produced and, where
+writes everything under assets/, to be looked at: no code reads it.
+Each stage prints what it produced and, where
 we have a known-good figure, checks against it, so a fresh run on another
 machine either reproduces our numbers or says plainly where it diverged.
 

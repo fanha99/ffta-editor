@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The files of an export from the ROM (ffta/shipped.py): every file is the one
-an export writes, a part is made only when asked for, and a workspace's own
+"""The ROM's copies of a workspace's files (ffta/shipped.py): every file is the one
+export_assets writes, a part is made only when asked for, and a workspace's own
 files lie over it.
 
     python tests/shipped_test.py

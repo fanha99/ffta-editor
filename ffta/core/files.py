@@ -1,17 +1,17 @@
 """A data file as the workspace has it: every feature reads through this.
 
-    found = files.of(folder)        # a workspace, or an assets folder
+    found = files.of(folder)        # a workspace, or any folder of such files
     found.find('stats/jobs.tsv')    # the root's file, else the game's
     found.listdir('screens/banks/worldmap')     # names in either
     found.rows('stats/jobs.tsv', keys=('id',))  # edited rows over the original
-    found.was('dialogue.txt')       # as extracted: what an edit is told from
+    found.was('dialogue.txt')       # the game's: what an edit is told from
     found.data('dialogue.txt')      # the bytes at find(), None without a file
     found.was_data('dialogue.txt')  # the bytes at was()
 
 A workspace holds what is edited; the rest is the ROM's own
 (`Files(folder, shipped=game)`, ffta/shipped.py): data(), was_data() and rows()
 write nothing on disk, find() and was() put the game's file in a temporary
-folder.  An assets folder reads itself.
+folder.  A folder that is no workspace reads only itself.
 """
 import contextlib
 import csv

@@ -1,13 +1,13 @@
-"""The files of an export, made from the ROM only when one is asked for.
+"""The ROM's copy of every file a workspace can hold, made when one is asked for.
 
     game = Shipped(rom)
-    game.read('stats/jobs.tsv')     # bytes, None when an export has no such file
+    game.read('stats/jobs.tsv')     # bytes, None when there is no such file
     game.listdir('maps')            # names, [] when there is no such folder
     game.path('maps/005/tiles.png') # the same file on disk, for what needs a path
 
 It is what a workspace's files are compared with and lie over (ffta/core/files.py).
 The files are those export_assets writes, by the same functions, but one part at a
-time: a map, a sprite set, a picture, or a step of the export.  A part stays in
+time: a map, a sprite set, a picture, or a step of its STEPS.  A part stays in
 memory; the one that takes half a minute is also kept in the temporary folder.
 """
 import contextlib
@@ -331,7 +331,7 @@ class Shipped:
                 f.write(self.read(name))
 
     def problems(self):
-        """[(step of the export, why it cannot be read from this image)] of the
+        """[(step of export_assets, why it cannot be read from this image)] of the
         steps every workspace needs, up to the music."""
         def maps():
             for number in self._numbers('maps'):
@@ -356,7 +356,7 @@ class Shipped:
 
     def path(self, rel):
         """Where `rel` is on disk, in a folder that goes with this object.  The
-        files of its folder are put there with it.  For a file an export does
+        files of its folder are put there with it.  For a file the game does
         not have, a path at which there is nothing."""
         with self._lock:
             if self._folder is None:

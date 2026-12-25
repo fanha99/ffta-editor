@@ -104,8 +104,7 @@ class Beam(Spell):
 
 
 def image(data):
-    """The image the effect is read from, None when the play image lacks it
-    (an export made before it)."""
+    """The image the effect is read from, None when it is not in the image."""
     rom = data.effect_image()
     at = PIECES - 0x08000000
     return None if rom is None or rom[at:at + 4] == b'\xff' * 4 else rom

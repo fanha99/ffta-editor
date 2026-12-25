@@ -90,8 +90,7 @@ def greyed(c, level, fade):
 
 
 def of(data):
-    """The Grey of a scene's data, None when its play image lacks it (an
-    export made before it)."""
+    """The Grey of a scene's data, None when it is not in its image."""
     def make():
         rom = data.effect_image()
         at = GAPS - 0x08000000

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Python world map screen: drawn from exported files alone, and an edit
+"""The Python world map screen: drawn from a workspace's files alone, and an edit
 of one of them shows where it should.  No emulator needed; the comparison with
 mGBA is research/worldmap_compare.py.
 

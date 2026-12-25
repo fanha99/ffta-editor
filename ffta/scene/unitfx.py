@@ -28,8 +28,8 @@ def units(rom, n):
 
 
 def image(data):
-    """The image the effects are read from, None when the play image lacks
-    them (an export made before them)."""
+    """The image the effects are read from, None when they are not in
+    the image."""
     rom = data.effect_image()
     if rom is None:
         return None

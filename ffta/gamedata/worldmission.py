@@ -90,8 +90,8 @@ def make_room(listed, able):
 def board(world, flags, variables, month, places, listed=(), rng=None,
           rolled=None, clan_levels=None, evicted=None):
     """The list after one daily step: `listed` with the missions that now
-    meet their conditions.  `places` holds the locations on the map.  An
-    export without stats/ and battles/ (the drawer's own) offers none.
+    meet their conditions.  `places` holds the locations on the map.  A
+    folder without stats/ and battles/ (the drawer's own) offers none.
     With `rng`, what the game rolls for each new entry, in id order, goes
     into `rolled` {id: cards.roll_rewards}.
 

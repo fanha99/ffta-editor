@@ -183,7 +183,7 @@ def composed(rom, number):
 
 
 def raise_head(folder, copy, extra):
-    """A copy of an export with `extra` rows added above every picture."""
+    """A copy of a sprite folder with `extra` rows added above every picture."""
     shutil.rmtree(copy, ignore_errors=True)
     shutil.copytree(folder, copy)
     for name in os.listdir(copy):

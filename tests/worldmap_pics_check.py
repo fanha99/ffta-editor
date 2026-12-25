@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The world map's name pictures, sprite animations, panel tiles and drop
-movement: an unedited export builds the ROM unchanged, each edit reads back
+movement: unedited files build the ROM unchanged, each edit reads back
 from the image and changes nothing else.  No emulator needed.
 
     python tests/worldmap_pics_check.py <rom> [workdir]
@@ -48,7 +48,7 @@ def months(rom, image):
 
 
 def fresh(work, name, rel):
-    """A folder holding a copy of one exported file; (folder, its path)."""
+    """A folder holding a copy of one of the game's files; (folder, its path)."""
     d = os.path.join(work, name)
     shutil.rmtree(d, ignore_errors=True)
     path = os.path.join(d, *rel.split('/'))

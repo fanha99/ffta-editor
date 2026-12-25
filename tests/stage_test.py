@@ -143,7 +143,7 @@ def workspace_checks(rom):
 
 
 def number_checks(rom):
-    """scene/numbers.tsv: what an export holds, what a build writes, and that
+    """scene/numbers.tsv: what the ROM's copy holds, what a build writes, and that
     the player follows it."""
     with tempfile.TemporaryDirectory() as temp:
         folder = os.path.join(temp, 'scene')

@@ -1,6 +1,6 @@
 """The card keeper of a town (08050F1C): the greeting and the menu (080510B0),
 the stock list with each card's rate and rank (08051DB4).  Drawn over the
-room from exported files, like the pub (worldpub, whose layers, compose and
+room from a workspace's files, like the pub (worldpub, whose layers, compose and
 menu it uses; ffta/ui/worldpub.py draws both).
 
     worldcards.open(world, state, location)

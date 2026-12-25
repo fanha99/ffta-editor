@@ -61,7 +61,7 @@ class Reader:
 
     def records(self):
         """The image with a moved job or special unit table copied back over
-        the place the sheet exporters read (its shipped records only)."""
+        the place the sheet readers take it from (its shipped records only)."""
         if self._records is None:
             out = self.rom
             for table, was, size in (

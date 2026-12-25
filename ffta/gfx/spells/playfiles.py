@@ -1,5 +1,5 @@
 """What the spell and scene effects read, as files a person can edit: the
-folders spells/ and scene/data/ of an export.
+folders spells/ and scene/data/ of a workspace.
 
     export(rom, root, recorded, spell_bytes)    write the rows
     overlay(image, root)                        put them into an image

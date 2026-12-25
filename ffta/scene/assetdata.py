@@ -1,5 +1,4 @@
-"""The scene player's data that no other exporter writes, into an assets
-folder.
+"""The scene player's data that no other file holds, into the assets/ dump.
 
     python -m ffta.scene.assetdata OUTDIR [--rom ROM]       (OUTDIR: assets)
 

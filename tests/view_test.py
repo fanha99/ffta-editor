@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The picture viewer (ffta/view): its pictures against the exports, the index
+"""The picture viewer (ffta/view): its pictures against a workspace's sheets, the index
 of shared tiles, a workspace built to an image, and the window off screen.
 
     python tests/view_test.py

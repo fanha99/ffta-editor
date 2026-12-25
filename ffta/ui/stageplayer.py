@@ -88,7 +88,7 @@ class Sound:
 
 
 class Silence:
-    """The sound of a folder exported without any to play."""
+    """No sound, for a data source without a ROM image."""
 
     def __init__(self):
         self.mixer = self

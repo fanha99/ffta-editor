@@ -120,7 +120,7 @@ def _compare(job):
 
 
 def exported(rom):
-    """Every animation from the exported files is the one from the ROM."""
+    """Every animation from the files of spells/ is the one from the ROM."""
     d = os.path.dirname(t.work('spells', 'play', 'x'))
     shutil.rmtree(d)
     playdata.export(rom, d)

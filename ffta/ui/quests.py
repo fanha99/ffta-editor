@@ -27,7 +27,7 @@ def _rows(workspace, rel):
 
 def shipped_units(workspace):
     """{(encounter, unit): cells} of every unit of the game, with every column
-    of unitsheet (an original units.tsv of an older export lacks some)."""
+    of unitsheet."""
     return {(int(r.pop('encounter')), int(r.pop('unit'))): r
             for r in reference(workspace, 'units')}
 

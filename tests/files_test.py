@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The one reader of exported data (ffta/core/files.py): a workspace's own
+"""The one reader of data files (ffta/core/files.py): a workspace's own
 file first, else the ROM's, and the features that read through it.
 
     python tests/files_test.py

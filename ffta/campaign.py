@@ -10,7 +10,7 @@ and every key is optional:
 
     {"sprites": [{"set": 248,      a new sprite set (spritewrite.py clone):
                   "donor": 0,      a copy of this one,
-                  "dir": "hero"}], redrawn from its edited export (with
+                  "dir": "hero"}], redrawn from its edited pictures (with
                                    "build": true, from its frames.tsv)
                                    with "four": true, from 0.png..3.png:
                                    front, back, front 2, back 2)

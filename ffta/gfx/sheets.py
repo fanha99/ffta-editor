@@ -115,7 +115,7 @@ def actions(rom, b, number, sets=None):
 
 
 def read(path, meta):
-    """(rows of colour numbers, None) of a sheet in the exported palette, else
+    """(rows of colour numbers, None) of a sheet in the game's palette, else
     (rows, its own colours: at most 15 BGR555 of the numbers 1..).  ValueError
     for a sheet of another size."""
     expected = [tuple(c) for c in meta['palettes'][0]['colours']]

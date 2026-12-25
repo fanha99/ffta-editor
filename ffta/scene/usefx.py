@@ -149,8 +149,8 @@ def item_shown(times, k):
 
 
 def of(data):
-    """The Use of a scene's data, None when the export or its play image
-    lacks what it needs."""
+    """The Use of a scene's data, None when its image lacks what it
+    needs."""
     def make():
         found = effectfiles.load(data, NAME, PARTS)
         if found is None or data.effect_image() is None:

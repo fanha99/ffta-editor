@@ -87,8 +87,7 @@ def sounds(rom, ready, targets, n=None):
 
 
 def of(data):
-    """The image a Cast reads, None when the play image lacks it (an export
-    made before it)."""
+    """The image a Cast reads, None when it is not in the image."""
     def make():
         rom = data.effect_image()
         at = CUES + 4 * (CLIPS[0] - 1) - 0x08000000

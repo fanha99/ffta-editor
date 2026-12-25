@@ -7,8 +7,8 @@ eva sixteenths rising to 16 (`UP`); then the unit itself is shown or hidden
 and eva falls back to 0 (`DOWN`).  Sparks: particle objects, from the start
 for the unit coming, from the swap for the one going.  One song.
 
-The colours and tiles are those `spells/` of an export holds; the ramps, the
-object lists and the song are read from the play image (ffta.playdata).
+The colours and tiles are those of `spells/`; the ramps, the
+object lists and the song are read from the image (ffta.playdata names them).
 
     Clip(rom)           what the routine draws from; rom a ROM or play image
 """
@@ -68,8 +68,8 @@ class Clip(Spell):
 
 
 def of(data):
-    """The Clip of a scene's data (romdata, assetdata), None when its play
-    image lacks the effect (an export made before it)."""
+    """The Clip of a scene's data (romdata, built), None when the effect is
+    not in its image."""
     def make():
         rom = data.effect_image()
         if rom is None or rom[SONG - 0x08000000:SONG - 0x08000000 + 8] == b'\xff' * 8:

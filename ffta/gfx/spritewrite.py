@@ -123,7 +123,7 @@ def _export_sheet(rom, number, found, folder):
 
 
 def export_frames(rom, number, folder):
-    """export() without the pictures: an export folder has them in sheet.png."""
+    """export() without the pictures: a workspace has them in sheet.png."""
     os.makedirs(folder, exist_ok=True)
     _export_sheet(rom, number, pictures(rom, number), folder)
 

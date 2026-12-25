@@ -1,5 +1,5 @@
 """A scene effect's data as files a modder edits, in scene/effects/<name>/ of
-an export or a workspace.
+a workspace.
 
 An effect module says what it reads, one part a file, and nothing else:
 
@@ -22,8 +22,8 @@ files are what the build reads.  Values:
     Colours  [BGR555]
     Tiles    [pixel value], 64 a tile, tile after tile
 
-A part's bytes are its own: no other part or export holds them.  Data that
-spells/ already exports (the loader's tile and palette blocks) is not declared
+A part's bytes are its own: no other part or file holds them.  Data that
+spells/ already holds (the loader's tile and palette blocks) is not declared
 here: read it with `spell_tiles` and `spell_colours`.
 
     export(rom, folder)     write folder/<name>/...   (folder is scene/effects)

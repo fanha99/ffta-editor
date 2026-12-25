@@ -387,7 +387,7 @@ def _pixmap(png):
 
 def _odd(path):
     """Whether a portrait PNG is there and ends in another colour than the
-    export's palettes do."""
+    game's palettes do."""
     try:
         colours = read_indexed(path)[1]
     except (OSError, ValueError):

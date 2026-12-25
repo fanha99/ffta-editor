@@ -36,10 +36,10 @@ def _tsv(path):
 
 
 class World:
-    """The exported files the screen is made of."""
+    """The files of a workspace the screen is made of."""
 
     def __init__(self, folder):
-        """An exported folder, or a workspace's Files (Workspace.files)."""
+        """A workspace's Files (Workspace.files), or a folder of such files."""
         self.files = files.of(folder)
         self.folder = self.files.folder
         self.pieces = {(r['list'], int(r['picture'])): ws.parse(r['pieces'])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The sound files of an export (ffta/sound/playfiles.py): the image made of
+"""The sound files of a workspace (ffta/sound/playfiles.py): the image made of
 them, a build of them unedited and edited, and what a build refuses.
 
     python tests/sound_test.py

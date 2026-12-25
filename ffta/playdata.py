@@ -1,9 +1,9 @@
 """What plays spells, scene effects and sound, as files a person can edit, and
 the image the players and the writers read, made of them: the folders spells/
-and scene/ (ffta.gfx.spells.playfiles) and audio/ (ffta.sound.playfiles) of an
-export, put into an image of the ROM's size, 0xFF everywhere else.
+and scene/ (ffta.gfx.spells.playfiles) and audio/ (ffta.sound.playfiles) of a
+workspace, put into an image of the ROM's size, 0xFF everywhere else.
 
-    export(rom, folder)     folder is the exported engine/
+    export(rom, folder)     folder is the engine/ to write
     image(folder)           bytes
 """
 import hashlib
@@ -115,7 +115,7 @@ def _scenes(rom):
 
 
 def _root(folder):
-    """The export a folder is engine/ of; a folder of another name holds the
+    """The root a folder is engine/ of; a folder of another name holds the
     others itself."""
     folder = os.path.abspath(folder)
     if os.path.basename(folder) == 'engine':
@@ -166,7 +166,7 @@ _images = {}
 
 
 def image(folder):
-    """The spells, scene effects and sound of an export.
+    """The spells, scene effects and sound of a folder of their files.
 
     Making it from the files takes seconds, so it is kept, here and in
     .ffta/cache/, until one of them changes."""

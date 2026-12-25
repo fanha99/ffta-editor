@@ -401,8 +401,8 @@ class Workspace:
                 and parts[2] in self._pictures(parts[1]))
 
     def _pictures(self, number):
-        """The file names a shipped set's single pictures have.  An export has
-        none (they are in sheet.png), one put there is still written."""
+        """The file names a shipped set's single pictures have.  The game's
+        files have none (they are in sheet.png), one put there is still written."""
         data = self._game_data('sprites/%s/sprite.json' % number)
         if data is None:
             return ()

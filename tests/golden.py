@@ -6,7 +6,7 @@ move or speed up picture code and must not change what it draws.
     python tests/golden.py check     # after it: names what differs
 
 Digests go to build/golden/digests.json, the workspace they are drawn from is
-build/golden/ws (made when missing or of an older export).  Covered: every PNG
+build/golden/ws (made when missing or of an older format).  Covered: every PNG
 of the workspace as read_indexed() reads it, PNGs of every filter and depth,
 units standing, portraits, maps, and frames of the scenes in SCENES.
 """
@@ -194,7 +194,7 @@ def jobs():
 
 
 def ready():
-    """The workspace, and an export of the format there is now."""
+    """An empty workspace, and a dump of every file in the format there is now."""
     from ffta import export_assets, workspace
     os.makedirs(HOME, exist_ok=True)
     if not os.path.exists(WS):

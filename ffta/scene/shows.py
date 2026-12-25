@@ -1,9 +1,9 @@
-"""The `clip` effects a scene plays from their files
+"""The `clip` effects a scene plays from their data
 (ffta.scene.effectfiles): one module an effect family, each with
 
     CLIPS                           the `clip` numbers it plays
     of(data, n)                     the Show of `clip n`, or None when the
-                                    export lacks its files
+                                    image lacks its data
 
 A Show gives `actors` (ids, the one it is placed on first), `length` (frames
 of the clip), `sounds` [(frame, song)], `act(stage, units, k)` (what it does to

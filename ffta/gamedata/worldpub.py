@@ -1,5 +1,5 @@
 """The pub of a town (0805CF5C): its menu, the rumours and missions on offer,
-a mission's pages, accepting one.  Drawn over the room from exported files,
+a mission's pages, accepting one.  Drawn over the room from a workspace's files,
 with the windows of worldmenu; the room and the speech boxes are the scene
 player's (ffta/ui/worldpub.py).  The card keeper (worldcards) draws with the
 same Layers, compose, menu_window and add_funds.

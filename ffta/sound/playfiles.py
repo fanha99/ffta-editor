@@ -1,10 +1,10 @@
-"""The game's sound as files a person can edit, the folder audio/ of an export.
+"""The game's sound as files a person can edit, the folder audio/ of a workspace.
 
     export(rom, folder)         write them
     overlay(image, folder)      put their bytes into an image of the ROM's size
     apply(builder, folder)      write into a ROM what differs from it
 
-A workspace's file is read where it has one, else the extracted copy.
+A workspace's file is read where it has one, else the ROM's copy.
 Formats: docs/formats/audio.md ("Editable files").
 """
 import os
@@ -58,7 +58,7 @@ def _files(folder):
 
 
 def _rows(found, kind):
-    """The rows of a table, None when the export has no such file."""
+    """The rows of a table, None when there is no such file."""
     name, keys = TABLES[kind]
     if not os.path.isfile(found.find(name)):
         return None

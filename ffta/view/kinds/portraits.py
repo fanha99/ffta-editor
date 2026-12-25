@@ -21,7 +21,7 @@ def listed(reader):
 
 def _palettes(reader, i):
     """Each palette entry a record names for portrait i, in the 3 COLOR
-    MODEs, the one the export uses first."""
+    MODEs, the one a workspace's PNG uses first."""
     records = reader.records()
     named = {}
     for r in P.character_records(records) + P.job_records(records):
