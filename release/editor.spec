@@ -35,7 +35,9 @@ a = Analysis([os.path.join(SPECPATH, 'entry.py')], pathex=[ROOT],
                                                   *package.split('.')))
                  if n.endswith('.py') and not n.startswith('__')],
              datas=[(os.path.join(ROOT, 'ffta', 'gfx', 'banks_*.json'),
-                     'ffta/gfx')],
+                     'ffta/gfx'),
+                    (os.path.join(ROOT, 'ffta', 'gfx', 'spells', 'poses.json'),
+                     'ffta/gfx/spells')],
              excludes=LEFT_OUT)
 exe = EXE(PYZ(a.pure), a.scripts, [e for e in a.binaries if used(e)],
           [e for e in a.datas if used(e)], name='FFTA Editor', console=False)

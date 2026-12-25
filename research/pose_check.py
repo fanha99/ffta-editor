@@ -3,32 +3,29 @@
 give it, and which shipped job and ability pairs run into one.  The facts are in
 docs/formats/battle-engine.md, "Attacker's pose".
 
-    python research/pose_check.py [anim | sets | pairs]
+    python research/pose_check.py [anim | sets | pairs | table]
+
+`table` writes ffta/gfx/spells/poses.json, which ffta/battle/poses.py reads.
 """
+import json
 import os
 import struct
 import sys
-from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from capstone import CS_ARCH_ARM, CS_MODE_THUMB, Cs
 
+from ffta.battle import poses as battle
+from ffta.battle.poses import Check
 from ffta.core import rompath
-from ffta.gamedata import abilities, items, jobs
-from ffta.gfx import sprites
-from ffta.gfx.spell import Spell
+from ffta.gamedata import abilities, jobs
 from ffta.gfx.spells import assets
 
 B = 0x08000000
 CODE = (0x080D3000, 0x08120000)
 POSE, DIRECT, WAIT = 0x080DDF68, (0x080DE12C, 0x080DE150, 0x080DE168,
                                   0x080DE188), 0x080DE4B0
-WEAPON = 0x8007
-ATTACK_POSE = {t: a for a, types in (
-    (0x54, (1, 2, 3, 4, 5, 6, 7, 9)), (0x60, (8, 15)), (0x6C, (13, 14)),
-    (0x70, (19,)), (0x78, (10, 11, 12, 16))) for t in types}
-UNARMED = 0x34
 MD = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
 
 
@@ -189,90 +186,56 @@ def asked(rom, routine):
     return poses, waits
 
 
-def events(spell, number, animation, layer):
-    """The events of one sprite of a unit, None where it has no record."""
-    index = word(spell.rom, sprites.SPRITE_INDEX_PTR)
-    actions = word(spell.rom, index + 4 * number)
-    record = (animation >> 2) * 2 + (animation & 3 in (1, 2))
-    a = word(spell.rom, actions + 12 * record + 4 * layer)
-    if not B <= a < B + len(spell.rom):
-        return None
-    return {v for _, c, v, _ in Spell.anim_steps(spell, number, animation, layer)
-            if c == sprites.EVENT}
-
-
-def held(found, kind, event):
-    """Whether the sprites [body, layers] a wait reads can reach the event."""
-    body, layers = found[0], [e for e in found[1:] if e is not None]
-    def has(e):
-        return bool(e) and (event == 0xFF or event in e)
-    if kind == 0 or event == 0xFF:
-        return has(layers[0] if layers else body)
-    return all(has(e) for e in [body] + layers)
-
-
-class Check:
-    def __init__(self, rom):
-        self.rom, self.spell = rom, SimpleNamespace(rom=rom)
-        self.sets = sprites.sprite_sets(rom, sprites.bases(rom))
-        self.weapons = {}
-        for i in range(1, sprites.ITEM_COUNT):
-            at = sprites.ITEMS - B + i * sprites.ITEM_REC
-            number = struct.unpack_from('<H', rom, at + 0x0E)[0]
-            kind = rom[at + 8]
-            if number and kind < 20:
-                self.weapons.setdefault(kind, set()).add(number)
-        self._faults = {}
-
-    def lacks(self, number, animation):
-        return len(self.sets[number]['actions']) <= (animation >> 2) * 2 + 1
-
-    def fault(self, number, command, entries, kinds):
-        """'null' (no body record), 'event' (a wait that never ends) or
-        None, over the four facings and the weapon types of `kinds`."""
-        key = number, command, entries, kinds
-        if key in self._faults:
-            return self._faults[key]
-        out = None
-        for kind in (kinds or (0,)) if command & 0x8000 else (None,):
-            anim = command if kind is None else ATTACK_POSE.get(kind, UNARMED)
-            for facing in range(4):
-                n = anim + facing
-                if self.lacks(number, n) or \
-                        events(self.spell, number, n, 0) is None:
-                    out = 'null'
-                    break
-                found = [events(self.spell, number, n, k) for k in (0, 1, 2)]
-                for w in sorted(self.weapons.get(kind, ())) if kind else (None,):
-                    seen = found
-                    if w is not None:
-                        seen = [found[0],
-                                events(self.spell, w, 4 + facing, 0)]
-                    if not all(held(seen, t, e) for t, e in entries):
-                        out = out or 'event'
-        self._faults[key] = out
-        return out
-
-
 def name_of(command):
     return 'weapon' if command & 0x8000 else '0x%02X' % command
+
+
+def collect(rom):
+    """(animations, {id: {(command, entries)}}, unknown, none, bare)."""
+    animations = assets.read_animations(rom)
+    per, unknown, none, bare = {}, [], [], []
+    for a in animations:
+        found, waits = asked(rom, a['code'])
+        known = {(c, e) for c, e, _ in found if c is not None and e}
+        if any(c is None or not e for c, e, _ in found):
+            unknown.append(a['id'])
+        elif not found:
+            (bare if waits else none).append(a['id'])
+        per[a['id']] = known
+    return animations, per, unknown, none, bare
+
+
+def table(rom):
+    """What poses.json holds: the animations whose every pose call is read,
+    and the ids of the rest."""
+    _, per, unknown, _, bare = collect(rom)
+    undetermined = sorted(unknown + bare)
+    return {'animations': {str(i): [[c, [list(x) for x in e]]
+                                    for c, e in sorted(v)]
+                           for i, v in per.items()
+                           if v and i not in undetermined},
+            'undetermined': undetermined}
+
+
+def write_table(rom, path):
+    data = table(rom)
+    rows = ',\n'.join('  "%s": %s' % (k, json.dumps(v, separators=(',', ':')))
+                      for k, v in data['animations'].items())
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('{"animations": {\n%s\n}, "undetermined": %s}\n' % (
+            rows, json.dumps(data['undetermined'])))
+    print('%d animations with a pose, %d undetermined -> %s' % (
+        len(data['animations']), len(data['undetermined']), path))
 
 
 def main(argv):
     with open(rompath.default_rom(), 'rb') as f:
         rom = f.read()
     what = argv[0] if argv else None
+    if what == 'table':
+        return write_table(rom, battle.TABLE)
     check = Check(rom)
-    animations = assets.read_animations(rom)
-    per, unknown, none, bare = {}, [], [], []
-    for a in animations:
-        poses, waits = asked(rom, a['code'])
-        known = {(c, e) for c, e, _ in poses if c is not None and e}
-        if any(c is None or not e for c, e, _ in poses):
-            unknown.append(a['id'])
-        elif not poses:
-            (bare if waits else none).append(a['id'])
-        per[a['id']] = known
+    animations, per, unknown, none, bare = collect(rom)
     if what in (None, 'anim'):
         groups = {}
         for i, known in per.items():

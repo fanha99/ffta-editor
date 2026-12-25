@@ -50,6 +50,7 @@ import os
 import sys
 
 from ffta.battle import actors
+from ffta.battle import poses
 from ffta.battle import ai
 from ffta.battle import battles
 from ffta.strings import dialogue
@@ -332,8 +333,10 @@ def main(argv):
         f.write(data)
     for key, n in done:
         print('%-14s %6d byte(s) changed in place or repointed' % (key, n))
-    for problem in actors.check(rom, b.result()):
-        print('warning: ' + actors.describe(problem))
+    built = b.result()
+    for found in (actors, poses):
+        for problem in found.check(rom, built):
+            print('warning: ' + found.describe(problem))
     print(b.summary())
     return 0
 

@@ -375,6 +375,10 @@ routine are not played.
   skip the pose (Fire, `0x080E805C`). Over jobs' own and learnable abilities, 11
   pairs fault on every pose it finds: Dragoon set 12 Jump (`0xA4`, facings 1, 2
   null), set 89 Fire/Blizzard/Thunder (that skip) and a dummy job.
+  `research/pose_check.py table` writes these calls to
+  `ffta/gfx/spells/poses.json`; `ffta/battle/poses.py` warns at a check or build
+  of pairs the shipped ROM does not have. Not covered: the 21 undetermined
+  animations, ids above 341, poses asked outside `0x080DDF68`.
 - Casting effect (`casting.py`, `0x080E2398`; not an animation): before a spell
   as effect id `0x159` (`0x080D3508`) and in `clip 47`. Its word is the u16 at
   +6 of the spell's record in `0x083947D8`: low byte the effect, bits 8..11 the
