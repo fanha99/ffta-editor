@@ -58,6 +58,53 @@ def actor(rom, animation):
     return first or (None, None, False)
 
 
+def timing(rom, animation, number, weapon):
+    """The numbers that time `animation` by the attacker shown, sprite set
+    `number` holding item `weapon`; {} where its set lacks a pose or an event
+    the routine waits for, which keeps the captured attacker's."""
+    if number is None:
+        return {}
+    kind = rom[sprites.ITEMS - poses.B + weapon * sprites.ITEM_REC
+               + poses.ITEM_TYPE] if weapon else None
+    pose = poses.ATTACK_POSE.get(kind, poses.UNARMED) \
+        + (spell.ATTACKER[1]() & 3)
+    check = poses.Check(rom)
+    if not 0 < number < len(check.sets) or check.lacks(number, pose) or any(
+            check.fault(number, c, e, (kind,) if kind else ())
+            for c, e in poses.table().get(animation, ())):
+        return {}
+    return {'attacker.set': number, 'attacker.pose': pose,
+            'attacker.swing': spell.swing_song(kind)}
+
+
+def players(image, animation, at_of, mine):
+    """(the casting before it or None, its player, their frames), made and run
+    under the numbers `mine`, without them where that fails."""
+    try:
+        with numbers.instead(mine):
+            played = effect(image, animation)
+            cast = before(image, animation, *at_of((played.x, played.y)))
+            return [(one, one.frames()) for one in (cast, played) if one]
+    except Exception:
+        if not mine:
+            raise
+        return players(image, animation, at_of, {})
+
+
+def shown_frames(image, animation):
+    """[(player, its frames with the units)] as the preview plays them."""
+    attacker, weapon, own = actor(image, animation)
+
+    def beside(target):
+        return target if own else units.beside(*target)
+
+    made = players(image, animation, beside,
+                   timing(image, animation, attacker, weapon))
+    target = made[-1][0].x, made[-1][0].y
+    return [(one, units.add(one, frames, beside(target), target, attacker,
+                            weapon)) for one, frames in made]
+
+
 def pixmap(data, wide, high):
     """RGB bytes as a pixmap at the window's size."""
     image = QImage(data, wide, high, 3 * wide, QImage.Format_RGB888)
@@ -105,18 +152,10 @@ class SpellView(QWidget):
         try:
             image = edited(self.ws)
             numbers.use(self.ws.at('spells/player.tsv'))
-            played = effect(image, self.animation)
-            attacker, weapon, own = actor(image, self.animation)
-            target = played.x, played.y
-            at = target if own else units.beside(*target)
-            cast = before(image, self.animation, *at)
             self.frames = []
-            for one in (cast, played):
-                if one:
-                    painter = Painter(one, GROUND)
-                    self.frames += [
-                        (painter, frame) for frame in units.add(
-                            one, one.frames(), at, target, attacker, weapon)]
+            for one, frames in shown_frames(image, self.animation):
+                painter = Painter(one, GROUND)
+                self.frames += [(painter, frame) for frame in frames]
             self.shown = None
         except (Exception, SystemExit) as e:
             self.status.setText(str(e) or type(e).__name__)

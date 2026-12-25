@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare ffta/gfx/spells with a cast research/fire_capture.py recorded.
 
-    python research/fire_compare.py [ANIMATION]
+    python research/fire_compare.py [ANIMATION[-SET-ITEM]]
 
 Writes build/fire/<id>/compare.png: the game left, ours right.  For an effect
 drawn by windows the pixels inside them are compared, and the count of those
@@ -19,7 +19,7 @@ sys.path.insert(0, ROOT)
 from ffta.core.png import write_png                       # noqa: E402
 from ffta.pic.bgr import rgb                              # noqa: E402
 from ffta.gfx.screens_gba import SIZES                      # noqa: E402
-from ffta.gfx.spells import effect, units                               # noqa: E402
+from ffta.gfx.spells import effect, numbers, units        # noqa: E402
 
 OUT = os.path.join(ROOT, 'build', 'fire')
 
@@ -256,10 +256,15 @@ def windows(animation, rom, frames, out):
 
 
 def main(argv):
-    animation = int(argv[0]) if argv else 24
-    out = os.path.join(OUT, str(animation))
+    name = argv[0] if argv else '24'
+    out = os.path.join(OUT, name)
     with gzip.open(os.path.join(out, 'trace.pkl.gz')) as f:
         trace = pickle.load(f)
+    with numbers.instead(trace.get('mine', {})):
+        return compare(int(name.split('-')[0]), out, trace)
+
+
+def compare(animation, out, trace):
     rom, frames = trace['image'], trace['frames']
 
     def registers(n):

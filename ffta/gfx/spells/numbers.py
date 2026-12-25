@@ -10,6 +10,7 @@ A number that is data of the routine, not an immediate, is a `Num` with its
 A number with no known place in the ROM is an `Own`: the player's only.  They
 are in DIR/player.tsv, which `use` reads and a build ignores.
 """
+import contextlib
 import csv
 import importlib
 import os
@@ -72,11 +73,33 @@ class Own:
         OWN[name] = self
 
     def __call__(self):
-        return _mine.get(self.name, self.value)
+        return _instead.get(self.name, _mine.get(self.name, self.value))
 
 
 OWN = {}
 _mine = {}
+_instead = {}
+
+
+@contextlib.contextmanager
+def instead(values):
+    """`values`, {name of an Own: number}, in place of the player's numbers
+    until the block is left."""
+    unknown = set(values) - set(OWN)
+    if unknown:
+        raise KeyError(', '.join(sorted(unknown)))
+    before = dict(_instead)
+    _instead.update(values)
+    try:
+        yield
+    finally:
+        _instead.clear()
+        _instead.update(before)
+
+
+def given(name):
+    """The number `instead` has put in place of `name`, or None."""
+    return _instead.get(name)
 
 
 def use(path=None):
