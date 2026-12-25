@@ -15,6 +15,10 @@ What plays (203 animations), with routines and facts:
   for some units a palette script at `0x0894BDF8`.
 - Unexplained: a standing target walks again before the hit (107, 128, 231);
   95's second pose is a frame early.
+- 220..222: once the attacker's pose has run out the game's unit starts its
+  idle animation at a phase of its own; the player holds the last record
+  (units differ on frames 284..289, 222 also on 290..299 and 308..321).
+  Sounds were not compared.
 - One target, first cast. Morphs, breaths and poses are for facing 1.
 - `skills.py` draws 106, 117, 128 and 329 with sprite set 11 (31 has no events
   for their poses).
@@ -28,6 +32,8 @@ What plays (203 animations), with routines and facts:
   231..233 are compared from the spell's first frame, not during the pose.
   Ultima's window pixels differ by the target unit. The order casting effect,
   then spell, was not compared.
+- 220, 221 captured with the item fixed (`PATCHES`): the game pictures the one
+  the target wears.
 - Copied from mGBA, not explained: the breaks' arcs swap OAM order on their last
   frame (objects are sorted on insert by x + z, then priority: `0x080105C4`,
   `0x08011058`). Judge's offsets between its parts are read off captures.
