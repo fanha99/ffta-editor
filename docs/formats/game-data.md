@@ -97,6 +97,29 @@ Authoring: a new spell that recombines existing target/routine/hit/power functio
 power, range, area, element, flags, animation and name, is data only. A new status, formula or
 targeting rule needs code.
 
+### Reactions that cast an ability record
+
+The reaction dispatcher `0x080A433C` queues a fixed ability id for five reactions (id from the
+learn-list `ref` of type 2). Read in code, not run on an emulator.
+
+| reaction | ability | immediate |
+|---|---|---|
+| 1 Last Quicken | 34 Quicken | `0x080A5094` |
+| 2 Last Haste | 42 Haste | `0x080A5098` |
+| 3 Last Berserk | 234 Catnip | `0x080A50A0` |
+| 12 Dragonheart | 7 Auto-Life | `0x080A50A8` |
+| 14 Auto-Regen | 72 Kirin | `0x080A50B0` |
+
+- Queued as an action of mode 11 on the reacting unit's own tile. The normal execution path reads that
+  record: the three effects, shape and area (`0x080B4A1C`, called at `0x080A3EC4`), flags (reflectable
+  is read at `0x080A2DF2`). So an edit of the record changes the reaction too.
+- Not applied in mode 11: MP cost (`0x080A433C`) and the hit roll (`0x080A2F22`: always hits). AP
+  cost and range play no part.
+- Reactions 1..3 need HP <= a quarter of max (`0x080A4F30`) and are dropped if the unit already has
+  Quicken (+0xE8 bit 1) / Haste / Berserk, whatever the record now does.
+- Open: animation, name shown and power in this path (not traced); whether an area record reaches
+  other units in play (Kirin, Cure).
+
 ### Jobs
 
 `0x08521A14`, **116** records of 0x34 (0..115), ending at the unlock table
