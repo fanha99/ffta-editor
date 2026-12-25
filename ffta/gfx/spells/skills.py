@@ -145,14 +145,14 @@ class Skill(Spell):
         line = self.colour_rows(block)[first]
         base[row * 16 + 1:row * 16 + 1 + len(line)] = line
 
-    def particles(self, table, count, lift=0, entries=None):
+    def particles(self, table, count, lift=0, entries=None, place=None):
         """Particle objects (0x080D6098) `lift` under the unit.  Its `found`
         are for `freed`."""
         entries = entries or [self.object_entry(table + 24 * i)
                               for i in range(count)]
         end, each = self.t, []
         for i, entry in enumerate(entries):
-            found = self.objects([entry], (self.x, self.y + lift),
+            found = self.objects([entry], place or (self.x, self.y + lift),
                                  self.t + 1)
             self.oam.append(((self.t + entry['start'], len(self.oam)), found))
             end = max(end, max(found) + 1)

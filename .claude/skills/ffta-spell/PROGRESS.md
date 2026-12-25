@@ -1,6 +1,6 @@
 # Spell animations: what is left
 
-What plays (225 animations), with routines and facts:
+What plays (226 animations), with routines and facts:
 `docs/formats/battle-engine.md` ("Playing spells"). Routines without decomp C:
 `docs/decomp-gaps.md`.
 
@@ -48,7 +48,7 @@ What plays (225 animations), with routines and facts:
 
 ## Next
 
-About 129 animations with a named ability do not play. By what they need:
+About 128 animations with a named ability do not play. By what they need:
 
 - Summons 66..73 (`0x080F082C`): engine sprite objects, a card panel, affine
   zoom, per-line windows, a task a creature.
@@ -66,7 +66,8 @@ About 129 animations with a named ability do not play. By what they need:
 - 290 (`0x0810B978`): clear from its C, but the capture hangs after the casting
   effect with the pose patched to 0x34 or 0x54.
 - No C: the Saint Cross group, sword skills.
-- Not read: 84, 155, 262, 264, 267, 324, and groups with
+- 324 (`0x0811896C`) only starts the routines of 307..311, none ported.
+- Not read: 84, 155, 262, 264, 267, and groups with
   their own child tasks.
 
 Numbers are `numbers.Num` (in the ROM) or `numbers.Own` (the player's only), no

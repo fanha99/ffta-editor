@@ -277,6 +277,7 @@ what)`, read by the players, ignored by a build.
 | `blowup.py` | 98 Meltdown, 266 Blowup | `0x080F6520`, child `0x080F6490` |
 | `bind.py` | 335 Bind | `0x0811A488` |
 | `cards.py` | 339 Yellow Card, 337 Yellow Clip | `0x0811A97C`, `0x0811A7C0` |
+| `heartrender.py` | 318 Heart Render | `0x08116CB0` |
 | `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
@@ -680,7 +681,7 @@ Measured in mGBA (`numbers.Own` or in the code's comment):
 
 `fire_compare.py` compares the captured unit's pixels (`units.png`). Equal on
 every frame: 24, 85, 99, 100, 105, 106, 107, 110, 113..115, 127, 128, 131, 141, 143, 170,
-171, 184, 220, 222, 231, 300, 306, 327, 329, 335 (300 with `0x080DD5EC` patched to 0 and
+171, 184, 220, 222, 231, 300, 306, 318, 327, 329, 335, 339 (300 with `0x080DD5EC` patched to 0 and
 `0x080DC4E0` to 1 in the capture: as captured it takes the other reaction, below).
 Differ:
 
@@ -731,6 +732,14 @@ Yellow Card and Yellow Clip (`0x0811A97C`, `0x0811A7C0`; loaders
   comes from 8 pixels over the target to 24 under; the clip rises from under
   it to it, with flash effect 4 on the target (`0x080DBB14`).
 - The card ends with the reaction (`0x083A67CC`) and a second sound.
+
+Heart Render (`0x08116CB0`; loader `0x083A4D1C`, 6 entries):
+
+- The attacker is hidden (`0x080DBEB4`) from 30 frames in until the last
+  particles are over. Particles by facing where it stood (`0x083A4FD4`, and
+  `0x083A4FE4` for the return; `0x080D6194` takes a flag by facing from
+  `0x083A4FF4`, not drawn), two sets on the target (`0x083A4D64`,
+  `0x083A4EB4`), reaction `0x083A4FF8` when the second is over.
 
 LV? S-Flare and LV?D Holy (`0x0810E8FC`, camera argument 7, 5 loader entries):
 
