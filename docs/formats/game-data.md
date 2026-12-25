@@ -31,19 +31,39 @@ Ability record (getter `func_080CCD50(id, selector)`):
 | +0x08 | cursor/area shape, 1..7 (not individually named) |
 | +0x09, +0x0A | area size (low 6 bits), vertical tolerance (0x40/0x80 are special shapes) |
 | +0x0B | power: final damage is scaled by power/100 when +0x05 = 0 |
-| +0x0C..+0x0E | three effect ids (0/1 = none); +0x0F is 1 on 340 of 347, unread |
+| +0x0C..+0x0E | three effect ids (0/1 = none); every loop over them stops at three |
+| +0x0F | u8, 1 on 340; 10 on Hunting (184), 0 on 0 and the totemas 312..316. No reader found |
 | +0x10 | u32 flags |
 | +0x14 | u16 animation id |
-| +0x16 | u16, unique per ability; read at `0x080B5CF2`, meaning unverified |
+| +0x16 | u16 description: message n of the bank `0x08497418` (`0x080B5CF2` -> `0x08029528` -> `0x080273DC`); 0 = none |
 | +0x18 | special result class (steal, summon, judge cards...), inferred from membership |
 | +0x19, +0x1A | AI class (2 = status) and AI use chance in percent |
 
-Flags: bit 0 may target self; 7 reflectable; 9 usable while silenced; 11 blue magic;
-13 usable while confused; 16 thrown item; 18 physical (weapon attack/defence instead of magic).
-Bits 5, 6, 8, 10, 12, 14, 15, 17, 19, 20 are read by code. Public names, as listed by
-charlie-troy (membership is plausible, readers not checked): 5 offensive, 6 ignores reaction,
-8 usable with Doublecast, 10 Beastmaster, 12 blocked by Cover, 14 stealable, 15 Return Magic,
-17 triggers Absorb MP, 19 Morpher. Bit 20 is unnamed. Bits 1-4 are never set.
+Flags, tested through `func_080CCD50(id, 11 + bit)` (count of abilities with the bit):
+
+| bit | n | set means | readers |
+|---|---|---|---|
+| 0 | 104 | may target self | `0x080A0014` |
+| 1..4 | 0 | law tests with parameter 1..4; no ability sets them | `0x08134550` area |
+| 5 | 236 | offensive: the other side is listed first among targets; the AI pass needs it | `0x080B4DE8`, `0x080C1C6C`, law test `0x08134936` |
+| 6 | 7 | the target's reaction does not trigger (Lightspeed, Greased Bolt) | `0x080C32C0`, `0x080A433C` |
+| 7 | 27 | reflectable | `0x080C32C0` |
+| 8 | 92 | usable with Doublecast (ability 33) | `0x08026AB8`, `0x08027918`, `0x080C045C`, `0x080C32C0` |
+| 9 | 212 | usable while silenced | menus, `0x08133E18` |
+| 10 | 55 | usable by a unit that a Controlled unit is linked to (`func_080970E8`): the other abilities are not offered. Public name "Beastmaster" | `0x08025FDC`, `0x08026F9C` |
+| 11 | 20 | blue magic: the Learning support (id 12) learns it; not stealable | `0x080A7A80`, `0x08133CC8` |
+| 12 | 145 | a covering unit takes the hit (Fight always) | `0x080A4274` |
+| 13 | 308 | usable while confused | `0x08133E18` |
+| 14 | 246 | stealable: may be picked from a unit's learned abilities | `0x08133CC8`, `0x08132E2C` |
+| 15 | 42 | Return Magic (reaction 11) answers it | `0x080C32C0`, `0x080A433C` |
+| 16 | 2 | thrown item (Throw, Hurl); Catch (reaction 4) stops it | `0x080C32C0`, `0x080A433C` |
+| 17 | 71 | Absorb MP (reaction 15) triggers | `0x080A433C` |
+| 18 | 94 | physical: weapon attack/defence stats; Counter (8), Bonecrusher (10) and Dragonheart (12) need it | `0x0812F48C`, `0x080A433C` |
+| 19 | 55 | usable while Morphed (+0xEA bit 2) | `0x080270CC` |
+| 20 | 327 | usable while story variable 13 is 1 (link battle, inferred); clear on Item, Capture and the monsters it takes, Parley, Draw Weapon among others | `0x08026B90`, `0x08026D44` |
+
+Open: which routine uses the lists of bit 14; who tests `+0x0F`; the direction of the
+link in bit 10 (which of the two units gets the short menu).
 
 Effect record: `{target condition, routine, hit formula, power formula}`, each an index into a
 function table above. A routine record is `{u32 code, u8 stat (0 none/status, 1 HP, 2 MP, ...),
