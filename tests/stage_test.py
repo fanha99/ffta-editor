@@ -693,12 +693,12 @@ def main():
             t.check('units take other sets as in the game, %d + %d'
                     % (ours, after), got >= 0.999,
                     '%.2f%% of the pixels' % (100 * got))
-        # `clip 22` of event 93 (the game 1158 frames later): the light large
+        # `clip 22` of event 93 (the game 1164 frames later): the light large
         # over the whitened map, then small and fading
         for k in (35, 53):
             got, _ = scene_shot.compare(
                 scene_shot.game_frame(rom, 93, 3681 + k),
-                scene_shot.our_frame(rom, 93, 2523 + k))
+                scene_shot.our_frame(rom, 93, 2517 + k))
             t.check('clip 22 turns its light as the game does, %d' % k,
                     got >= 0.99, '%.2f%% of the pixels' % (100 * got))
         # `clip 47` of event 227 (the game 44 frames later): the glow over

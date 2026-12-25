@@ -415,8 +415,11 @@ What the commands do to the picture:
   `0x083A6D1C` (`0x55` to `0x100`). The blend sequence `0x0894DB48` (BLDCNT
   `0x3B44`, eva 10, evb 16, then evb to 0) adds it over everything; the
   palette script `0x08949F18` adds up to 6 to BG colours 1..95, on what `clip`
-  45 left there. 62 frames in all. Not ported: the frame the layer is on
-  before its matrix is set (two stripes).
+  45 left there. 62 frames in all. The layer's matrix is the BG2 shadow
+  at IWRAM `0x0300095A`..`0x03000969` (`func_080032F8`); ours are the game's
+  frame for frame. Animation 6 adds a card over the head (pictures of 1, 1 and
+  20 frames); the first lasts 1 frame counted from the frame it is set. Not
+  ported: the frame the layer is on before its matrix is set (two stripes).
 - `clip` 47 (`0x0811E934`, effect 409; events 227..232), record kind 2: actor
   9 on every unit of the other side. It runs the casting effect (`0x080E2398`,
   option `0x503`, child `0x080E0E98`) on the caster, then Stop (`0x080E9920`)

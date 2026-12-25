@@ -35,6 +35,8 @@ drifts) and compare `scene_shot` frames a few frames apart.
 
 ## Notes
 
+- A frame pair that differs: measure the drift first (match the game's frames
+  against ours at several shifts) before reading the effect's code.
 - A new effect is one module with `CLIPS`, `PARTS`, `of`, listed in `shows.py` and
   `effectfiles.MODULES`; `stage.py` and `stageview.py` need no line.
 - `clip n` is effect `0x16B + n - 1` in the table at `0x08395320`.
