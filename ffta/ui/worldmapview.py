@@ -11,10 +11,10 @@ from ffta.gamedata import (worldcards, worldmenu, worldpub, worldview,
 from ffta.pic import bgr
 from ffta.scene import built, clan
 from ffta.ui import worldpub as pubview
+from ffta.ui.inputs import ComboBox
 
 # the rooms of a town that are their own screen, by the menu's kind
 ROOMS = {'pub': worldpub, 'cards': worldcards}
-from ffta.ui.inputs import ComboBox
 
 ZOOM = 3
 NEW_PLACE = -1          # what a right click puts, beside a clan's behaviour
