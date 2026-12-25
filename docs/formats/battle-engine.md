@@ -269,6 +269,7 @@ what)`, read by the players, ignored by a build.
 | `twister.py` | 273 Twister, 278 Sandstorm | `0x0810973C`, `0x08109664` |
 | `matra.py` | 283 Matra Magic | `0x0810AC28` |
 | `swords.py` | 113..115 Fire, Bolt, Ice Sword | `0x080F8E3C` |
+| `summon.py` | 69 Shiva (the part 66..73 share) | `0x080F082C`, `0x080F173C`, `0x080F2574` |
 
 What routines share is `ffta/gfx/spell.py`; a new routine is a new file, listed
 in `spells/__init__.py`. Run one with `python -m ffta.gfx.spells play <rom>
@@ -304,6 +305,17 @@ routine are not played.
   from `0x0839C380` (1, 4, 3). The pose starts a frame after the sprite
   (measured, not explained). Matched with pose 0x34 on the captured set 31,
   units included on all 71 frames.
+- Summons (`0x080F082C`, 66..73, kind = id - 0x42): loader sequences
+  `0x0839A358` (8), entry counts `0x0839A378`, card sprites `0x0839A3C0` (8);
+  appearance tasks `0x0839A59C` (sizes `0x0839A5BC`), attack tasks
+  `0x0839A8E8` (sizes `0x0839A910`), one of each a creature. The card task is
+  `0x080F0BFC`, its orbit `0x080F0AC0`, the closing cards `0x080F0D58` (starts
+  `0x0839A4E4`, ends `0x0839A4E8`, heights `0x0839A4EC`); sounds `0x0839A4D4`,
+  `0x0839A4DC`, and Shiva's `0x0839A574`, `0x0839A8B8`. Seen in captures and not
+  explained: the card's priority turns once more when it changes sequence and
+  once after the attack ends, and the closing cards are not mirrored. Shiva
+  matches on all 298 frames (maps, blend, palettes, objects); units and the
+  target's reaction (`0x080F0EF4`) are not played.
 - The casting effect goes before an animation unless its word is `0x7FFF`, has
   any of bits 12..15, or names colour row 0xB or 0xD (`0x080A6A30`,
   `0x080E2398`). The ability page plays it first, at the target's place, for
