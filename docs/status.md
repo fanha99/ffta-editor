@@ -81,7 +81,7 @@ Roughly by how much each blocks a campaign.
 |---|---|---|
 | Editor | drawing tiles; scenes without a battle; names for gestures; merging two `.fftamod` later | [design](design/mod-app.md#chưa-có) |
 | To boot | painted terrain; law penalties (no test route breaks a law); scenes with commands outside the usual steps, branches of several commands | |
-| Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart; `AssetData` (reads an export) is left only for `savefile --data` and tests: give those the ROM's reader and remove it | [design](design/picture-library.md) |
+| Picture code | each kind of picture moved to `ffta/pic/`, with ROM, files and display apart | [design](design/picture-library.md) |
 | Linux, macOS | find mGBA (`mgba-qt`, the `.app`) and its core (`.dylib`) on each system: `workspace.py`, `core/mgba.py`; then run the suites on Linux (WSL). From source it should run; never tried (WSL here cannot mount its disk: access denied) | [tools](tools.md) |
 | Modded ROMs, the rest | Maeson is refused: moved tables and changed formats | [game data](formats/game-data.md#reading-a-modded-image) |
 | Scene player, the rest | `clip` 22 (event 93): the light shrinks earlier than the game's, two frames of `stage --boot` fail; numbers measured, not read; the jitter of `shake`; `clip` 10, 11 compared in events 197, 198 only | [design](design/scene-player.md#unknowns) |

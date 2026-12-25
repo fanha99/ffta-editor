@@ -219,7 +219,7 @@ def _make_numbers(data):
     found = {r['id']: int(r['value'], 0)
              for r in _sheet(data, 'clan', 'rules.tsv')}
     if not found:
-        raise ValueError('no clan/rules.tsv: export the assets again')
+        raise ValueError('clan/rules.tsv has no rows')
     return found
 
 
