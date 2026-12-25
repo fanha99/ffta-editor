@@ -341,6 +341,17 @@ class Spell:
                 value if value == 255 else (value + base) & 255
         return entries
 
+    def affine_cell(self, model, k, base):
+        """The 16x16 map of bytes a map sprite writes for cell k of a BG
+        model on a rotated background of 128 pixels, 255 blank."""
+        at = model + 4 + _at(self.rom, '<H', model + 4 + 2 * k)[0]
+        wide, high, _, _ = _at(self.rom, '<4B', at)
+        entries = [255] * 256
+        for i, value in enumerate(self._byte_runs(at + 4, wide * high)):
+            if value != 255:
+                entries[i // wide * 16 + i % wide] = (value + base) & 255
+        return entries
+
     def _byte_runs(self, at, count):
         """`count` map bytes, run length coded (0x080D66F0): as _runs, each
         value a byte, padded to an even address."""
@@ -674,25 +685,27 @@ class Spell:
                     yield x0 + i, y0 + j, p
 
     def affine_map(self, entries):
-        """The 256 rows of 256 colour numbers of a 32x32 map of 256-colour
-        tiles (the block at VRAM 0xC000, a byte a map entry)."""
-        out = [bytearray(256) for _ in range(256)]
+        """The rows of colour numbers of a square map of 256-colour tiles
+        (the block at VRAM 0xC000, a byte a map entry), 32 or 16 a side."""
+        side = math.isqrt(len(entries))
+        out = [bytearray(8 * side) for _ in range(8 * side)]
         for i, entry in enumerate(entries):
             at = 0xC000 + 64 * (entry & 0xFF)
             for j in range(8):
-                out[i // 32 * 8 + j][i % 32 * 8:i % 32 * 8 + 8] = \
+                out[i // side * 8 + j][i % side * 8:i % side * 8 + 8] = \
                     self.vram[at + 8 * j:at + 8 * j + 8]
         return out
 
     def _affine_pixels(self, entries, matrix):
         """(x, y, palette index) of the screen's opaque pixels of one."""
         image = self.affine_map(entries)
+        size = len(image)
         pa, pb, pc, pd, left, top = matrix
         for y in range(160):
             for x in range(240):
                 u = left + pa * x + pb * y >> 8
                 v = top + pc * x + pd * y >> 8
-                if 0 <= u < 256 and 0 <= v < 256 and image[v][u]:
+                if 0 <= u < size and 0 <= v < size and image[v][u]:
                     yield x, y, image[v][u]
 
     def _cached_pixels(self, entries):

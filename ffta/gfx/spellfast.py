@@ -73,8 +73,9 @@ class Painter:
         x, y = _COLS[None, :], _ROWS[:, None]
         u = (left + pa * x + pb * y) >> 8
         v = (top + pc * x + pd * y) >> 8
-        inside = (u >= 0) & (u < 256) & (v >= 0) & (v < 256)
-        return np.where(inside, image[v & 255, u & 255], 0)
+        size = len(image)
+        inside = (u >= 0) & (u < size) & (v >= 0) & (v < size)
+        return np.where(inside, image[v % size, u % size], 0)
 
     def _object(self, a0, a1, number, matrix):
         """(x, y, colour number) arrays of an object at 0, 0."""

@@ -126,6 +126,7 @@ _READ = {
     ('spell.object_cell', '<H'): 'cell_words',
     ('spell.object_cell', '<3H'): 'pieces',
     ('spell.map_cell', '<4B'): 'map_cells',
+    ('spell.affine_cell', '<4B'): 'map_cells',
     ('spell.screen_map', '<6B'): 'screen_maps',
     ('spell.screen_map', '<IHB'): 'screens',
     ('spell.affine_screen', '<6B'): 'screen_maps',
